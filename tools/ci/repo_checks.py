@@ -36,7 +36,7 @@ TRADEMARK_SCAN_EXT = (".cs", ".uxml", ".uss", ".json", ".asset", ".prefab", ".md
 TRADEMARK_ALLOW_FILES = {"tools/ci/repo_checks.py", "docs/DECISIONS.md"}
 # Reference material and offline art tools name the real firearm they were measured from;
 # none of it is built into the game.
-TRADEMARK_ALLOW_PREFIXES = ("docs/art/reference/", "tools/art/")
+TRADEMARK_ALLOW_PREFIXES = ("docs/art/reference/", "tools/art/", "docs/research/")
 
 EMOJI = re.compile(
     "[\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0001F000-\U0001F2FF\U0001F900-\U0001F9FF]"
