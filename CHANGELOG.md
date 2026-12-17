@@ -11,6 +11,11 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   outro adds the slogan "YOUR ROOM · YOUR BATTLEFIELD" and the publisher line.
 
 ### Added
+- Final builds of all six weapons with real sights: sight kit on every gun,
+  satin finishes, and the aim pose puts the sight line on the crosshair (the
+  camera's centre ray). 4K texture sets (WaspVK9 at 2K by its build config).
+  LOD0 triangles: WaspVK9 8999, HaldenPDW4 14799, CorvinAR7 14799, Bastion12
+  14800, TallowDMR 14799, MorrowM60R 14800.
 - M4 in multiplayer (in progress): pick one of six weapons before a match,
   XP and levels kept on the phone with XP and level-up on the results screen,
   killstreak buttons (Room Scan, Overcharge, Sentry Drop) with host-checked
