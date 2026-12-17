@@ -123,3 +123,23 @@ Format: date — decision — why.
     ARENA" and a synthesised 120 BPM bed (`PLACEHOLDER_ART_RecapMusic`) until
     final copy and a licensed or commissioned track exist. The release check
     fails while the placeholder is referenced.
+25. **2026-12-17 — PvE rules in the engine-free core.** Wave pacing, spawn
+    order, alive cap (10), score, health and directional armour are in
+    `PveRun` / `EnemyDamage` with unit tests; the Unity side only places
+    portals and moves drones. Same split as the multiplayer rules.
+26. **2026-12-17 — No navmesh for PvE.** AR rooms are open floor bounded by
+    the detected walls, so drones steer directly at the player with simple
+    separation. Furniture is not detected, so drones may pass through it; a
+    room-mesh (LiDAR / depth) pass can add avoidance later.
+27. **2026-12-17 — Decals are pooled quads, not URP decal projectors.** Laid
+    on the hit point along the surface normal and parented to the hit
+    object. Projectors cost a depth prepass and a decal renderer feature on
+    mid-range phones; quads are one draw each and look the same on flat
+    walls and hulls.
+28. **2026-12-17 — Scan rule and skip.** The run starts when one floor and two
+    walls are found, after 20 s, or when the player taps START NOW. With no
+    floor plane, the floor is assumed 1.45 m below the camera; with no walls,
+    portals float 3 m away facing the player.
+29. **2026-12-17 — Every PvE run is recorded for the recap.** Highlights mode by
+    default (creator mode if enabled); the share screen opens at game over.
+    The Cam Mode REC button is hidden in PvE because both use the encoder.

@@ -8,7 +8,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ### Added
 - Engine-free rules core (`Roomfire.Core`): damage, falloff, armor, shot
   validation, scoring, assists, XP/levels, killstreaks, respawn, all 7 modes,
-  PvE waves, recap planning. 73 unit tests (run in .NET and in Unity EditMode).
+  PvE waves, recap planning, PvE runs. 81 unit tests (run in .NET and in Unity EditMode).
 - Cam Mode (M1, in progress): AR camera rig with light estimation and
   environment probes; first-person weapon with recoil springs, gyro sway, aim
   zoom, muzzle flash, pooled shell ejection, per-weapon audio, haptics
@@ -17,6 +17,10 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - 9:16 clip recording: GPU crop + watermark + NV12, async readback, native
   H.264/AAC encoders (iOS AVAssetWriter, Android MediaCodec), share sheet and
   save to gallery.
+- Defend the Room (M2, in progress): room scan (floor + walls), wall portals
+  with telegraph, Skitter / Warden / Breacher drones (placeholder models),
+  endless waves with breaks and best-wave record, directional damage and
+  regen, pooled impact decals, PvE HUD, recap at run end.
 - Video & sharing (spec §11): segmented match recording (highlights or creator
   full-match POV, HUD Full/Clean, game/mic/both on separate tracks, kill
   markers sidecar); automatic recap per player (intro, beat-synced highlights,
