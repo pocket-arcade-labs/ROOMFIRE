@@ -72,6 +72,7 @@ namespace Roomfire.Enemies
             _hud.StartNowRequested += () => { if (_scanner.IsScanning) _scanner.EndScan(); };
             _hud.PlayAgainRequested += Restart;
             _hud.MenuRequested += () => ExitRequested?.Invoke();
+            _hud.RecapRequested += () => _postMatch.OpenRecap();
             _poolRoot.gameObject.SetActive(false);
         }
 
@@ -253,15 +254,15 @@ namespace Roomfire.Enemies
             int best = PlayerPrefs.GetInt(BestWaveKey, 0);
             bool newBest = _run.Wave > best;
             if (newBest) { best = _run.Wave; PlayerPrefs.SetInt(BestWaveKey, best); PlayerPrefs.Save(); }
-            _hud.ShowOver(_run.Wave, best, _run.Kills, _run.Score, newBest);
             Haptics.Pulse(1f, 0.1f);
 
+            bool recap = false;
             if (_recording)
             {
                 _recording = false;
                 int wave = _run.Wave, kills = _run.Kills;
                 float acc = _shots > 0 ? Mathf.Clamp01((float)_shotHits / _shots) : 0f;
-                _postMatch.Finish(() => new RecapData
+                recap = _postMatch.Finish(() => new RecapData
                 {
                     PlayerName = "PLAYER",
                     ModeName = "DEFEND THE ROOM",
@@ -273,6 +274,7 @@ namespace Roomfire.Enemies
                     IsMvp = newBest,
                 }, true);
             }
+            _hud.ShowOver(_run.Wave, best, _run.Kills, _run.Score, newBest, recap);
         }
 
         private static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }

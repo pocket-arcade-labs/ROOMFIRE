@@ -25,6 +25,12 @@ namespace Roomfire.Core
 
         /// <summary>Allowed fraction of the weapon's shot interval, to absorb network jitter.</summary>
         public double FireRateTolerance = 0.75;
+        /// <summary>
+        /// Seconds before its end that the host counts a reload as done. The client sends the reload
+        /// when it starts and its first shot when it ends; both cross the network, so without this
+        /// the shot is refused whenever it travels faster than the reload message did.
+        /// </summary>
+        public double ReloadToleranceSeconds = 0.15;
 
         // Domination
         public int DominationZones = 3;

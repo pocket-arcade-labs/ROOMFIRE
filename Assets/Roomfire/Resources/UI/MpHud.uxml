@@ -144,6 +144,7 @@
             </ui:VisualElement>
             <ui:VisualElement name="mp-board" class="rf-mp__board" />
             <ui:Button name="mp-over-lobby" text="BACK TO ROOM" class="rf-cta" />
+            <ui:Button name="mp-over-recap" text="WATCH RECAP" class="rf-cta rf-cta--secondary" />
             <ui:Button name="mp-over-leave" text="LEAVE" class="rf-cta rf-cta--secondary" />
         </ui:VisualElement>
     </ui:VisualElement>

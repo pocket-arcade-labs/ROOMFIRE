@@ -19,7 +19,7 @@ two clear walls. Note device, OS, build, room size and lighting.
 - [ ] Wave 1 = 6 drones, Wardens from wave 2, Breacher from wave 4, 8 s breaks.
 - [ ] Damage edge points toward the attacker; health regenerates after 4 s.
 - [ ] Run over shows wave, best, kills, score; NEW BEST only when beaten.
-- [ ] Recap renders and the share screen opens; PLAY AGAIN and MENU work.
+- [ ] RUN OVER shows first; WATCH RECAP opens the share screen (progress, then the recap); PLAY AGAIN and MENU work.
 
 ## Performance
 - [ ] Wave 8+ with 10 drones holds ≥ 30 fps (target 60); 10-minute run without throttling.

@@ -30,6 +30,8 @@ namespace Roomfire.UI
         public enum Screen { None, Home, Lobby, Marker, Scan, Wait, Match, Over }
 
         private UIDocument _doc;
+        private SafeArea _safe;
+        private Button _overRecap;
         private VisualElement _root, _qr, _players, _waitPlayers, _markerImage, _board, _healthFill, _hitmarker, _holdFill, _dead;
         private VisualElement _home, _lobby, _marker, _scan, _wait, _match, _over;
         private Label _homeNote, _code, _mode, _lobbyNote, _scanTitle, _scanText, _waitText, _scoreA, _scoreB, _scoreALabel, _scoreBLabel;
@@ -62,6 +64,8 @@ namespace Roomfire.UI
         public event Action<int> WeaponStepRequested;
         public event Action<Roomfire.Core.Killstreak> StreakRequested;
         public event Action ScanCancelRequested, RescanRequested, LeaveRequested, AgainRequested;
+        /// <summary>WATCH RECAP on the results screen.</summary>
+        public event Action RecapRequested;
 
         public void Init(GameConfig config)
         {
@@ -70,10 +74,10 @@ namespace Roomfire.UI
             _doc.sortingOrder = 6;
             _doc.visualTreeAsset = Resources.Load<VisualTreeAsset>("UI/MpHud");
             var root = _doc.rootVisualElement;
-            root.pickingMode = PickingMode.Ignore;
             foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
             var own = Resources.Load<StyleSheet>("UI/MpHud");
             if (own != null) root.styleSheets.Add(own);
+            _safe = SafeArea.Attach(_doc);
 
             _root = root.Q("mp");
             _home = root.Q("mp-home");
@@ -93,6 +97,8 @@ namespace Roomfire.UI
             _board = root.Q("mp-board");
             _healthFill = root.Q("mp-health-fill");
             _hitmarker = root.Q("mp-hitmarker");
+            _safe.Changed += CentreHitmarker;
+            CentreHitmarker();
             _holdFill = root.Q("mp-hold-fill");
             _scoreABox = root.Q("mp-score-a");
             _scoreBBox = root.Q("mp-score-b");
@@ -165,6 +171,8 @@ namespace Roomfire.UI
             root.Q<Button>("mp-rescan").clicked += () => RescanRequested?.Invoke();
             root.Q<Button>("mp-leave").clicked += () => LeaveRequested?.Invoke();
             root.Q<Button>("mp-over-lobby").clicked += () => AgainRequested?.Invoke();
+            _overRecap = root.Q<Button>("mp-over-recap");
+            _overRecap.clicked += () => RecapRequested?.Invoke();
             root.Q<Button>("mp-over-leave").clicked += () => LeaveRequested?.Invoke();
 
             Show(Screen.None);
@@ -183,8 +191,12 @@ namespace Roomfire.UI
             Set(_match, s == Screen.Match);
             Set(_over, s == Screen.Over);
             if (s != Screen.Match) Set(_dead, false);
-            // The overlay is opaque to touches only where a panel is shown.
+            // Full-screen panels get a backdrop (which also takes touches); the match HUD and the
+            // camera scan pass touches through.
             _root.pickingMode = PickingMode.Ignore;
+            _safe.SetBackdrop(s == Screen.Marker ? SafeArea.BackdropLight
+                : s == Screen.Home || s == Screen.Lobby || s == Screen.Wait || s == Screen.Over ? SafeArea.Backdrop
+                : null);
             if (s == Screen.Match)
             {
                 _shownStreakMask = -1;
@@ -194,6 +206,13 @@ namespace Roomfire.UI
                 _shownA = _shownB = int.MinValue;
                 for (int i = 0; i < FeedLines; i++) { _feed[i].text = ""; _feedUntil[i] = 0f; _feed[i].AddToClassList("rf-mp__feed-line--empty"); }
             }
+        }
+
+        /// <summary>The hit marker frames the crosshair, which sits on the screen centre, not the safe area's.</summary>
+        private void CentreHitmarker()
+        {
+            var offset = _safe.CentreOffset;
+            _hitmarker.style.translate = new Translate(offset.x, offset.y);
         }
 
         private static void Set(VisualElement e, bool on) => e.EnableInClassList("rf-hidden", !on);
@@ -411,7 +430,11 @@ namespace Roomfire.UI
 
         // ------------------------------------------------------------------ results
 
-        public void ShowOver(string title, string mvp, string xp, float levelProgress, IReadOnlyList<MpRosterEntry> rows, bool canRestart)
+        /// <summary>
+        /// Results. BACK TO ROOM takes the host to the lobby and a client to the waiting screen, where
+        /// both can change weapon; <paramref name="recap"/> shows WATCH RECAP (a recap is being built).
+        /// </summary>
+        public void ShowOver(string title, string mvp, string xp, float levelProgress, IReadOnlyList<MpRosterEntry> rows, bool recap)
         {
             _overTitle.text = title;
             _overMvp.text = mvp;
@@ -424,8 +447,7 @@ namespace Roomfire.UI
                 var r = rows[i];
                 _board.Add(Row(r.Name, NumberText.Get(r.Kills), NumberText.Get(r.Deaths), NumberText.Get(Mathf.Max(0, r.Score)), r.IsLocal, r.Team));
             }
-            _over.Q<Button>("mp-over-lobby").text = canRestart ? "BACK TO ROOM" : "WAIT FOR HOST";
-            _over.Q<Button>("mp-over-lobby").SetEnabled(canRestart);
+            _overRecap.EnableInClassList("rf-hidden", !recap);
             Show(Screen.Over);
         }
 

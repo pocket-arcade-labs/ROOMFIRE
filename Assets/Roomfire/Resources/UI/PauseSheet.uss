@@ -1,0 +1,17 @@
+/* Pause sheet. Tokens from Tokens.uss; flat plate, hairline, no glow. The dim backdrop behind it
+   is the document root's (SafeArea.cs), so it reaches the screen edges. */
+.rf-pause { flex-grow: 1; justify-content: flex-end; }
+.rf-pause__sheet {
+    background-color: var(--rf-plate-strong);
+    border-width: var(--rf-hairline-width);
+    border-color: var(--rf-hairline);
+    border-radius: var(--rf-radius);
+    padding: var(--rf-space-4) var(--rf-space-4) var(--rf-space-3);
+    margin: 0 var(--rf-space-2) var(--rf-space-2);
+}
+.rf-pause__page { align-items: stretch; }
+.rf-pause__note {
+    font-size: var(--rf-type-caption); -unity-font: var(--rf-font-medium); color: var(--rf-ink-dim);
+    white-space: normal; margin-top: var(--rf-space-1);
+}
+.rf-pause__note--empty { display: none; }

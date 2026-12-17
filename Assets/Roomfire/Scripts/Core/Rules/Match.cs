@@ -583,7 +583,7 @@ namespace Roomfire.Core
 
         private void FinishReloadIfDue(PlayerState p, double now)
         {
-            if (p.ReloadDoneTime == double.NegativeInfinity || now < p.ReloadDoneTime) return;
+            if (p.ReloadDoneTime == double.NegativeInfinity || now < p.ReloadDoneTime - Rules.ReloadToleranceSeconds) return;
             var w = WeaponCatalog.Get(p.WeaponId);
             int need = w.MagazineSize - p.AmmoInMag;
             int take = Math.Min(need, p.AmmoReserve);

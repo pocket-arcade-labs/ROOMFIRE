@@ -7,9 +7,11 @@ using UnityEngine;
 namespace Roomfire.Recording
 {
     /// <summary>
-    /// Match end → stop the match recording → render the recap offline (progress bar) → share screen.
+    /// Match end → stop the match recording → render the recap offline → share screen on request.
     /// The game loop calls Begin when the match starts and Finish(data) when it ends; recap rendering
     /// only starts once gameplay has stopped, so it never costs gameplay frame rate (spec §11.4).
+    /// The results come first: the recap builds behind them and the share screen opens only from
+    /// WATCH RECAP (<see cref="OpenRecap"/>), showing progress, the video or the failure.
     /// </summary>
     public sealed class PostMatchFlow : MonoBehaviour
     {
@@ -29,30 +31,46 @@ namespace Roomfire.Recording
             _renderer = RecapRenderer.Create(transform);
             _recorder.Finished += OnRecordingFinished;
             _renderer.ProgressChanged += p => _share.SetProgress(p);
-            _renderer.Completed += path => _share.ShowVideo(path, _recording != null ? _recording.CreatorVideoPath : null);
+            _renderer.Completed += path => _share.SetVideo(path, _recording != null ? _recording.CreatorVideoPath : null);
             _renderer.Failed += () =>
             {
                 // A creator-mode recording is still worth keeping even when the recap fails.
                 if (_recording != null && !string.IsNullOrEmpty(_recording.CreatorVideoPath))
-                    _share.ShowVideo(_recording.CreatorVideoPath, null);
+                    _share.SetVideo(_recording.CreatorVideoPath, null);
                 else
-                    _share.ShowFailure("The recap could not be made on this phone");
+                    _share.SetFailure("The recap could not be made on this phone");
             };
         }
 
-        public void Begin(MatchRecorderOptions options) => _recorder.Begin(options);
+        /// <summary>Starts recording a match; a share screen left open from the last one closes.</summary>
+        public void Begin(MatchRecorderOptions options)
+        {
+            _share.Close();
+            _recorder.Begin(options);
+        }
 
         public void Mark(MomentKind kind) => _recorder.Mark(kind);
 
-        /// <summary>Ends the match recording; the share screen opens straight away with progress.</summary>
-        public void Finish(Func<RecapData> data, bool lastKillWasFinal)
+        /// <summary>
+        /// Ends the match recording and starts building the recap without covering the results.
+        /// Returns false when nothing was recorded, so the results offer no recap.
+        /// </summary>
+        public bool Finish(Func<RecapData> data, bool lastKillWasFinal)
         {
+            if (!_recorder.IsRecording)
+            {
+                _data = null;
+                return false;
+            }
             _data = data;
             if (lastKillWasFinal) _recorder.MarkLastKillFinal();
-            _share.ShowRendering();
-            if (_recorder.IsRecording) _recorder.End();
-            else _share.ShowFailure("Nothing was recorded this match");
+            _share.SetRendering();
+            _recorder.End();
+            return true;
         }
+
+        /// <summary>WATCH RECAP: opens the share screen in whatever state the recap has reached.</summary>
+        public void OpenRecap() => _share.Open();
 
         /// <summary>Stops recording without a recap (player left mid-match).</summary>
         public void Cancel()

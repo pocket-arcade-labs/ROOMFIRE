@@ -10,12 +10,15 @@ namespace Roomfire.UI
     /// Post-match / post-clip share screen (spec §11.1): progress while the recap renders, then a
     /// looping 9:16 preview with direct buttons (TikTok, Reels, Stories, WhatsApp, Save, system sheet).
     /// Buttons for apps that are not installed are hidden; MORE (system sheet) is always there.
+    /// The Set methods change what the screen shows without opening it, so a match recap can build
+    /// behind the results; <see cref="Open"/> shows it, and the preview plays only while open.
     /// </summary>
     public sealed class ShareScreen : MonoBehaviour
     {
         private const int PreviewWidth = 540, PreviewHeight = 960;
 
         private UIDocument _doc;
+        private SafeArea _safe;
         private VisualElement _root, _rendering, _preview, _targets, _progressFill;
         private Image _video;
         private Label _status, _percent, _note;
@@ -38,6 +41,7 @@ namespace Roomfire.UI
             foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
             var own = Resources.Load<StyleSheet>("UI/ShareScreen");
             if (own != null) root.styleSheets.Add(own);
+            _safe = SafeArea.Attach(_doc);
 
             _root = root.Q("share");
             _rendering = root.Q("share-rendering");
@@ -93,10 +97,10 @@ namespace Roomfire.UI
             };
         }
 
-        /// <summary>Opens in the "building" state; call SetProgress, then ShowVideo or ShowFailure.</summary>
-        public void ShowRendering()
+        /// <summary>Puts the screen in the "building" state; call SetProgress, then SetVideo or SetFailure.</summary>
+        public void SetRendering()
         {
-            Open();
+            _player.Stop();
             _path = null;
             _shownPercent = -1;
             SetProgress(0f);
@@ -116,9 +120,10 @@ namespace Roomfire.UI
             _percent.text = percent + "%";
         }
 
-        public void ShowFailure(string message)
+        public void SetFailure(string message)
         {
-            Open();
+            _player.Stop();
+            _path = null;
             _status.text = message;
             _percent.text = "";
             _rendering.RemoveFromClassList("rf-hidden");
@@ -126,10 +131,16 @@ namespace Roomfire.UI
             _targets.AddToClassList("rf-hidden");
         }
 
-        /// <summary>Shows the finished video. rawMatchPath (creator mode) adds SAVE FULL MATCH.</summary>
+        /// <summary>Opens straight onto a finished video (a Cam Mode clip).</summary>
         public void ShowVideo(string path, string rawMatchPath = null)
         {
+            SetVideo(path, rawMatchPath);
             Open();
+        }
+
+        /// <summary>The finished video, played when the screen is open. rawMatchPath (creator mode) adds SAVE FULL MATCH.</summary>
+        public void SetVideo(string path, string rawMatchPath = null)
+        {
             _path = path;
             _rawPath = rawMatchPath;
             _note.text = "";
@@ -150,7 +161,7 @@ namespace Roomfire.UI
             _player.targetTexture = _previewRt;
             _video.image = _previewRt;
             _player.url = "file://" + path;
-            _player.Play();
+            if (IsOpen) _player.Play();
         }
 
         public void Close()
@@ -159,13 +170,18 @@ namespace Roomfire.UI
             IsOpen = false;
             _player.Stop();
             _root.AddToClassList("rf-hidden");
+            _safe.SetBackdrop(null);
             Closed?.Invoke();
         }
 
-        private void Open()
+        /// <summary>Shows the screen in its current state: progress, preview or failure.</summary>
+        public void Open()
         {
+            if (IsOpen) return;
             IsOpen = true;
             _root.RemoveFromClassList("rf-hidden");
+            _safe.SetBackdrop(SafeArea.Backdrop);
+            if (!string.IsNullOrEmpty(_path)) _player.Play();
         }
 
         private void OnDestroy()

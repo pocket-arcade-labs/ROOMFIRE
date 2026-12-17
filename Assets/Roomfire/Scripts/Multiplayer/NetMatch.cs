@@ -15,6 +15,8 @@ namespace Roomfire.Multiplayer
         public LifeState Life;
         public bool Protected;
         public int Kills, Deaths, Score, WeaponId;
+        /// <summary>Shots the host accepted and the ones that hit, for the recap's accuracy.</summary>
+        public int ShotsFired, ShotsHit;
         /// <summary>Walk-back respawn hold progress 0..1.</summary>
         public float Hold;
         /// <summary>Earned, unused killstreaks: bit (1 &lt;&lt; (int)Killstreak).</summary>
@@ -451,6 +453,8 @@ namespace Roomfire.Multiplayer
                 w.U8((byte)p.WeaponId);
                 w.U8((byte)(Mathf.Clamp01(_holds.TryGetValue(p.Id, out var hold) ? hold : 0f) * 255f));
                 w.U8((byte)((p.EarnedStreakMask & 0x0F) | (p.HasOvercharge(now) ? 0x80 : 0)));
+                w.U16((ushort)Math.Min(p.ShotsFired, ushort.MaxValue));
+                w.U16((ushort)Math.Min(p.ShotsHit, ushort.MaxValue));
             }
             Session.SendToAll(w, true);
 
@@ -627,6 +631,8 @@ namespace Roomfire.Multiplayer
                 int streaks = r.U8();
                 v.StreakMask = streaks & 0x0F;
                 v.Overcharged = (streaks & 0x80) != 0;
+                v.ShotsFired = r.U16();
+                v.ShotsHit = r.U16();
                 _views[v.Id] = v;
             }
             if (phase != Phase)

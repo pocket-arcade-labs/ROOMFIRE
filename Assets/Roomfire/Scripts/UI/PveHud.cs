@@ -30,6 +30,8 @@ namespace Roomfire.UI
         private const float EdgeFadePerSecond = 2.2f;
 
         private UIDocument _doc;
+        private SafeArea _safe;
+        private Button _recap;
         private VisualElement _root, _scan, _over, _healthFill, _scanFill, _edgeL, _edgeR, _edgeT, _edgeB, _record;
         private Label _health, _wave, _left, _score, _banner, _scanFloor, _scanWalls, _overWave, _overBest, _overKills, _overScore;
         private float _edgeLA, _edgeRA, _edgeTA, _edgeBA, _bannerUntil;
@@ -40,6 +42,8 @@ namespace Roomfire.UI
         public event Action StartNowRequested;
         public event Action PlayAgainRequested;
         public event Action MenuRequested;
+        /// <summary>WATCH RECAP on the run-over screen.</summary>
+        public event Action RecapRequested;
 
         public void Init(GameConfig config)
         {
@@ -48,10 +52,10 @@ namespace Roomfire.UI
             _doc.sortingOrder = 5;
             _doc.visualTreeAsset = Resources.Load<VisualTreeAsset>("UI/PveHud");
             var root = _doc.rootVisualElement;
-            root.pickingMode = PickingMode.Ignore;
             foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
             var own = Resources.Load<StyleSheet>("UI/PveHud");
             if (own != null) root.styleSheets.Add(own);
+            _safe = SafeArea.Attach(_doc);
 
             _root = root.Q("pve");
             _scan = root.Q("pve-scan");
@@ -78,6 +82,8 @@ namespace Roomfire.UI
             root.Q<Button>("pve-scan-start").clicked += () => StartNowRequested?.Invoke();
             root.Q<Button>("pve-again").clicked += () => PlayAgainRequested?.Invoke();
             root.Q<Button>("pve-menu").clicked += () => MenuRequested?.Invoke();
+            _recap = root.Q<Button>("pve-recap");
+            _recap.clicked += () => RecapRequested?.Invoke();
 
             _waveText = new string[100];
             for (int i = 0; i < _waveText.Length; i++) _waveText[i] = "WAVE " + i;
@@ -89,6 +95,7 @@ namespace Roomfire.UI
             _root.AddToClassList("rf-hidden");
             _scan.AddToClassList("rf-hidden");
             _over.AddToClassList("rf-hidden");
+            _safe.SetBackdrop(null);
         }
 
         public void ShowScan()
@@ -96,6 +103,7 @@ namespace Roomfire.UI
             _root.RemoveFromClassList("rf-hidden");
             _over.AddToClassList("rf-hidden");
             _scan.RemoveFromClassList("rf-hidden");
+            _safe.SetBackdrop(SafeArea.BackdropDim);
             _shownWalls = -1;
             _shownFloor = true;
             SetScan(false, 0, 0f);
@@ -122,6 +130,7 @@ namespace Roomfire.UI
             _root.RemoveFromClassList("rf-hidden");
             _scan.AddToClassList("rf-hidden");
             _over.AddToClassList("rf-hidden");
+            _safe.SetBackdrop(null);
             _shownHealth = _shownWave = _shownLeft = _shownScore = _shownBreak = -1;
         }
 
@@ -178,11 +187,14 @@ namespace Roomfire.UI
             if (localDir.y > 0.5f) _edgeTA = a;
         }
 
-        public void ShowOver(int wave, int best, int kills, int score, bool newBest)
+        /// <summary>Run-over results. <paramref name="recap"/> shows WATCH RECAP (a recap is being built).</summary>
+        public void ShowOver(int wave, int best, int kills, int score, bool newBest, bool recap)
         {
             _root.RemoveFromClassList("rf-hidden");
             _scan.AddToClassList("rf-hidden");
             _over.RemoveFromClassList("rf-hidden");
+            _safe.SetBackdrop(SafeArea.Backdrop);
+            _recap.EnableInClassList("rf-hidden", !recap);
             _overWave.text = NumberText.Get(wave);
             _overBest.text = NumberText.Get(best);
             _overKills.text = NumberText.Get(kills);

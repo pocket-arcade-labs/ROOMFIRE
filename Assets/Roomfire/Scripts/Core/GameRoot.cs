@@ -25,6 +25,7 @@ namespace Roomfire
         public ArRig Rig { get; private set; }
         public WeaponRig Weapon { get; private set; }
         public HudController Hud { get; private set; }
+        public PauseSheet Pause { get; private set; }
         public ClipRecorder Recorder { get; private set; }
         public ShareScreen Share { get; private set; }
         public PostMatchFlow PostMatch { get; private set; }
@@ -68,7 +69,7 @@ namespace Roomfire
             Hud.Init(Config, Input, Rig.WorldCamera);
             Hud.BindWeapon(Weapon.Controller);
             Hud.CamModeRequested += EnterCamMode;
-            Hud.MenuRequested += ShowMenu;
+            Hud.MenuRequested += OpenPause;
             Hud.PveRequested += EnterPve;
             Hud.MpRequested += EnterMp;
 
@@ -98,6 +99,14 @@ namespace Roomfire
             Mp.Init(Config, Rig, Weapon, mpHud, PostMatch);
             Mp.ExitRequested += ShowMenu;
             Mp.WeaponHudRequested += OnMpWeaponHud;
+
+            Pause = uiGo.AddComponent<PauseSheet>();
+            Pause.Init(Config);
+            Pause.Closed += () => Time.timeScale = 1f;
+            Pause.ReanchorRequested += () => Mp.Reanchor();
+            Pause.LeaveConfirmed += LeaveFromPause;
+            // The sheet belongs to the weapon HUD: anything that takes the HUD away (results, menu) closes it.
+            Hud.ScreenShown += s => { if (s != UiScreen.Hud) Pause.Close(); };
 
             Hud.Show(UiScreen.Safety);
         }
@@ -185,6 +194,42 @@ namespace Roomfire
                 Hud.Show(UiScreen.Hud);
             }
             else Hud.Show(UiScreen.None);
+        }
+
+        /// <summary>MENU during play: the pause sheet. Defend the Room freezes; a multiplayer match cannot.</summary>
+        private void OpenPause()
+        {
+            if (Pause.IsOpen) return;
+            Hud.CancelFire();
+            var options = new PauseOptions();
+            if (Mp.IsActive)
+            {
+                if (!Mp.InMatch) return;
+                options.Note = "The match keeps running while this is open.";
+                options.ReanchorLabel = Mp.IsHost ? "SHOW ORIGIN MARKER" : "RE-SCAN ORIGIN MARKER";
+                options.LeaveTitle = "LEAVE THE MATCH?";
+                options.LeaveText = Mp.IsHost
+                    ? "You are hosting. Leaving closes the room and ends the match for everyone."
+                    : "You leave the room. The match goes on without you.";
+            }
+            else if (Pve.IsActive)
+            {
+                options.LeaveTitle = "END THIS RUN?";
+                options.LeaveText = "The run stops here and does not count toward your best wave.";
+                Time.timeScale = 0f;
+            }
+            else
+            {
+                options.LeaveTitle = "LEAVE CAM MODE?";
+                options.LeaveText = Recorder.IsRecording ? "The clip being recorded stops." : null;
+            }
+            Pause.Open(in options);
+        }
+
+        private void LeaveFromPause()
+        {
+            if (Mp.IsActive) Mp.LeaveMatch();
+            else ShowMenu();
         }
 
         private void ShowMenu()

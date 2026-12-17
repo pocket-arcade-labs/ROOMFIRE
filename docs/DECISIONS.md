@@ -296,3 +296,40 @@ Format: date — decision — why.
     The boxes were also what kept release CI red for missing hands (8); that
     tripwire is gone, so rigged hands are tracked in the known issues of each
     milestone report instead.
+
+46. **2026-12-17 — MENU opens a pause sheet; results come before the recap.**
+    MENU used to leave the match on touch-down, which for a host closed the
+    room for everyone. It now opens a bottom sheet: RESUME, RE-ANCHOR
+    (multiplayer only: a client re-scans the origin marker, the host shows it)
+    and LEAVE, which asks again on a second page and tells a host that leaving
+    closes the room. Defend the Room freezes while the sheet is open; a
+    multiplayer match cannot, so the sheet says the match keeps running, and
+    re-anchoring keeps the match and its recording going. Tapping the dimmed
+    space resumes. Leaving a multiplayer match goes to the multiplayer home
+    screen, not the main menu. At the end of a match or run the results show
+    first and the recap builds behind them; WATCH RECAP opens the share screen
+    at whatever stage it has reached. BACK TO ROOM on the results now works for
+    clients too and takes them to the waiting screen, where they can change
+    weapon before the next match.
+
+47. **2026-12-17 — Multiplayer ammo matches the host; protocol version 2.**
+    The client showed an infinite reserve while the host counted a finite one
+    and refused reloads from an empty reserve, so the client could fire shots
+    the host threw away. In a match the client's reserve is now finite and is
+    refilled when the host refills it (every spawn, and every Search and
+    Destroy round). Because the reload message and the first shot after it
+    cross the network separately, the host counts a reload as done 0.15 s
+    early (`MatchRules.ReloadToleranceSeconds`); otherwise about half of
+    those shots were refused. Snapshots now carry shots fired and hit, so the
+    multiplayer recap's accuracy is real (it always read 0%). That changes the
+    snapshot format, so the protocol version is 2 and a phone on an older build
+    cannot join a room on this one (or the reverse).
+
+48. **2026-12-17 — Every UI document keeps to the device safe area.**
+    `SafeArea` puts `Screen.safeArea` on each document root as padding (HUD,
+    Defend the Room, multiplayer, share screen, pause sheet) and re-applies it
+    when it changes. Full-screen veils are painted on the root itself, so they
+    still reach under the notch and home indicator. The crosshair and the hit
+    marker are moved back to the true screen centre, where the camera ray
+    goes, because the safe area is not symmetric. The off-screen recap card
+    document is rendered into video, not onto the screen, and is left as it was.

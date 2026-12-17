@@ -102,6 +102,71 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void ShotSentAsTheClientReloadEndsIsAccepted()
+        {
+            // The reload message and the first shot after it cross the network separately; a shot
+            // that arrives a little before the host's reload timer ends is still the client's first.
+            var m = NewMatch(GameModeKind.TeamDeathmatch, 2);
+            var p = m.Get(1);
+            p.AmmoInMag = 0;
+            double reload = WeaponCatalog.Get(p.WeaponId).ReloadSeconds;
+            Assert.IsTrue(m.Reload(1, 4));
+            Assert.AreEqual(ShotVerdict.Accepted, m.ProcessShot(Shot(m, 1, -1), 4 + reload - m.Rules.ReloadToleranceSeconds * 0.5, out _));
+            Assert.AreEqual(WeaponCatalog.Get(p.WeaponId).MagazineSize - 1, p.AmmoInMag);
+        }
+
+        [Test]
+        public void ShotWellBeforeTheReloadEndsIsRejected()
+        {
+            var m = NewMatch(GameModeKind.TeamDeathmatch, 2);
+            var p = m.Get(1);
+            p.AmmoInMag = 0;
+            double reload = WeaponCatalog.Get(p.WeaponId).ReloadSeconds;
+            Assert.IsTrue(m.Reload(1, 4));
+            Assert.AreEqual(ShotVerdict.OutOfAmmo, m.ProcessShot(Shot(m, 1, -1), 4 + reload - m.Rules.ReloadToleranceSeconds * 2, out _));
+            Assert.AreEqual(0, p.AmmoInMag);
+        }
+
+        [Test]
+        public void EmptyReserveRefusesReloadAndShots()
+        {
+            // The reserve is finite on the host, so the client's counter must run dry with it.
+            var m = NewMatch(GameModeKind.TeamDeathmatch, 2);
+            var p = m.Get(1);
+            p.AmmoInMag = 0;
+            p.AmmoReserve = 0;
+            Assert.IsFalse(m.Reload(1, 4));
+            Assert.AreEqual(ShotVerdict.OutOfAmmo, m.ProcessShot(Shot(m, 1, -1), 4, out _));
+        }
+
+        [Test]
+        public void ReloadTakesOnlyWhatTheReserveHolds()
+        {
+            var m = NewMatch(GameModeKind.TeamDeathmatch, 2);
+            var p = m.Get(1);
+            p.AmmoInMag = 0;
+            p.AmmoReserve = 7;
+            double reload = WeaponCatalog.Get(p.WeaponId).ReloadSeconds;
+            Assert.IsTrue(m.Reload(1, 4));
+            Assert.AreEqual(ShotVerdict.Accepted, m.ProcessShot(Shot(m, 1, -1), 4 + reload + 0.01, out _));
+            Assert.AreEqual(6, p.AmmoInMag);
+            Assert.AreEqual(0, p.AmmoReserve);
+        }
+
+        [Test]
+        public void ShotsFiredAndHitAreCountedForAccuracy()
+        {
+            var m = NewMatch(GameModeKind.TeamDeathmatch, 2);
+            var p = m.Get(1);
+            double interval = WeaponCatalog.Get(p.WeaponId).SecondsBetweenShots + 0.01;
+            m.ProcessShot(Shot(m, 1, -1), AfterProtection, out _);
+            m.ProcessShot(Shot(m, 1, 2), AfterProtection + interval, out _);
+            Assert.AreEqual(2, p.ShotsFired);
+            Assert.AreEqual(1, p.ShotsHit);
+            Assert.AreEqual(0.5f, p.Accuracy, 1e-6);
+        }
+
+        [Test]
         public void ReloadWithFullMagIsRefused()
         {
             var m = NewMatch(GameModeKind.TeamDeathmatch, 2);

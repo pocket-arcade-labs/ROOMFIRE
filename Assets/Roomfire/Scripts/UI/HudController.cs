@@ -24,6 +24,7 @@ namespace Roomfire.UI
         private static readonly string[] Numbers = BuildNumbers(999);
 
         private UIDocument _doc;
+        private SafeArea _safe;
         private VisualElement _hud, _menu, _safety, _toast, _ammoRoot, _reloadFill, _recordRoot;
         private Label _ammoMag, _ammoReserve, _weaponName, _recordTime, _modeLabel, _toastText, _menuNote;
         private VisualElement _btnFire, _btnAim, _btnReload, _btnMenu;
@@ -42,6 +43,7 @@ namespace Roomfire.UI
         public event Action CamModeRequested;
         public event Action PveRequested;
         public event Action MpRequested;
+        /// <summary>The in-match MENU button: opens the pause sheet, never leaves by itself.</summary>
         public event Action MenuRequested;
         public event Action RecordToggled;
 
@@ -54,6 +56,7 @@ namespace Roomfire.UI
             _doc.visualTreeAsset = config.HudLayout;
             var root = _doc.rootVisualElement;
             foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
+            _safe = SafeArea.Attach(_doc);
 
             _hud = root.Q("hud");
             _menu = root.Q("menu");
@@ -79,6 +82,9 @@ namespace Roomfire.UI
             _btnAim = root.Q("btn-aim");
             _btnReload = root.Q("btn-reload");
             _btnMenu = root.Q("btn-menu");
+            // The crosshair marks where the camera ray goes: the screen centre, not the safe area's.
+            _safe.Changed += CentreCrosshair;
+            CentreCrosshair();
 
             // FIRE is a hold button with multi-touch: track the pointer that pressed it.
             _btnFire.RegisterCallback<PointerDownEvent>(e =>
@@ -105,6 +111,16 @@ namespace Roomfire.UI
             _menuNote.text = "";
         }
 
+        private void CentreCrosshair()
+        {
+            var offset = _safe.CentreOffset;
+            _crosshair.style.marginLeft = offset.x;
+            _crosshair.style.marginTop = offset.y;
+        }
+
+        /// <summary>Lets go of FIRE (a sheet opened over the HUD while it was held).</summary>
+        public void CancelFire() => ReleaseFire(_firePointer);
+
         private void ReleaseFire(int pointerId)
         {
             if (_firePointer < 0 || pointerId != _firePointer) return;
@@ -129,6 +145,7 @@ namespace Roomfire.UI
             Set(_safety, s == UiScreen.Safety);
             Set(_menu, s == UiScreen.Menu);
             Set(_hud, s == UiScreen.Hud);
+            _safe.SetBackdrop(s == UiScreen.Safety || s == UiScreen.Menu ? SafeArea.Backdrop : null);
             if (s != UiScreen.Hud) ReleaseFire(_firePointer);
             ScreenShown?.Invoke(s);
         }
@@ -144,11 +161,18 @@ namespace Roomfire.UI
             {
                 _weapon.Fired -= OnFired;
                 _weapon.AimChanged -= OnAimChanged;
+                _weapon.Equipped -= OnEquipped;
             }
             _weapon = weapon;
             _weapon.Fired += OnFired;
             _weapon.AimChanged += OnAimChanged;
-            _weaponName.text = weapon.Definition.DisplayName.ToUpperInvariant();
+            _weapon.Equipped += OnEquipped;
+            OnEquipped(weapon.Definition);
+        }
+
+        private void OnEquipped(WeaponDefinition def)
+        {
+            _weaponName.text = def.DisplayName.ToUpperInvariant();
             _shownMag = _shownReserve = -1;
         }
 

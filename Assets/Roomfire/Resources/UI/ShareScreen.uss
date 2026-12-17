@@ -1,8 +1,7 @@
 /* Share screen. Uses the tokens from Tokens.uss: 8 pt grid, Inter, flat plates, hairlines. */
 .rf-share {
-    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
-    background-color: var(--rf-plate-strong);
-    padding: var(--rf-space-8) var(--rf-space-4) var(--rf-space-6) var(--rf-space-4);
+    flex-grow: 1;
+    padding: var(--rf-space-4) var(--rf-space-4) var(--rf-space-6) var(--rf-space-4);
     flex-direction: column;
 }
 .rf-share__header { flex-direction: row; justify-content: space-between; align-items: center; height: var(--rf-touch-min); }

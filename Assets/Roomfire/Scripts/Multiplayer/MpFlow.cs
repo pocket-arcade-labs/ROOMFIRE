@@ -38,6 +38,10 @@ namespace Roomfire.Multiplayer
         private const float ObjectiveTextInterval = 0.25f;
 
         public bool IsActive => _state != State.Off;
+        /// <summary>A match is on screen (not lobby, results or a mid-match re-anchor).</summary>
+        public bool InMatch => _state == State.Match;
+        /// <summary>This phone hosts the room: leaving closes it for everyone.</summary>
+        public bool IsHost => _session.IsHost;
         public event Action ExitRequested;
         /// <summary>The match needs the weapon HUD (true) or the overlay only (false).</summary>
         public event Action<bool, string> WeaponHudRequested;
@@ -65,6 +69,10 @@ namespace Roomfire.Multiplayer
         private LifeState _shownLife = LifeState.Alive;
         private KillEvent _lastDeath;
         private bool _haveLastDeath;
+        // Re-anchoring from the pause sheet: the match runs on while the origin is scanned or shown.
+        private bool _reanchoring;
+        // The host refills ammo on every spawn: after each death, and for everyone when an S&D round starts.
+        private int _ammoDeaths, _ammoRound;
 
         private Volume _greyscale;
         private UniversalAdditionalCameraData _cameraData, _viewModelData;
@@ -110,13 +118,23 @@ namespace Roomfire.Multiplayer
             _hud.BackRequested += () => Exit();
             _hud.ModeStepRequested += StepMode;
             _hud.ShowMarkerRequested += OnShowMarker;
-            _hud.MarkerDoneRequested += () => { if (_state == State.HostMarker) ShowLobby(); };
+            _hud.MarkerDoneRequested += () =>
+            {
+                if (_state != State.HostMarker) return;
+                if (_reanchoring) ResumeMatch();
+                else ShowLobby();
+            };
             _hud.StartRequested += OnStart;
             _hud.CloseRequested += () => LeaveToHome("");
-            _hud.ScanCancelRequested += () => LeaveToHome("");
+            _hud.ScanCancelRequested += () =>
+            {
+                if (_reanchoring) ResumeMatch(); // keep the origin it had
+                else LeaveToHome("");
+            };
             _hud.RescanRequested += () => { if (_state == State.ClientWait) BeginOriginScan(); };
             _hud.LeaveRequested += () => LeaveToHome("");
             _hud.AgainRequested += OnAgain;
+            _hud.RecapRequested += () => _postMatch.OpenRecap();
 
             _cameraData = rig.WorldCamera.GetComponent<UniversalAdditionalCameraData>();
             if (rig.ViewModelCamera != null) _viewModelData = rig.ViewModelCamera.GetComponent<UniversalAdditionalCameraData>();
@@ -193,6 +211,9 @@ namespace Roomfire.Multiplayer
             if (notify) ExitRequested?.Invoke();
         }
 
+        /// <summary>Pause sheet LEAVE: out of the room, back to the multiplayer home screen.</summary>
+        public void LeaveMatch() => LeaveToHome("");
+
         private void LeaveToHome(string note)
         {
             Teardown();
@@ -218,6 +239,8 @@ namespace Roomfire.Multiplayer
             ClearStreakMarks();
             _haveLastDeath = false;
             _shownLife = LifeState.Alive;
+            _reanchoring = false;
+            _weapon.Controller.InfiniteReserve = true;
             if (_equippedId != _config.DefaultWeaponId) Equip(_config.DefaultWeaponId);
             _weapon.Controller.ShooterId = 0;
             WeaponHudRequested?.Invoke(false, null);
@@ -310,12 +333,23 @@ namespace Roomfire.Multiplayer
             EnterMatch();
         }
 
+        /// <summary>
+        /// BACK TO ROOM on the results: the host returns to the lobby, a client to the waiting
+        /// screen; both can change weapon there before the next match.
+        /// </summary>
         private void OnAgain()
         {
-            if (!_session.IsHost || _state != State.Over) return;
-            _session.MatchLocked = false;
+            if (_state != State.Over) return;
             WeaponHudRequested?.Invoke(false, null);
-            ShowLobby();
+            if (_session.IsHost)
+            {
+                _session.MatchLocked = false;
+                ShowLobby();
+                return;
+            }
+            _state = State.ClientWait;
+            _hud.ShowWait("Waiting for the host to start the next match.");
+            RefreshRoster();
         }
 
         // ------------------------------------------------------------------ client
@@ -354,6 +388,11 @@ namespace Roomfire.Multiplayer
         private void OnAnchored()
         {
             if (_session.IsHost || _state != State.ScanOrigin) return;
+            if (_reanchoring)
+            {
+                ResumeMatch();
+                return;
+            }
             if (_match != null && _match.Phase == MatchPhase.Running) EnterMatch();
             else
             {
@@ -438,6 +477,20 @@ namespace Roomfire.Multiplayer
             _hp = 100f;
             _shownLife = LifeState.Alive;
             _haveLastDeath = false;
+            _reanchoring = false;
+            // The host counts a finite reserve; the client's counter has to run dry with it.
+            _weapon.Controller.InfiniteReserve = false;
+            _weapon.Controller.Refill();
+            _ammoDeaths = _match.Local.Deaths;
+            _ammoRound = _match.Objectives.Round;
+            ShowMatchUi();
+            if (_recording) _postMatch.Cancel();
+            _postMatch.Begin(RecordingSettings.MatchOptions);
+            _recording = true;
+        }
+
+        private void ShowMatchUi()
+        {
             var mode = _match.Mode;
             var rules = RulesFor(mode);
             _hud.Show(MpHud.Screen.Match);
@@ -447,9 +500,37 @@ namespace Roomfire.Multiplayer
             _ringB.startColor = _ringB.endColor = rules.Teams ? ColorOf(Team.Bravo) : ColorOf(Team.None);
             ShowWorldMarks(true);
             WeaponHudRequested?.Invoke(true, ModeName(mode));
-            if (_recording) _postMatch.Cancel();
-            _postMatch.Begin(RecordingSettings.MatchOptions);
-            _recording = true;
+        }
+
+        /// <summary>
+        /// Pause sheet RE-ANCHOR (spec §5.1): a client scans the host's origin marker again; the host
+        /// shows its marker so friends can. The match keeps running and keeps recording meanwhile.
+        /// </summary>
+        public void Reanchor()
+        {
+            if (_state != State.Match) return;
+            _reanchoring = true;
+            WeaponHudRequested?.Invoke(false, null);
+            if (_session.IsHost)
+            {
+                _marker.AnchorAsHostScreen(_rig.WorldCamera.transform);
+                SendOrigin(-1);
+                _hud.ShowMarker(OriginMarker.Texture, OriginMarker.ScreenWidthMeters);
+                _state = State.HostMarker;
+            }
+            else BeginOriginScan();
+        }
+
+        /// <summary>Back from a re-anchor (locked, done or cancelled) to the running match.</summary>
+        private void ResumeMatch()
+        {
+            _reanchoring = false;
+            _marker.StopScan();
+            if (_match == null || _match.Phase != MatchPhase.Running) return;
+            _state = State.Match;
+            // Re-shows the death panel if the player is down; the match HUD hid it.
+            _shownLife = LifeState.Alive;
+            ShowMatchUi();
         }
 
         private MatchRules RulesFor(GameModeKind mode)
@@ -473,6 +554,11 @@ namespace Roomfire.Multiplayer
         {
             if (_match == null) return;
             if (_session.IsHost) _session.MatchLocked = false;
+            if (_reanchoring)
+            {
+                _reanchoring = false;
+                _marker.StopScan();
+            }
             SetGreyscale(false);
             _killLine.enabled = false;
             ShowWorldMarks(false);
@@ -497,10 +583,7 @@ namespace Roomfire.Multiplayer
             float levelProgress = after >= Progression.MaxLevel ? 1f : (float)into / Progression.XpToAdvance(after);
             string xpLine = "+" + xp + " XP   LEVEL " + after + (after > before ? "   LEVEL UP" : "");
 
-            BuildRoster(true);
-            _hud.ShowOver(title, mvp, xpLine, levelProgress, _roster, _session.IsHost);
-            _state = State.Over;
-
+            bool recapComing = false;
             if (_recording)
             {
                 _recording = false;
@@ -512,10 +595,15 @@ namespace Roomfire.Multiplayer
                     Outcome = outcome,
                     Kills = me.Kills,
                     Deaths = me.Deaths,
+                    Accuracy = me.ShotsFired > 0 ? Mathf.Clamp01((float)me.ShotsHit / me.ShotsFired) : 0f,
                     IsMvp = res.MvpId == _session.LocalPlayerId,
                 };
-                _postMatch.Finish(() => recap, false);
+                recapComing = _postMatch.Finish(() => recap, false);
             }
+
+            BuildRoster(true);
+            _hud.ShowOver(title, mvp, xpLine, levelProgress, _roster, recapComing);
+            _state = State.Over;
         }
 
         private void Update()
@@ -578,6 +666,13 @@ namespace Roomfire.Multiplayer
             UpdateStreakMarks(me);
 
             if (me.WeaponId > 0 && me.WeaponId != _equippedId) Equip(me.WeaponId);
+            int round = _match.Objectives.Round;
+            if (me.Life == LifeState.Alive && (me.Deaths != _ammoDeaths || round != _ammoRound))
+            {
+                _ammoDeaths = me.Deaths;
+                _ammoRound = round;
+                _weapon.Controller.Refill();
+            }
 
             UpdateLife(me, rules);
             if (_match.IsObjectiveMode) UpdateObjectives(me);

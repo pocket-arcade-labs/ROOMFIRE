@@ -46,6 +46,7 @@
             </ui:VisualElement>
             <ui:Label name="pve-over-record" text="NEW BEST" class="rf-pve__record rf-hidden" />
             <ui:Button name="pve-again" text="PLAY AGAIN" class="rf-cta" />
+            <ui:Button name="pve-recap" text="WATCH RECAP" class="rf-cta rf-cta--secondary" />
             <ui:Button name="pve-menu" text="MENU" class="rf-cta rf-cta--secondary" />
         </ui:VisualElement>
     </ui:VisualElement>

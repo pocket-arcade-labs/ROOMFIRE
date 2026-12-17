@@ -35,9 +35,15 @@ namespace Roomfire.Weapons
         public float ReloadProgress => IsReloading ? Mathf.Clamp01(1f - (_reloadEnd - Time.time) / Mathf.Max(0.01f, Definition.Stats.ReloadSeconds)) : 0f;
         /// <summary>Current total spread half-angle in degrees.</summary>
         public float CurrentSpread => (IsAiming ? Definition.Stats.AimSpread : Definition.Stats.HipSpread) + Bloom;
+        /// <summary>
+        /// True outside multiplayer. A multiplayer match turns it off so the reserve counts down
+        /// exactly as the host's copy does (<see cref="Match"/> refuses reloads from an empty reserve).
+        /// </summary>
         public bool InfiniteReserve = true;
         public int ShooterId;
 
+        /// <summary>A weapon was equipped (also raised on <see cref="Init"/>).</summary>
+        public event Action<WeaponDefinition> Equipped;
         public event Action<ShotEvent> Fired;
         /// <summary>Every pellet that hits something (decals); raised before Fired.</summary>
         public event Action<RaycastHit> Impact;
@@ -67,8 +73,15 @@ namespace Roomfire.Weapons
         public void Equip(WeaponDefinition def)
         {
             Definition = def;
-            AmmoInMag = def.Stats.MagazineSize;
-            AmmoReserve = def.Stats.ReserveAmmo;
+            Refill();
+            Equipped?.Invoke(def);
+        }
+
+        /// <summary>Full magazine and reserve, reload cancelled: what the host gives a player on every spawn.</summary>
+        public void Refill()
+        {
+            AmmoInMag = Definition.Stats.MagazineSize;
+            AmmoReserve = Definition.Stats.ReserveAmmo;
             IsReloading = false;
             Bloom = 0f;
             _nextShotTime = 0f;

@@ -161,7 +161,8 @@ namespace Roomfire.Core
     /// </summary>
     public struct JoinInfo
     {
-        public const int ProtocolVersion = 1;
+        /// <summary>2: snapshots carry each player's shots fired and hit.</summary>
+        public const int ProtocolVersion = 2;
         public const string Scheme = "roomfire://join";
         /// <summary>Join code alphabet: no 0/O/1/I/L so it can be read aloud and typed.</summary>
         public const string CodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";

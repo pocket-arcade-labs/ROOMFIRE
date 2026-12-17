@@ -64,7 +64,7 @@ namespace Roomfire.Tests
             Assert.That(back.Ip, Is.EqualTo("192.168.1.20"));
             Assert.That(back.Port, Is.EqualTo(7777));
             Assert.That(back.Code, Is.EqualTo("K7Q2MX"));
-            Assert.That(back.Version, Is.EqualTo(1));
+            Assert.That(back.Version, Is.EqualTo(JoinInfo.ProtocolVersion));
         }
 
         [TestCase("https://example.com")]
