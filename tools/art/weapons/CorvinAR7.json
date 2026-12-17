@@ -1,0 +1,33 @@
+{
+  "name": "CorvinAR7",
+  "real_type": "M4-pattern 5.56 mm carbine, free-float rail, 6-position stock",
+  "source": "ArtSource/Weapons/CorvinAR7/CorvinAR7_high.glb",
+  "axes": {"forward": "+x", "up": "+z", "right": "-y"},
+  "overall_length_mm": 800.0,
+  "trigger_y_mm": 291.0,
+  "default_material": "anod",
+  "regions": [
+    {"name": "rear_sight", "material": "polymer", "box": [254, 300, 209, 258]},
+    {"name": "front_sight", "material": "polymer", "box": [622, 664, 214, 258]},
+    {"name": "stock", "material": "polymer", "box": [-2, 163, 55, 206], "wear": 0.8},
+    {"name": "castle_nut", "material": "steel", "box": [206, 222, 163, 201]},
+    {"name": "grip", "material": "polymer", "wear": 0.9,
+     "poly": [[236, 131], [262, 131], [262, 100], [259, 90], [270, 80], [268, 75], [257, 74], [246, 48], [250, 41], [244, 31], [236, 31], [185, 46], [183, 53], [205, 82], [224, 110], [233, 121]]},
+    {"name": "trigger", "material": "steel", "box": [283, 300, 103, 130], "x": [-4.5, 4.5], "wear": 1.5},
+    {"name": "mag_release", "material": "steel", "box": [316, 329, 132, 153], "x": [9, 40], "wear": 1.6},
+    {"name": "forward_assist", "material": "steel", "box": [223, 241, 186, 213], "x": [6, 40], "wear": 1.5},
+    {"name": "dust_cover", "material": "steel", "box": [331, 390, 172, 197], "x": [11, 40], "wear": 1.3},
+    {"name": "magazine", "material": "mag", "wear": 1.5,
+     "poly": [[321, 99], [395, 113], [416, 12], [410, -4], [348, -4], [336, 40]]},
+    {"name": "barrel_in_rail", "material": "steel", "box": [394, 662, 166, 206], "x": [-11.5, 11.5]},
+    {"name": "handguard", "material": "anod_dark", "box": [393, 663, 160, 218], "wear": 1.2},
+    {"name": "barrel", "material": "steel", "box": [662, 802, 150, 215], "wear": 1.3}
+  ],
+  "landmarks": {
+    "eject": [15, 360, 185],
+    "rear_sight": [262, 248],
+    "front_sight": [630, 248],
+    "grip": [225, 85],
+    "support": [520, 158]
+  }
+}
