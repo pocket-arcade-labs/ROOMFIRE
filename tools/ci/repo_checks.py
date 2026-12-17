@@ -13,9 +13,13 @@ Checks:
 Exit code 1 on any failure.
 """
 import argparse
+import os
 import re
 import subprocess
 import sys
+
+# Paths below are repo-relative; main() runs from the repository root wherever it is called from.
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 FORBIDDEN_FILE_PATTERNS = [
     r"(^|/)\.env(\.|$)",
@@ -92,6 +96,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--release", action="store_true", help="also fail on PLACEHOLDER art")
     args = ap.parse_args()
+    os.chdir(REPO_ROOT)
 
     errors = []
     files = tracked_files()

@@ -32,10 +32,10 @@
     /* Colour is reserved for meaning, and every colour cue also has a shape, place or label.
        Accent marks what matters on a screen and is its own hue, never a team's or danger's.
        Ally and enemy are per viewer (ColorScheme.cs): your side is always the ally colour while
-       the plates keep the spoken names ALPHA and BRAVO. Red means danger only. The ally, enemy,
-       accent, danger and ok values are swapped by the colour-blind presets below, and
-       ColorScheme.cs repeats ally and enemy for lines drawn in the room (repo_checks.py keeps
-       the two in step). */
+       the plates keep the spoken names ALPHA and BRAVO. Red means danger only; an elimination is
+       confirmed in the accent. The ally, enemy, accent, danger and ok values are swapped by the
+       colour-blind presets below, and ColorScheme.cs repeats ally and enemy for lines drawn in
+       the room (repo_checks.py keeps the two in step). */
     --rf-accent: rgb(244, 200, 56);
     /* Text and glyphs on an accent fill. */
     --rf-on-accent: rgb(14, 15, 16);
@@ -56,8 +56,9 @@
 
 /* Colour-blind presets: ColorScheme puts one of these classes on each document root, and the
    tokens below override the standard ones there. Ally and enemy stay on the axis each kind of
-   colour vision still separates (blue against yellow, or cyan against rose for tritan), and
-   danger differs from enemy in lightness. Proposals until checked on phones. */
+   colour vision still separates (blue against yellow, or cyan against pink for tritan), and
+   danger differs from enemy in lightness. Tritan's ok is a yellow-green, clear of the cyan ally
+   that a plain green would meet. Proposals until checked on phones. */
 .rf-palette--protan {
     --rf-accent: rgb(214, 130, 200);
     --rf-ally: rgb(86, 180, 233);
@@ -75,7 +76,7 @@
 .rf-palette--tritan {
     --rf-accent: rgb(190, 150, 250);
     --rf-ally: rgb(64, 196, 200);
-    --rf-enemy: rgb(236, 88, 120);
+    --rf-enemy: rgb(250, 130, 170);
     --rf-danger: rgb(176, 24, 24);
-    --rf-ok: rgb(120, 190, 110);
+    --rf-ok: rgb(170, 210, 60);
 }

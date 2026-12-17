@@ -18,8 +18,10 @@ namespace Roomfire.UI
     }
 
     /// <summary>
-    /// In-match pause sheet opened by MENU: RESUME, RE-ANCHOR (multiplayer, spec §5.1) and LEAVE,
-    /// which asks again on a second page before anything is lost, so no single touch ends a match.
+    /// In-match pause sheet opened by MENU: RESUME, RE-ANCHOR (multiplayer, spec §5.1), COLOURS,
+    /// which steps through the colour-blind presets (<see cref="ColorScheme"/>) and shows the change
+    /// at once, and LEAVE, which asks again on a second page before anything is lost, so no single
+    /// touch ends a match.
     /// The view only: <see cref="GameRoot"/> decides what pausing means in each mode.
     /// </summary>
     public sealed class PauseSheet : MonoBehaviour
@@ -28,7 +30,7 @@ namespace Roomfire.UI
         private SafeArea _safe;
         private VisualElement _pause, _main, _confirm;
         private Label _note, _confirmTitle, _confirmText;
-        private Button _reanchor;
+        private Button _reanchor, _palette;
 
         public bool IsOpen { get; private set; }
 
@@ -58,12 +60,18 @@ namespace Roomfire.UI
             _confirmTitle = root.Q<Label>("pause-confirm-title");
             _confirmText = root.Q<Label>("pause-confirm-text");
             _reanchor = root.Q<Button>("pause-reanchor");
+            _palette = root.Q<Button>("pause-palette");
 
             root.Q<Button>("pause-resume").clicked += Close;
             _reanchor.clicked += () =>
             {
                 Close();
                 ReanchorRequested?.Invoke();
+            };
+            _palette.clicked += () =>
+            {
+                ColorScheme.CyclePreset();
+                ShowPalette();
             };
             root.Q<Button>("pause-leave").clicked += () => ShowPage(confirm: true);
             root.Q<Button>("pause-confirm-cancel").clicked += () => ShowPage(confirm: false);
@@ -83,6 +91,7 @@ namespace Roomfire.UI
             if (!string.IsNullOrEmpty(options.ReanchorLabel)) _reanchor.text = options.ReanchorLabel;
             _confirmTitle.text = options.LeaveTitle;
             SetText(_confirmText, options.LeaveText);
+            ShowPalette();
             ShowPage(confirm: false);
             _pause.RemoveFromClassList("rf-hidden");
             _safe.SetBackdrop(SafeArea.BackdropDim);
@@ -103,6 +112,8 @@ namespace Roomfire.UI
             _main.EnableInClassList("rf-hidden", confirm);
             _confirm.EnableInClassList("rf-hidden", !confirm);
         }
+
+        private void ShowPalette() => _palette.text = "COLOURS: " + ColorScheme.NameOf(ColorScheme.Preset);
 
         private static void SetText(Label label, string text)
         {

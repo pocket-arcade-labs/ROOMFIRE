@@ -511,3 +511,24 @@ Format: date — decision — why.
     accent sits near ok or ally in some, so it always comes with text.
     The recap cards keep the standard palette because the video is
     shared. Check every preset on phones over a bright and a dark room.
+
+58. **2026-12-17 — Colour system review fixes.** Room Scan posts take
+    the enemy colour of the current preset instead of a fixed red, so
+    under protan and deutan they are yellow like every other enemy cue.
+    Objectives in the room now say ally or enemy by shape as well as
+    colour: your side's zone and flag-base rings are smooth, the other
+    side's are toothed, and an unclaimed zone is a thin ring; a claim arc
+    is toothed while the other side takes the zone; flag poles end in a
+    chevron (your flag) or a diamond (theirs), and Kill Confirmed tags
+    are diamonds to confirm (enemy) and chevrons to deny (ally), the
+    same shape language as the planned friend-or-foe plates. The pause
+    sheet gains a COLOURS row that steps STANDARD, RED-WEAK,
+    GREEN-WEAK, BLUE-WEAK and applies at once, room lines included;
+    a settings screen can take it over later. The elimination hit marker
+    is drawn in the accent instead of danger red, so red keeps meaning
+    danger only. Tritan enemy is now pink (250, 130, 170) and tritan ok
+    a yellow-green (170, 210, 60): by simulated colour vision the old
+    rose enemy sat close to the dark danger red and the old green ok
+    close to the cyan ally. Still to check on phones with the other
+    presets. The kill-cam line from your killer stays red: it marks
+    danger to you, not a side.

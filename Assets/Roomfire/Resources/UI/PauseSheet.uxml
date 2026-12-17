@@ -1,6 +1,6 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
-    <!-- In-match pause sheet (spec §5.1): resume, re-anchor, and leave behind a confirmation.
-         Tapping the dimmed space above the sheet resumes. -->
+    <!-- In-match pause sheet (spec §5.1): resume, re-anchor, colour preset, and leave behind a
+         confirmation. Tapping the dimmed space above the sheet resumes. -->
     <ui:VisualElement name="pause" class="rf-pause rf-hidden">
         <ui:VisualElement name="pause-sheet" class="rf-pause__sheet">
             <ui:VisualElement name="pause-main" class="rf-pause__page">
@@ -8,6 +8,7 @@
                 <ui:Label name="pause-note" text="" class="rf-pause__note" />
                 <ui:Button name="pause-resume" text="RESUME" class="rf-cta" />
                 <ui:Button name="pause-reanchor" text="RE-SCAN ORIGIN MARKER" class="rf-cta rf-cta--secondary" />
+                <ui:Button name="pause-palette" text="COLOURS: STANDARD" class="rf-cta rf-cta--secondary" />
                 <ui:Button name="pause-leave" text="LEAVE" class="rf-cta rf-cta--secondary" />
             </ui:VisualElement>
             <ui:VisualElement name="pause-confirm" class="rf-pause__page rf-hidden">

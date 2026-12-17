@@ -188,22 +188,22 @@ namespace Roomfire.UI
 
     /// <summary>
     /// Multiplayer hit marker: an X around the crosshair in three states (<see cref="HitConfirmKind"/>).
-    /// A hit is a solid ink X, a shot blocked by spawn protection a hollow X, an elimination a red X
+    /// A hit is a solid ink X, a shot blocked by spawn protection a hollow X, an elimination an accent X
     /// that grows with a short bar under it; every state carries a dark under-stroke for live video.
     /// Each confirm restarts the pop; timing comes from <see cref="HitConfirm"/>. Repaints only while shown.
-    /// Ink and danger colours come from the USS custom properties <c>--rf-hitmarker-ink</c> and
-    /// <c>--rf-hitmarker-danger</c> (set from the theme tokens), with the token values as fallback.
+    /// Ink and elimination colours come from the USS custom properties <c>--rf-hitmarker-ink</c> and
+    /// <c>--rf-hitmarker-kill</c> (set from the theme tokens), with the token values as fallback.
     /// </summary>
     [UxmlElement]
     public partial class HitMarker : VisualElement
     {
         private const float Inner = 9f, Outer = 22f, BarGap = 10f, BarHalf = 13f;
         private static readonly CustomStyleProperty<Color> InkProperty = new CustomStyleProperty<Color>("--rf-hitmarker-ink");
-        private static readonly CustomStyleProperty<Color> DangerProperty = new CustomStyleProperty<Color>("--rf-hitmarker-danger");
+        private static readonly CustomStyleProperty<Color> KillProperty = new CustomStyleProperty<Color>("--rf-hitmarker-kill");
         private static readonly Color Shadow = new Color(0f, 0f, 0f, 0.6f);
 
         private Color _ink = new Color(0.949f, 0.945f, 0.925f);
-        private Color _danger = new Color(0.839f, 0.251f, 0.204f);
+        private Color _kill = new Color(0.957f, 0.784f, 0.22f);
         private HitConfirmKind _kind;
         private float _shownAt = float.NegativeInfinity;
         private float _elapsed = float.PositiveInfinity;
@@ -218,7 +218,7 @@ namespace Roomfire.UI
         private void OnStyleResolved(CustomStyleResolvedEvent e)
         {
             if (e.customStyle.TryGetValue(InkProperty, out var ink)) _ink = ink;
-            if (e.customStyle.TryGetValue(DangerProperty, out var danger)) _danger = danger;
+            if (e.customStyle.TryGetValue(KillProperty, out var kill)) _kill = kill;
             MarkDirtyRepaint();
         }
 
@@ -259,7 +259,7 @@ namespace Roomfire.UI
             var p = ctx.painter2D;
             p.lineCap = LineCap.Butt;
             var shadow = new Color(Shadow.r, Shadow.g, Shadow.b, Shadow.a * alpha);
-            var ink = _kind == HitConfirmKind.Elimination ? _danger : _ink;
+            var ink = _kind == HitConfirmKind.Elimination ? _kill : _ink;
             ink.a = alpha;
 
             if (_kind == HitConfirmKind.Blocked)

@@ -22,7 +22,7 @@ namespace Roomfire.UI
     /// as a class on their root (<see cref="Attach"/>), which swaps the colour tokens defined in
     /// Tokens.uss; lines drawn in the room take <see cref="TeamColor"/>, whose ally and enemy values
     /// repeat the tokens (repo_checks.py keeps them in step). The preset is kept in PlayerPrefs and
-    /// chosen with <see cref="SetPreset"/> until a settings screen offers it.
+    /// chosen with <see cref="SetPreset"/>, which the pause sheet offers until a settings screen does.
     /// </summary>
     public static class ColorScheme
     {
@@ -31,6 +31,8 @@ namespace Roomfire.UI
 
         /// <summary>Root class per preset; Standard has none.</summary>
         private static readonly string[] Classes = { null, "rf-palette--protan", "rf-palette--deutan", "rf-palette--tritan" };
+        /// <summary>Name shown for each preset where the player chooses it.</summary>
+        private static readonly string[] Names = { "STANDARD", "RED-WEAK", "GREEN-WEAK", "BLUE-WEAK" };
 
         // Ally and enemy per preset, the same values as --rf-ally and --rf-enemy in Tokens.uss.
         private static readonly Color32[] Ally =
@@ -45,13 +47,23 @@ namespace Roomfire.UI
             new Color32(240, 128, 40, 255),
             new Color32(240, 228, 66, 255),
             new Color32(240, 228, 66, 255),
-            new Color32(236, 88, 120, 255),
+            new Color32(250, 130, 170, 255),
         };
         private static readonly Color Neutral = new Color(0.92f, 0.92f, 0.9f, 0.85f);
 
         private static readonly List<VisualElement> Roots = new List<VisualElement>();
         private static bool _loaded;
         private static ColorPreset _preset;
+
+        /// <summary>Clears the statics at play start, so nothing carries over when domain reload is off.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Roots.Clear();
+            _loaded = false;
+            _preset = ColorPreset.Standard;
+            Viewer = Team.None;
+        }
 
         /// <summary>The preset in use (read from PlayerPrefs on first use).</summary>
         public static ColorPreset Preset
@@ -95,13 +107,25 @@ namespace Roomfire.UI
             for (int i = 0; i < Roots.Count; i++) Apply(Roots[i], preset);
         }
 
+        /// <summary>Moves to the next preset, back to Standard after the last.</summary>
+        public static void CyclePreset() => SetPreset((ColorPreset)(((int)Preset + 1) % Classes.Length));
+
+        /// <summary>Name the player sees for <paramref name="preset"/>.</summary>
+        public static string NameOf(ColorPreset preset) => Names[(int)preset < Names.Length ? (int)preset : 0];
+
+        /// <summary>World-line colour of an enemy, for marks that show only enemies (in every mode).</summary>
+        public static Color EnemyColor => World(Enemy[(int)Preset]);
+
+        /// <summary>Whether <paramref name="team"/> is the local player's side, the other side or neither.</summary>
+        public static Allegiance AllegianceOf(Team team) => TeamView.Of(team, Viewer);
+
         /// <summary>World-line colour of <paramref name="team"/> as the local player sees it.</summary>
         public static Color TeamColor(Team team)
         {
-            switch (TeamView.Of(team, Viewer))
+            switch (AllegianceOf(team))
             {
                 case Allegiance.Ally: return World(Ally[(int)Preset]);
-                case Allegiance.Enemy: return World(Enemy[(int)Preset]);
+                case Allegiance.Enemy: return EnemyColor;
                 default: return Neutral;
             }
         }

@@ -87,6 +87,8 @@ namespace Roomfire.Multiplayer
         private float _scanUntil;
         private Team _scanTeam;
         private int _scanOwner = -1;
+        // Preset the room lines were last coloured for; a change from the pause sheet recolours them.
+        private ColorPreset _linePreset;
         private float _nextObjectiveText;
         private readonly Vector3[] _ringScratch = new Vector3[RingPoints];
         private readonly Vector3[] _lineScratch = new Vector3[2];
@@ -147,7 +149,7 @@ namespace Roomfire.Multiplayer
             _objectives = ObjectiveVisuals.Create(transform);
             _scanLines = new LineRenderer[NetSession.MaxPlayers];
             for (int i = 0; i < _scanLines.Length; i++)
-                _scanLines[i] = CreateLine("ScanMark" + i, transform, new Color(0.89f, 0.27f, 0.22f, 0.9f), 0.04f, 2, false);
+                _scanLines[i] = CreateLine("ScanMark" + i, transform, ColorScheme.EnemyColor, 0.04f, 2, false);
             _sentryRings = new LineRenderer[MaxSentries];
             _sentryPosts = new LineRenderer[MaxSentries];
             for (int i = 0; i < MaxSentries; i++)
@@ -550,11 +552,12 @@ namespace Roomfire.Multiplayer
         /// <summary>
         /// Team colours follow the local player's side (ally and enemy, not Alpha and Bravo): the
         /// score plates, the base rings and every line <see cref="ColorOf"/> colours. Re-applied when
-        /// the local team arrives or changes.
+        /// the local team arrives or changes, or the colour preset changes.
         /// </summary>
         private void ApplyViewer(MatchRules rules)
         {
             ColorScheme.Viewer = rules.Teams ? _match.Local.Team : Team.None;
+            _linePreset = ColorScheme.Preset;
             _hud.SetMatchHeader(ModeTag(_match.Mode), rules.Teams, ColorScheme.Viewer, rules.Teams ? "ALPHA" : "YOU", rules.Teams ? "BRAVO" : "LEADER");
             _ringA.startColor = _ringA.endColor = ColorOf(rules.Teams ? Team.Alpha : Team.None);
             _ringB.startColor = _ringB.endColor = ColorOf(rules.Teams ? Team.Bravo : Team.None);
@@ -678,7 +681,7 @@ namespace Roomfire.Multiplayer
             if (_match == null) return;
             var rules = RulesFor(_match.Mode);
             var me = _match.Local;
-            if (rules.Teams && me.Team != ColorScheme.Viewer) ApplyViewer(rules);
+            if ((rules.Teams && me.Team != ColorScheme.Viewer) || ColorScheme.Preset != _linePreset) ApplyViewer(rules);
 
             if (Time.unscaledTime - _hpAt > 0.3f) _hp = me.Health;
             int clock = _match.Mode == GameModeKind.SearchAndDestroy ? Mathf.CeilToInt(_match.Objectives.RoundSecondsLeft)
@@ -873,7 +876,7 @@ namespace Roomfire.Multiplayer
         private void UpdateStreakMarks(in NetPlayerView me)
         {
             float t = Time.unscaledTime;
-            // Room Scan: the activator's side sees every enemy as a red post for a few seconds.
+            // Room Scan: the activator's side sees every enemy as a post in the enemy colour for a few seconds.
             bool scanForMe = t < _scanUntil &&
                 (_scanOwner == _session.LocalPlayerId || (RulesFor(_match.Mode).Teams && _scanTeam == me.Team && me.Team != Team.None));
             int n = 0;
@@ -889,6 +892,7 @@ namespace Roomfire.Multiplayer
                     _lineScratch[0] = new Vector3(p.x, floor, p.z);
                     _lineScratch[1] = new Vector3(p.x, p.y + 0.4f, p.z);
                     _scanLines[n].SetPositions(_lineScratch);
+                    _scanLines[n].startColor = _scanLines[n].endColor = ColorScheme.EnemyColor;
                     _scanLines[n].enabled = true;
                     n++;
                 }
