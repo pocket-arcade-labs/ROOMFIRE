@@ -1,0 +1,81 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace Roomfire.EditorTools
+{
+    /// <summary>
+    /// Build entry points for CI (GameCI unity-builder with buildMethod). Reads the arguments
+    /// unity-builder passes to custom build methods (-buildVersion, -androidVersionCode,
+    /// -androidKeystoreName, -androidKeystorePass, -androidKeyaliasName, -androidKeyaliasPass,
+    /// -customBuildPath); the keystore itself is decoded by unity-builder from a GitHub Secret.
+    /// The Apple team id comes in as -iosTeamId. Nothing secret is stored in the repo.
+    /// </summary>
+    public static class CiBuild
+    {
+        public static void Android() => Build(BuildTarget.Android, "build/Android/ROOMFIRE.aab");
+
+        public static void IOS() => Build(BuildTarget.iOS, "build/iOS/ROOMFIRE");
+
+        private static void Build(BuildTarget target, string output)
+        {
+            ProjectSetup.Run();
+
+            output = Arg("customBuildPath", output);
+            string version = Arg("buildVersion", "0.1.0");
+            int buildNumber = int.TryParse(Arg("androidVersionCode", Arg("buildNumber", "1")), out var n) ? n : 1;
+            PlayerSettings.bundleVersion = version;
+
+            if (target == BuildTarget.Android)
+            {
+                PlayerSettings.Android.bundleVersionCode = buildNumber;
+                EditorUserBuildSettings.buildAppBundle = true;
+                string keystore = Arg("androidKeystoreName", "");
+                if (keystore.Length > 0 && File.Exists(keystore))
+                {
+                    PlayerSettings.Android.useCustomKeystore = true;
+                    PlayerSettings.Android.keystoreName = keystore;
+                    PlayerSettings.Android.keystorePass = Arg("androidKeystorePass", "");
+                    PlayerSettings.Android.keyaliasName = Arg("androidKeyaliasName", "");
+                    PlayerSettings.Android.keyaliasPass = Arg("androidKeyaliasPass", "");
+                }
+                else
+                {
+                    Debug.LogWarning("[ROOMFIRE] No upload keystore: building an unsigned/debug-signed bundle.");
+                    PlayerSettings.Android.useCustomKeystore = false;
+                }
+            }
+            else
+            {
+                PlayerSettings.iOS.buildNumber = buildNumber.ToString();
+                string team = Arg("iosTeamId", "");
+                if (team.Length > 0) PlayerSettings.iOS.appleDeveloperTeamID = team;
+            }
+
+            var dir = Path.GetDirectoryName(output);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ProjectSetup.BootScene },
+                locationPathName = output,
+                target = target,
+                targetGroup = BuildPipeline.GetBuildTargetGroup(target),
+                options = BuildOptions.None,
+            });
+            Debug.Log($"[ROOMFIRE] Build {report.summary.result}: {output}, {report.summary.totalSize} bytes, {report.summary.totalErrors} errors");
+            if (Application.isBatchMode)
+                EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+        }
+
+        private static string Arg(string name, string fallback)
+        {
+            var args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+                if (args[i] == "-" + name && !args[i + 1].StartsWith("-")) return args[i + 1];
+            return fallback;
+        }
+    }
+}

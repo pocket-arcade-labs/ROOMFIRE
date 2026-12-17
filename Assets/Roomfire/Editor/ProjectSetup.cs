@@ -1,0 +1,241 @@
+using System.IO;
+using Roomfire.Core;
+using Roomfire.Weapons;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.SceneManagement;
+using UnityEditor.XR.Management;
+using UnityEditor.XR.Management.Metadata;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.UIElements;
+using UnityEngine.XR.ARFoundation;
+using UnityEngine.XR.Management;
+
+namespace Roomfire.EditorTools
+{
+    /// <summary>
+    /// ROOMFIRE ▸ Setup Project: makes a fresh clone buildable in one click. Idempotent; run it again
+    /// after pulling changes to this file. Everything it creates is deterministic, so the generated
+    /// assets can be committed, and CI runs the same step in batch mode (-executeMethod
+    /// Roomfire.EditorTools.ProjectSetup.RunBatch) before building.
+    /// </summary>
+    public static class ProjectSetup
+    {
+        public const string Root = "Assets/Roomfire";
+        public const string BootScene = Root + "/Scenes/Boot.unity";
+        public const string BundleId = "com.pocketarcade.roomfire";
+        public const string CameraUsage =
+            "ROOMFIRE uses the camera to show your room and the players in it. Everything is processed on your phone and never uploaded.";
+
+        [MenuItem("ROOMFIRE/Setup Project", priority = 0)]
+        public static void Run()
+        {
+            Folders();
+            Layers();
+            Player();
+            var rp = RenderPipeline();
+            Xr();
+            ConfigAssets();
+            Scenes();
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ROOMFIRE] Project setup complete. Render pipeline: " + rp.name);
+        }
+
+        /// <summary>Batch-mode entry for CI.</summary>
+        public static void RunBatch()
+        {
+            Run();
+            AssetDatabase.Refresh();
+        }
+
+        private static void Folders()
+        {
+            foreach (var f in new[] { "Scenes", "Data", "Data/Weapons", "Settings", "Resources", "Resources/UI" })
+                Directory.CreateDirectory(Path.Combine(Root, f));
+            AssetDatabase.Refresh();
+        }
+
+        private static void Layers()
+        {
+            var tagManager = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+            var layers = tagManager.FindProperty("layers");
+            void Set(int index, string name) => layers.GetArrayElementAtIndex(index).stringValue = name;
+            Set(Roomfire.Layers.ViewModel, "ViewModel");
+            Set(Roomfire.Layers.PlayerHitbox, "PlayerHitbox");
+            Set(Roomfire.Layers.Enemy, "Enemy");
+            Set(Roomfire.Layers.Room, "Room");
+            tagManager.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void Player()
+        {
+            PlayerSettings.companyName = "Pocket Arcade Labs";
+            PlayerSettings.productName = "ROOMFIRE";
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            PlayerSettings.allowedAutorotateToPortrait = true;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = false;
+            PlayerSettings.allowedAutorotateToLandscapeRight = false;
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+            PlayerSettings.runInBackground = false;
+
+            foreach (var target in new[] { NamedBuildTarget.iOS, NamedBuildTarget.Android })
+            {
+                PlayerSettings.SetApplicationIdentifier(target, BundleId);
+                PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.IL2CPP);
+                PlayerSettings.SetManagedStrippingLevel(target, ManagedStrippingLevel.Low);
+            }
+
+            // iOS: ARKit needs A12+ for people occlusion/body tracking; iPhone 12 is the spec floor.
+            PlayerSettings.iOS.cameraUsageDescription = CameraUsage;
+            PlayerSettings.iOS.targetOSVersionString = "15.0";
+            PlayerSettings.iOS.requiresPersistentWiFi = true;
+            PlayerSettings.iOS.appleEnableAutomaticSigning = false;
+
+            // Android: ARCore needs API 24+; we use 29 for MediaStore without storage permission.
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel35;
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
+
+            // Input System only.
+            var player = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
+            var handler = player.FindProperty("activeInputHandler");
+            if (handler != null)
+            {
+                handler.intValue = 1;
+                player.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        private static UniversalRenderPipelineAsset RenderPipeline()
+        {
+            const string rendererPath = Root + "/Settings/RoomfireRenderer.asset";
+            const string assetPath = Root + "/Settings/RoomfireURP.asset";
+
+            var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rendererPath);
+            if (renderer == null)
+            {
+                renderer = ScriptableObject.CreateInstance<UniversalRendererData>();
+                AssetDatabase.CreateAsset(renderer, rendererPath);
+            }
+            renderer.renderingMode = RenderingMode.Forward;
+            renderer.opaqueLayerMask = ~0;
+            if (!renderer.rendererFeatures.Exists(f => f is ARBackgroundRendererFeature))
+            {
+                var feature = ScriptableObject.CreateInstance<ARBackgroundRendererFeature>();
+                feature.name = "AR Background";
+                AssetDatabase.AddObjectToAsset(feature, renderer);
+                renderer.rendererFeatures.Add(feature);
+            }
+            EditorUtility.SetDirty(renderer);
+
+            var asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(assetPath);
+            if (asset == null)
+            {
+                asset = UniversalRenderPipelineAsset.Create(renderer);
+                AssetDatabase.CreateAsset(asset, assetPath);
+            }
+            // Mobile budget: no HDR, 2x MSAA, soft main-light shadows over a room-sized distance
+            // (contact shadows on the AR shadow catcher), no opaque/depth copies.
+            asset.supportsHDR = false;
+            asset.msaaSampleCount = 2;
+            asset.renderScale = 1f;
+            asset.shadowDistance = 8f;
+            asset.supportsCameraOpaqueTexture = false;
+            asset.supportsCameraDepthTexture = false;
+            EditorUtility.SetDirty(asset);
+
+            GraphicsSettings.defaultRenderPipeline = asset;
+            for (int i = 0; i < QualitySettings.names.Length; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                QualitySettings.renderPipeline = asset;
+            }
+            return asset;
+        }
+
+        private static void Xr()
+        {
+            if (!EditorBuildSettings.TryGetConfigObject(XRGeneralSettings.settingsKey, out XRGeneralSettingsPerBuildTarget perTarget))
+            {
+                Directory.CreateDirectory("Assets/XR");
+                perTarget = ScriptableObject.CreateInstance<XRGeneralSettingsPerBuildTarget>();
+                AssetDatabase.CreateAsset(perTarget, "Assets/XR/XRGeneralSettingsPerBuildTarget.asset");
+                EditorBuildSettings.AddConfigObject(XRGeneralSettings.settingsKey, perTarget, true);
+            }
+            Assign(perTarget, BuildTargetGroup.iOS, "UnityEngine.XR.ARKit.ARKitLoader");
+            Assign(perTarget, BuildTargetGroup.Android, "UnityEngine.XR.ARCore.ARCoreLoader");
+        }
+
+        private static void Assign(XRGeneralSettingsPerBuildTarget perTarget, BuildTargetGroup group, string loader)
+        {
+            if (!perTarget.HasSettingsForBuildTarget(group)) perTarget.CreateDefaultSettingsForBuildTarget(group);
+            if (!perTarget.HasManagerSettingsForBuildTarget(group)) perTarget.CreateDefaultManagerSettingsForBuildTarget(group);
+            var settings = perTarget.SettingsForBuildTarget(group);
+            XRPackageMetadataStore.AssignLoader(settings.Manager, loader, group);
+            EditorUtility.SetDirty(settings);
+        }
+
+        private static void ConfigAssets()
+        {
+            var weapons = new WeaponDefinition[WeaponCatalog.MorrowLmg];
+            for (int id = WeaponCatalog.WaspSidearm; id <= WeaponCatalog.MorrowLmg; id++)
+            {
+                string path = $"{Root}/Data/Weapons/{WeaponCatalog.DisplayNames[id].Replace(' ', '_')}.asset";
+                var def = AssetDatabase.LoadAssetAtPath<WeaponDefinition>(path);
+                if (def == null)
+                {
+                    def = WeaponDefinition.CreateRuntimeDefault(id);
+                    AssetDatabase.CreateAsset(def, path);
+                }
+                weapons[id - 1] = def;
+            }
+
+            const string panelPath = Root + "/Resources/UI/RoomfirePanelSettings.asset";
+            var panel = AssetDatabase.LoadAssetAtPath<PanelSettings>(panelPath);
+            if (panel == null)
+            {
+                panel = ScriptableObject.CreateInstance<PanelSettings>();
+                AssetDatabase.CreateAsset(panel, panelPath);
+            }
+            panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            panel.referenceResolution = new Vector2Int(1080, 1920);
+            panel.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+            panel.match = 0.5f;
+            panel.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(Root + "/Resources/UI/RoomfireTheme.tss");
+            EditorUtility.SetDirty(panel);
+
+            string configPath = $"{Root}/Resources/{GameConfig.ResourcePath}.asset";
+            var config = AssetDatabase.LoadAssetAtPath<GameConfig>(configPath);
+            if (config == null)
+            {
+                config = ScriptableObject.CreateInstance<GameConfig>();
+                AssetDatabase.CreateAsset(config, configPath);
+            }
+            config.Weapons = weapons;
+            config.PanelSettings = panel;
+            config.HudLayout = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(Root + "/Resources/UI/Hud.uxml");
+            config.Styles = new[]
+            {
+                AssetDatabase.LoadAssetAtPath<StyleSheet>(Root + "/Resources/UI/Tokens.uss"),
+                AssetDatabase.LoadAssetAtPath<StyleSheet>(Root + "/Resources/UI/Hud.uss"),
+            };
+            EditorUtility.SetDirty(config);
+        }
+
+        private static void Scenes()
+        {
+            if (!File.Exists(BootScene))
+            {
+                // Empty on purpose: GameRoot builds the app from code when a scene named Boot loads.
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                EditorSceneManager.SaveScene(scene, BootScene);
+            }
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(BootScene, true) };
+        }
+    }
+}
