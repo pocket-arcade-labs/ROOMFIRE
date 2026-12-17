@@ -156,8 +156,9 @@ namespace Roomfire.Weapons
             _shellDeath[_nextShell] = Time.time + ShellLifetime;
             _nextShell = (_nextShell + 1) % _shells.Length;
             rb.gameObject.SetActive(true);
-            // Casing axis (the cylinder's local Y) across the gun, along the port's right.
-            rb.transform.SetPositionAndRotation(_ejectionPort.position, _ejectionPort.rotation * Quaternion.Euler(0f, 0f, -90f));
+            // Casing axis (the cylinder's local Y) along the bore, as a casing leaves the port; the
+            // spin below tumbles it once it is out.
+            rb.transform.SetPositionAndRotation(_ejectionPort.position, _ejectionPort.rotation * Quaternion.Euler(90f, 0f, 0f));
             Vector3 right = _ejectionPort.right, up = _ejectionPort.up, back = -_ejectionPort.forward;
             float j = (float)_rng.NextDouble();
             rb.linearVelocity = right * (1.6f + j * 0.6f) + up * (1.2f + j * 0.5f) + back * 0.3f;

@@ -111,6 +111,69 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void AcceptsSteadyFireThroughNetworkJitter()
+        {
+            // The phone fires on its own schedule; each shot reaches the host after 30 ms plus up to
+            // 100 ms of jitter, in order. The host checks the fired time, so no shot is refused.
+            var m = NewMatch(GameModeKind.TeamDeathmatch, 2);
+            var p = m.Get(1);
+            p.WeaponId = WeaponCatalog.HaldenSmg;
+            p.AmmoInMag = 1000;
+            double interval = WeaponCatalog.Get(p.WeaponId).SecondsBetweenShots;
+            var rng = new System.Random(7);
+            var cadence = new FireCadence();
+            double now = AfterProtection, arrival = 0;
+            int shots = 0;
+            for (int f = 0; f < 600; f++)
+            {
+                now += f % 2 == 0 ? 0.012 : 0.021;
+                if (!cadence.Ready(now)) continue;
+                cadence.Fire(now, interval);
+                shots++;
+                arrival = System.Math.Max(arrival, now + 0.03 + rng.NextDouble() * 0.1);
+                Assert.AreEqual(ShotVerdict.Accepted, m.ProcessShot(Shot(m, 1, -1), arrival, now, out _), "shot " + shots);
+            }
+            Assert.Greater(shots, 100);
+        }
+
+        [Test]
+        public void AcceptsOnTimeShotsAfterOneLatePacket()
+        {
+            var m = NewMatch(GameModeKind.TeamDeathmatch, 2);
+            var p = m.Get(1);
+            p.WeaponId = WeaponCatalog.HaldenSmg;
+            double interval = WeaponCatalog.Get(p.WeaponId).SecondsBetweenShots;
+            double t = AfterProtection;
+            Assert.AreEqual(ShotVerdict.Accepted, m.ProcessShot(Shot(m, 1, -1), t + 0.14, t, out _), "late shot");
+            for (int i = 1; i <= 5; i++)
+            {
+                double fired = t + i * interval;
+                Assert.AreEqual(ShotVerdict.Accepted, m.ProcessShot(Shot(m, 1, -1), fired + 0.02, fired, out _), "shot " + i);
+            }
+        }
+
+        [Test]
+        public void RejectsFastFireBackdatedPastTheRewindLimit()
+        {
+            // Shots arrive twice as fast as the weapon fires, with claimed times spaced at the
+            // weapon's rate and starting in the past so they catch up with the last arrival. The
+            // claims older than the rewind limit are clamped forward and refused.
+            var m = NewMatch(GameModeKind.TeamDeathmatch, 2);
+            var p = m.Get(1);
+            p.AmmoInMag = 1000;
+            double interval = WeaponCatalog.Get(p.WeaponId).SecondsBetweenShots;
+            int rejected = 0;
+            for (int i = 0; i < 40; i++)
+            {
+                double arrival = AfterProtection + i * interval * 0.5;
+                double claimed = AfterProtection + (i - 20) * interval;
+                if (m.ProcessShot(Shot(m, 1, -1), arrival, claimed, out _) == ShotVerdict.FireRateExceeded)
+                    rejected++;
+            }
+            Assert.GreaterOrEqual(rejected, 10);
+        }
+
+        [Test]
         public void RejectsSustainedFireAboveWeaponRate()
         {
             // Each gap alone is inside the jitter allowance; together they outrun the weapon.

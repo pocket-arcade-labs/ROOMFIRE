@@ -25,10 +25,12 @@ namespace Roomfire.Core
 
         /// <summary>
         /// The host keeps each shooter on the weapon's own schedule, one shot interval after the
-        /// previous one was due, so a sustained rate above the weapon's is always refused. A shot
-        /// may still arrive early against that schedule by (1 - this) of the interval plus
+        /// previous one was due, so a sustained rate above the weapon's is always refused. The
+        /// schedule runs on the time the shooter fired, not on arrival, so network jitter cancels
+        /// out while the delay stays under <see cref="PoseHistory.MaxRewind"/>. A shot may still be
+        /// early against that schedule by (1 - this) of the interval plus
         /// <see cref="FireRateSlackSeconds"/>: the phone fires on the first frame after a shot is
-        /// due, and frames and the network both add a few tens of milliseconds of jitter.
+        /// due, and frames, clock-sync error and delays over the rewind limit add jitter.
         /// </summary>
         public double FireRateTolerance = 0.75;
         /// <summary>Seconds added to the early-arrival allowance of <see cref="FireRateTolerance"/>.</summary>

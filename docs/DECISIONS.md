@@ -382,3 +382,25 @@ Format: date — decision — why.
     longer used and can be deleted. Bullet holes are no longer left on
     remote player capsules (no marks on people), and a decal destroyed
     with what it was stuck to is rebuilt instead of breaking the next shot.
+
+52. **2026-12-17 — The host's fire-rate schedule runs on the time the
+    shot was fired; the shotgun change reaches Defend the Room too.** The
+    schedule from decision 51 ran on the time each shot reached the host,
+    so a varying network delay still made evenly fired shots look early
+    and the host refused a few per magazine on a busy network (each one
+    puts the phone's ammo and hit markers out of step with the host). It
+    now runs on the fired time the phone already sends (host clock),
+    clamped to the last 150 ms, the same limit as hit rewind. Delays that
+    vary within 150 ms no longer cost shots; a shot delayed longer than
+    that is checked as if it had been fired 150 ms before it arrived. The
+    clamp also bounds what a modified phone gains by claiming old fire
+    times: at most 150 ms worth of shots once, never a higher sustained
+    rate. The Bastion 12 numbers are shared with Defend the Room, so the
+    13 per pellet also raises its damage there by about 8%: with every
+    pellet on target inside 2 m a wave 4–5 Breacher takes 4 shots from
+    behind (was 5) and 8 from the front (was 9); Skitters and Wardens need
+    as many shots as before. A weapon asset made by an earlier project
+    setup keeps 12 in Defend the Room until it is deleted and the setup run
+    again (the setup does not overwrite existing assets). Both play-test
+    checklists now cover these. Ejected casings now leave the port with
+    their axis along the bore instead of across the gun.

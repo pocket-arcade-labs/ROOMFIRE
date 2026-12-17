@@ -184,10 +184,20 @@ namespace Roomfire.Core
         }
 
         /// <summary>
-        /// Validate and apply one shot. Every trigger pull is a claim (misses too), so the host can
-        /// track ammo and fire rate. Firing ends spawn protection.
+        /// Validate and apply one shot fired at <paramref name="now"/>. Every trigger pull is a claim
+        /// (misses too), so the host can track ammo and fire rate. Firing ends spawn protection.
         /// </summary>
         public ShotVerdict ProcessShot(in ShotClaim claim, double now, out DamageReport report)
+            => ProcessShot(in claim, now, now, out report);
+
+        /// <summary>
+        /// Validate and apply one shot that arrives at <paramref name="now"/> and that the shooter
+        /// says it fired at <paramref name="firedAt"/> (host clock). The fire-rate schedule runs on
+        /// the fired time, so a varying network delay does not make evenly spaced shots look fast.
+        /// The fired time is clamped to the last <see cref="PoseHistory.MaxRewind"/> seconds, which
+        /// bounds how far a client can bank shots by claiming old times.
+        /// </summary>
+        public ShotVerdict ProcessShot(in ShotClaim claim, double now, double firedAt, out DamageReport report)
         {
             report = default;
             report.VictimId = -1;
@@ -202,12 +212,13 @@ namespace Roomfire.Core
             if (claim.WeaponId != shooter.WeaponId) return ShotVerdict.WrongWeapon;
             if (shooter.IsReloading(now) || shooter.AmmoInMag <= 0) return ShotVerdict.OutOfAmmo;
             double interval = w.SecondsBetweenShots;
-            if (now < shooter.NextShotDue - interval * (1.0 - Rules.FireRateTolerance) - Rules.FireRateSlackSeconds)
+            firedAt = Math.Min(now, Math.Max(now - PoseHistory.MaxRewind, firedAt));
+            if (firedAt < shooter.NextShotDue - interval * (1.0 - Rules.FireRateTolerance) - Rules.FireRateSlackSeconds)
                 return ShotVerdict.FireRateExceeded;
 
             shooter.AmmoInMag--;
             shooter.ShotsFired++;
-            shooter.NextShotDue = Math.Max(shooter.NextShotDue, now) + interval;
+            shooter.NextShotDue = Math.Max(shooter.NextShotDue, firedAt) + interval;
             shooter.ProtectedUntil = double.NegativeInfinity;
 
             if (claim.TargetId < 0) return ShotVerdict.Accepted;

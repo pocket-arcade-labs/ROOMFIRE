@@ -26,6 +26,7 @@ devices, OS, build, network, room size and lighting.
 - [ ] Hit marker on every confirmed hit; red marker on the kill.
 - [ ] Kill feed shows killer, weapon, victim; scores and timer match on every phone.
 - [ ] Gun Game: each kill moves you to the next weapon on your phone.
+- [ ] Held trigger on the Halden PDW-4 and the Morrow WX-29: every shot of a full magazine counts on the host (ammo on the HUD never jumps back, no missing hit markers), also with a busy Wi-Fi.
 - [ ] LAN hit latency under 80 ms (fire to hit marker, measured on video at 240 fps).
 
 ## Objective modes

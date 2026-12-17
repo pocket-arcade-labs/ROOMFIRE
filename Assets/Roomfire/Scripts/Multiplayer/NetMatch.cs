@@ -399,7 +399,7 @@ namespace Roomfire.Multiplayer
                     claim.Distance = dist;
                 }
             }
-            HostMatch.ProcessShot(in claim, now, out _);
+            HostMatch.ProcessShot(in claim, now, shotTime, out _);
         }
 
         // ------------------------------------------------------------------ host events
