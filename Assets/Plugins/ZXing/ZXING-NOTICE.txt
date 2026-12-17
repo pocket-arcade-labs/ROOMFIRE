@@ -1,0 +1,4 @@
+ZXing.Net 0.16.10 (netstandard2.0), https://github.com/micjahn/ZXing.Net
+Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+Used unmodified for QR join codes (encode on the host, decode on clients).
+SHA-256 of zxing.dll: a61143d146593fb5ef89e98a2c969e3b81c553591800b069e3afd1c2853f67c2

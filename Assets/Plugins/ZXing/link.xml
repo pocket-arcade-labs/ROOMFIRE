@@ -1,0 +1,9 @@
+<linker>
+  <!-- Keep ZXing's QR reader/writer intact under IL2CPP managed code stripping. -->
+  <assembly fullname="zxing">
+    <namespace fullname="ZXing" preserve="all" />
+    <namespace fullname="ZXing.Common" preserve="all" />
+    <namespace fullname="ZXing.QrCode" preserve="all" />
+    <namespace fullname="ZXing.QrCode.Internal" preserve="all" />
+  </assembly>
+</linker>
