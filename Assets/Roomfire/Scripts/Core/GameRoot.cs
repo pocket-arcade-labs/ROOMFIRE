@@ -4,6 +4,7 @@ using Roomfire.UI;
 using Roomfire.Weapons;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.XR.ARFoundation;
 
 namespace Roomfire
 {
@@ -67,7 +68,36 @@ namespace Roomfire
             Hud.Show(UiScreen.Safety);
         }
 
+        private bool _cameraDenied;
+
+        private void OnEnable() => ARSession.stateChanged += OnArStateChanged;
+
+        private void OnDisable() => ARSession.stateChanged -= OnArStateChanged;
+
+        private void OnArStateChanged(ARSessionStateChangedEventArgs e)
+        {
+            if (e.state == ARSessionState.Unsupported)
+                Hud.ShowToast("This phone does not support AR tracking", 6f);
+            else if (e.state == ARSessionState.NeedsInstall)
+                Hud.ShowToast("Install Google Play Services for AR to play", 6f);
+        }
+
         private void EnterCamMode()
+        {
+            if (_cameraDenied && !CameraPermission.Granted)
+            {
+                CameraPermission.OpenSettings();
+                return;
+            }
+            StartCoroutine(CameraPermission.Request(granted =>
+            {
+                _cameraDenied = !granted;
+                if (granted) ShowCamMode();
+                else Hud.ShowToast("Camera access is off. Tap CAM MODE again to open Settings.", 5f);
+            }));
+        }
+
+        private void ShowCamMode()
         {
             Weapon.gameObject.SetActive(true);
             Hud.SetModeLabel("CAM MODE");
