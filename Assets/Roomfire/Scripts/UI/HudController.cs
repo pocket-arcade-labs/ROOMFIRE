@@ -1,4 +1,5 @@
 using System;
+using Roomfire.Core;
 using Roomfire.Weapons;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -26,7 +27,7 @@ namespace Roomfire.UI
         private UIDocument _doc;
         private SafeArea _safe;
         private VisualElement _hud, _menu, _safety, _toast, _ammoRoot, _reloadFill, _recordRoot;
-        private Label _ammoMag, _ammoReserve, _weaponName, _recordTime, _modeLabel, _toastText, _menuNote;
+        private Label _ammoMag, _ammoReserve, _ammoPrompt, _weaponName, _recordTime, _modeLabel, _toastText, _menuNote;
         private VisualElement _btnFire, _btnAim, _btnReload, _btnMenu;
         private Crosshair _crosshair;
         private WeaponController _weapon;
@@ -34,7 +35,8 @@ namespace Roomfire.UI
         private Camera _worldCamera;
 
         private int _shownMag = -1, _shownReserve = -1, _shownRecordSeconds = -1;
-        private bool _shownLow, _shownRecording;
+        private bool _shownLow, _shownRecording, _shownReloadUseful = true;
+        private AmmoPrompt _shownPrompt;
         private float _toastUntil;
         private int _firePointer = -1;
 
@@ -66,6 +68,7 @@ namespace Roomfire.UI
             _ammoRoot = root.Q("right-cluster");
             _ammoMag = root.Q<Label>("ammo-mag");
             _ammoReserve = root.Q<Label>("ammo-reserve");
+            _ammoPrompt = root.Q<Label>("ammo-prompt");
             _weaponName = root.Q<Label>("weapon-name");
             _reloadFill = root.Q("reload-fill");
             _recordRoot = root.Q("record");
@@ -174,6 +177,7 @@ namespace Roomfire.UI
         {
             _weaponName.text = def.DisplayName.ToUpperInvariant();
             _shownMag = _shownReserve = -1;
+            ShowAmmoPrompt(AmmoPrompt.None);
         }
 
         public void ShowToast(string text, float seconds = 2.5f)
@@ -224,7 +228,7 @@ namespace Roomfire.UI
             {
                 _shownMag = mag;
                 _ammoMag.text = Numbers[Mathf.Clamp(mag, 0, Numbers.Length - 1)];
-                bool low = mag <= Mathf.Max(1, _weapon.Stats.MagazineSize / 4);
+                bool low = AmmoReadout.IsLow(mag, _weapon.Stats.MagazineSize);
                 if (low != _shownLow)
                 {
                     _shownLow = low;
@@ -238,6 +242,7 @@ namespace Roomfire.UI
                 _ammoReserve.text = reserve == -2 ? "/ INF" : "/ " + Numbers[Mathf.Clamp(reserve, 0, Numbers.Length - 1)];
             }
 
+            UpdateAmmoCues(mag);
             _reloadFill.style.width = Length.Percent(_weapon.ReloadProgress * 100f);
 
             // Spread cone to pixels: tan(spread) / tan(halfFov) * half screen height in panel units.
@@ -246,6 +251,27 @@ namespace Roomfire.UI
             float gap = Mathf.Tan(_weapon.CurrentSpread * Mathf.Deg2Rad) / Mathf.Tan(halfFov) * panelHalfH;
             _crosshair.SetGap(Mathf.Clamp(gap + 6f, 6f, 120f));
             _crosshair.TickHitFlash(Time.deltaTime);
+        }
+
+        /// <summary>Low-ammo prompt under the crosshair, and RELOAD dimmed while it would do nothing.</summary>
+        private void UpdateAmmoCues(int mag)
+        {
+            int size = _weapon.Stats.MagazineSize;
+            bool canReload = _weapon.InfiniteReserve || _weapon.AmmoReserve > 0;
+            ShowAmmoPrompt(AmmoReadout.Prompt(mag, size, _weapon.IsReloading, canReload));
+            bool useful = AmmoReadout.ReloadUseful(mag, size, canReload);
+            if (useful == _shownReloadUseful) return;
+            _shownReloadUseful = useful;
+            _btnReload.EnableInClassList("rf-button--idle", !useful);
+        }
+
+        private void ShowAmmoPrompt(AmmoPrompt prompt)
+        {
+            if (prompt == _shownPrompt) return;
+            _shownPrompt = prompt;
+            _ammoPrompt.text = AmmoReadout.Text(prompt);
+            _ammoPrompt.EnableInClassList("rf-ammo-prompt--empty", prompt != AmmoPrompt.Low);
+            Set(_ammoPrompt, prompt != AmmoPrompt.None);
         }
 
         private static void Set(VisualElement el, bool visible) => el.EnableInClassList("rf-hidden", !visible);

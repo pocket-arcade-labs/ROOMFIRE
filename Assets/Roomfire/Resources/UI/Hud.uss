@@ -8,6 +8,13 @@
 .rf-caption { font-size: var(--rf-type-caption); color: var(--rf-ink-dim); -unity-font: var(--rf-font-medium); letter-spacing: 2px; }
 .rf-title { font-size: var(--rf-type-title); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
 .rf-display { font-size: var(--rf-type-display); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
+/* Text drawn straight on the camera feed carries its own contrast: a dark outline and halo,
+   as the crosshair has its dark under-stroke. */
+.rf-glyph {
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: var(--rf-glyph-edge);
+    text-shadow: 0 0 4px rgba(14, 15, 16, 0.8);
+}
 
 .rf-plate {
     background-color: var(--rf-plate);
@@ -21,12 +28,22 @@
 #hud { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 #safe { position: absolute; left: var(--rf-space-3); right: var(--rf-space-3); top: var(--rf-space-3); bottom: var(--rf-space-4); }
 
+/* MENU sits at the top edge, the whole screen away from RELOAD and FIRE. */
 #top-bar { flex-direction: row; justify-content: space-between; align-items: flex-start; }
+#top-right { flex-direction: row; align-items: center; }
+#mode-label { font-size: var(--rf-type-body); }
 #record { flex-direction: row; align-items: center; }
-#record-time { margin-left: var(--rf-space-1); -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-caption); }
+#record-time { margin-left: var(--rf-space-1); -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-body); }
 .rf-recording #record-time { color: var(--rf-danger); }
 
 #crosshair { position: absolute; left: 50%; top: 50%; width: 160px; height: 160px; translate: -80px -80px; }
+/* Under the crosshair, clear of its widest spread (gap 120 + 14 tick from the centre). */
+#ammo-prompt {
+    position: absolute; top: 100%; left: 50%; width: 600px; margin-left: -300px; margin-top: 56px;
+    font-size: var(--rf-type-prompt); -unity-font: var(--rf-font-bold); color: var(--rf-ink);
+    -unity-text-align: middle-center; letter-spacing: 2px;
+}
+#ammo-prompt.rf-ammo-prompt--empty { color: var(--rf-danger); }
 
 #bottom { position: absolute; left: 0; right: 0; bottom: 0; flex-direction: row; justify-content: space-between; align-items: flex-end; }
 #left-cluster { align-items: flex-start; }
@@ -35,23 +52,40 @@
 .rf-button {
     width: var(--rf-touch-min);
     height: var(--rf-touch-min);
-    border-radius: 56px;
+    border-radius: 72px;
     background-color: var(--rf-plate);
     border-width: 2px;
     border-color: var(--rf-hairline);
     align-items: center;
     justify-content: center;
-    margin-top: var(--rf-space-2);
+    margin-top: var(--rf-touch-gap);
 }
 .rf-button--fire { width: 184px; height: 184px; border-radius: 92px; border-color: var(--rf-ink); }
-.rf-button--pressed { background-color: var(--rf-plate-strong); border-color: var(--rf-accent); scale: 0.96 0.96; }
+#btn-menu { margin-top: 0; margin-left: var(--rf-touch-gap); }
+/* Press feedback is a ring outside the button, so the finger on it does not hide it: an ink
+   line centred in a dark band, readable on a white wall and in a dark room alike. */
+.rf-button__ring {
+    position: absolute; left: -14px; top: -14px; right: -14px; bottom: -14px;
+    border-radius: 86px; border-width: 10px; border-color: var(--rf-glyph-edge);
+    display: none;
+}
+.rf-button__ring-ink {
+    position: absolute; left: -7px; top: -7px; right: -7px; bottom: -7px;
+    border-radius: 83px; border-width: 4px; border-color: var(--rf-ink);
+}
+.rf-button--fire > .rf-button__ring { border-radius: 106px; }
+.rf-button--fire > .rf-button__ring > .rf-button__ring-ink { border-radius: 103px; }
+.rf-button--pressed { background-color: var(--rf-plate-strong); border-color: var(--rf-accent); }
+.rf-button--pressed > .rf-button__ring { display: flex; }
 .rf-button--active { border-color: var(--rf-accent); }
-.rf-button-label { font-size: 20px; letter-spacing: 2px; -unity-font: var(--rf-font-bold); color: var(--rf-ink); margin-top: 4px; }
+/* Nothing to do (full magazine): still tappable, visibly at rest. */
+.rf-button--idle { opacity: 0.45; }
+.rf-button-label { font-size: var(--rf-type-caption); letter-spacing: 1px; -unity-font: var(--rf-font-bold); color: var(--rf-ink); margin-top: 4px; }
 
 #ammo { flex-direction: row; align-items: flex-end; margin-bottom: var(--rf-space-1); }
 #ammo-mag { font-size: 72px; -unity-font: var(--rf-font-bold); -unity-text-align: lower-right; }
 #ammo-reserve { font-size: var(--rf-type-body); color: var(--rf-ink-dim); margin-left: var(--rf-space-1); margin-bottom: 10px; -unity-font: var(--rf-font-medium); }
-#weapon-name { font-size: var(--rf-type-caption); color: var(--rf-ink-dim); -unity-text-align: middle-right; }
+#weapon-name { font-size: var(--rf-type-body); color: var(--rf-ink-dim); -unity-text-align: middle-right; }
 .rf-ammo-low #ammo-mag { color: var(--rf-danger); }
 
 #reload-bar { width: 220px; height: 4px; background-color: var(--rf-hairline); margin-top: var(--rf-space-1); }
@@ -73,7 +107,7 @@
 .rf-hidden { display: none; }
 
 .rf-cta {
-    height: 112px;
+    height: var(--rf-touch-min);
     margin-top: var(--rf-space-3);
     background-color: var(--rf-ink);
     border-radius: var(--rf-radius);

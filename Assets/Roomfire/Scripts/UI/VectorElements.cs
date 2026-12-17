@@ -156,11 +156,15 @@ namespace Roomfire.UI
             }
             if (_hitFlash > 0f)
             {
-                p.lineWidth = 3f;
-                p.strokeColor = new Color(1f, 1f, 1f, _hitFlash);
-                float a = 8f, b = 20f;
-                Diag(p, c, new Vector2(1, 1), a, b); Diag(p, c, new Vector2(-1, 1), a, b);
-                Diag(p, c, new Vector2(1, -1), a, b); Diag(p, c, new Vector2(-1, -1), a, b);
+                // Same dark under-stroke as the ticks, so the flash reads on a white wall too.
+                const float a = 8f, b = 20f;
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    p.lineWidth = pass == 0 ? 6f : 3f;
+                    p.strokeColor = pass == 0 ? new Color(Shadow.r, Shadow.g, Shadow.b, Shadow.a * _hitFlash) : new Color(1f, 1f, 1f, _hitFlash);
+                    Diag(p, c, new Vector2(1, 1), a, b); Diag(p, c, new Vector2(-1, 1), a, b);
+                    Diag(p, c, new Vector2(1, -1), a, b); Diag(p, c, new Vector2(-1, -1), a, b);
+                }
             }
         }
 

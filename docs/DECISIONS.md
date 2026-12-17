@@ -441,3 +441,32 @@ Format: date — decision — why.
     gives two pulses, the shot's and the hit's, one round trip apart;
     the play-test confirms whether that reads as a hit or as noise. The
     marker takes its ink and danger colours from the theme tokens.
+
+55. **2026-12-17 — HUD legibility and touch floor over live video.**
+    The smallest text anywhere is now 28 units (was 24, and 20 on
+    button labels); the HUD's mode, REC and weapon-name labels are 32
+    and the ammo prompt 36. Labels in the multiplayer and Defend the
+    Room overlays take the 28 floor from the caption token but keep
+    their sizes otherwise. Every touch target is at least 144 units
+    (was 112; full-width menu buttons too), about 50 pt on a 375 pt
+    iPhone and 53 dp on a 360 dp Android by arithmetic, not measurement.
+    By the same arithmetic 28 units is about 11 pt on a 390 pt iPhone
+    but only about 10 on the narrowest phones, so the play-test decides
+    whether the floor rises again; buttons
+    are 30 units apart and FIRE stays 184. MENU moved to the top-right
+    corner beside REC, the whole screen away from RELOAD; the
+    multiplayer and Defend the Room top rows, kill feed, objective,
+    streak buttons and toast moved down 56 units to clear it. Text
+    drawn straight on the camera feed (ammo count, reserve, weapon name,
+    ammo prompt, the eliminated screen, spawn-protection and overcharge
+    labels, the wave banner) carries a dark outline and halo, and the
+    crosshair's hit flash now has the ticks' dark under-stroke. A press
+    no longer shrinks the button under the finger: an ink ring in a
+    dark band appears outside it. Low ammo is no longer colour alone:
+    at a quarter magazine or less "LOW AMMO" appears under the
+    crosshair, at empty "RELOAD" (or "NO AMMO" with nothing to reload
+    from), hidden while a reload runs. RELOAD is dimmed while it would
+    do nothing (full magazine, or no rounds left), and still takes the
+    tap. Outline and halo need the font rendered as SDF, which UI
+    Toolkit does by default; check on the narrowest phone against a
+    white wall, a window and a dark room.

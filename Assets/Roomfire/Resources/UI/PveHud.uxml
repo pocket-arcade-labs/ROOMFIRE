@@ -23,7 +23,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <ui:Label name="pve-banner" text="" class="rf-pve__banner rf-hidden" picking-mode="Ignore" />
+        <ui:Label name="pve-banner" text="" class="rf-pve__banner rf-glyph rf-hidden" picking-mode="Ignore" />
 
         <ui:VisualElement name="pve-scan" class="rf-overlay rf-pve__scan rf-hidden">
             <ui:Label text="SCAN THE ROOM" class="rf-title" />

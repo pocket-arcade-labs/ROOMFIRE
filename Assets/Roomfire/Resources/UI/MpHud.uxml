@@ -115,15 +115,15 @@
                 <ui:Button name="mp-streak-2" text="OVERCHARGE" class="rf-mp__streak rf-hidden" />
                 <ui:Button name="mp-streak-3" text="SENTRY" class="rf-mp__streak rf-hidden" />
             </ui:VisualElement>
-            <ui:Label name="mp-overcharge" text="OVERCHARGE" class="rf-caption rf-mp__overcharge rf-hidden" picking-mode="Ignore" />
-            <ui:Label name="mp-protected" text="SPAWN PROTECTION" class="rf-caption rf-mp__protected rf-hidden" picking-mode="Ignore" />
+            <ui:Label name="mp-overcharge" text="OVERCHARGE" class="rf-caption rf-mp__overcharge rf-glyph rf-hidden" picking-mode="Ignore" />
+            <ui:Label name="mp-protected" text="SPAWN PROTECTION" class="rf-caption rf-mp__protected rf-glyph rf-hidden" picking-mode="Ignore" />
         </ui:VisualElement>
 
         <!-- Death: kill-cam, walk-back, spectating -->
         <ui:VisualElement name="mp-dead" class="rf-mp__dead rf-hidden" picking-mode="Ignore">
-            <ui:Label name="mp-dead-title" text="ELIMINATED" class="rf-mp__dead-title" picking-mode="Ignore" />
-            <ui:Label name="mp-dead-by" text="" class="rf-label rf-mp__dead-by" picking-mode="Ignore" />
-            <ui:Label name="mp-dead-hint" text="" class="rf-caption rf-mp__wrap" picking-mode="Ignore" />
+            <ui:Label name="mp-dead-title" text="ELIMINATED" class="rf-mp__dead-title rf-glyph" picking-mode="Ignore" />
+            <ui:Label name="mp-dead-by" text="" class="rf-label rf-mp__dead-by rf-glyph" picking-mode="Ignore" />
+            <ui:Label name="mp-dead-hint" text="" class="rf-caption rf-mp__wrap rf-glyph" picking-mode="Ignore" />
             <ui:VisualElement class="rf-mp__hold-track" picking-mode="Ignore">
                 <ui:VisualElement name="mp-hold-fill" class="rf-mp__hold-fill" picking-mode="Ignore" />
             </ui:VisualElement>

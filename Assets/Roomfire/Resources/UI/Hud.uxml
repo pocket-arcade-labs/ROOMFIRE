@@ -2,41 +2,49 @@
     <ui:VisualElement name="root" class="rf-root">
 
         <ui:VisualElement name="hud" class="rf-hidden">
-            <rf:Crosshair name="crosshair" />
+            <rf:Crosshair name="crosshair">
+                <ui:Label name="ammo-prompt" text="" class="rf-glyph rf-hidden" picking-mode="Ignore" />
+            </rf:Crosshair>
             <ui:VisualElement name="safe">
                 <ui:VisualElement name="top-bar">
                     <ui:VisualElement name="status" class="rf-plate">
                         <ui:Label name="mode-label" text="CAM MODE" class="rf-caption" />
                     </ui:VisualElement>
-                    <ui:VisualElement name="record" class="rf-plate">
-                        <rf:LineIcon name="record-icon" icon="Record" />
-                        <ui:Label name="record-time" text="REC" />
+                    <ui:VisualElement name="top-right">
+                        <ui:VisualElement name="record" class="rf-plate">
+                            <rf:LineIcon name="record-icon" icon="Record" />
+                            <ui:Label name="record-time" text="REC" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="btn-menu" class="rf-button">
+                            <ui:VisualElement class="rf-button__ring" picking-mode="Ignore"><ui:VisualElement class="rf-button__ring-ink" picking-mode="Ignore" /></ui:VisualElement>
+                            <rf:LineIcon icon="Menu" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
 
                 <ui:VisualElement name="bottom">
                     <ui:VisualElement name="left-cluster">
                         <ui:VisualElement name="btn-reload" class="rf-button">
+                            <ui:VisualElement class="rf-button__ring" picking-mode="Ignore"><ui:VisualElement class="rf-button__ring-ink" picking-mode="Ignore" /></ui:VisualElement>
                             <rf:LineIcon icon="Reload" />
                             <ui:Label text="RELOAD" class="rf-button-label" />
-                        </ui:VisualElement>
-                        <ui:VisualElement name="btn-menu" class="rf-button">
-                            <rf:LineIcon icon="Menu" />
                         </ui:VisualElement>
                     </ui:VisualElement>
 
                     <ui:VisualElement name="right-cluster">
-                        <ui:Label name="weapon-name" text="CORVIN LQ-37" />
+                        <ui:Label name="weapon-name" text="CORVIN LQ-37" class="rf-glyph" />
                         <ui:VisualElement name="ammo">
-                            <ui:Label name="ammo-mag" text="30" />
-                            <ui:Label name="ammo-reserve" text="/ 120" />
+                            <ui:Label name="ammo-mag" text="30" class="rf-glyph" />
+                            <ui:Label name="ammo-reserve" text="/ 120" class="rf-glyph" />
                         </ui:VisualElement>
                         <ui:VisualElement name="reload-bar"><ui:VisualElement name="reload-fill" /></ui:VisualElement>
                         <ui:VisualElement name="btn-aim" class="rf-button">
+                            <ui:VisualElement class="rf-button__ring" picking-mode="Ignore"><ui:VisualElement class="rf-button__ring-ink" picking-mode="Ignore" /></ui:VisualElement>
                             <rf:LineIcon icon="Aim" />
                             <ui:Label text="AIM" class="rf-button-label" />
                         </ui:VisualElement>
                         <ui:VisualElement name="btn-fire" class="rf-button rf-button--fire">
+                            <ui:VisualElement class="rf-button__ring" picking-mode="Ignore"><ui:VisualElement class="rf-button__ring-ink" picking-mode="Ignore" /></ui:VisualElement>
                             <rf:LineIcon icon="Fire" />
                             <ui:Label text="FIRE" class="rf-button-label" />
                         </ui:VisualElement>
@@ -62,7 +70,7 @@
             <ui:Button name="safety-ok" text="I UNDERSTAND" class="rf-cta" />
         </ui:VisualElement>
 
-        <ui:VisualElement name="toast" class="rf-plate rf-hidden" style="position: absolute; left: 24px; right: 24px; top: 140px;">
+        <ui:VisualElement name="toast" class="rf-plate rf-hidden" style="position: absolute; left: 24px; right: 24px; top: 192px;">
             <ui:Label name="toast-text" text="" class="rf-label" />
         </ui:VisualElement>
     </ui:VisualElement>

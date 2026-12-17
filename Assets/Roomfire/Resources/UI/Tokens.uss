@@ -12,8 +12,11 @@
     --rf-space-6: 48px;
     --rf-space-8: 64px;
 
-    --rf-type-caption: 24px;
+    /* Smallest text anywhere is 28 units (about 11 pt on a 390 pt iPhone, 10 on a 375 pt one or a
+       360 dp Android, by arithmetic); HUD labels over live video are 32, the ammo prompt 36. */
+    --rf-type-caption: 28px;
     --rf-type-body: 32px;
+    --rf-type-prompt: 36px;
     --rf-type-title: 48px;
     --rf-type-display: 96px;
 
@@ -34,5 +37,10 @@
 
     --rf-radius: 8px;
     --rf-hairline-width: 1px;
-    --rf-touch-min: 112px;
+    /* Touch floor: 144 units is about 50 pt on a 375 pt iPhone and 53 dp on a 360 dp Android,
+       over the 44 pt and 48 dp platform minimums. Gap between neighbouring targets. */
+    --rf-touch-min: 144px;
+    --rf-touch-gap: 30px;
+    /* Dark edge under text that has no plate behind it, like the crosshair's under-stroke. */
+    --rf-glyph-edge: rgba(14, 15, 16, 0.8);
 }

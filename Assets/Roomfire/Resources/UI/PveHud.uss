@@ -1,7 +1,7 @@
 /* Defend the Room overlay. Tokens from Tokens.uss; flat plates and hairlines, no glow. */
 .rf-pve { flex-grow: 1; }
 .rf-pve__top {
-    position: absolute; top: 136px; left: var(--rf-space-3); right: var(--rf-space-3);
+    position: absolute; top: 192px; left: var(--rf-space-3); right: var(--rf-space-3);
     flex-direction: row; justify-content: space-between; align-items: flex-start;
 }
 .rf-pve__health { width: 232px; }
