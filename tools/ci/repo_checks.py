@@ -23,7 +23,8 @@ FORBIDDEN_FILE_PATTERNS = [
     r"(^|/)Unity_lic",
 ]
 
-# Real-world manufacturers and trademarked model names. Weapons must be original.
+# Real-world manufacturers and trademarked model names. Weapons are modelled on real types
+# (DECISIONS 41) but nothing that ships may carry a maker's name, model name or marking.
 TRADEMARKS = [
     "glock", "beretta", "colt", "sig sauer", "sig-sauer", "heckler", "h&k", "kalashnikov",
     "remington", "mossberg", "benelli", "smith & wesson", "smith and wesson", "ruger",
@@ -32,7 +33,10 @@ TRADEMARKS = [
     "mp5", "aug a3", "scar-h", "scar-l",
 ]
 TRADEMARK_SCAN_EXT = (".cs", ".uxml", ".uss", ".json", ".asset", ".prefab", ".md", ".txt")
-TRADEMARK_ALLOW_FILES = {"tools/ci/repo_checks.py"}
+TRADEMARK_ALLOW_FILES = {"tools/ci/repo_checks.py", "docs/DECISIONS.md"}
+# Reference material and offline art tools name the real firearm they were measured from;
+# none of it is built into the game.
+TRADEMARK_ALLOW_PREFIXES = ("docs/art/reference/", "tools/art/")
 
 EMOJI = re.compile(
     "[\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0001F000-\U0001F2FF\U0001F900-\U0001F9FF]"
@@ -71,7 +75,7 @@ def main():
         errors.append("LICENSE must state All Rights Reserved")
 
     for f in files:
-        if f in TRADEMARK_ALLOW_FILES or not f.endswith(TRADEMARK_SCAN_EXT):
+        if f in TRADEMARK_ALLOW_FILES or f.startswith(TRADEMARK_ALLOW_PREFIXES) or not f.endswith(TRADEMARK_SCAN_EXT):
             continue
         text = read_text(f)
         if text is None:

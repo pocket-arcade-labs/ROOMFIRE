@@ -171,3 +171,7 @@ Thumbs.db
 # Build-time generated ids (from GitHub Secrets); never committed
 /Assets/Roomfire/Resources/Generated/
 /Assets/Roomfire/Resources/Generated.meta
+
+# Python bytecode from tools/
+__pycache__/
+*.pyc

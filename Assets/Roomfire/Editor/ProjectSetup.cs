@@ -39,6 +39,7 @@ namespace Roomfire.EditorTools
             var rp = RenderPipeline();
             Xr();
             ConfigAssets();
+            WeaponArt();
             AlwaysIncludedShaders();
             Scenes();
             AssetDatabase.SaveAssets();
@@ -253,6 +254,60 @@ namespace Roomfire.EditorTools
                 AssetDatabase.LoadAssetAtPath<StyleSheet>(Root + "/Resources/UI/Hud.uss"),
             };
             EditorUtility.SetDirty(config);
+        }
+
+        /// <summary>
+        /// Hooks the Blender exports (tools/art/blender) into the weapon definitions: a URP Lit
+        /// material from the baked maps, remapped onto the model, and the model's measured
+        /// muzzle, ejection port, sight and hand positions. Skips weapons whose art is not built yet.
+        /// </summary>
+        private static void WeaponArt()
+        {
+            const string dir = Root + "/Art/Weapons/CorvinAR7/";
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(dir + "CorvinAR7.fbx");
+            if (model == null) return;
+
+            string matPath = dir + "CorvinAR7.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find(RuntimeMaterials.LitShader)) { name = "CorvinAR7" };
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "CorvinAR7_BaseColor.png"));
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "CorvinAR7_Normal.png"));
+            mat.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "CorvinAR7_MetallicSmoothness.png"));
+            mat.SetTexture("_OcclusionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "CorvinAR7_Occlusion.png"));
+            mat.SetFloat("_Smoothness", 1f);            // smoothness = map alpha x this
+            mat.SetFloat("_SmoothnessTextureChannel", 0f);
+            mat.SetFloat("_OcclusionStrength", 1f);
+            mat.EnableKeyword("_NORMALMAP");
+            mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+            mat.EnableKeyword("_OCCLUSIONMAP");
+            EditorUtility.SetDirty(mat);
+
+            var importer = (ModelImporter)AssetImporter.GetAtPath(dir + "CorvinAR7.fbx");
+            var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), "CorvinAR7");
+            if (!importer.GetExternalObjectMap().TryGetValue(id, out var current) || current != mat)
+            {
+                importer.AddRemap(id, mat);
+                importer.SaveAndReimport();
+            }
+
+            // Positions measured on the model (tools/art/blender/build_corvin_ar7.py, model space,
+            // Unity axes: +z forward, +y up, +x right; bore 35 mm over the origin at the trigger).
+            string defPath = $"{Root}/Data/Weapons/{WeaponCatalog.DisplayNames[WeaponCatalog.CorvinRifle].Replace(' ', '_')}.asset";
+            var def = AssetDatabase.LoadAssetAtPath<WeaponDefinition>(defPath);
+            if (def == null) return;
+            def.ViewModelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(dir + "CorvinAR7.fbx");
+            def.MuzzleOffset = new Vector3(0f, 0.035f, 0.5024f);          // A2 flash hider face
+            def.EjectionPortOffset = new Vector3(0.013f, 0.04f, 0.062f);    // port centre, right side
+            def.HipPosition = new Vector3(0.11f, -0.135f, 0.25f);
+            def.AimPosition = new Vector3(0f, -0.0979f, 0.128f);           // rear aperture 75 mm ahead of the eye, on the sight line (AP_Z 62.9, AP_Y -53.4 mm)
+            def.GripHandPosition = new Vector3(0f, -0.065f, -0.06f);
+            def.SupportHandPosition = new Vector3(0f, -0.012f, 0.22f);
+            EditorUtility.SetDirty(def);
         }
 
         /// <summary>

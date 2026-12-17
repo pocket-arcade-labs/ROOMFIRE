@@ -58,6 +58,32 @@ namespace Roomfire.Weapons
             return root;
         }
 
+        /// <summary>
+        /// Placeholder gloves on a real weapon model, until rigged hands ship. Tagged like every
+        /// placeholder so release CI keeps failing while they are referenced.
+        /// </summary>
+        public static GameObject BuildHands(WeaponDefinition def, Transform parent)
+        {
+            EnsureMaterials();
+            var root = new GameObject(Tag + "_Hands");
+            root.transform.SetParent(parent, false);
+            foreach (var pos in new[] { def.GripHandPosition, def.SupportHandPosition })
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = Tag + "_glove";
+                Object.Destroy(go.GetComponent<Collider>());
+                go.transform.SetParent(root.transform, false);
+                go.transform.localPosition = pos;
+                go.transform.localScale = new Vector3(0.05f, 0.05f, 0.09f);
+                var mr = go.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = _glove;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+            }
+            SetLayerRecursive(root, Layers.ViewModel);
+            return root;
+        }
+
         private static float Length(WeaponClass c)
         {
             switch (c)

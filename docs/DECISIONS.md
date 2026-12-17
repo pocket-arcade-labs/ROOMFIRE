@@ -229,3 +229,27 @@ Format: date — decision — why.
     activator's feet (5 m range, 12 damage every 0.4 s, 30 s; `Sentry`, tested)
     drawn as a post and its range ring. With no room mesh it cannot see
     walls, so range and damage stay low.
+41. **2026-12-17 — Weapons are real firearm types, 1:1, without branding
+    (owner's decision; supersedes "original weapons" in the art direction).**
+    Each class is modelled to the measurements of a real weapon type; in-game
+    names stay invented (Corvin AR-7 is an M4A1 carbine) and there are no
+    manufacturer names, roll marks, markings or logos. Accuracy is proven, not
+    eyeballed: side silhouettes are traced from a public-domain reference
+    photograph at a scale measured from the rail slot pitch
+    (`tools/art/ref_trace.py`), published dimensions cover what a photo
+    cannot show (`docs/art/reference/CREDITS.md`), and
+    `tools/art/compare_overlay.py` scores the model against the photo
+    (silhouette IoU, Corvin: 0.955 with the optic region excluded). Two
+    independent critics then compared zoomed photo crops with the renders, and
+    each finding was checked by a verifier; all 16 accepted findings were fixed
+    (pin and selector positions, charging handle, forward assist, M203 barrel
+    cut, split front-sight ears with a post, through-cut quad-rail vents,
+    stock shape, grip taper, curved magazine ribs). Fine detail the silhouette
+    does not need (side-rail slots, stock slots, flash-hider grooves) lives
+    only on the high poly and reaches the game mesh through the normal map;
+    LOD0 is 14.1k triangles. The repo check allows the real type's name only
+    in reference material and offline art tools (`docs/art/reference/`,
+    `tools/art/`, this file), never in anything that ships. Textures are baked at 4096 and
+    imported at 4096 with ASTC 6x6 on phones (owner asked for the highest
+    resolution). Hands stay placeholders (PLACEHOLDER_ART) until rigged hands
+    ship, so release CI keeps failing until then.

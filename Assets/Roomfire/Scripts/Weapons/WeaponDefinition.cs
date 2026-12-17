@@ -48,6 +48,9 @@ namespace Roomfire.Weapons
         public Vector3 MuzzleOffset = new Vector3(0f, 0.035f, 0.42f);
         public Vector3 EjectionPortOffset = new Vector3(0.018f, 0.03f, 0.12f);
         [Range(1f, 2.5f)] public float AimZoom = 1.5f;
+        [Tooltip("Model-space glove positions while the hands are placeholders (no rigged hands in the prefab).")]
+        public Vector3 GripHandPosition = new Vector3(0.006f, -0.07f, -0.03f);
+        public Vector3 SupportHandPosition = new Vector3(-0.012f, -0.03f, 0.25f);
 
         [Header("Effects")]
         public float MuzzleFlashScale = 1f;

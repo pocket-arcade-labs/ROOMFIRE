@@ -63,6 +63,13 @@ namespace Roomfire.Weapons
             if (def.ViewModelPrefab != null)
             {
                 m = Instantiate(def.ViewModelPrefab, _modelRoot, false);
+                // View-model renderers never cast or receive shadows (they live on their own camera).
+                foreach (var r in m.GetComponentsInChildren<Renderer>())
+                {
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                }
+                if (m.transform.Find("Hands") == null) PlaceholderViewModel.BuildHands(def, m.transform);
                 PlaceholderViewModel.SetLayerRecursive(m, Layers.ViewModel);
             }
             else
