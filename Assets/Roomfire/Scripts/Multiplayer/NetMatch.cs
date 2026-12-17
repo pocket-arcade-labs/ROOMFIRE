@@ -1,0 +1,511 @@
+using System;
+using System.Collections.Generic;
+using Roomfire.Core;
+using Roomfire.Weapons;
+using UnityEngine;
+
+namespace Roomfire.Multiplayer
+{
+    /// <summary>Client-side view of one player, from the host's snapshots.</summary>
+    public struct NetPlayerView
+    {
+        public int Id;
+        public Team Team;
+        public float Health;
+        public LifeState Life;
+        public bool Protected;
+        public int Kills, Deaths, Score, WeaponId;
+        /// <summary>Walk-back respawn hold progress 0..1.</summary>
+        public float Hold;
+    }
+
+    /// <summary>
+    /// Runs a same-room match over <see cref="NetSession"/> (spec §5.2–5.5).
+    /// Every device: sends its own camera pose at 30 Hz in shared-origin space, renders remote
+    /// players as hit capsules, turns local weapon hits into shot claims.
+    /// Host only: owns the <see cref="Match"/> rules engine and the pose histories, resolves every
+    /// claim itself (<see cref="ShotResolver"/>), drives walk-back respawn from real positions, and
+    /// broadcasts poses (30 Hz), snapshots (10 Hz) and events. Clients never decide damage.
+    /// No per-frame allocations: buffers and lists are reused.
+    /// </summary>
+    public sealed class NetMatch : MonoBehaviour
+    {
+        private const float PoseHz = 30f;
+        private const float SnapshotHz = 10f;
+        public const float BaseRadius = 1f;
+        private const float DeviceHeightGuess = 1.45f;
+
+        public event Action<KillEvent> KillReported;
+        /// <summary>Local player took damage: attacker id, health after.</summary>
+        public event Action<int, float> LocalDamaged;
+        /// <summary>Local player hit someone: victim id, killed.</summary>
+        public event Action<int, bool> HitConfirmed;
+        public event Action<MatchPhase> PhaseChanged;
+        public event Action<MatchResult> MatchEnded;
+
+        public NetSession Session { get; private set; }
+        public Match HostMatch { get; private set; }
+        public GameModeKind Mode { get; private set; }
+        public MatchPhase Phase { get; private set; } = MatchPhase.Lobby;
+        public float Elapsed { get; private set; }
+        public int ScoreAlpha { get; private set; }
+        public int ScoreBravo { get; private set; }
+        public Vector3 BaseAlpha { get; private set; }   // shared space
+        public Vector3 BaseBravo { get; private set; }
+        public float FloorY { get; private set; }
+        public IReadOnlyDictionary<int, NetPlayerView> Views => _views;
+        public IReadOnlyDictionary<int, RemotePlayer> Remotes => _remotes;
+        public NetPlayerView Local => _views.TryGetValue(Session.LocalPlayerId, out var v) ? v : default;
+
+        private Camera _camera;
+        private WeaponController _weapon;
+        private readonly Dictionary<int, RemotePlayer> _remotes = new Dictionary<int, RemotePlayer>();
+        private readonly Dictionary<int, PoseHistory> _hostHistories = new Dictionary<int, PoseHistory>();
+        private readonly Dictionary<int, NetPlayerView> _views = new Dictionary<int, NetPlayerView>();
+        private readonly Dictionary<int, float> _holds = new Dictionary<int, float>();
+        private readonly List<int> _scratchIds = new List<int>(NetSession.MaxPlayers);
+        private double _nextPose, _nextRelay, _nextSnapshot;
+
+        // Shot being assembled from per-pellet hits before the weapon's Fired event.
+        private int _pendingTarget = -1, _pendingPellets;
+        private readonly int[] _pelletsByPlayer = new int[NetSession.MaxPlayers];
+
+        public static NetMatch Create(Transform parent, NetSession session, Camera camera, WeaponController weapon)
+        {
+            var go = new GameObject("NetMatch");
+            go.transform.SetParent(parent, false);
+            var m = go.AddComponent<NetMatch>();
+            m.Session = session;
+            m._camera = camera;
+            m._weapon = weapon;
+            session.Received += m.OnMessage;
+            session.PlayerJoined += m.OnPlayerJoined;
+            session.PlayerLeft += m.OnPlayerLeft;
+            weapon.Fired += m.OnLocalFired;
+            weapon.ReloadStarted += m.OnLocalReload;
+            weapon.ShooterId = session.LocalPlayerId;
+            foreach (var id in session.Players) m.OnPlayerJoined(id, session.NameOf(id));
+            return m;
+        }
+
+        private void OnDestroy()
+        {
+            if (Session != null)
+            {
+                Session.Received -= OnMessage;
+                Session.PlayerJoined -= OnPlayerJoined;
+                Session.PlayerLeft -= OnPlayerLeft;
+            }
+            if (_weapon != null) { _weapon.Fired -= OnLocalFired; _weapon.ReloadStarted -= OnLocalReload; }
+        }
+
+        // ------------------------------------------------------------------ roster
+
+        private void OnPlayerJoined(int id, string name)
+        {
+            if (id != Session.LocalPlayerId && !_remotes.ContainsKey(id))
+                _remotes[id] = RemotePlayer.Create(id, this, transform);
+            if (Session.IsHost && !_hostHistories.ContainsKey(id)) _hostHistories[id] = new PoseHistory();
+            if (!_views.ContainsKey(id)) _views[id] = new NetPlayerView { Id = id, Health = 100f };
+            if (Session.IsHost && Phase != MatchPhase.Lobby) SendSetup(id);
+        }
+
+        private void OnPlayerLeft(int id)
+        {
+            if (_remotes.TryGetValue(id, out var rp)) { Destroy(rp.gameObject); _remotes.Remove(id); }
+            _hostHistories.Remove(id);
+            _views.Remove(id);
+            HostMatch?.RemovePlayer(id);
+        }
+
+        // ------------------------------------------------------------------ host: setup and start
+
+        /// <summary>Host: bases in shared space (placed during setup). Defaults put them 4 m apart in front of the host.</summary>
+        public void SetBases(Vector3 alpha, Vector3 bravo) { BaseAlpha = alpha; BaseBravo = bravo; }
+
+        /// <summary>Host: starts a match in <paramref name="mode"/> with everyone in the room, teams alternating.</summary>
+        public void HostStart(GameModeKind mode)
+        {
+            if (!Session.IsHost) return;
+            Mode = mode;
+            var rules = MatchRules.For(mode);
+            HostMatch = new Match(rules);
+            HostMatch.Killed += OnHostKill;
+            HostMatch.Damaged += OnHostDamage;
+            HostMatch.Ended += OnHostEnded;
+
+            var me = SharedOrigin.ToShared(_camera.transform.position);
+            FloorY = me.y - DeviceHeightGuess;
+            if (BaseAlpha == BaseBravo)
+            {
+                var fwd = SharedOrigin.DirToShared(_camera.transform.forward); fwd.y = 0f;
+                fwd = fwd.sqrMagnitude > 1e-4f ? fwd.normalized : Vector3.forward;
+                BaseAlpha = new Vector3(me.x, FloorY, me.z);
+                BaseBravo = BaseAlpha + fwd * 4f;
+            }
+
+            _scratchIds.Clear();
+            _scratchIds.AddRange(Session.Players);
+            _scratchIds.Sort();
+            for (int i = 0; i < _scratchIds.Count; i++)
+            {
+                var team = rules.Teams ? (i % 2 == 0 ? Team.Alpha : Team.Bravo) : Team.None;
+                int weapon = mode == GameModeKind.GunGame ? WeaponCatalog.GunGameLadder[0] : WeaponCatalog.CorvinRifle;
+                HostMatch.AddPlayer(_scratchIds[i], team, weapon);
+            }
+            Session.MatchLocked = !rules.RespawnEnabled;
+            HostMatch.Start(Session.Now);
+            foreach (var id in _scratchIds) SendSetup(id);
+            BroadcastSnapshot();
+        }
+
+        private void SendSetup(int to)
+        {
+            var w = Session.Begin(NetMsg.Setup);
+            w.U8((byte)Mode);
+            w.Vec(SharedOrigin.ToV3(BaseAlpha));
+            w.Vec(SharedOrigin.ToV3(BaseBravo));
+            w.F32(FloorY);
+            Session.SendTo(to, w, true);
+        }
+
+        public void HostEnd()
+        {
+            if (Session.IsHost && HostMatch != null && HostMatch.Phase == MatchPhase.Running) HostMatch.EndMatch();
+        }
+
+        // ------------------------------------------------------------------ frame
+
+        private void Update()
+        {
+            if (Session == null || !Session.IsActive || Session.LocalPlayerId < 0) return;
+            double now = Session.Now;
+
+            if (now >= _nextPose)
+            {
+                _nextPose = now + 1.0 / PoseHz;
+                SendOwnPose(now);
+            }
+
+            foreach (var kv in _remotes)
+            {
+                var rp = kv.Value;
+                rp.SetFloor(FloorY);
+                if (_views.TryGetValue(kv.Key, out var v)) { rp.Alive = v.Life == LifeState.Alive; rp.Team = v.Team; }
+                rp.Render(now);
+            }
+
+            var local = Local;
+            if (_weapon != null) _weapon.enabled = Phase == MatchPhase.Running ? local.Life == LifeState.Alive : true;
+
+            if (!Session.IsHost || HostMatch == null) return;
+
+            // Host: respawn holds from real positions, rules clock, broadcasts.
+            for (int i = 0; i < HostMatch.Players.Count; i++)
+            {
+                var p = HostMatch.Players[i];
+                bool inside = false;
+                if (!p.IsAlive && _hostHistories.TryGetValue(p.Id, out var h) && h.Count > 0)
+                {
+                    var pos = SharedOrigin.ToVector3(h.Latest.Position);
+                    inside = p.Team == Team.Bravo ? InBase(pos, BaseBravo)
+                           : p.Team == Team.Alpha ? InBase(pos, BaseAlpha)
+                           : InBase(pos, BaseAlpha) || InBase(pos, BaseBravo);
+                }
+                _holds[p.Id] = HostMatch.UpdateBasePresence(p.Id, inside, now);
+            }
+            HostMatch.Tick(now);
+
+            if (now >= _nextRelay)
+            {
+                _nextRelay = now + 1.0 / PoseHz;
+                RelayPoses();
+            }
+            if (now >= _nextSnapshot)
+            {
+                _nextSnapshot = now + 1.0 / SnapshotHz;
+                BroadcastSnapshot();
+            }
+        }
+
+        private static bool InBase(Vector3 p, Vector3 b)
+        {
+            float dx = p.x - b.x, dz = p.z - b.z;
+            return dx * dx + dz * dz <= BaseRadius * BaseRadius;
+        }
+
+        // ------------------------------------------------------------------ poses
+
+        private void SendOwnPose(double now)
+        {
+            var t = _camera.transform;
+            var pos = SharedOrigin.ToShared(t.position);
+            var rot = SharedOrigin.ToShared(t.rotation);
+            if (Session.IsHost)
+            {
+                RecordHostPose(Session.LocalPlayerId, now, pos, rot);
+                return;
+            }
+            var w = Session.Begin(NetMsg.Pose);
+            w.U8(1);
+            w.U8((byte)Session.LocalPlayerId);
+            w.F64(now);
+            w.Pose(SharedOrigin.ToV3(pos), rot.x, rot.y, rot.z, rot.w);
+            Session.SendToHost(w, false);
+        }
+
+        private void RecordHostPose(int id, double time, Vector3 pos, Quaternion rot)
+        {
+            if (!_hostHistories.TryGetValue(id, out var h)) return;
+            var fwd = rot * Vector3.forward;
+            h.Add(new PoseSample { Time = time, Position = SharedOrigin.ToV3(pos), Forward = SharedOrigin.ToV3(fwd) });
+        }
+
+        private void RelayPoses()
+        {
+            var w = Session.Begin(NetMsg.Pose);
+            int countAt = w.Length;
+            w.U8(0);
+            int n = 0;
+            foreach (var kv in _hostHistories)
+            {
+                if (kv.Value.Count == 0) continue;
+                var s = kv.Value.Latest;
+                var f = SharedOrigin.ToVector3(s.Forward);
+                var q = f.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(f) : Quaternion.identity;
+                w.U8((byte)kv.Key);
+                w.F64(s.Time);
+                w.Pose(s.Position, q.x, q.y, q.z, q.w);
+                n++;
+            }
+            w.Buffer[countAt] = (byte)n;
+            Session.SendToAll(w, false, except: Session.LocalPlayerId);
+            // The host renders remotes straight from its own histories.
+            foreach (var kv in _remotes)
+                if (_hostHistories.TryGetValue(kv.Key, out var h) && h.Count > 0) kv.Value.History.Add(h.Latest);
+        }
+
+        // ------------------------------------------------------------------ shots
+
+        /// <summary>A pellet of the local weapon hit a remote capsule (called before the weapon's Fired event).</summary>
+        public void OnLocalHit(int targetId, in HitInfo hit)
+        {
+            if (targetId < 0 || targetId >= _pelletsByPlayer.Length) return;
+            _pelletsByPlayer[targetId]++;
+            if (_pendingTarget < 0 || _pelletsByPlayer[targetId] > _pendingPellets)
+            {
+                _pendingTarget = targetId;
+                _pendingPellets = _pelletsByPlayer[targetId];
+            }
+        }
+
+        private void OnLocalFired(ShotEvent ev)
+        {
+            int target = _pendingTarget, pellets = _pendingPellets;
+            _pendingTarget = -1; _pendingPellets = 0;
+            Array.Clear(_pelletsByPlayer, 0, _pelletsByPlayer.Length);
+            if (Phase != MatchPhase.Running) return;
+
+            var body = BodyCheck.Current;
+            bool available = body.Available;
+            bool confirmed = available && target >= 0 && body.BodyAt(new Vector2(0.5f, 0.5f));
+            double now = Session.Now;
+
+            var w = Session.Begin(NetMsg.Shot);
+            w.U8(target < 0 ? (byte)255 : (byte)target);
+            w.U8((byte)ev.WeaponId);
+            w.U8((byte)Mathf.Clamp(pellets, 0, 255));
+            w.Bool(available);
+            w.Bool(confirmed);
+            w.F64(now);
+            Session.SendToHost(w, true);
+        }
+
+        private void OnLocalReload()
+        {
+            if (Phase != MatchPhase.Running) return;
+            var w = Session.Begin(NetMsg.Reload);
+            Session.SendToHost(w, true);
+        }
+
+        private void HostShot(int shooter, ref ByteReader r)
+        {
+            int target = r.U8();
+            int weaponId = r.U8();
+            int pellets = r.U8();
+            bool available = r.Bool();
+            bool confirmed = r.Bool();
+            double shotTime = r.F64();
+            double now = Session.Now;
+            if (HostMatch == null) return;
+            // A claimed time from the future or from long ago is clamped; rewind stays ≤ 150 ms.
+            shotTime = Math.Min(now, Math.Max(now - PoseHistory.MaxRewind, shotTime));
+
+            var claim = new ShotClaim
+            {
+                ShooterId = shooter, TargetId = -1, WeaponId = weaponId, PelletsHit = pellets,
+                BodyCheckAvailable = available, BodyConfirmed = confirmed,
+            };
+            if (target != 255 && _hostHistories.TryGetValue(shooter, out var sh) && _hostHistories.TryGetValue(target, out var th))
+            {
+                var stats = WeaponCatalog.Get(weaponId);
+                if (ShotResolver.Resolve(sh, th, shotTime, shotTime - RemotePlayer.InterpolationDelay, now, FloorY,
+                        stats.MaxRange, available, out float dist))
+                {
+                    claim.TargetId = target;
+                    claim.Distance = dist;
+                }
+            }
+            HostMatch.ProcessShot(in claim, now, out _);
+        }
+
+        // ------------------------------------------------------------------ host events
+
+        private void OnHostKill(KillEvent k)
+        {
+            var w = Session.Begin(NetMsg.Kill);
+            w.U8((byte)k.KillerId); w.U8((byte)k.VictimId); w.U8((byte)k.WeaponId);
+            w.F32(k.Distance); w.U8((byte)k.AssistCount);
+            Session.SendToAll(w, true);
+            BroadcastSnapshot();
+        }
+
+        private void OnHostDamage(DamageReport d, int attacker)
+        {
+            var w = Session.Begin(NetMsg.Damage);
+            w.U8((byte)attacker); w.U8((byte)d.VictimId); w.F32(d.HealthAfter); w.Bool(d.Killed);
+            Session.SendTo(d.VictimId, w, true);
+            if (attacker >= 0 && attacker != d.VictimId) Session.SendTo(attacker, w, true);
+        }
+
+        private void OnHostEnded(MatchResult res)
+        {
+            BroadcastSnapshot();
+            Session.MatchLocked = false;
+        }
+
+        private void BroadcastSnapshot()
+        {
+            if (HostMatch == null) return;
+            var w = Session.Begin(NetMsg.Snapshot);
+            w.U8((byte)HostMatch.Phase);
+            w.U8((byte)Mode);
+            w.F32((float)(Session.Now - HostMatch.StartTime));
+            w.I16((short)HostMatch.TeamScore(Team.Alpha));
+            w.I16((short)HostMatch.TeamScore(Team.Bravo));
+            var res = HostMatch.Result;
+            w.Bool(res.Draw); w.U8((byte)res.WinningTeam); w.U8((byte)Math.Max(0, res.WinningPlayerId)); w.U8((byte)Math.Max(0, res.MvpId));
+            w.U8((byte)HostMatch.Players.Count);
+            double now = Session.Now;
+            for (int i = 0; i < HostMatch.Players.Count; i++)
+            {
+                var p = HostMatch.Players[i];
+                w.U8((byte)p.Id);
+                w.U8((byte)p.Team);
+                w.U8(NetCodec.PackHealth(p.Health));
+                w.U8((byte)p.Life);
+                w.Bool(p.IsProtected(now));
+                w.U16((ushort)p.Kills);
+                w.U16((ushort)p.Deaths);
+                w.I32(p.Score);
+                w.U8((byte)p.WeaponId);
+                w.U8((byte)(Mathf.Clamp01(_holds.TryGetValue(p.Id, out var hold) ? hold : 0f) * 255f));
+            }
+            Session.SendToAll(w, true);
+        }
+
+        // ------------------------------------------------------------------ receive
+
+        private void OnMessage(int from, NetMsg msg, ref ByteReader r)
+        {
+            switch (msg)
+            {
+                case NetMsg.Pose:
+                    ReadPoses(from, ref r);
+                    break;
+                case NetMsg.Shot when Session.IsHost:
+                    HostShot(from, ref r);
+                    break;
+                case NetMsg.Reload when Session.IsHost:
+                    HostMatch?.Reload(from, Session.Now);
+                    break;
+                case NetMsg.Setup:
+                    Mode = (GameModeKind)r.U8();
+                    BaseAlpha = SharedOrigin.ToVector3(r.Vec());
+                    BaseBravo = SharedOrigin.ToVector3(r.Vec());
+                    FloorY = r.F32();
+                    break;
+                case NetMsg.Snapshot:
+                    ReadSnapshot(ref r);
+                    break;
+                case NetMsg.Kill:
+                {
+                    var k = new KillEvent { KillerId = r.U8(), VictimId = r.U8(), WeaponId = r.U8(), Distance = r.F32(), AssistCount = r.U8(), Time = Session.Now };
+                    KillReported?.Invoke(k);
+                    break;
+                }
+                case NetMsg.Damage:
+                {
+                    int attacker = r.U8(), victim = r.U8();
+                    float hp = r.F32();
+                    bool killed = r.Bool();
+                    if (victim == Session.LocalPlayerId) LocalDamaged?.Invoke(attacker, hp);
+                    if (attacker == Session.LocalPlayerId && victim != attacker) HitConfirmed?.Invoke(victim, killed);
+                    break;
+                }
+            }
+        }
+
+        private void ReadPoses(int from, ref ByteReader r)
+        {
+            int n = r.U8();
+            for (int i = 0; i < n; i++)
+            {
+                int id = r.U8();
+                double t = r.F64();
+                r.Pose(out var p, out var qx, out var qy, out var qz, out var qw);
+                if (id == Session.LocalPlayerId) continue;
+                // Clients may only send their own pose; the host relays everyone's.
+                if (Session.IsHost && id != from) continue;
+                var q = new Quaternion(qx, qy, qz, qw);
+                if (Session.IsHost)
+                {
+                    // Trust the host clock, not the client's stamp, beyond a small allowance.
+                    double now = Session.Now;
+                    t = Math.Min(now, Math.Max(now - 0.25, t));
+                    RecordHostPose(id, t, SharedOrigin.ToVector3(p), q);
+                }
+                else if (_remotes.TryGetValue(id, out var rp))
+                {
+                    rp.History.Add(new PoseSample { Time = t, Position = p, Forward = SharedOrigin.ToV3(q * Vector3.forward) });
+                }
+            }
+        }
+
+        private void ReadSnapshot(ref ByteReader r)
+        {
+            var phase = (MatchPhase)r.U8();
+            Mode = (GameModeKind)r.U8();
+            Elapsed = r.F32();
+            ScoreAlpha = r.I16();
+            ScoreBravo = r.I16();
+            var res = new MatchResult { Draw = r.Bool(), WinningTeam = (Team)r.U8(), WinningPlayerId = r.U8(), MvpId = r.U8() };
+            int n = r.U8();
+            for (int i = 0; i < n; i++)
+            {
+                var v = new NetPlayerView
+                {
+                    Id = r.U8(), Team = (Team)r.U8(), Health = r.U8(), Life = (LifeState)r.U8(), Protected = r.Bool(),
+                    Kills = r.U16(), Deaths = r.U16(), Score = r.I32(), WeaponId = r.U8(), Hold = r.U8() / 255f,
+                };
+                _views[v.Id] = v;
+            }
+            if (phase != Phase)
+            {
+                Phase = phase;
+                PhaseChanged?.Invoke(phase);
+                if (phase == MatchPhase.Ended) MatchEnded?.Invoke(res);
+            }
+        }
+    }
+}
