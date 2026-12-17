@@ -5,16 +5,22 @@ namespace Roomfire.Weapons
     /// <summary>
     /// Muzzle flash (pooled quads + light, 1 frame on / 2 off for automatics) and shell ejection
     /// (pooled rigidbody casings). All objects are created up front; nothing is instantiated while firing.
+    /// Camera post-processing stays off (bloom would also bloom the camera feed), so the flash's
+    /// bloom is faked by a larger, faint additive glow card facing the camera behind the petals.
     /// </summary>
     public sealed class WeaponEffects : MonoBehaviour
     {
         private const int FlashFramesOn = 1;
+        /// <summary>Glow card size relative to the flash petals, and its peak opacity.</summary>
+        private const float GlowScale = 3.2f;
+        private const float GlowAlpha = 0.32f;
         private const float ShellLifetime = 2.5f;
 
         private Transform _muzzle;
         private Transform _ejectionPort;
         private WeaponController _weapon;
         private Renderer[] _flashQuads;
+        private Renderer _glowCard;
         private Light _flashLight;
         private int _flashFramesLeft;
         private int _flashIndex;
@@ -46,6 +52,7 @@ namespace Roomfire.Weapons
             _ejectionPort.localPosition = def.EjectionPortOffset;
             for (int i = 0; i < _flashQuads.Length; i++)
                 _flashQuads[i].transform.localScale = Vector3.one * 0.09f * def.MuzzleFlashScale;
+            _glowCard.transform.localScale = Vector3.one * 0.09f * GlowScale * def.MuzzleFlashScale;
             for (int i = 0; i < _shells.Length; i++) _shells[i].transform.localScale = ShellScale(def.ShellSize);
         }
 
@@ -87,6 +94,21 @@ namespace Roomfire.Weapons
                 r.enabled = false;
                 _flashQuads[i] = r;
             }
+
+            // Fake bloom: one soft radial card facing the camera (identity rotation under the muzzle,
+            // whose only own rotation is a roll), drawn just before the petals.
+            var glowMat = RuntimeMaterials.Transparent("MuzzleGlow", MuzzleFlashTexture.GetGlow(),
+                new Color(1f, 0.72f, 0.42f, GlowAlpha), additive: true, queueOffset: 99);
+            var glow = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            glow.name = "FlashGlow";
+            Destroy(glow.GetComponent<Collider>());
+            glow.layer = Layers.ViewModel;
+            glow.transform.SetParent(_muzzle, false);
+            glow.transform.localScale = Vector3.one * 0.09f * GlowScale * scale;
+            _glowCard = glow.GetComponent<MeshRenderer>();
+            _glowCard.sharedMaterial = glowMat;
+            _glowCard.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _glowCard.enabled = false;
 
             var lightGo = new GameObject("FlashLight");
             lightGo.transform.SetParent(_muzzle, false);
@@ -145,6 +167,7 @@ namespace Roomfire.Weapons
             float roll = _flashIndex * 37f + (float)_rng.NextDouble() * 40f;
             _muzzle.localRotation = Quaternion.Euler(0f, 0f, roll);
             for (int i = 0; i < _flashQuads.Length; i++) _flashQuads[i].enabled = true;
+            _glowCard.enabled = true;
             _flashLight.enabled = true;
             _flashLight.intensity = 2.5f + (float)_rng.NextDouble();
             EjectShell();
@@ -171,6 +194,7 @@ namespace Roomfire.Weapons
             else if (_flashLight != null && _flashLight.enabled)
             {
                 for (int i = 0; i < _flashQuads.Length; i++) _flashQuads[i].enabled = false;
+                _glowCard.enabled = false;
                 _flashLight.enabled = false;
             }
 
@@ -183,10 +207,32 @@ namespace Roomfire.Weapons
         }
     }
 
-    /// <summary>Generates the muzzle flash sprite once: a soft core plus 5 uneven petals.</summary>
+    /// <summary>Generates the muzzle flash sprite once: a soft core plus 5 uneven petals; and the glow card's soft disc.</summary>
     public static class MuzzleFlashTexture
     {
         private static Texture2D _tex;
+        private static Texture2D _glow;
+
+        /// <summary>Radial glow, alpha = (1 - r^2)^3 x e^(-3 r^2), white (the material tints it).</summary>
+        public static Texture2D GetGlow()
+        {
+            if (_glow != null) return _glow;
+            const int n = 64;
+            _glow = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "MuzzleGlowProcedural", wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
+                float r2 = Mathf.Min(1f, u * u + v * v);
+                float k = 1f - r2;
+                float a = k * k * k * Mathf.Exp(-3f * r2);
+                px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+            }
+            _glow.SetPixels32(px);
+            _glow.Apply(false, true);
+            return _glow;
+        }
 
         public static Texture2D Get()
         {

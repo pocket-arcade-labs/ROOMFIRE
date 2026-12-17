@@ -154,9 +154,35 @@ namespace Roomfire.CameraRig
             l.shadows = LightShadows.Soft;
             l.shadowStrength = 0.55f;
             RenderSettings.sun = l;
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.45f, 0.45f, 0.47f);
+            SetupEnvironment();
             return l;
+        }
+
+        /// <summary>
+        /// Neutral indoor defaults until (or unless) AR light estimation reports something: an
+        /// interior ambient gradient instead of a flat grey, and the generated interior cubemap
+        /// (tools/lighting) as the reflection, so metal never mirrors Unity's default blue sky.
+        /// AR environment probes of the real room blend over it where they exist (probe blending is
+        /// on in the URP asset). Camera post-processing stays off; glow lives on the weapon itself.
+        /// </summary>
+        private static void SetupEnvironment()
+        {
+            RenderSettings.skybox = null;
+            RenderSettings.ambientMode = AmbientMode.Skybox;
+            RenderSettings.ambientProbe = ArLightEstimator.InteriorAmbient(Color.white, 1f);
+
+            var interior = Resources.Load<Cubemap>(RuntimeMaterials.InteriorCubemapResource);
+            if (interior != null)
+            {
+                RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+                RenderSettings.customReflectionTexture = interior;
+            }
+            else
+            {
+                Debug.LogWarning("[ROOMFIRE] Interior reflection cubemap missing: Resources/" +
+                                 RuntimeMaterials.InteriorCubemapResource + " (run tools/lighting/make_lighting_assets.py)");
+            }
+            RenderSettings.reflectionIntensity = 1f;
         }
     }
 }

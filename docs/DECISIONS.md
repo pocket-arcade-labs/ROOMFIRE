@@ -611,3 +611,71 @@ Format: date — decision — why.
     the front tip both sit on the screen centre. `aim_drop_mm` defaults to
     0 and no weapon sets it. The cost is that the front sight covers a
     little of the target, as it does on a real weapon.
+
+63. **2026-12-17 — Weapons use the Roomfire/Weapon shader; stock URP Lit is the
+    fallback.** In a warm lamp-lit room the guns read as flat cool slate: metal
+    mirrored Unity's default blue sky and a flat 0.45 grey ambient lit everything
+    the same. The six weapon materials now use `Shaders/RoomfireWeapon.shader`,
+    which reads the URP Lit inputs unchanged (base map and colour, metallic in R
+    and smoothness in A of the metallic map, normal map, occlusion in G) and runs
+    URP's own BRDF with four additions. The model, per pixel, in linear colour:
+    s = min(map A x `_Smoothness`, `_SmoothnessMax` 0.7); perceptual roughness
+    p = 1 - s; r = max(p², 2^-7); r2 = max(r², 2^-14); diffuse colour =
+    albedo x 0.96(1 - metallic); F0 = lerp(0.04, albedo, metallic); grazing =
+    saturate(s + 1 - 0.96(1 - metallic)). Each light (main plus URP's additional
+    lights): E = colour x attenuation x saturate(N.L); diffuse += diffuse colour
+    x E; specular += F0 x r2 / (d² x max(0.1, (L.H)²) x (4r + 2)) x E with
+    d = (N.H)²(r2 - 1) + 1.00001. Ambient: diffuse += SH(N) x diffuse colour x
+    AO. Reflection: specular += env(reflect(-V, N), mip = 6p(1.7 - 0.7p)) x
+    lerp(F0, grazing, (1 - N.V)^4) / (r2 + 1) x AO, where env is URP's blended
+    reflection probes falling back to the interior cubemap of entry 64. Then
+    colour = diffuse + shoulder(specular) + rim, with shoulder(x) = min(x, k) +
+    (1 - k)(1 - e^(-max(x - k, 0)/(1 - k))) per channel, k = `_HighlightKnee`
+    0.55 (identity below k, rolls off towards 1, so a hot spot never clips flat
+    with HDR off); rim = `_RimStrength` 0.5 x (1 - N.V)^`_RimPower` 5 on the
+    geometric normal x `_RimColor` white x SH(N) x AO, a thin edge in the room's
+    own ambient colour that lifts the gun off the feed. Last, grain like the
+    camera's sensor noise: g uniform in [-1, 1) per pixel, new every 1/30 s;
+    amount = lerp(0.008, 0.035, darkness); colour = (max(sqrt(colour) + g x
+    amount, 0))². Darkness is a global from the light estimator (0 in a normal
+    room, 1 in a dark one; entry 64). On the high tier (6 GB phones and up, or
+    forced in GameConfig) a tileable 256 px micro-detail normal
+    (`Art/Shared/RoomfireMicroDetail_Normal.png`, tiled 8 times per UV unit,
+    scale 0.35) is blended in with reoriented normal mapping. The shader has
+    forward (main and additional lights, vertex lights, Forward+ cluster loop),
+    shadow caster, depth-only and depth-normals passes, one UnityPerMaterial
+    buffer for the SRP Batcher, and half precision. `GameConfig.CustomWeaponShader`
+    is the fallback switch: off, or when the device reports the shader
+    unsupported or it built to the error shader, each weapon material is drawn
+    with a cached URP Lit copy whose smoothness scale is the cap. FallBack in
+    the shader does the same if no SubShader runs. The 0.7 cap and the other
+    constants are proposals to tune on a device; Setup Project writes them.
+
+64. **2026-12-17 — Light estimation branches on what the platform reports; a
+    generated interior is the default reflection.** On the iPhone rear camera
+    ARKit reports only ambient intensity and colour temperature, so direction
+    and harmonics never arrived and the old code left a fixed grey. Now each
+    estimate is checked on its own. Light level = averageBrightness / 0.5 (1
+    in a normal room: ARKit 1000 lumens, ARCore pixel intensity about 0.5),
+    clamped 0.05 to 2. With brightness and colour only, the ambient becomes an
+    interior gradient, irradiance = tint x level x (0.35 + 0.15 n.y): 0.50
+    facing the ceiling, 0.20 facing the floor; the main light points down from
+    above (pitch 70 degrees, yaw -30) at 0.6 x level, at most 1.2, in the same
+    tint. Tint is the reported light colour, else ARCore's colour correction,
+    else the colour temperature, scaled so its largest channel is 1. Reported
+    direction, intensity or harmonics (ARCore Environmental HDR) win over the
+    guesses. Everything is smoothed (rate 6 per second). The level also sets
+    the reflection intensity of the interior cubemap (clamped 0.2 to 1.3) and
+    the weapon grain's darkness (1 - level, or ARKit's own camera noise level
+    if higher). The default reflection is no longer the sky: ArRig assigns
+    `Resources/Lighting/RoomfireInterior.hdr` as the custom reflection, an
+    original procedurally generated 5 x 4 x 2.6 m room seen from 1.4 m (soft
+    round ceiling light, pale ceiling, warm and neutral walls, a low dark
+    furniture band, a door, a frosted window, a darker wooden floor; written by
+    `tools/lighting/make_lighting_assets.py`, no downloaded images). It imports
+    as a 256 px cubemap with specular convolution in RGB9E5, and probe blending
+    is on in the URP asset so AR environment probes of the real room fade into
+    it. Before any estimate arrives the ambient is the same gradient at level
+    1. Camera post-processing stays off (it would also bloom the camera feed);
+    the muzzle flash gets its bloom from a faint additive glow card, 3.2 times
+    the petal size at 0.32 opacity, shown with the flash.

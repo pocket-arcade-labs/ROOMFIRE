@@ -1,17 +1,42 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace Roomfire
 {
+    /// <summary>Weapon shading quality. Auto chooses from the device's memory.</summary>
+    public enum ShadingTier { Auto, Low, High }
+
     /// <summary>
     /// Materials built in code for placeholder art and effects. The shaders used here are in the
     /// Always Included list (ROOMFIRE ▸ Setup Project) so Shader.Find works in player builds.
+    /// Also owns the weapon shader switch: Roomfire/Weapon, or stock URP Lit as the fallback.
     /// </summary>
     public static class RuntimeMaterials
     {
         public const string LitShader = "Universal Render Pipeline/Lit";
         public const string UnlitShader = "Universal Render Pipeline/Unlit";
         public const string ParticlesUnlitShader = "Universal Render Pipeline/Particles/Unlit";
+
+        /// <summary>Assets/Roomfire/Shaders/RoomfireWeapon.shader. Takes the URP Lit inputs, so either shader reads the same material.</summary>
+        public const string WeaponShader = "Roomfire/Weapon";
+        /// <summary>Global keyword: the weapon shader samples its detail normal.</summary>
+        public const string HighTierKeyword = "ROOMFIRE_TIER_HIGH";
+        /// <summary>Generated neutral interior (tools/lighting), the reflection metal falls back to.</summary>
+        public const string InteriorCubemapResource = "Lighting/RoomfireInterior";
+        /// <summary>Global 0..1: 0 in a well-lit room, 1 in a dark one. Drives the weapon grain.</summary>
+        public static readonly int DarknessId = Shader.PropertyToID("_RoomfireDarkness");
+
+        /// <summary>Memory from which Auto picks the high tier (MB; a "6 GB" phone reports a little under 6144).</summary>
+        public const int HighTierMinMemoryMb = 5500;
+
+        /// <summary>The fallback switch. False: every weapon material is drawn with URP Lit.</summary>
+        public static bool CustomWeaponShader { get; private set; } = true;
+        public static bool HighTier { get; private set; }
+
+        private static readonly Dictionary<Material, Material> LitFallbacks = new Dictionary<Material, Material>();
+        private static readonly List<Material> MaterialScratch = new List<Material>(4);
+        private static Shader _lit;
 
         public static Material Lit(string name, Color color, float metallic, float smoothness)
         {
@@ -53,6 +78,78 @@ namespace Roomfire
         {
             go.layer = layer;
             foreach (Transform t in go.transform) SetLayerRecursive(t.gameObject, layer);
+        }
+
+        /// <summary>
+        /// Applies the config's weapon shading choices: the custom-shader switch and the quality tier
+        /// (a global keyword, so it costs nothing per material). Call once at start, before weapons spawn.
+        /// </summary>
+        public static void ConfigureWeaponShading(bool customShader, ShadingTier tier)
+        {
+            CustomWeaponShader = customShader;
+            HighTier = tier == ShadingTier.High ||
+                       (tier == ShadingTier.Auto && SystemInfo.systemMemorySize >= HighTierMinMemoryMb);
+            if (HighTier) Shader.EnableKeyword(HighTierKeyword);
+            else Shader.DisableKeyword(HighTierKeyword);
+        }
+
+        /// <summary>
+        /// True when a material that should use the weapon shader has to be drawn with Lit instead:
+        /// the switch is off, the device cannot run the shader, or it failed to build (error shader).
+        /// </summary>
+        public static bool NeedsLitFallback(Material m)
+        {
+            if (m == null) return false;
+            var shader = m.shader;
+            if (shader == null) return true;
+            string name = shader.name;
+            if (name == WeaponShader) return !CustomWeaponShader || !shader.isSupported;
+            return name == "Hidden/InternalErrorShader";
+        }
+
+        /// <summary>
+        /// Swaps weapon materials on <paramref name="renderer"/> for their Lit fallback where
+        /// <see cref="NeedsLitFallback"/> says so. Fallback copies are made once per source material
+        /// and reused, so equipping again allocates nothing new for materials already seen.
+        /// </summary>
+        public static void PrepareWeaponRenderer(Renderer renderer)
+        {
+            renderer.GetSharedMaterials(MaterialScratch);
+            bool changed = false;
+            for (int i = 0; i < MaterialScratch.Count; i++)
+            {
+                var m = MaterialScratch[i];
+                if (!NeedsLitFallback(m)) continue;
+                MaterialScratch[i] = LitFallback(m);
+                changed = true;
+            }
+            if (changed) renderer.SetSharedMaterials(MaterialScratch);
+            MaterialScratch.Clear();
+        }
+
+        /// <summary>
+        /// A URP Lit copy of a weapon material. Lit reads the same textures and values; it has no
+        /// smoothness cap, so its smoothness scale takes the cap instead (map alpha x cap).
+        /// </summary>
+        public static Material LitFallback(Material source)
+        {
+            if (LitFallbacks.TryGetValue(source, out var lit) && lit != null) return lit;
+            if (_lit == null) _lit = Shader.Find(LitShader);
+            lit = new Material(source) { name = source.name + " (Lit)" };
+            lit.shader = _lit;
+            float cap = source.HasProperty("_SmoothnessMax") ? source.GetFloat("_SmoothnessMax") : 1f;
+            if (source.HasProperty("_Smoothness")) lit.SetFloat("_Smoothness", source.GetFloat("_Smoothness") * cap);
+            SetKeyword(lit, "_NORMALMAP", lit.GetTexture("_BumpMap") != null);
+            SetKeyword(lit, "_METALLICSPECGLOSSMAP", lit.GetTexture("_MetallicGlossMap") != null);
+            SetKeyword(lit, "_OCCLUSIONMAP", lit.GetTexture("_OcclusionMap") != null);
+            LitFallbacks[source] = lit;
+            return lit;
+        }
+
+        private static void SetKeyword(Material m, string keyword, bool on)
+        {
+            if (on) m.EnableKeyword(keyword);
+            else m.DisableKeyword(keyword);
         }
     }
 }

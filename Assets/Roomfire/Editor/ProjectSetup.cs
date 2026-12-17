@@ -161,6 +161,14 @@ namespace Roomfire.EditorTools
             asset.shadowDistance = 8f;
             asset.supportsCameraOpaqueTexture = false;
             asset.supportsCameraDepthTexture = false;
+            // Probe blending: AR environment probes of the real room fade into the generated interior
+            // cubemap (RenderSettings custom reflection, set by ArRig) instead of popping to the sky.
+            // The setter is internal, so it goes through the serialized field.
+            var assetSo = new SerializedObject(asset);
+            var blending = assetSo.FindProperty("m_ReflectionProbeBlending");
+            if (blending != null) blending.boolValue = true;
+            else Debug.LogWarning("[ROOMFIRE] URP asset has no m_ReflectionProbeBlending field; enable probe blending by hand.");
+            assetSo.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(asset);
 
             GraphicsSettings.defaultRenderPipeline = asset;
@@ -288,13 +296,35 @@ namespace Roomfire.EditorTools
             public float[] supportHand;
         }
 
+        /// <summary>Generated micro-surface normal (tools/lighting) for the weapon shader's high tier.</summary>
+        public const string WeaponDetailNormal = Root + "/Art/Shared/RoomfireMicroDetail_Normal.png";
+
         /// <summary>
-        /// Hooks the Blender exports (tools/art/blender) into the weapon definitions: a URP Lit
-        /// material from the baked maps, remapped onto the model, and the model's measured
+        /// Roomfire/Weapon look values, the same as the shader's own defaults (DECISIONS 63), written
+        /// on every run so the materials are deterministic. Tune here, then re-run Setup Project.
+        /// </summary>
+        private static readonly (string Name, float Value)[] WeaponLook =
+        {
+            ("_SmoothnessMax", 0.7f), ("_HighlightKnee", 0.55f), ("_RimStrength", 0.5f), ("_RimPower", 5f),
+            ("_GrainBright", 0.008f), ("_GrainDark", 0.035f), ("_DetailNormalMapScale", 0.35f), ("_DetailTiling", 8f),
+        };
+
+        /// <summary>
+        /// Hooks the Blender exports (tools/art/blender) into the weapon definitions: a material on the
+        /// Roomfire/Weapon shader (URP Lit inputs; stock Lit if the shader is missing or does not
+        /// compile here) from the baked maps, remapped onto the model, and the model's measured
         /// muzzle, ejection port, sight and hand positions. Skips weapons whose art is not built yet.
         /// </summary>
         private static void WeaponArt()
         {
+            var weaponShader = Shader.Find(RuntimeMaterials.WeaponShader);
+            if (weaponShader == null || !weaponShader.isSupported)
+            {
+                Debug.LogWarning("[ROOMFIRE] " + RuntimeMaterials.WeaponShader + " missing or not supported; weapon materials use URP Lit.");
+                weaponShader = Shader.Find(RuntimeMaterials.LitShader);
+            }
+            var detail = AssetDatabase.LoadAssetAtPath<Texture2D>(WeaponDetailNormal);
+
             foreach (var (id, art) in WeaponArtFolders)
             {
                 string dir = $"{Root}/Art/Weapons/{art}/";
@@ -306,8 +336,12 @@ namespace Roomfire.EditorTools
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
                 if (mat == null)
                 {
-                    mat = new Material(Shader.Find(RuntimeMaterials.LitShader)) { name = art };
+                    mat = new Material(weaponShader) { name = art };
                     AssetDatabase.CreateAsset(mat, matPath);
+                }
+                else if (mat.shader != weaponShader)
+                {
+                    mat.shader = weaponShader;
                 }
                 mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_BaseColor.png"));
                 mat.SetColor("_BaseColor", Color.white);
@@ -320,6 +354,11 @@ namespace Roomfire.EditorTools
                 mat.EnableKeyword("_NORMALMAP");
                 mat.EnableKeyword("_METALLICSPECGLOSSMAP");
                 mat.EnableKeyword("_OCCLUSIONMAP");
+                foreach (var (name, value) in WeaponLook) mat.SetFloat(name, value);
+                mat.SetColor("_RimColor", Color.white);
+                mat.SetTexture("_DetailNormalMap", detail);
+                if (detail != null) mat.EnableKeyword("_ROOMFIRE_DETAIL");
+                else mat.DisableKeyword("_ROOMFIRE_DETAIL");
                 EditorUtility.SetDirty(mat);
 
                 var importer = (ModelImporter)AssetImporter.GetAtPath(fbx);

@@ -1,0 +1,485 @@
+// ROOMFIRE first-person weapon shader (URP 17, Unity 6).
+//
+// Takes the URP Lit inputs unchanged (_BaseMap, _BaseColor, _MetallicGlossMap with metallic in R and
+// smoothness in A, _Smoothness, _BumpMap, _BumpScale, _OcclusionMap, _OcclusionStrength), so a weapon
+// material can be switched to "Universal Render Pipeline/Lit" and back without losing anything. That
+// switch is the fallback: RuntimeMaterials swaps to Lit when the custom shader is turned off in
+// GameConfig or is not supported on the device, and FallBack below does the same if no SubShader runs.
+//
+// On top of URP's own BRDF (GGX direct specular, split-sum environment term, the same reflection probe
+// blending) it adds four things, all on the virtual object only, never on the camera frame:
+//   1. Smoothness cap (_SmoothnessMax, 0.7): no mirror patches on a satin weapon finish.
+//   2. Soft highlight shoulder on the specular sum: identity up to _HighlightKnee, then an exponential
+//      roll-off towards 1.0, so hot spots roll off instead of clipping (HDR and tone mapping are off).
+//   3. Thin rim: (1 - N.V)^_RimPower on the geometric normal, lit by the ambient probe at that normal,
+//      so the silhouette separates from the camera feed in the room's own light colour.
+//   4. Grain that strengthens as the room darkens (_RoomfireDarkness, written by ArLightEstimator),
+//      added in an approximate gamma-2 space so it reads like the camera's own sensor noise.
+// The detail normal (_DetailNormalMap) is only sampled on the high quality tier (ROOMFIRE_TIER_HIGH,
+// a global keyword set by RuntimeMaterials) and only when the material has one (_ROOMFIRE_DETAIL).
+//
+// docs/DECISIONS.md entry 63 writes the full model out as formulas.
+Shader "Roomfire/Weapon"
+{
+    Properties
+    {
+        [MainTexture] _BaseMap("Albedo", 2D) = "white" {}
+        [MainColor] _BaseColor("Color", Color) = (1,1,1,1)
+        _Cutoff("Alpha Cutoff (unused, Lit compatibility)", Range(0.0, 1.0)) = 0.5
+
+        _Smoothness("Smoothness (x map alpha)", Range(0.0, 1.0)) = 1.0
+        _SmoothnessTextureChannel("Smoothness texture channel (Lit compatibility)", Float) = 0
+        _Metallic("Metallic (without map)", Range(0.0, 1.0)) = 0.0
+        _MetallicGlossMap("Metallic (R) Smoothness (A)", 2D) = "white" {}
+
+        _BumpScale("Normal Scale", Float) = 1.0
+        [Normal] _BumpMap("Normal Map", 2D) = "bump" {}
+
+        _OcclusionStrength("Occlusion Strength", Range(0.0, 1.0)) = 1.0
+        _OcclusionMap("Occlusion (G)", 2D) = "white" {}
+
+        [Normal] _DetailNormalMap("Detail Normal (high tier)", 2D) = "bump" {}
+        _DetailNormalMapScale("Detail Normal Scale", Range(0.0, 2.0)) = 0.35
+        _DetailTiling("Detail Tiling", Float) = 8.0
+
+        [Header(ROOMFIRE look)]
+        _SmoothnessMax("Smoothness Cap", Range(0.0, 1.0)) = 0.7
+        _HighlightKnee("Highlight Shoulder Knee", Range(0.2, 0.95)) = 0.55
+        _RimColor("Rim Colour", Color) = (1,1,1,1)
+        _RimStrength("Rim Strength", Range(0.0, 2.0)) = 0.5
+        _RimPower("Rim Power (higher is thinner)", Range(1.0, 10.0)) = 5.0
+        _GrainBright("Grain in a bright room", Range(0.0, 0.1)) = 0.008
+        _GrainDark("Grain in a dark room", Range(0.0, 0.1)) = 0.035
+
+        // Lit state the editor and the fallback expect; this shader is opaque only.
+        [HideInInspector] _Surface("__surface", Float) = 0.0
+        [HideInInspector] _Cull("__cull", Float) = 2.0
+        [HideInInspector] _WorkflowMode("WorkflowMode", Float) = 1.0
+    }
+
+    SubShader
+    {
+        Tags
+        {
+            "RenderType" = "Opaque"
+            "RenderPipeline" = "UniversalPipeline"
+            "UniversalMaterialType" = "Lit"
+            "IgnoreProjector" = "True"
+        }
+        LOD 300
+
+        // Shared by every pass: one UnityPerMaterial layout, so the SRP Batcher accepts the shader.
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+        CBUFFER_START(UnityPerMaterial)
+            float4 _BaseMap_ST;
+            half4 _BaseColor;
+            half4 _RimColor;
+            half _Cutoff;
+            half _Smoothness;
+            half _SmoothnessTextureChannel;
+            half _Metallic;
+            half _BumpScale;
+            half _OcclusionStrength;
+            half _DetailNormalMapScale;
+            float _DetailTiling;
+            half _SmoothnessMax;
+            half _HighlightKnee;
+            half _RimStrength;
+            half _RimPower;
+            half _GrainBright;
+            half _GrainDark;
+            half _Surface;
+            half _Cull;
+            half _WorkflowMode;
+        CBUFFER_END
+
+        // Declares _BaseMap, _BumpMap, _EmissionMap, SampleAlbedoAlpha, SampleNormal and Alpha.
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/SurfaceInput.hlsl"
+        ENDHLSL
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+
+            ZWrite On
+            Cull [_Cull]
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex WeaponVertex
+            #pragma fragment WeaponFragment
+
+            // Material
+            #pragma shader_feature_local _NORMALMAP
+            #pragma shader_feature_local_fragment _METALLICSPECGLOSSMAP
+            #pragma shader_feature_local_fragment _OCCLUSIONMAP
+            #pragma shader_feature_local_fragment _ROOMFIRE_DETAIL
+
+            // Quality tier (global, set once at start by RuntimeMaterials.ApplyWeaponShadingTier)
+            #pragma multi_compile_fragment _ ROOMFIRE_TIER_HIGH
+
+            // URP lighting, as Lit declares it for the Forward and Forward+ paths
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ EVALUATE_SH_MIXED EVALUATE_SH_VERTEX
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_instancing
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Random.hlsl"
+
+            TEXTURE2D(_MetallicGlossMap);   SAMPLER(sampler_MetallicGlossMap);
+            TEXTURE2D(_OcclusionMap);       SAMPLER(sampler_OcclusionMap);
+            TEXTURE2D(_DetailNormalMap);    SAMPLER(sampler_DetailNormalMap);
+
+            // 0 in a well-lit room, 1 in a dark one. Global, written by ArLightEstimator; 0 when unset.
+            half _RoomfireDarkness;
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float4 tangentOS  : TANGENT;
+                float2 texcoord   : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float2 uv          : TEXCOORD0;
+                float3 positionWS  : TEXCOORD1;
+                float3 normalWS    : TEXCOORD2;
+            #if defined(_NORMALMAP)
+                half4 tangentWS    : TEXCOORD3;    // xyz tangent, w sign
+            #endif
+            #ifdef _ADDITIONAL_LIGHTS_VERTEX
+                half3 vertexLight  : TEXCOORD4;
+            #endif
+            #if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
+                float4 shadowCoord : TEXCOORD5;
+            #endif
+                half3 vertexSH     : TEXCOORD6;
+                float4 positionCS  : SV_POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings WeaponVertex(Attributes input)
+            {
+                Varyings output = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+
+                VertexPositionInputs vertexInput = GetVertexPositionInputs(input.positionOS.xyz);
+                VertexNormalInputs normalInput = GetVertexNormalInputs(input.normalOS, input.tangentOS);
+
+                output.uv = TRANSFORM_TEX(input.texcoord, _BaseMap);
+                output.positionWS = vertexInput.positionWS;
+                output.normalWS = normalInput.normalWS;
+            #if defined(_NORMALMAP)
+                real sign = input.tangentOS.w * GetOddNegativeScale();
+                output.tangentWS = half4(normalInput.tangentWS.xyz, sign);
+            #endif
+            #ifdef _ADDITIONAL_LIGHTS_VERTEX
+                output.vertexLight = VertexLighting(vertexInput.positionWS, normalInput.normalWS);
+            #endif
+            #if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
+                output.shadowCoord = GetShadowCoord(vertexInput);
+            #endif
+                output.vertexSH = SampleSHVertex(normalInput.normalWS);
+                output.positionCS = vertexInput.positionCS;
+                return output;
+            }
+
+            // Identity up to the knee k, then k + (1 - k)(1 - e^(-(x - k)/(1 - k))): C1-continuous, tends to 1.
+            half3 HighlightShoulder(half3 x, half k)
+            {
+                half range = max(half(1.0) - k, half(0.01));
+                half3 over = max(x - k, half3(0.0, 0.0, 0.0));
+                return min(x, k) + range * (half3(1.0, 1.0, 1.0) - exp(-over / range));
+            }
+
+            void InitializeWeaponSurface(float2 uv, out SurfaceData s)
+            {
+                s = (SurfaceData)0;
+                half4 albedoAlpha = SampleAlbedoAlpha(uv, TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap));
+                s.albedo = albedoAlpha.rgb * _BaseColor.rgb;
+                s.alpha = half(1.0);
+
+            #if defined(_METALLICSPECGLOSSMAP)
+                half4 mg = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, uv);
+                s.metallic = mg.r;
+                s.smoothness = mg.a * _Smoothness;
+            #else
+                s.metallic = _Metallic;
+                s.smoothness = _Smoothness;
+            #endif
+                s.smoothness = min(s.smoothness, _SmoothnessMax);
+                s.specular = half3(0.0, 0.0, 0.0);
+
+            #if defined(_OCCLUSIONMAP)
+                half ao = SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, uv).g;
+                s.occlusion = LerpWhiteTo(ao, _OcclusionStrength);
+            #else
+                s.occlusion = half(1.0);
+            #endif
+
+                s.normalTS = SampleNormal(uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
+            #if defined(_NORMALMAP) && defined(_ROOMFIRE_DETAIL) && defined(ROOMFIRE_TIER_HIGH)
+                half4 packedDetail = SAMPLE_TEXTURE2D(_DetailNormalMap, sampler_DetailNormalMap, uv * _DetailTiling);
+                half3 detailTS = UnpackNormalScale(packedDetail, _DetailNormalMapScale);
+                s.normalTS = normalize(BlendNormalRNM(s.normalTS, detailTS));
+            #endif
+                s.emission = half3(0.0, 0.0, 0.0);
+                s.clearCoatMask = half(0.0);
+                s.clearCoatSmoothness = half(0.0);
+            }
+
+            half4 WeaponFragment(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+
+                SurfaceData surfaceData;
+                InitializeWeaponSurface(input.uv, surfaceData);
+
+                half3 geometricNormalWS = NormalizeNormalPerPixel(input.normalWS);
+
+                InputData inputData = (InputData)0;
+                inputData.positionWS = input.positionWS;
+                inputData.positionCS = input.positionCS;
+                inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
+            #if defined(_NORMALMAP)
+                float sgn = input.tangentWS.w;
+                float3 bitangent = sgn * cross(input.normalWS.xyz, input.tangentWS.xyz);
+                half3x3 tangentToWorld = half3x3(input.tangentWS.xyz, bitangent.xyz, input.normalWS.xyz);
+                inputData.tangentToWorld = tangentToWorld;
+                inputData.normalWS = NormalizeNormalPerPixel(TransformTangentToWorld(surfaceData.normalTS, tangentToWorld));
+            #else
+                inputData.normalWS = geometricNormalWS;
+            #endif
+            #if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
+                inputData.shadowCoord = input.shadowCoord;
+            #elif defined(MAIN_LIGHT_CALCULATE_SHADOWS)
+                inputData.shadowCoord = TransformWorldToShadowCoord(inputData.positionWS);
+            #else
+                inputData.shadowCoord = float4(0, 0, 0, 0);
+            #endif
+            #ifdef _ADDITIONAL_LIGHTS_VERTEX
+                inputData.vertexLighting = input.vertexLight;
+            #endif
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                inputData.bakedGI = SampleSHPixel(input.vertexSH, inputData.normalWS);
+                inputData.shadowMask = half4(1, 1, 1, 1);
+
+                BRDFData brdfData;
+                InitializeBRDFData(surfaceData, brdfData);
+
+                half3 N = inputData.normalWS;
+                half3 V = inputData.viewDirectionWS;
+                AmbientOcclusionFactor aoFactor = CreateAmbientOcclusionFactor(inputData, surfaceData);
+                half4 shadowMask = inputData.shadowMask;
+            #if defined(_LIGHT_LAYERS)
+                uint meshRenderingLayers = GetMeshRenderingLayer();
+            #endif
+
+                // Direct light, diffuse and specular kept apart so only the specular gets the shoulder.
+                half3 diffuse = half3(0.0, 0.0, 0.0);
+                half3 specular = half3(0.0, 0.0, 0.0);
+
+                Light mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+                {
+                    half NdotL = saturate(dot(N, mainLight.direction));
+                    half3 radiance = mainLight.color * (mainLight.distanceAttenuation * mainLight.shadowAttenuation * NdotL);
+                    diffuse += brdfData.diffuse * radiance;
+                    specular += brdfData.specular * DirectBRDFSpecular(brdfData, N, mainLight.direction, V) * radiance;
+                }
+
+            #if defined(_ADDITIONAL_LIGHTS)
+                uint pixelLightCount = GetAdditionalLightsCount();
+                #if USE_CLUSTER_LIGHT_LOOP
+                [loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
+                {
+                    CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
+                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    half NdotL = saturate(dot(N, light.direction));
+                    half3 radiance = light.color * (light.distanceAttenuation * light.shadowAttenuation * NdotL);
+                    diffuse += brdfData.diffuse * radiance;
+                    specular += brdfData.specular * DirectBRDFSpecular(brdfData, N, light.direction, V) * radiance;
+                }
+                #endif
+                LIGHT_LOOP_BEGIN(pixelLightCount)
+                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    half NdotL = saturate(dot(N, light.direction));
+                    half3 radiance = light.color * (light.distanceAttenuation * light.shadowAttenuation * NdotL);
+                    diffuse += brdfData.diffuse * radiance;
+                    specular += brdfData.specular * DirectBRDFSpecular(brdfData, N, light.direction, V) * radiance;
+                LIGHT_LOOP_END
+            #endif
+            #if defined(_ADDITIONAL_LIGHTS_VERTEX)
+                diffuse += inputData.vertexLighting * brdfData.diffuse;
+            #endif
+
+                // Indirect: ambient probe for diffuse, reflection probes (blended down to the custom
+                // interior cubemap) for specular, both through URP's own split-sum terms.
+                half occlusion = surfaceData.occlusion * aoFactor.indirectAmbientOcclusion;
+                half3 R = reflect(-V, N);
+                half NoV = saturate(dot(N, V));
+                half fresnelTerm = Pow4(half(1.0) - NoV);
+                half3 envSpecular = GlossyEnvironmentReflection(R, inputData.positionWS, brdfData.perceptualRoughness,
+                                                                half(1.0), inputData.normalizedScreenSpaceUV);
+                diffuse += inputData.bakedGI * brdfData.diffuse * occlusion;
+                specular += envSpecular * EnvironmentBRDFSpecular(brdfData, fresnelTerm) * occlusion;
+
+                half3 color = diffuse + HighlightShoulder(specular, _HighlightKnee);
+
+                // Thin rim on the geometric normal, in the ambient light arriving at that normal.
+                half rimNoV = saturate(dot(geometricNormalWS, V));
+                half rim = PositivePow(half(1.0) - rimNoV, _RimPower) * _RimStrength;
+                color += rim * _RimColor.rgb * inputData.bakedGI * surfaceData.occlusion;
+
+                // Sensor-like grain: one value per pixel, new every 1/30 s, stronger as the room darkens.
+                uint3 grainSeed = uint3(uint2(input.positionCS.xy), (uint)(_Time.y * 30.0));
+                half grain = half(GenerateHashedRandomFloat(grainSeed)) * half(2.0) - half(1.0);
+                half grainAmount = lerp(_GrainBright, _GrainDark, saturate(_RoomfireDarkness));
+                half3 gammaColor = sqrt(max(color, half3(0.0, 0.0, 0.0))) + grain * grainAmount;
+                color = gammaColor * gammaColor * step(half3(0.0, 0.0, 0.0), gammaColor);
+
+            #if REAL_IS_HALF
+                color = min(color, HALF_MAX);
+            #endif
+                return half4(color, half(1.0));
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull [_Cull]
+
+            HLSLPROGRAM
+            #pragma target 2.0
+            #pragma vertex ShadowPassVertex
+            #pragma fragment ShadowPassFragment
+            #pragma multi_compile_instancing
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+
+            ZWrite On
+            ColorMask R
+            Cull [_Cull]
+
+            HLSLPROGRAM
+            #pragma target 2.0
+            #pragma vertex DepthOnlyVertex
+            #pragma fragment DepthOnlyFragment
+            #pragma multi_compile_instancing
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+
+            ZWrite On
+            Cull [_Cull]
+
+            HLSLPROGRAM
+            #pragma target 2.0
+            #pragma vertex DepthNormalsVertex
+            #pragma fragment DepthNormalsFragment
+            #pragma shader_feature_local _NORMALMAP
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float4 tangentOS  : TANGENT;
+                float2 texcoord   : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv         : TEXCOORD0;
+                float3 normalWS   : TEXCOORD1;
+            #if defined(_NORMALMAP)
+                half4 tangentWS   : TEXCOORD2;
+            #endif
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings DepthNormalsVertex(Attributes input)
+            {
+                Varyings output = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+
+                output.uv = TRANSFORM_TEX(input.texcoord, _BaseMap);
+                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                VertexNormalInputs normalInput = GetVertexNormalInputs(input.normalOS, input.tangentOS);
+                output.normalWS = normalInput.normalWS;
+            #if defined(_NORMALMAP)
+                real sign = input.tangentOS.w * GetOddNegativeScale();
+                output.tangentWS = half4(normalInput.tangentWS.xyz, sign);
+            #endif
+                return output;
+            }
+
+            half4 DepthNormalsFragment(Varyings input) : SV_Target0
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+
+            #if defined(_GBUFFER_NORMALS_OCT)
+                float3 normalWS = normalize(input.normalWS);
+                float2 octNormalWS = PackNormalOctQuadEncode(normalWS);
+                float2 remappedOctNormalWS = saturate(octNormalWS * 0.5 + 0.5);
+                half3 packedNormalWS = PackFloat2To888(remappedOctNormalWS);
+                return half4(packedNormalWS, 0.0);
+            #else
+                #if defined(_NORMALMAP)
+                    float sgn = input.tangentWS.w;
+                    float3 bitangent = sgn * cross(input.normalWS.xyz, input.tangentWS.xyz);
+                    float3 normalTS = SampleNormal(input.uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
+                    float3 normalWS = TransformTangentToWorld(normalTS, half3x3(input.tangentWS.xyz, bitangent.xyz, input.normalWS.xyz));
+                #else
+                    float3 normalWS = input.normalWS;
+                #endif
+                return half4(NormalizeNormalPerPixel(normalWS), 0.0);
+            #endif
+            }
+            ENDHLSL
+        }
+    }
+
+    FallBack "Universal Render Pipeline/Lit"
+}

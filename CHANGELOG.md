@@ -11,6 +11,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   outro adds the slogan "YOUR ROOM · YOUR BATTLEFIELD" and the publisher line.
 
 ### Added
+- Weapons read as metal lit by your room: a weapon shader on the URP Lit inputs
+  (soft highlight roll-off, smoothness cap 0.7, thin rim in the room's ambient
+  colour, grain that grows as the room darkens, detail normal on 6 GB phones),
+  with stock URP Lit as an automatic and switchable fallback. Metal now mirrors
+  a generated neutral interior instead of the sky, AR probes blend into it, and
+  on iPhone the brightness and colour temperature tint and scale the ambient
+  and a weakened overhead light. The muzzle flash gets a fake bloom card;
+  camera post-processing stays off.
 - Final builds of all six weapons with real sights: sight kit on every gun,
   satin finishes, and the aim pose puts the sight line on the crosshair (the
   camera's centre ray). 4K texture sets (WaspVK9 at 2K by its build config).

@@ -25,6 +25,12 @@ namespace Roomfire
         public VisualTreeAsset HudLayout;
         public StyleSheet[] Styles;
 
+        [Header("Weapon shading")]
+        [Tooltip("Off: weapon materials render with stock URP Lit instead of Roomfire/Weapon. Also falls back by itself when the device cannot run the custom shader.")]
+        public bool CustomWeaponShader = true;
+        [Tooltip("Auto picks High on phones with 6 GB of memory or more. High adds the weapon detail normal.")]
+        public ShadingTier WeaponShadingTier = ShadingTier.Auto;
+
         [Header("Performance")]
         public int TargetFrameRate = 60;
         [Tooltip("Pool sizes. Never grow at runtime in gameplay.")]

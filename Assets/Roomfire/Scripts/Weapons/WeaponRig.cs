@@ -29,6 +29,7 @@ namespace Roomfire.Weapons
         private void Build(Camera worldCamera, PlayerInputState input, WeaponDefinition def, GameConfig config)
         {
             _modelRoot = transform;
+            RuntimeMaterials.ConfigureWeaponShading(config.CustomWeaponShader, config.WeaponShadingTier);
             Controller = gameObject.AddComponent<WeaponController>();
             Controller.Init(worldCamera, input, def);
             _model = SpawnModel(def);
@@ -64,10 +65,12 @@ namespace Roomfire.Weapons
             {
                 m = Instantiate(def.ViewModelPrefab, _modelRoot, false);
                 // View-model renderers never cast or receive shadows (they live on their own camera).
+                // Weapon materials drop to stock URP Lit when the custom shader is off or unsupported.
                 foreach (var r in m.GetComponentsInChildren<Renderer>())
                 {
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     r.receiveShadows = false;
+                    RuntimeMaterials.PrepareWeaponRenderer(r);
                 }
                 PlaceholderViewModel.SetLayerRecursive(m, Layers.ViewModel);
             }
