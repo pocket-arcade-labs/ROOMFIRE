@@ -1,0 +1,62 @@
+# Play-test checklist: Milestone 1 (Cam Mode)
+
+Run on at least two real devices, one per platform: iPhone 12 (or the oldest
+iPhone available) and Pixel 6 (or a comparable ARCore device). Use a lit room
+and a dim room. Record the device, OS version, build number and the result of
+each line (pass / fail + note). Attach clips to the milestone PR.
+
+| Device | OS | Build | Tester | Date |
+|---|---|---|---|---|
+| | | | | |
+
+## Launch and permissions
+- [ ] First launch shows the safety notice before anything else; OK dismisses it.
+- [ ] Camera permission prompt shows the spec text exactly; denying it shows a
+      way back to Settings and does not crash.
+- [ ] App stays portrait; status bar and notch do not cover HUD controls.
+
+## Camera and tracking
+- [ ] Back camera feed fills the screen with no stretching.
+- [ ] Walking around the room: no drift on the view model and no stutter.
+- [ ] Virtual lighting follows the room: turn a lamp on/off and the weapon's
+      shading changes within about 1 s.
+- [ ] Weapon reflections pick up the room's colours (environment probes).
+
+## Weapon feel
+- [ ] Idle sway follows phone rotation, max about 4°, settles when still.
+- [ ] Recoil kicks up and back and recovers; full-auto climbs and recovers.
+- [ ] Muzzle flash visible for one frame per shot, lights the hands.
+- [ ] Shells eject to the right, bounce on nothing (no room mesh in M1) and
+      disappear after 2.5 s; no hitch after 200 shots (pool reuse).
+- [ ] Each shot has a distinct sound with slight pitch variation; dry-fire
+      clicks when empty; reload has mag-out / mag-in sounds.
+- [ ] Haptics: a sharp tick per shot, a softer one on reload; none when the
+      system haptics setting is off (iOS).
+- [ ] AIM zooms to 1.5× in about 0.18 s and tightens the crosshair.
+- [ ] RELOAD with a full magazine does nothing; with a partial one it refills.
+
+## HUD
+- [ ] FIRE works while another finger holds AIM (multi-touch).
+- [ ] Ammo counter matches shots fired; low-ammo colour at ≤ 25%.
+- [ ] Reload progress bar matches the reload time.
+- [ ] Text is Inter only; icons are crisp line icons; no glow, gradients or emoji.
+
+## Clips
+- [ ] REC starts recording: indicator turns on, seconds count up.
+- [ ] Recording stops automatically at 60 s.
+- [ ] On stop the share sheet opens; the clip plays in Photos / Gallery.
+- [ ] Clip is 9:16, 1080×1920 (720×1280 on low-memory devices), 30 fps, with
+      game audio in sync (fire a burst and check the flashes against the sound).
+- [ ] Watermark is top-left, about 8% of the width, inside the safe zone,
+      readable on a white wall and on a dark floor.
+- [ ] Colours match the screen (no green/purple tint, no washed-out blacks).
+- [ ] Clip is upright (not mirrored or upside down).
+- [ ] Sharing to TikTok, Instagram and WhatsApp accepts the file.
+- [ ] Backgrounding the app while recording saves what was recorded.
+
+## Performance
+- [ ] 60 fps while idle and while firing full-auto (frame-time overlay or
+      Xcode / Android GPU Inspector); never below 30.
+- [ ] While recording: never below 30 fps.
+- [ ] 10 minutes of continuous play: no thermal warning, frame rate holds.
+- [ ] No GC spikes in the profiler during firing (zero per-frame allocations).

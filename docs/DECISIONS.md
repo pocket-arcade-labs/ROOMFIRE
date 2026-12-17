@@ -54,3 +54,34 @@ Format: date — decision — why.
     share APIs, Photos through PHPhotoLibrary / MediaStore. TikTok and Meta
     need developer app IDs; they go in GitHub Secrets / build config and are
     never committed.
+13. **2026-12-17 — Cam Mode clips: record button, not a RAM ring buffer.**
+    The spec's 15 s ring buffer would keep the hardware encoder running for the
+    whole session (heat, battery) and needs keyframe-aligned trimming in native
+    code. M1 ships a REC toggle (max 60 s) with the same capture path; the
+    rolling buffer arrives with the recap system (§11), where it is needed
+    anyway. Share clips are H.264 High (every share target accepts it); HEVC
+    is reserved for creator-mode raw recordings where supported.
+14. **2026-12-17 — Capture path.** End-of-frame `ScreenCapture` into a
+    render texture → GPU crop to 9:16 + watermark → GPU RGBA→NV12 (BT.709
+    video range) → `AsyncGPUReadback` into three persistent buffers → native
+    encoder (AVAssetWriter / MediaCodec+MediaMuxer) on its own thread. When the
+    encoder falls behind, frames are dropped, never queued, so gameplay frame
+    time is unaffected. Audio is the mixed game output, tapped with
+    `OnAudioFilterRead` into a lock-free ring. Full-HUD capture only in M1;
+    the Clean HUD variant needs a renderer feature and comes with creator mode.
+15. **2026-12-17 — Watermark is vector geometry, rasterised on device.** The
+    lockup (corner-bracket mark over an Inter Bold wordmark) is stored as
+    polygons generated from the font by `tools/art/make_logo_geometry.py` and
+    rasterised at the exact output size with a soft dark keyline for contrast
+    on bright walls. No bitmap logo in the repo. It is a placeholder lockup
+    until the Figma logo is approved; swapping it means regenerating one text
+    file. Default: top-left inside the TikTok/Reels safe zone, 8% of width,
+    70% opacity.
+16. **2026-12-17 — Android sharing without FileProvider.** Clips are published
+    to `Movies/ROOMFIRE` through MediaStore (no storage permission on API 29+),
+    and that content URI is shared. This is why `minSdk` is 29.
+17. **2026-12-17 — CI signing.** Android: GameCI decodes the upload keystore
+    from Secrets for the build and the workflow deletes it afterwards. iOS:
+    Xcode automatic signing authorised with the App Store Connect API key
+    (`-allowProvisioningUpdates`), so no certificates or profiles are stored
+    anywhere. Upload jobs skip with a notice when their secrets are missing.
