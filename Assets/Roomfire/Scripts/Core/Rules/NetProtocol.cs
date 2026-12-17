@@ -20,6 +20,8 @@ namespace Roomfire.Core
         Damage = 12,    // host -> victim and shooter: hit marker / damage direction
         Left = 13,      // host -> clients: a player left the room
         Origin = 14,    // host -> clients: where the origin marker sits in shared space right now
+        Interact = 15,  // client -> host: interact button held (S&D plant / defuse)
+        Objective = 16, // host -> all: objective state (zones, flags, tags, bomb), 10 Hz
     }
 
     /// <summary>What a player's phone offers or agreed to, sent when joining.</summary>

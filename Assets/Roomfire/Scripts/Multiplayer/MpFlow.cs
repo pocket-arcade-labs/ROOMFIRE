@@ -26,8 +26,13 @@ namespace Roomfire.Multiplayer
         private const int RingPoints = 48;
         private const float KillCamLineWidth = 0.02f;
 
-        /// <summary>Modes offered in the lobby. Objective modes join once their props are in.</summary>
-        private static readonly GameModeKind[] Modes = { GameModeKind.TeamDeathmatch, GameModeKind.FreeForAll, GameModeKind.GunGame };
+        /// <summary>Modes offered in the lobby, in cycle order.</summary>
+        private static readonly GameModeKind[] Modes =
+        {
+            GameModeKind.TeamDeathmatch, GameModeKind.FreeForAll, GameModeKind.Domination, GameModeKind.CaptureTheFlag,
+            GameModeKind.KillConfirmed, GameModeKind.SearchAndDestroy, GameModeKind.GunGame,
+        };
+        private const float ObjectiveTextInterval = 0.25f;
 
         public bool IsActive => _state != State.Off;
         public event Action ExitRequested;
@@ -61,6 +66,8 @@ namespace Roomfire.Multiplayer
         private Volume _greyscale;
         private UniversalAdditionalCameraData _cameraData, _viewModelData;
         private LineRenderer _ringA, _ringB, _killLine;
+        private ObjectiveVisuals _objectives;
+        private float _nextObjectiveText;
         private readonly Vector3[] _ringScratch = new Vector3[RingPoints];
         private readonly Vector3[] _lineScratch = new Vector3[2];
 
@@ -106,6 +113,8 @@ namespace Roomfire.Multiplayer
             _ringA = CreateLine("BaseAlpha", transform, ColorOf(Team.Alpha), 0.03f, RingPoints, true);
             _ringB = CreateLine("BaseBravo", transform, ColorOf(Team.Bravo), 0.03f, RingPoints, true);
             _killLine = CreateLine("KillCamLine", transform, new Color(0.89f, 0.27f, 0.22f, 0.9f), KillCamLineWidth, 2, false);
+            _objectives = ObjectiveVisuals.Create(transform);
+            _hud.InteractHeld += held => { if (_match != null) _match.SetInteract(held); };
             ShowWorldMarks(false);
         }
 
@@ -485,7 +494,8 @@ namespace Roomfire.Multiplayer
             var me = _match.Local;
 
             if (Time.unscaledTime - _hpAt > 0.3f) _hp = me.Health;
-            int clock = rules.TimeLimitSeconds > 0 ? Mathf.Max(0, Mathf.CeilToInt((float)rules.TimeLimitSeconds - _match.Elapsed)) : -1;
+            int clock = _match.Mode == GameModeKind.SearchAndDestroy ? Mathf.CeilToInt(_match.Objectives.RoundSecondsLeft)
+                      : rules.TimeLimitSeconds > 0 ? Mathf.Max(0, Mathf.CeilToInt((float)rules.TimeLimitSeconds - _match.Elapsed)) : -1;
             int a, b;
             if (rules.Teams) { a = _match.ScoreAlpha; b = _match.ScoreBravo; }
             else
@@ -498,6 +508,7 @@ namespace Roomfire.Multiplayer
             if (me.WeaponId > 0 && me.WeaponId != _equippedId) Equip(me.WeaponId);
 
             UpdateLife(me, rules);
+            if (_match.IsObjectiveMode) UpdateObjectives(me);
             UpdateRings(me.Life == LifeState.WalkingBack ? me.Team : (Team)255);
         }
 
@@ -539,6 +550,89 @@ namespace Roomfire.Multiplayer
             else if (_killLine.enabled) _killLine.enabled = false;
             if (me.Life == LifeState.WalkingBack) _hud.SetHold(me.Hold);
             else _hud.SetHold(0f);
+        }
+
+        private void UpdateObjectives(in NetPlayerView me)
+        {
+            _objectives.Draw(_match);
+            var o = _match.Objectives;
+
+            // S&D hold button: attackers plant on a site, defenders defuse the planted one.
+            bool show = false;
+            string label = null;
+            float progress = 0f;
+            if (_match.Mode == GameModeKind.SearchAndDestroy && me.Life == LifeState.Alive && _match.Phase == MatchPhase.Running)
+            {
+                var feet = SharedOrigin.ToShared(_rig.WorldCamera.transform.position);
+                var layout = _match.Layout;
+                bool attacking = me.Team == o.Attacking;
+                for (int s = 0; s < layout.BombSites.Length; s++)
+                {
+                    float dx = feet.x - layout.BombSites[s].X, dz = feet.z - layout.BombSites[s].Z;
+                    if (dx * dx + dz * dz > ObjectiveLayout.SiteRadius * ObjectiveLayout.SiteRadius) continue;
+                    if (attacking && !o.Planted) { show = true; label = "HOLD TO PLANT"; progress = o.PlantSite == s ? o.PlantProgress : 0f; }
+                    else if (!attacking && o.Planted && o.PlantSite == s) { show = true; label = "HOLD TO DEFUSE"; progress = o.DefuseProgress; }
+                }
+            }
+            _hud.SetInteract(show, label, progress);
+            if (!show) _match.SetInteract(false);
+
+            if (Time.unscaledTime < _nextObjectiveText) return;
+            _nextObjectiveText = Time.unscaledTime + ObjectiveTextInterval;
+            _hud.SetObjective(ObjectiveText(me));
+        }
+
+        private static readonly string[] ZoneLetters = { "A", "B", "C" };
+
+        /// <summary>One status line for the objective (built 4 times a second at most).</summary>
+        private string ObjectiveText(in NetPlayerView me)
+        {
+            var o = _match.Objectives;
+            switch (_match.Mode)
+            {
+                case GameModeKind.Domination:
+                {
+                    var sb = new System.Text.StringBuilder(64);
+                    for (int z = 0; z < 3; z++)
+                    {
+                        if (z > 0) sb.Append("   ");
+                        sb.Append(ZoneLetters[z]).Append(' ').Append(TeamWord(o.ZoneOwner[z], "OPEN"));
+                        if (o.ZoneProgress[z] > 0.01f && o.ZoneClaimant[z] != Team.None)
+                            sb.Append(" (").Append(TeamWord(o.ZoneClaimant[z], "")).Append(' ')
+                              .Append(Mathf.RoundToInt(o.ZoneProgress[z] * 100f)).Append("%)");
+                    }
+                    return sb.ToString();
+                }
+                case GameModeKind.CaptureTheFlag:
+                {
+                    var own = me.Team == Team.Bravo ? 2 : 1;
+                    var enemy = 3 - own;
+                    return "YOUR FLAG " + FlagWord(o, own) + "   ENEMY FLAG " + FlagWord(o, enemy);
+                }
+                case GameModeKind.KillConfirmed:
+                    return o.Tags.Count == 0 ? "PICK UP TAGS: ENEMY TAGS SCORE, YOUR TEAM'S DENY"
+                                             : o.Tags.Count + (o.Tags.Count == 1 ? " TAG ON THE FLOOR" : " TAGS ON THE FLOOR");
+                case GameModeKind.SearchAndDestroy:
+                {
+                    string role = me.Team == o.Attacking ? "ATTACK: PLANT AT A OR B" : "DEFEND A AND B";
+                    if (o.Planted) role = "BOMB PLANTED AT " + (o.PlantSite == 1 ? "B" : "A") + (me.Team == o.Attacking ? ": PROTECT IT" : ": DEFUSE IT");
+                    return "ROUND " + Mathf.Max(1, o.Round) + "   " + role;
+                }
+            }
+            return null;
+        }
+
+        private static string TeamWord(Team t, string none) => t == Team.Alpha ? "ALPHA" : t == Team.Bravo ? "BRAVO" : none;
+
+        private string FlagWord(ObjectiveState o, int t)
+        {
+            switch (o.Flag[t])
+            {
+                case FlagState.Carried:
+                    return o.FlagCarrier[t] == _session.LocalPlayerId ? "WITH YOU: GET HOME" : "TAKEN BY " + _session.NameOf(o.FlagCarrier[t]);
+                case FlagState.Dropped: return "DROPPED";
+                default: return "HOME";
+            }
         }
 
         private void UpdateKillLine()
@@ -585,6 +679,12 @@ namespace Roomfire.Multiplayer
         {
             _ringA.enabled = on;
             _ringB.enabled = on;
+            if (!on)
+            {
+                _objectives.HideAll();
+                _hud.SetObjective(null);
+                _hud.SetInteract(false, null, 0f);
+            }
         }
 
         private void SetGreyscale(bool on)
@@ -630,7 +730,7 @@ namespace Roomfire.Multiplayer
             return line;
         }
 
-        private static Color ColorOf(Team team)
+        internal static Color ColorOf(Team team)
         {
             switch (team)
             {

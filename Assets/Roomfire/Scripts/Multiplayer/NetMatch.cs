@@ -66,6 +66,19 @@ namespace Roomfire.Multiplayer
         private readonly List<int> _scratchIds = new List<int>(NetSession.MaxPlayers);
         private double _nextPose, _nextRelay, _nextSnapshot;
 
+        // Objectives: the host runs the tracker; everyone keeps the latest state for drawing.
+        private ObjectiveTracker _tracker;
+        private readonly List<ObjectivePlayer> _objPlayers = new List<ObjectivePlayer>(NetSession.MaxPlayers);
+        private readonly Dictionary<int, bool> _interact = new Dictionary<int, bool>();
+        private double _lastTrackerTick;
+        private bool _localInteract;
+
+        /// <summary>Zones, flags, bomb sites and bases, derived from the two bases on every device.</summary>
+        public ObjectiveLayout Layout { get; private set; } = new ObjectiveLayout();
+        /// <summary>Latest objective state from the host (objective modes only).</summary>
+        public ObjectiveState Objectives { get; } = new ObjectiveState();
+        public bool IsObjectiveMode => ObjectiveState.IsObjectiveMode(Mode);
+
         // Shot being assembled from per-pellet hits before the weapon's Fired event.
         private int _pendingTarget = -1, _pendingPellets;
         private readonly int[] _pelletsByPlayer = new int[NetSession.MaxPlayers];
@@ -154,6 +167,12 @@ namespace Roomfire.Multiplayer
                 HostMatch.AddPlayer(_scratchIds[i], team, weapon);
             }
             Session.MatchLocked = !rules.RespawnEnabled;
+            Layout = ObjectiveLayout.FromBases(SharedOrigin.ToV3(BaseAlpha), SharedOrigin.ToV3(BaseBravo));
+            _tracker = new ObjectiveTracker(HostMatch, Layout);
+            HostMatch.RoundEnded += _ => _tracker.ResetRound();
+            _lastTrackerTick = 0;
+            _interact.Clear();
+            Objectives.Mode = mode;
             HostMatch.Start(Session.Now);
             foreach (var id in _scratchIds) SendSetup(id);
             BroadcastSnapshot();
@@ -200,20 +219,24 @@ namespace Roomfire.Multiplayer
 
             if (!Session.IsHost || HostMatch == null) return;
 
-            // Host: respawn holds from real positions, rules clock, broadcasts.
+            // Host: objectives and respawn holds from real floor positions, rules clock, broadcasts.
+            _objPlayers.Clear();
             for (int i = 0; i < HostMatch.Players.Count; i++)
             {
                 var p = HostMatch.Players[i];
-                bool inside = false;
-                if (!p.IsAlive && _hostHistories.TryGetValue(p.Id, out var h) && h.Count > 0)
+                if (!_hostHistories.TryGetValue(p.Id, out var h) || h.Count == 0) continue;
+                var pos = h.Latest.Position;
+                _objPlayers.Add(new ObjectivePlayer
                 {
-                    var pos = SharedOrigin.ToVector3(h.Latest.Position);
-                    inside = p.Team == Team.Bravo ? InBase(pos, BaseBravo)
-                           : p.Team == Team.Alpha ? InBase(pos, BaseAlpha)
-                           : InBase(pos, BaseAlpha) || InBase(pos, BaseBravo);
-                }
-                _holds[p.Id] = HostMatch.UpdateBasePresence(p.Id, inside, now);
+                    Id = p.Id,
+                    Feet = new V3(pos.X, FloorY, pos.Z),
+                    Interact = _interact.TryGetValue(p.Id, out var held) && held,
+                });
             }
+            double dt = _lastTrackerTick > 0 ? Math.Min(0.25, now - _lastTrackerTick) : 0.0;
+            _lastTrackerTick = now;
+            _tracker.Tick(now, dt, _objPlayers);
+            foreach (var kv in _tracker.RespawnProgress) _holds[kv.Key] = kv.Value;
             HostMatch.Tick(now);
 
             if (now >= _nextRelay)
@@ -228,11 +251,6 @@ namespace Roomfire.Multiplayer
             }
         }
 
-        private static bool InBase(Vector3 p, Vector3 b)
-        {
-            float dx = p.x - b.x, dz = p.z - b.z;
-            return dx * dx + dz * dz <= BaseRadius * BaseRadius;
-        }
 
         // ------------------------------------------------------------------ poses
 
@@ -394,7 +412,7 @@ namespace Roomfire.Multiplayer
             w.I16((short)HostMatch.TeamScore(Team.Alpha));
             w.I16((short)HostMatch.TeamScore(Team.Bravo));
             var res = HostMatch.Result;
-            w.Bool(res.Draw); w.U8((byte)res.WinningTeam); w.U8((byte)Math.Max(0, res.WinningPlayerId)); w.U8((byte)Math.Max(0, res.MvpId));
+            w.Bool(res.Draw); w.U8((byte)res.WinningTeam); w.U8(IdByte(res.WinningPlayerId)); w.U8(IdByte(res.MvpId));
             w.U8((byte)HostMatch.Players.Count);
             double now = Session.Now;
             for (int i = 0; i < HostMatch.Players.Count; i++)
@@ -412,6 +430,28 @@ namespace Roomfire.Multiplayer
                 w.U8((byte)(Mathf.Clamp01(_holds.TryGetValue(p.Id, out var hold) ? hold : 0f) * 255f));
             }
             Session.SendToAll(w, true);
+
+            if (_tracker != null && IsObjectiveMode)
+            {
+                // The host reads its own copy straight from the tracker; clients get the message.
+                Objectives.Capture(HostMatch, _tracker, now);
+                var o = Session.Begin(NetMsg.Objective);
+                Objectives.Write(ref o);
+                Session.SendToAll(o, false, except: Session.LocalPlayerId);
+            }
+        }
+
+        private static byte IdByte(int id) => id < 0 || id > 254 ? (byte)255 : (byte)id;
+
+        /// <summary>The local player holds (or releases) the interact button: S&amp;D plant / defuse.</summary>
+        public void SetInteract(bool held)
+        {
+            if (held == _localInteract) return;
+            _localInteract = held;
+            if (Session.IsHost) { _interact[Session.LocalPlayerId] = held; return; }
+            var w = Session.Begin(NetMsg.Interact);
+            w.Bool(held);
+            Session.SendToHost(w, true);
         }
 
         // ------------------------------------------------------------------ receive
@@ -434,6 +474,14 @@ namespace Roomfire.Multiplayer
                     BaseAlpha = SharedOrigin.ToVector3(r.Vec());
                     BaseBravo = SharedOrigin.ToVector3(r.Vec());
                     FloorY = r.F32();
+                    Layout = ObjectiveLayout.FromBases(SharedOrigin.ToV3(BaseAlpha), SharedOrigin.ToV3(BaseBravo));
+                    Objectives.Mode = Mode;
+                    break;
+                case NetMsg.Interact when Session.IsHost:
+                    _interact[from] = r.Bool();
+                    break;
+                case NetMsg.Objective:
+                    Objectives.Read(ref r);
                     break;
                 case NetMsg.Snapshot:
                     ReadSnapshot(ref r);

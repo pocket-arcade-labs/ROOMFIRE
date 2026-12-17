@@ -207,3 +207,12 @@ Format: date — decision — why.
     shape only, never identity, and run only while multiplayer is open. The
     check looks 2% around the crosshair, so a hit on an arm still counts.
     Phones without either fall back to the capsule with the tighter radius.
+39. **2026-12-17 — Objective modes are drawn from the bases (supersedes 36).**
+    All seven modes are in the lobby. Zones, flag stands and bomb sites come
+    from `ObjectiveLayout.FromBases`, so every phone derives the same layout
+    from the two bases and only live state goes over the wire
+    (`ObjectiveState`, 10 Hz, unreliable). The host runs `ObjectiveTracker`
+    for objectives and walk-back respawn from real floor positions. In the
+    room they are flat floor rings, flag poles and spinning tag diamonds in
+    team colours. S&D plant and defuse use a hold button that appears only
+    inside a site; the clock shows round time, then the bomb fuse.

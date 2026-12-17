@@ -17,8 +17,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   marker. Poses at 30 Hz, remote players as hit capsules, host-side shot
   rewind, scores, timer, kill feed, hit marker. Death: greyscale, kill-cam
   line to the attacker, walk back to your base ring and hold. Results with
-  scoreboard and MVP. Modes in the lobby: Team Deathmatch, Free for All, Gun
-  Game.
+  scoreboard and MVP. All seven modes in the lobby: Team Deathmatch, Free for
+  All, Domination, Capture the Flag, Kill Confirmed, Search and Destroy, Gun
+  Game, with zones, flags, tags and bomb sites drawn on the real floor.
 - On-device body confirmation for hits: ARKit people segmentation on iPhone,
   ML Kit segmentation on Android (body shape only). Multiplayer matches are
   recorded and get a recap like Defend the Room.

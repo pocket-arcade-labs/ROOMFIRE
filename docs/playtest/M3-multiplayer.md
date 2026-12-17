@@ -28,6 +28,13 @@ devices, OS, build, network, room size and lighting.
 - [ ] Gun Game: each kill moves you to the next weapon on your phone.
 - [ ] LAN hit latency under 80 ms (fire to hit marker, measured on video at 240 fps).
 
+## Objective modes
+- [ ] Domination: three rings on the line between bases; standing alone in one fills it in 5 s; both teams inside freezes it.
+- [ ] CTF: walking into the enemy flag ring picks it up; carrying it home with yours at home scores; a dropped flag returns after 15 s or on touch by its team.
+- [ ] Kill Confirmed: a tag appears where a player fell; the other team picking it up scores, your team denies it.
+- [ ] S&D: HOLD TO PLANT shows only for attackers inside A or B; 4 s plants; defenders defuse in 6 s; the clock switches to the fuse; dead players watch until the round ends.
+- [ ] The status line under the scores matches what is on the floor on every phone.
+
 ## Death and respawn
 - [ ] On death the screen goes grey, ELIMINATED BY shows name, weapon, distance.
 - [ ] Kill-cam line points at the player who got you for 3 s.

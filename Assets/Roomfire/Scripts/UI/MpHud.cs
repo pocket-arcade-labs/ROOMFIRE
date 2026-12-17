@@ -34,7 +34,10 @@ namespace Roomfire.UI
         private VisualElement _home, _lobby, _marker, _scan, _wait, _match, _over;
         private Label _homeNote, _code, _mode, _lobbyNote, _scanTitle, _scanText, _waitText, _scoreA, _scoreB, _scoreALabel, _scoreBLabel;
         private Label _clock, _modeTag, _health, _protected, _deadTitle, _deadBy, _deadHint, _overTitle, _overMvp;
-        private VisualElement _scoreABox, _scoreBBox;
+        private VisualElement _scoreABox, _scoreBBox, _interact, _interactFill;
+        private Label _objective, _interactLabel;
+        private int _interactPointer = -1;
+        private bool _shownInteract;
         private Button _start;
         private TextField _name;
         private readonly Label[] _feed = new Label[FeedLines];
@@ -50,6 +53,8 @@ namespace Roomfire.UI
         public event Action HostRequested, JoinRequested, BackRequested;
         public event Action<int> ModeStepRequested;
         public event Action ShowMarkerRequested, MarkerDoneRequested, StartRequested, CloseRequested;
+        /// <summary>The S&amp;D hold button was pressed (true) or released (false).</summary>
+        public event Action<bool> InteractHeld;
         public event Action ScanCancelRequested, RescanRequested, LeaveRequested, AgainRequested;
 
         public void Init(GameConfig config)
@@ -107,6 +112,20 @@ namespace Roomfire.UI
             _overTitle = root.Q<Label>("mp-over-title");
             _overMvp = root.Q<Label>("mp-over-mvp");
             for (int i = 0; i < FeedLines; i++) _feed[i] = root.Q<Label>("mp-feed-" + i);
+            _objective = root.Q<Label>("mp-objective");
+            _interact = root.Q("mp-interact");
+            _interactFill = root.Q("mp-interact-fill");
+            _interactLabel = root.Q<Label>("mp-interact-label");
+            _interact.RegisterCallback<PointerDownEvent>(e =>
+            {
+                _interactPointer = e.pointerId;
+                _interact.CapturePointer(e.pointerId);
+                _interact.AddToClassList("rf-mp__interact--pressed");
+                InteractHeld?.Invoke(true);
+            });
+            _interact.RegisterCallback<PointerUpEvent>(e => ReleaseInteract(e.pointerId));
+            _interact.RegisterCallback<PointerCancelEvent>(e => ReleaseInteract(e.pointerId));
+            _interact.RegisterCallback<PointerCaptureOutEvent>(_ => ReleaseInteract(_interactPointer));
 
             root.Q<Button>("mp-host").clicked += () => HostRequested?.Invoke();
             root.Q<Button>("mp-join").clicked += () => JoinRequested?.Invoke();
@@ -272,6 +291,37 @@ namespace Roomfire.UI
                 for (int i = 0; i < _clockText.Length; i++) _clockText[i] = (i / 60).ToString("00") + ":" + (i % 60).ToString("00");
             }
             return s < _clockText.Length ? _clockText[s] : "59:59";
+        }
+
+        private void ReleaseInteract(int pointerId)
+        {
+            if (_interactPointer < 0 || pointerId != _interactPointer) return;
+            if (_interact.HasPointerCapture(pointerId)) _interact.ReleasePointer(pointerId);
+            _interactPointer = -1;
+            _interact.RemoveFromClassList("rf-mp__interact--pressed");
+            InteractHeld?.Invoke(false);
+        }
+
+        /// <summary>Objective status line; null hides it. Callers pass a new string only when it changes.</summary>
+        public void SetObjective(string text)
+        {
+            bool on = !string.IsNullOrEmpty(text);
+            _objective.EnableInClassList("rf-hidden", !on);
+            if (on && _objective.text != text) _objective.text = text;
+        }
+
+        /// <summary>S&amp;D hold button: shown with a label and progress, or hidden (which also releases it).</summary>
+        public void SetInteract(bool visible, string label, float progress)
+        {
+            if (visible != _shownInteract)
+            {
+                _shownInteract = visible;
+                _interact.EnableInClassList("rf-hidden", !visible);
+                if (!visible) ReleaseInteract(_interactPointer);
+            }
+            if (!visible) return;
+            if (_interactLabel.text != label) _interactLabel.text = label;
+            _interactFill.style.width = Length.Percent(Mathf.Clamp01(progress) * 100f);
         }
 
         public void PushFeed(string line)

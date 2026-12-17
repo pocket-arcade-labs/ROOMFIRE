@@ -81,3 +81,10 @@
 .rf-mp__cell { font-size: var(--rf-type-caption); -unity-font: var(--rf-font-semibold); color: var(--rf-ink); min-width: 96px; -unity-text-align: middle-right; }
 .rf-mp__cell--name { min-width: 320px; -unity-text-align: middle-left; }
 
+
+.rf-mp__objective { position: absolute; top: 268px; left: var(--rf-space-3); right: var(--rf-space-3); -unity-text-align: middle-center; white-space: normal; color: var(--rf-ink); padding: 8px 16px; }
+.rf-mp__interact { position: absolute; left: 50%; bottom: 620px; width: 480px; margin-left: -240px; min-height: 112px; align-items: center; justify-content: center; border-width: 2px; border-color: var(--rf-ink); }
+.rf-mp__interact--pressed { background-color: var(--rf-plate-strong); }
+.rf-mp__interact-label { margin-bottom: 8px; }
+.rf-mp__interact-track { width: 400px; height: 6px; background-color: var(--rf-hairline); }
+.rf-mp__interact-fill { height: 6px; width: 0; background-color: var(--rf-ink); }

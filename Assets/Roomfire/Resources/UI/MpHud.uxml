@@ -91,6 +91,13 @@
                 <ui:VisualElement class="rf-mp__hit rf-mp__hit--bl" picking-mode="Ignore" />
                 <ui:VisualElement class="rf-mp__hit rf-mp__hit--br" picking-mode="Ignore" />
             </ui:VisualElement>
+            <ui:Label name="mp-objective" text="" class="rf-caption rf-plate rf-mp__objective rf-hidden" picking-mode="Ignore" />
+            <ui:VisualElement name="mp-interact" class="rf-plate rf-mp__interact rf-hidden">
+                <ui:Label name="mp-interact-label" text="HOLD TO PLANT" class="rf-label rf-mp__interact-label" picking-mode="Ignore" />
+                <ui:VisualElement class="rf-mp__interact-track" picking-mode="Ignore">
+                    <ui:VisualElement name="mp-interact-fill" class="rf-mp__interact-fill" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
             <ui:Label name="mp-protected" text="SPAWN PROTECTION" class="rf-caption rf-mp__protected rf-hidden" picking-mode="Ignore" />
         </ui:VisualElement>
 
