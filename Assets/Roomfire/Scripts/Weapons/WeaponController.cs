@@ -39,6 +39,8 @@ namespace Roomfire.Weapons
         public int ShooterId;
 
         public event Action<ShotEvent> Fired;
+        /// <summary>Every pellet that hits something (decals); raised before Fired.</summary>
+        public event Action<RaycastHit> Impact;
         public event Action ReloadStarted;
         public event Action ReloadFinished;
         public event Action DryFired;
@@ -150,6 +152,7 @@ namespace Roomfire.Weapons
                             Direction = dir, Distance = hit.distance, Damage = dmg, Pellets = 1,
                         });
                     }
+                    Impact?.Invoke(hit);
                     if (!ev.Hit)
                     {
                         ev.Hit = true;

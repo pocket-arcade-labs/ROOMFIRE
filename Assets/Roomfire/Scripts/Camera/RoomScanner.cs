@@ -1,0 +1,243 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.XR.ARFoundation;
+using UnityEngine.XR.ARSubsystems;
+
+namespace Roomfire.CameraRig
+{
+    /// <summary>A usable wall: a vertical surface with its frame (right, up, normal into the room).</summary>
+    public struct RoomWall
+    {
+        public Vector3 Center;
+        public Vector3 Normal;
+        public Vector3 Right;
+        public float HalfWidth;
+        public float HalfHeight;
+    }
+
+    /// <summary>
+    /// Finds the floor and walls (spec §4): AR plane detection (horizontal + vertical) until one floor
+    /// and two walls are found or 20 s pass. Planes are kept on the Room layer with colliders so shots
+    /// hit them (impact decals) but are not drawn once scanning ends. In the editor, without AR, a
+    /// 5 x 5 m virtual room stands in so PvE can be played with the mouse.
+    /// </summary>
+    public sealed class RoomScanner : MonoBehaviour
+    {
+        public const float ScanTimeout = 20f;
+        public const int WallsWanted = 2;
+        public const float MinWallWidth = 0.6f;
+        public const float MinWallHeight = 0.5f;
+        public const float MinFloorArea = 0.5f;
+        /// <summary>Floor assumed below the camera when none was found (standing eye height).</summary>
+        public const float AssumedEyeHeight = 1.45f;
+
+        private ArRig _rig;
+        private ARPlaneManager _planes;
+        private Material _scanMaterial;
+        private GameObject _virtualRoom;
+        private float _scanTime, _nextPoll;
+        private bool _scanning;
+
+        public readonly List<RoomWall> Walls = new List<RoomWall>(16);
+        public float FloorY { get; private set; }
+        public bool HasFloor { get; private set; }
+        public bool IsScanning => _scanning;
+        public bool IsReady { get; private set; }
+        public float ScanProgress => Mathf.Clamp01(((HasFloor ? 1f : 0f) + Mathf.Min(Walls.Count, WallsWanted)) / (1f + WallsWanted));
+        public float ScanTimeLeft => Mathf.Max(0f, ScanTimeout - _scanTime);
+
+        public void Init(ArRig rig)
+        {
+            _rig = rig;
+            _scanMaterial = RuntimeMaterials.Transparent("ScanSurface", ScanGridTexture.Get(), new Color(0.95f, 0.95f, 0.92f, 0.35f), false);
+            if (!rig.IsAr) return;
+
+            // Plane template: kept under an inactive holder so the template itself never runs.
+            var holder = new GameObject("PlaneTemplateHolder");
+            holder.transform.SetParent(transform, false);
+            holder.SetActive(false);
+            var template = new GameObject("ARPlane");
+            template.transform.SetParent(holder.transform, false);
+            template.layer = Layers.Room;
+            template.AddComponent<ARPlane>();
+            template.AddComponent<MeshFilter>();
+            var mr = template.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = _scanMaterial;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            template.AddComponent<MeshCollider>();
+            template.AddComponent<ARPlaneMeshVisualizer>();
+
+            var origin = rig.Origin.gameObject;
+            origin.SetActive(false); // add the manager with its prefab set before it enables
+            _planes = origin.AddComponent<ARPlaneManager>();
+            _planes.planePrefab = template;
+            _planes.requestedDetectionMode = PlaneDetectionMode.Horizontal | PlaneDetectionMode.Vertical;
+            origin.SetActive(true);
+            _planes.enabled = false;
+        }
+
+        public void BeginScan()
+        {
+            Walls.Clear();
+            HasFloor = false;
+            IsReady = false;
+            _scanTime = 0f;
+            _nextPoll = 0f;
+            _scanning = true;
+            if (_planes != null)
+            {
+                _planes.enabled = true;
+                SetPlanesVisible(true);
+            }
+            else BuildVirtualRoom();
+        }
+
+        /// <summary>Stops showing scan surfaces. Detection keeps running so walls found later still count.</summary>
+        public void EndScan()
+        {
+            _scanning = false;
+            IsReady = true;
+            if (!HasFloor)
+            {
+                FloorY = _rig.WorldCamera.transform.position.y - AssumedEyeHeight;
+                HasFloor = true;
+            }
+            SetPlanesVisible(false);
+        }
+
+        /// <summary>Hides AR planes and stops detection (leaving PvE).</summary>
+        public void Stop()
+        {
+            _scanning = false;
+            IsReady = false;
+            if (_planes != null)
+            {
+                SetPlanesVisible(false);
+                _planes.enabled = false;
+            }
+            if (_virtualRoom != null) _virtualRoom.SetActive(false);
+        }
+
+        private void Update()
+        {
+            if (_planes == null || !_planes.enabled) return;
+            if (_scanning) _scanTime += Time.deltaTime;
+            if (Time.unscaledTime < _nextPoll) return;
+            _nextPoll = Time.unscaledTime + 0.25f;
+            Collect();
+            if (_scanning && ((HasFloor && Walls.Count >= WallsWanted) || _scanTime >= ScanTimeout)) EndScan();
+        }
+
+        private void Collect()
+        {
+            Walls.Clear();
+            float camY = _rig.WorldCamera.transform.position.y;
+            float bestFloorArea = 0f, floorY = FloorY;
+            foreach (var plane in _planes.trackables)
+            {
+                if (plane.subsumedBy != null) continue;
+                var size = plane.size;
+                if (plane.alignment == PlaneAlignment.HorizontalUp)
+                {
+                    float area = size.x * size.y;
+                    // The floor is the biggest upward plane well below the eyes (not a table top).
+                    if (plane.center.y < camY - 0.9f && area > bestFloorArea && area >= MinFloorArea)
+                    {
+                        bestFloorArea = area;
+                        floorY = plane.center.y;
+                    }
+                }
+                else if (plane.alignment == PlaneAlignment.Vertical && size.x >= MinWallWidth && size.y >= MinWallHeight)
+                {
+                    var t = plane.transform;
+                    Vector3 n = plane.normal;
+                    // Normal must face the player's side of the wall.
+                    if (Vector3.Dot(n, _rig.WorldCamera.transform.position - plane.center) < 0f) n = -n;
+                    Walls.Add(new RoomWall
+                    {
+                        Center = plane.center,
+                        Normal = n,
+                        Right = Vector3.Cross(Vector3.up, n).normalized,
+                        HalfWidth = size.x * 0.5f,
+                        HalfHeight = size.y * 0.5f,
+                    });
+                }
+            }
+            if (bestFloorArea > 0f) { FloorY = floorY; HasFloor = true; }
+        }
+
+        private void SetPlanesVisible(bool visible)
+        {
+            if (_planes == null) return;
+            _scanMaterial.color = visible ? new Color(0.95f, 0.95f, 0.92f, 0.35f) : Color.clear;
+            foreach (var plane in _planes.trackables)
+                if (plane.TryGetComponent(out MeshRenderer r)) r.enabled = visible;
+            // New planes found after the scan copy the template: hide those through the shared material.
+        }
+
+        private void BuildVirtualRoom()
+        {
+            var cam = _rig.WorldCamera.transform;
+            FloorY = cam.position.y - AssumedEyeHeight;
+            HasFloor = true;
+            if (_virtualRoom == null)
+            {
+                _virtualRoom = new GameObject("VirtualRoom (editor)");
+                _virtualRoom.transform.SetParent(transform, false);
+                var mat = RuntimeMaterials.Lit("VirtualRoom", new Color(0.32f, 0.31f, 0.29f), 0f, 0.15f);
+                MakeBox(_virtualRoom.transform, mat, new Vector3(0f, FloorY - 0.05f, 0f), new Vector3(5f, 0.1f, 5f));
+                MakeBox(_virtualRoom.transform, mat, new Vector3(0f, FloorY + 1.3f, 2.5f), new Vector3(5f, 2.6f, 0.1f));
+                MakeBox(_virtualRoom.transform, mat, new Vector3(0f, FloorY + 1.3f, -2.5f), new Vector3(5f, 2.6f, 0.1f));
+                MakeBox(_virtualRoom.transform, mat, new Vector3(2.5f, FloorY + 1.3f, 0f), new Vector3(0.1f, 2.6f, 5f));
+                MakeBox(_virtualRoom.transform, mat, new Vector3(-2.5f, FloorY + 1.3f, 0f), new Vector3(0.1f, 2.6f, 5f));
+            }
+            _virtualRoom.SetActive(true);
+            Walls.Clear();
+            AddVirtualWall(new Vector3(0f, FloorY + 1.3f, 2.45f), Vector3.back);
+            AddVirtualWall(new Vector3(0f, FloorY + 1.3f, -2.45f), Vector3.forward);
+            AddVirtualWall(new Vector3(2.45f, FloorY + 1.3f, 0f), Vector3.left);
+            AddVirtualWall(new Vector3(-2.45f, FloorY + 1.3f, 0f), Vector3.right);
+            EndScan();
+        }
+
+        private void AddVirtualWall(Vector3 c, Vector3 n)
+        {
+            Walls.Add(new RoomWall { Center = c, Normal = n, Right = Vector3.Cross(Vector3.up, n), HalfWidth = 2.4f, HalfHeight = 1.3f });
+        }
+
+        private static void MakeBox(Transform parent, Material mat, Vector3 pos, Vector3 size)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = "VirtualSurface";
+            go.layer = Layers.Room;
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            go.transform.localScale = size;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+        }
+    }
+
+    /// <summary>1 m grid (plane UVs are in metres) over a faint fill, generated once (scan surfaces).</summary>
+    internal static class ScanGridTexture
+    {
+        private static Texture2D _tex;
+
+        public static Texture2D Get()
+        {
+            if (_tex != null) return _tex;
+            const int n = 64;
+            _tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "ScanGrid", wrapMode = TextureWrapMode.Repeat };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                bool line = x < 2 || y < 2;
+                byte a = line ? (byte)200 : (byte)28;
+                px[y * n + x] = new Color32(255, 255, 255, a);
+            }
+            _tex.SetPixels32(px);
+            _tex.Apply(true, true);
+            return _tex;
+        }
+    }
+}
