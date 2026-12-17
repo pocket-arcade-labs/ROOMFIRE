@@ -1,0 +1,116 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- Same-room multiplayer (spec §5): lobby, QR join, origin marker, match HUD, death and results.
+         Sits above the weapon HUD; empty space passes touches through. -->
+    <ui:VisualElement name="mp" class="rf-mp" picking-mode="Ignore">
+
+        <!-- Home: host or join -->
+        <ui:VisualElement name="mp-home" class="rf-overlay rf-hidden">
+            <ui:Label text="PLAY WITH FRIENDS" class="rf-title" />
+            <ui:Label text="Everyone on the same Wi-Fi or one phone's hotspot. Up to 8 players." class="rf-label" />
+            <ui:TextField name="mp-name" label="YOUR NAME" max-length="16" class="rf-mp__name" />
+            <ui:Button name="mp-host" text="HOST A ROOM" class="rf-cta" />
+            <ui:Button name="mp-join" text="JOIN WITH QR CODE" class="rf-cta rf-cta--secondary" />
+            <ui:Button name="mp-home-back" text="BACK" class="rf-cta rf-cta--secondary" />
+            <ui:Label name="mp-home-note" text="" class="rf-menu-note" />
+        </ui:VisualElement>
+
+        <!-- Host lobby -->
+        <ui:VisualElement name="mp-lobby" class="rf-overlay rf-mp__lobby rf-hidden">
+            <ui:Label text="SCAN TO JOIN" class="rf-caption" />
+            <ui:VisualElement name="mp-qr" class="rf-mp__qr" />
+            <ui:Label name="mp-code" text="ROOM ------" class="rf-label rf-mp__code" />
+            <ui:VisualElement name="mp-players" class="rf-mp__players" />
+            <ui:VisualElement class="rf-mp__mode-row">
+                <ui:Button name="mp-mode-prev" text="&lt;" class="rf-mp__arrow" />
+                <ui:Label name="mp-mode" text="TEAM DEATHMATCH" class="rf-label rf-mp__mode" />
+                <ui:Button name="mp-mode-next" text="&gt;" class="rf-mp__arrow" />
+            </ui:VisualElement>
+            <ui:Button name="mp-show-marker" text="SHOW ORIGIN MARKER" class="rf-cta rf-cta--secondary" />
+            <ui:Button name="mp-start" text="START MATCH" class="rf-cta" />
+            <ui:Button name="mp-close" text="CLOSE ROOM" class="rf-cta rf-cta--secondary" />
+            <ui:Label name="mp-lobby-note" text="" class="rf-menu-note" />
+        </ui:VisualElement>
+
+        <!-- Host: marker on screen at a fixed physical size -->
+        <ui:VisualElement name="mp-marker" class="rf-mp__marker rf-hidden">
+            <ui:Label text="HOLD THIS PHONE STILL" class="rf-mp__marker-title" />
+            <ui:Label text="Friends point their camera at this square until it locks." class="rf-mp__marker-text" />
+            <ui:VisualElement name="mp-marker-image" class="rf-mp__marker-image" />
+            <ui:Button name="mp-marker-done" text="DONE" class="rf-cta" />
+        </ui:VisualElement>
+
+        <!-- Client: scanning the join QR or the origin marker -->
+        <ui:VisualElement name="mp-scan" class="rf-mp__scan rf-hidden">
+            <ui:VisualElement class="rf-plate rf-mp__scan-top">
+                <ui:Label name="mp-scan-title" text="SCAN THE HOST'S QR CODE" class="rf-label" />
+                <ui:Label name="mp-scan-text" text="" class="rf-caption rf-mp__wrap" />
+            </ui:VisualElement>
+            <ui:VisualElement class="rf-mp__frame" picking-mode="Ignore" />
+            <ui:Button name="mp-scan-cancel" text="CANCEL" class="rf-cta rf-cta--secondary rf-mp__scan-cancel" />
+        </ui:VisualElement>
+
+        <!-- Client: in the room, waiting for the host -->
+        <ui:VisualElement name="mp-wait" class="rf-overlay rf-hidden">
+            <ui:Label text="IN THE ROOM" class="rf-title" />
+            <ui:Label name="mp-wait-text" text="Waiting for the host to start." class="rf-label" />
+            <ui:VisualElement name="mp-wait-players" class="rf-mp__players" />
+            <ui:Button name="mp-rescan" text="RE-SCAN ORIGIN MARKER" class="rf-cta rf-cta--secondary" />
+            <ui:Button name="mp-leave" text="LEAVE" class="rf-cta rf-cta--secondary" />
+        </ui:VisualElement>
+
+        <!-- Match HUD -->
+        <ui:VisualElement name="mp-match" class="rf-mp__match rf-hidden" picking-mode="Ignore">
+            <ui:VisualElement class="rf-mp__top" picking-mode="Ignore">
+                <ui:VisualElement name="mp-score-a" class="rf-plate rf-mp__score rf-mp__score--alpha" picking-mode="Ignore">
+                    <ui:Label name="mp-score-a-value" text="0" class="rf-mp__score-value" picking-mode="Ignore" />
+                    <ui:Label name="mp-score-a-label" text="ALPHA" class="rf-caption" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="rf-plate rf-mp__clock" picking-mode="Ignore">
+                    <ui:Label name="mp-clock" text="10:00" class="rf-mp__clock-value" picking-mode="Ignore" />
+                    <ui:Label name="mp-mode-tag" text="TDM" class="rf-caption" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="mp-score-b" class="rf-plate rf-mp__score rf-mp__score--bravo" picking-mode="Ignore">
+                    <ui:Label name="mp-score-b-value" text="0" class="rf-mp__score-value" picking-mode="Ignore" />
+                    <ui:Label name="mp-score-b-label" text="BRAVO" class="rf-caption" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="mp-feed" class="rf-mp__feed" picking-mode="Ignore">
+                <ui:Label name="mp-feed-0" text="" class="rf-mp__feed-line" picking-mode="Ignore" />
+                <ui:Label name="mp-feed-1" text="" class="rf-mp__feed-line" picking-mode="Ignore" />
+                <ui:Label name="mp-feed-2" text="" class="rf-mp__feed-line" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="rf-plate rf-mp__health" picking-mode="Ignore">
+                <ui:Label name="mp-health" text="100" class="rf-mp__health-value" picking-mode="Ignore" />
+                <ui:VisualElement class="rf-mp__health-track" picking-mode="Ignore">
+                    <ui:VisualElement name="mp-health-fill" class="rf-mp__health-fill" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="mp-hitmarker" class="rf-mp__hitmarker" picking-mode="Ignore">
+                <ui:VisualElement class="rf-mp__hit rf-mp__hit--tl" picking-mode="Ignore" />
+                <ui:VisualElement class="rf-mp__hit rf-mp__hit--tr" picking-mode="Ignore" />
+                <ui:VisualElement class="rf-mp__hit rf-mp__hit--bl" picking-mode="Ignore" />
+                <ui:VisualElement class="rf-mp__hit rf-mp__hit--br" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="mp-protected" text="SPAWN PROTECTION" class="rf-caption rf-mp__protected rf-hidden" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <!-- Death: kill-cam, walk-back, spectating -->
+        <ui:VisualElement name="mp-dead" class="rf-mp__dead rf-hidden" picking-mode="Ignore">
+            <ui:Label name="mp-dead-title" text="ELIMINATED" class="rf-mp__dead-title" picking-mode="Ignore" />
+            <ui:Label name="mp-dead-by" text="" class="rf-label rf-mp__dead-by" picking-mode="Ignore" />
+            <ui:Label name="mp-dead-hint" text="" class="rf-caption rf-mp__wrap" picking-mode="Ignore" />
+            <ui:VisualElement class="rf-mp__hold-track" picking-mode="Ignore">
+                <ui:VisualElement name="mp-hold-fill" class="rf-mp__hold-fill" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Results -->
+        <ui:VisualElement name="mp-over" class="rf-overlay rf-hidden">
+            <ui:Label name="mp-over-title" text="VICTORY" class="rf-display" />
+            <ui:Label name="mp-over-mvp" text="" class="rf-label" />
+            <ui:VisualElement name="mp-board" class="rf-mp__board" />
+            <ui:Button name="mp-over-lobby" text="BACK TO ROOM" class="rf-cta" />
+            <ui:Button name="mp-over-leave" text="LEAVE" class="rf-cta rf-cta--secondary" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

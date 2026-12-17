@@ -1,0 +1,638 @@
+using System;
+using System.Collections.Generic;
+using Roomfire.CameraRig;
+using Roomfire.Core;
+using Roomfire.UI;
+using Roomfire.Weapons;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace Roomfire.Multiplayer
+{
+    /// <summary>
+    /// Same-room multiplayer flow (spec §5): host or join, QR join link, shared origin from the
+    /// host's screen marker, the match itself, death (greyscale, kill-cam, walk back to base) and
+    /// results. Owns the <see cref="NetSession"/>, <see cref="OriginMarker"/> and the current
+    /// <see cref="NetMatch"/>; <see cref="MpHud"/> is the view.
+    /// </summary>
+    public sealed class MpFlow : MonoBehaviour
+    {
+        private enum State { Off, Home, HostLobby, HostMarker, ScanQr, Connecting, ScanOrigin, ClientWait, Match, Over }
+
+        private const string NamePref = "rf.mp.name";
+        private const float ConnectTimeout = 10f;
+        private const int RingPoints = 48;
+        private const float KillCamLineWidth = 0.02f;
+
+        /// <summary>Modes offered in the lobby. Objective modes join once their props are in.</summary>
+        private static readonly GameModeKind[] Modes = { GameModeKind.TeamDeathmatch, GameModeKind.FreeForAll, GameModeKind.GunGame };
+
+        public bool IsActive => _state != State.Off;
+        public event Action ExitRequested;
+        /// <summary>The match needs the weapon HUD (true) or the overlay only (false).</summary>
+        public event Action<bool, string> WeaponHudRequested;
+
+        private GameConfig _config;
+        private ArRig _rig;
+        private WeaponRig _weapon;
+        private MpHud _hud;
+        private NetSession _session;
+        private OriginMarker _marker;
+        private NetMatch _match;
+        private QrScanner _qr;
+        private State _state;
+        private int _modeIndex;
+        private float _connectStarted;
+        private int _equippedId;
+        private MatchRules _rules;
+        private GameModeKind _rulesMode = (GameModeKind)255;
+        private readonly List<MpRosterEntry> _roster = new List<MpRosterEntry>(NetSession.MaxPlayers);
+
+        // Local health shown between snapshots: damage events arrive before the next snapshot.
+        private float _hp = 100f, _hpAt;
+        private LifeState _shownLife = LifeState.Alive;
+        private KillEvent _lastDeath;
+        private bool _haveLastDeath;
+
+        private Volume _greyscale;
+        private UniversalAdditionalCameraData _cameraData, _viewModelData;
+        private LineRenderer _ringA, _ringB, _killLine;
+        private readonly Vector3[] _ringScratch = new Vector3[RingPoints];
+        private readonly Vector3[] _lineScratch = new Vector3[2];
+
+        public void Init(GameConfig config, ArRig rig, WeaponRig weapon, MpHud hud)
+        {
+            _config = config;
+            _rig = rig;
+            _weapon = weapon;
+            _hud = hud;
+            _equippedId = config.DefaultWeaponId;
+
+            var sessionGo = new GameObject("NetSession");
+            sessionGo.transform.SetParent(transform, false);
+            _session = sessionGo.AddComponent<NetSession>();
+            _session.PlayerJoined += OnPlayerJoined;
+            _session.PlayerLeft += OnPlayerLeft;
+            _session.Joined += OnJoined;
+            _session.Ended += OnSessionEnded;
+            _session.Received += OnMessage;
+
+            _marker = rig.gameObject.AddComponent<OriginMarker>();
+            _marker.Init(rig);
+            _marker.Anchored += OnAnchored;
+            _marker.Failed += msg => { if (_state == State.ScanOrigin) _hud.SetScanText(msg); };
+
+            _hud.HostRequested += OnHost;
+            _hud.JoinRequested += OnJoin;
+            _hud.BackRequested += () => Exit();
+            _hud.ModeStepRequested += StepMode;
+            _hud.ShowMarkerRequested += OnShowMarker;
+            _hud.MarkerDoneRequested += () => { if (_state == State.HostMarker) ShowLobby(); };
+            _hud.StartRequested += OnStart;
+            _hud.CloseRequested += () => LeaveToHome("");
+            _hud.ScanCancelRequested += () => LeaveToHome("");
+            _hud.RescanRequested += () => { if (_state == State.ClientWait) BeginOriginScan(); };
+            _hud.LeaveRequested += () => LeaveToHome("");
+            _hud.AgainRequested += OnAgain;
+
+            _cameraData = rig.WorldCamera.GetComponent<UniversalAdditionalCameraData>();
+            if (rig.ViewModelCamera != null) _viewModelData = rig.ViewModelCamera.GetComponent<UniversalAdditionalCameraData>();
+            _greyscale = CreateGreyscale(transform);
+            _ringA = CreateLine("BaseAlpha", transform, ColorOf(Team.Alpha), 0.03f, RingPoints, true);
+            _ringB = CreateLine("BaseBravo", transform, ColorOf(Team.Bravo), 0.03f, RingPoints, true);
+            _killLine = CreateLine("KillCamLine", transform, new Color(0.89f, 0.27f, 0.22f, 0.9f), KillCamLineWidth, 2, false);
+            ShowWorldMarks(false);
+        }
+
+        // ------------------------------------------------------------------ enter / exit
+
+        public void Enter()
+        {
+            _state = State.Home;
+            _hud.ShowHome(PlayerPrefs.GetString(NamePref, "PLAYER"));
+        }
+
+        /// <summary>Leaves the room and hides the overlay. <paramref name="notify"/> raises <see cref="ExitRequested"/>.</summary>
+        public void Exit(bool notify = true)
+        {
+            if (_state == State.Off) return;
+            Teardown();
+            _hud.Show(MpHud.Screen.None);
+            _state = State.Off;
+            if (notify) ExitRequested?.Invoke();
+        }
+
+        private void LeaveToHome(string note)
+        {
+            Teardown();
+            _state = State.Home;
+            _hud.ShowHome(PlayerPrefs.GetString(NamePref, "PLAYER"), note);
+        }
+
+        private bool _tearingDown;
+
+        private void Teardown()
+        {
+            if (_tearingDown) return;
+            _tearingDown = true;
+            _marker.StopScan();
+            _qr = null;
+            if (_match != null) { Destroy(_match.gameObject); _match = null; }
+            _session.Leave();
+            SharedOrigin.Reset();
+            SetGreyscale(false);
+            ShowWorldMarks(false);
+            _killLine.enabled = false;
+            _haveLastDeath = false;
+            _shownLife = LifeState.Alive;
+            if (_equippedId != _config.DefaultWeaponId) Equip(_config.DefaultWeaponId);
+            _weapon.Controller.ShooterId = 0;
+            WeaponHudRequested?.Invoke(false, null);
+            _tearingDown = false;
+        }
+
+        private string TakeName()
+        {
+            var raw = (_hud.PlayerName ?? "").Trim().ToUpperInvariant();
+            if (raw.Length > 16) raw = raw.Substring(0, 16);
+            if (raw.Length == 0) raw = "PLAYER";
+            PlayerPrefs.SetString(NamePref, raw);
+            return raw;
+        }
+
+        // ------------------------------------------------------------------ host
+
+        private void OnHost()
+        {
+            if (_state != State.Home) return;
+            if (!_session.Host(TakeName(), BodyCheck.Current.Available))
+            {
+                _hud.SetHomeNote("Join a Wi-Fi network or turn on this phone's hotspot, then try again.");
+                return;
+            }
+            _match = NetMatch.Create(transform, _session, _rig.WorldCamera, _weapon.Controller);
+            HookMatch();
+            _hud.ShowLobby(QrCodec.Encode(_session.HostInfo.ToString()), _session.HostInfo.Code);
+            _state = State.HostLobby;
+            _modeIndex = 0;
+            StepMode(0);
+            RefreshRoster();
+        }
+
+        private void ShowLobby()
+        {
+            _hud.Show(MpHud.Screen.Lobby);
+            _state = State.HostLobby;
+            RefreshRoster();
+        }
+
+        private void StepMode(int delta)
+        {
+            _modeIndex = (_modeIndex + delta + Modes.Length) % Modes.Length;
+            _hud.SetMode(ModeName(Modes[_modeIndex]));
+        }
+
+        private void OnShowMarker()
+        {
+            if (_state != State.HostLobby) return;
+            _marker.AnchorAsHostScreen(_rig.WorldCamera.transform);
+            SendOrigin(-1);
+            _hud.ShowMarker(OriginMarker.Texture, OriginMarker.ScreenWidthMeters);
+            _state = State.HostMarker;
+        }
+
+        /// <summary>Host: tells clients where the marker is in shared space. <paramref name="to"/> &lt; 0 = everyone.</summary>
+        private void SendOrigin(int to)
+        {
+            if (!_session.IsHost || !SharedOrigin.Anchored) return;
+            var w = _session.Begin(NetMsg.Origin);
+            w.Vec(SharedOrigin.ToV3(_marker.MarkerSharedPosition));
+            w.F32(_marker.MarkerSharedYaw);
+            if (to < 0) _session.SendToAll(w, true, except: _session.LocalPlayerId);
+            else _session.SendTo(to, w, true);
+        }
+
+        private void OnStart()
+        {
+            if (_state != State.HostLobby || _match == null) return;
+            if (!SharedOrigin.Anchored)
+            {
+                _hud.SetLobbyNote("Tap SHOW ORIGIN MARKER first so everyone shares the room.");
+                return;
+            }
+            if (_session.Players.Count < 2 && _rig.IsAr)
+            {
+                _hud.SetLobbyNote("Waiting for at least one friend to join.");
+                return;
+            }
+            _match.HostStart(Modes[_modeIndex]);
+            EnterMatch();
+        }
+
+        private void OnAgain()
+        {
+            if (!_session.IsHost || _state != State.Over) return;
+            _session.MatchLocked = false;
+            WeaponHudRequested?.Invoke(false, null);
+            ShowLobby();
+        }
+
+        // ------------------------------------------------------------------ client
+
+        private void OnJoin()
+        {
+            if (_state != State.Home) return;
+            TakeName();
+            if (!_rig.IsAr || _rig.CameraManager == null)
+            {
+                _hud.SetHomeNote("Joining scans the host's QR code with the camera. Use a phone.");
+                return;
+            }
+            _qr = new QrScanner(_rig.CameraManager);
+            _hud.ShowScan("SCAN THE HOST'S QR CODE", "On the host's phone: PLAY WITH FRIENDS, then HOST A ROOM.");
+            _state = State.ScanQr;
+        }
+
+        private void OnJoined()
+        {
+            if (_state != State.Connecting) return;
+            _match = NetMatch.Create(transform, _session, _rig.WorldCamera, _weapon.Controller);
+            HookMatch();
+            RefreshRoster();
+            BeginOriginScan();
+        }
+
+        private void BeginOriginScan()
+        {
+            _state = State.ScanOrigin;
+            _hud.ShowScan("POINT AT THE HOST'S SCREEN",
+                "Ask the host to tap SHOW ORIGIN MARKER. Hold your phone 30 to 60 cm from it until it locks.");
+            _marker.BeginScan();
+        }
+
+        private void OnAnchored()
+        {
+            if (_session.IsHost || _state != State.ScanOrigin) return;
+            if (_match != null && _match.Phase == MatchPhase.Running) EnterMatch();
+            else
+            {
+                _state = State.ClientWait;
+                _hud.ShowWait("Locked to the room. Waiting for the host to start.");
+                RefreshRoster();
+            }
+        }
+
+        private void OnSessionEnded(string reason)
+        {
+            if (_state == State.Off || _tearingDown) return;
+            LeaveToHome(string.IsNullOrEmpty(reason) ? "The room closed." : reason);
+        }
+
+        private void OnMessage(int from, NetMsg msg, ref ByteReader r)
+        {
+            if (msg != NetMsg.Origin || _session.IsHost) return;
+            _marker.MarkerSharedPosition = SharedOrigin.ToVector3(r.Vec());
+            _marker.MarkerSharedYaw = r.F32();
+        }
+
+        // ------------------------------------------------------------------ roster
+
+        private void OnPlayerJoined(int id, string name)
+        {
+            if (_session.IsHost && id != _session.LocalPlayerId && SharedOrigin.Anchored) SendOrigin(id);
+            RefreshRoster();
+        }
+
+        private void OnPlayerLeft(int id) => RefreshRoster();
+
+        private void RefreshRoster()
+        {
+            BuildRoster(false);
+            _hud.SetRoster(_roster);
+            if (_state == State.HostLobby || _state == State.HostMarker)
+            {
+                int n = _session.Players.Count;
+                _hud.SetLobbyNote(n < 2 ? "Friends scan this code, then point their camera at the origin marker."
+                                        : n + " IN THE ROOM. Show the marker to anyone who has not locked yet.");
+            }
+        }
+
+        private void BuildRoster(bool sortByScore)
+        {
+            _roster.Clear();
+            foreach (var id in _session.Players)
+            {
+                var e = new MpRosterEntry { Name = _session.NameOf(id), IsLocal = id == _session.LocalPlayerId };
+                if (_match != null && _match.Views.TryGetValue(id, out var v))
+                {
+                    e.Team = v.Team; e.Kills = v.Kills; e.Deaths = v.Deaths; e.Score = v.Score;
+                }
+                _roster.Add(e);
+            }
+            if (sortByScore) _roster.Sort((a, b) => b.Score != a.Score ? b.Score.CompareTo(a.Score) : b.Kills.CompareTo(a.Kills));
+        }
+
+        // ------------------------------------------------------------------ match
+
+        private void HookMatch()
+        {
+            _match.KillReported += OnKill;
+            _match.LocalDamaged += (attacker, hp) => { _hp = hp; _hpAt = Time.unscaledTime; };
+            _match.HitConfirmed += (victim, killed) => _hud.ShowHitmarker(killed);
+            _match.PhaseChanged += OnPhase;
+            _match.MatchEnded += OnMatchEnded;
+        }
+
+        private void OnPhase(MatchPhase phase)
+        {
+            if (phase != MatchPhase.Running || _session.IsHost) return;
+            if (_state == State.ClientWait || _state == State.Over) EnterMatch();
+        }
+
+        private void EnterMatch()
+        {
+            _state = State.Match;
+            _hp = 100f;
+            _shownLife = LifeState.Alive;
+            _haveLastDeath = false;
+            var mode = _match.Mode;
+            var rules = RulesFor(mode);
+            _hud.Show(MpHud.Screen.Match);
+            _hud.SetMatchHeader(ModeTag(mode), rules.Teams, rules.Teams ? "ALPHA" : "YOU", rules.Teams ? "BRAVO" : "LEADER");
+            _hud.HideDead();
+            _ringA.startColor = _ringA.endColor = rules.Teams ? ColorOf(Team.Alpha) : ColorOf(Team.None);
+            _ringB.startColor = _ringB.endColor = rules.Teams ? ColorOf(Team.Bravo) : ColorOf(Team.None);
+            ShowWorldMarks(true);
+            WeaponHudRequested?.Invoke(true, ModeName(mode));
+        }
+
+        private MatchRules RulesFor(GameModeKind mode)
+        {
+            if (mode != _rulesMode) { _rules = MatchRules.For(mode); _rulesMode = mode; }
+            return _rules;
+        }
+
+        private void OnKill(KillEvent k)
+        {
+            if (_state != State.Match) return;
+            string weapon = k.WeaponId > 0 && k.WeaponId < WeaponCatalog.DisplayNames.Length ? WeaponCatalog.DisplayNames[k.WeaponId] : "";
+            string killer = k.KillerId == k.VictimId || k.KillerId >= NetSession.MaxPlayers ? "" : _session.NameOf(k.KillerId);
+            _hud.PushFeed(killer.Length == 0 ? _session.NameOf(k.VictimId) + "  DOWN"
+                                             : killer + "   " + weapon.ToUpperInvariant() + "   " + _session.NameOf(k.VictimId));
+            if (k.VictimId == _session.LocalPlayerId) { _lastDeath = k; _haveLastDeath = true; }
+        }
+
+        private void OnMatchEnded(MatchResult res)
+        {
+            if (_match == null) return;
+            if (_session.IsHost) _session.MatchLocked = false;
+            SetGreyscale(false);
+            _killLine.enabled = false;
+            ShowWorldMarks(false);
+            WeaponHudRequested?.Invoke(false, null);
+
+            var rules = RulesFor(_match.Mode);
+            var me = _match.Local;
+            string title;
+            if (res.Draw) title = "DRAW";
+            else if (rules.Teams) title = me.Team == res.WinningTeam ? "VICTORY" : "DEFEAT";
+            else title = res.WinningPlayerId == _session.LocalPlayerId ? "VICTORY" : _session.NameOf(res.WinningPlayerId) + " WINS";
+            string mvp = res.MvpId < NetSession.MaxPlayers ? "MVP   " + _session.NameOf(res.MvpId) : "";
+            BuildRoster(true);
+            _hud.ShowOver(title, mvp, _roster, _session.IsHost);
+            _state = State.Over;
+        }
+
+        private void Update()
+        {
+            switch (_state)
+            {
+                case State.ScanQr:
+                    TickQr();
+                    break;
+                case State.Connecting:
+                    if (Time.unscaledTime - _connectStarted > ConnectTimeout)
+                        LeaveToHome("Could not reach the room. Check that both phones are on the same Wi-Fi.");
+                    break;
+                case State.Match:
+                    TickMatch();
+                    break;
+            }
+        }
+
+        private void TickQr()
+        {
+            var text = _qr?.Tick();
+            if (text == null) return;
+            if (!JoinInfo.TryParse(text, out var info))
+            {
+                _hud.SetScanText("That code is not a ROOMFIRE room. Scan the code on the host's screen.");
+                return;
+            }
+            _qr = null;
+            if (!_session.Connect(info, TakeName(), BodyCheck.Current.Available))
+            {
+                LeaveToHome("Could not start the connection. Try again.");
+                return;
+            }
+            _connectStarted = Time.unscaledTime;
+            _state = State.Connecting;
+            _hud.SetScanText("Joining room " + info.Code + "...");
+        }
+
+        private void TickMatch()
+        {
+            if (_match == null) return;
+            var rules = RulesFor(_match.Mode);
+            var me = _match.Local;
+
+            if (Time.unscaledTime - _hpAt > 0.3f) _hp = me.Health;
+            int clock = rules.TimeLimitSeconds > 0 ? Mathf.Max(0, Mathf.CeilToInt((float)rules.TimeLimitSeconds - _match.Elapsed)) : -1;
+            int a, b;
+            if (rules.Teams) { a = _match.ScoreAlpha; b = _match.ScoreBravo; }
+            else
+            {
+                a = me.Kills; b = 0;
+                foreach (var kv in _match.Views) if (kv.Key != _session.LocalPlayerId && kv.Value.Kills > b) b = kv.Value.Kills;
+            }
+            _hud.SetMatch(a, b, clock, me.Life == LifeState.Alive ? _hp : 0f, me.Protected && me.Life == LifeState.Alive);
+
+            if (me.WeaponId > 0 && me.WeaponId != _equippedId) Equip(me.WeaponId);
+
+            UpdateLife(me, rules);
+            UpdateRings(me.Life == LifeState.WalkingBack ? me.Team : (Team)255);
+        }
+
+        private void UpdateLife(in NetPlayerView me, MatchRules rules)
+        {
+            if (me.Life != _shownLife)
+            {
+                var was = _shownLife;
+                _shownLife = me.Life;
+                if (me.Life == LifeState.Alive)
+                {
+                    SetGreyscale(false);
+                    _hud.HideDead();
+                    _killLine.enabled = false;
+                }
+                else
+                {
+                    if (was == LifeState.Alive)
+                    {
+                        SetGreyscale(true);
+                        string by = "";
+                        if (_haveLastDeath && _lastDeath.KillerId != _lastDeath.VictimId && _lastDeath.KillerId < NetSession.MaxPlayers)
+                        {
+                            string weapon = _lastDeath.WeaponId > 0 && _lastDeath.WeaponId < WeaponCatalog.DisplayNames.Length
+                                ? WeaponCatalog.DisplayNames[_lastDeath.WeaponId].ToUpperInvariant() : "";
+                            by = "BY " + _session.NameOf(_lastDeath.KillerId) + "   " + weapon + "   "
+                               + Mathf.RoundToInt(_lastDeath.Distance) + " M";
+                        }
+                        _hud.ShowDead(me.Life == LifeState.Spectating ? "OUT THIS ROUND" : "ELIMINATED", by, "");
+                    }
+                    _hud.SetDeadHint(me.Life == LifeState.KillCam ? "KILL-CAM: THE LINE POINTS TO WHO GOT YOU"
+                                   : me.Life == LifeState.WalkingBack
+                                       ? (rules.Teams ? "WALK BACK TO YOUR BASE RING AND HOLD STILL" : "WALK TO EITHER BASE RING AND HOLD STILL")
+                                       : "WATCHING UNTIL THE ROUND ENDS");
+                }
+            }
+
+            if (me.Life == LifeState.KillCam) UpdateKillLine();
+            else if (_killLine.enabled) _killLine.enabled = false;
+            if (me.Life == LifeState.WalkingBack) _hud.SetHold(me.Hold);
+            else _hud.SetHold(0f);
+        }
+
+        private void UpdateKillLine()
+        {
+            if (!_haveLastDeath || !_match.Remotes.TryGetValue(_lastDeath.KillerId, out var killer)) { _killLine.enabled = false; return; }
+            var cam = _rig.WorldCamera.transform;
+            _lineScratch[0] = cam.position + cam.forward * 0.4f - Vector3.up * 0.25f;
+            _lineScratch[1] = killer.DevicePosition;
+            _killLine.SetPositions(_lineScratch);
+            _killLine.enabled = true;
+        }
+
+        private void UpdateRings(Team highlight)
+        {
+            float floor = _match.FloorY;
+            DrawRing(_ringA, _match.BaseAlpha, floor, highlight == Team.Alpha || highlight == Team.None);
+            DrawRing(_ringB, _match.BaseBravo, floor, highlight == Team.Bravo || highlight == Team.None);
+        }
+
+        private void DrawRing(LineRenderer ring, Vector3 sharedCenter, float floor, bool strong)
+        {
+            float r = NetMatch.BaseRadius;
+            for (int i = 0; i < RingPoints; i++)
+            {
+                float t = i * (Mathf.PI * 2f / RingPoints);
+                var p = new Vector3(sharedCenter.x + Mathf.Cos(t) * r, floor + 0.01f, sharedCenter.z + Mathf.Sin(t) * r);
+                _ringScratch[i] = SharedOrigin.ToWorld(p);
+            }
+            ring.SetPositions(_ringScratch);
+            ring.widthMultiplier = strong ? 0.05f : 0.03f;
+        }
+
+        private void Equip(int id)
+        {
+            var def = _config.GetWeapon(id);
+            if (def == null) return;
+            _weapon.Equip(def);
+            _equippedId = id;
+        }
+
+        // ------------------------------------------------------------------ world marks and grading
+
+        private void ShowWorldMarks(bool on)
+        {
+            _ringA.enabled = on;
+            _ringB.enabled = on;
+        }
+
+        private void SetGreyscale(bool on)
+        {
+            _greyscale.weight = on ? 1f : 0f;
+            // Post-processing costs frame time, so it runs only while the player is dead.
+            if (_cameraData != null) _cameraData.renderPostProcessing = on;
+            if (_viewModelData != null) _viewModelData.renderPostProcessing = on;
+        }
+
+        private static Volume CreateGreyscale(Transform parent)
+        {
+            var go = new GameObject("DeathGrade");
+            go.transform.SetParent(parent, false);
+            var volume = go.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.priority = 100f;
+            volume.weight = 0f;
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            var grade = profile.Add<ColorAdjustments>(true);
+            grade.saturation.Override(-100f);
+            grade.contrast.Override(12f);
+            grade.postExposure.Override(-0.35f);
+            volume.sharedProfile = profile;
+            return volume;
+        }
+
+        private static LineRenderer CreateLine(string name, Transform parent, Color color, float width, int points, bool loop)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var line = go.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.loop = loop;
+            line.positionCount = points;
+            line.widthMultiplier = width;
+            line.numCapVertices = 2;
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.material = RuntimeMaterials.Transparent(name, Texture2D.whiteTexture, Color.white, false);
+            line.startColor = line.endColor = color;
+            line.enabled = false;
+            return line;
+        }
+
+        private static Color ColorOf(Team team)
+        {
+            switch (team)
+            {
+                case Team.Alpha: return new Color(76f / 255f, 145f / 255f, 224f / 255f, 0.9f);
+                case Team.Bravo: return new Color(232f / 255f, 93f / 255f, 42f / 255f, 0.9f);
+                default: return new Color(0.92f, 0.92f, 0.9f, 0.85f);
+            }
+        }
+
+        // ------------------------------------------------------------------ names
+
+        public static string ModeName(GameModeKind m)
+        {
+            switch (m)
+            {
+                case GameModeKind.TeamDeathmatch: return "TEAM DEATHMATCH";
+                case GameModeKind.FreeForAll: return "FREE FOR ALL";
+                case GameModeKind.Domination: return "DOMINATION";
+                case GameModeKind.CaptureTheFlag: return "CAPTURE THE FLAG";
+                case GameModeKind.KillConfirmed: return "KILL CONFIRMED";
+                case GameModeKind.SearchAndDestroy: return "SEARCH AND DESTROY";
+                case GameModeKind.GunGame: return "GUN GAME";
+                default: return "MATCH";
+            }
+        }
+
+        private static string ModeTag(GameModeKind m)
+        {
+            switch (m)
+            {
+                case GameModeKind.TeamDeathmatch: return "TDM";
+                case GameModeKind.FreeForAll: return "FFA";
+                case GameModeKind.Domination: return "DOM";
+                case GameModeKind.CaptureTheFlag: return "CTF";
+                case GameModeKind.KillConfirmed: return "KC";
+                case GameModeKind.SearchAndDestroy: return "S&D";
+                case GameModeKind.GunGame: return "GUN";
+                default: return "";
+            }
+        }
+    }
+}

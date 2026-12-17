@@ -10,6 +10,8 @@ namespace Roomfire.UI
         Safety,
         Menu,
         Hud,
+        /// <summary>Nothing from this document; another overlay (multiplayer) owns the screen.</summary>
+        None,
     }
 
     /// <summary>
@@ -39,6 +41,7 @@ namespace Roomfire.UI
         public event Action<UiScreen> ScreenShown;
         public event Action CamModeRequested;
         public event Action PveRequested;
+        public event Action MpRequested;
         public event Action MenuRequested;
         public event Action RecordToggled;
 
@@ -98,8 +101,8 @@ namespace Roomfire.UI
             var pve = root.Q<Button>("menu-pve");
             var mp = root.Q<Button>("menu-mp");
             pve.clicked += () => PveRequested?.Invoke();
-            mp.SetEnabled(false);
-            _menuNote.text = "Multiplayer arrives in the next milestone.";
+            mp.clicked += () => MpRequested?.Invoke();
+            _menuNote.text = "";
         }
 
         private void ReleaseFire(int pointerId)

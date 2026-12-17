@@ -158,3 +158,39 @@ Format: date — decision — why.
     opacity are unchanged. The outro card carries the reference's slogan
     "YOUR ROOM · YOUR BATTLEFIELD" and "POCKET ARCADE LABS". Still needs the
     on-device review in real room lighting before it counts as done.
+31. **2026-12-17 — M3 networking uses NGO named messages, not NetworkObjects.**
+    The host is the server (spec). Every message is a small hand-packed
+    binary record (`NetProtocol`, engine-free and unit-tested) on two
+    channels: reliable-sequenced for events, unreliable-sequenced for poses.
+    No spawned network prefabs, no scene sync: nothing to keep in step
+    between builds except the protocol version, which the join link and the
+    connection request both carry. Poses go up at 30 Hz, the host relays
+    them at 30 Hz and sends a full match snapshot at 10 Hz.
+32. **2026-12-17 — Hits are claims; the host decides.** The shooter's phone
+    hits a generous capsule locally (for instant feedback) and sends a claim.
+    The host rewinds both players' pose histories to the shot time (clamped
+    to 150 ms), re-casts against the real 0.25 m capsule and runs the rules
+    engine. Body confirmation from the shooter's camera tightens the capsule
+    when the device supports it (never face recognition).
+33. **2026-12-17 — Join by QR on the local network only.** The QR holds
+    `roomfire://join?ip=…&port=…&code=…&v=…`. Only private IPv4 ranges are
+    accepted, plus a 6-character room code checked at connection approval.
+    New joins are refused once a no-respawn match is running.
+34. **2026-12-17 — Shared origin from the host's screen.** The host shows a
+    generated marker at exactly 5 cm wide (from the screen's DPI) on a white
+    screen; clients track it as an AR reference image and average 12 stable
+    samples. The first showing makes the host phone's screen the origin
+    (yaw only; gravity is shared). Later showings keep that origin and send
+    the marker's new pose in shared space, so late joiners line up with
+    everyone. RE-SCAN lets a client fix drift without leaving.
+35. **2026-12-17 — Death effects.** Greyscale is a global URP colour
+    adjustment that is turned on, with camera post-processing, only while the
+    local player is dead, so it costs nothing in normal play. The kill-cam
+    cannot replay a camera feed from another phone, so it is a red line from
+    you to the player who got you, with name, weapon and distance. Bases
+    are 1 m rings on the floor; the ring you must return to is drawn thicker.
+36. **2026-12-17 — Lobby offers TDM, FFA and Gun Game for now.** The rules for
+    all seven modes are in the core and tested, but Domination, CTF, Kill
+    Confirmed and Search and Destroy need placed zones, flags, tags and a
+    bomb site in the room. They join the mode list when those props are
+    placed and networked.

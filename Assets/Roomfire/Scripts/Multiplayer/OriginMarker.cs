@@ -26,6 +26,9 @@ namespace Roomfire.Multiplayer
         public event Action Anchored;
         public event Action<string> Failed;
         public bool IsScanning { get; private set; }
+        /// <summary>Where the marker sits in shared space. Zero for the first showing; the host sends later ones.</summary>
+        public Vector3 MarkerSharedPosition { get; set; }
+        public float MarkerSharedYaw { get; set; }
 
         private ArRig _rig;
         private ARTrackedImageManager _images;
@@ -58,13 +61,27 @@ namespace Roomfire.Multiplayer
             _images.trackablesChanged.AddListener(OnTrackablesChanged);
         }
 
-        /// <summary>Host: the origin is this phone's screen, facing out toward the players.</summary>
+        /// <summary>
+        /// Host: the first showing makes this phone's screen (facing out toward the players) the origin.
+        /// Later showings keep the origin and record where the screen now is in shared space, so
+        /// late joiners line up with everyone else.
+        /// </summary>
         public void AnchorAsHostScreen(Transform camera)
         {
             var outward = -camera.forward;
             outward.y = 0f;
             var rot = outward.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(outward.normalized) : Quaternion.identity;
-            SharedOrigin.Anchor(camera.position, rot);
+            if (!SharedOrigin.Anchored)
+            {
+                SharedOrigin.Anchor(camera.position, rot);
+                MarkerSharedPosition = Vector3.zero;
+                MarkerSharedYaw = 0f;
+            }
+            else
+            {
+                MarkerSharedPosition = SharedOrigin.ToShared(camera.position);
+                MarkerSharedYaw = SharedOrigin.SharedYaw(rot);
+            }
             Anchored?.Invoke();
         }
 
@@ -142,7 +159,7 @@ namespace Roomfire.Multiplayer
             if (++_samples < StableSamples) return;
             var pos = _sumPos / _samples;
             var heading = _sumFwd.sqrMagnitude > 1e-4f ? _sumFwd.normalized : fwd.normalized;
-            SharedOrigin.Anchor(pos, Quaternion.LookRotation(heading));
+            SharedOrigin.AnchorFromMarker(pos, Quaternion.LookRotation(heading), MarkerSharedPosition, MarkerSharedYaw);
             StopScan();
             Anchored?.Invoke();
         }

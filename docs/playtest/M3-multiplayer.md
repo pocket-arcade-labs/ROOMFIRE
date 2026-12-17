@@ -1,0 +1,46 @@
+# Play-test checklist — M3 same-room multiplayer
+
+At least two real phones (one iPhone 12 class, one Pixel 6 class), then four
+and up to eight. All on the same Wi-Fi, or on one phone's hotspot. Note the
+devices, OS, build, network, room size and lighting.
+
+## Join
+- [ ] PLAY WITH FRIENDS, HOST A ROOM shows a QR code and a 6-letter room code.
+- [ ] With no Wi-Fi or hotspot, HOST shows the network message instead of a dead room.
+- [ ] JOIN WITH QR CODE reads the host's code within 2 s at 20 to 50 cm.
+- [ ] A QR code that is not a ROOMFIRE link says so and keeps scanning.
+- [ ] A phone on another network times out after 10 s with the Wi-Fi message.
+- [ ] Names show in the host's roster and on every client; leaving removes them everywhere.
+- [ ] A ninth phone is refused with ROOM IS FULL.
+
+## Shared origin
+- [ ] SHOW ORIGIN MARKER shows a white screen with a square 5 cm wide (measure it).
+- [ ] A client locks within 3 s at 30 to 60 cm, in normal room light.
+- [ ] After lock, stand side by side: the other player's capsule sits on their body (within 10 cm).
+- [ ] Host walks 3 m away and shows the marker again: a late joiner lines up with the others.
+- [ ] RE-SCAN ORIGIN MARKER fixes a client that drifted.
+
+## Match
+- [ ] START needs the marker shown and at least two players.
+- [ ] Shots on a player at 3 m register; shots 1 m to the side never do.
+- [ ] Hit marker on every confirmed hit; red marker on the kill.
+- [ ] Kill feed shows killer, weapon, victim; scores and timer match on every phone.
+- [ ] Gun Game: each kill moves you to the next weapon on your phone.
+- [ ] LAN hit latency under 80 ms (fire to hit marker, measured on video at 240 fps).
+
+## Death and respawn
+- [ ] On death the screen goes grey, ELIMINATED BY shows name, weapon, distance.
+- [ ] Kill-cam line points at the player who got you for 3 s.
+- [ ] Your base ring is drawn thicker; standing inside it for 3 s respawns you.
+- [ ] SPAWN PROTECTION shows for 3 s after respawn; you cannot be damaged during it.
+- [ ] Colour returns as soon as you respawn.
+
+## End
+- [ ] The match ends at the score limit or the timer; every phone shows VICTORY / DEFEAT / DRAW.
+- [ ] Scoreboard is sorted by score with your row marked; MVP is named.
+- [ ] Host BACK TO ROOM returns to the lobby; a new match starts for everyone.
+- [ ] Host leaving ends the room for clients with a message.
+
+## Performance
+- [ ] 8 players, 10-minute TDM: ≥ 30 fps on every phone (target 60), no thermal throttling.
+- [ ] Death greyscale costs no more than 2 ms on iPhone 12 / Pixel 6.

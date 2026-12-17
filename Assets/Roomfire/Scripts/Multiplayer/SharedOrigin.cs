@@ -30,6 +30,26 @@ namespace Roomfire.Multiplayer
             Changed?.Invoke();
         }
 
+        /// <summary>
+        /// Sets the origin from a marker seen at <paramref name="markerWorldPos"/> / <paramref name="markerWorldRot"/>
+        /// whose pose in shared space is known (the host may show the marker again away from the first spot).
+        /// </summary>
+        public static void AnchorFromMarker(Vector3 markerWorldPos, Quaternion markerWorldRot, Vector3 markerSharedPos, float markerSharedYaw)
+        {
+            var f = markerWorldRot * Vector3.forward;
+            f.y = 0f;
+            var yawWorld = f.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(f.normalized, Vector3.up) : Quaternion.identity;
+            var rot = yawWorld * Quaternion.Inverse(Quaternion.Euler(0f, markerSharedYaw, 0f));
+            Anchor(markerWorldPos - rot * markerSharedPos, rot);
+        }
+
+        /// <summary>Yaw in degrees of a world rotation, measured in shared space.</summary>
+        public static float SharedYaw(Quaternion world)
+        {
+            var f = _inv * (world * Vector3.forward);
+            return Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+        }
+
         public static void Reset()
         {
             _pos = Vector3.zero; _rot = Quaternion.identity; _inv = Quaternion.identity;

@@ -11,6 +11,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   outro adds the slogan "YOUR ROOM · YOUR BATTLEFIELD" and the publisher line.
 
 ### Added
+- Same-room multiplayer (M3, in progress): LAN sessions for up to 8 phones
+  over Netcode for GameObjects, host-authoritative. Host a room and friends
+  join by scanning its QR code; everyone locks to the host's on-screen origin
+  marker. Poses at 30 Hz, remote players as hit capsules, host-side shot
+  rewind, scores, timer, kill feed, hit marker. Death: greyscale, kill-cam
+  line to the attacker, walk back to your base ring and hold. Results with
+  scoreboard and MVP. Modes in the lobby: Team Deathmatch, Free for All, Gun
+  Game.
 - Engine-free rules core (`Roomfire.Core`): damage, falloff, armor, shot
   validation, scoring, assists, XP/levels, killstreaks, respawn, all 7 modes,
   PvE waves, recap planning, PvE runs. 81 unit tests (run in .NET and in Unity EditMode).

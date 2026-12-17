@@ -125,6 +125,10 @@ namespace Roomfire.EditorTools
                 AssetDatabase.CreateAsset(renderer, rendererPath);
             }
             renderer.renderingMode = RenderingMode.Forward;
+            // Post-processing is off on every camera except while a player is dead (greyscale, spec §5.3).
+            if (renderer.postProcessData == null)
+                renderer.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(
+                    "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
             renderer.opaqueLayerMask = ~0;
             if (!renderer.rendererFeatures.Exists(f => f is ARBackgroundRendererFeature))
             {

@@ -19,6 +19,7 @@ namespace Roomfire.Core
         Reload = 11,    // client -> host
         Damage = 12,    // host -> victim and shooter: hit marker / damage direction
         Left = 13,      // host -> clients: a player left the room
+        Origin = 14,    // host -> clients: where the origin marker sits in shared space right now
     }
 
     public enum RejectReason : byte

@@ -1,5 +1,6 @@
 using Roomfire.CameraRig;
 using Roomfire.Enemies;
+using Roomfire.Multiplayer;
 using Roomfire.Recording;
 using Roomfire.UI;
 using Roomfire.Weapons;
@@ -29,6 +30,7 @@ namespace Roomfire
         public PostMatchFlow PostMatch { get; private set; }
         public RoomScanner Scanner { get; private set; }
         public PveDirector Pve { get; private set; }
+        public MpFlow Mp { get; private set; }
         public ImpactDecals Decals { get; private set; }
         public PlayerInputState Input { get; } = new PlayerInputState();
 
@@ -67,6 +69,7 @@ namespace Roomfire
             Hud.CamModeRequested += EnterCamMode;
             Hud.MenuRequested += ShowMenu;
             Hud.PveRequested += EnterPve;
+            Hud.MpRequested += EnterMp;
 
             Recorder = gameObject.AddComponent<ClipRecorder>();
             Recorder.Init(Rig, Hud);
@@ -87,6 +90,13 @@ namespace Roomfire
             Pve = gameObject.AddComponent<PveDirector>();
             Pve.Init(Config, Rig, Weapon, pveHud, Scanner, PostMatch);
             Pve.ExitRequested += ShowMenu;
+
+            var mpHud = uiGo.AddComponent<MpHud>();
+            mpHud.Init(Config);
+            Mp = gameObject.AddComponent<MpFlow>();
+            Mp.Init(Config, Rig, Weapon, mpHud);
+            Mp.ExitRequested += ShowMenu;
+            Mp.WeaponHudRequested += OnMpWeaponHud;
 
             Hud.Show(UiScreen.Safety);
         }
@@ -146,10 +156,41 @@ namespace Roomfire
             Pve.Enter();
         }
 
+        private void EnterMp()
+        {
+            if (!CameraPermission.Granted)
+            {
+                StartCoroutine(CameraPermission.Request(granted =>
+                {
+                    if (granted) EnterMp();
+                    else Hud.ShowToast("Playing with friends needs the camera to share the room.", 5f);
+                }));
+                return;
+            }
+            Weapon.gameObject.SetActive(false);
+            Hud.Show(UiScreen.None);
+            Mp.Enter();
+        }
+
+        /// <summary>Multiplayer match running (weapon and its HUD on) or lobby / results (off).</summary>
+        private void OnMpWeaponHud(bool on, string modeName)
+        {
+            if (!Mp.IsActive) return;
+            Weapon.gameObject.SetActive(on);
+            if (on)
+            {
+                Hud.SetModeLabel(modeName);
+                Hud.SetRecordButtonVisible(false);
+                Hud.Show(UiScreen.Hud);
+            }
+            else Hud.Show(UiScreen.None);
+        }
+
         private void ShowMenu()
         {
             if (Recorder.IsRecording) Recorder.Toggle();
             if (Pve.IsActive) Pve.Exit();
+            if (Mp.IsActive) Mp.Exit(notify: false);
             Share.Close();
             Weapon.gameObject.SetActive(false);
             Hud.Show(UiScreen.Menu);
