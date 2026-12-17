@@ -19,6 +19,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   line to the attacker, walk back to your base ring and hold. Results with
   scoreboard and MVP. Modes in the lobby: Team Deathmatch, Free for All, Gun
   Game.
+- On-device body confirmation for hits: ARKit people segmentation on iPhone,
+  ML Kit segmentation on Android (body shape only). Multiplayer matches are
+  recorded and get a recap like Defend the Room.
 - Engine-free rules core (`Roomfire.Core`): damage, falloff, armor, shot
   validation, scoring, assists, XP/levels, killstreaks, respawn, all 7 modes,
   PvE waves, recap planning, PvE runs. 81 unit tests (run in .NET and in Unity EditMode).

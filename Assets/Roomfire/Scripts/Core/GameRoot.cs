@@ -58,6 +58,7 @@ namespace Roomfire
             UnityEngine.Screen.orientation = ScreenOrientation.Portrait;
 
             Rig = ArRig.Create(transform);
+            BodyCheckSetup.Install(Rig);
             Weapon = WeaponRig.Create(Rig.WorldCamera, Input, Config.GetWeapon(Config.DefaultWeaponId), Config);
             Weapon.gameObject.SetActive(false);
 
@@ -94,7 +95,7 @@ namespace Roomfire
             var mpHud = uiGo.AddComponent<MpHud>();
             mpHud.Init(Config);
             Mp = gameObject.AddComponent<MpFlow>();
-            Mp.Init(Config, Rig, Weapon, mpHud);
+            Mp.Init(Config, Rig, Weapon, mpHud, PostMatch);
             Mp.ExitRequested += ShowMenu;
             Mp.WeaponHudRequested += OnMpWeaponHud;
 

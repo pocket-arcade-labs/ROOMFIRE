@@ -79,7 +79,7 @@ namespace Roomfire.Multiplayer
             return null;
         }
 
-        private static void Downsample(NativeArray<byte> src, int rowStride, int pixelStride, int w, int h, byte[] dst)
+        internal static void Downsample(NativeArray<byte> src, int rowStride, int pixelStride, int w, int h, byte[] dst)
         {
             for (int y = 0; y < h; y++)
             {

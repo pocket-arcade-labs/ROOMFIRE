@@ -80,3 +80,4 @@
 .rf-mp__row--bravo { border-left-width: 6px; border-left-color: var(--rf-bravo); }
 .rf-mp__cell { font-size: var(--rf-type-caption); -unity-font: var(--rf-font-semibold); color: var(--rf-ink); min-width: 96px; -unity-text-align: middle-right; }
 .rf-mp__cell--name { min-width: 320px; -unity-text-align: middle-left; }
+

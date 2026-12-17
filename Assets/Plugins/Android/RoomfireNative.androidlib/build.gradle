@@ -11,3 +11,8 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    // On-device people segmentation for hit confirmation (body shape only, no faces).
+    implementation 'com.google.mlkit:segmentation-selfie:16.0.0-beta6'
+}

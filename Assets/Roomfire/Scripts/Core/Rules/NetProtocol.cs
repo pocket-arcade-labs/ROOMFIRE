@@ -22,6 +22,15 @@ namespace Roomfire.Core
         Origin = 14,    // host -> clients: where the origin marker sits in shared space right now
     }
 
+    /// <summary>What a player's phone offers or agreed to, sent when joining.</summary>
+    [System.Flags]
+    public enum PlayerFlags : byte
+    {
+        None = 0,
+        /// <summary>The phone can confirm hits with on-device body detection.</summary>
+        BodyCheck = 1,
+    }
+
     public enum RejectReason : byte
     {
         None = 0,

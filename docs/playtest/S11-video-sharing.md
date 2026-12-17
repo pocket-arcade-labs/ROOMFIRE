@@ -17,7 +17,6 @@ in a normally lit room. Record device, OS version and build number.
 - [ ] Cuts land on beats; the final kill is included; no frozen frames.
 - [ ] Stats card matches the scoreboard (kills, K/D, accuracy, MVP badge).
 - [ ] Watermark appears exactly once on every frame (not doubled in creator mode).
-- [ ] A player who declined clip consent is blurred in every clip.
 
 ## Sharing
 - [ ] Preview loops with sound.

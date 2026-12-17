@@ -51,7 +51,7 @@ namespace Roomfire.Multiplayer
         private static double LocalTime => Time.realtimeSinceStartupAsDouble;
 
         public string NameOf(int playerId) => _names.TryGetValue(playerId, out var n) ? n : "PLAYER " + playerId;
-        public bool BodyCheckOf(int playerId) => _bodyCheck.TryGetValue(playerId, out var b) && b;
+        public bool BodyCheckOf(int playerId) => _flags.TryGetValue(playerId, out var f) && (f & PlayerFlags.BodyCheck) != 0;
         public IReadOnlyCollection<int> Players => _names.Keys;
 
         private NetworkManager _nm;
@@ -65,10 +65,9 @@ namespace Roomfire.Multiplayer
         private readonly Dictionary<ulong, int> _clientToPlayer = new Dictionary<ulong, int>();
         private readonly Dictionary<int, ulong> _playerToClient = new Dictionary<int, ulong>();
         private readonly Dictionary<int, string> _names = new Dictionary<int, string>();
-        private readonly Dictionary<int, bool> _bodyCheck = new Dictionary<int, bool>();
-        private readonly Dictionary<ulong, (string name, bool body)> _pendingHello = new Dictionary<ulong, (string, bool)>();
+        private readonly Dictionary<int, PlayerFlags> _flags = new Dictionary<int, PlayerFlags>();
+        private readonly Dictionary<ulong, (string name, PlayerFlags flags)> _pendingHello = new Dictionary<ulong, (string, PlayerFlags)>();
         private string _localName;
-        private bool _localBodyCheck;
         private double _nextPing;
         private int _pingsSent;
 
@@ -109,7 +108,7 @@ namespace Roomfire.Multiplayer
         // ------------------------------------------------------------------ start / stop
 
         /// <summary>Starts hosting on this device's Wi-Fi / hotspot address. Returns false if there is no LAN address.</summary>
-        public bool Host(string playerName, bool bodyCheck, ushort port = DefaultPort)
+        public bool Host(string playerName, PlayerFlags flags, ushort port = DefaultPort)
         {
             Leave();
             var ip = LocalLanAddress();
@@ -125,25 +124,24 @@ namespace Roomfire.Multiplayer
             if (!_nm.StartHost()) { IsHost = false; return false; }
             RegisterHandlers();
             LocalPlayerId = 0;
-            AddPlayer(0, _nm.LocalClientId, playerName, bodyCheck);
+            AddPlayer(0, _nm.LocalClientId, playerName, flags);
             return true;
         }
 
         /// <summary>Connects to a host from its scanned QR link.</summary>
-        public bool Connect(JoinInfo info, string playerName, bool bodyCheck)
+        public bool Connect(JoinInfo info, string playerName, PlayerFlags flags)
         {
             Leave();
             if (info.Version != JoinInfo.ProtocolVersion) return false;
             EnsureManager();
             _localName = playerName;
-            _localBodyCheck = bodyCheck;
             HostInfo = info;
             _transport.SetConnectionData(info.Ip, info.Port);
             var w = new ByteWriter(new byte[64]);
             w.U8((byte)JoinInfo.ProtocolVersion);
             w.Str(info.Code, 8);
             w.Str(playerName, 32);
-            w.Bool(bodyCheck);
+            w.U8((byte)flags);
             var payload = new byte[w.Length];
             Buffer.BlockCopy(w.Buffer, 0, payload, 0, w.Length);
             _nm.NetworkConfig.ConnectionData = payload;
@@ -162,7 +160,7 @@ namespace Roomfire.Multiplayer
                 UnregisterHandlers();
                 _nm.Shutdown();
             }
-            _clientToPlayer.Clear(); _playerToClient.Clear(); _names.Clear(); _bodyCheck.Clear(); _pendingHello.Clear();
+            _clientToPlayer.Clear(); _playerToClient.Clear(); _names.Clear(); _flags.Clear(); _pendingHello.Clear();
             LocalPlayerId = -1;
             IsHost = false;
         }
@@ -187,12 +185,12 @@ namespace Roomfire.Multiplayer
                 int version = r.U8();
                 string code = r.Str();
                 string name = Sanitize(r.Str());
-                bool body = r.Bool();
+                var flags = (PlayerFlags)r.U8();
                 if (version != JoinInfo.ProtocolVersion) { res.Reason = "UPDATE THE APP: VERSION MISMATCH"; return; }
                 if (code != HostInfo.Code) { res.Reason = "WRONG ROOM CODE"; return; }
                 if (_names.Count + _pendingHello.Count >= MaxPlayers) { res.Reason = "ROOM IS FULL"; return; }
                 if (MatchLocked) { res.Reason = "MATCH IN PROGRESS"; return; }
-                _pendingHello[req.ClientNetworkId] = (name, body);
+                _pendingHello[req.ClientNetworkId] = (name, flags);
                 res.Approved = true;
             }
             catch (FormatException)
@@ -211,20 +209,20 @@ namespace Roomfire.Multiplayer
             _pendingHello.Remove(clientId);
             int id = 1;
             while (_names.ContainsKey(id)) id++;
-            AddPlayer(id, clientId, hello.name, hello.body);
+            AddPlayer(id, clientId, hello.name, hello.flags);
 
             // Welcome: your id, then the full roster so the newcomer can label everyone.
             var w = Begin(NetMsg.Welcome);
             w.U8((byte)id);
             w.U8((byte)_names.Count);
-            foreach (var kv in _names) { w.U8((byte)kv.Key); w.Str(kv.Value, 32); w.Bool(BodyCheckOf(kv.Key)); }
+            foreach (var kv in _names) { w.U8((byte)kv.Key); w.Str(kv.Value, 32); w.U8((byte)FlagsOf(kv.Key)); }
             SendTo(id, w, true);
 
             // Tell everyone else about the newcomer (same message shape, id 255 = "not you").
             var j = Begin(NetMsg.Welcome);
             j.U8(255);
             j.U8(1);
-            j.U8((byte)id); j.Str(hello.name, 32); j.Bool(hello.body);
+            j.U8((byte)id); j.Str(hello.name, 32); j.U8((byte)hello.flags);
             SendToAll(j, true, except: id);
         }
 
@@ -247,12 +245,14 @@ namespace Roomfire.Multiplayer
             }
         }
 
-        private void AddPlayer(int id, ulong clientId, string name, bool body)
+        private PlayerFlags FlagsOf(int id) => _flags.TryGetValue(id, out var f) ? f : PlayerFlags.None;
+
+        private void AddPlayer(int id, ulong clientId, string name, PlayerFlags flags)
         {
             _clientToPlayer[clientId] = id;
             _playerToClient[id] = clientId;
             _names[id] = name;
-            _bodyCheck[id] = body;
+            _flags[id] = flags;
             PlayerJoined?.Invoke(id, name);
         }
 
@@ -261,7 +261,7 @@ namespace Roomfire.Multiplayer
             if (_playerToClient.TryGetValue(id, out var c)) _clientToPlayer.Remove(c);
             _playerToClient.Remove(id);
             _names.Remove(id);
-            _bodyCheck.Remove(id);
+            _flags.Remove(id);
             PlayerLeft?.Invoke(id);
         }
 
@@ -408,8 +408,8 @@ namespace Roomfire.Multiplayer
             {
                 int id = r.U8();
                 string name = r.Str();
-                bool body = r.Bool();
-                if (!_names.ContainsKey(id)) AddPlayer(id, ulong.MaxValue - (ulong)id, name, body);
+                var flags = (PlayerFlags)r.U8();
+                if (!_names.ContainsKey(id)) AddPlayer(id, ulong.MaxValue - (ulong)id, name, flags);
             }
             if (you != 255 && LocalPlayerId < 0)
             {

@@ -3,9 +3,9 @@ using UnityEngine;
 namespace Roomfire.Recording
 {
     /// <summary>
-    /// Supplies the screen regions of faces that must be blurred in recordings: players who declined
-    /// clip consent (spec §8). Implemented by the multiplayer layer (on-device face *detection* inside the
-    /// projected capsule of each declining player; never recognition). Rects are top-left-origin
+    /// Supplies screen regions to blur in recordings. Not used by default: the owner chose an optional
+    /// blur before sharing instead of automatic blur (spec §8, DECISIONS 37). When used, regions come
+    /// from on-device *detection* or known player positions, never recognition. Rects are top-left-origin
     /// fractions of the screen.
     /// </summary>
     public interface IFaceRegionProvider

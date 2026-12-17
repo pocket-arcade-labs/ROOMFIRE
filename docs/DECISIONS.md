@@ -194,3 +194,16 @@ Format: date — decision — why.
     Confirmed and Search and Destroy need placed zones, flags, tags and a
     bomb site in the room. They join the mode list when those props are
     placed and networked.
+37. **2026-12-17 — No automatic face blur in clips (owner's call).** The owner
+    decided face blur is not needed during recording and can come later as
+    an option before sharing or uploading. The lobby has no consent toggle
+    and the join handshake carries no consent flag. The compositor's blur
+    pass and `FaceBlur` hook stay in place for that share-time option.
+38. **2026-12-17 — Body confirmation per platform.** iOS uses ARKit people
+    segmentation (AR Foundation human stencil, A12 and newer), read on the
+    CPU only when a shot needs it. Android uses ML Kit selfie segmentation in
+    the RoomfireNative Android library, fed a quarter-size luminance frame
+    five times a second; shots use a mask at most 0.5 s old. Both give body
+    shape only, never identity, and run only while multiplayer is open. The
+    check looks 2% around the crosshair, so a hit on an arm still counts.
+    Phones without either fall back to the capsule with the tighter radius.

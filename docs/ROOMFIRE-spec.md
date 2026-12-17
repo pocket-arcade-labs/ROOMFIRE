@@ -183,9 +183,9 @@ contact shadows on detected planes.
 
 - All camera processing (tracking, body detection, recording) happens on device.
   No camera frames are sent over the network; only poses and game events.
-- **Clip consent:** at lobby join, each player chooses whether they may appear
-  in others' clips. Players who decline are face-blurred in recordings
-  (on-device face *detection* to find the region, never recognition).
+- **Clips and faces:** recordings are not blurred automatically (owner's
+  decision, 2026-12-17). A face-blur option before sharing or uploading is
+  planned; until then the player who shares a clip is responsible for it.
 - Safety notice before every session: play indoors with friends, clear the
   space, mind obstacles, stairs and windows, do not point phones at strangers.
 - Age rating: violence (fantasy/realistic), no blood. Hit feedback uses sparks
@@ -242,5 +242,4 @@ Builds on the Milestone 1 clip pipeline (§3). One capture path, three outputs.
   rendered after the match, with a progress bar.
 - Logo and outro assets: vector-clean, designed in Figma/Blender, polished
   motion, never AI-looking.
-- Clip consent (§8) applies to every output: faces of players who declined are
-  blurred before encoding.
+- Face blur is an option before sharing (§8), not applied while recording.

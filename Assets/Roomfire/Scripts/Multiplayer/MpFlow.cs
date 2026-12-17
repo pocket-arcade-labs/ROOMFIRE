@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Roomfire.CameraRig;
 using Roomfire.Core;
+using Roomfire.Recording;
 using Roomfire.UI;
 using Roomfire.Weapons;
 using UnityEngine;
@@ -37,6 +38,8 @@ namespace Roomfire.Multiplayer
         private ArRig _rig;
         private WeaponRig _weapon;
         private MpHud _hud;
+        private PostMatchFlow _postMatch;
+        private bool _recording;
         private NetSession _session;
         private OriginMarker _marker;
         private NetMatch _match;
@@ -61,8 +64,9 @@ namespace Roomfire.Multiplayer
         private readonly Vector3[] _ringScratch = new Vector3[RingPoints];
         private readonly Vector3[] _lineScratch = new Vector3[2];
 
-        public void Init(GameConfig config, ArRig rig, WeaponRig weapon, MpHud hud)
+        public void Init(GameConfig config, ArRig rig, WeaponRig weapon, MpHud hud, PostMatchFlow postMatch)
         {
+            _postMatch = postMatch;
             _config = config;
             _rig = rig;
             _weapon = weapon;
@@ -109,6 +113,7 @@ namespace Roomfire.Multiplayer
 
         public void Enter()
         {
+            BodyCheckSetup.SetActive(true);
             _state = State.Home;
             _hud.ShowHome(PlayerPrefs.GetString(NamePref, "PLAYER"));
         }
@@ -120,6 +125,7 @@ namespace Roomfire.Multiplayer
             Teardown();
             _hud.Show(MpHud.Screen.None);
             _state = State.Off;
+            BodyCheckSetup.SetActive(false);
             if (notify) ExitRequested?.Invoke();
         }
 
@@ -138,6 +144,7 @@ namespace Roomfire.Multiplayer
             _tearingDown = true;
             _marker.StopScan();
             _qr = null;
+            if (_recording) { _postMatch.Cancel(); _recording = false; }
             if (_match != null) { Destroy(_match.gameObject); _match = null; }
             _session.Leave();
             SharedOrigin.Reset();
@@ -161,12 +168,20 @@ namespace Roomfire.Multiplayer
             return raw;
         }
 
+        private PlayerFlags LocalFlags()
+        {
+            var f = PlayerFlags.None;
+            if (BodyCheck.Current.Available) f |= PlayerFlags.BodyCheck;
+            return f;
+        }
+
         // ------------------------------------------------------------------ host
 
         private void OnHost()
         {
             if (_state != State.Home) return;
-            if (!_session.Host(TakeName(), BodyCheck.Current.Available))
+            string hostName = TakeName();
+            if (!_session.Host(hostName, LocalFlags()))
             {
                 _hud.SetHomeNote("Join a Wi-Fi network or turn on this phone's hotspot, then try again.");
                 return;
@@ -365,6 +380,9 @@ namespace Roomfire.Multiplayer
             _ringB.startColor = _ringB.endColor = rules.Teams ? ColorOf(Team.Bravo) : ColorOf(Team.None);
             ShowWorldMarks(true);
             WeaponHudRequested?.Invoke(true, ModeName(mode));
+            if (_recording) _postMatch.Cancel();
+            _postMatch.Begin(RecordingSettings.MatchOptions);
+            _recording = true;
         }
 
         private MatchRules RulesFor(GameModeKind mode)
@@ -381,6 +399,7 @@ namespace Roomfire.Multiplayer
             _hud.PushFeed(killer.Length == 0 ? _session.NameOf(k.VictimId) + "  DOWN"
                                              : killer + "   " + weapon.ToUpperInvariant() + "   " + _session.NameOf(k.VictimId));
             if (k.VictimId == _session.LocalPlayerId) { _lastDeath = k; _haveLastDeath = true; }
+            if (_recording && k.KillerId == _session.LocalPlayerId && k.VictimId != k.KillerId) _postMatch.Mark(MomentKind.Kill);
         }
 
         private void OnMatchEnded(MatchResult res)
@@ -402,6 +421,22 @@ namespace Roomfire.Multiplayer
             BuildRoster(true);
             _hud.ShowOver(title, mvp, _roster, _session.IsHost);
             _state = State.Over;
+
+            if (_recording)
+            {
+                _recording = false;
+                var outcome = res.Draw ? MatchOutcome.Draw : title == "VICTORY" ? MatchOutcome.Victory : MatchOutcome.Defeat;
+                var recap = new RecapData
+                {
+                    PlayerName = _session.NameOf(_session.LocalPlayerId),
+                    ModeName = ModeNames.Of(_match.Mode),
+                    Outcome = outcome,
+                    Kills = me.Kills,
+                    Deaths = me.Deaths,
+                    IsMvp = res.MvpId == _session.LocalPlayerId,
+                };
+                _postMatch.Finish(() => recap, false);
+            }
         }
 
         private void Update()
@@ -416,6 +451,7 @@ namespace Roomfire.Multiplayer
                         LeaveToHome("Could not reach the room. Check that both phones are on the same Wi-Fi.");
                     break;
                 case State.Match:
+                    BodyCheckSetup.Tick();
                     TickMatch();
                     break;
             }
@@ -431,7 +467,8 @@ namespace Roomfire.Multiplayer
                 return;
             }
             _qr = null;
-            if (!_session.Connect(info, TakeName(), BodyCheck.Current.Available))
+            string joinName = TakeName();
+            if (!_session.Connect(info, joinName, LocalFlags()))
             {
                 LeaveToHome("Could not start the connection. Try again.");
                 return;
