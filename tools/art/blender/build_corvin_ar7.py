@@ -285,8 +285,8 @@ bd = prof("brass_deflector", [(port0 - 24, -4), (port0 - 2, -4), (port0 - 2, 22)
 cut(bd, [cblk(-30, -14.4, port0 - 30, port0 + 2, -10, 30, (0, 0, -9))])                # face ramps out to the front
 # Forward assist: housing angled back and out on the right, plunger with a serrated face.
 FA_X, FA_Z = -13.0, 3.5
-tube("fa_housing", 7.0, UR + 6, UR + 40, z=FA_Z, x=FA_X + 1.5, verts=24, cat="anod")
-cone("fa_fairing", 7.0, 5.0, UR + 40, UR + 62, z=FA_Z, x=FA_X + 4.5, verts=24)   # tip sinks into the side
+tube("fa_housing", 6.6, UR + 6, UR + 24, z=FA_Z, x=FA_X + 1.5, verts=24, cat="anod")
+cone("fa_fairing", 6.6, 4.5, UR + 24, UR + 42, z=FA_Z, x=FA_X + 4.0, verts=24)       # short teardrop, sinks into the side   # tip sinks into the side
 ROUND["fa_fairing"] = M(2.5)
 fap = tube("fa_plunger", 6.8, UR - 1, UR + 6, z=FA_Z, x=FA_X, verts=24, cat="steel")
 high_cut(fap, [cblk(FA_X - 8, FA_X + 8, UR - 2, UR - 0.2, FA_Z + k * 2.4 - 0.5, FA_Z + k * 2.4 + 0.5) for k in range(-2, 3)])
@@ -316,15 +316,16 @@ picatinny("rail_upper", UR + 17, UF - 1, start=-62.6)  # slot phase measured on 
 # ----------------------------------------------------------------------------- lower receiver, magwell, controls
 
 traced("lower", 12.5)
-traced("magwell", 15.5)
-prof("magwell_rear", [(20, -15), (31.8, -15), (31.8, -75.2), (28, -75.2), (25, -70), (20, -55)], 15.5)   # rear edge at y 20 (F8)
+MAGWELL_HW = 13.4          # the real magwell is barely wider than the lower (12.5)
+traced("magwell", MAGWELL_HW)
+prof("magwell_rear", [(20, -15), (31.8, -15), (31.8, -75.2), (28, -75.2), (25, -70), (20, -55)], MAGWELL_HW)   # rear edge at y 20 (F8)
 tube("buffer_tower", 17.0, UR - 8, UR, verts=32, cat="anod")
 _mr = LM["mag_release"]
 prof("mag_release_fence", [(_mr[0] - 8 + 8 * math.cos(math.radians(a)) * 0.45, _mr[1] + 8 * math.sin(math.radians(a)))
                            for a in range(90, 271, 15)] +
      [(_mr[0] - 6.5 + 6.5 * math.cos(math.radians(a)) * 0.3, _mr[1] + 6.5 * math.sin(math.radians(a))) for a in range(270, 89, -15)],
-     1.4, x=RIGHT * 16.6)
-rod_x("mag_release", 4.9, RIGHT * 15.0, RIGHT * 17.4, LM["mag_release"][0], LM["mag_release"][1], 20)
+     1.4, x=RIGHT * (MAGWELL_HW + 1.1))
+rod_x("mag_release", 4.9, RIGHT * (MAGWELL_HW - 0.5), RIGHT * (MAGWELL_HW + 1.9), LM["mag_release"][0], LM["mag_release"][1], 20)
 for sx in (1, -1):
     head = 3.9 if sx == RIGHT else 3.2
     rod_x("pivot_pin_%d" % sx, head, sx * 12.2, sx * 13.6, LM["pivot_pin"][0], LM["pivot_pin"][1])
@@ -339,7 +340,7 @@ prof("selector_lever", [(sel[0], sel[1] + 2.2), (sel[0] + 19, sel[1] + 3), (sel[
 rod_x("selector_shaft", 2.6, RIGHT * 12.2, RIGHT * 13.4, sel[0], sel[1], 16)
 mwr = LM["magwell_bottom_rear"]
 prof("bolt_catch", [(mwr[0] - 13, -12), (mwr[0] - 1, -12), (mwr[0] - 1, -17), (mwr[0] - 4, -30), (mwr[0] - 11, -30)],
-     1.6, x=16.4, cat="steel")
+     1.6, x=MAGWELL_HW + 0.9, cat="steel")
 prof("trigger", [(-3, -48), (4, -48), (4, -55), (5, -61), (8, -66), (6, -67), (1, -62), (-1, -56), (-3, -50)],
      3.2, cat="steel")
 # Trigger guard: the traced opening is replaced by a true stadium; guard bar with roll pins.
@@ -407,7 +408,7 @@ cut(stock, stock_cuts)
 slots = []
 for sx in (1, -1):
     # Three stacked rows of lightening slots per side (photo: z -3..-7, -9..-13, -15.5..-19.5), baked.
-    for z0, z1 in ((-7, -3), (-13, -9), (-19.5, -15.5)):
+    for z0, z1 in ((-5.5, -2.5), (-10, -7), (-14.5, -11.5)):
         for k in range(5):
             y0 = -263 + k * 30.0
             slots.append(cblk(sx * 19 - 2.5, sx * 19 + 6, y0, y0 + 26, z0, z1))
@@ -424,8 +425,8 @@ blk("end_plate_tab", -5, 5, UR - 9.6, UR - 8, -25, -14, cat="steel")
 
 # ----------------------------------------------------------------------------- delta ring, RAS quad rail
 
-dr = tube("delta_ring", 25.0, UF, RAS0, verts=32, cat="anod")
-high_cut(dr, [ring_cut(26, 24.4, UF + 4 + 4 * k, UF + 5.2 + 4 * k, 32) for k in range(4)])
+cone("delta_ring", 21.0, 25.0, UF, RAS0 - 3, verts=32)                       # tapered slip ring
+tube("delta_ring_lip", 25.0, RAS0 - 3, RAS0, verts=32, cat="anod")
 ras_t = max(p[1] for p in TP["handguard"]["outline"])
 ras_b = min(p[1] for p in TP["handguard"]["outline"])
 CORE = [(-20, ras_b + 5.5), (20, ras_b + 5.5), (20, ras_t - 5.5), (-20, ras_t - 5.5)]
@@ -573,7 +574,7 @@ PALETTE = {
     "ras": ((0.020, 0.022, 0.020), 0.0, 0.48, (0.26, 0.27, 0.28)),    # quad rail, darker hard coat
     "mag": ((0.082, 0.090, 0.088), 0.0, 0.45, (0.30, 0.31, 0.32)),    # USGI magazine, dry-film grey-green
     "steel": ((0.040, 0.039, 0.036), 0.0, 0.66, (0.42, 0.42, 0.42)),  # manganese phosphate (parkerised) steel
-    "polymer": ((0.036, 0.036, 0.037), 0.0, 0.58, None),               # glass-filled nylon furniture
+    "polymer": ((0.022, 0.022, 0.023), 0.0, 0.55, None),               # glass-filled nylon furniture
     "rubber": ((0.028, 0.028, 0.028), 0.0, 0.9, None),                # recoil pad
 }
 
@@ -726,7 +727,26 @@ def make_material(cat):
             bump = n.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.25
             bump.inputs["Distance"].default_value = 0.0002
             l.new(st.outputs["Distance"], bump.inputs["Height"])
-            l.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+            # Grip checkering: crossed diagonal grooves, 1.8 mm pitch, only where the part asks for it.
+            ck = n.new("ShaderNodeAttribute"); ck.attribute_type = "GEOMETRY"; ck.attribute_name = "checker"
+            waves = []
+            for vz in (1.0, -1.0):
+                d = n.new("ShaderNodeVectorMath"); d.operation = "DOT_PRODUCT"
+                d.inputs[1].default_value = (0.0, 0.7071, 0.7071 * vz)
+                l.new(tex.outputs["Object"], d.inputs[0])
+                k = n.new("ShaderNodeMath"); k.operation = "MULTIPLY"; k.inputs[1].default_value = 2 * math.pi / 0.0018
+                l.new(d.outputs["Value"], k.inputs[0])
+                sn_ = n.new("ShaderNodeMath"); sn_.operation = "SINE"
+                l.new(k.outputs[0], sn_.inputs[0])
+                waves.append(sn_)
+            mx = n.new("ShaderNodeMath"); mx.operation = "MINIMUM"
+            l.new(waves[0].outputs[0], mx.inputs[0]); l.new(waves[1].outputs[0], mx.inputs[1])
+            ckh = n.new("ShaderNodeMath"); ckh.operation = "MULTIPLY"
+            l.new(mx.outputs[0], ckh.inputs[0]); l.new(ck.outputs["Fac"], ckh.inputs[1])
+            bump2 = n.new("ShaderNodeBump"); bump2.inputs["Strength"].default_value = 1.0
+            bump2.inputs["Distance"].default_value = 0.0005
+            l.new(ckh.outputs[0], bump2.inputs["Height"]); l.new(bump.outputs["Normal"], bump2.inputs["Normal"])
+            l.new(bump2.outputs["Normal"], bsdf.inputs["Normal"])
 
     l.new(color_out, bsdf.inputs["Base Color"])
     l.new(metal_out, bsdf.inputs["Metallic"])
@@ -766,6 +786,8 @@ for i, ((lo, _), (hi, _)) in enumerate(zip(lows, highs)):
         pid.data.foreach_set("value", [i] * len(o.data.vertices))
         wb = o.data.attributes.new("wear_boost", "FLOAT", "POINT")
         wb.data.foreach_set("value", [1.6 if lo.name.startswith(CONTACT) or "pin" in lo.name else 0.8] * len(o.data.vertices))
+        ckr = o.data.attributes.new("checker", "FLOAT", "POINT")
+        ckr.data.foreach_set("value", [1.0 if lo.name == "grip" else 0.0] * len(o.data.vertices))
         o.location.x += i * EXPLODE
 
 _cost = sorted(((sum(len(p.vertices) - 2 for p in o.data.polygons), o.name) for o, _ in lows), reverse=True)
@@ -1030,6 +1052,7 @@ if RENDER:
     wl.new(mix.outputs[0], wn["World Output"].inputs["Surface"])
     scene.world = world
     scene.view_settings.view_transform = "AgX"
+    scene.view_settings.exposure = -0.7      # dark finishes: expose for the highlights, as a product photo does
     for look in ("AgX - Medium High Contrast", "Medium High Contrast"):
         try:
             scene.view_settings.look = look
