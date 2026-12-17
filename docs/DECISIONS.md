@@ -333,3 +333,9 @@ Format: date — decision — why.
     marker are moved back to the true screen centre, where the camera ray
     goes, because the safe area is not symmetric. The off-screen recap card
     document is rendered into video, not onto the screen, and is left as it was.
+
+49. **2026-12-17 — Logo confirmed by the owner.** Of the four variants
+    the owner chose the current one (variant 1, shipped in decision 30): clean
+    brushed-steel reticle and ROOM, orange FIRE, a small sharp orange core.
+    Variants with a large glowing or blurred orange centre were rejected as
+    unclear. Any later logo work keeps the centre small and crisp.
