@@ -1,0 +1,83 @@
+# ROOMFIRE
+
+Mobile AR multiplayer FPS for iOS and Android. Friends battle in the same real
+room: the back camera is the world, the phone is the gun, and one phone hosts
+over local Wi-Fi.
+
+> Proprietary. All Rights Reserved — see [LICENSE](LICENSE). This repository is
+> public for a limited time and will become private before store launch.
+
+## Status
+
+| Milestone | Scope | State |
+|---|---|---|
+| 1 Cam Mode | camera, FP weapon, recoil/flash/shells, haptics, audio, HUD, 9:16 clips | in progress |
+| 2 Defend the Room | planes, wall portals, 3 enemies, waves, decals | planned |
+| 3 Same-room multiplayer | QR join, image-tracked origin, 8 players, 7 modes | planned |
+| 4 Progression | 6 weapon classes, XP, scoring, killstreaks, scoreboard | planned |
+
+Spec: [docs/ROOMFIRE-spec.md](docs/ROOMFIRE-spec.md) ·
+Decisions: [docs/DECISIONS.md](docs/DECISIONS.md) ·
+Changes: [CHANGELOG.md](CHANGELOG.md)
+
+## Requirements
+
+- Unity **6000.3.30f1** (Unity 6.3 LTS) with iOS and Android build support
+- Git LFS (`git lfs install` before cloning)
+- Xcode 16+ for iOS, Android SDK 34+ / NDK from Unity Hub for Android
+- .NET 8 SDK (optional, to run rule tests without Unity)
+
+## Getting started
+
+```bash
+git lfs install
+git clone https://github.com/pocket-arcade-labs/roomfire.git
+```
+
+1. Open the folder in Unity Hub with 6000.3.30f1. Packages resolve from
+   `Packages/manifest.json`.
+2. Run **ROOMFIRE ▸ Setup Project** once. It creates the default config assets
+   and scenes under `Assets/Roomfire/`.
+3. Switch platform to iOS or Android and build `Assets/Roomfire/Scenes/Boot.unity`.
+
+## Layout
+
+```
+Assets/Roomfire/
+  Scripts/
+    Core/         engine-free rules: damage, scoring, respawn, modes, XP (Roomfire.Core)
+    Camera/       AR session, light estimation, gyro sway
+    Weapons/      weapon runtime, recoil, VFX, shells, audio, haptics
+    Enemies/      PvE enemies, portals, waves
+    Multiplayer/  NGO host/client, QR join, shared origin, pose sync, hit claims
+    UI/           HUD and menus (UI Toolkit)
+    Recording/    9:16 clip capture and share
+  Data/           ScriptableObject configs (weapons, modes, enemies)
+  UI/             UXML, USS (design tokens), fonts, icons
+  Tests/          EditMode and PlayMode tests
+Tests~/           .NET test project for Roomfire.Core (ignored by Unity)
+docs/             spec, decisions, play-test checklists
+```
+
+## Tests
+
+```bash
+dotnet test Tests~/Roomfire.Core.Tests     # rules, no Unity needed
+```
+
+Unity EditMode/PlayMode tests run through GameCI in CI.
+
+## CI and secrets
+
+GitHub Actions (`.github/workflows/`) run rule tests on every push and Unity
+tests/builds through GameCI. Builds need these **GitHub Secrets** (never commit
+them): `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`, `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASS`, `ANDROID_KEYALIAS_NAME`, `ANDROID_KEYALIAS_PASS`,
+`APPSTORE_CONNECT_KEY_ID`, `APPSTORE_CONNECT_ISSUER_ID`, `APPSTORE_CONNECT_KEY_P8`,
+`IOS_TEAM_ID`, `PLAY_SERVICE_ACCOUNT_JSON`.
+
+## Privacy and safety
+
+All camera processing happens on the device. No images are uploaded or sent to
+other players. Body detection confirms hits; face recognition is never used.
+Play indoors with friends and mind obstacles.

@@ -1,0 +1,209 @@
+# ROOMFIRE — Product & Technical Spec
+
+> Status: v0.1, 2026-12-17. The repository had no spec when work started; this
+> document was written from the project brief and is now the source of truth.
+> Changes to it are logged in [DECISIONS.md](DECISIONS.md).
+
+## 1. Pitch
+
+ROOMFIRE is a mobile AR first-person shooter for iOS and Android. Friends stand
+in the same real room, each holding a phone. The back camera is the world; the
+phone is the gun. Everyone sees everyone else through their camera, and shots
+are resolved against the real people in the room.
+
+No servers, no accounts: one phone hosts over local Wi-Fi or a hotspot.
+
+## 2. Platforms and quality bar
+
+| Item | Target |
+|---|---|
+| Engine | Unity 6.3 LTS (6000.3.x), URP |
+| AR | AR Foundation 6 (ARKit on iOS, ARCore on Android) |
+| Minimum devices | iPhone 12 (A14), Pixel 6 (Tensor G1) |
+| Frame rate | 60 fps target, 30 fps floor |
+| Thermal | Stable for a 10-minute match at 60 fps (no throttle to < 30 fps) |
+| LAN hit latency | < 80 ms from trigger press on shooter to hit confirm on shooter |
+| Players | Up to 8 per match |
+| Network | Netcode for GameObjects, Unity Transport, host = server, LAN only |
+
+Engineering rules:
+
+- Code folders under `Assets/Roomfire/Scripts/`: `Core`, `Camera`, `Weapons`,
+  `Enemies`, `Multiplayer`, `UI`, `Recording`.
+- Tunables live in ScriptableObjects, not in code or scene fields.
+- Pooled projectiles, decals, shells, VFX, audio sources and UI rows.
+  No per-frame heap allocations in gameplay code (verified with the profiler's
+  GC Alloc column on device).
+- Rules (damage, scoring, respawn, modes, XP) live in `Roomfire.Core`, an
+  assembly with no UnityEngine reference, so they are unit-tested on plain .NET
+  in CI and reused unchanged by host and client.
+
+## 3. Milestone 1 — Cam Mode (single player)
+
+The player sees the back camera feed full-screen with a first-person weapon and
+hands in the lower right of the frame.
+
+- **Camera:** AR session with the back camera. World tracking on, so the weapon
+  stays stable while the player walks.
+- **Weapon presentation:** first-person rig (hands + weapon) parented to the AR
+  camera. Gyro-driven sway (lag behind rotation, max 4°), walk bob from device
+  translation, idle breathing.
+- **Firing feel:** procedural recoil (kick back + pitch up + random yaw, spring
+  return), muzzle flash (pooled sprite sheet + point light, 1 frame on / 2 off
+  for automatics), shell ejection (pooled rigidbody casings, 3 s lifetime),
+  camera shake on the overlay only, never on the AR feed.
+- **Haptics:** per-shot transient haptic (iOS Core Haptics through a native
+  plugin, Android `VibrationEffect`), stronger pulse on reload complete and
+  empty click.
+- **Audio:** per-weapon sound sets: shot (3+ variations, randomized pitch
+  ±4%), tail, mechanical (mag out, mag in, bolt), dry fire. Pooled 2D sources.
+- **HUD:** FIRE (right thumb, large), AIM (right, above FIRE), RELOAD (left
+  thumb), ammo counter `mag / reserve`, crosshair that blooms with spread,
+  record button. See §9 for UI rules.
+- **Aim:** AIM toggles a 1.5× digital zoom on the overlay camera, tighter spread,
+  weapon moves to centre sight line.
+- **Clip recording:** 9:16 vertical capture of camera feed + weapon + HUD-free
+  composite, last 15 s ring buffer or manual start/stop, max 60 s, H.264 MP4,
+  share via native share sheet. Recording consent: see §8.
+
+## 4. Milestone 2 — PvE "Defend the Room"
+
+- Plane detection (horizontal + vertical). Player scans the room until at least
+  one floor plane and two wall planes are found, or 20 s pass.
+- **Wall portals:** enemies emerge from portals anchored on detected vertical
+  planes (fallback: floating portals at 3 m if no walls). Portal opens with a
+  0.75 s telegraph.
+- **Enemy types (original designs, drone/robot theme, no gore):**
+  1. *Skitter* — small fast ground drone, 40 HP, rushes the player, 10 dmg on contact.
+  2. *Warden* — hovering sentry, 120 HP, strafes, fires slow visible projectiles (dodgeable), 15 dmg.
+  3. *Breacher* — heavy walker, 400 HP, slow, armored front (50% damage reduction), weak point on back, 35 dmg melee.
+- **Waves:** wave N spawns `4 + 2N` enemies; Warden from wave 2, Breacher from
+  wave 4; 8 s break between waves; endless with best-wave record.
+- **Impact decals:** pooled, projected onto AR planes / enemy meshes, fade after
+  8 s, cap 64.
+- Player health 100, regen after 4 s without damage at 20 HP/s.
+
+## 5. Milestone 3 — Same-room multiplayer (up to 8)
+
+### 5.1 Join flow
+1. Host taps *Host*; the app starts NGO host on the LAN and shows a QR code
+   with `roomfire://join?ip=<ip>&port=<port>&code=<6 chars>&v=<protocol>`.
+2. Clients scan the QR code with the in-app scanner (camera already running).
+3. **Shared origin:** everyone points their phone at the *origin marker*
+   (a printed image or the image shown on the host's screen); AR Foundation
+   image tracking resolves a common coordinate frame. Re-anchoring is allowed
+   at any time from the pause menu.
+
+### 5.2 Sync
+- Each client sends its own camera pose (position + rotation, in shared-origin
+  space) at 30 Hz, unreliable sequenced; others interpolate with a 100 ms buffer.
+- Player avatar = capsule (radius 0.25 m, height from device height + 0.25 m),
+  invisible in-game; used for hit tests and spawn zones.
+
+### 5.3 Hit resolution
+1. Shooter's device raycasts its crosshair against the remote players' capsules
+   (rewound to the shooter's render time, ≤ 150 ms lag compensation).
+2. **On-device body confirmation:** the shooter's device runs on-device human
+   body segmentation/pose (ARKit body detection / ML Kit pose, depending on
+   platform) and checks that a human body overlaps the crosshair. This uses the
+   body shape only. **Face recognition is never used.** No images leave the device.
+3. Shooter sends `ShotClaim{target, weaponId, distance, bodyConfirmed, tick}`.
+4. Host validates (target alive, not spawn-protected, fire rate, ammo, distance
+   plausible vs. pose history, line within capsule tolerance) and applies
+   damage. Host is authoritative for HP, kills, score.
+5. If the body check is unavailable (device lacks support) the host accepts
+   capsule-only hits with a tighter capsule (radius 0.2 m).
+
+### 5.4 Modes
+| Mode | Teams | Respawn | Win |
+|---|---|---|---|
+| Team Deathmatch | 2 | yes | first to 30 kills or most at 10:00 |
+| Free-for-All | none | yes | first to 15 kills or most at 10:00 |
+| Domination | 2 | yes | 3 zones, 1 pt/s per held zone, first to 200 |
+| Capture the Flag | 2 | yes | first to 3 captures |
+| Kill Confirmed | 2 | yes | kills only count when a dropped tag is collected; first to 30 |
+| Search & Destroy | 2 | **no** (per round) | best of 7 rounds; plant/defuse charge |
+| Gun Game | none | yes | first to finish the weapon ladder |
+
+### 5.5 Death and respawn
+- On death: screen goes greyscale, 3 s kill-cam (killer's name, weapon, distance,
+  the killer's last 3 s of pose path drawn in the room), HUD hidden.
+- **Walk-back respawn:** the dead player must physically walk to their team's
+  base (a 1 m radius zone placed by the host during setup; FFA: any base) and
+  hold inside it for **3 s** to respawn.
+- No-respawn modes (S&D): dead players go to the spectator lobby (cycle through
+  living teammates' feeds as pose views) until the round ends.
+- **Spawn protection:** 3 s after respawn, or until the player fires,
+  whichever comes first. Protected players take no damage.
+
+## 6. Milestone 4 — Progression
+
+- **Loadouts, 6 weapon classes (all original designs):**
+  | Class | Example | Dmg | RPM | Mag | Range falloff |
+  |---|---|---|---|---|---|
+  | Sidearm | *VK-9 "Wasp"* | 28 | 400 semi | 15 | 6–15 m |
+  | SMG | *Halden PDW-4* | 22 | 850 | 30 | 4–10 m |
+  | Assault rifle | *Corvin AR-7* | 30 | 700 | 30 | 8–20 m |
+  | Shotgun | *Bastion 12* | 12 × 8 pellets | 80 pump | 6 | 2–6 m |
+  | Marksman | *Tallow DMR* | 70 | 220 semi | 10 | 15–30 m |
+  | LMG | *Morrow M-60R* | 32 | 600 | 75 | 10–20 m |
+- **Scoring:** kill 100, assist 50, capture 200 (zone capture, flag capture,
+  bomb plant/defuse), kill-confirm tag 50, deny 25.
+- **Assist:** dealt ≥ 20 damage to the victim within the 10 s before death and
+  is not the killer.
+- **K/D** displayed with two decimals; deaths of 0 show kills as K/D.
+- **Kill feed:** top-left, 5 rows max, 4 s per row.
+- **Scoreboard + MVP:** end of match, team totals, per-player score/K/D/assists.
+  MVP = highest score; ties → most kills → fewest deaths → earliest join.
+- **XP/levels:** XP = match score + 500 win bonus + 100 completion bonus.
+  Level n needs `1000 + 250·(n−1)` XP to advance; cap 50.
+- **Killstreaks** (reset on death, kills only):
+  - 3 — *Room Scan*: all enemies shown as outlines for 6 s.
+  - 5 — *Overcharge*: +25% damage for 10 s.
+  - 7 — *Sentry Drop*: a small turret placed on a detected floor plane, 30 s.
+
+## 7. Art direction
+
+Realistic, grounded military-tech. PBR with worn edges, scratches, grime and
+believable scale. Lighting matches the camera feed: AR light estimation (main
+light direction, intensity, colour, spherical harmonics), environment probes,
+contact shadows on detected planes.
+
+- All weapons are original designs with real-world proportions and working
+  mechanics. No real manufacturer names, logos or trademarked silhouettes.
+- First-person weapon LOD0 ≤ 15k tris. 2K–4K textures, consistent texel density.
+  Rigged hands + weapon, animations: idle, fire, reload, inspect.
+- Pipeline: concept and ortho sheets (Higgsfield) → Blender high/low poly, bake,
+  LODs, turntable review → Unity import → **on-device review in real room
+  lighting**. An asset is not done until that review passes.
+- Any AI-generated reference with artifacts (warped text, broken hands,
+  impossible mechanics) is rejected.
+
+## 8. Privacy, safety, store
+
+- All camera processing (tracking, body detection, recording) happens on device.
+  No camera frames are sent over the network; only poses and game events.
+- **Clip consent:** at lobby join, each player chooses whether they may appear
+  in others' clips. Players who decline are face-blurred in recordings
+  (on-device face *detection* to find the region, never recognition).
+- Safety notice before every session: play indoors with friends, clear the
+  space, mind obstacles, stairs and windows, do not point phones at strangers.
+- Age rating: violence (fantasy/realistic), no blood. Hit feedback uses sparks
+  and shield-flicker effects.
+- Camera permission text (iOS `NSCameraUsageDescription`, Android rationale):
+  "ROOMFIRE uses the camera to show your room and the players in it. Everything
+  is processed on your phone and never uploaded."
+
+## 9. UI rules
+
+- One type family (Inter, SIL OFL), weights 500/600/700 only.
+- 8 pt grid, safe-area aware, thumb zones for the controls.
+- Line icons on a 24 px grid, 2 px stroke, square caps.
+- No glow, no gradients, no emoji. Flat fills, 1 px hairlines, high contrast
+  over a live camera feed (dark translucent plates at 60% opacity).
+
+## 10. Delivery
+
+- Each milestone ends with a playable device build (TestFlight + Play Internal
+  Testing), a CHANGELOG entry, and a play-test checklist run on 2+ real devices.
+- One PR per milestone. CI (GameCI) runs EditMode/PlayMode tests and builds.
