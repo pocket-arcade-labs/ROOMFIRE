@@ -58,7 +58,10 @@
 .rf-mp__protected { position: absolute; left: 0; right: 0; top: 58%; -unity-text-align: middle-center; color: var(--rf-ink); }
 
 /* Hit marker: drawn by HitMarker (hit, blocked, elimination), centred on the crosshair; room for the 1.5x elimination. */
-.rf-mp__hitmarker { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin-left: -60px; margin-top: -60px; }
+.rf-mp__hitmarker {
+    position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin-left: -60px; margin-top: -60px;
+    --rf-hitmarker-ink: var(--rf-ink); --rf-hitmarker-danger: var(--rf-danger);
+}
 
 .rf-mp__dead { position: absolute; left: 0; right: 0; bottom: 0; top: 0; align-items: center; justify-content: center; padding: var(--rf-space-6); }
 .rf-mp__dead-title { font-size: var(--rf-type-display); -unity-font: var(--rf-font-bold); color: var(--rf-ink); letter-spacing: 8px; }

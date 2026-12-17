@@ -68,14 +68,17 @@ namespace Roomfire.Tests
         }
 
         [Test]
-        public void CuePitchStaysWithinSpreadAndDiffersBetweenNeighbours()
+        public void CuePitchStaysWithinSpreadAndIsDistinctForEveryPlayerId()
         {
+            var seen = new System.Collections.Generic.List<float>();
             for (int id = 0; id < 8; id++)
             {
                 float p = HitConfirm.CuePitch(id);
                 Assert.That(p, Is.InRange(1f - HitConfirm.PitchSpread - 1e-5f, 1f + HitConfirm.PitchSpread + 1e-5f));
-                Assert.That(p, Is.Not.EqualTo(HitConfirm.CuePitch(id + 1)));
+                foreach (float q in seen) Assert.That(System.Math.Abs(p - q), Is.GreaterThan(0.005f));
+                seen.Add(p);
             }
+            Assert.That(System.Math.Abs(HitConfirm.CuePitch(0) - HitConfirm.CuePitch(1)), Is.GreaterThan(HitConfirm.PitchSpread));
             Assert.That(HitConfirm.CuePitch(-1), Is.InRange(0.96f, 1.04f));
         }
     }

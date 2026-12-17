@@ -423,7 +423,21 @@ Format: date — decision — why.
     heard by everyone, the cues sit below the gun's level and each phone
     plays them at its own pitch (±3%, fixed by player number). Haptics:
     every elimination pulses; a hit pulses only with semi-automatic and
-    pump weapons, since automatics already pulse on every shot and a second
-    pulse per hit would blur into one buzz; a block never pulses. Turret
+    pump weapons; every shot of every weapon already pulses, and at
+    automatic rates a hit pulse a round trip later would fall between the
+    shot pulses and blur into one buzz (see 54); a block never pulses. Turret
     hits and eliminations confirm the same way as the owner's own shots.
     Timings and levels are proposals for the eight-phone play-test.
+
+54. **2026-12-17 — Hit-confirm review fixes.** The host now judges spawn
+    protection last among the target checks, so a shot is reported as
+    blocked only if it would otherwise have landed: a teammate with
+    friendly fire off, a target out of range or a shot the body check
+    did not confirm gives no feedback whether or not the target has just
+    respawned. Cue pitch now gives each of the eight player numbers its
+    own step across ±3% (seven steps were shared before, so the host and
+    player 7 sounded alike), ordered so the host and the first phone to
+    join sit at opposite ends. A semi-automatic or pump hit therefore
+    gives two pulses, the shot's and the hit's, one round trip apart;
+    the play-test confirms whether that reads as a hit or as noise. The
+    marker takes its ink and danger colours from the theme tokens.

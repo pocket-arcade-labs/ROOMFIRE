@@ -227,10 +227,11 @@ namespace Roomfire.Core
             var victim = Get(claim.TargetId);
             if (victim == null) return ShotVerdict.UnknownPlayer;
             if (!victim.IsAlive) return ShotVerdict.TargetDead;
-            if (victim.IsProtected(now)) return ShotVerdict.TargetProtected;
             if (Rules.Teams && !Rules.FriendlyFire && victim.Team == shooter.Team) return ShotVerdict.FriendlyFire;
             if (w.MaxRange > 0f && claim.Distance > w.MaxRange) return ShotVerdict.OutOfRange;
             if (claim.BodyCheckAvailable && !claim.BodyConfirmed) return ShotVerdict.NotConfirmed;
+            // Last, so TargetProtected means the shot would otherwise have landed (the shooter is told it was blocked).
+            if (victim.IsProtected(now)) return ShotVerdict.TargetProtected;
 
             float mult = shooter.HasOvercharge(now) ? Killstreaks.OverchargeDamageMultiplier : 1f;
             int pellets = w.Pellets <= 1 ? 1 : claim.PelletsHit;

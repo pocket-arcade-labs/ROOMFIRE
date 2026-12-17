@@ -44,6 +44,23 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void ProtectedVerdictOnlyForShotsThatWouldOtherwiseLand()
+        {
+            // At t = 1 every player is still spawn protected; only a shot that passes every other
+            // target check reports TargetProtected (the shooter is then told it was blocked).
+            var m = NewMatch(GameModeKind.TeamDeathmatch, 6); // 1,3,5 Alpha; 2,4,6 Bravo
+            Assert.IsTrue(m.Get(3).IsProtected(1.0));
+            Assert.AreEqual(ShotVerdict.FriendlyFire, m.ProcessShot(Shot(m, 1, 3), 1.0, out _));
+            Assert.AreEqual(ShotVerdict.OutOfRange, m.ProcessShot(Shot(m, 2, 3, 60f), 1.0, out _));
+            var unseen = Shot(m, 4, 3);
+            unseen.BodyConfirmed = false;
+            Assert.AreEqual(ShotVerdict.NotConfirmed, m.ProcessShot(unseen, 1.0, out _));
+            Assert.IsTrue(m.Get(3).IsProtected(1.0));
+            Assert.AreEqual(ShotVerdict.TargetProtected, m.ProcessShot(Shot(m, 6, 3), 1.0, out _));
+            Assert.AreEqual(100f, m.Get(3).Health);
+        }
+
+        [Test]
         public void FiringEndsOwnSpawnProtection()
         {
             var m = NewMatch(GameModeKind.TeamDeathmatch, 2);

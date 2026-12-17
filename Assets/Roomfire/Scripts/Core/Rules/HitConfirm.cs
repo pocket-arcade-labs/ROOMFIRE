@@ -21,11 +21,15 @@ namespace Roomfire.Core
     /// </summary>
     public static class HitConfirm
     {
+        /// <summary>The pop from <see cref="PopScale"/> down to rest size lasts this long.</summary>
         public const float PopSeconds = 0.06f;
+        /// <summary>Marker scale at the moment of the confirm (1 = rest size).</summary>
         public const float PopScale = 1.3f;
         /// <summary>Hit and blocked markers are gone this long after the confirm.</summary>
         public const float HitSeconds = 0.18f;
+        /// <summary>An elimination marker is gone this long after the confirm.</summary>
         public const float EliminationSeconds = 0.3f;
+        /// <summary>Scale an elimination marker grows to after the pop, by the end of its life.</summary>
         public const float EliminationScale = 1.5f;
         /// <summary>The marker fades out over the last part of its life.</summary>
         public const float FadeSeconds = 0.06f;
@@ -75,18 +79,26 @@ namespace Roomfire.Core
 
         /// <summary>
         /// Whether a confirm pulses the phone. Eliminations always do. Hits do only with semi-automatic
-        /// and pump weapons: automatic fire already pulses on every shot, and a second pulse per hit
-        /// would blur into one buzz. A block never does.
+        /// and pump weapons. Every shot already pulses, whatever the weapon; with the slower weapons the
+        /// hit pulse lands a round trip later as a second, distinct beat, but at automatic rates it would
+        /// fall between the shot pulses and blur them into one buzz. A block never does.
         /// </summary>
         public static bool WantsHaptic(HitConfirmKind kind, FireMode weaponMode) =>
             kind == HitConfirmKind.Elimination || (kind == HitConfirmKind.Hit && weaponMode != FireMode.Auto);
 
-        /// <summary>Cue pitch for this phone, fixed per player id within ±<see cref="PitchSpread"/>.</summary>
+        /// <summary>
+        /// Cue pitch for this phone, fixed per player id within ±<see cref="PitchSpread"/>. The eight
+        /// player ids get eight distinct pitches, ordered so the lowest ids (the phones in a small room)
+        /// sit furthest apart.
+        /// </summary>
         public static float CuePitch(int playerId)
         {
-            int step = ((playerId % 7) + 7) % 7 - 3; // -3..3
-            return 1f + step * (PitchSpread / 3f);
+            int rung = PitchRungs[((playerId % PitchRungs.Length) + PitchRungs.Length) % PitchRungs.Length];
+            return 1f + (rung - 3.5f) * (PitchSpread / 3.5f);
         }
+
+        // Rung (0 = lowest pitch .. 7 = highest) for each player id; neighbouring ids are far apart.
+        private static readonly int[] PitchRungs = { 0, 7, 3, 4, 1, 6, 2, 5 };
 
         private static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
     }

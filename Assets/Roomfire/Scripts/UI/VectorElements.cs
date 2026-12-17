@@ -187,15 +187,19 @@ namespace Roomfire.UI
     /// A hit is a solid ink X, a shot blocked by spawn protection a hollow X, an elimination a red X
     /// that grows with a short bar under it; every state carries a dark under-stroke for live video.
     /// Each confirm restarts the pop; timing comes from <see cref="HitConfirm"/>. Repaints only while shown.
+    /// Ink and danger colours come from the USS custom properties <c>--rf-hitmarker-ink</c> and
+    /// <c>--rf-hitmarker-danger</c> (set from the theme tokens), with the token values as fallback.
     /// </summary>
     [UxmlElement]
     public partial class HitMarker : VisualElement
     {
         private const float Inner = 9f, Outer = 22f, BarGap = 10f, BarHalf = 13f;
-        private static readonly Color Ink = new Color(0.949f, 0.945f, 0.925f);
-        private static readonly Color Danger = new Color(0.839f, 0.251f, 0.204f);
+        private static readonly CustomStyleProperty<Color> InkProperty = new CustomStyleProperty<Color>("--rf-hitmarker-ink");
+        private static readonly CustomStyleProperty<Color> DangerProperty = new CustomStyleProperty<Color>("--rf-hitmarker-danger");
         private static readonly Color Shadow = new Color(0f, 0f, 0f, 0.6f);
 
+        private Color _ink = new Color(0.949f, 0.945f, 0.925f);
+        private Color _danger = new Color(0.839f, 0.251f, 0.204f);
         private HitConfirmKind _kind;
         private float _shownAt = float.NegativeInfinity;
         private float _elapsed = float.PositiveInfinity;
@@ -204,6 +208,14 @@ namespace Roomfire.UI
         {
             pickingMode = PickingMode.Ignore;
             generateVisualContent += Draw;
+            RegisterCallback<CustomStyleResolvedEvent>(OnStyleResolved);
+        }
+
+        private void OnStyleResolved(CustomStyleResolvedEvent e)
+        {
+            if (e.customStyle.TryGetValue(InkProperty, out var ink)) _ink = ink;
+            if (e.customStyle.TryGetValue(DangerProperty, out var danger)) _danger = danger;
+            MarkDirtyRepaint();
         }
 
         /// <summary>Shows <paramref name="kind"/> from <paramref name="now"/>, unless an elimination is still showing.</summary>
@@ -228,6 +240,7 @@ namespace Roomfire.UI
         /// <summary>Clears the marker at once (screen change).</summary>
         public void Clear()
         {
+            _shownAt = float.NegativeInfinity;
             if (float.IsPositiveInfinity(_elapsed)) return;
             _elapsed = float.PositiveInfinity;
             MarkDirtyRepaint();
@@ -242,7 +255,7 @@ namespace Roomfire.UI
             var p = ctx.painter2D;
             p.lineCap = LineCap.Butt;
             var shadow = new Color(Shadow.r, Shadow.g, Shadow.b, Shadow.a * alpha);
-            var ink = _kind == HitConfirmKind.Elimination ? Danger : Ink;
+            var ink = _kind == HitConfirmKind.Elimination ? _danger : _ink;
             ink.a = alpha;
 
             if (_kind == HitConfirmKind.Blocked)
