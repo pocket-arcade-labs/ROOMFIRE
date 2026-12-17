@@ -1,4 +1,5 @@
 using Roomfire.Core;
+using Roomfire.Enemies;
 using Roomfire.Weapons;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -16,6 +17,8 @@ namespace Roomfire
 
         public WeaponDefinition[] Weapons;
         public int DefaultWeaponId = WeaponCatalog.CorvinRifle;
+        [Tooltip("PvE enemy types (Skitter, Warden, Breacher).")]
+        public EnemyDefinition[] Enemies;
 
         [Header("UI")]
         public PanelSettings PanelSettings;
@@ -61,6 +64,13 @@ namespace Roomfire
                 for (int id = WeaponCatalog.WaspSidearm; id <= WeaponCatalog.MorrowLmg; id++)
                     Weapons[id - 1] = WeaponDefinition.CreateRuntimeDefault(id);
             }
+            if (Enemies == null || Enemies.Length == 0)
+                Enemies = new[]
+                {
+                    EnemyDefinition.CreateDefault(EnemyKind.Skitter),
+                    EnemyDefinition.CreateDefault(EnemyKind.Warden),
+                    EnemyDefinition.CreateDefault(EnemyKind.Breacher),
+                };
             if (HudLayout == null) HudLayout = Resources.Load<VisualTreeAsset>("UI/Hud");
             if (Styles == null || Styles.Length == 0)
                 Styles = new[] { Resources.Load<StyleSheet>("UI/Tokens"), Resources.Load<StyleSheet>("UI/Hud") };

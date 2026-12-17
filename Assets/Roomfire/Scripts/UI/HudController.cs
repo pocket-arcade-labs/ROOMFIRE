@@ -38,6 +38,7 @@ namespace Roomfire.UI
         public bool FireHeld => _firePointer >= 0;
         public event Action<UiScreen> ScreenShown;
         public event Action CamModeRequested;
+        public event Action PveRequested;
         public event Action MenuRequested;
         public event Action RecordToggled;
 
@@ -91,9 +92,9 @@ namespace Roomfire.UI
             root.Q<Button>("menu-cam").clicked += () => CamModeRequested?.Invoke();
             var pve = root.Q<Button>("menu-pve");
             var mp = root.Q<Button>("menu-mp");
-            pve.SetEnabled(false);
+            pve.clicked += () => PveRequested?.Invoke();
             mp.SetEnabled(false);
-            _menuNote.text = "Defend the Room and multiplayer arrive in the next milestones.";
+            _menuNote.text = "Multiplayer arrives in the next milestone.";
         }
 
         private void ReleaseFire(int pointerId)
@@ -125,6 +126,9 @@ namespace Roomfire.UI
         }
 
         public void SetModeLabel(string text) => _modeLabel.text = text;
+
+        /// <summary>Cam Mode REC button; hidden in modes that record the whole match themselves.</summary>
+        public void SetRecordButtonVisible(bool visible) => _recordRoot.EnableInClassList("rf-hidden", !visible);
 
         public void BindWeapon(WeaponController weapon)
         {

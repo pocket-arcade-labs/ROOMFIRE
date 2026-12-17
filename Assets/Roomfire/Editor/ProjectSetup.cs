@@ -1,5 +1,6 @@
 using System.IO;
 using Roomfire.Core;
+using Roomfire.Enemies;
 using Roomfire.Weapons;
 using UnityEditor;
 using UnityEditor.Build;
@@ -38,6 +39,7 @@ namespace Roomfire.EditorTools
             var rp = RenderPipeline();
             Xr();
             ConfigAssets();
+            AlwaysIncludedShaders();
             Scenes();
             AssetDatabase.SaveAssets();
             Debug.Log("[ROOMFIRE] Project setup complete. Render pipeline: " + rp.name);
@@ -52,7 +54,7 @@ namespace Roomfire.EditorTools
 
         private static void Folders()
         {
-            foreach (var f in new[] { "Scenes", "Data", "Data/Weapons", "Settings", "Resources", "Resources/UI" })
+            foreach (var f in new[] { "Scenes", "Data", "Data/Weapons", "Data/Enemies", "Settings", "Resources", "Resources/UI" })
                 Directory.CreateDirectory(Path.Combine(Root, f));
             AssetDatabase.Refresh();
         }
@@ -223,7 +225,22 @@ namespace Roomfire.EditorTools
                 config = ScriptableObject.CreateInstance<GameConfig>();
                 AssetDatabase.CreateAsset(config, configPath);
             }
+            var enemies = new EnemyDefinition[3];
+            for (int k = 0; k < 3; k++)
+            {
+                var kind = (EnemyKind)k;
+                string path = $"{Root}/Data/Enemies/{kind}.asset";
+                var def = AssetDatabase.LoadAssetAtPath<EnemyDefinition>(path);
+                if (def == null)
+                {
+                    def = EnemyDefinition.CreateDefault(kind);
+                    AssetDatabase.CreateAsset(def, path);
+                }
+                enemies[k] = def;
+            }
+
             config.Weapons = weapons;
+            config.Enemies = enemies;
             config.PanelSettings = panel;
             config.HudLayout = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(Root + "/Resources/UI/Hud.uxml");
             config.Styles = new[]
@@ -232,6 +249,33 @@ namespace Roomfire.EditorTools
                 AssetDatabase.LoadAssetAtPath<StyleSheet>(Root + "/Resources/UI/Hud.uss"),
             };
             EditorUtility.SetDirty(config);
+        }
+
+        /// <summary>
+        /// Shaders that code finds by name (RuntimeMaterials, effects) must be in Always Included or
+        /// player builds strip them and Shader.Find returns null.
+        /// </summary>
+        private static void AlwaysIncludedShaders()
+        {
+            string[] names =
+            {
+                RuntimeMaterials.LitShader, RuntimeMaterials.UnlitShader, RuntimeMaterials.ParticlesUnlitShader,
+            };
+            var gs = AssetDatabase.LoadAssetAtPath<GraphicsSettings>("ProjectSettings/GraphicsSettings.asset");
+            var so = new SerializedObject(gs);
+            var list = so.FindProperty("m_AlwaysIncludedShaders");
+            foreach (var n in names)
+            {
+                var shader = Shader.Find(n);
+                if (shader == null) { Debug.LogWarning("[ROOMFIRE] Shader not found: " + n); continue; }
+                bool present = false;
+                for (int i = 0; i < list.arraySize; i++)
+                    if (list.GetArrayElementAtIndex(i).objectReferenceValue == shader) { present = true; break; }
+                if (present) continue;
+                list.InsertArrayElementAtIndex(list.arraySize);
+                list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = shader;
+            }
+            so.ApplyModifiedProperties();
         }
 
         private static void Scenes()

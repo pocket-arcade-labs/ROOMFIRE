@@ -1,4 +1,5 @@
 using Roomfire.CameraRig;
+using Roomfire.Enemies;
 using Roomfire.Recording;
 using Roomfire.UI;
 using Roomfire.Weapons;
@@ -26,6 +27,9 @@ namespace Roomfire
         public ClipRecorder Recorder { get; private set; }
         public ShareScreen Share { get; private set; }
         public PostMatchFlow PostMatch { get; private set; }
+        public RoomScanner Scanner { get; private set; }
+        public PveDirector Pve { get; private set; }
+        public ImpactDecals Decals { get; private set; }
         public PlayerInputState Input { get; } = new PlayerInputState();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -61,7 +65,8 @@ namespace Roomfire
             Hud.Init(Config, Input, Rig.WorldCamera);
             Hud.BindWeapon(Weapon.Controller);
             Hud.CamModeRequested += EnterCamMode;
-            Hud.MenuRequested += () => { Weapon.gameObject.SetActive(false); Hud.Show(UiScreen.Menu); };
+            Hud.MenuRequested += ShowMenu;
+            Hud.PveRequested += EnterPve;
 
             Recorder = gameObject.AddComponent<ClipRecorder>();
             Recorder.Init(Rig, Hud);
@@ -72,6 +77,16 @@ namespace Roomfire
             Recorder.ShareScreen = Share;
             PostMatch = gameObject.AddComponent<PostMatchFlow>();
             PostMatch.Init(Rig, Share);
+
+            Decals = ImpactDecals.Create(transform);
+            Decals.Bind(Weapon.Controller);
+            Scanner = Rig.gameObject.AddComponent<RoomScanner>();
+            Scanner.Init(Rig);
+            var pveHud = uiGo.AddComponent<PveHud>();
+            pveHud.Init(Config);
+            Pve = gameObject.AddComponent<PveDirector>();
+            Pve.Init(Config, Rig, Weapon, pveHud, Scanner, PostMatch);
+            Pve.ExitRequested += ShowMenu;
 
             Hud.Show(UiScreen.Safety);
         }
@@ -109,7 +124,35 @@ namespace Roomfire
         {
             Weapon.gameObject.SetActive(true);
             Hud.SetModeLabel("CAM MODE");
+            Hud.SetRecordButtonVisible(true);
             Hud.Show(UiScreen.Hud);
+        }
+
+        private void EnterPve()
+        {
+            if (!CameraPermission.Granted)
+            {
+                StartCoroutine(CameraPermission.Request(granted =>
+                {
+                    if (granted) EnterPve();
+                    else Hud.ShowToast("Defend the Room needs the camera to see your room.", 5f);
+                }));
+                return;
+            }
+            Weapon.gameObject.SetActive(true);
+            Hud.SetModeLabel("DEFEND THE ROOM");
+            Hud.SetRecordButtonVisible(false);
+            Hud.Show(UiScreen.Hud);
+            Pve.Enter();
+        }
+
+        private void ShowMenu()
+        {
+            if (Recorder.IsRecording) Recorder.Toggle();
+            if (Pve.IsActive) Pve.Exit();
+            Share.Close();
+            Weapon.gameObject.SetActive(false);
+            Hud.Show(UiScreen.Menu);
         }
 
         private void Update()

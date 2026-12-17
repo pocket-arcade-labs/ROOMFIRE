@@ -54,11 +54,20 @@ namespace Roomfire.Recording
             else _share.ShowFailure("Nothing was recorded this match");
         }
 
+        /// <summary>Stops recording without a recap (player left mid-match).</summary>
+        public void Cancel()
+        {
+            _data = null;
+            if (_recorder.IsRecording) _recorder.End();
+        }
+
         private void OnRecordingFinished(MatchRecording rec)
         {
             _recording = rec;
-            if (_data == null) return;
-            _renderer.Render(rec, _data(), MusicTrack.Default());
+            var data = _data;
+            _data = null;
+            if (data == null) return;
+            _renderer.Render(rec, data(), MusicTrack.Default());
         }
     }
 }

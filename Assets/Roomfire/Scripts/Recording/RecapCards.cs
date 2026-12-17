@@ -16,6 +16,8 @@ namespace Roomfire.Recording
         public int Deaths;
         public float Accuracy; // 0..1
         public bool IsMvp;
+        /// <summary>Replaces VICTORY/DEFEAT/DRAW when set (PvE: "WAVE 7").</summary>
+        public string ResultText;
 
         public static RecapData From(PlayerState p, string playerName, GameModeKind mode, MatchOutcome outcome, bool mvp)
         {
@@ -119,7 +121,7 @@ namespace Roomfire.Recording
         {
             _introName.text = string.IsNullOrEmpty(d.PlayerName) ? "PLAYER" : d.PlayerName.ToUpperInvariant();
             _introMode.text = d.ModeName;
-            _introResult.text = d.Outcome == MatchOutcome.Victory ? "VICTORY" : d.Outcome == MatchOutcome.Defeat ? "DEFEAT" : "DRAW";
+            _introResult.text = !string.IsNullOrEmpty(d.ResultText) ? d.ResultText : d.Outcome == MatchOutcome.Victory ? "VICTORY" : d.Outcome == MatchOutcome.Defeat ? "DEFEAT" : "DRAW";
             _kills.text = d.Kills.ToString(System.Globalization.CultureInfo.InvariantCulture);
             _kd.text = Scoring.FormatKd(d.Kills, d.Deaths);
             _acc.text = Mathf.RoundToInt(d.Accuracy * 100f).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%";
