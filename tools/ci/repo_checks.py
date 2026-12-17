@@ -7,6 +7,8 @@ Checks:
   3. No real firearm manufacturer names in code, data or UI (weapons are original designs).
   4. No emoji in UI files (spec section 9).
   5. With --release: no asset or reference marked PLACEHOLDER (art bar, DECISIONS.md #8).
+  6. The ally and enemy colours in ColorScheme.cs match --rf-ally and --rf-enemy in Tokens.uss
+     for every colour preset.
 
 Exit code 1 on any failure.
 """
@@ -42,6 +44,35 @@ EMOJI = re.compile(
     "[\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0001F000-\U0001F2FF\U0001F900-\U0001F9FF]"
 )
 UI_EXT = (".uxml", ".uss", ".cs")
+
+
+TOKENS_USS = "Assets/Roomfire/Resources/UI/Tokens.uss"
+COLOR_SCHEME_CS = "Assets/Roomfire/Scripts/UI/ColorScheme.cs"
+# Presets in ColorPreset order, and the USS block that defines each one's tokens.
+PALETTE_BLOCKS = [(":root", "Standard"), (".rf-palette--protan", "Protan"),
+                  (".rf-palette--deutan", "Deutan"), (".rf-palette--tritan", "Tritan")]
+
+
+def palette_errors():
+    """Ally and enemy are written twice (USS tokens, C# for lines in the room); they must agree."""
+    uss, cs = read_text(TOKENS_USS), read_text(COLOR_SCHEME_CS)
+    if uss is None or cs is None:
+        return [f"missing {TOKENS_USS} or {COLOR_SCHEME_CS}"]
+    errors = []
+    for token, array in (("ally", "Ally"), ("enemy", "Enemy")):
+        m = re.search(r"Color32\[\]\s+" + array + r"\s*=\s*\{(.*?)\};", cs, re.S)
+        cs_values = re.findall(r"new Color32\((\d+),\s*(\d+),\s*(\d+),", m.group(1)) if m else []
+        if len(cs_values) != len(PALETTE_BLOCKS):
+            errors.append(f"{COLOR_SCHEME_CS}: {array} needs one colour per preset")
+            continue
+        for (selector, preset), rgb in zip(PALETTE_BLOCKS, cs_values):
+            block = re.search(re.escape(selector) + r"\s*\{(.*?)\}", uss, re.S)
+            value = re.search(r"--rf-" + token + r":\s*rgb\((\d+),\s*(\d+),\s*(\d+)\)", block.group(1)) if block else None
+            if value is None:
+                errors.append(f"{TOKENS_USS}: {selector} has no --rf-{token}")
+            elif value.groups() != rgb:
+                errors.append(f"{preset} {token}: Tokens.uss rgb{value.groups()} but ColorScheme.cs {rgb}")
+    return errors
 
 
 def tracked_files():
@@ -91,6 +122,8 @@ def main():
         text = read_text(f)
         if text and EMOJI.search(text):
             errors.append(f"emoji in UI file {f}")
+
+    errors.extend(palette_errors())
 
     if args.release:
         for f in files:

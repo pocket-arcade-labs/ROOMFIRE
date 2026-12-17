@@ -49,6 +49,7 @@ namespace Roomfire.UI
             var own = Resources.Load<StyleSheet>("UI/PauseSheet");
             if (own != null) root.styleSheets.Add(own);
             _safe = SafeArea.Attach(_doc);
+            ColorScheme.Attach(root);
 
             _pause = root.Q("pause");
             _main = root.Q("pause-main");

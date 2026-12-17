@@ -59,6 +59,7 @@ namespace Roomfire.UI
             var root = _doc.rootVisualElement;
             foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
             _safe = SafeArea.Attach(_doc);
+            ColorScheme.Attach(root);
 
             _hud = root.Q("hud");
             _menu = root.Q("menu");

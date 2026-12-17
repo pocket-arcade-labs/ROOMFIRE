@@ -29,9 +29,18 @@
     /* Plain white behind the origin marker, so the camera scanning it sees high contrast. */
     --rf-marker-paper: rgb(255, 255, 255);
     --rf-hairline: rgba(242, 241, 236, 0.28);
-    --rf-accent: rgb(232, 93, 42);
-    --rf-alpha: rgb(76, 145, 224);
-    --rf-bravo: rgb(232, 93, 42);
+    /* Colour is reserved for meaning, and every colour cue also has a shape, place or label.
+       Accent marks what matters on a screen and is its own hue, never a team's or danger's.
+       Ally and enemy are per viewer (ColorScheme.cs): your side is always the ally colour while
+       the plates keep the spoken names ALPHA and BRAVO. Red means danger only. The ally, enemy,
+       accent, danger and ok values are swapped by the colour-blind presets below, and
+       ColorScheme.cs repeats ally and enemy for lines drawn in the room (repo_checks.py keeps
+       the two in step). */
+    --rf-accent: rgb(244, 200, 56);
+    /* Text and glyphs on an accent fill. */
+    --rf-on-accent: rgb(14, 15, 16);
+    --rf-ally: rgb(76, 145, 224);
+    --rf-enemy: rgb(240, 128, 40);
     --rf-danger: rgb(214, 64, 52);
     --rf-ok: rgb(120, 190, 110);
 
@@ -43,4 +52,30 @@
     --rf-touch-gap: 30px;
     /* Dark edge under text that has no plate behind it, like the crosshair's under-stroke. */
     --rf-glyph-edge: rgba(14, 15, 16, 0.8);
+}
+
+/* Colour-blind presets: ColorScheme puts one of these classes on each document root, and the
+   tokens below override the standard ones there. Ally and enemy stay on the axis each kind of
+   colour vision still separates (blue against yellow, or cyan against rose for tritan), and
+   danger differs from enemy in lightness. Proposals until checked on phones. */
+.rf-palette--protan {
+    --rf-accent: rgb(214, 130, 200);
+    --rf-ally: rgb(86, 180, 233);
+    --rf-enemy: rgb(240, 228, 66);
+    --rf-danger: rgb(240, 96, 0);
+    --rf-ok: rgb(0, 158, 115);
+}
+.rf-palette--deutan {
+    --rf-accent: rgb(214, 130, 200);
+    --rf-ally: rgb(86, 180, 233);
+    --rf-enemy: rgb(240, 228, 66);
+    --rf-danger: rgb(213, 94, 0);
+    --rf-ok: rgb(0, 158, 115);
+}
+.rf-palette--tritan {
+    --rf-accent: rgb(190, 150, 250);
+    --rf-ally: rgb(64, 196, 200);
+    --rf-enemy: rgb(236, 88, 120);
+    --rf-danger: rgb(176, 24, 24);
+    --rf-ok: rgb(120, 190, 110);
 }

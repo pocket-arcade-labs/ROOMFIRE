@@ -29,7 +29,7 @@
             <ui:Label text="SCAN THE ROOM" class="rf-title" />
             <ui:Label text="Point the camera at the floor, then slowly at two walls. Keep walking space clear." class="rf-label" />
             <ui:VisualElement class="rf-pve__checks">
-                <ui:Label name="pve-scan-floor" text="FLOOR" class="rf-pve__check" />
+                <ui:Label name="pve-scan-floor" text="FLOOR 0 / 1" class="rf-pve__check" />
                 <ui:Label name="pve-scan-walls" text="WALLS 0 / 2" class="rf-pve__check" />
             </ui:VisualElement>
             <ui:VisualElement class="rf-pve__progress"><ui:VisualElement name="pve-scan-fill" class="rf-pve__progress-fill" /></ui:VisualElement>

@@ -80,7 +80,7 @@
     -unity-font: var(--rf-font-bold);
     font-size: var(--rf-type-title);
     letter-spacing: 8px;
-    color: rgb(14, 15, 16);
+    color: var(--rf-on-accent);
     background-color: var(--rf-accent);
     padding: var(--rf-space-1) var(--rf-space-4);
     border-radius: var(--rf-radius);

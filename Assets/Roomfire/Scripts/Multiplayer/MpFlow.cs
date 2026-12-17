@@ -509,10 +509,8 @@ namespace Roomfire.Multiplayer
             var mode = _match.Mode;
             var rules = RulesFor(mode);
             _hud.Show(MpHud.Screen.Match);
-            _hud.SetMatchHeader(ModeTag(mode), rules.Teams, rules.Teams ? "ALPHA" : "YOU", rules.Teams ? "BRAVO" : "LEADER");
+            ApplyViewer(rules);
             _hud.HideDead();
-            _ringA.startColor = _ringA.endColor = rules.Teams ? ColorOf(Team.Alpha) : ColorOf(Team.None);
-            _ringB.startColor = _ringB.endColor = rules.Teams ? ColorOf(Team.Bravo) : ColorOf(Team.None);
             ShowWorldMarks(true);
             WeaponHudRequested?.Invoke(true, ModeName(mode));
         }
@@ -549,6 +547,19 @@ namespace Roomfire.Multiplayer
             ShowMatchUi();
         }
 
+        /// <summary>
+        /// Team colours follow the local player's side (ally and enemy, not Alpha and Bravo): the
+        /// score plates, the base rings and every line <see cref="ColorOf"/> colours. Re-applied when
+        /// the local team arrives or changes.
+        /// </summary>
+        private void ApplyViewer(MatchRules rules)
+        {
+            ColorScheme.Viewer = rules.Teams ? _match.Local.Team : Team.None;
+            _hud.SetMatchHeader(ModeTag(_match.Mode), rules.Teams, ColorScheme.Viewer, rules.Teams ? "ALPHA" : "YOU", rules.Teams ? "BRAVO" : "LEADER");
+            _ringA.startColor = _ringA.endColor = ColorOf(rules.Teams ? Team.Alpha : Team.None);
+            _ringB.startColor = _ringB.endColor = ColorOf(rules.Teams ? Team.Bravo : Team.None);
+        }
+
         private MatchRules RulesFor(GameModeKind mode)
         {
             if (mode != _rulesMode) { _rules = MatchRules.For(mode); _rulesMode = mode; }
@@ -560,8 +571,9 @@ namespace Roomfire.Multiplayer
             if (_state != State.Match) return;
             string weapon = k.WeaponId > 0 && k.WeaponId < WeaponCatalog.DisplayNames.Length ? WeaponCatalog.DisplayNames[k.WeaponId] : "";
             string killer = k.KillerId == k.VictimId || k.KillerId >= NetSession.MaxPlayers ? "" : _session.NameOf(k.KillerId);
+            bool mine = k.KillerId == _session.LocalPlayerId || k.VictimId == _session.LocalPlayerId;
             _hud.PushFeed(killer.Length == 0 ? _session.NameOf(k.VictimId) + "  DOWN"
-                                             : killer + "   " + weapon.ToUpperInvariant() + "   " + _session.NameOf(k.VictimId));
+                                             : killer + "   " + weapon.ToUpperInvariant() + "   " + _session.NameOf(k.VictimId), mine);
             if (k.VictimId == _session.LocalPlayerId) { _lastDeath = k; _haveLastDeath = true; }
             if (_recording && k.KillerId == _session.LocalPlayerId && k.VictimId != k.KillerId) _postMatch.Mark(MomentKind.Kill);
         }
@@ -666,6 +678,7 @@ namespace Roomfire.Multiplayer
             if (_match == null) return;
             var rules = RulesFor(_match.Mode);
             var me = _match.Local;
+            if (rules.Teams && me.Team != ColorScheme.Viewer) ApplyViewer(rules);
 
             if (Time.unscaledTime - _hpAt > 0.3f) _hp = me.Health;
             int clock = _match.Mode == GameModeKind.SearchAndDestroy ? Mathf.CeilToInt(_match.Objectives.RoundSecondsLeft)
@@ -827,20 +840,21 @@ namespace Roomfire.Multiplayer
         {
             if (_match == null) return;
             string name = _session.NameOf(player);
+            bool mine = player == _session.LocalPlayerId;
             switch (kind)
             {
                 case Killstreak.RoomScan:
-                    _hud.PushFeed(name + "   ROOM SCAN");
+                    _hud.PushFeed(name + "   ROOM SCAN", mine);
                     _match.Views.TryGetValue(player, out var v);
                     _scanOwner = player;
                     _scanTeam = v.Team;
                     _scanUntil = Time.unscaledTime + Killstreaks.RoomScanSeconds;
                     break;
                 case Killstreak.Overcharge:
-                    _hud.PushFeed(name + "   OVERCHARGE");
+                    _hud.PushFeed(name + "   OVERCHARGE", mine);
                     break;
                 case Killstreak.SentryDrop:
-                    _hud.PushFeed(name + "   SENTRY");
+                    _hud.PushFeed(name + "   SENTRY", mine);
                     for (int i = 0; i < MaxSentries; i++)
                     {
                         if (_sentryUntil[i] > Time.unscaledTime) continue;
@@ -1006,15 +1020,8 @@ namespace Roomfire.Multiplayer
             return line;
         }
 
-        internal static Color ColorOf(Team team)
-        {
-            switch (team)
-            {
-                case Team.Alpha: return new Color(76f / 255f, 145f / 255f, 224f / 255f, 0.9f);
-                case Team.Bravo: return new Color(232f / 255f, 93f / 255f, 42f / 255f, 0.9f);
-                default: return new Color(0.92f, 0.92f, 0.9f, 0.85f);
-            }
-        }
+        /// <summary>Room-line colour of <paramref name="team"/>: ally or enemy to the local player, or neutral.</summary>
+        internal static Color ColorOf(Team team) => ColorScheme.TeamColor(team);
 
         // ------------------------------------------------------------------ names
 

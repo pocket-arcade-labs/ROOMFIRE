@@ -56,6 +56,7 @@ namespace Roomfire.UI
             var own = Resources.Load<StyleSheet>("UI/PveHud");
             if (own != null) root.styleSheets.Add(own);
             _safe = SafeArea.Attach(_doc);
+            ColorScheme.Attach(root);
 
             _root = root.Q("pve");
             _scan = root.Q("pve-scan");
@@ -114,6 +115,8 @@ namespace Roomfire.UI
             if (floor != _shownFloor)
             {
                 _shownFloor = floor;
+                // The count says done as well as the ok colour does.
+                _scanFloor.text = floor ? "FLOOR 1 / 1" : "FLOOR 0 / 1";
                 _scanFloor.EnableInClassList("rf-pve__check--done", floor);
             }
             if (walls != _shownWalls)

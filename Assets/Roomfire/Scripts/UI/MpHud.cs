@@ -34,9 +34,9 @@ namespace Roomfire.UI
         private VisualElement _root, _qr, _players, _waitPlayers, _markerImage, _board, _healthFill, _holdFill, _dead;
         private HitMarker _hitmarker;
         private VisualElement _home, _lobby, _marker, _scan, _wait, _match, _over;
-        private Label _homeNote, _code, _mode, _lobbyNote, _scanTitle, _scanText, _waitText, _scoreA, _scoreB, _scoreALabel, _scoreBLabel;
+        private Label _homeNote, _code, _mode, _lobbyNote, _scanTitle, _scanText, _waitText, _scoreOwn, _scoreOther, _scoreOwnLabel, _scoreOtherLabel;
         private Label _clock, _modeTag, _health, _protected, _deadTitle, _deadBy, _deadHint, _overTitle, _overMvp;
-        private VisualElement _scoreABox, _scoreBBox, _interact, _interactFill;
+        private VisualElement _scoreOwnBox, _scoreOtherBox, _interact, _interactFill;
         private Label _objective, _interactLabel, _level, _overXp, _overcharge, _lobbyWeapon, _lobbyClass, _waitWeapon, _waitClass;
         private VisualElement _overXpFill;
         private readonly Button[] _streaks = new Button[4];
@@ -48,8 +48,11 @@ namespace Roomfire.UI
         private TextField _name;
         private readonly Label[] _feed = new Label[FeedLines];
         private readonly float[] _feedUntil = new float[FeedLines];
+        private readonly bool[] _feedMine = new bool[FeedLines];
         private int _shownHealth = -1, _shownA = int.MinValue, _shownB = int.MinValue, _shownClock = -1;
-        private bool _shownProtected, _shownTeams = true;
+        private bool _shownProtected;
+        /// <summary>The viewer is on Bravo: Bravo's score goes on the first (own) plate.</summary>
+        private bool _bravoFirst;
         private static string[] _clockText;
 
         public Screen Current { get; private set; }
@@ -77,6 +80,7 @@ namespace Roomfire.UI
             var own = Resources.Load<StyleSheet>("UI/MpHud");
             if (own != null) root.styleSheets.Add(own);
             _safe = SafeArea.Attach(_doc);
+            ColorScheme.Attach(root);
 
             _root = root.Q("mp");
             _home = root.Q("mp-home");
@@ -97,8 +101,8 @@ namespace Roomfire.UI
             _healthFill = root.Q("mp-health-fill");
             _hitmarker = root.Q<HitMarker>("mp-hitmarker");
             _holdFill = root.Q("mp-hold-fill");
-            _scoreABox = root.Q("mp-score-a");
-            _scoreBBox = root.Q("mp-score-b");
+            _scoreOwnBox = root.Q("mp-score-own");
+            _scoreOtherBox = root.Q("mp-score-other");
             _start = root.Q<Button>("mp-start");
             _homeNote = root.Q<Label>("mp-home-note");
             _code = root.Q<Label>("mp-code");
@@ -107,10 +111,10 @@ namespace Roomfire.UI
             _scanTitle = root.Q<Label>("mp-scan-title");
             _scanText = root.Q<Label>("mp-scan-text");
             _waitText = root.Q<Label>("mp-wait-text");
-            _scoreA = root.Q<Label>("mp-score-a-value");
-            _scoreB = root.Q<Label>("mp-score-b-value");
-            _scoreALabel = root.Q<Label>("mp-score-a-label");
-            _scoreBLabel = root.Q<Label>("mp-score-b-label");
+            _scoreOwn = root.Q<Label>("mp-score-own-value");
+            _scoreOther = root.Q<Label>("mp-score-other-value");
+            _scoreOwnLabel = root.Q<Label>("mp-score-own-label");
+            _scoreOtherLabel = root.Q<Label>("mp-score-other-label");
             _clock = root.Q<Label>("mp-clock");
             _modeTag = root.Q<Label>("mp-mode-tag");
             _health = root.Q<Label>("mp-health");
@@ -203,7 +207,14 @@ namespace Roomfire.UI
                 SetStreaks(0, false);
                 _shownHealth = _shownClock = -1;
                 _shownA = _shownB = int.MinValue;
-                for (int i = 0; i < FeedLines; i++) { _feed[i].text = ""; _feedUntil[i] = 0f; _feed[i].AddToClassList("rf-mp__feed-line--empty"); }
+                for (int i = 0; i < FeedLines; i++)
+                {
+                    _feed[i].text = "";
+                    _feedUntil[i] = 0f;
+                    _feedMine[i] = false;
+                    _feed[i].AddToClassList("rf-mp__feed-line--empty");
+                    _feed[i].RemoveFromClassList("rf-mp__feed-line--mine");
+                }
             }
         }
 
@@ -246,19 +257,34 @@ namespace Roomfire.UI
             Fill(_waitPlayers, players);
         }
 
+        /// <summary>
+        /// Roster chips: border in the ally or enemy colour as this phone sees it, and the fixed team
+        /// name in the text so the colour is never the only cue.
+        /// </summary>
         private static void Fill(VisualElement box, IReadOnlyList<MpRosterEntry> players)
         {
             box.Clear();
+            var viewer = LocalTeam(players);
             for (int i = 0; i < players.Count; i++)
             {
                 var p = players[i];
-                var chip = new Label(p.IsLocal ? p.Name + " (YOU)" : p.Name);
+                string text = p.IsLocal ? p.Name + " (YOU)" : p.Name;
+                if (p.Team != Roomfire.Core.Team.None) text += " \u00B7 " + TeamName(p.Team);
+                var chip = new Label(text);
                 chip.AddToClassList("rf-mp__player");
-                if (p.Team == Roomfire.Core.Team.Alpha) chip.AddToClassList("rf-mp__player--alpha");
-                else if (p.Team == Roomfire.Core.Team.Bravo) chip.AddToClassList("rf-mp__player--bravo");
+                var side = ColorScheme.Modifier(p.Team, viewer);
+                if (side != null) chip.AddToClassList("rf-mp__player--" + side);
                 box.Add(chip);
             }
         }
+
+        private static Roomfire.Core.Team LocalTeam(IReadOnlyList<MpRosterEntry> players)
+        {
+            for (int i = 0; i < players.Count; i++) if (players[i].IsLocal) return players[i].Team;
+            return Roomfire.Core.Team.None;
+        }
+
+        private static string TeamName(Roomfire.Core.Team team) => team == Roomfire.Core.Team.Bravo ? "BRAVO" : "ALPHA";
 
         /// <summary>Host: white screen with the origin marker drawn exactly <paramref name="widthMeters"/> wide.</summary>
         public void ShowMarker(Texture2D marker, float widthMeters)
@@ -294,24 +320,35 @@ namespace Roomfire.UI
 
         // ------------------------------------------------------------------ match
 
-        public void SetMatchHeader(string modeTag, bool teams, string labelA, string labelB)
+        /// <summary>
+        /// Score plates. In team modes the first plate is the viewer's own team, in the ally colour,
+        /// and the second the other team, in the enemy colour; each keeps its fixed name
+        /// (<paramref name="labelA"/> for Alpha, <paramref name="labelB"/> for Bravo). Without teams
+        /// the plates are uncoloured and read A then B.
+        /// </summary>
+        public void SetMatchHeader(string modeTag, bool teams, Roomfire.Core.Team viewer, string labelA, string labelB)
         {
             _modeTag.text = modeTag;
-            _scoreALabel.text = labelA;
-            _scoreBLabel.text = labelB;
-            if (teams != _shownTeams)
-            {
-                _shownTeams = teams;
-                _scoreABox.EnableInClassList("rf-mp__score--alpha", teams);
-                _scoreBBox.EnableInClassList("rf-mp__score--bravo", teams);
-            }
+            _bravoFirst = teams && Roomfire.Core.TeamView.FirstPlate(viewer) == Roomfire.Core.Team.Bravo;
+            _scoreOwnLabel.text = _bravoFirst ? labelB : labelA;
+            _scoreOtherLabel.text = _bravoFirst ? labelA : labelB;
+            bool sides = teams && viewer != Roomfire.Core.Team.None;
+            _scoreOwnBox.EnableInClassList("rf-mp__score--ally", sides);
+            _scoreOtherBox.EnableInClassList("rf-mp__score--enemy", sides);
+            _shownA = _shownB = int.MinValue;
         }
 
-        /// <summary>Per-frame values. <paramref name="clockSeconds"/> &lt; 0 hides the clock.</summary>
+        /// <summary>
+        /// Per-frame values: <paramref name="scoreA"/> is Alpha's (or the viewer's own without teams),
+        /// <paramref name="scoreB"/> Bravo's (or the leader's); each lands on its team's plate.
+        /// <paramref name="clockSeconds"/> &lt; 0 hides the clock.
+        /// </summary>
         public void SetMatch(int scoreA, int scoreB, int clockSeconds, float health, bool isProtected)
         {
-            if (scoreA != _shownA) { _shownA = scoreA; _scoreA.text = NumberText.Get(Mathf.Max(0, scoreA)); }
-            if (scoreB != _shownB) { _shownB = scoreB; _scoreB.text = NumberText.Get(Mathf.Max(0, scoreB)); }
+            var valueA = _bravoFirst ? _scoreOther : _scoreOwn;
+            var valueB = _bravoFirst ? _scoreOwn : _scoreOther;
+            if (scoreA != _shownA) { _shownA = scoreA; valueA.text = NumberText.Get(Mathf.Max(0, scoreA)); }
+            if (scoreB != _shownB) { _shownB = scoreB; valueB.text = NumberText.Get(Mathf.Max(0, scoreB)); }
             if (clockSeconds != _shownClock)
             {
                 _shownClock = clockSeconds;
@@ -397,17 +434,25 @@ namespace Roomfire.UI
             }
         }
 
-        public void PushFeed(string line)
+        /// <summary>
+        /// Adds a kill-feed line on top. <paramref name="mine"/> (the local player killed, died or
+        /// called a killstreak) rings the line in ink so it stands out among friends' lines.
+        /// </summary>
+        public void PushFeed(string line, bool mine)
         {
             for (int i = FeedLines - 1; i > 0; i--)
             {
                 _feed[i].text = _feed[i - 1].text;
                 _feedUntil[i] = _feedUntil[i - 1];
+                _feedMine[i] = _feedMine[i - 1];
                 _feed[i].EnableInClassList("rf-mp__feed-line--empty", _feedUntil[i] <= 0f);
+                _feed[i].EnableInClassList("rf-mp__feed-line--mine", _feedMine[i]);
             }
             _feed[0].text = line;
             _feedUntil[0] = Time.unscaledTime + FeedSeconds;
+            _feedMine[0] = mine;
             _feed[0].RemoveFromClassList("rf-mp__feed-line--empty");
+            _feed[0].EnableInClassList("rf-mp__feed-line--mine", mine);
         }
 
         /// <summary>Restarts the hit marker in the state the host confirmed.</summary>
@@ -440,23 +485,25 @@ namespace Roomfire.UI
             _overXp.text = xp;
             _overXpFill.style.width = Length.Percent(Mathf.Clamp01(levelProgress) * 100f);
             _board.Clear();
-            _board.Add(Row("PLAYER", "K", "D", "SCORE", false, Roomfire.Core.Team.None));
+            _board.Add(Row("PLAYER", "K", "D", "SCORE", false, null));
+            var viewer = LocalTeam(rows);
             for (int i = 0; i < rows.Count; i++)
             {
                 var r = rows[i];
-                _board.Add(Row(r.Name, NumberText.Get(r.Kills), NumberText.Get(r.Deaths), NumberText.Get(Mathf.Max(0, r.Score)), r.IsLocal, r.Team));
+                _board.Add(Row(r.Name, NumberText.Get(r.Kills), NumberText.Get(r.Deaths), NumberText.Get(Mathf.Max(0, r.Score)), r.IsLocal,
+                               ColorScheme.Modifier(r.Team, viewer)));
             }
             _overRecap.EnableInClassList("rf-hidden", !recap);
             Show(Screen.Over);
         }
 
-        private static VisualElement Row(string name, string k, string d, string score, bool me, Roomfire.Core.Team team)
+        /// <summary>One results row; <paramref name="side"/> is "ally", "enemy" or null (no team bar).</summary>
+        private static VisualElement Row(string name, string k, string d, string score, bool me, string side)
         {
             var row = new VisualElement();
             row.AddToClassList("rf-mp__row");
             if (me) row.AddToClassList("rf-mp__row--me");
-            if (team == Roomfire.Core.Team.Alpha) row.AddToClassList("rf-mp__row--alpha");
-            else if (team == Roomfire.Core.Team.Bravo) row.AddToClassList("rf-mp__row--bravo");
+            if (side != null) row.AddToClassList("rf-mp__row--" + side);
             row.Add(Cell(name, true));
             row.Add(Cell(k, false));
             row.Add(Cell(d, false));

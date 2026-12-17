@@ -25,6 +25,6 @@
     -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-caption); color: var(--rf-ink); letter-spacing: 1px;
     background-color: var(--rf-plate); border-width: var(--rf-hairline-width); border-color: var(--rf-hairline); border-radius: var(--rf-radius);
 }
-.rf-share__target--primary { background-color: var(--rf-accent); border-color: var(--rf-accent); }
+.rf-share__target--primary { background-color: var(--rf-accent); border-color: var(--rf-accent); color: var(--rf-on-accent); }
 .rf-share__target--wide { width: 100%; }
 .rf-share__note { -unity-font: var(--rf-font-medium); font-size: var(--rf-type-caption); color: var(--rf-ink-dim); -unity-text-align: middle-center; min-height: 32px; }

@@ -485,3 +485,29 @@ Format: date — decision — why.
     RELOAD now dims only its icon and label, so its press ring stays at
     full strength, and tap buttons clear their pressed state when the
     OS cancels the touch.
+
+57. **2026-12-17 — Colour system: own accent, viewer-relative teams.**
+    The accent is now signal yellow (244, 200, 56) with dark text on
+    accent fills; it was the same orange as team Bravo and close to the
+    danger red. Team colour is per viewer: your side is always blue
+    (ally) and the other side orange (enemy) on score plates, roster
+    chips, results rows and the lines in the room (base rings, zones,
+    flags, tags, sentries), while the plates keep the spoken names ALPHA
+    and BRAVO, so two friends looking at each other's screens still
+    agree on which team is which. Every team cue also has a place or a
+    label: your team's score plate is always the first (left) one, as
+    YOU already was without teams; roster chips add the team name;
+    results rows carry the ally bar on the left and the enemy bar on the
+    right. The PvE floor check now reads FLOOR 0 / 1 and 1 / 1 instead of
+    turning green alone. Kill-feed lines about you (your kill, your
+    death, your killstreak) are ringed in ink. Red means danger only;
+    no tier palette exists yet, so none needed changing. Protan, deutan
+    and tritan presets swap the ally, enemy, accent, danger and ok
+    tokens (ColorScheme.SetPreset, kept in PlayerPrefs; a settings
+    screen comes later): blue against yellow for protan and deutan
+    (danger brighter for protan, who see red dimmer), cyan against rose
+    for tritan. Values were checked only by simulated colour vision on
+    a desktop; ally against enemy stays well apart in every preset, but
+    accent sits near ok or ally in some, so it always comes with text.
+    The recap cards keep the standard palette because the video is
+    shared. Check every preset on phones over a bright and a dark room.

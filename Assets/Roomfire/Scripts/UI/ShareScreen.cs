@@ -42,6 +42,7 @@ namespace Roomfire.UI
             var own = Resources.Load<StyleSheet>("UI/ShareScreen");
             if (own != null) root.styleSheets.Add(own);
             _safe = SafeArea.Attach(_doc);
+            ColorScheme.Attach(root);
 
             _root = root.Q("share");
             _rendering = root.Q("share-rendering");

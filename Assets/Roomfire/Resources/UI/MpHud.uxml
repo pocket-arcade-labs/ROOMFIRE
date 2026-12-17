@@ -78,17 +78,17 @@
         <!-- Match HUD -->
         <ui:VisualElement name="mp-match" class="rf-mp__match rf-hidden" picking-mode="Ignore">
             <ui:VisualElement class="rf-mp__top" picking-mode="Ignore">
-                <ui:VisualElement name="mp-score-a" class="rf-plate rf-mp__score rf-mp__score--alpha" picking-mode="Ignore">
-                    <ui:Label name="mp-score-a-value" text="0" class="rf-mp__score-value" picking-mode="Ignore" />
-                    <ui:Label name="mp-score-a-label" text="ALPHA" class="rf-caption" picking-mode="Ignore" />
+                <ui:VisualElement name="mp-score-own" class="rf-plate rf-mp__score" picking-mode="Ignore">
+                    <ui:Label name="mp-score-own-value" text="0" class="rf-mp__score-value" picking-mode="Ignore" />
+                    <ui:Label name="mp-score-own-label" text="ALPHA" class="rf-caption" picking-mode="Ignore" />
                 </ui:VisualElement>
                 <ui:VisualElement class="rf-plate rf-mp__clock" picking-mode="Ignore">
                     <ui:Label name="mp-clock" text="10:00" class="rf-mp__clock-value" picking-mode="Ignore" />
                     <ui:Label name="mp-mode-tag" text="TDM" class="rf-caption" picking-mode="Ignore" />
                 </ui:VisualElement>
-                <ui:VisualElement name="mp-score-b" class="rf-plate rf-mp__score rf-mp__score--bravo" picking-mode="Ignore">
-                    <ui:Label name="mp-score-b-value" text="0" class="rf-mp__score-value" picking-mode="Ignore" />
-                    <ui:Label name="mp-score-b-label" text="BRAVO" class="rf-caption" picking-mode="Ignore" />
+                <ui:VisualElement name="mp-score-other" class="rf-plate rf-mp__score" picking-mode="Ignore">
+                    <ui:Label name="mp-score-other-value" text="0" class="rf-mp__score-value" picking-mode="Ignore" />
+                    <ui:Label name="mp-score-other-label" text="BRAVO" class="rf-caption" picking-mode="Ignore" />
                 </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement name="mp-feed" class="rf-mp__feed" picking-mode="Ignore">

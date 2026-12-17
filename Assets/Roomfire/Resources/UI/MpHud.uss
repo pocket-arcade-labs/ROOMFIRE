@@ -19,8 +19,9 @@
     border-width: 1px; border-color: var(--rf-hairline); border-radius: var(--rf-radius);
     padding: 8px 16px; margin: 4px; letter-spacing: 1px;
 }
-.rf-mp__player--alpha { border-color: var(--rf-alpha); }
-.rf-mp__player--bravo { border-color: var(--rf-bravo); }
+/* Team colour is per viewer; the chip text also carries the fixed team name. */
+.rf-mp__player--ally { border-color: var(--rf-ally); }
+.rf-mp__player--enemy { border-color: var(--rf-enemy); }
 .rf-mp__mode-row { flex-direction: row; align-items: center; justify-content: center; margin-bottom: var(--rf-space-2); }
 .rf-mp__mode { min-width: 520px; -unity-text-align: middle-center; margin-bottom: 0; }
 .rf-mp__arrow {
@@ -44,13 +45,19 @@
 .rf-mp__match .rf-caption { font-size: var(--rf-type-body); }
 .rf-mp__top { position: absolute; top: 192px; left: var(--rf-space-3); right: var(--rf-space-3); flex-direction: row; justify-content: space-between; }
 .rf-mp__score { min-width: 180px; align-items: center; border-top-width: 6px; }
-.rf-mp__score--alpha { border-top-color: var(--rf-alpha); }
-.rf-mp__score--bravo { border-top-color: var(--rf-bravo); }
+/* The viewer's own side is always the first (left) plate, so place says ally without colour. */
+.rf-mp__score--ally { border-top-color: var(--rf-ally); }
+.rf-mp__score--enemy { border-top-color: var(--rf-enemy); }
 .rf-mp__score-value { font-size: var(--rf-type-title); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
 .rf-mp__clock { min-width: 200px; align-items: center; }
 .rf-mp__clock-value { font-size: var(--rf-type-title); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
 .rf-mp__feed { position: absolute; top: 376px; right: var(--rf-space-3); align-items: flex-end; }
-.rf-mp__feed-line { font-size: var(--rf-type-body); -unity-font: var(--rf-font-semibold); color: var(--rf-ink); background-color: var(--rf-plate); padding: 6px 12px; margin-bottom: 6px; border-radius: var(--rf-radius); }
+.rf-mp__feed-line {
+    font-size: var(--rf-type-body); -unity-font: var(--rf-font-semibold); color: var(--rf-ink); background-color: var(--rf-plate);
+    padding: 6px 12px; margin-bottom: 6px; border-radius: var(--rf-radius); border-width: 2px; border-color: rgba(0, 0, 0, 0);
+}
+/* A line about the local player (their kill, their death, their killstreak) is ringed in ink. */
+.rf-mp__feed-line--mine { border-color: var(--rf-ink); }
 .rf-mp__feed-line--empty { display: none; }
 .rf-mp__health { position: absolute; left: var(--rf-space-3); bottom: 420px; width: 232px; }
 .rf-mp__health-value { font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
@@ -76,8 +83,9 @@
 .rf-mp__board { align-self: stretch; margin: var(--rf-space-3) 0; }
 .rf-mp__row { flex-direction: row; justify-content: space-between; padding: 10px 16px; border-bottom-width: 1px; border-bottom-color: var(--rf-hairline); }
 .rf-mp__row--me { background-color: var(--rf-plate); }
-.rf-mp__row--alpha { border-left-width: 6px; border-left-color: var(--rf-alpha); }
-.rf-mp__row--bravo { border-left-width: 6px; border-left-color: var(--rf-bravo); }
+/* Ally rows carry their bar on the left, enemy rows on the right, so the side reads without colour. */
+.rf-mp__row--ally { border-left-width: 6px; border-left-color: var(--rf-ally); }
+.rf-mp__row--enemy { border-right-width: 6px; border-right-color: var(--rf-enemy); }
 .rf-mp__cell { font-size: var(--rf-type-caption); -unity-font: var(--rf-font-semibold); color: var(--rf-ink); min-width: 96px; -unity-text-align: middle-right; }
 .rf-mp__cell--name { min-width: 320px; -unity-text-align: middle-left; }
 
