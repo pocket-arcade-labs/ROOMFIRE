@@ -1,0 +1,21 @@
+namespace Roomfire
+{
+    /// <summary>
+    /// Fixed layer indices. Named in TagManager by ROOMFIRE ▸ Setup Project; the code only
+    /// relies on the indices, so an unnamed layer still works.
+    /// </summary>
+    public static class Layers
+    {
+        /// <summary>First-person hands and weapon, drawn by the overlay camera.</summary>
+        public const int ViewModel = 30;
+        /// <summary>Remote player hit capsules. Never rendered.</summary>
+        public const int PlayerHitbox = 29;
+        /// <summary>PvE enemies.</summary>
+        public const int Enemy = 28;
+        /// <summary>AR planes and other room geometry used for decals and shadows.</summary>
+        public const int Room = 27;
+
+        public const int ViewModelMask = 1 << ViewModel;
+        public const int HitscanMask = (1 << PlayerHitbox) | (1 << Enemy) | (1 << Room);
+    }
+}

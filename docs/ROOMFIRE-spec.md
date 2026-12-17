@@ -207,3 +207,40 @@ contact shadows on detected planes.
 - Each milestone ends with a playable device build (TestFlight + Play Internal
   Testing), a CHANGELOG entry, and a play-test checklist run on 2+ real devices.
 - One PR per milestone. CI (GameCI) runs EditMode/PlayMode tests and builds.
+
+## 11. Video and sharing (added 2026-12-17, follows Milestone 1)
+
+Builds on the Milestone 1 clip pipeline (§3). One capture path, three outputs.
+
+### 11.1 Auto recap video (end of every match, per player)
+- 9:16, 1080×1920, 30 or 60 fps, H.264; HEVC when the device encoder supports it.
+- Structure:
+  1. 0.5 s intro card: player name, mode, result.
+  2. 15–30 s best moments: streaks, kills, flag captures, final kill. Cuts land
+     on beats of the music track.
+  3. 1.5 s stats card: kills, K/D, accuracy, MVP badge.
+  4. 2 s outro: animated ROOMFIRE icon + logo, slogan, "Play ROOMFIRE"
+     (store badges added after launch).
+- Share screen afterwards: preview + direct buttons for TikTok, Instagram
+  Reels/Stories, WhatsApp, Save to Photos, and the system share sheet.
+
+### 11.2 Creator mode (raw recording for self-editing)
+- Optional full-match POV recording, not only highlights.
+- HUD toggle: **Full** or **Clean** (weapon, crosshair, hit FX only).
+- Audio: game, mic, or both; separate audio tracks where the encoder allows.
+- Kill markers written to the file's metadata (MP4 chapter/timed-metadata
+  track) and to a JSON sidecar, for fast editing.
+
+### 11.3 Watermark (all exported video, recap and raw)
+- ROOMFIRE logo, ~8% of frame width, 70% opacity, inside TikTok/Instagram
+  safe zones; default top-left.
+- Pro users may move and resize it within the safe zones. Nobody can remove it.
+
+### 11.4 Quality rules
+- Encoding must never drop gameplay below 30 fps. During the match only the
+  ring buffer of compressed frames and event markers is kept; the recap is
+  rendered after the match, with a progress bar.
+- Logo and outro assets: vector-clean, designed in Figma/Blender, polished
+  motion, never AI-looking.
+- Clip consent (§8) applies to every output: faces of players who declined are
+  blurred before encoding.
