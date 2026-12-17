@@ -141,6 +141,7 @@ namespace Roomfire.UI
             });
             el.RegisterCallback<PointerUpEvent>(_ => el.RemoveFromClassList("rf-button--pressed"));
             el.RegisterCallback<PointerLeaveEvent>(_ => el.RemoveFromClassList("rf-button--pressed"));
+            el.RegisterCallback<PointerCancelEvent>(_ => el.RemoveFromClassList("rf-button--pressed"));
         }
 
         public void Show(UiScreen s)

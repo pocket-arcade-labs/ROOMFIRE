@@ -12,6 +12,7 @@
                     </ui:VisualElement>
                     <ui:VisualElement name="top-right">
                         <ui:VisualElement name="record" class="rf-plate">
+                            <ui:VisualElement class="rf-button__ring" picking-mode="Ignore"><ui:VisualElement class="rf-button__ring-ink" picking-mode="Ignore" /></ui:VisualElement>
                             <rf:LineIcon name="record-icon" icon="Record" />
                             <ui:Label name="record-time" text="REC" />
                         </ui:VisualElement>

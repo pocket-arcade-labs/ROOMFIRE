@@ -470,3 +470,18 @@ Format: date — decision — why.
     tap. Outline and halo need the font rendered as SDF, which UI
     Toolkit does by default; check on the narrowest phone against a
     white wall, a window and a dark room.
+
+56. **2026-12-17 — HUD legibility review fixes.** In-match labels in
+    the multiplayer and Defend the Room overlays (team and score
+    captions, mode tag, kill feed, objective, streak buttons, overcharge
+    and spawn-protection labels) now read at the 32-unit body size
+    instead of the 28-unit caption floor, as item 4 asked; lobby, scan
+    and results screens keep the caption size. REC takes the 144-unit
+    floor and the press ring (squared to its plate), and so does the
+    multiplayer hold-to-interact button, which was still 112. The
+    spawn-protection label moved from 58% of the screen, where it met
+    the low-ammo prompt, to above the crosshair, clear of its widest
+    spread, and follows the crosshair onto the screen centre. A dimmed
+    RELOAD now dims only its icon and label, so its press ring stays at
+    full strength, and tap buttons clear their pressed state when the
+    OS cancels the touch.

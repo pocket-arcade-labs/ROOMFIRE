@@ -13,7 +13,7 @@
 .rf-glyph {
     -unity-text-outline-width: 1px;
     -unity-text-outline-color: var(--rf-glyph-edge);
-    text-shadow: 0 0 4px rgba(14, 15, 16, 0.8);
+    text-shadow: 0 0 4px var(--rf-glyph-edge);
 }
 
 .rf-plate {
@@ -32,7 +32,10 @@
 #top-bar { flex-direction: row; justify-content: space-between; align-items: flex-start; }
 #top-right { flex-direction: row; align-items: center; }
 #mode-label { font-size: var(--rf-type-body); }
-#record { flex-direction: row; align-items: center; }
+/* REC is a touch target too: the same floor and press ring as the round buttons, squared to its plate. */
+#record { flex-direction: row; align-items: center; justify-content: center; min-width: var(--rf-touch-min); min-height: var(--rf-touch-min); }
+#record > .rf-button__ring { border-radius: 22px; }
+#record > .rf-button__ring > .rf-button__ring-ink { border-radius: 19px; }
 #record-time { margin-left: var(--rf-space-1); -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-body); }
 .rf-recording #record-time { color: var(--rf-danger); }
 
@@ -78,8 +81,9 @@
 .rf-button--pressed { background-color: var(--rf-plate-strong); border-color: var(--rf-accent); }
 .rf-button--pressed > .rf-button__ring { display: flex; }
 .rf-button--active { border-color: var(--rf-accent); }
-/* Nothing to do (full magazine): still tappable, visibly at rest. */
-.rf-button--idle { opacity: 0.45; }
+/* Nothing to do (full magazine): still tappable, visibly at rest. Only the icon and label dim,
+   so the press ring stays at full strength. */
+.rf-button--idle > LineIcon, .rf-button--idle > .rf-button-label { opacity: 0.45; }
 .rf-button-label { font-size: var(--rf-type-caption); letter-spacing: 1px; -unity-font: var(--rf-font-bold); color: var(--rf-ink); margin-top: 4px; }
 
 #ammo { flex-direction: row; align-items: flex-end; margin-bottom: var(--rf-space-1); }

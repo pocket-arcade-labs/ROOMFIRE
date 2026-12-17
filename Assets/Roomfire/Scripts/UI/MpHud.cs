@@ -96,8 +96,6 @@ namespace Roomfire.UI
             _board = root.Q("mp-board");
             _healthFill = root.Q("mp-health-fill");
             _hitmarker = root.Q<HitMarker>("mp-hitmarker");
-            _safe.Changed += CentreHitmarker;
-            CentreHitmarker();
             _holdFill = root.Q("mp-hold-fill");
             _scoreABox = root.Q("mp-score-a");
             _scoreBBox = root.Q("mp-score-b");
@@ -117,6 +115,8 @@ namespace Roomfire.UI
             _modeTag = root.Q<Label>("mp-mode-tag");
             _health = root.Q<Label>("mp-health");
             _protected = root.Q<Label>("mp-protected");
+            _safe.Changed += CentreOnCrosshair;
+            CentreOnCrosshair();
             _deadTitle = root.Q<Label>("mp-dead-title");
             _deadBy = root.Q<Label>("mp-dead-by");
             _deadHint = root.Q<Label>("mp-dead-hint");
@@ -207,11 +207,15 @@ namespace Roomfire.UI
             }
         }
 
-        /// <summary>The hit marker frames the crosshair, which sits on the screen centre, not the safe area's.</summary>
-        private void CentreHitmarker()
+        /// <summary>
+        /// The hit marker and the spawn-protection label are placed from the crosshair, which sits on
+        /// the screen centre, not the safe area's.
+        /// </summary>
+        private void CentreOnCrosshair()
         {
             var offset = _safe.CentreOffset;
             _hitmarker.style.translate = new Translate(offset.x, offset.y);
+            _protected.style.translate = new Translate(0f, offset.y);
         }
 
         private static void Set(VisualElement e, bool on) => e.EnableInClassList("rf-hidden", !on);
