@@ -1,0 +1,337 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using Roomfire.Core;
+using Unity.Collections;
+using UnityEngine;
+using UnityEngine.Video;
+
+namespace Roomfire.Recording
+{
+    /// <summary>
+    /// Renders the per-player recap after the match (spec §11.1): intro card, beat-cut highlights,
+    /// stats card, outro, mixed with the music bed. Runs offline (the match is over), one output
+    /// frame per Unity frame with encoder backpressure, and reports progress for the progress bar.
+    /// Every frame goes through the FrameCompositor, so the watermark is always burned in.
+    /// </summary>
+    public sealed class RecapRenderer : MonoBehaviour
+    {
+        public const int Fps = 30;
+        private const float GameGain = 0.85f;
+        private const float MusicUnderClips = 0.55f;
+        private const float MusicOnCards = 0.85f;
+
+        private enum Kind { Intro, Clip, Stats, Outro }
+
+        private struct Section
+        {
+            public Kind Kind;
+            public double Start, End; // recap time
+            public RecapClip Clip;
+        }
+
+        private readonly List<Section> _sections = new List<Section>();
+        private readonly WaitForEndOfFrame _endOfFrame = new WaitForEndOfFrame();
+        private FrameCompositor _compositor;
+        private RecapCards _cards;
+        private VideoPlayer _player;
+        private string _playerPath;
+        private long _playerFrame = -1;
+        private bool _frameArrived;
+        private float[] _mix;
+        private int _channels, _sampleRate;
+        private long _audioPushed; // samples (interleaved)
+        private long _framesDelivered;
+        private float[] _audioChunk;
+
+        public bool IsRendering { get; private set; }
+        public float Progress { get; private set; }
+        public string OutputPath { get; private set; }
+        public event Action<float> ProgressChanged;
+        public event Action<string> Completed;
+        public event Action Failed;
+
+        public static RecapRenderer Create(Transform parent)
+        {
+            var go = new GameObject("RecapRenderer");
+            go.transform.SetParent(parent, false);
+            return go.AddComponent<RecapRenderer>();
+        }
+
+        public void Render(MatchRecording rec, RecapData data, MusicTrack music)
+        {
+            if (IsRendering) return;
+            StartCoroutine(RenderRoutine(rec, data, music ?? MusicTrack.Default()));
+        }
+
+        private IEnumerator RenderRoutine(MatchRecording rec, RecapData data, MusicTrack music)
+        {
+            IsRendering = true;
+            SetProgress(0f);
+            var plan = RecapPlanner.Plan(rec.Moments, rec.Footage(), music.Bpm);
+            BuildSections(plan);
+            double total = plan.TotalSeconds;
+
+            ClipRecorder.OutputSize(out int w, out int h);
+            _compositor = new FrameCompositor(w, h, WatermarkLayout.Default);
+            _compositor.FrameReady += OnFrame;
+            _cards = RecapCards.Create(transform, w, h);
+            _cards.SetData(data);
+            SetupPlayer();
+
+            _sampleRate = rec.SampleRate;
+            _channels = rec.Channels;
+            _mix = BuildAudioMix(rec, music, total);
+            _audioChunk = new float[_sampleRate * _channels / 10];
+            _audioPushed = 0;
+            _framesDelivered = 0;
+
+            OutputPath = Path.Combine(rec.Directory, "ROOMFIRE_recap.mp4");
+            var config = new EncoderConfig
+            {
+                Width = w,
+                Height = h,
+                Fps = Fps,
+                VideoBitrate = w >= 1080 ? 10_000_000 : 6_000_000,
+                PreferHevc = false, // share targets: H.264 (decision 13)
+                AudioSampleRate = _sampleRate,
+                AudioChannels = _channels,
+                AudioBitrate = 160_000,
+                AudioTracks = 1,
+                SegmentSeconds = 0f,
+                Realtime = false,
+            };
+            if (!ClipEncoder.Begin(OutputPath, config))
+            {
+                Finish(false);
+                yield break;
+            }
+
+            int totalFrames = Mathf.CeilToInt((float)(total * Fps));
+            for (int f = 0; f < totalFrames; f++)
+            {
+                double t = f / (double)Fps;
+                var sec = SectionAt(t);
+                Texture source;
+                if (sec.Kind == Kind.Clip)
+                {
+                    double s = sec.Clip.SourceStart + (t - sec.Start);
+                    yield return ShowSourceFrame(rec, s);
+                    source = _player.texture;
+                    if (source == null) source = _cards.Target; // decode failed: hold the card plate
+                    // Faces were already blurred when this footage was recorded.
+                }
+                else
+                {
+                    var card = sec.Kind == Kind.Intro ? RecapCards.Card.Intro : sec.Kind == Kind.Stats ? RecapCards.Card.Stats : RecapCards.Card.Outro;
+                    _cards.SetTime(card, (float)(t - sec.Start), (float)(sec.End - sec.Start));
+                    yield return _endOfFrame; // let the panel repaint into its texture
+                    source = _cards.Target;
+                }
+
+                while (!_compositor.CanSubmit || !ClipEncoder.CanAcceptVideo)
+                {
+                    if (ClipEncoder.State == EncoderState.Failed) { Finish(false); yield break; }
+                    yield return null;
+                }
+                _compositor.Submit(source, false, (long)(t * 1_000_000.0));
+                PushAudioUpTo(_framesDelivered / (double)Fps);
+                SetProgress(0.95f * (f + 1) / totalFrames);
+            }
+
+            _compositor.Flush();
+            PushAudioUpTo(total);
+            ClipEncoder.End();
+            while (ClipEncoder.State == EncoderState.Finishing || ClipEncoder.State == EncoderState.Recording) yield return null;
+            Finish(ClipEncoder.State == EncoderState.Done);
+        }
+
+        private void BuildSections(RecapPlan plan)
+        {
+            _sections.Clear();
+            double t = 0;
+            void Add(Kind k, double len, RecapClip clip = default)
+            {
+                _sections.Add(new Section { Kind = k, Start = t, End = t + len, Clip = clip });
+                t += len;
+            }
+            Add(Kind.Intro, plan.IntroSeconds);
+            foreach (var c in plan.Clips) Add(Kind.Clip, c.Duration, c);
+            Add(Kind.Stats, plan.StatsSeconds);
+            Add(Kind.Outro, plan.OutroSeconds);
+        }
+
+        private Section SectionAt(double t)
+        {
+            for (int i = 0; i < _sections.Count; i++)
+                if (t < _sections[i].End - 1e-9) return _sections[i];
+            return _sections[_sections.Count - 1];
+        }
+
+        // ---- Video decode: one VideoPlayer, stepped frame by frame (offline, exact).
+
+        private void SetupPlayer()
+        {
+            _player = gameObject.AddComponent<VideoPlayer>();
+            _player.playOnAwake = false;
+            _player.source = VideoSource.Url;
+            _player.renderMode = VideoRenderMode.APIOnly;
+            _player.audioOutputMode = VideoAudioOutputMode.None;
+            _player.skipOnDrop = false;
+            _player.waitForFirstFrame = true;
+            _player.sendFrameReadyEvents = true;
+            _player.frameReady += (p, idx) => { _playerFrame = idx; _frameArrived = true; };
+        }
+
+        private IEnumerator ShowSourceFrame(MatchRecording rec, double sourceTime)
+        {
+            RecordedSegment seg = null;
+            foreach (var s in rec.Segments)
+                if (!s.Deleted && sourceTime >= s.Start - 1e-3 && sourceTime <= s.End + 0.05) { seg = s; break; }
+            if (seg == null) yield break;
+
+            if (_playerPath != seg.Path)
+            {
+                _playerPath = seg.Path;
+                _player.url = seg.Path;
+                _player.Prepare();
+                float until = Time.realtimeSinceStartup + 5f;
+                while (!_player.isPrepared && Time.realtimeSinceStartup < until) yield return null;
+                if (!_player.isPrepared) { _playerPath = null; yield break; }
+                _player.Pause();
+                _playerFrame = -1;
+            }
+
+            double rate = _player.frameRate > 1 ? _player.frameRate : Fps;
+            long target = (long)Math.Round((sourceTime - seg.Start) * rate);
+            target = Math.Max(0, Math.Min(target, (long)_player.frameCount - 1));
+            if (target == _playerFrame) yield break;
+
+            _frameArrived = false;
+            if (target == _playerFrame + 1) _player.StepForward();
+            else _player.frame = target;
+            float deadline = Time.realtimeSinceStartup + 2f;
+            while (!_frameArrived && Time.realtimeSinceStartup < deadline) yield return null;
+        }
+
+        private void OnFrame(NativeArray<byte> nv12, long pts)
+        {
+            ClipEncoder.PushVideo(nv12, pts);
+            _framesDelivered++;
+        }
+
+        // ---- Audio: the whole mix is built up front (≈34 s), then fed in step with delivered video.
+
+        private float[] BuildAudioMix(MatchRecording rec, MusicTrack music, double total)
+        {
+            int ch = rec.Channels, sr = rec.SampleRate;
+            long frames = (long)Math.Ceiling(total * sr);
+            var mix = new float[frames * ch];
+
+            // Game audio under each highlight, 10 ms fades at the cuts.
+            if (File.Exists(rec.GameAudioPath))
+            {
+                using var pcm = new FileStream(rec.GameAudioPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                var bytes = new byte[4096 * ch * 2];
+                foreach (var sec in _sections)
+                {
+                    if (sec.Kind != Kind.Clip) continue;
+                    long dst = (long)(sec.Start * sr);
+                    long len = (long)((sec.End - sec.Start) * sr);
+                    long src = (long)(sec.Clip.SourceStart * sr);
+                    int fade = sr / 100;
+                    long done = 0;
+                    pcm.Position = Math.Min(src * ch * 2, pcm.Length);
+                    while (done < len)
+                    {
+                        int want = (int)Math.Min(4096, len - done);
+                        int read = pcm.Read(bytes, 0, want * ch * 2) / (ch * 2);
+                        if (read <= 0) break;
+                        for (int i = 0; i < read; i++)
+                        {
+                            long k = done + i;
+                            float env = Mathf.Min(1f, Mathf.Min(k, len - 1 - k) / (float)fade);
+                            for (int c = 0; c < ch; c++)
+                            {
+                                short v = (short)(bytes[(i * ch + c) * 2] | (bytes[(i * ch + c) * 2 + 1] << 8));
+                                long o = (dst + k) * ch + c;
+                                if (o < mix.Length) mix[o] += v / 32768f * GameGain * env;
+                            }
+                        }
+                        done += read;
+                    }
+                }
+            }
+
+            // Music: a beat lands exactly where the intro ends, so every cut is on a beat.
+            if (music != null && music.Clip != null && music.Clip.loadType == AudioClipLoadType.DecompressOnLoad)
+            {
+                var clip = music.Clip;
+                var src = new float[clip.samples * clip.channels];
+                clip.GetData(src, 0);
+                double beat = 60.0 / music.Bpm;
+                double intro = RecapPlanner.IntroSeconds;
+                double offset = music.FirstBeat + Math.Ceiling(intro / beat) * beat - intro;
+                double fadeOutStart = total - 0.6;
+                for (long i = 0; i < frames; i++)
+                {
+                    double t = i / (double)sr;
+                    double pos = (offset + t) * clip.frequency;
+                    long p0 = (long)pos;
+                    if (p0 + 1 >= clip.samples) break;
+                    float frac = (float)(pos - p0);
+                    float gain = music.Volume * (SectionAt(t).Kind == Kind.Clip ? MusicUnderClips : MusicOnCards);
+                    if (t > fadeOutStart) gain *= (float)Math.Max(0, (total - t) / 0.6);
+                    for (int c = 0; c < ch; c++)
+                    {
+                        int sc = Math.Min(c, clip.channels - 1);
+                        float a = src[p0 * clip.channels + sc], b = src[(p0 + 1) * clip.channels + sc];
+                        mix[i * ch + c] += (a + (b - a) * frac) * gain;
+                    }
+                }
+            }
+
+            // Gentle limiter so stacked gunfire and music never clip.
+            for (long i = 0; i < mix.Length; i++)
+            {
+                float x = mix[i];
+                mix[i] = x / (1f + Mathf.Abs(x) * 0.35f);
+            }
+            return mix;
+        }
+
+        private void PushAudioUpTo(double seconds)
+        {
+            long target = Math.Min((long)(seconds * _sampleRate) * _channels, _mix.Length);
+            while (_audioPushed < target)
+            {
+                int n = (int)Math.Min(_audioChunk.Length, target - _audioPushed);
+                Array.Copy(_mix, _audioPushed, _audioChunk, 0, n);
+                ClipEncoder.PushAudio(0, _audioChunk, n);
+                _audioPushed += n;
+            }
+        }
+
+        private void SetProgress(float p)
+        {
+            Progress = p;
+            ProgressChanged?.Invoke(p);
+        }
+
+        private void Finish(bool ok)
+        {
+            if (_compositor != null) { _compositor.Dispose(); _compositor = null; }
+            if (_cards != null) { Destroy(_cards.gameObject); _cards = null; }
+            if (_player != null) { Destroy(_player); _player = null; _playerPath = null; }
+            _mix = null;
+            IsRendering = false;
+            if (ok)
+            {
+                SetProgress(1f);
+                Completed?.Invoke(OutputPath);
+            }
+            else Failed?.Invoke();
+        }
+    }
+}

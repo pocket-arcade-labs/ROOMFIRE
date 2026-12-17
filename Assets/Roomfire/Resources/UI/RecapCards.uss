@@ -1,0 +1,115 @@
+/* Recap cards. Same tokens as the HUD: Inter only, 8 pt grid, flat fills, hairlines. */
+.rc-root {
+    position: absolute;
+    left: 0; top: 0; right: 0; bottom: 0;
+    background-color: rgb(14, 15, 16);
+}
+
+.rc-card {
+    position: absolute;
+    left: 0; top: 0; right: 0; bottom: 0;
+    align-items: center;
+    justify-content: center;
+    padding: var(--rf-space-8);
+    display: none;
+}
+
+.rc-card.rc-visible { display: flex; }
+
+.rc-kicker {
+    -unity-font-definition: var(--rf-font-semibold);
+    font-size: var(--rf-type-body);
+    letter-spacing: 6px;
+    color: var(--rf-accent);
+    margin-bottom: var(--rf-space-3);
+}
+
+.rc-display {
+    -unity-font-definition: var(--rf-font-bold);
+    font-size: 128px;
+    color: var(--rf-ink);
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.rc-rule {
+    width: 160px;
+    height: 2px;
+    background-color: var(--rf-hairline);
+    margin: var(--rf-space-4) 0;
+}
+
+.rc-body {
+    -unity-font-definition: var(--rf-font-medium);
+    font-size: var(--rf-type-title);
+    letter-spacing: 4px;
+    color: var(--rf-ink-dim);
+    -unity-text-align: middle-center;
+}
+
+.rc-grid {
+    flex-direction: row;
+    justify-content: center;
+    margin: var(--rf-space-6) 0;
+}
+
+.rc-stat {
+    width: 288px;
+    align-items: center;
+    border-left-width: 1px;
+    border-color: var(--rf-hairline);
+}
+
+.rc-stat:first-child { border-left-width: 0; }
+
+.rc-stat-value {
+    -unity-font-definition: var(--rf-font-bold);
+    font-size: var(--rf-type-display);
+    color: var(--rf-ink);
+}
+
+.rc-stat-label {
+    -unity-font-definition: var(--rf-font-semibold);
+    font-size: var(--rf-type-caption);
+    letter-spacing: 4px;
+    color: var(--rf-ink-dim);
+    margin-top: var(--rf-space-1);
+}
+
+.rc-badge {
+    -unity-font-definition: var(--rf-font-bold);
+    font-size: var(--rf-type-title);
+    letter-spacing: 8px;
+    color: rgb(14, 15, 16);
+    background-color: var(--rf-accent);
+    padding: var(--rf-space-1) var(--rf-space-4);
+    border-radius: var(--rf-radius);
+    display: none;
+}
+
+.rc-badge.rc-visible { display: flex; }
+
+.rc-mark {
+    width: 540px;
+    height: 370px;
+    -unity-background-scale-mode: scale-to-fit;
+    margin-bottom: var(--rf-space-6);
+}
+
+.rc-cta {
+    -unity-font-definition: var(--rf-font-bold);
+    font-size: var(--rf-type-title);
+    letter-spacing: 6px;
+    color: var(--rf-ink);
+    border-width: 2px;
+    border-color: var(--rf-ink);
+    border-radius: var(--rf-radius);
+    padding: var(--rf-space-2) var(--rf-space-6);
+    margin-top: var(--rf-space-6);
+}
+
+.rc-badges {
+    flex-direction: row;
+    margin-top: var(--rf-space-4);
+    height: 96px;
+}

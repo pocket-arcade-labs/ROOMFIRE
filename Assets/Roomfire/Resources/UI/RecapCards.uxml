@@ -1,0 +1,28 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- Recap cards, rendered off-screen at 1080x1920 (spec §11.1). One visible at a time. -->
+    <ui:VisualElement name="cards" class="rc-root">
+        <ui:VisualElement name="intro" class="rc-card">
+            <ui:Label name="intro-result" class="rc-kicker" text="VICTORY" />
+            <ui:Label name="intro-name" class="rc-display" text="PLAYER" />
+            <ui:VisualElement class="rc-rule" />
+            <ui:Label name="intro-mode" class="rc-body" text="TEAM DEATHMATCH" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="stats" class="rc-card">
+            <ui:Label name="stats-title" class="rc-kicker" text="MATCH STATS" />
+            <ui:VisualElement class="rc-grid">
+                <ui:VisualElement class="rc-stat"><ui:Label name="stat-kills" class="rc-stat-value" text="0" /><ui:Label class="rc-stat-label" text="KILLS" /></ui:VisualElement>
+                <ui:VisualElement class="rc-stat"><ui:Label name="stat-kd" class="rc-stat-value" text="0.00" /><ui:Label class="rc-stat-label" text="K/D" /></ui:VisualElement>
+                <ui:VisualElement class="rc-stat"><ui:Label name="stat-acc" class="rc-stat-value" text="0%" /><ui:Label class="rc-stat-label" text="ACCURACY" /></ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Label name="stats-mvp" class="rc-badge" text="MVP" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="outro" class="rc-card rc-outro">
+            <ui:VisualElement name="outro-mark" class="rc-mark" />
+            <ui:Label name="outro-slogan" class="rc-body" text="THE ROOM IS THE ARENA" />
+            <ui:Label name="outro-cta" class="rc-cta" text="PLAY ROOMFIRE" />
+            <ui:VisualElement name="outro-badges" class="rc-badges" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
