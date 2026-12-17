@@ -11,6 +11,10 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   outro adds the slogan "YOUR ROOM · YOUR BATTLEFIELD" and the publisher line.
 
 ### Added
+- M4 in multiplayer (in progress): pick one of six weapons before a match,
+  XP and levels kept on the phone with XP and level-up on the results screen,
+  killstreak buttons (Room Scan, Overcharge, Sentry Drop) with host-checked
+  activation, a host-run sentry turret and enemy reveal markers.
 - Same-room multiplayer (M3, in progress): LAN sessions for up to 8 phones
   over Netcode for GameObjects, host-authoritative. Host a room and friends
   join by scanning its QR code; everyone locks to the host's on-screen origin

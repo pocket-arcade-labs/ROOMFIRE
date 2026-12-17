@@ -88,3 +88,17 @@
 .rf-mp__interact-label { margin-bottom: 8px; }
 .rf-mp__interact-track { width: 400px; height: 6px; background-color: var(--rf-hairline); }
 .rf-mp__interact-fill { height: 6px; width: 0; background-color: var(--rf-ink); }
+
+.rf-mp__level { color: var(--rf-ink-dim); margin-bottom: var(--rf-space-2); letter-spacing: 2px; }
+.rf-mp__loadout { align-items: center; min-width: 520px; }
+.rf-mp__loadout-class { color: var(--rf-ink-dim); letter-spacing: 2px; }
+.rf-mp__streaks { position: absolute; right: var(--rf-space-3); top: 560px; align-items: flex-end; }
+.rf-mp__streak {
+    min-width: 260px; min-height: var(--rf-touch-min); margin-bottom: var(--rf-space-1);
+    font-size: var(--rf-type-caption); -unity-font: var(--rf-font-bold); color: var(--rf-ink); letter-spacing: 1px;
+    background-color: var(--rf-plate-strong); border-width: 2px; border-color: var(--rf-ink); border-radius: var(--rf-radius);
+}
+.rf-mp__overcharge { position: absolute; left: 0; right: 0; top: 62%; -unity-text-align: middle-center; color: var(--rf-accent); letter-spacing: 3px; }
+.rf-mp__xp { margin-top: var(--rf-space-1); }
+.rf-mp__xp-track { align-self: stretch; height: 6px; background-color: var(--rf-hairline); margin: var(--rf-space-1) 0 var(--rf-space-2); }
+.rf-mp__xp-fill { height: 6px; width: 0; background-color: var(--rf-ink); }

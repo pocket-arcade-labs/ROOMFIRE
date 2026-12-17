@@ -35,7 +35,11 @@ namespace Roomfire.UI
         private Label _homeNote, _code, _mode, _lobbyNote, _scanTitle, _scanText, _waitText, _scoreA, _scoreB, _scoreALabel, _scoreBLabel;
         private Label _clock, _modeTag, _health, _protected, _deadTitle, _deadBy, _deadHint, _overTitle, _overMvp;
         private VisualElement _scoreABox, _scoreBBox, _interact, _interactFill;
-        private Label _objective, _interactLabel;
+        private Label _objective, _interactLabel, _level, _overXp, _overcharge, _lobbyWeapon, _lobbyClass, _waitWeapon, _waitClass;
+        private VisualElement _overXpFill;
+        private readonly Button[] _streaks = new Button[4];
+        private int _shownStreakMask = -1;
+        private bool _shownOvercharge;
         private int _interactPointer = -1;
         private bool _shownInteract;
         private Button _start;
@@ -55,6 +59,8 @@ namespace Roomfire.UI
         public event Action ShowMarkerRequested, MarkerDoneRequested, StartRequested, CloseRequested;
         /// <summary>The S&amp;D hold button was pressed (true) or released (false).</summary>
         public event Action<bool> InteractHeld;
+        public event Action<int> WeaponStepRequested;
+        public event Action<Roomfire.Core.Killstreak> StreakRequested;
         public event Action ScanCancelRequested, RescanRequested, LeaveRequested, AgainRequested;
 
         public void Init(GameConfig config)
@@ -113,6 +119,25 @@ namespace Roomfire.UI
             _overMvp = root.Q<Label>("mp-over-mvp");
             for (int i = 0; i < FeedLines; i++) _feed[i] = root.Q<Label>("mp-feed-" + i);
             _objective = root.Q<Label>("mp-objective");
+            _level = root.Q<Label>("mp-level");
+            _overXp = root.Q<Label>("mp-over-xp");
+            _overXpFill = root.Q("mp-over-xp-fill");
+            _overcharge = root.Q<Label>("mp-overcharge");
+            _lobbyWeapon = root.Q<Label>("mp-lobby-weapon");
+            _lobbyClass = root.Q<Label>("mp-lobby-weapon-class");
+            _waitWeapon = root.Q<Label>("mp-wait-weapon");
+            _waitClass = root.Q<Label>("mp-wait-weapon-class");
+            foreach (var n in new[] { "lobby", "wait" })
+            {
+                root.Q<Button>("mp-" + n + "-weapon-prev").clicked += () => WeaponStepRequested?.Invoke(-1);
+                root.Q<Button>("mp-" + n + "-weapon-next").clicked += () => WeaponStepRequested?.Invoke(1);
+            }
+            for (int k = 1; k <= 3; k++)
+            {
+                var kind = (Roomfire.Core.Killstreak)k;
+                _streaks[k] = root.Q<Button>("mp-streak-" + k);
+                _streaks[k].clicked += () => StreakRequested?.Invoke(kind);
+            }
             _interact = root.Q("mp-interact");
             _interactFill = root.Q("mp-interact-fill");
             _interactLabel = root.Q<Label>("mp-interact-label");
@@ -162,6 +187,9 @@ namespace Roomfire.UI
             _root.pickingMode = PickingMode.Ignore;
             if (s == Screen.Match)
             {
+                _shownStreakMask = -1;
+                _shownOvercharge = true;
+                SetStreaks(0, false);
                 _shownHealth = _shownClock = -1;
                 _shownA = _shownB = int.MinValue;
                 for (int i = 0; i < FeedLines; i++) { _feed[i].text = ""; _feedUntil[i] = 0f; _feed[i].AddToClassList("rf-mp__feed-line--empty"); }
@@ -324,6 +352,29 @@ namespace Roomfire.UI
             _interactFill.style.width = Length.Percent(Mathf.Clamp01(progress) * 100f);
         }
 
+        public void SetLevel(string text) => _level.text = text;
+
+        public void SetWeapon(string name, string weaponClass)
+        {
+            _lobbyWeapon.text = _waitWeapon.text = name;
+            _lobbyClass.text = _waitClass.text = weaponClass;
+        }
+
+        /// <summary>Earned killstreak buttons (bit per kind) and the Overcharge label.</summary>
+        public void SetStreaks(int mask, bool overcharged)
+        {
+            if (mask != _shownStreakMask)
+            {
+                _shownStreakMask = mask;
+                for (int k = 1; k <= 3; k++) _streaks[k].EnableInClassList("rf-hidden", (mask & (1 << k)) == 0);
+            }
+            if (overcharged != _shownOvercharge)
+            {
+                _shownOvercharge = overcharged;
+                _overcharge.EnableInClassList("rf-hidden", !overcharged);
+            }
+        }
+
         public void PushFeed(string line)
         {
             for (int i = FeedLines - 1; i > 0; i--)
@@ -360,10 +411,12 @@ namespace Roomfire.UI
 
         // ------------------------------------------------------------------ results
 
-        public void ShowOver(string title, string mvp, IReadOnlyList<MpRosterEntry> rows, bool canRestart)
+        public void ShowOver(string title, string mvp, string xp, float levelProgress, IReadOnlyList<MpRosterEntry> rows, bool canRestart)
         {
             _overTitle.text = title;
             _overMvp.text = mvp;
+            _overXp.text = xp;
+            _overXpFill.style.width = Length.Percent(Mathf.Clamp01(levelProgress) * 100f);
             _board.Clear();
             _board.Add(Row("PLAYER", "K", "D", "SCORE", false, Roomfire.Core.Team.None));
             for (int i = 0; i < rows.Count; i++)

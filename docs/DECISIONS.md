@@ -216,3 +216,16 @@ Format: date — decision — why.
     room they are flat floor rings, flag poles and spinning tag diamonds in
     team colours. S&D plant and defuse use a hold button that appears only
     inside a site; the clock shows round time, then the bomb fuse.
+40. **2026-12-17 — M4 in the shared match.** Loadout: each player picks one of
+    the six weapons in the lobby or waiting screen; the host applies it at
+    the start and, if changed while dead, on the next life (Gun Game keeps
+    its ladder). XP and level are kept on the phone (lifetime XP in player
+    prefs, `Progression` curve, level 50 cap); the results screen shows the
+    XP earned, the level and a level-up. Killstreaks (3 / 5 / 7 kills) show as
+    buttons when earned and are activated through the host, which checks
+    they were earned. Room Scan marks every living enemy with a red floor-to-
+    head post for 6 s on the activator's side. Overcharge is +25% damage for
+    10 s, applied by the host. Sentry Drop is a host-run turret at the
+    activator's feet (5 m range, 12 damage every 0.4 s, 30 s; `Sentry`, tested)
+    drawn as a post and its range ring. With no room mesh it cannot see
+    walls, so range and damage stay low.

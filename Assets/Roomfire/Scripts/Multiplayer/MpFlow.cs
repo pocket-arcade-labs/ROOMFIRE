@@ -22,6 +22,9 @@ namespace Roomfire.Multiplayer
         private enum State { Off, Home, HostLobby, HostMarker, ScanQr, Connecting, ScanOrigin, ClientWait, Match, Over }
 
         private const string NamePref = "rf.mp.name";
+        private const string WeaponPref = "rf.mp.weapon";
+        private const string XpPref = "rf.xp";
+        private const int MaxSentries = 4;
         private const float ConnectTimeout = 10f;
         private const int RingPoints = 48;
         private const float KillCamLineWidth = 0.02f;
@@ -67,6 +70,14 @@ namespace Roomfire.Multiplayer
         private UniversalAdditionalCameraData _cameraData, _viewModelData;
         private LineRenderer _ringA, _ringB, _killLine;
         private ObjectiveVisuals _objectives;
+        private int _weaponId;
+        // Killstreak marks: Room Scan reveals enemies, Sentry shows its post and range.
+        private LineRenderer[] _scanLines, _sentryRings, _sentryPosts;
+        private readonly float[] _sentryUntil = new float[MaxSentries];
+        private readonly Vector3[] _sentryPos = new Vector3[MaxSentries];
+        private float _scanUntil;
+        private Team _scanTeam;
+        private int _scanOwner = -1;
         private float _nextObjectiveText;
         private readonly Vector3[] _ringScratch = new Vector3[RingPoints];
         private readonly Vector3[] _lineScratch = new Vector3[2];
@@ -114,6 +125,20 @@ namespace Roomfire.Multiplayer
             _ringB = CreateLine("BaseBravo", transform, ColorOf(Team.Bravo), 0.03f, RingPoints, true);
             _killLine = CreateLine("KillCamLine", transform, new Color(0.89f, 0.27f, 0.22f, 0.9f), KillCamLineWidth, 2, false);
             _objectives = ObjectiveVisuals.Create(transform);
+            _scanLines = new LineRenderer[NetSession.MaxPlayers];
+            for (int i = 0; i < _scanLines.Length; i++)
+                _scanLines[i] = CreateLine("ScanMark" + i, transform, new Color(0.89f, 0.27f, 0.22f, 0.9f), 0.04f, 2, false);
+            _sentryRings = new LineRenderer[MaxSentries];
+            _sentryPosts = new LineRenderer[MaxSentries];
+            for (int i = 0; i < MaxSentries; i++)
+            {
+                _sentryRings[i] = CreateLine("SentryRange" + i, transform, ColorOf(Team.None), 0.02f, RingPoints, true);
+                _sentryPosts[i] = CreateLine("SentryPost" + i, transform, ColorOf(Team.None), 0.06f, 2, false);
+            }
+            _weaponId = PlayerPrefs.GetInt(WeaponPref, config.DefaultWeaponId);
+            if (!WeaponCatalog.IsValid(_weaponId)) _weaponId = WeaponCatalog.CorvinRifle;
+            _hud.WeaponStepRequested += StepWeapon;
+            _hud.StreakRequested += k => { if (_match != null && _state == State.Match) _match.UseStreak(k); };
             _hud.InteractHeld += held => { if (_match != null) _match.SetInteract(held); };
             ShowWorldMarks(false);
         }
@@ -124,8 +149,38 @@ namespace Roomfire.Multiplayer
         {
             BodyCheckSetup.SetActive(true);
             _state = State.Home;
+            _hud.SetLevel("LEVEL " + Progression.LevelForXp(LoadXp()));
+            _hud.SetWeapon(WeaponName(_weaponId), ClassName(_weaponId));
             _hud.ShowHome(PlayerPrefs.GetString(NamePref, "PLAYER"));
         }
+
+        private void StepWeapon(int delta)
+        {
+            int n = WeaponCatalog.MorrowLmg - WeaponCatalog.WaspSidearm + 1;
+            _weaponId = WeaponCatalog.WaspSidearm + ((_weaponId - WeaponCatalog.WaspSidearm + delta) % n + n) % n;
+            PlayerPrefs.SetInt(WeaponPref, _weaponId);
+            _hud.SetWeapon(WeaponName(_weaponId), ClassName(_weaponId));
+            if (_match != null) _match.SetLoadout(_weaponId);
+        }
+
+        private static string WeaponName(int id) =>
+            id > 0 && id < WeaponCatalog.DisplayNames.Length ? WeaponCatalog.DisplayNames[id].ToUpperInvariant() : "";
+
+        private static string ClassName(int id)
+        {
+            switch (WeaponCatalog.Get(id).Class)
+            {
+                case WeaponClass.Sidearm: return "SIDEARM";
+                case WeaponClass.Smg: return "SMG";
+                case WeaponClass.AssaultRifle: return "ASSAULT RIFLE";
+                case WeaponClass.Shotgun: return "SHOTGUN";
+                case WeaponClass.Marksman: return "MARKSMAN RIFLE";
+                case WeaponClass.Lmg: return "LMG";
+                default: return "";
+            }
+        }
+
+        private static long LoadXp() => long.TryParse(PlayerPrefs.GetString(XpPref, "0"), out var v) ? v : 0L;
 
         /// <summary>Leaves the room and hides the overlay. <paramref name="notify"/> raises <see cref="ExitRequested"/>.</summary>
         public void Exit(bool notify = true)
@@ -160,6 +215,7 @@ namespace Roomfire.Multiplayer
             SetGreyscale(false);
             ShowWorldMarks(false);
             _killLine.enabled = false;
+            ClearStreakMarks();
             _haveLastDeath = false;
             _shownLife = LifeState.Alive;
             if (_equippedId != _config.DefaultWeaponId) Equip(_config.DefaultWeaponId);
@@ -361,6 +417,8 @@ namespace Roomfire.Multiplayer
 
         private void HookMatch()
         {
+            _match.StreakUsed += OnStreak;
+            _match.SetLoadout(_weaponId);
             _match.KillReported += OnKill;
             _match.LocalDamaged += (attacker, hp) => { _hp = hp; _hpAt = Time.unscaledTime; };
             _match.HitConfirmed += (victim, killed) => _hud.ShowHitmarker(killed);
@@ -418,6 +476,7 @@ namespace Roomfire.Multiplayer
             SetGreyscale(false);
             _killLine.enabled = false;
             ShowWorldMarks(false);
+            ClearStreakMarks();
             WeaponHudRequested?.Invoke(false, null);
 
             var rules = RulesFor(_match.Mode);
@@ -427,8 +486,19 @@ namespace Roomfire.Multiplayer
             else if (rules.Teams) title = me.Team == res.WinningTeam ? "VICTORY" : "DEFEAT";
             else title = res.WinningPlayerId == _session.LocalPlayerId ? "VICTORY" : _session.NameOf(res.WinningPlayerId) + " WINS";
             string mvp = res.MvpId < NetSession.MaxPlayers ? "MVP   " + _session.NameOf(res.MvpId) : "";
+            // XP and level (kept on this phone).
+            int xp = Progression.MatchXp(me.Score, title == "VICTORY", true);
+            long total = LoadXp();
+            int before = Progression.LevelForXp(total);
+            total += xp;
+            PlayerPrefs.SetString(XpPref, total.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            PlayerPrefs.Save();
+            int after = Progression.LevelForXp(total, out long into);
+            float levelProgress = after >= Progression.MaxLevel ? 1f : (float)into / Progression.XpToAdvance(after);
+            string xpLine = "+" + xp + " XP   LEVEL " + after + (after > before ? "   LEVEL UP" : "");
+
             BuildRoster(true);
-            _hud.ShowOver(title, mvp, _roster, _session.IsHost);
+            _hud.ShowOver(title, mvp, xpLine, levelProgress, _roster, _session.IsHost);
             _state = State.Over;
 
             if (_recording)
@@ -504,6 +574,8 @@ namespace Roomfire.Multiplayer
                 foreach (var kv in _match.Views) if (kv.Key != _session.LocalPlayerId && kv.Value.Kills > b) b = kv.Value.Kills;
             }
             _hud.SetMatch(a, b, clock, me.Life == LifeState.Alive ? _hp : 0f, me.Protected && me.Life == LifeState.Alive);
+            _hud.SetStreaks(me.Life == LifeState.Alive ? me.StreakMask : 0, me.Overcharged);
+            UpdateStreakMarks(me);
 
             if (me.WeaponId > 0 && me.WeaponId != _equippedId) Equip(me.WeaponId);
 
@@ -633,6 +705,96 @@ namespace Roomfire.Multiplayer
                 case FlagState.Dropped: return "DROPPED";
                 default: return "HOME";
             }
+        }
+
+        // ------------------------------------------------------------------ killstreaks
+
+        private void OnStreak(int player, Killstreak kind, Vector3 sharedPos)
+        {
+            if (_match == null) return;
+            string name = _session.NameOf(player);
+            switch (kind)
+            {
+                case Killstreak.RoomScan:
+                    _hud.PushFeed(name + "   ROOM SCAN");
+                    _match.Views.TryGetValue(player, out var v);
+                    _scanOwner = player;
+                    _scanTeam = v.Team;
+                    _scanUntil = Time.unscaledTime + Killstreaks.RoomScanSeconds;
+                    break;
+                case Killstreak.Overcharge:
+                    _hud.PushFeed(name + "   OVERCHARGE");
+                    break;
+                case Killstreak.SentryDrop:
+                    _hud.PushFeed(name + "   SENTRY");
+                    for (int i = 0; i < MaxSentries; i++)
+                    {
+                        if (_sentryUntil[i] > Time.unscaledTime) continue;
+                        _sentryUntil[i] = Time.unscaledTime + Killstreaks.SentrySeconds;
+                        _sentryPos[i] = sharedPos;
+                        _match.Views.TryGetValue(player, out var owner);
+                        var col = ColorOf(RulesFor(_match.Mode).Teams ? owner.Team : Team.None);
+                        _sentryRings[i].startColor = _sentryRings[i].endColor = col;
+                        _sentryPosts[i].startColor = _sentryPosts[i].endColor = col;
+                        break;
+                    }
+                    break;
+            }
+        }
+
+        private void UpdateStreakMarks(in NetPlayerView me)
+        {
+            float t = Time.unscaledTime;
+            // Room Scan: the activator's side sees every enemy as a red post for a few seconds.
+            bool scanForMe = t < _scanUntil &&
+                (_scanOwner == _session.LocalPlayerId || (RulesFor(_match.Mode).Teams && _scanTeam == me.Team && me.Team != Team.None));
+            int n = 0;
+            if (scanForMe)
+            {
+                foreach (var kv in _match.Remotes)
+                {
+                    if (n >= _scanLines.Length) break;
+                    if (!_match.Views.TryGetValue(kv.Key, out var v) || v.Life != LifeState.Alive) continue;
+                    if (kv.Key == _scanOwner || (RulesFor(_match.Mode).Teams && v.Team == _scanTeam)) continue;
+                    var p = kv.Value.DevicePosition;
+                    var floor = SharedOrigin.ToWorld(new Vector3(0f, _match.FloorY, 0f)).y;
+                    _lineScratch[0] = new Vector3(p.x, floor, p.z);
+                    _lineScratch[1] = new Vector3(p.x, p.y + 0.4f, p.z);
+                    _scanLines[n].SetPositions(_lineScratch);
+                    _scanLines[n].enabled = true;
+                    n++;
+                }
+            }
+            for (int i = n; i < _scanLines.Length; i++) if (_scanLines[i].enabled) _scanLines[i].enabled = false;
+
+            for (int i = 0; i < MaxSentries; i++)
+            {
+                bool on = t < _sentryUntil[i];
+                if (on)
+                {
+                    var c = _sentryPos[i];
+                    for (int k = 0; k < RingPoints; k++)
+                    {
+                        float a = k * (Mathf.PI * 2f / RingPoints);
+                        _ringScratch[k] = SharedOrigin.ToWorld(new Vector3(c.x + Mathf.Cos(a) * Sentry.Range, _match.FloorY + 0.01f, c.z + Mathf.Sin(a) * Sentry.Range));
+                    }
+                    _sentryRings[i].SetPositions(_ringScratch);
+                    var foot = SharedOrigin.ToWorld(new Vector3(c.x, _match.FloorY, c.z));
+                    _lineScratch[0] = foot;
+                    _lineScratch[1] = foot + Vector3.up * 0.6f;
+                    _sentryPosts[i].SetPositions(_lineScratch);
+                }
+                _sentryRings[i].enabled = on;
+                _sentryPosts[i].enabled = on;
+            }
+        }
+
+        private void ClearStreakMarks()
+        {
+            _scanUntil = 0f;
+            _scanOwner = -1;
+            for (int i = 0; i < _scanLines.Length; i++) _scanLines[i].enabled = false;
+            for (int i = 0; i < MaxSentries; i++) { _sentryUntil[i] = 0f; _sentryRings[i].enabled = _sentryPosts[i].enabled = false; }
         }
 
         private void UpdateKillLine()

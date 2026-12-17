@@ -7,6 +7,7 @@
         <ui:VisualElement name="mp-home" class="rf-overlay rf-hidden">
             <ui:Label text="PLAY WITH FRIENDS" class="rf-title" />
             <ui:Label text="Everyone on the same Wi-Fi or one phone's hotspot. Up to 8 players." class="rf-label" />
+            <ui:Label name="mp-level" text="LEVEL 1" class="rf-caption rf-mp__level" />
             <ui:TextField name="mp-name" label="YOUR NAME" max-length="16" class="rf-mp__name" />
             <ui:Button name="mp-host" text="HOST A ROOM" class="rf-cta" />
             <ui:Button name="mp-join" text="JOIN WITH QR CODE" class="rf-cta rf-cta--secondary" />
@@ -24,6 +25,14 @@
                 <ui:Button name="mp-mode-prev" text="&lt;" class="rf-mp__arrow" />
                 <ui:Label name="mp-mode" text="TEAM DEATHMATCH" class="rf-label rf-mp__mode" />
                 <ui:Button name="mp-mode-next" text="&gt;" class="rf-mp__arrow" />
+            </ui:VisualElement>
+            <ui:VisualElement class="rf-mp__mode-row">
+                <ui:Button name="mp-lobby-weapon-prev" text="&lt;" class="rf-mp__arrow" />
+                <ui:VisualElement class="rf-mp__loadout">
+                    <ui:Label name="mp-lobby-weapon" text="CORVIN AR-7" class="rf-label rf-mp__mode" />
+                    <ui:Label name="mp-lobby-weapon-class" text="ASSAULT RIFLE" class="rf-caption rf-mp__loadout-class" />
+                </ui:VisualElement>
+                <ui:Button name="mp-lobby-weapon-next" text="&gt;" class="rf-mp__arrow" />
             </ui:VisualElement>
             <ui:Button name="mp-show-marker" text="SHOW ORIGIN MARKER" class="rf-cta rf-cta--secondary" />
             <ui:Button name="mp-start" text="START MATCH" class="rf-cta" />
@@ -54,6 +63,14 @@
             <ui:Label text="IN THE ROOM" class="rf-title" />
             <ui:Label name="mp-wait-text" text="Waiting for the host to start." class="rf-label" />
             <ui:VisualElement name="mp-wait-players" class="rf-mp__players" />
+            <ui:VisualElement class="rf-mp__mode-row">
+                <ui:Button name="mp-wait-weapon-prev" text="&lt;" class="rf-mp__arrow" />
+                <ui:VisualElement class="rf-mp__loadout">
+                    <ui:Label name="mp-wait-weapon" text="CORVIN AR-7" class="rf-label rf-mp__mode" />
+                    <ui:Label name="mp-wait-weapon-class" text="ASSAULT RIFLE" class="rf-caption rf-mp__loadout-class" />
+                </ui:VisualElement>
+                <ui:Button name="mp-wait-weapon-next" text="&gt;" class="rf-mp__arrow" />
+            </ui:VisualElement>
             <ui:Button name="mp-rescan" text="RE-SCAN ORIGIN MARKER" class="rf-cta rf-cta--secondary" />
             <ui:Button name="mp-leave" text="LEAVE" class="rf-cta rf-cta--secondary" />
         </ui:VisualElement>
@@ -98,6 +115,12 @@
                     <ui:VisualElement name="mp-interact-fill" class="rf-mp__interact-fill" picking-mode="Ignore" />
                 </ui:VisualElement>
             </ui:VisualElement>
+            <ui:VisualElement name="mp-streaks" class="rf-mp__streaks">
+                <ui:Button name="mp-streak-1" text="ROOM SCAN" class="rf-mp__streak rf-hidden" />
+                <ui:Button name="mp-streak-2" text="OVERCHARGE" class="rf-mp__streak rf-hidden" />
+                <ui:Button name="mp-streak-3" text="SENTRY" class="rf-mp__streak rf-hidden" />
+            </ui:VisualElement>
+            <ui:Label name="mp-overcharge" text="OVERCHARGE" class="rf-caption rf-mp__overcharge rf-hidden" picking-mode="Ignore" />
             <ui:Label name="mp-protected" text="SPAWN PROTECTION" class="rf-caption rf-mp__protected rf-hidden" picking-mode="Ignore" />
         </ui:VisualElement>
 
@@ -115,6 +138,10 @@
         <ui:VisualElement name="mp-over" class="rf-overlay rf-hidden">
             <ui:Label name="mp-over-title" text="VICTORY" class="rf-display" />
             <ui:Label name="mp-over-mvp" text="" class="rf-label" />
+            <ui:Label name="mp-over-xp" text="" class="rf-label rf-mp__xp" />
+            <ui:VisualElement class="rf-mp__xp-track">
+                <ui:VisualElement name="mp-over-xp-fill" class="rf-mp__xp-fill" />
+            </ui:VisualElement>
             <ui:VisualElement name="mp-board" class="rf-mp__board" />
             <ui:Button name="mp-over-lobby" text="BACK TO ROOM" class="rf-cta" />
             <ui:Button name="mp-over-leave" text="LEAVE" class="rf-cta rf-cta--secondary" />

@@ -17,6 +17,11 @@ namespace Roomfire.Multiplayer
         public int Kills, Deaths, Score, WeaponId;
         /// <summary>Walk-back respawn hold progress 0..1.</summary>
         public float Hold;
+        /// <summary>Earned, unused killstreaks: bit (1 &lt;&lt; (int)Killstreak).</summary>
+        public int StreakMask;
+        public bool Overcharged;
+
+        public bool HasStreak(Killstreak k) => (StreakMask & (1 << (int)k)) != 0;
     }
 
     /// <summary>
@@ -42,6 +47,8 @@ namespace Roomfire.Multiplayer
         public event Action<int, bool> HitConfirmed;
         public event Action<MatchPhase> PhaseChanged;
         public event Action<MatchResult> MatchEnded;
+        /// <summary>A killstreak went off: player, kind, position in shared space.</summary>
+        public event Action<int, Killstreak, Vector3> StreakUsed;
 
         public NetSession Session { get; private set; }
         public Match HostMatch { get; private set; }
@@ -72,6 +79,11 @@ namespace Roomfire.Multiplayer
         private readonly Dictionary<int, bool> _interact = new Dictionary<int, bool>();
         private double _lastTrackerTick;
         private bool _localInteract;
+
+        // M4: loadouts and killstreaks.
+        private readonly Dictionary<int, int> _loadouts = new Dictionary<int, int>();
+        private readonly Dictionary<int, V3> _feet = new Dictionary<int, V3>();
+        private readonly List<Sentry> _sentries = new List<Sentry>(4);
 
         /// <summary>Zones, flags, bomb sites and bases, derived from the two bases on every device.</summary>
         public ObjectiveLayout Layout { get; private set; } = new ObjectiveLayout();
@@ -163,7 +175,9 @@ namespace Roomfire.Multiplayer
             for (int i = 0; i < _scratchIds.Count; i++)
             {
                 var team = rules.Teams ? (i % 2 == 0 ? Team.Alpha : Team.Bravo) : Team.None;
-                int weapon = mode == GameModeKind.GunGame ? WeaponCatalog.GunGameLadder[0] : WeaponCatalog.CorvinRifle;
+                int weapon = mode == GameModeKind.GunGame ? WeaponCatalog.GunGameLadder[0]
+                           : _loadouts.TryGetValue(_scratchIds[i], out var chosen) && WeaponCatalog.IsValid(chosen) ? chosen
+                           : WeaponCatalog.CorvinRifle;
                 HostMatch.AddPlayer(_scratchIds[i], team, weapon);
             }
             Session.MatchLocked = !rules.RespawnEnabled;
@@ -172,6 +186,7 @@ namespace Roomfire.Multiplayer
             HostMatch.RoundEnded += _ => _tracker.ResetRound();
             _lastTrackerTick = 0;
             _interact.Clear();
+            _sentries.Clear();
             Objectives.Mode = mode;
             HostMatch.Start(Session.Now);
             foreach (var id in _scratchIds) SendSetup(id);
@@ -236,6 +251,13 @@ namespace Roomfire.Multiplayer
             double dt = _lastTrackerTick > 0 ? Math.Min(0.25, now - _lastTrackerTick) : 0.0;
             _lastTrackerTick = now;
             _tracker.Tick(now, dt, _objPlayers);
+            _feet.Clear();
+            for (int i = 0; i < _objPlayers.Count; i++) _feet[_objPlayers[i].Id] = _objPlayers[i].Feet;
+            for (int i = _sentries.Count - 1; i >= 0; i--)
+            {
+                if (_sentries[i].Expired(now)) { _sentries.RemoveAt(i); continue; }
+                _sentries[i].Tick(HostMatch, _feet, now);
+            }
             foreach (var kv in _tracker.RespawnProgress) _holds[kv.Key] = kv.Value;
             HostMatch.Tick(now);
 
@@ -428,6 +450,7 @@ namespace Roomfire.Multiplayer
                 w.I32(p.Score);
                 w.U8((byte)p.WeaponId);
                 w.U8((byte)(Mathf.Clamp01(_holds.TryGetValue(p.Id, out var hold) ? hold : 0f) * 255f));
+                w.U8((byte)((p.EarnedStreakMask & 0x0F) | (p.HasOvercharge(now) ? 0x80 : 0)));
             }
             Session.SendToAll(w, true);
 
@@ -439,6 +462,47 @@ namespace Roomfire.Multiplayer
                 Objectives.Write(ref o);
                 Session.SendToAll(o, false, except: Session.LocalPlayerId);
             }
+        }
+
+        /// <summary>Weapon for the next match (or the next life, if chosen while dead).</summary>
+        public void SetLoadout(int weaponId)
+        {
+            if (!WeaponCatalog.IsValid(weaponId)) return;
+            if (Session.IsHost) { HostLoadout(Session.LocalPlayerId, weaponId); return; }
+            var w = Session.Begin(NetMsg.Loadout);
+            w.U8((byte)weaponId);
+            Session.SendToHost(w, true);
+        }
+
+        private void HostLoadout(int player, int weaponId)
+        {
+            if (!WeaponCatalog.IsValid(weaponId)) return;
+            _loadouts[player] = weaponId;
+            HostMatch?.SetLoadout(player, weaponId); // applies only in the lobby or while dead
+        }
+
+        /// <summary>Activates an earned killstreak (the host checks it was earned).</summary>
+        public void UseStreak(Killstreak k)
+        {
+            if (Session.IsHost) { HostUseStreak(Session.LocalPlayerId, k); return; }
+            var w = Session.Begin(NetMsg.UseStreak);
+            w.U8((byte)k);
+            Session.SendToHost(w, true);
+        }
+
+        private void HostUseStreak(int player, Killstreak k)
+        {
+            if (HostMatch == null) return;
+            double now = Session.Now;
+            if (!HostMatch.ActivateKillstreak(player, k, now)) return;
+            V3 at = _feet.TryGetValue(player, out var f) ? f : new V3(0f, FloorY, 0f);
+            if (k == Killstreak.SentryDrop) _sentries.Add(new Sentry(player, at, now));
+            var w = Session.Begin(NetMsg.Streak);
+            w.U8((byte)player);
+            w.U8((byte)k);
+            w.Vec(at);
+            Session.SendToAll(w, true);
+            BroadcastSnapshot();
         }
 
         private static byte IdByte(int id) => id < 0 || id > 254 ? (byte)255 : (byte)id;
@@ -483,6 +547,20 @@ namespace Roomfire.Multiplayer
                 case NetMsg.Objective:
                     Objectives.Read(ref r);
                     break;
+                case NetMsg.Loadout when Session.IsHost:
+                    HostLoadout(from, r.U8());
+                    break;
+                case NetMsg.UseStreak when Session.IsHost:
+                    HostUseStreak(from, (Killstreak)r.U8());
+                    break;
+                case NetMsg.Streak:
+                {
+                    int player = r.U8();
+                    var kind = (Killstreak)r.U8();
+                    var pos = SharedOrigin.ToVector3(r.Vec());
+                    StreakUsed?.Invoke(player, kind, pos);
+                    break;
+                }
                 case NetMsg.Snapshot:
                     ReadSnapshot(ref r);
                     break;
@@ -546,6 +624,9 @@ namespace Roomfire.Multiplayer
                     Id = r.U8(), Team = (Team)r.U8(), Health = r.U8(), Life = (LifeState)r.U8(), Protected = r.Bool(),
                     Kills = r.U16(), Deaths = r.U16(), Score = r.I32(), WeaponId = r.U8(), Hold = r.U8() / 255f,
                 };
+                int streaks = r.U8();
+                v.StreakMask = streaks & 0x0F;
+                v.Overcharged = (streaks & 0x80) != 0;
                 _views[v.Id] = v;
             }
             if (phase != Phase)

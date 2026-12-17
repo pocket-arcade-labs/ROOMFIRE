@@ -22,6 +22,9 @@ namespace Roomfire.Core
         Origin = 14,    // host -> clients: where the origin marker sits in shared space right now
         Interact = 15,  // client -> host: interact button held (S&D plant / defuse)
         Objective = 16, // host -> all: objective state (zones, flags, tags, bomb), 10 Hz
+        Loadout = 17,   // client -> host: chosen weapon for the next match / next life
+        UseStreak = 18, // client -> host: activate an earned killstreak
+        Streak = 19,    // host -> all: a killstreak went off (player, kind, shared position, seconds)
     }
 
     /// <summary>What a player's phone offers or agreed to, sent when joining.</summary>
