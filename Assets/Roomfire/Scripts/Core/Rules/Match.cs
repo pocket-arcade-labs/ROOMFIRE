@@ -205,6 +205,7 @@ namespace Roomfire.Core
                 return ShotVerdict.FireRateExceeded;
 
             shooter.AmmoInMag--;
+            shooter.ShotsFired++;
             shooter.LastShotTime = now;
             shooter.ProtectedUntil = double.NegativeInfinity;
 
@@ -222,6 +223,7 @@ namespace Roomfire.Core
             float mult = shooter.HasOvercharge(now) ? Killstreaks.OverchargeDamageMultiplier : 1f;
             int pellets = w.Pellets <= 1 ? 1 : claim.PelletsHit;
             float dmg = DamageModel.ShotDamage(in w, claim.Distance, pellets, mult);
+            shooter.ShotsHit++;
             report = ApplyDamage(shooter, victim, dmg, claim.WeaponId, claim.Distance, now);
             return ShotVerdict.Accepted;
         }

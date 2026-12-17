@@ -27,6 +27,11 @@ namespace Roomfire.Core
         public int Score;
         public int Streak;
         public int BestStreak;
+        public int ShotsFired;
+        public int ShotsHit;
+
+        /// <summary>Hits / shots fired, 0..1 (0 with no shots).</summary>
+        public float Accuracy => ShotsFired > 0 ? (float)ShotsHit / ShotsFired : 0f;
 
         // Weapon and ammo, tracked by the host to validate fire.
         public int WeaponId;
@@ -93,6 +98,7 @@ namespace Roomfire.Core
         internal void ResetStats()
         {
             Kills = Deaths = Assists = Captures = Score = Streak = BestStreak = 0;
+            ShotsFired = ShotsHit = 0;
             GunGameRung = 0;
             EarnedStreakMask = 0;
             OverchargeUntil = double.NegativeInfinity;
