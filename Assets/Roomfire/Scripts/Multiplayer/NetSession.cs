@@ -1,0 +1,477 @@
+using System;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using Roomfire.Core;
+using Unity.Collections;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using UnityEngine;
+
+namespace Roomfire.Multiplayer
+{
+    /// <summary>Called for every received protocol message. <paramref name="r"/> is positioned after the id byte.</summary>
+    public delegate void NetMessageHandler(int fromPlayer, NetMsg msg, ref ByteReader r);
+
+    /// <summary>
+    /// LAN session for same-room play (spec §5): NGO over UnityTransport, host = server, up to 8
+    /// players. All gameplay traffic is our own compact protocol (<see cref="NetProtocol"/>) sent as
+    /// two NGO named messages, one reliable and one unreliable-sequenced; no NetworkObjects are
+    /// spawned, so there are no prefab hashes to keep in sync between builds.
+    /// Player ids are small ints: the host is 0, clients get 1..7 in join order.
+    /// The host's own sends to itself are delivered locally, never through the transport.
+    /// </summary>
+    public sealed class NetSession : MonoBehaviour
+    {
+        public const int MaxPlayers = 8;
+        public const ushort DefaultPort = 7777;
+        private const string ReliableChannel = "rf.r";
+        private const string UnreliableChannel = "rf.u";
+        private const int MaxMessage = 1200; // stays under one MTU for the unreliable channel
+
+        public static NetSession Instance { get; private set; }
+
+        public event NetMessageHandler Received;
+        public event Action<int, string> PlayerJoined;
+        public event Action<int> PlayerLeft;
+        /// <summary>The session ended for this device (host closed, kicked, network lost, rejected). Arg: reason for the UI.</summary>
+        public event Action<string> Ended;
+        /// <summary>Client only: the host accepted us and assigned <see cref="LocalPlayerId"/>.</summary>
+        public event Action Joined;
+
+        public bool IsActive => _nm != null && _nm.IsListening;
+        public bool IsHost { get; private set; }
+        public int LocalPlayerId { get; private set; } = -1;
+        public JoinInfo HostInfo { get; private set; }
+        public ClockSync Clock { get; } = new ClockSync();
+
+        /// <summary>Seconds on the host clock: the timebase for poses, shots and match rules.</summary>
+        public double Now => IsHost ? LocalTime : Clock.HostTime(LocalTime);
+        private static double LocalTime => Time.realtimeSinceStartupAsDouble;
+
+        public string NameOf(int playerId) => _names.TryGetValue(playerId, out var n) ? n : "PLAYER " + playerId;
+        public bool BodyCheckOf(int playerId) => _bodyCheck.TryGetValue(playerId, out var b) && b;
+        public IReadOnlyCollection<int> Players => _names.Keys;
+
+        private NetworkManager _nm;
+        private UnityTransport _transport;
+        private readonly byte[] _send = new byte[MaxMessage];
+        private byte[] _recv = new byte[MaxMessage];
+        // Host-to-itself messages are copied out of the send buffer first: a handler may Begin() a reply.
+        private readonly byte[][] _loop = { new byte[MaxMessage], new byte[MaxMessage], new byte[MaxMessage], new byte[MaxMessage] };
+        private int _loopDepth;
+        private readonly List<ulong> _targets = new List<ulong>(MaxPlayers);
+        private readonly Dictionary<ulong, int> _clientToPlayer = new Dictionary<ulong, int>();
+        private readonly Dictionary<int, ulong> _playerToClient = new Dictionary<int, ulong>();
+        private readonly Dictionary<int, string> _names = new Dictionary<int, string>();
+        private readonly Dictionary<int, bool> _bodyCheck = new Dictionary<int, bool>();
+        private readonly Dictionary<ulong, (string name, bool body)> _pendingHello = new Dictionary<ulong, (string, bool)>();
+        private string _localName;
+        private bool _localBodyCheck;
+        private double _nextPing;
+        private int _pingsSent;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+            Instance = this;
+        }
+
+        private void OnDestroy()
+        {
+            Leave();
+            if (Instance == this) Instance = null;
+        }
+
+        private void EnsureManager()
+        {
+            if (_nm != null) return;
+            var go = new GameObject("NetworkManager");
+            go.transform.SetParent(transform, false);
+            _transport = go.AddComponent<UnityTransport>();
+            _nm = go.AddComponent<NetworkManager>();
+            _nm.NetworkConfig = new NetworkConfig
+            {
+                NetworkTransport = _transport,
+                ConnectionApproval = true,
+                EnableSceneManagement = false,
+                ForceSamePrefabs = false,
+                AutoSpawnPlayerPrefabClientSide = false,
+                TickRate = 30,
+            };
+            _nm.ConnectionApprovalCallback = Approve;
+            _nm.OnClientConnectedCallback += OnClientConnected;
+            _nm.OnClientDisconnectCallback += OnClientDisconnected;
+            _nm.OnTransportFailure += () => EndSession("NETWORK LOST");
+        }
+
+        // ------------------------------------------------------------------ start / stop
+
+        /// <summary>Starts hosting on this device's Wi-Fi / hotspot address. Returns false if there is no LAN address.</summary>
+        public bool Host(string playerName, bool bodyCheck, ushort port = DefaultPort)
+        {
+            Leave();
+            var ip = LocalLanAddress();
+            if (ip == null) return false;
+            EnsureManager();
+            _transport.SetConnectionData(ip, port, "0.0.0.0");
+            HostInfo = new JoinInfo
+            {
+                Ip = ip, Port = port, Version = JoinInfo.ProtocolVersion,
+                Code = JoinInfo.NewCode(new System.Random(Environment.TickCount)),
+            };
+            IsHost = true;
+            if (!_nm.StartHost()) { IsHost = false; return false; }
+            RegisterHandlers();
+            LocalPlayerId = 0;
+            AddPlayer(0, _nm.LocalClientId, playerName, bodyCheck);
+            return true;
+        }
+
+        /// <summary>Connects to a host from its scanned QR link.</summary>
+        public bool Connect(JoinInfo info, string playerName, bool bodyCheck)
+        {
+            Leave();
+            if (info.Version != JoinInfo.ProtocolVersion) return false;
+            EnsureManager();
+            _localName = playerName;
+            _localBodyCheck = bodyCheck;
+            HostInfo = info;
+            _transport.SetConnectionData(info.Ip, info.Port);
+            var w = new ByteWriter(new byte[64]);
+            w.U8((byte)JoinInfo.ProtocolVersion);
+            w.Str(info.Code, 8);
+            w.Str(playerName, 32);
+            w.Bool(bodyCheck);
+            var payload = new byte[w.Length];
+            Buffer.BlockCopy(w.Buffer, 0, payload, 0, w.Length);
+            _nm.NetworkConfig.ConnectionData = payload;
+            IsHost = false;
+            _pingsSent = 0;
+            _nextPing = 0;
+            if (!_nm.StartClient()) return false;
+            RegisterHandlers();
+            return true;
+        }
+
+        public void Leave()
+        {
+            if (_nm != null && (_nm.IsListening || _nm.ShutdownInProgress))
+            {
+                UnregisterHandlers();
+                _nm.Shutdown();
+            }
+            _clientToPlayer.Clear(); _playerToClient.Clear(); _names.Clear(); _bodyCheck.Clear(); _pendingHello.Clear();
+            LocalPlayerId = -1;
+            IsHost = false;
+        }
+
+        private void EndSession(string reason)
+        {
+            bool was = LocalPlayerId >= 0 || IsActive;
+            Leave();
+            if (was) Ended?.Invoke(reason);
+        }
+
+        // ------------------------------------------------------------------ host: approval and roster
+
+        private void Approve(NetworkManager.ConnectionApprovalRequest req, NetworkManager.ConnectionApprovalResponse res)
+        {
+            res.CreatePlayerObject = false;
+            res.Approved = false;
+            if (req.Payload == null || req.Payload.Length == 0) { res.Reason = "BAD JOIN REQUEST"; return; }
+            try
+            {
+                var r = new ByteReader(req.Payload, req.Payload.Length);
+                int version = r.U8();
+                string code = r.Str();
+                string name = Sanitize(r.Str());
+                bool body = r.Bool();
+                if (version != JoinInfo.ProtocolVersion) { res.Reason = "UPDATE THE APP: VERSION MISMATCH"; return; }
+                if (code != HostInfo.Code) { res.Reason = "WRONG ROOM CODE"; return; }
+                if (_names.Count + _pendingHello.Count >= MaxPlayers) { res.Reason = "ROOM IS FULL"; return; }
+                if (MatchLocked) { res.Reason = "MATCH IN PROGRESS"; return; }
+                _pendingHello[req.ClientNetworkId] = (name, body);
+                res.Approved = true;
+            }
+            catch (FormatException)
+            {
+                res.Reason = "BAD JOIN REQUEST";
+            }
+        }
+
+        /// <summary>Host sets this while a no-join phase runs (S&amp;D rounds); new players are turned away.</summary>
+        public bool MatchLocked { get; set; }
+
+        private void OnClientConnected(ulong clientId)
+        {
+            if (!IsHost || clientId == _nm.LocalClientId) return;
+            if (!_pendingHello.TryGetValue(clientId, out var hello)) { _nm.DisconnectClient(clientId, "BAD JOIN REQUEST"); return; }
+            _pendingHello.Remove(clientId);
+            int id = 1;
+            while (_names.ContainsKey(id)) id++;
+            AddPlayer(id, clientId, hello.name, hello.body);
+
+            // Welcome: your id, then the full roster so the newcomer can label everyone.
+            var w = Begin(NetMsg.Welcome);
+            w.U8((byte)id);
+            w.U8((byte)_names.Count);
+            foreach (var kv in _names) { w.U8((byte)kv.Key); w.Str(kv.Value, 32); w.Bool(BodyCheckOf(kv.Key)); }
+            SendTo(id, w, true);
+
+            // Tell everyone else about the newcomer (same message shape, id 255 = "not you").
+            var j = Begin(NetMsg.Welcome);
+            j.U8(255);
+            j.U8(1);
+            j.U8((byte)id); j.Str(hello.name, 32); j.Bool(hello.body);
+            SendToAll(j, true, except: id);
+        }
+
+        private void OnClientDisconnected(ulong clientId)
+        {
+            if (_nm == null) return;
+            if (!IsHost || clientId == _nm.LocalClientId)
+            {
+                string reason = string.IsNullOrEmpty(_nm.DisconnectReason) ? "HOST LEFT" : _nm.DisconnectReason;
+                EndSession(reason);
+                return;
+            }
+            _pendingHello.Remove(clientId);
+            if (_clientToPlayer.TryGetValue(clientId, out int id))
+            {
+                RemovePlayer(id);
+                var w = Begin(NetMsg.Left);
+                w.U8((byte)id);
+                SendToAll(w, true);
+            }
+        }
+
+        private void AddPlayer(int id, ulong clientId, string name, bool body)
+        {
+            _clientToPlayer[clientId] = id;
+            _playerToClient[id] = clientId;
+            _names[id] = name;
+            _bodyCheck[id] = body;
+            PlayerJoined?.Invoke(id, name);
+        }
+
+        private void RemovePlayer(int id)
+        {
+            if (_playerToClient.TryGetValue(id, out var c)) _clientToPlayer.Remove(c);
+            _playerToClient.Remove(id);
+            _names.Remove(id);
+            _bodyCheck.Remove(id);
+            PlayerLeft?.Invoke(id);
+        }
+
+        /// <summary>Host only: removes a player, e.g. one who failed validation repeatedly.</summary>
+        public void Kick(int playerId, string reason)
+        {
+            if (IsHost && playerId != 0 && _playerToClient.TryGetValue(playerId, out var c)) _nm.DisconnectClient(c, reason);
+        }
+
+        // ------------------------------------------------------------------ messaging
+
+        /// <summary>Starts a message on the shared send buffer. Write the body, then call one Send method. Not re-entrant.</summary>
+        public ByteWriter Begin(NetMsg msg)
+        {
+            var w = new ByteWriter(_send);
+            w.U8((byte)msg);
+            return w;
+        }
+
+        public void SendToHost(in ByteWriter w, bool reliable)
+        {
+            if (IsHost) { DeliverLocal(w); return; }
+            if (_nm == null || !_nm.IsConnectedClient) return;
+            Transmit(NetworkManager.ServerClientId, w, reliable);
+        }
+
+        public void SendTo(int playerId, in ByteWriter w, bool reliable)
+        {
+            if (!IsHost) return;
+            if (playerId == LocalPlayerId) { DeliverLocal(w); return; }
+            if (_playerToClient.TryGetValue(playerId, out var c)) Transmit(c, w, reliable);
+        }
+
+        /// <summary>Host: to every player (including the host itself, locally), optionally except one.</summary>
+        public void SendToAll(in ByteWriter w, bool reliable, int except = -1)
+        {
+            if (!IsHost) return;
+            _targets.Clear();
+            foreach (var kv in _playerToClient)
+                if (kv.Key != except && kv.Key != LocalPlayerId) _targets.Add(kv.Value);
+            if (_targets.Count > 0)
+            {
+                using var fw = new FastBufferWriter(w.Length, Allocator.Temp);
+                fw.WriteBytesSafe(w.Buffer, w.Length);
+                _nm.CustomMessagingManager.SendNamedMessage(reliable ? ReliableChannel : UnreliableChannel, _targets, fw,
+                    reliable ? NetworkDelivery.ReliableSequenced : NetworkDelivery.UnreliableSequenced);
+            }
+            if (except != LocalPlayerId) DeliverLocal(w);
+        }
+
+        private void DeliverLocal(in ByteWriter w)
+        {
+            if (_loopDepth >= _loop.Length) { Debug.LogError("[ROOMFIRE] Local message loop too deep; dropped."); return; }
+            var buf = _loop[_loopDepth++];
+            Buffer.BlockCopy(w.Buffer, 0, buf, 0, w.Length);
+            try { Deliver(LocalPlayerId, buf, w.Length); }
+            finally { _loopDepth--; }
+        }
+
+        private void Transmit(ulong clientId, in ByteWriter w, bool reliable)
+        {
+            using var fw = new FastBufferWriter(w.Length, Allocator.Temp);
+            fw.WriteBytesSafe(w.Buffer, w.Length);
+            _nm.CustomMessagingManager.SendNamedMessage(reliable ? ReliableChannel : UnreliableChannel, clientId, fw,
+                reliable ? NetworkDelivery.ReliableSequenced : NetworkDelivery.UnreliableSequenced);
+        }
+
+        private void RegisterHandlers()
+        {
+            var cmm = _nm.CustomMessagingManager;
+            cmm.RegisterNamedMessageHandler(ReliableChannel, OnNamed);
+            cmm.RegisterNamedMessageHandler(UnreliableChannel, OnNamed);
+        }
+
+        private void UnregisterHandlers()
+        {
+            var cmm = _nm?.CustomMessagingManager;
+            if (cmm == null) return;
+            cmm.UnregisterNamedMessageHandler(ReliableChannel);
+            cmm.UnregisterNamedMessageHandler(UnreliableChannel);
+        }
+
+        private void OnNamed(ulong sender, FastBufferReader reader)
+        {
+            int len = reader.Length - reader.Position;
+            if (len <= 0 || len > MaxMessage) return;
+            reader.ReadBytesSafe(ref _recv, len);
+            int from;
+            if (IsHost)
+            {
+                if (!_clientToPlayer.TryGetValue(sender, out from)) return; // not admitted yet
+            }
+            else
+            {
+                if (sender != NetworkManager.ServerClientId) return; // clients only listen to the host
+                from = 0;
+            }
+            Deliver(from, _recv, len);
+        }
+
+        private void Deliver(int from, byte[] buf, int len)
+        {
+            var r = new ByteReader(buf, len);
+            NetMsg msg;
+            try { msg = (NetMsg)r.U8(); } catch (FormatException) { return; }
+
+            // Session-level messages are handled here; the rest go to gameplay.
+            try
+            {
+                switch (msg)
+                {
+                    case NetMsg.Ping when IsHost:
+                    {
+                        double t0 = r.F64();
+                        var w = Begin(NetMsg.Pong);
+                        w.F64(t0); w.F64(LocalTime);
+                        SendTo(from, w, false);
+                        return;
+                    }
+                    case NetMsg.Pong when !IsHost:
+                        Clock.AddSample(r.F64(), r.F64(), LocalTime);
+                        return;
+                    case NetMsg.Welcome when !IsHost:
+                        ReadWelcome(ref r);
+                        return;
+                    case NetMsg.Left when !IsHost:
+                        RemovePlayer(r.U8());
+                        return;
+                }
+                Received?.Invoke(from, msg, ref r);
+            }
+            catch (FormatException e)
+            {
+                // A malformed message from a client is dropped; it never crashes the host.
+                Debug.LogWarning($"[ROOMFIRE] Dropped malformed {msg} from player {from}: {e.Message}");
+            }
+        }
+
+        private void ReadWelcome(ref ByteReader r)
+        {
+            int you = r.U8();
+            int n = r.U8();
+            for (int i = 0; i < n; i++)
+            {
+                int id = r.U8();
+                string name = r.Str();
+                bool body = r.Bool();
+                if (!_names.ContainsKey(id)) AddPlayer(id, ulong.MaxValue - (ulong)id, name, body);
+            }
+            if (you != 255 && LocalPlayerId < 0)
+            {
+                LocalPlayerId = you;
+                Joined?.Invoke();
+            }
+        }
+
+        private void Update()
+        {
+            // Clients: a burst of pings at join for a quick clock estimate, then one per second.
+            if (!IsHost && _nm != null && _nm.IsConnectedClient && LocalTime >= _nextPing)
+            {
+                var w = Begin(NetMsg.Ping);
+                w.F64(LocalTime);
+                SendToHost(w, false);
+                _pingsSent++;
+                _nextPing = LocalTime + (_pingsSent < 6 ? 0.15 : 1.0);
+            }
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        private static string Sanitize(string name)
+        {
+            name = (name ?? "").Trim();
+            if (name.Length == 0) return "PLAYER";
+            var chars = name.ToCharArray();
+            for (int i = 0; i < chars.Length; i++) if (char.IsControl(chars[i])) chars[i] = ' ';
+            return new string(chars).ToUpperInvariant();
+        }
+
+        /// <summary>This device's private IPv4 on Wi-Fi or its own hotspot, or null.</summary>
+        public static string LocalLanAddress()
+        {
+            string fallback = null;
+            try
+            {
+                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != OperationalStatus.Up || ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+                    {
+                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                        var s = ua.Address.ToString();
+                        if (!JoinInfo.IsPrivateIPv4(s)) continue;
+                        // Prefer Wi-Fi / hotspot interfaces over cellular or VPN tunnels.
+                        var n = ni.Name.ToLowerInvariant();
+                        if (n.StartsWith("wlan") || n.StartsWith("en") || n.StartsWith("ap") || n.StartsWith("swlan") || n.Contains("bridge"))
+                            return s;
+                        fallback ??= s;
+                    }
+                }
+                if (fallback == null)
+                    foreach (var a in Dns.GetHostEntry(Dns.GetHostName()).AddressList)
+                        if (a.AddressFamily == AddressFamily.InterNetwork && JoinInfo.IsPrivateIPv4(a.ToString())) return a.ToString();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[ROOMFIRE] Could not read network interfaces: " + e.Message);
+            }
+            return fallback;
+        }
+    }
+}

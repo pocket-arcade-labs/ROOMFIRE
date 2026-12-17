@@ -18,6 +18,7 @@ namespace Roomfire.Core
         Setup = 10,     // host -> clients: mode, bases, phase changes
         Reload = 11,    // client -> host
         Damage = 12,    // host -> victim and shooter: hit marker / damage direction
+        Left = 13,      // host -> clients: a player left the room
     }
 
     public enum RejectReason : byte
