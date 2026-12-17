@@ -476,7 +476,8 @@ namespace Roomfire.Multiplayer
         /// <summary>
         /// The host says the local player took damage: health, an arc toward the attacker's synced
         /// position (an edge flash alone for their own damage or an attacker not being tracked) and
-        /// a damage haptic.
+        /// a damage haptic. The haptic fires on any screen of a running match, so a player who is
+        /// re-anchoring still feels the hit; the arcs and flash belong to the match screen.
         /// </summary>
         private void OnLocalDamaged(int attacker, float hp)
         {
@@ -484,11 +485,12 @@ namespace Roomfire.Multiplayer
             float now = Time.unscaledTime;
             _hp = hp;
             _hpAt = now;
-            if (_state != State.Match || damage <= 0f) return;
+            if (damage <= 0f) return;
+            Haptics.Pulse(DamageFeedback.HapticIntensity(damage), DamageFeedback.HapticSharpness);
+            if (_state != State.Match) return;
             if (attacker != _session.LocalPlayerId && _match.Remotes.TryGetValue(attacker, out var rp) && rp.Tracked)
                 _hud.Damage.Show(attacker, rp.DevicePosition, damage, now);
             else _hud.Damage.Flash(damage, now);
-            Haptics.Pulse(DamageFeedback.HapticIntensity(damage), DamageFeedback.HapticSharpness);
         }
 
         /// <summary>The hit-confirm trio: marker, sound and haptic land together on the host's word.</summary>
@@ -677,6 +679,16 @@ namespace Roomfire.Multiplayer
             }
         }
 
+        /// <summary>
+        /// Plates and arcs run after every Update, so they use this frame's remote poses (placed in
+        /// NetMatch.Update) and this frame's camera pose, whatever order the scripts update in.
+        /// </summary>
+        private void LateUpdate()
+        {
+            if (_state != State.Match || _match == null) return;
+            UpdateTags(_match.Local, RulesFor(_match.Mode));
+        }
+
         private void TickQr()
         {
             var text = _qr?.Tick();
@@ -732,13 +744,12 @@ namespace Roomfire.Multiplayer
             }
 
             UpdateLife(me, rules);
-            UpdateTags(me, rules);
             if (_match.IsObjectiveMode) UpdateObjectives(me);
             UpdateRings(me.Life == LifeState.WalkingBack ? me.Team : (Team)255);
         }
 
         /// <summary>
-        /// Friend-or-foe plates and damage arcs, every frame of the match screen. Only players whose
+        /// Friend-or-foe plates and damage arcs, every frame of the match screen (late update). Only players whose
         /// pose is fresh and who are in play get a plate; arcs keep pointing at the attacker's
         /// latest synced position. Ids are walked by number so nothing is enumerated or allocated.
         /// </summary>

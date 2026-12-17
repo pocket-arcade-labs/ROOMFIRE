@@ -30,10 +30,14 @@ namespace Roomfire.Core
         public const float ShapeWorldSize = 0.1f;
         /// <summary>Shape height clamp in panel units: legible far away, small up close.</summary>
         public const float ShapeMin = 36f, ShapeMax = 64f;
-        /// <summary>Screen-position smoothing sharpness (1/s); pose sync arrives at 30 Hz with jitter.</summary>
+        /// <summary>
+        /// Smoothing sharpness (1/s) of the plate's world anchor against pose-sync jitter. Only the
+        /// remote pose is smoothed: the anchor is projected through the current camera every frame,
+        /// so the plate never trails the viewer's own phone movement.
+        /// </summary>
         public const float PositionSharpness = 20f;
-        /// <summary>A jump of more than this many panel units is taken at once instead of smoothed.</summary>
-        public const float SnapDistance = 240f;
+        /// <summary>A world-anchor jump of more than this many metres is taken at once instead of smoothed.</summary>
+        public const float SnapMeters = 1f;
 
         /// <summary>
         /// How a player on <paramref name="team"/> looks to a viewer on <paramref name="viewer"/>:
@@ -99,8 +103,23 @@ namespace Roomfire.Core
         }
 
         /// <summary>
-        /// Frame-rate independent smoothing of one screen coordinate toward <paramref name="target"/>;
-        /// a jump over <see cref="SnapDistance"/> (on either axis) is the caller's cue to snap.
+        /// Panel units per metre at camera depth <paramref name="depth"/> (metres) on a panel
+        /// <paramref name="panelHeight"/> units tall, from the projection matrix's vertical scale
+        /// <paramref name="projectionYScale"/> (m11, which is 1 / tan(vFOV/2)). AR drives the camera
+        /// through its projection matrix, so this matches the projected position where the field
+        /// of view property may not.
+        /// </summary>
+        public static float UnitsPerMeter(float panelHeight, float projectionYScale, float depth)
+        {
+            return depth > 1e-4f ? panelHeight * projectionYScale / (2f * depth) : 0f;
+        }
+
+        /// <summary>Whether a world-anchor move of (<paramref name="dx"/>, <paramref name="dy"/>, <paramref name="dz"/>) metres is a jump to snap rather than smooth.</summary>
+        public static bool Snaps(float dx, float dy, float dz) => dx * dx + dy * dy + dz * dz > SnapMeters * SnapMeters;
+
+        /// <summary>
+        /// Frame-rate independent smoothing of one world-anchor coordinate toward <paramref name="target"/>;
+        /// a jump that <see cref="Snaps"/> is the caller's cue to take the target at once.
         /// </summary>
         public static float SmoothToward(float current, float target, float dt)
         {

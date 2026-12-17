@@ -50,7 +50,24 @@ namespace Roomfire.Multiplayer
         public double Now => IsHost ? LocalTime : Clock.HostTime(LocalTime);
         private static double LocalTime => Time.realtimeSinceStartupAsDouble;
 
-        public string NameOf(int playerId) => _names.TryGetValue(playerId, out var n) ? n : "PLAYER " + playerId;
+        /// <summary>
+        /// A player's name, or "PLAYER n" when none arrived. The fallbacks for valid ids are built
+        /// once, so per-frame callers (the plates) never allocate.
+        /// </summary>
+        public string NameOf(int playerId)
+        {
+            if (_names.TryGetValue(playerId, out var n)) return n;
+            return playerId >= 0 && playerId < MaxPlayers ? FallbackNames[playerId] : "PLAYER " + playerId;
+        }
+
+        private static readonly string[] FallbackNames = BuildFallbackNames();
+
+        private static string[] BuildFallbackNames()
+        {
+            var names = new string[MaxPlayers];
+            for (int i = 0; i < MaxPlayers; i++) names[i] = "PLAYER " + i;
+            return names;
+        }
         public bool BodyCheckOf(int playerId) => _flags.TryGetValue(playerId, out var f) && (f & PlayerFlags.BodyCheck) != 0;
         public IReadOnlyCollection<int> Players => _names.Keys;
 

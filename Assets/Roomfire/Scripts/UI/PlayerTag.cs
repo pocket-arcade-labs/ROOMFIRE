@@ -27,6 +27,8 @@ namespace Roomfire.UI
         private const float DiamondWidth = 0.78f;
         /// <summary>Outline stroke width; half of it shows outside the fill.</summary>
         private const float OutlineWidth = 6f;
+        /// <summary>Position (panel units) and opacity changes smaller than these are not reapplied.</summary>
+        private const float MoveEpsilon = 0.1f, OpacityEpsilon = 0.004f;
 
         private static readonly CustomStyleProperty<Color> AllyProperty = new CustomStyleProperty<Color>("--rf-tag-ally");
         private static readonly CustomStyleProperty<Color> EnemyProperty = new CustomStyleProperty<Color>("--rf-tag-enemy");
@@ -40,9 +42,11 @@ namespace Roomfire.UI
         private string _shownName;
         private bool _nameShown = true;
         private bool _visible;
+        private Vector2 _shownAt;
+        private float _shownOpacity = -1f;
 
-        /// <summary>Smoothed anchor in the layer's local space, and whether it was placed last frame.</summary>
-        internal Vector2 Anchor;
+        /// <summary>Smoothed world anchor (pose jitter only), and whether it was tracked last frame.</summary>
+        internal Vector3 World;
         internal bool Placed;
         /// <summary>Opacity from the crosshair fade, stepped each frame.</summary>
         internal float Alpha;
@@ -101,8 +105,12 @@ namespace Roomfire.UI
             SetNameShown(showName);
         }
 
-        /// <summary>Shows the plate at <see cref="Anchor"/> with <paramref name="opacity"/>, or hides it.</summary>
-        internal void Show(bool on, float opacity)
+        /// <summary>
+        /// Shows the plate with its anchor at <paramref name="at"/> (layer space) and
+        /// <paramref name="opacity"/>, or hides it. Styles are written only when they change, so a
+        /// still plate costs no style update or repaint.
+        /// </summary>
+        internal void Show(bool on, Vector2 at, float opacity)
         {
             if (on != _visible)
             {
@@ -110,9 +118,20 @@ namespace Roomfire.UI
                 style.visibility = on ? Visibility.Visible : Visibility.Hidden;
             }
             if (!on) return;
-            style.translate = new Translate(Anchor.x, Anchor.y);
-            style.opacity = opacity;
+            if (Mathf.Abs(at.x - _shownAt.x) > MoveEpsilon || Mathf.Abs(at.y - _shownAt.y) > MoveEpsilon)
+            {
+                _shownAt = at;
+                style.translate = new Translate(at.x, at.y);
+            }
+            if (Mathf.Abs(opacity - _shownOpacity) > OpacityEpsilon || (opacity >= 1f && _shownOpacity < 1f))
+            {
+                _shownOpacity = opacity;
+                style.opacity = opacity;
+            }
         }
+
+        /// <summary>Hides the plate.</summary>
+        internal void Hide() => Show(false, default, 0f);
 
         private void SetNameShown(bool on)
         {
@@ -178,9 +197,11 @@ namespace Roomfire.UI
     /// <summary>
     /// Full-screen layer of pooled <see cref="PlayerTag"/> plates, one per player number. Each frame
     /// the owner calls <see cref="Begin"/>, <see cref="Place"/> for every player that should carry a
-    /// plate, then <see cref="End"/>, which projects, sizes, smooths and fades them; a plate not
+    /// plate, then <see cref="End"/>, which smooths, projects, sizes and fades them; a plate not
     /// placed this frame, behind the camera or off screen is hidden (damage arcs cover direction).
-    /// No per-frame allocations.
+    /// Smoothing works on the world anchor, against the remote pose's jitter only; projection
+    /// uses the current camera every frame, so the plate stays on the person while the viewer
+    /// turns. No per-frame allocations.
     /// </summary>
     [UxmlElement]
     public partial class PlayerTagLayer : VisualElement
@@ -236,15 +257,22 @@ namespace Roomfire.UI
             float w = root != null ? root.layout.width : 0f, h = root != null ? root.layout.height : 0f;
             bool ready = camera != null && w > 1f && h > 1f && !float.IsNaN(w) && !float.IsNaN(h);
             var view = ready ? camera.transform : null;
-            float unitsPerMeterAtOne = ready ? h / (2f * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad)) : 0f;
+            // AR drives the camera through its projection matrix; the field of view property can be stale.
+            float yScale = ready ? camera.projectionMatrix.m11 : 0f;
 
             for (int i = 0; i < Capacity; i++)
             {
                 var tag = _tags[i];
-                if (!_placed[i] || !ready || !Project(camera, view, i, w, h, unitsPerMeterAtOne, dt, tag))
+                if (!_placed[i] || !ready)
                 {
                     tag.Placed = false;
-                    tag.Show(false, 0f);
+                    tag.Hide();
+                }
+                else if (!Project(camera, view, i, w, h, yScale, dt, tag))
+                {
+                    // Tracked but behind the camera or off screen: it fades back in when it returns.
+                    tag.Alpha = 0f;
+                    tag.Hide();
                 }
             }
         }
@@ -256,29 +284,39 @@ namespace Roomfire.UI
             {
                 _placed[i] = false;
                 _tags[i].Placed = false;
-                _tags[i].Show(false, 0f);
+                _tags[i].Hide();
             }
         }
 
-        private bool Project(Camera camera, Transform view, int i, float w, float h, float unitsPerMeterAtOne, float dt, PlayerTag tag)
+        /// <summary>
+        /// Smooths plate <paramref name="i"/>'s world anchor, then projects it through the current
+        /// camera; false when the anchor is behind the camera or off screen.
+        /// </summary>
+        private bool Project(Camera camera, Transform view, int i, float w, float h, float yScale, float dt, PlayerTag tag)
         {
-            var anchor = _head[i] + Vector3.up * FoeTags.HeadOffset;
-            var vp = camera.WorldToViewportPoint(anchor);
-            if (vp.z < NearDepth || vp.x < 0f || vp.x > 1f || vp.y < 0f || vp.y > 1f) return false;
-
-            // Viewport (origin bottom-left) to panel space (origin top-left), then into this layer.
-            var target = this.WorldToLocal(new Vector2(vp.x * w, (1f - vp.y) * h));
-            if (!tag.Placed || Mathf.Abs(target.x - tag.Anchor.x) > FoeTags.SnapDistance
-                            || Mathf.Abs(target.y - tag.Anchor.y) > FoeTags.SnapDistance)
+            var target = _head[i] + Vector3.up * FoeTags.HeadOffset;
+            if (!tag.Placed)
             {
-                tag.Anchor = target;
+                // First frame tracked: start where the player is and fade in from nothing.
+                tag.World = target;
                 tag.Alpha = 0f;
+            }
+            else if (FoeTags.Snaps(target.x - tag.World.x, target.y - tag.World.y, target.z - tag.World.z))
+            {
+                tag.World = target;
             }
             else
             {
-                tag.Anchor.x = FoeTags.SmoothToward(tag.Anchor.x, target.x, dt);
-                tag.Anchor.y = FoeTags.SmoothToward(tag.Anchor.y, target.y, dt);
+                tag.World.x = FoeTags.SmoothToward(tag.World.x, target.x, dt);
+                tag.World.y = FoeTags.SmoothToward(tag.World.y, target.y, dt);
+                tag.World.z = FoeTags.SmoothToward(tag.World.z, target.z, dt);
             }
+            tag.Placed = true;
+
+            var vp = camera.WorldToViewportPoint(tag.World);
+            if (vp.z < NearDepth || vp.x < 0f || vp.x > 1f || vp.y < 0f || vp.y > 1f) return false;
+            // Viewport (origin bottom-left) to panel space (origin top-left), then into this layer.
+            var at = this.WorldToLocal(new Vector2(vp.x * w, (1f - vp.y) * h));
 
             // Crosshair fade: the ray is the camera's +z; the body axis in camera space.
             var a = view.InverseTransformPoint(_bottom[i]);
@@ -287,9 +325,8 @@ namespace Roomfire.UI
             if (a.z <= 0f && b.z <= 0f) aim = float.PositiveInfinity;
             tag.Alpha = FoeTags.StepAlpha(tag.Alpha, FoeTags.AimAlpha(aim), dt);
 
-            tag.Placed = true;
-            tag.Set(_side[i], FoeTags.ShapeSize(unitsPerMeterAtOne / vp.z), _name[i], _showName[i]);
-            tag.Show(tag.Alpha > 0.01f, tag.Alpha);
+            tag.Set(_side[i], FoeTags.ShapeSize(FoeTags.UnitsPerMeter(h, yScale, vp.z)), _name[i], _showName[i]);
+            tag.Show(tag.Alpha > 0.01f, at, tag.Alpha);
             return true;
         }
     }

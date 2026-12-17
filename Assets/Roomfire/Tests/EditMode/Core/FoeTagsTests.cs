@@ -95,6 +95,26 @@ namespace Roomfire.Tests
             Assert.That(a, Is.GreaterThan(0f).And.LessThan(100f));
             Assert.That(FoeTags.SmoothToward(0f, 100f, 1f), Is.EqualTo(100f).Within(1e-3f));
         }
+
+        [Test]
+        public void SnapsOnlyOnAJumpOverAMetre()
+        {
+            Assert.That(FoeTags.Snaps(0.05f, 0.02f, 0.03f), Is.False);
+            Assert.That(FoeTags.Snaps(0.6f, 0f, 0.6f), Is.False);
+            Assert.That(FoeTags.Snaps(0.8f, 0f, 0.8f), Is.True);
+            Assert.That(FoeTags.Snaps(0f, -1.5f, 0f), Is.True);
+        }
+
+        [Test]
+        public void UnitsPerMeterFollowsTheProjectionScale()
+        {
+            // A 60 degree vertical field of view: m11 = 1 / tan(30 deg).
+            float m11 = 1f / (float)System.Math.Tan(System.Math.PI / 6.0);
+            // At 1 m the full 1920-unit panel height spans 2 tan(30 deg) = 1.155 m.
+            Assert.That(FoeTags.UnitsPerMeter(1920f, m11, 1f), Is.EqualTo(1920f / 1.1547f).Within(0.5f));
+            Assert.That(FoeTags.UnitsPerMeter(1920f, m11, 4f), Is.EqualTo(FoeTags.UnitsPerMeter(1920f, m11, 1f) / 4f).Within(1e-3f));
+            Assert.That(FoeTags.UnitsPerMeter(1920f, m11, 0f), Is.EqualTo(0f));
+        }
     }
 
     public class DamageFeedbackTests

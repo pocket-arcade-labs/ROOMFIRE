@@ -583,3 +583,17 @@ Format: date — decision — why.
     the enemy that hit you; a Warden shot points back to where it was
     fired from instead of the shot beside your head, and hits from
     about the same place share an arc.
+
+61. **2026-12-17 — Plates follow the person while you turn; the damage
+    haptic works while re-anchoring.** The plate smoothing (about
+    50 ms) now works on the plate's point in the room, against the
+    other phone's pose jitter only, and that point is projected through
+    your camera fresh every frame. Smoothing the screen position also
+    smoothed your own phone movement, so a plate trailed the person by
+    a few degrees during a turn and blinked out on a fast one. A jump of
+    more than 1 m is taken at once without a new fade-in. Plates and
+    arcs update after everything else each frame, so they use this
+    frame's poses, and the plate size comes from the AR camera's real
+    projection. The damage haptic now also fires while you re-anchor
+    mid-match (the match keeps running then); the arcs and edge flash
+    stay on the match screen only.
