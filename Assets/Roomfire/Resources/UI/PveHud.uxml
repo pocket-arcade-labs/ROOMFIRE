@@ -1,0 +1,52 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- Defend the Room overlay (spec §4). Sits above the weapon HUD; empty space passes touches through. -->
+    <ui:VisualElement name="pve" class="rf-pve" picking-mode="Ignore">
+        <ui:VisualElement name="pve-damage-left" class="rf-pve__edge rf-pve__edge--left" picking-mode="Ignore" />
+        <ui:VisualElement name="pve-damage-right" class="rf-pve__edge rf-pve__edge--right" picking-mode="Ignore" />
+        <ui:VisualElement name="pve-damage-top" class="rf-pve__edge rf-pve__edge--top" picking-mode="Ignore" />
+        <ui:VisualElement name="pve-damage-bottom" class="rf-pve__edge rf-pve__edge--bottom" picking-mode="Ignore" />
+
+        <ui:VisualElement name="pve-top" class="rf-pve__top" picking-mode="Ignore">
+            <ui:VisualElement class="rf-plate rf-pve__health" picking-mode="Ignore">
+                <ui:Label name="pve-health-value" text="100" class="rf-pve__health-value" picking-mode="Ignore" />
+                <ui:VisualElement class="rf-pve__health-track" picking-mode="Ignore">
+                    <ui:VisualElement name="pve-health-fill" class="rf-pve__health-fill" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="rf-plate rf-pve__wave" picking-mode="Ignore">
+                <ui:Label name="pve-wave" text="WAVE 1" class="rf-pve__wave-label" picking-mode="Ignore" />
+                <ui:Label name="pve-left" text="" class="rf-caption" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="rf-plate rf-pve__score" picking-mode="Ignore">
+                <ui:Label name="pve-score" text="0" class="rf-pve__score-value" picking-mode="Ignore" />
+                <ui:Label text="SCORE" class="rf-caption" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:Label name="pve-banner" text="" class="rf-pve__banner rf-hidden" picking-mode="Ignore" />
+
+        <ui:VisualElement name="pve-scan" class="rf-overlay rf-pve__scan rf-hidden">
+            <ui:Label text="SCAN THE ROOM" class="rf-title" />
+            <ui:Label text="Point the camera at the floor, then slowly at two walls. Keep walking space clear." class="rf-label" />
+            <ui:VisualElement class="rf-pve__checks">
+                <ui:Label name="pve-scan-floor" text="FLOOR" class="rf-pve__check" />
+                <ui:Label name="pve-scan-walls" text="WALLS 0 / 2" class="rf-pve__check" />
+            </ui:VisualElement>
+            <ui:VisualElement class="rf-pve__progress"><ui:VisualElement name="pve-scan-fill" class="rf-pve__progress-fill" /></ui:VisualElement>
+            <ui:Button name="pve-scan-start" text="START NOW" class="rf-cta rf-cta--secondary" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="pve-over" class="rf-overlay rf-hidden">
+            <ui:Label text="RUN OVER" class="rf-title" />
+            <ui:VisualElement class="rf-pve__stats">
+                <ui:VisualElement class="rf-pve__stat"><ui:Label name="pve-over-wave" text="0" class="rf-pve__stat-value" /><ui:Label text="WAVE" class="rf-caption" /></ui:VisualElement>
+                <ui:VisualElement class="rf-pve__stat"><ui:Label name="pve-over-best" text="0" class="rf-pve__stat-value" /><ui:Label text="BEST" class="rf-caption" /></ui:VisualElement>
+                <ui:VisualElement class="rf-pve__stat"><ui:Label name="pve-over-kills" text="0" class="rf-pve__stat-value" /><ui:Label text="KILLS" class="rf-caption" /></ui:VisualElement>
+                <ui:VisualElement class="rf-pve__stat"><ui:Label name="pve-over-score" text="0" class="rf-pve__stat-value" /><ui:Label text="SCORE" class="rf-caption" /></ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Label name="pve-over-record" text="NEW BEST" class="rf-pve__record rf-hidden" />
+            <ui:Button name="pve-again" text="PLAY AGAIN" class="rf-cta" />
+            <ui:Button name="pve-menu" text="MENU" class="rf-cta rf-cta--secondary" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

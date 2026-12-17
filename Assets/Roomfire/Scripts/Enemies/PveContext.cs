@@ -1,0 +1,48 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Roomfire.Enemies
+{
+    /// <summary>What enemies need from the run: where the player and floor are, shared FX/projectiles,
+    /// and callbacks into the director. One instance per PvE session; no per-frame allocation.</summary>
+    public sealed class PveContext
+    {
+        public Transform PlayerCamera;
+        public float FloorY;
+        public EnemyFx Fx;
+        public ProjectilePool Projectiles;
+        public readonly List<Enemy> Active = new List<Enemy>(16);
+
+        public Action<Enemy, float, bool> OnHit;
+        public Action<Enemy> OnKilled;
+        public Action<float, Vector3> OnPlayerDamaged;
+
+        public Vector3 PlayerHead => PlayerCamera.position;
+        public Vector3 PlayerFeet { get { var p = PlayerCamera.position; p.y = FloorY; return p; } }
+
+        public void Hit(Enemy e, float damage, bool lethal) => OnHit?.Invoke(e, damage, lethal);
+        public void Killed(Enemy e) => OnKilled?.Invoke(e);
+        public void DamagePlayer(float amount, Vector3 from) => OnPlayerDamaged?.Invoke(amount, from);
+
+        /// <summary>Push-apart velocity from overlapping enemies (n ≤ 10, so O(n²) is fine).</summary>
+        public Vector3 Separation(Enemy self)
+        {
+            Vector3 push = Vector3.zero;
+            Vector3 p = self.transform.position;
+            for (int i = 0; i < Active.Count; i++)
+            {
+                var o = Active[i];
+                if (o == self || !o.IsAlive) continue;
+                Vector3 d = p - o.transform.position;
+                d.y = 0f;
+                float min = self.Radius + o.Radius + 0.05f;
+                float sq = d.sqrMagnitude;
+                if (sq >= min * min || sq < 1e-6f) continue;
+                float dist = Mathf.Sqrt(sq);
+                push += d / dist * ((min - dist) * 6f);
+            }
+            return push;
+        }
+    }
+}
