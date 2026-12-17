@@ -23,8 +23,16 @@ namespace Roomfire.Core
         public double RegenDelaySeconds = 4;
         public float RegenPerSecond = 20f;
 
-        /// <summary>Allowed fraction of the weapon's shot interval, to absorb network jitter.</summary>
+        /// <summary>
+        /// The host keeps each shooter on the weapon's own schedule, one shot interval after the
+        /// previous one was due, so a sustained rate above the weapon's is always refused. A shot
+        /// may still arrive early against that schedule by (1 - this) of the interval plus
+        /// <see cref="FireRateSlackSeconds"/>: the phone fires on the first frame after a shot is
+        /// due, and frames and the network both add a few tens of milliseconds of jitter.
+        /// </summary>
         public double FireRateTolerance = 0.75;
+        /// <summary>Seconds added to the early-arrival allowance of <see cref="FireRateTolerance"/>.</summary>
+        public double FireRateSlackSeconds = 0.05;
         /// <summary>
         /// Seconds before its end that the host counts a reload as done. The client sends the reload
         /// when it starts and its first shot when it ends; both cross the network, so without this

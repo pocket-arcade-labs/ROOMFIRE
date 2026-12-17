@@ -5,7 +5,8 @@ namespace Roomfire.Weapons
     /// <summary>
     /// Bullet impact marks (spec §4): pooled quads laid on the hit surface (AR planes, enemy hulls),
     /// parented to what was hit so they stay put as planes refine or drones move. Cap 64, oldest
-    /// reused first; each fades out over its last second of an 8 s life. No blood anywhere.
+    /// reused first; each fades out over its last second of an 8 s life. No blood anywhere, and no
+    /// marks on people: hits on remote player capsules leave nothing.
     /// </summary>
     public sealed class ImpactDecals : MonoBehaviour
     {
@@ -22,6 +23,7 @@ namespace Roomfire.Weapons
         private readonly bool[] _metal = new bool[Capacity];
         private MaterialPropertyBlock _mpb;
         private Material _roomMat, _metalMat;
+        private Mesh _quad;
         private int _next;
 
         public static ImpactDecals Instance { get; private set; }
@@ -49,28 +51,37 @@ namespace Roomfire.Weapons
             _mpb = new MaterialPropertyBlock();
             _roomMat = RuntimeMaterials.Transparent("PLACEHOLDER_ART_DecalHole", DecalTextures.Hole(), Color.white, false, -50);
             _metalMat = RuntimeMaterials.Transparent("PLACEHOLDER_ART_DecalScuff", DecalTextures.Scuff(), Color.white, false, -50);
-            var quad = QuadMesh();
-            for (int i = 0; i < Capacity; i++)
-            {
-                var go = new GameObject("Decal");
-                go.transform.SetParent(transform, false);
-                go.AddComponent<MeshFilter>().sharedMesh = quad;
-                var r = go.AddComponent<MeshRenderer>();
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                r.receiveShadows = false;
-                go.SetActive(false);
-                _quads[i] = go.transform;
-                _renderers[i] = r;
-            }
+            _quad = QuadMesh();
+            for (int i = 0; i < Capacity; i++) BuildEntry(i);
+        }
+
+        /// <summary>
+        /// (Re)makes pool entry <paramref name="i"/>. Also used when a decal was destroyed with the
+        /// object it was stuck to (an AR plane removed, a drone destroyed without a release).
+        /// </summary>
+        private void BuildEntry(int i)
+        {
+            var go = new GameObject("Decal");
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = _quad;
+            var r = go.AddComponent<MeshRenderer>();
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            go.SetActive(false);
+            _quads[i] = go.transform;
+            _renderers[i] = r;
+            _live[i] = false;
         }
 
         private void OnImpact(RaycastHit hit)
         {
             var col = hit.collider;
+            if (col != null && col.gameObject.layer == Layers.PlayerHitbox) return;
             bool metal = col != null && col.gameObject.layer == Layers.Enemy;
             int i = _next;
             _next = (_next + 1) % Capacity;
 
+            if (_quads[i] == null) BuildEntry(i);
             var t = _quads[i];
             // Keep decals off scaled parents (would skew them); AR planes and enemy roots are unscaled.
             Transform parent = transform;
@@ -99,12 +110,12 @@ namespace Roomfire.Weapons
         public void ReleaseUnder(Transform root)
         {
             for (int i = 0; i < Capacity; i++)
-                if (_live[i] && _quads[i].IsChildOf(root)) Release(i);
+                if (_live[i] && _quads[i] != null && _quads[i].IsChildOf(root)) Release(i);
         }
 
         public void Clear()
         {
-            for (int i = 0; i < Capacity; i++) if (_live[i]) Release(i);
+            for (int i = 0; i < Capacity; i++) if (_live[i] && _quads[i] != null) Release(i);
         }
 
         private void Release(int i)
@@ -120,7 +131,7 @@ namespace Roomfire.Weapons
             for (int i = 0; i < Capacity; i++)
             {
                 if (!_live[i]) continue;
-                if (_quads[i] == null) { _live[i] = false; continue; } // parent was destroyed
+                if (_quads[i] == null) { BuildEntry(i); continue; } // destroyed with what it was stuck to
                 float age = now - _born[i];
                 if (age >= Life) { Release(i); continue; }
                 float fadeStart = Life - FadeSeconds;

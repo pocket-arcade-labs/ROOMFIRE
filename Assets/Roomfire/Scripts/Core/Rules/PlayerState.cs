@@ -37,7 +37,8 @@ namespace Roomfire.Core
         public int WeaponId;
         public int AmmoInMag;
         public int AmmoReserve;
-        public double LastShotTime = double.NegativeInfinity;
+        /// <summary>When the host's fire-rate schedule next expects a shot (see <see cref="MatchRules.FireRateTolerance"/>).</summary>
+        public double NextShotDue = double.NegativeInfinity;
         public double ReloadDoneTime = double.NegativeInfinity;
         public int GunGameRung;
 

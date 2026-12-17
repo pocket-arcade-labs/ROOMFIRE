@@ -29,7 +29,7 @@
             <ui:VisualElement class="rf-mp__mode-row">
                 <ui:Button name="mp-lobby-weapon-prev" text="&lt;" class="rf-mp__arrow" />
                 <ui:VisualElement class="rf-mp__loadout">
-                    <ui:Label name="mp-lobby-weapon" text="CORVIN AR-7" class="rf-label rf-mp__mode" />
+                    <ui:Label name="mp-lobby-weapon" text="CORVIN LQ-37" class="rf-label rf-mp__mode" />
                     <ui:Label name="mp-lobby-weapon-class" text="ASSAULT RIFLE" class="rf-caption rf-mp__loadout-class" />
                 </ui:VisualElement>
                 <ui:Button name="mp-lobby-weapon-next" text="&gt;" class="rf-mp__arrow" />
@@ -66,7 +66,7 @@
             <ui:VisualElement class="rf-mp__mode-row">
                 <ui:Button name="mp-wait-weapon-prev" text="&lt;" class="rf-mp__arrow" />
                 <ui:VisualElement class="rf-mp__loadout">
-                    <ui:Label name="mp-wait-weapon" text="CORVIN AR-7" class="rf-label rf-mp__mode" />
+                    <ui:Label name="mp-wait-weapon" text="CORVIN LQ-37" class="rf-label rf-mp__mode" />
                     <ui:Label name="mp-wait-weapon-class" text="ASSAULT RIFLE" class="rf-caption rf-mp__loadout-class" />
                 </ui:VisualElement>
                 <ui:Button name="mp-wait-weapon-next" text="&gt;" class="rf-mp__arrow" />

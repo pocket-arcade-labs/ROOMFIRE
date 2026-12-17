@@ -201,12 +201,13 @@ namespace Roomfire.Core
             var w = WeaponCatalog.Get(shooter.WeaponId);
             if (claim.WeaponId != shooter.WeaponId) return ShotVerdict.WrongWeapon;
             if (shooter.IsReloading(now) || shooter.AmmoInMag <= 0) return ShotVerdict.OutOfAmmo;
-            if (now - shooter.LastShotTime < w.SecondsBetweenShots * Rules.FireRateTolerance)
+            double interval = w.SecondsBetweenShots;
+            if (now < shooter.NextShotDue - interval * (1.0 - Rules.FireRateTolerance) - Rules.FireRateSlackSeconds)
                 return ShotVerdict.FireRateExceeded;
 
             shooter.AmmoInMag--;
             shooter.ShotsFired++;
-            shooter.LastShotTime = now;
+            shooter.NextShotDue = Math.Max(shooter.NextShotDue, now) + interval;
             shooter.ProtectedUntil = double.NegativeInfinity;
 
             if (claim.TargetId < 0) return ShotVerdict.Accepted;
@@ -400,6 +401,7 @@ namespace Roomfire.Core
             p.AmmoInMag = w.MagazineSize;
             p.AmmoReserve = w.ReserveAmmo;
             p.ReloadDoneTime = double.NegativeInfinity;
+            p.NextShotDue = double.NegativeInfinity;
         }
 
         // ------------------------------------------------------------------ objectives
@@ -599,6 +601,7 @@ namespace Roomfire.Core
             p.AmmoInMag = w.MagazineSize;
             p.AmmoReserve = w.ReserveAmmo;
             p.ReloadDoneTime = double.NegativeInfinity;
+            p.NextShotDue = double.NegativeInfinity;
         }
 
         private Team SmallerTeam()

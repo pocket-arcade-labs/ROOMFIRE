@@ -88,6 +88,44 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void AcceptsFrameRateIndependentFireAtUnevenFrameRates()
+        {
+            // The phone fires on the first frame after each shot is due (FireCadence). Frames here
+            // alternate 25 and 42 ms (about 30 fps, uneven), the worst steady case for the schedule.
+            var m = NewMatch(GameModeKind.TeamDeathmatch, 2);
+            var p = m.Get(1);
+            p.AmmoInMag = 1000;
+            double interval = WeaponCatalog.Get(p.WeaponId).SecondsBetweenShots;
+            var cadence = new FireCadence();
+            double now = AfterProtection;
+            int shots = 0;
+            for (int f = 0; f < 300; f++)
+            {
+                now += f % 2 == 0 ? 0.025 : 0.042;
+                if (!cadence.Ready(now)) continue;
+                cadence.Fire(now, interval);
+                shots++;
+                Assert.AreEqual(ShotVerdict.Accepted, m.ProcessShot(Shot(m, 1, -1), now, out _), "shot " + shots);
+            }
+            Assert.Greater(shots, 100);
+        }
+
+        [Test]
+        public void RejectsSustainedFireAboveWeaponRate()
+        {
+            // Each gap alone is inside the jitter allowance; together they outrun the weapon.
+            var m = NewMatch(GameModeKind.TeamDeathmatch, 2);
+            var p = m.Get(1);
+            p.AmmoInMag = 1000;
+            double interval = WeaponCatalog.Get(p.WeaponId).SecondsBetweenShots;
+            int rejected = 0;
+            for (int i = 0; i < 20; i++)
+                if (m.ProcessShot(Shot(m, 1, -1), AfterProtection + i * interval * 0.8, out _) == ShotVerdict.FireRateExceeded)
+                    rejected++;
+            Assert.GreaterOrEqual(rejected, 3);
+        }
+
+        [Test]
         public void EmptyMagazineRejectsUntilReloaded()
         {
             var m = NewMatch(GameModeKind.TeamDeathmatch, 2);

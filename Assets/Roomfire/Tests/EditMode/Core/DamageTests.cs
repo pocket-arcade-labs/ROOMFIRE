@@ -43,9 +43,16 @@ namespace Roomfire.Tests
         [Test]
         public void ShotgunCountsPelletsAndClamps()
         {
-            Assert.AreEqual(12f * 5, DamageModel.ShotDamage(Shotgun, 1f, 5), 1e-4);
-            Assert.AreEqual(12f * 8, DamageModel.ShotDamage(Shotgun, 1f, 20), 1e-4);
+            Assert.AreEqual(13f * 5, DamageModel.ShotDamage(Shotgun, 1f, 5), 1e-4);
+            Assert.AreEqual(13f * 8, DamageModel.ShotDamage(Shotgun, 1f, 20), 1e-4);
             Assert.AreEqual(0f, DamageModel.ShotDamage(Shotgun, 1f, -1));
+        }
+
+        [Test]
+        public void FullShotgunPatternKillsWithinTwoMetres()
+        {
+            Assert.GreaterOrEqual(DamageModel.ShotDamage(Shotgun, 2f, Shotgun.Pellets), 100f);
+            Assert.Less(DamageModel.ShotDamage(Shotgun, 2f, Shotgun.Pellets - 1), 100f, "a missed pellet does not kill");
         }
 
         [Test]

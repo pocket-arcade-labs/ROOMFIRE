@@ -57,6 +57,7 @@ namespace Roomfire.Weapons
 
         [Header("Effects")]
         public float MuzzleFlashScale = 1f;
+        /// <summary>Ejected casing in metres: diameter in x and y, length in z.</summary>
         public Vector3 ShellSize = new Vector3(0.0055f, 0.0055f, 0.022f);
         [Range(0f, 1f)] public float HapticIntensity = 0.6f;
         [Range(0f, 1f)] public float HapticSharpness = 0.8f;

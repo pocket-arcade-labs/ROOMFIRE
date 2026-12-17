@@ -62,7 +62,7 @@ namespace Roomfire.Weapons
 
         private Camera _camera;
         private PlayerInputState _input;
-        private float _nextShotTime;
+        private FireCadence _cadence;
         private float _reloadEnd;
         private bool _triggerReleased = true;
         private bool _reloadMagOutSent;
@@ -92,7 +92,7 @@ namespace Roomfire.Weapons
             AmmoReserve = Stats.ReserveAmmo;
             IsReloading = false;
             Bloom = 0f;
-            _nextShotTime = 0f;
+            _cadence.Reset();
         }
 
         public void SetRayMask(int mask) => _rayMask = mask;
@@ -101,6 +101,7 @@ namespace Roomfire.Weapons
         {
             if (Definition == null || _input == null) return;
             float now = Time.time;
+            double shotClock = Time.timeAsDouble;
             var s = Stats;
 
             if (IsAiming != _input.Aiming)
@@ -126,17 +127,21 @@ namespace Roomfire.Weapons
             bool fire = _input.FireHeld;
             if (!fire) _triggerReleased = true;
 
-            if (fire && !IsReloading && now >= _nextShotTime)
+            if (fire && !IsReloading && _cadence.Ready(shotClock))
             {
                 bool needsRelease = s.FireMode != FireMode.Auto;
                 if (!needsRelease || _triggerReleased)
                 {
                     _triggerReleased = false;
-                    if (AmmoInMag > 0) Shoot(now);
+                    if (AmmoInMag > 0)
+                    {
+                        _cadence.Fire(shotClock, s.SecondsBetweenShots);
+                        Shoot();
+                    }
                     else
                     {
                         DryFired?.Invoke();
-                        _nextShotTime = now + 0.25f;
+                        _cadence.Hold(shotClock, 0.25);
                         if (AmmoReserve > 0) StartReload();
                     }
                 }
@@ -146,10 +151,9 @@ namespace Roomfire.Weapons
             Bloom = Mathf.Max(0f, Bloom - Bloom * decay * Time.deltaTime - 0.2f * Time.deltaTime);
         }
 
-        private void Shoot(float now)
+        private void Shoot()
         {
             var s = Stats;
-            _nextShotTime = now + s.SecondsBetweenShots;
             AmmoInMag--;
 
             Transform cam = _camera.transform;

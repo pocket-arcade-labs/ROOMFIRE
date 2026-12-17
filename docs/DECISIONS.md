@@ -356,3 +356,29 @@ Format: date — decision — why.
     returns to the match. Pausing Defend the Room does not pause the match
     recording yet; that is listed as a known issue in the §11 play-test
     checklist until it has been seen on a device.
+
+51. **2026-12-17 — Fire rate no longer depends on frame rate; shotgun to 13
+    per pellet (play-test proposal); two weapon names changed.** A held
+    trigger now schedules each shot one interval after the previous shot was
+    due, not after the frame that fired it (`FireCadence`), so 850 RPM is
+    850 at 30 or 60 fps; at most one shot fires per frame, and a pause or a
+    long hitch restarts the schedule instead of bursting to catch up. Because
+    a phone that fires on time now sometimes fires a frame sooner after the
+    previous shot than before, the host's fire-rate check changed from a
+    per-pair gap to the weapon's own schedule: a shot may arrive up to a
+    quarter of the interval plus 50 ms ahead of when the host expected it,
+    but a sustained rate above the weapon's is always refused (the old
+    check let a modified phone fire a third faster indefinitely). The
+    schedule restarts on spawn and on a weapon change. The Bastion 12 goes
+    from 8 pellets of 12 (96, never a one-shot kill against 100 health) to 8
+    of 13 (104): a full pattern inside 2 m kills, one missed pellet does
+    not. This is a balance proposal to confirm in the §11 play test, not a
+    settled number. "Corvin AR-7" and "Morrow M-60R" read as real firearm
+    model codes, so they are now "Corvin LQ-37" and "Morrow WX-29"; weapon
+    ids and the art folders (`CorvinAR7`, `MorrowM60R`) keep their names.
+    Weapon definition assets are named after the display name, so the setup
+    creates `Corvin_LQ-37.asset` and `Morrow_WX-29.asset`; a local
+    `Corvin_AR-7.asset` or `Morrow_M-60R.asset` from an earlier setup is no
+    longer used and can be deleted. Bullet holes are no longer left on
+    remote player capsules (no marks on people), and a decal destroyed
+    with what it was stuck to is rebuilt instead of breaking the next shot.

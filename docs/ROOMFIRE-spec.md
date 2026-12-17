@@ -143,10 +143,10 @@ hands in the lower right of the frame.
   |---|---|---|---|---|---|
   | Sidearm | *VK-9 "Wasp"* | 28 | 400 semi | 15 | 6–15 m |
   | SMG | *Halden PDW-4* | 22 | 850 | 30 | 4–10 m |
-  | Assault rifle | *Corvin AR-7* | 30 | 700 | 30 | 8–20 m |
-  | Shotgun | *Bastion 12* | 12 × 8 pellets | 80 pump | 6 | 2–6 m |
+  | Assault rifle | *Corvin LQ-37* | 30 | 700 | 30 | 8–20 m |
+  | Shotgun | *Bastion 12* | 13 × 8 pellets | 80 pump | 6 | 2–6 m |
   | Marksman | *Tallow DMR* | 70 | 220 semi | 10 | 15–30 m |
-  | LMG | *Morrow M-60R* | 32 | 600 | 75 | 10–20 m |
+  | LMG | *Morrow WX-29* | 32 | 600 | 75 | 10–20 m |
 - **Scoring:** kill 100, assist 50, capture 200 (zone capture, flag capture,
   bomb plant/defuse), kill-confirm tag 50, deny 25.
 - **Assist:** dealt ≥ 20 damage to the victim within the 10 s before death and

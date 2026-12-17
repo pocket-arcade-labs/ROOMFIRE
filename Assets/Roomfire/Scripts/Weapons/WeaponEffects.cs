@@ -46,7 +46,7 @@ namespace Roomfire.Weapons
             _ejectionPort.localPosition = def.EjectionPortOffset;
             for (int i = 0; i < _flashQuads.Length; i++)
                 _flashQuads[i].transform.localScale = Vector3.one * 0.09f * def.MuzzleFlashScale;
-            for (int i = 0; i < _shells.Length; i++) _shells[i].transform.localScale = def.ShellSize;
+            for (int i = 0; i < _shells.Length; i++) _shells[i].transform.localScale = ShellScale(def.ShellSize);
         }
 
         private void OnDestroy()
@@ -119,7 +119,7 @@ namespace Roomfire.Weapons
                 var col = s.GetComponent<Collider>();
                 col.enabled = false; // casings fly free; no room collision in M1
                 s.transform.SetParent(poolRoot, false);
-                s.transform.localScale = size;
+                s.transform.localScale = ShellScale(size);
                 var mr = s.GetComponent<MeshRenderer>();
                 mr.sharedMaterial = brass;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -131,6 +131,12 @@ namespace Roomfire.Weapons
                 _shells[i] = rb;
             }
         }
+
+        /// <summary>
+        /// Scale for Unity's cylinder primitive (1 m across, 2 m tall along its local Y) that gives a
+        /// casing of <paramref name="size"/>: diameter in x and y, length in z.
+        /// </summary>
+        private static Vector3 ShellScale(Vector3 size) => new Vector3(size.x, size.z * 0.5f, size.y);
 
         private void OnFired(ShotEvent e)
         {
@@ -150,7 +156,8 @@ namespace Roomfire.Weapons
             _shellDeath[_nextShell] = Time.time + ShellLifetime;
             _nextShell = (_nextShell + 1) % _shells.Length;
             rb.gameObject.SetActive(true);
-            rb.transform.SetPositionAndRotation(_ejectionPort.position, _ejectionPort.rotation * Quaternion.Euler(0f, 90f, 0f));
+            // Casing axis (the cylinder's local Y) across the gun, along the port's right.
+            rb.transform.SetPositionAndRotation(_ejectionPort.position, _ejectionPort.rotation * Quaternion.Euler(0f, 0f, -90f));
             Vector3 right = _ejectionPort.right, up = _ejectionPort.up, back = -_ejectionPort.forward;
             float j = (float)_rng.NextDouble();
             rb.linearVelocity = right * (1.6f + j * 0.6f) + up * (1.2f + j * 0.5f) + back * 0.3f;

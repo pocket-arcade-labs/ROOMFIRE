@@ -3,7 +3,7 @@
 ROOMFIRE weapons are modelled 1:1 from real firearm types with no manufacturer names, markings or
 logos (DECISIONS.md #41). All geometry is our own, built by the scripts in `tools/art/`.
 
-## Corvin AR-7 (M4A1 carbine pattern)
+## Corvin LQ-37 (M4A1 carbine pattern)
 
 | File | Shows | Source | Licence |
 |---|---|---|---|
