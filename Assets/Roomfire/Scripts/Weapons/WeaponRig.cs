@@ -69,7 +69,6 @@ namespace Roomfire.Weapons
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     r.receiveShadows = false;
                 }
-                if (m.transform.Find("Hands") == null) PlaceholderViewModel.BuildHands(def, m.transform);
                 PlaceholderViewModel.SetLayerRecursive(m, Layers.ViewModel);
             }
             else

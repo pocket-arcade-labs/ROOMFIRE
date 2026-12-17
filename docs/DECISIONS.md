@@ -253,3 +253,44 @@ Format: date — decision — why.
     imported at 4096 with ASTC 6x6 on phones (owner asked for the highest
     resolution). Hands stay placeholders (PLACEHOLDER_ART) until rigged hands
     ship, so release CI keeps failing until then.
+
+42. **2026-12-17 — Weapon meshes come from photos of the real type, not from
+    hand modelling.** The owner still saw differences from the real guns in the
+    hand-built carbine, so each class now starts from side photographs of its
+    real type (markings removed), turned into a high-poly mesh by an
+    image-to-3D model and scaled to the real overall length. The classes are:
+    sidearm M9, SMG MP5A3, rifle M4-pattern carbine, shotgun 590A1, marksman
+    M14, LMG M60; in-game names stay invented (41). `tools/art/blender/
+    weapon_from_mesh.py` turns a mesh into the game asset: finishes assigned by
+    region from `tools/art/weapons/<Name>.json`, wear from curvature, decimation
+    to the LOD0 budget, xatlas UVs, bakes, LODs, FBX and a rig file with the
+    muzzle, ejection port, sight and hand positions that `ProjectSetup` reads.
+    The high-poly sources live in `ArtSource/Weapons` (LFS). This supersedes
+    the hand-built carbine of 41 where they differ.
+
+43. **2026-12-17 — Weapon FBX files faced backwards; the export is fixed.**
+    Blender writes its (x, y, z) as (x, z, -y) and Unity's importer negates x,
+    so Unity sees (-x, z, -y). The weapons were authored with the muzzle on
+    Blender +y, which lands on Unity -z: the stock pointed away from the
+    player. No device build had shown it. The export now negates y first, and
+    `tools/art/blender/fp_preview.py` renders the exported FBX and maps through
+    the same axis rules and the game's view-model camera, so a wrong facing,
+    mirror or pose shows before a build.
+
+44. **2026-12-17 — First-person framing is designed for the portrait screen.**
+    The view-model camera is 52 degrees top to bottom, which is only about 25
+    across on a phone held upright. The old hip offset (11 cm right) left a
+    sliver of the handguard at the screen edge, and the rear sight 8 cm from
+    the eye filled the screen when aiming. Hip is now 6.5 cm right, 12.5 cm
+    down, 21 cm forward with a small inward turn and lean
+    (`WeaponDefinition.HipRotation`, blended out while aiming), and the aim
+    pose holds the rear sight 19 cm ahead of the eye. Because the player sees
+    a weapon from behind and above, the decimator keeps about three times the
+    triangle density on the surfaces the two game cameras see.
+
+45. **2026-12-17 — No stand-in hands on finished weapon models.** The two dark
+    boxes that stood in for gloves looked worse on a real model than no hands
+    at all, so a finished model is shown without hands until rigged hands ship.
+    The boxes were also what kept release CI red for missing hands (8); that
+    tripwire is gone, so rigged hands are tracked in the known issues of each
+    milestone report instead.

@@ -256,6 +256,36 @@ namespace Roomfire.EditorTools
             EditorUtility.SetDirty(config);
         }
 
+        /// <summary>Art folder under Assets/Roomfire/Art/Weapons for each weapon id, as tools/art/weapons names them.</summary>
+        private static readonly (int Id, string Art)[] WeaponArtFolders =
+        {
+            (WeaponCatalog.WaspSidearm, "WaspVK9"),
+            (WeaponCatalog.HaldenSmg, "HaldenPDW4"),
+            (WeaponCatalog.CorvinRifle, "CorvinAR7"),
+            (WeaponCatalog.BastionShotgun, "Bastion12"),
+            (WeaponCatalog.TallowMarksman, "TallowDMR"),
+            (WeaponCatalog.MorrowLmg, "MorrowM60R"),
+        };
+
+        /// <summary>
+        /// What tools/art/blender/weapon_from_mesh.py measures on a model and writes next to it as
+        /// Name.rig.json. Muzzle, eject and the hands are in model space (metres, Unity axes: +x right,
+        /// +y up, +z forward, bore 35 mm over the origin at the trigger); hip and aim are where the
+        /// model's origin sits in camera space, hipRot is euler degrees. An entry the build could not
+        /// measure is absent.
+        /// </summary>
+        [System.Serializable]
+        private sealed class WeaponRigFile
+        {
+            public float[] muzzle;
+            public float[] eject;
+            public float[] hip;
+            public float[] hipRot;
+            public float[] aim;
+            public float[] gripHand;
+            public float[] supportHand;
+        }
+
         /// <summary>
         /// Hooks the Blender exports (tools/art/blender) into the weapon definitions: a URP Lit
         /// material from the baked maps, remapped onto the model, and the model's measured
@@ -263,51 +293,67 @@ namespace Roomfire.EditorTools
         /// </summary>
         private static void WeaponArt()
         {
-            const string dir = Root + "/Art/Weapons/CorvinAR7/";
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>(dir + "CorvinAR7.fbx");
-            if (model == null) return;
-
-            string matPath = dir + "CorvinAR7.mat";
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
-            if (mat == null)
+            foreach (var (id, art) in WeaponArtFolders)
             {
-                mat = new Material(Shader.Find(RuntimeMaterials.LitShader)) { name = "CorvinAR7" };
-                AssetDatabase.CreateAsset(mat, matPath);
-            }
-            mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "CorvinAR7_BaseColor.png"));
-            mat.SetColor("_BaseColor", Color.white);
-            mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "CorvinAR7_Normal.png"));
-            mat.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "CorvinAR7_MetallicSmoothness.png"));
-            mat.SetTexture("_OcclusionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "CorvinAR7_Occlusion.png"));
-            mat.SetFloat("_Smoothness", 1f);            // smoothness = map alpha x this
-            mat.SetFloat("_SmoothnessTextureChannel", 0f);
-            mat.SetFloat("_OcclusionStrength", 1f);
-            mat.EnableKeyword("_NORMALMAP");
-            mat.EnableKeyword("_METALLICSPECGLOSSMAP");
-            mat.EnableKeyword("_OCCLUSIONMAP");
-            EditorUtility.SetDirty(mat);
+                string dir = $"{Root}/Art/Weapons/{art}/";
+                string fbx = dir + art + ".fbx";
+                var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+                if (model == null) continue;
 
-            var importer = (ModelImporter)AssetImporter.GetAtPath(dir + "CorvinAR7.fbx");
-            var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), "CorvinAR7");
-            if (!importer.GetExternalObjectMap().TryGetValue(id, out var current) || current != mat)
-            {
-                importer.AddRemap(id, mat);
-                importer.SaveAndReimport();
-            }
+                string matPath = dir + art + ".mat";
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+                if (mat == null)
+                {
+                    mat = new Material(Shader.Find(RuntimeMaterials.LitShader)) { name = art };
+                    AssetDatabase.CreateAsset(mat, matPath);
+                }
+                mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_BaseColor.png"));
+                mat.SetColor("_BaseColor", Color.white);
+                mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_Normal.png"));
+                mat.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_MetallicSmoothness.png"));
+                mat.SetTexture("_OcclusionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_Occlusion.png"));
+                mat.SetFloat("_Smoothness", 1f);            // smoothness = map alpha x this
+                mat.SetFloat("_SmoothnessTextureChannel", 0f);
+                mat.SetFloat("_OcclusionStrength", 1f);
+                mat.EnableKeyword("_NORMALMAP");
+                mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+                mat.EnableKeyword("_OCCLUSIONMAP");
+                EditorUtility.SetDirty(mat);
 
-            // Positions measured on the model (tools/art/blender/build_corvin_ar7.py, model space,
-            // Unity axes: +z forward, +y up, +x right; bore 35 mm over the origin at the trigger).
-            string defPath = $"{Root}/Data/Weapons/{WeaponCatalog.DisplayNames[WeaponCatalog.CorvinRifle].Replace(' ', '_')}.asset";
-            var def = AssetDatabase.LoadAssetAtPath<WeaponDefinition>(defPath);
-            if (def == null) return;
-            def.ViewModelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(dir + "CorvinAR7.fbx");
-            def.MuzzleOffset = new Vector3(0f, 0.035f, 0.5024f);          // A2 flash hider face
-            def.EjectionPortOffset = new Vector3(0.013f, 0.04f, 0.062f);    // port centre, right side
-            def.HipPosition = new Vector3(0.11f, -0.135f, 0.25f);
-            def.AimPosition = new Vector3(0f, -0.0979f, 0.128f);           // rear aperture 75 mm ahead of the eye, on the sight line (AP_Z 62.9, AP_Y -53.4 mm)
-            def.GripHandPosition = new Vector3(0f, -0.065f, -0.06f);
-            def.SupportHandPosition = new Vector3(0f, -0.012f, 0.22f);
-            EditorUtility.SetDirty(def);
+                var importer = (ModelImporter)AssetImporter.GetAtPath(fbx);
+                var slot = new AssetImporter.SourceAssetIdentifier(typeof(Material), art);
+                if (!importer.GetExternalObjectMap().TryGetValue(slot, out var current) || current != mat)
+                {
+                    importer.AddRemap(slot, mat);
+                    importer.SaveAndReimport();
+                }
+
+                string defPath = $"{Root}/Data/Weapons/{WeaponCatalog.DisplayNames[id].Replace(' ', '_')}.asset";
+                var def = AssetDatabase.LoadAssetAtPath<WeaponDefinition>(defPath);
+                if (def == null) continue;
+                def.ViewModelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+
+                string rigPath = dir + art + ".rig.json";
+                if (File.Exists(rigPath))
+                {
+                    var rig = JsonUtility.FromJson<WeaponRigFile>(File.ReadAllText(rigPath));
+                    if (Point(rig.muzzle, out var p)) def.MuzzleOffset = p;
+                    if (Point(rig.eject, out p)) def.EjectionPortOffset = p;
+                    if (Point(rig.hip, out p)) def.HipPosition = p;
+                    if (Point(rig.hipRot, out p)) def.HipRotation = p;
+                    if (Point(rig.aim, out p)) def.AimPosition = p;
+                    if (Point(rig.gripHand, out p)) def.GripHandPosition = p;
+                    if (Point(rig.supportHand, out p)) def.SupportHandPosition = p;
+                }
+                EditorUtility.SetDirty(def);
+            }
+        }
+
+        private static bool Point(float[] xyz, out Vector3 p)
+        {
+            bool ok = xyz != null && xyz.Length == 3;
+            p = ok ? new Vector3(xyz[0], xyz[1], xyz[2]) : default;
+            return ok;
         }
 
         /// <summary>

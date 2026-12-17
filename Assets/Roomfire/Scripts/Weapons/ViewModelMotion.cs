@@ -99,8 +99,11 @@ namespace Roomfire.Weapons
             Vector3 reloadPos = new Vector3(-0.02f, -0.07f, -0.03f) * _reloadBlend;
             Quaternion reloadRot = Quaternion.Euler(18f * _reloadBlend, -8f * _reloadBlend, 28f * _reloadBlend);
 
+            // The hip pose leans the weapon towards the crosshair; sights only line up with it straight.
+            Quaternion baseRot = Quaternion.Slerp(Quaternion.Euler(def.HipRotation), Quaternion.identity, aimEase);
+
             transform.localPosition = basePos + bob + new Vector3(0f, breath, 0f) + _recoilPos.Value + reloadPos;
-            transform.localRotation = Quaternion.Euler(_swaySpring.Value + _recoilRot.Value) * reloadRot;
+            transform.localRotation = Quaternion.Euler(_swaySpring.Value + _recoilRot.Value) * reloadRot * baseRot;
         }
     }
 }
