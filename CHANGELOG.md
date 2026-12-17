@@ -19,6 +19,11 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   on iPhone the brightness and colour temperature tint and scale the ambient
   and a weakened overhead light. The muzzle flash gets a fake bloom card;
   camera post-processing stays off.
+- Weapon lighting fixes: the room-light tint on the main light is no longer
+  applied twice (warm lamps had turned it orange-red), weapons built on stock
+  Lit keep the 0.7 smoothness cap, a player build stops while the weapon shader
+  has errors and its switch is on, and estimated light direction and ambient
+  follow the AR origin's rotation.
 - Final builds of all six weapons with real sights: sight kit on every gun,
   satin finishes, and the aim pose puts the sight line on the crosshair (the
   camera's centre ray). 4K texture sets (WaspVK9 at 2K by its build config).

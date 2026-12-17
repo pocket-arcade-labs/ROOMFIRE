@@ -700,3 +700,37 @@ Format: date — decision — why.
     HaldenPDW4 rear sight base; those two, like TallowDMR and Bastion12
     (no visible slit), keep their current builds until their next
     rebuild picks the fix up.
+
+65. **2026-12-17 — Weapon lighting review fixes: colour spaces, the shader
+    fallback the device cannot see, and the smoothness cap on Lit.**
+    The estimated tint is kept and smoothed in linear space (what ARCore's
+    main light colour, the converted colour correction and the colour
+    temperature conversion all are, and what the ambient harmonics need).
+    Light.color is an sRGB value that URP converts to linear itself, so the
+    main light gets the tint's gamma value; writing the linear tint there
+    squared it, so a 2700 K lamp of linear (1, 0.71, 0.42) reached the shader
+    as (1, 0.46, 0.15). A shader with compile errors keeps its name, and one
+    with errors in only some variants still reports isSupported, so the player
+    cannot detect that case. The editor catches it: Setup Project builds the
+    weapon materials on Lit when ShaderUtil reports errors, and every player
+    build fails while Roomfire/Weapon is missing, has errors or is unsupported
+    and GameConfig.CustomWeaponShader is on. The fix is to repair the shader or
+    turn the switch off. With the switch off, the runtime swaps in capped Lit
+    copies. The device still swaps when the shader is unsupported or the error
+    shader shows, which also covers the shader's own FallBack to Lit. Whenever a
+    weapon material is on Lit, its _Smoothness carries the 0.7 cap (map alpha x
+    0.7), on the setup path too. Before this fix the setup path left it at 1.
+    Reported light direction and harmonics are turned from session space into
+    world space by the XR origin's trackables rotation. Band 1 rotates as a
+    vector and band 2 as the quadratic form R M R^T. This is unit tested in
+    Core/Rules/LightMath, along with the brightness level, the tint, the
+    interior gradient and the Auto tier rule. RenderSettings and the grain
+    global are written only when they change. The default ambient stays as
+    ambientMode Skybox with a hand-written probe, the pattern AR Foundation's
+    own light estimation sample uses. Unity only recomputes the probe from the
+    (null) skybox on an explicit environment update or a scene's lighting data
+    load, and the game does neither. Kept as they are: the specular shoulder
+    works per channel, so very bright highlights whiten as film does instead of
+    staying saturated (a tuning question). There is no fog, light layer,
+    cookie, SSAO, LOD crossfade or DOTS instancing variant, because none of
+    those features is used.

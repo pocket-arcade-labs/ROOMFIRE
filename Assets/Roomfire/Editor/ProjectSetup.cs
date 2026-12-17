@@ -318,11 +318,15 @@ namespace Roomfire.EditorTools
         private static void WeaponArt()
         {
             var weaponShader = Shader.Find(RuntimeMaterials.WeaponShader);
-            if (weaponShader == null || !weaponShader.isSupported)
+            string problem = WeaponShaderBuildCheck.Problem(weaponShader);
+            bool onLit = problem != null;
+            if (onLit)
             {
-                Debug.LogWarning("[ROOMFIRE] " + RuntimeMaterials.WeaponShader + " missing or not supported; weapon materials use URP Lit.");
+                Debug.LogWarning("[ROOMFIRE] " + RuntimeMaterials.WeaponShader + " " + problem + "; weapon materials use URP Lit.");
                 weaponShader = Shader.Find(RuntimeMaterials.LitShader);
             }
+            float smoothnessCap = 1f;
+            foreach (var (name, value) in WeaponLook) if (name == "_SmoothnessMax") smoothnessCap = value;
             var detail = AssetDatabase.LoadAssetAtPath<Texture2D>(WeaponDetailNormal);
 
             foreach (var (id, art) in WeaponArtFolders)
@@ -348,7 +352,9 @@ namespace Roomfire.EditorTools
                 mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_Normal.png"));
                 mat.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_MetallicSmoothness.png"));
                 mat.SetTexture("_OcclusionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_Occlusion.png"));
-                mat.SetFloat("_Smoothness", 1f);            // smoothness = map alpha x this
+                // Roomfire/Weapon: smoothness = min(map alpha, _SmoothnessMax). Lit has no cap, so on Lit
+                // the scale carries it (map alpha x cap), as in RuntimeMaterials.LitFallback.
+                mat.SetFloat("_Smoothness", onLit ? smoothnessCap : 1f);
                 mat.SetFloat("_SmoothnessTextureChannel", 0f);
                 mat.SetFloat("_OcclusionStrength", 1f);
                 mat.EnableKeyword("_NORMALMAP");

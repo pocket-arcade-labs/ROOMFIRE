@@ -61,6 +61,7 @@ namespace Roomfire.CameraRig
             var offset = new GameObject("CameraOffset");
             offset.transform.SetParent(originGo.transform, false);
 
+            ArLightEstimator estimator = null;
             var camGo = new GameObject("WorldCamera");
             camGo.tag = "MainCamera";
             camGo.transform.SetParent(offset.transform, false);
@@ -87,7 +88,8 @@ namespace Roomfire.CameraRig
                     LightEstimation.MainLightIntensity;
                 camGo.AddComponent<ARCameraBackground>();
                 AddTrackedPoseDriver(camGo);
-                camGo.AddComponent<ArLightEstimator>().Init(CameraManager, MainLight);
+                estimator = camGo.AddComponent<ArLightEstimator>();
+                estimator.Init(CameraManager, MainLight);
             }
             else
             {
@@ -109,6 +111,8 @@ namespace Roomfire.CameraRig
 
             ViewModelCamera = CreateViewModelCamera(camGo.transform, worldData);
             originGo.SetActive(true);
+            // TrackablesParent exists once the origin has woken up.
+            if (estimator != null) estimator.SetSessionSpace(Origin.TrackablesParent);
         }
 
         private static void AddTrackedPoseDriver(GameObject camGo)

@@ -1,0 +1,95 @@
+using System;
+using NUnit.Framework;
+using Roomfire.Core;
+
+namespace Roomfire.Tests
+{
+    public class LightMathTests
+    {
+        [Test]
+        public void BrightnessHalfIsLevelOneAndClamps()
+        {
+            Assert.That(LightMath.LevelFromBrightness(0.5f), Is.EqualTo(1f).Within(1e-6f));
+            Assert.That(LightMath.LevelFromBrightness(0.25f), Is.EqualTo(0.5f).Within(1e-6f));
+            Assert.That(LightMath.LevelFromBrightness(0f), Is.EqualTo(LightMath.MinLevel));
+            Assert.That(LightMath.LevelFromBrightness(5f), Is.EqualTo(LightMath.MaxLevel));
+        }
+
+        [Test]
+        public void InteriorGradientIsBrighterFromTheCeiling()
+        {
+            LightMath.InteriorGradient(1f, out float c0, out float c1);
+            var c = new float[9];
+            c[0] = c0; c[1] = c1;
+            Assert.That(LightMath.EvaluateSh(c, 0, 0f, 1f, 0f), Is.EqualTo(0.50f).Within(1e-6f));
+            Assert.That(LightMath.EvaluateSh(c, 0, 1f, 0f, 0f), Is.EqualTo(0.35f).Within(1e-6f));
+            Assert.That(LightMath.EvaluateSh(c, 0, 0f, -1f, 0f), Is.EqualTo(0.20f).Within(1e-6f));
+
+            LightMath.InteriorGradient(0.5f, out float d0, out float d1);
+            Assert.That(d0 + d1, Is.EqualTo(0.25f).Within(1e-6f));
+        }
+
+        [Test]
+        public void TintKeepsHueWithLargestChannelOne()
+        {
+            float r = 0.5f, g = 0.25f, b = 0.1f;
+            LightMath.NormalizeTint(ref r, ref g, ref b);
+            Assert.That(r, Is.EqualTo(1f).Within(1e-6f));
+            Assert.That(g, Is.EqualTo(0.5f).Within(1e-6f));
+            Assert.That(b, Is.EqualTo(0.2f).Within(1e-6f));
+
+            r = g = b = 0f;
+            LightMath.NormalizeTint(ref r, ref g, ref b);
+            Assert.That(new[] { r, g, b }, Is.EqualTo(new[] { 1f, 1f, 1f }));
+        }
+
+        [Test]
+        public void AutoTierNeedsAboutSixGigabytes()
+        {
+            Assert.That(LightMath.AutoPicksHighTier(3800), Is.False);  // a 4 GB phone
+            Assert.That(LightMath.AutoPicksHighTier(5600), Is.True);   // a 6 GB phone reports a little under 6144
+        }
+
+        [Test]
+        public void ShRotationMovesTheLightingWithTheRotation()
+        {
+            var rnd = new Random(7);
+            var c = new float[9];
+            for (int i = 0; i < 9; i++) c[i] = (float)(rnd.NextDouble() * 2 - 1);
+            var rotated = (float[])c.Clone();
+
+            // Yaw 40 degrees about y, then pitch 25 about x: R = Rx * Ry.
+            double ay = 40 * Math.PI / 180, ax = 25 * Math.PI / 180;
+            float cy = (float)Math.Cos(ay), sy = (float)Math.Sin(ay), cx = (float)Math.Cos(ax), sx = (float)Math.Sin(ax);
+            float[] ry = { cy, 0, sy, 0, 1, 0, -sy, 0, cy };
+            float[] rx = { 1, 0, 0, 0, cx, -sx, 0, sx, cx };
+            var r = new float[9];
+            for (int i = 0; i < 3; i++)
+                for (int j = 0; j < 3; j++)
+                    r[3 * i + j] = rx[3 * i] * ry[j] + rx[3 * i + 1] * ry[3 + j] + rx[3 * i + 2] * ry[6 + j];
+            LightMath.RotateSh(rotated, 0, r);
+
+            for (int k = 0; k < 50; k++)
+            {
+                float x = (float)(rnd.NextDouble() * 2 - 1), y = (float)(rnd.NextDouble() * 2 - 1), z = (float)(rnd.NextDouble() * 2 - 1);
+                float len = (float)Math.Sqrt(x * x + y * y + z * z);
+                if (len < 0.1f) continue;
+                x /= len; y /= len; z /= len;
+                float rxv = r[0] * x + r[1] * y + r[2] * z;
+                float ryv = r[3] * x + r[4] * y + r[5] * z;
+                float rzv = r[6] * x + r[7] * y + r[8] * z;
+                Assert.That(LightMath.EvaluateSh(rotated, 0, rxv, ryv, rzv),
+                    Is.EqualTo(LightMath.EvaluateSh(c, 0, x, y, z)).Within(1e-4f));
+            }
+        }
+
+        [Test]
+        public void IdentityRotationLeavesShUnchanged()
+        {
+            var c = new float[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+            var copy = (float[])c.Clone();
+            LightMath.RotateSh(c, 0, new float[] { 1, 0, 0, 0, 1, 0, 0, 0, 1 });
+            for (int i = 0; i < 9; i++) Assert.That(c[i], Is.EqualTo(copy[i]).Within(1e-5f));
+        }
+    }
+}

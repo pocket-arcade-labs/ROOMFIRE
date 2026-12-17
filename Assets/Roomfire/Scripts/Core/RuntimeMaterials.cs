@@ -28,7 +28,7 @@ namespace Roomfire
         public static readonly int DarknessId = Shader.PropertyToID("_RoomfireDarkness");
 
         /// <summary>Memory from which Auto picks the high tier (MB; a "6 GB" phone reports a little under 6144).</summary>
-        public const int HighTierMinMemoryMb = 5500;
+        public const int HighTierMinMemoryMb = Roomfire.Core.LightMath.HighTierMinMemoryMb;
 
         /// <summary>The fallback switch. False: every weapon material is drawn with URP Lit.</summary>
         public static bool CustomWeaponShader { get; private set; } = true;
@@ -88,14 +88,19 @@ namespace Roomfire
         {
             CustomWeaponShader = customShader;
             HighTier = tier == ShadingTier.High ||
-                       (tier == ShadingTier.Auto && SystemInfo.systemMemorySize >= HighTierMinMemoryMb);
+                       (tier == ShadingTier.Auto && Roomfire.Core.LightMath.AutoPicksHighTier(SystemInfo.systemMemorySize));
             if (HighTier) Shader.EnableKeyword(HighTierKeyword);
             else Shader.DisableKeyword(HighTierKeyword);
         }
 
         /// <summary>
         /// True when a material that should use the weapon shader has to be drawn with Lit instead:
-        /// the switch is off, the device cannot run the shader, or it failed to build (error shader).
+        /// the switch is off, the device cannot run the shader (no SubShader runs; Unity would draw
+        /// its FallBack, Lit with the uncapped smoothness), or the material shows the error shader.
+        /// A shader with compile errors still reports its own name and, when only some variants
+        /// failed, still reports isSupported, so that case cannot be seen from here: the editor
+        /// catches it instead (WeaponShaderBuildCheck refuses the build while the switch is on and
+        /// ProjectSetup builds the materials on Lit). See DECISIONS 65.
         /// </summary>
         public static bool NeedsLitFallback(Material m)
         {

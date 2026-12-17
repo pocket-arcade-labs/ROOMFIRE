@@ -118,7 +118,7 @@ Shader "Roomfire/Weapon"
             #pragma shader_feature_local_fragment _OCCLUSIONMAP
             #pragma shader_feature_local_fragment _ROOMFIRE_DETAIL
 
-            // Quality tier (global, set once at start by RuntimeMaterials.ApplyWeaponShadingTier)
+            // Quality tier (global, set once at start by RuntimeMaterials.ConfigureWeaponShading)
             #pragma multi_compile_fragment _ ROOMFIRE_TIER_HIGH
 
             // URP lighting, as Lit declares it for the Forward and Forward+ paths
@@ -236,7 +236,7 @@ Shader "Roomfire/Weapon"
             #if defined(_NORMALMAP) && defined(_ROOMFIRE_DETAIL) && defined(ROOMFIRE_TIER_HIGH)
                 half4 packedDetail = SAMPLE_TEXTURE2D(_DetailNormalMap, sampler_DetailNormalMap, uv * _DetailTiling);
                 half3 detailTS = UnpackNormalScale(packedDetail, _DetailNormalMapScale);
-                s.normalTS = normalize(BlendNormalRNM(s.normalTS, detailTS));
+                s.normalTS = normalize(BlendNormalRNM(normalize(s.normalTS), detailTS));
             #endif
                 s.emission = half3(0.0, 0.0, 0.0);
                 s.clearCoatMask = half(0.0);
@@ -287,9 +287,6 @@ Shader "Roomfire/Weapon"
                 half3 V = inputData.viewDirectionWS;
                 AmbientOcclusionFactor aoFactor = CreateAmbientOcclusionFactor(inputData, surfaceData);
                 half4 shadowMask = inputData.shadowMask;
-            #if defined(_LIGHT_LAYERS)
-                uint meshRenderingLayers = GetMeshRenderingLayer();
-            #endif
 
                 // Direct light, diffuse and specular kept apart so only the specular gets the shoulder.
                 half3 diffuse = half3(0.0, 0.0, 0.0);
@@ -459,21 +456,21 @@ Shader "Roomfire/Weapon"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
+            #if defined(_NORMALMAP)
+                float sgn = input.tangentWS.w;
+                float3 bitangent = sgn * cross(input.normalWS.xyz, input.tangentWS.xyz);
+                float3 normalTS = SampleNormal(input.uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
+                float3 normalWS = TransformTangentToWorld(normalTS, half3x3(input.tangentWS.xyz, bitangent.xyz, input.normalWS.xyz));
+            #else
+                float3 normalWS = input.normalWS;
+            #endif
             #if defined(_GBUFFER_NORMALS_OCT)
-                float3 normalWS = normalize(input.normalWS);
+                normalWS = normalize(normalWS);
                 float2 octNormalWS = PackNormalOctQuadEncode(normalWS);
                 float2 remappedOctNormalWS = saturate(octNormalWS * 0.5 + 0.5);
                 half3 packedNormalWS = PackFloat2To888(remappedOctNormalWS);
                 return half4(packedNormalWS, 0.0);
             #else
-                #if defined(_NORMALMAP)
-                    float sgn = input.tangentWS.w;
-                    float3 bitangent = sgn * cross(input.normalWS.xyz, input.tangentWS.xyz);
-                    float3 normalTS = SampleNormal(input.uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
-                    float3 normalWS = TransformTangentToWorld(normalTS, half3x3(input.tangentWS.xyz, bitangent.xyz, input.normalWS.xyz));
-                #else
-                    float3 normalWS = input.normalWS;
-                #endif
                 return half4(NormalizeNormalPerPixel(normalWS), 0.0);
             #endif
             }

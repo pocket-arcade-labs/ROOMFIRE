@@ -20,15 +20,21 @@ namespace Roomfire.CameraRig
     /// Every value is smoothed so a flickering estimate never pulses the weapon's shading. The
     /// brightness also sets the reflection intensity of the generated interior cubemap and the
     /// weapon shader's grain (<see cref="RuntimeMaterials.DarknessId"/>). Nothing here allocates per frame.
+    /// <para>Colour spaces (DECISIONS 65): every tint is kept and smoothed in linear space, which is
+    /// what the reported colours are and what the ambient harmonics need. Light.color is an sRGB
+    /// value that URP converts to linear itself (lightsUseLinearIntensity), so the light gets the
+    /// tint's .gamma; writing the linear tint there would square it (a 2700 K lamp turns orange-red).
+    /// Reported direction and harmonics are in session space and are turned into world space by the
+    /// XR origin's trackables rotation. RenderSettings and globals are written only when they change.</para>
     /// </summary>
     public sealed class ArLightEstimator : MonoBehaviour
     {
         private const float Smoothing = 6f;
 
         /// <summary>averageBrightness of a normally lit room (ARKit 1000 lm; ARCore pixel intensity about 0.5). Light level 1.</summary>
-        public const float NominalBrightness = 0.5f;
-        public const float MinLevel = 0.05f;
-        public const float MaxLevel = 2f;
+        public const float NominalBrightness = Roomfire.Core.LightMath.NominalBrightness;
+        public const float MinLevel = Roomfire.Core.LightMath.MinLevel;
+        public const float MaxLevel = Roomfire.Core.LightMath.MaxLevel;
 
         /// <summary>Main light intensity per unit light level when only brightness is known (weakened: it is a guess).</summary>
         public const float FallbackLightPerLevel = 0.6f;
@@ -37,19 +43,29 @@ namespace Roomfire.CameraRig
         public static readonly Quaternion FallbackLightRotation = Quaternion.Euler(70f, -30f, 0f);
 
         /// <summary>Ambient irradiance at light level 1, neutral tint: facing the ceiling and facing the floor. Horizon is their mean.</summary>
-        public const float AmbientUp = 0.50f;
-        public const float AmbientDown = 0.20f;
+        public const float AmbientUp = Roomfire.Core.LightMath.AmbientUp;
+        public const float AmbientDown = Roomfire.Core.LightMath.AmbientDown;
 
         /// <summary>Reflection intensity of the custom interior cubemap = clamp(level, these).</summary>
         public const float MinReflection = 0.2f;
         public const float MaxReflection = 1.3f;
 
+        private const float WriteEpsilon = 1e-4f;
+
         private ARCameraManager _cameraManager;
         private Light _light;
+        private Transform _sessionSpace;
 
         private Quaternion _targetRotation;
         private float _targetIntensity = 1f;
+        /// <summary>Linear tint of the room light, and its smoothed value. Light.color gets its .gamma.</summary>
         private Color _targetColor = Color.white;
+        private Color _colorLinear = Color.white;
+        private SphericalHarmonicsL2 _writtenSh;
+        private float _writtenReflection = float.NaN;
+        private float _writtenDarkness = float.NaN;
+        private readonly float[] _shScratch = new float[9];
+        private readonly float[] _rotScratch = new float[9];
         private SphericalHarmonicsL2 _targetSh;
         private SphericalHarmonicsL2 _sh;
         private bool _hasSh;
@@ -75,10 +91,16 @@ namespace Roomfire.CameraRig
             _light = mainLight;
             _targetRotation = mainLight.transform.rotation;
             _targetIntensity = mainLight.intensity;
-            _targetColor = mainLight.color;
+            _targetColor = _colorLinear = mainLight.color.linear;
             _sh = RenderSettings.ambientProbe;
             if (isActiveAndEnabled) _cameraManager.frameReceived += OnFrame;
         }
+
+        /// <summary>
+        /// The transform whose rotation turns session space into world space (XROrigin.TrackablesParent).
+        /// Null or unrotated: estimates are used as reported.
+        /// </summary>
+        public void SetSessionSpace(Transform trackablesParent) => _sessionSpace = trackablesParent;
 
         private void OnEnable()
         {
@@ -91,8 +113,7 @@ namespace Roomfire.CameraRig
         }
 
         /// <summary>Light level from AR Foundation's averageBrightness: 1 at <see cref="NominalBrightness"/>.</summary>
-        public static float LevelFromBrightness(float brightness) =>
-            Mathf.Clamp(brightness / NominalBrightness, MinLevel, MaxLevel);
+        public static float LevelFromBrightness(float brightness) => Roomfire.Core.LightMath.LevelFromBrightness(brightness);
 
         /// <summary>
         /// Ambient probe for a room lit from above: irradiance tint x level x (AmbientUp facing up,
@@ -102,8 +123,7 @@ namespace Roomfire.CameraRig
         public static SphericalHarmonicsL2 InteriorAmbient(Color tint, float level)
         {
             var sh = new SphericalHarmonicsL2();
-            float a = 0.5f * (AmbientUp + AmbientDown) * level;
-            float b = 0.5f * (AmbientUp - AmbientDown) * level;
+            Roomfire.Core.LightMath.InteriorGradient(level, out float a, out float b);
             for (int c = 0; c < 3; c++)
             {
                 sh[c, 0] = a * tint[c];
@@ -115,8 +135,34 @@ namespace Roomfire.CameraRig
         /// <summary>Scales a colour so its largest channel is 1: a pure tint that never brightens or darkens.</summary>
         public static Color NormalizedTint(Color c)
         {
-            float m = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
-            return m > 1e-4f ? new Color(c.r / m, c.g / m, c.b / m, 1f) : Color.white;
+            float r = c.r, g = c.g, b = c.b;
+            Roomfire.Core.LightMath.NormalizeTint(ref r, ref g, ref b);
+            return new Color(r, g, b, 1f);
+        }
+
+        /// <summary>Session-space harmonics turned into world space by <paramref name="rotation"/>, without allocating.</summary>
+        private SphericalHarmonicsL2 ToWorld(SphericalHarmonicsL2 sh, Quaternion rotation)
+        {
+            var m = Matrix4x4.Rotate(rotation);
+            for (int row = 0; row < 3; row++)
+                for (int col = 0; col < 3; col++)
+                    _rotScratch[3 * row + col] = m[row, col];
+            for (int c = 0; c < 3; c++)
+            {
+                for (int i = 0; i < 9; i++) _shScratch[i] = sh[c, i];
+                Roomfire.Core.LightMath.RotateSh(_shScratch, 0, _rotScratch);
+                for (int i = 0; i < 9; i++) sh[c, i] = _shScratch[i];
+            }
+            return sh;
+        }
+
+        private float MaxShDelta(SphericalHarmonicsL2 a, SphericalHarmonicsL2 b)
+        {
+            float d = 0f;
+            for (int c = 0; c < 3; c++)
+                for (int i = 0; i < 9; i++)
+                    d = Mathf.Max(d, Mathf.Abs(a[c, i] - b[c, i]));
+            return d;
         }
 
         private void OnFrame(ARCameraFrameEventArgs args)
@@ -143,9 +189,13 @@ namespace Roomfire.CameraRig
             bool full = le.mainLightDirection.HasValue && le.ambientSphericalHarmonics.HasValue;
             LastEstimate = full ? EstimateKind.Full : hasBrightness ? EstimateKind.BrightnessOnly : EstimateKind.None;
 
+            // Reported direction and harmonics are in session space.
+            bool rotated = _sessionSpace != null && Quaternion.Angle(_sessionSpace.rotation, Quaternion.identity) > 0.01f;
+            Quaternion sessionToWorld = rotated ? _sessionSpace.rotation : Quaternion.identity;
+
             // Direction: reported, else a guessed light from above once we know anything about the room.
             if (le.mainLightDirection.HasValue)
-                _targetRotation = Quaternion.LookRotation(le.mainLightDirection.Value);
+                _targetRotation = Quaternion.LookRotation(sessionToWorld * le.mainLightDirection.Value);
             else if (hasBrightness)
                 _targetRotation = FallbackLightRotation;
 
@@ -158,7 +208,7 @@ namespace Roomfire.CameraRig
             // Ambient: reported harmonics, else the interior gradient from brightness and tint.
             if (le.ambientSphericalHarmonics.HasValue)
             {
-                _targetSh = le.ambientSphericalHarmonics.Value;
+                _targetSh = rotated ? ToWorld(le.ambientSphericalHarmonics.Value, sessionToWorld) : le.ambientSphericalHarmonics.Value;
                 _hasSh = true;
             }
             else if (hasBrightness)
@@ -179,18 +229,33 @@ namespace Roomfire.CameraRig
             float t = 1f - Mathf.Exp(-Smoothing * Time.deltaTime);
             _light.transform.rotation = Quaternion.Slerp(_light.transform.rotation, _targetRotation, t);
             _light.intensity = Mathf.Lerp(_light.intensity, _targetIntensity, t);
-            _light.color = Color.Lerp(_light.color, _targetColor, t);
+            _colorLinear = Color.Lerp(_colorLinear, _targetColor, t);
+            _light.color = _colorLinear.gamma;
 
             _level = Mathf.Lerp(_level, _targetLevel, t);
             _darkness = Mathf.Lerp(_darkness, _targetDarkness, t);
-            RenderSettings.reflectionIntensity = Mathf.Clamp(_level, MinReflection, MaxReflection);
-            Shader.SetGlobalFloat(RuntimeMaterials.DarknessId, _darkness);
+
+            float reflection = Mathf.Clamp(_level, MinReflection, MaxReflection);
+            if (!(Mathf.Abs(reflection - _writtenReflection) <= 1e-3f))
+            {
+                RenderSettings.reflectionIntensity = reflection;
+                _writtenReflection = reflection;
+            }
+            if (!(Mathf.Abs(_darkness - _writtenDarkness) <= WriteEpsilon))
+            {
+                Shader.SetGlobalFloat(RuntimeMaterials.DarknessId, _darkness);
+                _writtenDarkness = _darkness;
+            }
 
             if (_hasSh)
             {
                 _sh = _sh * (1f - t) + _targetSh * t;
-                RenderSettings.ambientMode = AmbientMode.Skybox;
-                RenderSettings.ambientProbe = _sh;
+                if (RenderSettings.ambientMode != AmbientMode.Skybox || MaxShDelta(_sh, _writtenSh) > WriteEpsilon)
+                {
+                    RenderSettings.ambientMode = AmbientMode.Skybox;
+                    RenderSettings.ambientProbe = _sh;
+                    _writtenSh = _sh;
+                }
             }
         }
     }
