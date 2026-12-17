@@ -734,3 +734,34 @@ Format: date — decision — why.
     staying saturated (a tuning question). There is no fog, light layer,
     cookie, SSAO, LOD crossfade or DOTS instancing variant, because none of
     those features is used.
+
+66. **2026-12-17 — The first-person preview lights the weapon with the game's
+    model.** `tools/art/blender/fp_preview.py` lit the exported weapon with one
+    of Blender's studio HDRIs at a hand-set level and tint, so the board showed
+    the guns as flat cool silhouettes the phone never draws. Its default
+    (`--model game`) now uses Cycles only to rasterise: per pixel it writes the
+    base colour, the metallic, smoothness and occlusion maps, the normal-mapped
+    and the interpolated vertex normal, the view direction and the main
+    light's shadow, and the script runs the Roomfire/Weapon formulas of entries
+    63 to 65 on them in numpy and composites over the photo in linear light,
+    clipped and sRGB-encoded as the 8-bit target is. The inputs are what
+    ArLightEstimator's brightness-and-colour branch would settle on for the
+    backdrop: brightness = mean sRGB luma of the visible frame (ARCore's pixel
+    intensity; ARKit's value comes from the exposure and cannot be read from
+    pixels), colour temperature = McCamy's estimate from the frame's mean
+    colour, tint = the Planckian locus colour at that temperature. Reflection
+    is `RoomfireInterior.hdr`, GGX-prefiltered into Unity's mip chain, times
+    the level. `--estimate none` shows ArRig's defaults, `--shader lit` the URP
+    Lit fallback (map alpha x 0.7, no shoulder, rim or grain), `--reflection
+    photo` a rough stand-in for an AR environment probe of the real room, and
+    `--reflection-tint` a proposal the game does not make (the interior
+    reflection tinted by the estimate). `--model hdri` keeps the old preview.
+    Not matched: the ARCore Environmental HDR branch, Unity's native colour
+    temperature conversion, the importer's lat-long orientation (taken as the
+    generator's), the high tier's detail normal, vertex SH, MSAA and shadow
+    map bias. With the game's model the dark guns in a warm, dim room read
+    warm grey rather than black, and pale on surfaces seen at a grazing angle:
+    the neutral interior reflection, brighter than the room and not tinted by
+    the estimate, outweighs the warm diffuse on albedos near 0.03, and the
+    weapon maps carry almost no metallic, so steel and polymer differ only in
+    colour and smoothness. Those are game and asset questions, left open here.

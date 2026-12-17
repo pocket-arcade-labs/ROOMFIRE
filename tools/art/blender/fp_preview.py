@@ -1,9 +1,12 @@
 """
-First-person preview of a built weapon, framed the way the game frames it.
+First-person preview of a built weapon, framed and lit the way the game frames and lights it.
 
     python -I fp_preview.py <root> <Name> <out.jpg> [--pose hip|aim] [--pos x,y,z] [--rot pitch,yaw,roll]
-        [--fov 52] [--size 1080x2340] [--samples 48] [--backdrop room.jpg] [--light interior]
-        [--level 0.14] [--tint r,g,b] [--exposure 0] [--lod 0]
+        [--fov 52] [--size 1080x2340] [--samples 32 (48 for hdri)] [--backdrop room.jpg] [--lod 0]
+        [--model game|hdri] [--shader weapon|lit] [--estimate photo|none]
+        [--brightness 0.5] [--cct 4000] [--interior file.hdr] [--reflection interior|photo] [--grain 1]
+        [--reflection-tint]
+        (--model hdri only:) [--light interior] [--level 0.14] [--tint r,g,b] [--exposure 0]
 
 <root> holds Assets/Roomfire/Art/Weapons/<Name>/ (the repository, or a build's --out-root). The
 script reads what Unity reads, the exported FBX and the four PNG maps, and places them as the
@@ -20,10 +23,54 @@ turns about z, then x, then y. Unity's importer reads an FBX position (x, y, z) 
 Blender's importer reads the same file as (x, -z, y), so a point Blender shows at (x, y, z) is at
 (-x, z, -y) in Unity. The scene below is laid out as Unity's camera space with y and z swapped
 (x right, y forward, z up), which makes the imported weapon a half turn about z away from it.
+The phone is taken to be held level, so camera space is also world space (Unity +y is up).
+
+Lighting, --model game (the default). Blender only rasterises: Cycles writes, per pixel, the
+base colour, the metallic / smoothness / occlusion maps, the normal-mapped normal, the
+interpolated vertex normal, the view direction and the main light's shadow. This script then runs
+the Roomfire/Weapon shader's formulas (Assets/Roomfire/Shaders/RoomfireWeapon.shader, DECISIONS
+63 to 65) on those values in numpy, with the inputs ArLightEstimator would hand it for the
+backdrop photo, and composites the result over the photo in linear light as the phone does:
+  * Estimate (--estimate photo): the brightness-and-colour branch, which is what an iPhone (ARKit
+    ambient intensity and colour temperature) and ARCore's ambient-intensity mode produce.
+    Brightness = mean sRGB-encoded luma of the visible camera frame (ARCore's pixel intensity),
+    level L = clamp(brightness / 0.5, 0.05, 2). Colour temperature = McCamy's estimate from the
+    frame's mean linear colour (grey world); tint T = the Planckian locus colour at that
+    temperature in linear sRGB, largest channel 1. --brightness and --cct override either.
+    --estimate none is the state before any estimate: ArRig's light (Euler 50, -30, 0; 1.1;
+    colour (1, 0.97, 0.92) as sRGB, so T = its linear value), neutral ambient at level 1.
+  * Main light: from Euler(70, -30, 0) (down from above), shader colour = T x min(0.6 L, 1.2)
+    (Light.color is T.gamma, URP linearises it); soft shadow at strength 0.55.
+  * Ambient: SH(n) = T x L x (0.35 + 0.15 n.y) on the normal-mapped normal.
+  * Reflection: the generated interior (Resources/Lighting/RoomfireInterior.hdr), GGX-prefiltered
+    here into the mip chain Unity's specular convolution makes (mip = 6p(1.7 - 0.7p)), times the
+    reflection intensity clamp(L, 0.2, 1.3).
+    --reflection photo stands in for an AR environment probe of the real room (ARKit environment
+    texturing; ArRig asks for automatic probes): the backdrop wrapped round the sphere through the
+    camera's projection, edges extended, the back mirrored from the front, at its own linear values
+    (reflectionIntensity does not scale probes). --reflection-tint is not what the game does: it
+    multiplies the interior reflection by T, to try that change before making it in the game.
+  * BRDF, smoothness cap 0.7, highlight shoulder (knee 0.55) on the specular sum, rim
+    0.5 (1 - Ng.V)^5 SH(N) AO, and grain lerp(0.008, 0.035, 1 - L) in gamma-2 space, all as the
+    shader writes them. --shader lit renders the stock URP Lit fallback instead (smoothness =
+    map alpha x 0.7, no shoulder, no rim, no grain).
+  * No tone mapping, no HDR: the result is clipped to 1 and sRGB-encoded, as the 8-bit target does.
+What this cannot match: the full ARCore Environmental HDR branch (reported direction and
+harmonics; a photo has none); ARKit's own intensity (it comes from the camera exposure, not the
+pixels, so the ARCore pixel-intensity definition stands in for both) and Unity's native
+CorrelatedColorTemperatureToRGB (the Planckian locus stands in); AR environment probes of the
+real room blending over the interior cubemap (--reflection photo is a rough stand-in); the lat-long to cube orientation of Unity's
+importer (taken as the generator's: u = 0.5 looks down +z); the high tier's micro-detail normal;
+vertex-interpolated SH; 2x MSAA (Cycles' pixel filter stands in) and the shadow map's bias and
+cascades (Cycles traces the shadow); the camera feed's own white balance and exposure response.
+
+--model hdri is the previous preview: a Principled BSDF lit by one of Blender's studio HDRIs at
+--level and --tint, with half-strength occlusion on the base colour. It ignores the game's lights.
 """
 import json
 import math
 import os
+import struct
 import sys
 
 import bpy
@@ -41,17 +88,36 @@ def floats(text):
     return [float(v) for v in text.split(",")]
 
 
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 ART = os.path.join(ROOT, "Assets", "Roomfire", "Art", "Weapons", NAME)
 POSE = opt("--pose", "hip")
 FOV = float(opt("--fov", 52.0))
 W, H = (int(v) for v in opt("--size", "1080x2340").split("x"))
-SAMPLES = int(opt("--samples", 48))
 BACKDROP = opt("--backdrop", None)
+LOD = int(opt("--lod", 0))
+MODEL = opt("--model", "game")
+assert MODEL in ("game", "hdri"), "--model is game or hdri"
+SAMPLES = int(opt("--samples", 48 if MODEL == "hdri" else 32))
+# --model game
+SHADER = opt("--shader", "weapon")
+assert SHADER in ("weapon", "lit"), "--shader is weapon or lit"
+ESTIMATE = opt("--estimate", "photo")
+assert ESTIMATE in ("photo", "none"), "--estimate is photo or none"
+BRIGHTNESS = opt("--brightness", None)
+CCT = opt("--cct", None)
+INTERIOR = opt("--interior", os.path.join(REPO, "Assets", "Roomfire", "Resources", "Lighting", "RoomfireInterior.hdr"))
+GRAIN = float(opt("--grain", 1.0))           # 0 turns the sensor grain off (for diffing renders)
+# Not what the game does: a proposal to try, the interior reflection also tinted by the estimate's T.
+REFLECTION_TINT = "--reflection-tint" in sys.argv
+# interior: the generated cubemap ArRig sets (always there). photo: a stand-in for an AR environment
+# probe of the real room (ARKit environment texturing, once a probe covers the weapon), from the backdrop.
+REFLECTION = opt("--reflection", "interior")
+assert REFLECTION in ("interior", "photo"), "--reflection is interior or photo"
+# --model hdri
 LIGHT = opt("--light", "interior")
 LEVEL = float(opt("--level", 0.14))          # mean radiance of the room light after scaling
 TINT = floats(opt("--tint", "1,1,1"))         # colour of the room's light, e.g. 1,0.86,0.68 for warm lamps
 EXPOSURE = float(opt("--exposure", 0.0))
-LOD = int(opt("--lod", 0))
 
 rig = json.load(open(os.path.join(ART, NAME + ".rig.json")))
 pos = floats(opt("--pos", ",".join(str(v) for v in rig.get(POSE, [0.0, 0.0, 0.4]))))
@@ -99,20 +165,46 @@ ms = tex(image("_MetallicSmoothness.png", "Non-Color"))
 ms.image.alpha_mode = "CHANNEL_PACKED"                       # alpha is smoothness, not coverage
 nrm = tex(image("_Normal.png", "Non-Color"))
 occ = tex(image("_Occlusion.png", "Non-Color"))
-# URP Lit applies occlusion to ambient light only; half strength on the base colour stands in for it.
-ao = nt.nodes.new("ShaderNodeMixRGB")
-ao.blend_type = "MULTIPLY"
-ao.inputs["Fac"].default_value = 0.5
-nt.links.new(base.outputs["Color"], ao.inputs["Color1"])
-nt.links.new(occ.outputs["Color"], ao.inputs["Color2"])
-nt.links.new(ao.outputs["Color"], bsdf.inputs["Base Color"])
-nt.links.new(ms.outputs["Color"], bsdf.inputs["Metallic"])
-inv = nt.nodes.new("ShaderNodeInvert")                       # roughness = 1 - smoothness (alpha)
-nt.links.new(ms.outputs["Alpha"], inv.inputs["Color"])
-nt.links.new(inv.outputs["Color"], bsdf.inputs["Roughness"])
-nmap = nt.nodes.new("ShaderNodeNormalMap")
+nmap = nt.nodes.new("ShaderNodeNormalMap")                   # tangent space, +y up, MikkTSpace: as Unity
 nt.links.new(nrm.outputs["Color"], nmap.inputs["Color"])
-nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+
+if MODEL == "hdri":
+    # URP Lit applies occlusion to ambient light only; half strength on the base colour stands in for it.
+    ao = nt.nodes.new("ShaderNodeMixRGB")
+    ao.blend_type = "MULTIPLY"
+    ao.inputs["Fac"].default_value = 0.5
+    nt.links.new(base.outputs["Color"], ao.inputs["Color1"])
+    nt.links.new(occ.outputs["Color"], ao.inputs["Color2"])
+    nt.links.new(ao.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(ms.outputs["Color"], bsdf.inputs["Metallic"])
+    inv = nt.nodes.new("ShaderNodeInvert")                   # roughness = 1 - smoothness (alpha)
+    nt.links.new(ms.outputs["Alpha"], inv.inputs["Color"])
+    nt.links.new(inv.outputs["Color"], bsdf.inputs["Roughness"])
+    nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+else:
+    # G-buffer: the surface itself is plain white diffuse lit only by the main light (its shadow);
+    # everything the shader needs goes out as AOVs.
+    nt.nodes.remove(bsdf)
+    diff = nt.nodes.new("ShaderNodeBsdfDiffuse")
+    diff.inputs["Color"].default_value = (1, 1, 1, 1)
+    nt.links.new(diff.outputs["BSDF"], nt.nodes["Material Output"].inputs["Surface"])
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    sep_ms = nt.nodes.new("ShaderNodeSeparateColor")
+    sep_oc = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(ms.outputs["Color"], sep_ms.inputs["Color"])
+    nt.links.new(occ.outputs["Color"], sep_oc.inputs["Color"])
+    msa = nt.nodes.new("ShaderNodeCombineColor")                 # metallic R, smoothness A, occlusion G
+    nt.links.new(sep_ms.outputs["Red"], msa.inputs["Red"])
+    nt.links.new(ms.outputs["Alpha"], msa.inputs["Green"])
+    nt.links.new(sep_oc.outputs["Green"], msa.inputs["Blue"])
+    for name, socket in (("alb", base.outputs["Color"]), ("nrm", nmap.outputs["Normal"]),
+                         ("geo", geo.outputs["Normal"]), ("inc", geo.outputs["Incoming"]),
+                         ("msa", msa.outputs["Color"])):
+        aov = scene.view_layers[0].aovs.add()
+        aov.name, aov.type = name, "COLOR"
+        out_node = nt.nodes.new("ShaderNodeOutputAOV")
+        out_node.aov_name = name
+        nt.links.new(socket, out_node.inputs["Color"])
 weapon.data.materials.clear()
 weapon.data.materials.append(mat)
 
@@ -144,46 +236,15 @@ cam.rotation_euler = (math.radians(90), 0, 0)                  # looks down +y w
 scene.camera = cam
 scene.render.resolution_x, scene.render.resolution_y = W, H
 scene.render.resolution_percentage = 100
-
-# ----------------------------------------------------------------------------- light, backdrop
-
-world = bpy.data.worlds.new("room")
-world.use_nodes = True
-wn, wl = world.node_tree.nodes, world.node_tree.links
-bg = wn["Background"]
-env = wn.new("ShaderNodeTexEnvironment")
-env.image = bpy.data.images.load(os.path.join(bpy.utils.system_resource("DATAFILES"), "studiolights", "world",
-                                              LIGHT + ".exr"))
-# Scale the map to a known level and take out its colour cast, as a phone camera's auto exposure and
-# white balance do before AR light estimation hands the room's light to the weapon.
-ew, eh = env.image.size
-texels = np.empty(ew * eh * 4, dtype=np.float32)
-env.image.pixels.foreach_get(texels)
-texels = np.minimum(texels.reshape(eh, ew, 4)[:, :, :3], 50.0)
-solid = np.cos((np.arange(eh) + 0.5) / eh * math.pi - math.pi / 2)[:, None, None]
-mean = (texels * solid).sum((0, 1)) / (solid.sum() * ew)
-balance = wn.new("ShaderNodeMixRGB")
-balance.blend_type = "MULTIPLY"
-balance.inputs["Fac"].default_value = 1.0
-balance.inputs["Color2"].default_value = (*(LEVEL / mean * np.array(TINT)).tolist(), 1.0)
-wl.new(env.outputs["Color"], balance.inputs["Color1"])
-wl.new(balance.outputs["Color"], bg.inputs["Color"])
-bg.inputs["Strength"].default_value = 1.0
-scene.world = world
 scene.render.film_transparent = True
 scene.view_settings.view_transform = "Standard"                # no tone mapping, as URP renders the view model
-scene.view_settings.exposure = EXPOSURE
-scene.render.image_settings.file_format = "PNG"
-scene.render.image_settings.color_mode = "RGBA"
-tmp = OUT + ".layer.png"
-scene.render.filepath = tmp
-bpy.ops.render.render(write_still=True)
 
-layer = bpy.data.images.load(tmp)
-fg = np.empty(W * H * 4, dtype=np.float32)
-layer.pixels.foreach_get(fg)
-fg = fg.reshape(H, W, 4)
-if BACKDROP:
+# ----------------------------------------------------------------------------- backdrop (sRGB values)
+
+
+def load_backdrop():
+    if not BACKDROP:
+        return None
     photo = bpy.data.images.load(BACKDROP)
     pw, ph = photo.size
     k = max(W / pw, H / ph)                                    # cover the frame, crop the overflow
@@ -193,15 +254,415 @@ if BACKDROP:
     photo.pixels.foreach_get(bgp)
     bgp = bgp.reshape(ph, pw, 4)
     y0, x0 = (ph - H) // 2, (pw - W) // 2
-    back = bgp[y0:y0 + H, x0:x0 + W, :3]
+    return bgp[y0:y0 + H, x0:x0 + W, :3]                       # rows bottom to top, sRGB-encoded
+
+
+def save(rgb_srgb):
+    out = np.concatenate([np.clip(rgb_srgb, 0, 1), np.ones((H, W, 1), dtype=np.float32)], axis=2)
+    res = bpy.data.images.new("out", W, H, alpha=False)
+    res.pixels.foreach_set(out.astype(np.float32).ravel())
+    res.file_format = "JPEG" if OUT.lower().endswith((".jpg", ".jpeg")) else "PNG"
+    res.filepath_raw = OUT
+    res.save(quality=90)
+
+
+def to_linear(c):
+    return np.where(c <= 0.04045, c / 12.92, ((np.maximum(c, 0.04045) + 0.055) / 1.055) ** 2.4)
+
+
+def to_srgb(c):
+    c = np.clip(c, 0.0, 1.0)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(np.maximum(c, 0.0031308), 1 / 2.4) - 0.055)
+
+
+# ============================================================================= --model hdri (the old preview)
+
+
+def render_hdri():
+    world = bpy.data.worlds.new("room")
+    world.use_nodes = True
+    wn, wl = world.node_tree.nodes, world.node_tree.links
+    bg = wn["Background"]
+    env = wn.new("ShaderNodeTexEnvironment")
+    env.image = bpy.data.images.load(os.path.join(bpy.utils.system_resource("DATAFILES"), "studiolights", "world",
+                                                  LIGHT + ".exr"))
+    # Scale the map to a known level and take out its colour cast, as a phone camera's auto exposure and
+    # white balance do before AR light estimation hands the room's light to the weapon.
+    ew, eh = env.image.size
+    texels = np.empty(ew * eh * 4, dtype=np.float32)
+    env.image.pixels.foreach_get(texels)
+    texels = np.minimum(texels.reshape(eh, ew, 4)[:, :, :3], 50.0)
+    solid = np.cos((np.arange(eh) + 0.5) / eh * math.pi - math.pi / 2)[:, None, None]
+    mean = (texels * solid).sum((0, 1)) / (solid.sum() * ew)
+    balance = wn.new("ShaderNodeMixRGB")
+    balance.blend_type = "MULTIPLY"
+    balance.inputs["Fac"].default_value = 1.0
+    balance.inputs["Color2"].default_value = (*(LEVEL / mean * np.array(TINT)).tolist(), 1.0)
+    wl.new(env.outputs["Color"], balance.inputs["Color1"])
+    wl.new(balance.outputs["Color"], bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = 1.0
+    scene.world = world
+    scene.view_settings.exposure = EXPOSURE
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    tmp = OUT + ".layer.png"
+    scene.render.filepath = tmp
+    bpy.ops.render.render(write_still=True)
+
+    layer = bpy.data.images.load(tmp)
+    fg = np.empty(W * H * 4, dtype=np.float32)
+    layer.pixels.foreach_get(fg)
+    fg = fg.reshape(H, W, 4)
+    back = load_backdrop()
+    if back is None:
+        back = np.full((H, W, 3), 0.115, dtype=np.float32)
+    a = fg[:, :, 3:4]
+    save(fg[:, :, :3] * a + back * (1.0 - a))
+    os.remove(tmp)
+    print("[fp_preview] %s %s pos %s rot %s -> %s (hdri)" % (NAME, POSE, pos, rot, OUT))
+
+
+# ============================================================================= --model game
+
+
+def read_exr(path):
+    """Channels of an uncompressed scanline OpenEXR, single or multipart (Blender 5 writes one part per
+    pass with codec NONE), as {channel name: rows top first}."""
+    data = open(path, "rb").read()
+    magic, version = struct.unpack_from("<II", data, 0)
+    assert magic == 20000630, "not an OpenEXR file"
+    multipart = bool(version & 0x1000)
+    at, parts = 8, []
+    while True:
+        if data[at] == 0:                                     # empty header: end of the header list
+            at += 1
+            break
+        attrs = {}
+        while True:
+            end = data.index(b"\0", at)
+            name = data[at:end].decode()
+            at = end + 1
+            if not name:
+                break
+            end = data.index(b"\0", at)
+            size = struct.unpack_from("<i", data, end + 1)[0]
+            attrs[name] = data[end + 5:end + 5 + size]
+            at = end + 5 + size
+        assert attrs["compression"][0] == 0, "EXR must be uncompressed"
+        channels, c, value = [], 0, attrs["channels"]
+        while value[c] != 0:
+            e = value.index(b"\0", c)
+            channels.append((value[c:e].decode(), struct.unpack_from("<i", value, e + 1)[0]))
+            c = e + 17
+        parts.append((channels, struct.unpack_from("<4i", attrs["dataWindow"])))
+        if not multipart:
+            break
+    out = {}
+    tables = []
+    for channels, (x0, y0, x1, y1) in parts:
+        h = y1 - y0 + 1
+        tables.append(np.frombuffer(data, dtype="<u8", count=h, offset=at))
+        at += 8 * h
+        for n, _ in channels:
+            out[n] = np.empty((h, x1 - x0 + 1), dtype=np.float32)
+    for index, (channels, (x0, y0, x1, y1)) in enumerate(parts):
+        w = x1 - x0 + 1
+        for off in tables[index]:
+            c = int(off) + (4 if multipart else 0)
+            y = struct.unpack_from("<i", data, c)[0] - y0
+            c += 8
+            for n, t in channels:
+                dt, nb = ("<f2", 2) if t == 1 else ("<f4", 4)
+                out[n][y] = np.frombuffer(data, dtype=dt, count=w, offset=c)
+                c += w * nb
+    return out
+
+
+def planck_tint(kelvin):
+    """Linear sRGB colour of the Planckian locus at kelvin (Kim et al. cubic fit), largest channel 1."""
+    t = float(np.clip(kelvin, 1667.0, 25000.0))
+    if t <= 4000:
+        x = -0.2661239e9 / t ** 3 - 0.2343589e6 / t ** 2 + 0.8776956e3 / t + 0.179910
+    else:
+        x = -3.0258469e9 / t ** 3 + 2.1070379e6 / t ** 2 + 0.2226347e3 / t + 0.240390
+    if t <= 2222:
+        y = -1.1063814 * x ** 3 - 1.34811020 * x ** 2 + 2.18555832 * x - 0.20219683
+    elif t <= 4000:
+        y = -0.9549476 * x ** 3 - 1.37418593 * x ** 2 + 2.09137015 * x - 0.16748867
+    else:
+        y = 3.0817580 * x ** 3 - 5.87338670 * x ** 2 + 3.75112997 * x - 0.37001483
+    rgb = np.linalg.inv(XYZ_FROM_RGB) @ np.array([x / y, 1.0, (1 - x - y) / y])
+    rgb = np.maximum(rgb, 0.0)
+    return rgb / rgb.max()
+
+
+XYZ_FROM_RGB = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]])
+
+
+def estimate_from_photo(back_srgb):
+    """What the brightness-and-colour branch of ArLightEstimator would get from this camera frame."""
+    luma = back_srgb @ np.array([0.2126, 0.7152, 0.0722])
+    brightness = float(luma.mean()) if BRIGHTNESS is None else float(BRIGHTNESS)
+    if CCT is None:
+        mean = to_linear(back_srgb).reshape(-1, 3).mean(0)
+        X, Y, Z = XYZ_FROM_RGB @ mean
+        x, y = X / (X + Y + Z), Y / (X + Y + Z)
+        n = (x - 0.3320) / (0.1858 - y)
+        kelvin = float(np.clip(449 * n ** 3 + 3525 * n ** 2 + 6823.3 * n + 5520.33, 1700, 12000))
+    else:
+        kelvin = float(CCT)
+    return brightness, kelvin
+
+
+def equirect_dirs(w, h):
+    """Unit direction per pixel of the generator's lat-long layout (u = 0.5 is +z, u grows to +x, v = 0 up)."""
+    u = (np.arange(w) + 0.5) / w
+    v = (np.arange(h) + 0.5) / h
+    phi, theta = np.meshgrid((u - 0.5) * 2 * np.pi, (0.5 - v) * np.pi)
+    return np.stack([np.cos(theta) * np.sin(phi), np.sin(theta), np.cos(theta) * np.cos(phi)], -1), np.cos(theta)
+
+
+def box_down(img, f):
+    h, w, c = img.shape
+    return img.reshape(h // f, f, w // f, f, c).mean((1, 3))
+
+
+def load_interior(path):
+    """The interior as a lat-long array, top row first."""
+    img = bpy.data.images.load(path)
+    iw, ih = img.size
+    px = np.empty(iw * ih * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    return px.reshape(ih, iw, 4)[::-1, :, :3].astype(np.float64)
+
+
+def photo_probe(back_srgb, w=1024, h=512):
+    """A stand-in for an AR environment probe of the real room, from the one frame we have: each
+    direction in front looks the photo up through the view-model camera's projection, directions
+    off the frame take its nearest edge, directions behind mirror the front. Linear, as captured."""
+    img = to_linear(back_srgb[::-1])                              # top row first
+    ph, pw, _ = img.shape
+    d, _ = equirect_dirs(w, h)
+    dz = np.maximum(np.abs(d[..., 2]), 1e-3)
+    tv = math.tan(math.radians(FOV) / 2)
+    th = tv * pw / ph
+    u = np.clip(0.5 + d[..., 0] / dz / (2 * th), 0, 1) * (pw - 1)
+    v = np.clip(0.5 - d[..., 1] / dz / (2 * tv), 0, 1) * (ph - 1)
+    return img[np.round(v).astype(int), np.round(u).astype(int)].astype(np.float64)
+
+
+def prefilter(env):
+    """Mips 0..6 of a lat-long map as Unity's GGX specular convolution makes them, as lat-long maps."""
+    iw = env.shape[1]
+    sharp = box_down(env, iw // 256)                              # 256 x 128: about a 256 px cube face's detail
+    src = box_down(env, iw // 128)
+    sdirs, scos = equirect_dirs(src.shape[1], src.shape[0])
+    sdirs = sdirs.reshape(-1, 3)
+    sw = (scos * (2 * np.pi / src.shape[1]) * (np.pi / src.shape[0])).reshape(-1)
+    srad = src.reshape(-1, 3)
+    mips = [sharp, sharp]
+    for m in range(2, 7):
+        pr = solve_mip(m)
+        a2 = max(pr * pr, 2 ** -7) ** 2
+        out = np.empty_like(srad)
+        for c0 in range(0, len(sdirs), 1024):
+            cos = np.clip(sdirs[c0:c0 + 1024] @ sdirs.T, -1, 1)
+            noh2 = (1 + cos) * 0.5                                # cos(theta / 2)^2
+            d = a2 / (np.pi * (noh2 * (a2 - 1) + 1) ** 2)
+            wgt = d * np.maximum(cos, 0) * sw
+            out[c0:c0 + 1024] = (wgt @ srad) / wgt.sum(1, keepdims=True)
+        mips.append(out.reshape(src.shape))
+    return mips
+
+
+def solve_mip(m):
+    """Perceptual roughness p with 6 p (1.7 - 0.7 p) = m."""
+    if m >= 6:
+        return 1.0
+    a, b, c = -4.2, 10.2, -float(m)
+    return (-b + math.sqrt(b * b - 4 * a * c)) / (2 * a)
+
+
+def sample_latlong(img, d):
+    h, w, _ = img.shape
+    u = (np.arctan2(d[:, 0], d[:, 2]) / (2 * np.pi) + 0.5) * w - 0.5
+    v = (0.5 - np.arcsin(np.clip(d[:, 1], -1, 1)) / np.pi) * h - 0.5
+    x0 = np.floor(u).astype(int)
+    y0 = np.clip(np.floor(v).astype(int), 0, h - 1)
+    y1 = np.clip(y0 + 1, 0, h - 1)
+    fx, fy = (u - x0)[:, None], np.clip(v - np.floor(v), 0, 1)[:, None]
+    x0m, x1m = x0 % w, (x0 + 1) % w
+    return ((img[y0, x0m] * (1 - fx) + img[y0, x1m] * fx) * (1 - fy) +
+            (img[y1, x0m] * (1 - fx) + img[y1, x1m] * fx) * fy)
+
+
+def shoulder(x, k=0.55):
+    rng = max(1.0 - k, 0.01)
+    return np.minimum(x, k) + rng * (1.0 - np.exp(-np.maximum(x - k, 0.0) / rng))
+
+
+def norm(v):
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-8)
+
+
+def render_game():
+    back = load_backdrop()
+    if back is None:
+        back = np.full((H, W, 3), 0.115, dtype=np.float32)
+
+    # The estimate ArLightEstimator would settle on, and what it hands the shader.
+    if ESTIMATE == "photo":
+        brightness, kelvin = estimate_from_photo(back)
+        level = float(np.clip(brightness / 0.5, 0.05, 2.0))
+        tint = planck_tint(kelvin)
+        light_rot, light_color = (70.0, -30.0, 0.0), tint * min(0.6 * level, 1.2)
+        sh_tint, darkness = tint, float(np.clip(1.0 - level, 0.0, 1.0))
+        note = "brightness %.3f level %.3f, %d K tint %s" % (brightness, level, kelvin, np.round(tint, 3))
+    else:
+        level, darkness = 1.0, 0.0
+        light_rot = (50.0, -30.0, 0.0)
+        light_color = to_linear(np.array([1.0, 0.97, 0.92])) * 1.1
+        sh_tint = np.ones(3)
+        note = "no estimate yet: ArRig defaults"
+    reflection = float(np.clip(level, 0.2, 1.3))
+    to_light = -(unity_euler(*light_rot) @ np.array([0.0, 0.0, 1.0]))   # Unity world, towards the light
+
+    # Sun along the same direction, only for the main light's shadow.
+    sun_data = bpy.data.lights.new("main", "SUN")
+    sun_data.energy = 1.0
+    sun_data.angle = math.radians(2.0)
+    sun = bpy.data.objects.new("main", sun_data)
+    bpy.context.collection.objects.link(sun)
+    d = SWAP @ (-to_light)                                     # scene direction the light travels
+    sun.matrix_world = _look_along(d)
+    world = bpy.data.worlds.new("black")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.0
+    scene.world = world
+    scene.render.use_compositing = False
+    s = scene.render.image_settings
+    if hasattr(s, "media_type"):                               # Blender 5: multilayer is a media type
+        s.media_type = "MULTI_LAYER_IMAGE"
+    s.file_format = "OPEN_EXR_MULTILAYER"
+    s.color_depth = "32"
+    s.exr_codec = "NONE"
+    tmp = OUT + ".gbuffer.exr"
+    scene.render.filepath = tmp
+    bpy.ops.render.render(write_still=True)
+    ch = read_exr(tmp)
+    os.remove(tmp)
+
+    def get(name, n=3):
+        key = [k for k in ch if k.split(".")[-2:-1] == [name]]
+        comps = "RGB" if n == 3 else "A"
+        arr = [ch[[k for k in key if k.endswith("." + c)][0]] for c in comps]
+        return np.stack(arr, -1)[::-1]                          # bottom row first, as bpy images
+
+    alpha = get("Combined", 1)[..., 0]
+    mask = alpha > 1e-3
+    a = alpha[mask][:, None]
+    alb = get("alb")[mask] / a
+    nrm_s = norm(get("nrm")[mask])
+    geo_s = norm(get("geo")[mask])
+    inc_s = norm(get("inc")[mask])
+    msa = get("msa")[mask] / a
+    lit = get("Combined")[mask][:, 0] / a[:, 0]
+
+    N, Ng, V = (norm(v @ SWAP.T) for v in (nrm_s, geo_s, inc_s))   # into Unity axes
+    metallic = np.clip(msa[:, 0], 0, 1)
+    smooth = np.clip(msa[:, 1], 0, 1)
+    occlusion = np.clip(msa[:, 2], 0, 1)[:, None]
+    smooth = np.minimum(smooth, 0.7) if SHADER == "weapon" else smooth * 0.7
+
+    # Shadow: Cycles' white diffuse under a strength-1 sun is N.L / pi times the light that gets there.
+    ngl = Ng @ to_light
+    shadow = np.where(ngl > 0.02, np.clip(lit * math.pi / np.maximum(ngl, 1e-3), 0, 1), 0.0)
+    shadow = 1.0 - 0.55 * (1.0 - shadow)                        # shadowStrength 0.55
+
+    # URP BRDF data.
+    one_minus_refl = 0.96 * (1 - metallic)
+    diff_col = alb * one_minus_refl[:, None]
+    f0 = 0.04 * (1 - metallic)[:, None] + alb * metallic[:, None]
+    grazing = np.clip(smooth + 1 - one_minus_refl, 0, 1)[:, None]
+    perceptual = 1 - smooth
+    rough = np.maximum(perceptual ** 2, 2 ** -7)
+    rough2 = np.maximum(rough ** 2, 2 ** -14)
+
+    # Main light.
+    ndl = np.clip(N @ to_light, 0, 1)
+    radiance = light_color[None, :] * (shadow * ndl)[:, None]
+    Hv = norm(to_light[None, :] + V)
+    noh = np.clip(np.sum(N * Hv, -1), 0, 1)
+    loh = np.clip(Hv @ to_light, 0, 1)
+    dd = noh * noh * (rough2 - 1) + 1.00001
+    spec_term = np.clip(rough2 / (dd * dd * np.maximum(0.1, loh * loh) * (rough * 4 + 2)), 0, 100)
+    diffuse = diff_col * radiance
+    specular = f0 * spec_term[:, None] * radiance
+
+    # Ambient probe and the interior reflection.
+    sh = sh_tint[None, :] * level * (0.35 + 0.15 * N[:, 1:2])
+    diffuse += sh * diff_col * occlusion
+    if REFLECTION == "photo":
+        mips = prefilter(photo_probe(back))
+        reflection = 1.0                                       # reflectionIntensity scales only the custom cubemap
+    else:
+        mips = prefilter(load_interior(INTERIOR))
+    Rv = norm(2 * np.sum(N * V, -1, keepdims=True) * N - V)
+    mip = perceptual * (1.7 - 0.7 * perceptual) * 6
+    lo = np.clip(np.floor(mip).astype(int), 0, 6)
+    hi = np.clip(lo + 1, 0, 6)
+    t = (mip - lo)[:, None]
+    env = np.zeros_like(diffuse)
+    for m in range(7):
+        sel = (lo == m) | (hi == m)
+        if not sel.any():
+            continue
+        val = sample_latlong(mips[m], Rv[sel])
+        wgt = np.where(lo[sel] == m, 1 - t[sel, 0], 0) + np.where(hi[sel] == m, t[sel, 0], 0)
+        env[sel] += val * wgt[:, None]
+    env *= reflection
+    if REFLECTION_TINT:
+        env *= sh_tint[None, :]
+    nov = np.clip(np.sum(N * V, -1), 0, 1)
+    fres = (1 - nov) ** 4
+    env_brdf = (f0 * (1 - fres[:, None]) + grazing * fres[:, None]) / (rough2 + 1)[:, None]
+    specular += env * env_brdf * occlusion
+
+    if SHADER == "weapon":
+        color = diffuse + shoulder(specular)
+        rim = (1 - np.clip(np.sum(Ng * V, -1), 0, 1)) ** 5 * 0.5
+        color += rim[:, None] * sh * occlusion
+        rng = np.random.default_rng(1)
+        g = rng.uniform(-1, 1, size=(len(color), 1)) * GRAIN
+        amount = 0.008 + (0.035 - 0.008) * darkness
+        gc = np.sqrt(np.maximum(color, 0)) + g * amount
+        color = np.where(gc > 0, gc * gc, 0)
+    else:
+        color = diffuse + specular
+    color = np.clip(color, 0, 1)                                 # 8-bit target, no HDR
+
+    fg = np.zeros((H, W, 3))
+    fg[mask] = color
+    cov = np.clip(alpha, 0, 1)[..., None]
+    out = fg * cov + to_linear(back) * (1 - cov)
+    save(to_srgb(out))
+    print("[fp_preview] %s %s pos %s rot %s -> %s (game, %s shader; %s; reflection %.2f, darkness %.2f)"
+          % (NAME, POSE, pos, rot, OUT, SHADER, note, reflection, darkness))
+
+
+def _look_along(d):
+    """Rotation whose -z axis (a Blender light's direction) points along d."""
+    d = np.asarray(d, dtype=float)
+    d = d / np.linalg.norm(d)
+    z = -d
+    up = np.array([0.0, 0.0, 1.0]) if abs(z[2]) < 0.99 else np.array([0.0, 1.0, 0.0])
+    x = np.cross(up, z)
+    x /= np.linalg.norm(x)
+    y = np.cross(z, x)
+    return Matrix([list(x), list(y), list(z)]).transposed().to_4x4()
+
+
+if MODEL == "hdri":
+    render_hdri()
 else:
-    back = np.full((H, W, 3), 0.115, dtype=np.float32)
-a = fg[:, :, 3:4]
-out = np.concatenate([fg[:, :, :3] * a + back * (1.0 - a), np.ones((H, W, 1), dtype=np.float32)], axis=2)
-res = bpy.data.images.new("out", W, H, alpha=False)
-res.pixels.foreach_set(out.ravel())
-res.file_format = "JPEG" if OUT.lower().endswith((".jpg", ".jpeg")) else "PNG"
-res.filepath_raw = OUT
-res.save(quality=90)
-os.remove(tmp)
-print("[fp_preview] %s %s pos %s rot %s -> %s" % (NAME, POSE, pos, rot, OUT))
+    render_game()
