@@ -1,0 +1,207 @@
+using System;
+using Roomfire.Core;
+using UnityEngine;
+
+namespace Roomfire.Weapons
+{
+    public struct ShotEvent
+    {
+        public int WeaponId;
+        public Vector3 Origin;
+        public Vector3 Direction;
+        public bool Hit;
+        public Vector3 HitPoint;
+        public Vector3 HitNormal;
+        public float HitDistance;
+        public Collider HitCollider;
+        public int AmmoLeft;
+    }
+
+    /// <summary>
+    /// Local weapon logic: fire modes, fire rate, ammo, reload, aim, spread and hitscan.
+    /// In multiplayer the same shots are also sent as claims; the host re-validates them with
+    /// <see cref="Match.ProcessShot"/>, so this class is presentation + prediction only.
+    /// </summary>
+    public sealed class WeaponController : MonoBehaviour
+    {
+        public WeaponDefinition Definition { get; private set; }
+        public int AmmoInMag { get; private set; }
+        public int AmmoReserve { get; private set; }
+        public bool IsReloading { get; private set; }
+        public bool IsAiming { get; private set; }
+        /// <summary>Extra spread from sustained fire, degrees. Decays when not firing.</summary>
+        public float Bloom { get; private set; }
+        /// <summary>0..1 reload progress for the HUD.</summary>
+        public float ReloadProgress => IsReloading ? Mathf.Clamp01(1f - (_reloadEnd - Time.time) / Mathf.Max(0.01f, Definition.Stats.ReloadSeconds)) : 0f;
+        /// <summary>Current total spread half-angle in degrees.</summary>
+        public float CurrentSpread => (IsAiming ? Definition.Stats.AimSpread : Definition.Stats.HipSpread) + Bloom;
+        public bool InfiniteReserve = true;
+        public int ShooterId;
+
+        public event Action<ShotEvent> Fired;
+        public event Action ReloadStarted;
+        public event Action ReloadFinished;
+        public event Action DryFired;
+        public event Action<bool> AimChanged;
+
+        private Camera _camera;
+        private PlayerInputState _input;
+        private float _nextShotTime;
+        private float _reloadEnd;
+        private bool _triggerReleased = true;
+        private bool _reloadMagOutSent;
+        private int _rayMask = Layers.HitscanMask;
+        private System.Random _rng = new System.Random(7);
+
+        public event Action MagOut;
+
+        public void Init(Camera camera, PlayerInputState input, WeaponDefinition def)
+        {
+            _camera = camera;
+            _input = input;
+            Equip(def);
+        }
+
+        public void Equip(WeaponDefinition def)
+        {
+            Definition = def;
+            AmmoInMag = def.Stats.MagazineSize;
+            AmmoReserve = def.Stats.ReserveAmmo;
+            IsReloading = false;
+            Bloom = 0f;
+            _nextShotTime = 0f;
+        }
+
+        public void SetRayMask(int mask) => _rayMask = mask;
+
+        private void Update()
+        {
+            if (Definition == null || _input == null) return;
+            float now = Time.time;
+            var s = Definition.Stats;
+
+            if (IsAiming != _input.Aiming)
+            {
+                IsAiming = _input.Aiming;
+                AimChanged?.Invoke(IsAiming);
+            }
+
+            if (IsReloading)
+            {
+                if (!_reloadMagOutSent && now >= _reloadEnd - s.ReloadSeconds * 0.75f)
+                {
+                    _reloadMagOutSent = true;
+                    MagOut?.Invoke();
+                }
+                if (now >= _reloadEnd) FinishReload();
+            }
+            else if (_input.ConsumeReload())
+            {
+                StartReload();
+            }
+
+            bool fire = _input.FireHeld;
+            if (!fire) _triggerReleased = true;
+
+            if (fire && !IsReloading && now >= _nextShotTime)
+            {
+                bool needsRelease = s.FireMode != FireMode.Auto;
+                if (!needsRelease || _triggerReleased)
+                {
+                    _triggerReleased = false;
+                    if (AmmoInMag > 0) Shoot(now);
+                    else
+                    {
+                        DryFired?.Invoke();
+                        _nextShotTime = now + 0.25f;
+                        if (AmmoReserve > 0) StartReload();
+                    }
+                }
+            }
+
+            float decay = fire ? 1.5f : 7f;
+            Bloom = Mathf.Max(0f, Bloom - Bloom * decay * Time.deltaTime - 0.2f * Time.deltaTime);
+        }
+
+        private void Shoot(float now)
+        {
+            var s = Definition.Stats;
+            _nextShotTime = now + s.SecondsBetweenShots;
+            AmmoInMag--;
+
+            Transform cam = _camera.transform;
+            Vector3 origin = cam.position;
+            int pellets = Mathf.Max(1, s.Pellets);
+            float spread = CurrentSpread;
+
+            var ev = new ShotEvent { WeaponId = s.Id, Origin = origin, AmmoLeft = AmmoInMag };
+            for (int p = 0; p < pellets; p++)
+            {
+                Vector3 dir = SpreadDirection(cam, spread);
+                if (p == 0) ev.Direction = dir;
+                if (Physics.Raycast(origin, dir, out RaycastHit hit, s.MaxRange > 0 ? s.MaxRange : 50f, _rayMask, QueryTriggerInteraction.Ignore))
+                {
+                    float dmg = DamageModel.PelletDamage(in s, hit.distance);
+                    if (hit.collider.TryGetComponent(out IHittable target) || TryParentHittable(hit.collider, out target))
+                    {
+                        target.OnHit(new HitInfo
+                        {
+                            WeaponId = s.Id, ShooterId = ShooterId, Point = hit.point, Normal = hit.normal,
+                            Direction = dir, Distance = hit.distance, Damage = dmg, Pellets = 1,
+                        });
+                    }
+                    if (!ev.Hit)
+                    {
+                        ev.Hit = true;
+                        ev.HitPoint = hit.point;
+                        ev.HitNormal = hit.normal;
+                        ev.HitDistance = hit.distance;
+                        ev.HitCollider = hit.collider;
+                    }
+                }
+            }
+
+            Bloom = Mathf.Min(Bloom + Definition.Recoil.Bloom * (IsAiming ? 0.5f : 1f), 6f);
+            Fired?.Invoke(ev);
+        }
+
+        private static bool TryParentHittable(Collider c, out IHittable target)
+        {
+            var rb = c.attachedRigidbody;
+            if (rb != null && rb.TryGetComponent(out target)) return true;
+            target = null;
+            return false;
+        }
+
+        private Vector3 SpreadDirection(Transform cam, float halfAngleDeg)
+        {
+            if (halfAngleDeg <= 0f) return cam.forward;
+            // Uniform within a disc, mapped to the cone: no allocations, deterministic per seed.
+            double r = Math.Sqrt(_rng.NextDouble()) * Math.Tan(halfAngleDeg * Mathf.Deg2Rad);
+            double a = _rng.NextDouble() * Math.PI * 2.0;
+            Vector3 d = cam.forward + cam.right * (float)(r * Math.Cos(a)) + cam.up * (float)(r * Math.Sin(a));
+            return d.normalized;
+        }
+
+        public void StartReload()
+        {
+            if (IsReloading || AmmoInMag >= Definition.Stats.MagazineSize) return;
+            if (!InfiniteReserve && AmmoReserve <= 0) return;
+            IsReloading = true;
+            _reloadMagOutSent = false;
+            _reloadEnd = Time.time + Definition.Stats.ReloadSeconds;
+            if (_input.Aiming) _input.Aiming = false;
+            ReloadStarted?.Invoke();
+        }
+
+        private void FinishReload()
+        {
+            int need = Definition.Stats.MagazineSize - AmmoInMag;
+            int take = InfiniteReserve ? need : Mathf.Min(need, AmmoReserve);
+            AmmoInMag += take;
+            if (!InfiniteReserve) AmmoReserve -= take;
+            IsReloading = false;
+            ReloadFinished?.Invoke();
+        }
+    }
+}
