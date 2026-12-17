@@ -167,3 +167,7 @@ fastlane/report.xml
 # OS
 .DS_Store
 Thumbs.db
+
+# Build-time generated ids (from GitHub Secrets); never committed
+/Assets/Roomfire/Resources/Generated/
+/Assets/Roomfire/Resources/Generated.meta

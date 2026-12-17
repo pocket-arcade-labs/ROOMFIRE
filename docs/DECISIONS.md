@@ -85,3 +85,41 @@ Format: date — decision — why.
     Xcode automatic signing authorised with the App Store Connect API key
     (`-allowProvisioningUpdates`), so no certificates or profiles are stored
     anywhere. Upload jobs skip with a notice when their secrets are missing.
+18. **2026-12-17 — Segmented match recording is the "ring buffer".** During a
+    match the encoder writes ~10 s MP4 segments; segments that no marked
+    moment (kill, streak, objective, final kill) can use are deleted as soon
+    as they age out. This bounds storage like a ring buffer, keeps memory flat
+    (no raw frames in RAM) and leaves real files for the recap. Creator mode
+    keeps every segment and concatenates them losslessly at match end.
+19. **2026-12-17 — Recap is rendered after the match, offline.** Highlights are
+    planned by the engine-free `RecapPlanner` (tested) with beat-snapped cuts,
+    decoded with VideoPlayer frame stepping, mixed with a 16-bit game-audio
+    sidecar plus music, and encoded with backpressure (no dropped frames). It
+    never runs during gameplay, so it cannot cost match frame rate. The share
+    screen shows a progress bar meanwhile.
+20. **2026-12-17 — Watermark burned exactly once per export.** Highlight-only
+    segments are intermediate files and are recorded without it; the recap
+    burns it on every frame. Creator-mode segments are an export themselves, so
+    they carry it, and the recap then skips it on those clip frames only (cards
+    are always burned). Placement comes from `RecordingSettings` and is
+    resolved against `Entitlements.IsPro` in the compositor, so non-Pro
+    requests always fall back to the default.
+21. **2026-12-17 — Kill markers as a JSON sidecar.** `ROOMFIRE_match.markers.json`
+    next to the creator file (time, kind). MP4 chapter/timed-metadata tracks
+    later, if editors we target read them.
+22. **2026-12-17 — Share buttons are text-labelled.** TIKTOK / REELS / STORIES /
+    WHATSAPP / SAVE / MORE, no third-party logos (brand-usage rules differ per
+    platform and logos break the one-icon-family rule). Buttons for apps that
+    are not installed are hidden; MORE (system sheet) is always present.
+23. **2026-12-17 — Share integrations without SDKs for now.** Android sends the
+    MediaStore URI to each app's package (Stories via
+    `com.instagram.share.ADD_TO_STORY`). iOS uses Instagram's documented
+    Stories pasteboard and library-composer flows; TikTok and WhatsApp go
+    through the share sheet until the TikTok Share Kit is added. App ids (Meta
+    app id, TikTok client key) come from GitHub Secrets via `-metaAppId` /
+    `-tiktokClientKey` into a git-ignored generated resource; without them the
+    Stories button is hidden.
+24. **2026-12-17 — Placeholder slogan and music.** Outro slogan "THE ROOM IS THE
+    ARENA" and a synthesised 120 BPM bed (`PLACEHOLDER_ART_RecapMusic`) until
+    final copy and a licensed or commissioned track exist. The release check
+    fails while the placeholder is referenced.

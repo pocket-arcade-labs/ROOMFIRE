@@ -1,0 +1,31 @@
+/* Share screen. Uses the tokens from Tokens.uss: 8 pt grid, Inter, flat plates, hairlines. */
+.rf-share {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    background-color: var(--rf-plate-strong);
+    padding: var(--rf-space-8) var(--rf-space-4) var(--rf-space-6) var(--rf-space-4);
+    flex-direction: column;
+}
+.rf-share__header { flex-direction: row; justify-content: space-between; align-items: center; height: var(--rf-touch-min); }
+.rf-share__title { -unity-font-definition: var(--rf-font-bold); font-size: var(--rf-type-title); color: var(--rf-ink); letter-spacing: 2px; }
+.rf-share__close {
+    -unity-font-definition: var(--rf-font-semibold); font-size: var(--rf-type-body); color: var(--rf-ink);
+    background-color: rgba(0, 0, 0, 0); border-width: var(--rf-hairline-width); border-color: var(--rf-hairline);
+    border-radius: var(--rf-radius); min-height: var(--rf-touch-min); min-width: 176px; margin: 0;
+}
+.rf-share__rendering { flex-grow: 1; justify-content: center; align-items: stretch; padding: 0 var(--rf-space-6); }
+.rf-share__status { -unity-font-definition: var(--rf-font-semibold); font-size: var(--rf-type-body); color: var(--rf-ink); -unity-text-align: middle-center; margin-bottom: var(--rf-space-3); }
+.rf-share__progress { height: 8px; background-color: var(--rf-hairline); border-radius: 4px; overflow: hidden; }
+.rf-share__progress-fill { height: 100%; width: 0%; background-color: var(--rf-accent); }
+.rf-share__percent { -unity-font-definition: var(--rf-font-medium); font-size: var(--rf-type-caption); color: var(--rf-ink-dim); -unity-text-align: middle-center; margin-top: var(--rf-space-2); }
+.rf-share__preview { flex-grow: 1; align-items: center; justify-content: center; margin: var(--rf-space-3) 0; }
+/* 9:16 preview: ShareScreen.cs sets the width from the laid-out height. */
+.rf-share__video { height: 100%; border-radius: var(--rf-radius); border-width: var(--rf-hairline-width); border-color: var(--rf-hairline); }
+.rf-share__targets { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
+.rf-share__target {
+    width: 32%; min-height: var(--rf-touch-min); margin: 0 0 var(--rf-space-2) 0;
+    -unity-font-definition: var(--rf-font-semibold); font-size: var(--rf-type-caption); color: var(--rf-ink); letter-spacing: 1px;
+    background-color: var(--rf-plate); border-width: var(--rf-hairline-width); border-color: var(--rf-hairline); border-radius: var(--rf-radius);
+}
+.rf-share__target--primary { background-color: var(--rf-accent); border-color: var(--rf-accent); }
+.rf-share__target--wide { width: 100%; }
+.rf-share__note { -unity-font-definition: var(--rf-font-medium); font-size: var(--rf-type-caption); color: var(--rf-ink-dim); -unity-text-align: middle-center; min-height: 32px; }

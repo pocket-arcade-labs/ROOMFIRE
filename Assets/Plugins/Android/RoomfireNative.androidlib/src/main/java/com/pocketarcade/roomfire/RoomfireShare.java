@@ -3,7 +3,9 @@ package com.pocketarcade.roomfire;
 import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Environment;
 import android.provider.MediaStore;
@@ -35,6 +37,71 @@ public final class RoomfireShare {
                 activity.startActivity(Intent.createChooser(send, null));
             });
         }, "RoomfireShare").start();
+    }
+
+    /** Package names for the direct share targets. TikTok ships under two ids depending on region. */
+    private static String[] packagesFor(String target) {
+        switch (target) {
+            case "tiktok": return new String[] {"com.zhiliaoapp.musically", "com.ss.android.ugc.trill"};
+            case "instagram_reels":
+            case "instagram_stories": return new String[] {"com.instagram.android"};
+            case "whatsapp": return new String[] {"com.whatsapp"};
+            default: return new String[0];
+        }
+    }
+
+    private static String installed(Activity activity, String target) {
+        PackageManager pm = activity.getPackageManager();
+        for (String p : packagesFor(target)) {
+            try {
+                pm.getPackageInfo(p, 0);
+                return p;
+            } catch (PackageManager.NameNotFoundException ignored) {
+            }
+        }
+        return null;
+    }
+
+    public static boolean isAvailable(Activity activity, String target) {
+        return installed(activity, target) != null;
+    }
+
+    /**
+     * Shares straight into one app. Instagram Stories uses Instagram's documented ADD_TO_STORY intent
+     * (background video + the Meta app id as source_application); everything else is ACTION_SEND aimed at
+     * the app's package. Falls back to the system chooser when the app is missing.
+     */
+    public static void shareTo(final Activity activity, final String path, final String target, final String metaAppId) {
+        new Thread(() -> {
+            final Uri uri = publish(activity, path);
+            if (uri == null) return;
+            activity.runOnUiThread(() -> {
+                String pkg = installed(activity, target);
+                Intent intent;
+                if ("instagram_stories".equals(target)) {
+                    intent = new Intent("com.instagram.share.ADD_TO_STORY");
+                    intent.setDataAndType(uri, "video/mp4");
+                    if (metaAppId != null && !metaAppId.isEmpty()) intent.putExtra("source_application", metaAppId);
+                } else {
+                    intent = new Intent(Intent.ACTION_SEND);
+                    intent.setType("video/mp4");
+                    intent.putExtra(Intent.EXTRA_STREAM, uri);
+                }
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if (pkg != null) intent.setPackage(pkg);
+                try {
+                    if (pkg == null) throw new ActivityNotFoundException();
+                    activity.grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    activity.startActivity(intent);
+                } catch (ActivityNotFoundException e) {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("video/mp4");
+                    send.putExtra(Intent.EXTRA_STREAM, uri);
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    activity.startActivity(Intent.createChooser(send, null));
+                }
+            });
+        }, "RoomfireShareTo").start();
     }
 
     public static void saveToGallery(final Activity activity, final String path) {

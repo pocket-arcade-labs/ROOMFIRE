@@ -87,8 +87,24 @@ namespace Roomfire.Recording
             var rect = _layout.Rect((float)_watermark.height / _watermark.width, frameAspect);
             _material.SetTexture(WatermarkId, _watermark);
             _material.SetVector(WatermarkRectId, rect);
-            _material.SetFloat(WatermarkAlphaId, WatermarkLayout.Opacity);
+            _material.SetFloat(WatermarkAlphaId, _burn ? WatermarkLayout.Opacity : 0f);
         }
+
+        /// <summary>
+        /// False only for frames whose source already carries the same watermark (recap of creator-mode
+        /// footage), so the logo is not stacked twice. Every exported file still ends up watermarked.
+        /// </summary>
+        public bool BurnWatermark
+        {
+            get => _burn;
+            set
+            {
+                if (_burn == value) return;
+                _burn = value;
+                _material.SetFloat(WatermarkAlphaId, value ? WatermarkLayout.Opacity : 0f);
+            }
+        }
+        private bool _burn = true;
 
         public bool CanSubmit => _inFlight < MaxInFlight;
 

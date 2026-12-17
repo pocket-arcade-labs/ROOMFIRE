@@ -74,7 +74,7 @@ namespace Roomfire.Recording
             double total = plan.TotalSeconds;
 
             ClipRecorder.OutputSize(out int w, out int h);
-            _compositor = new FrameCompositor(w, h, WatermarkLayout.Default);
+            _compositor = new FrameCompositor(w, h, RecordingSettings.Watermark);
             _compositor.FrameReady += OnFrame;
             _cards = RecapCards.Create(transform, w, h);
             _cards.SetData(data);
@@ -121,6 +121,7 @@ namespace Roomfire.Recording
                     source = _player.texture;
                     if (source == null) source = _cards.Target; // decode failed: hold the card plate
                     // Faces were already blurred when this footage was recorded.
+                    _compositor.BurnWatermark = !rec.WatermarkBurned;
                 }
                 else
                 {
@@ -128,6 +129,7 @@ namespace Roomfire.Recording
                     _cards.SetTime(card, (float)(t - sec.Start), (float)(sec.End - sec.Start));
                     yield return _endOfFrame; // let the panel repaint into its texture
                     source = _cards.Target;
+                    _compositor.BurnWatermark = true;
                 }
 
                 while (!_compositor.CanSubmit || !ClipEncoder.CanAcceptVideo)

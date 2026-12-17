@@ -1,0 +1,32 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- Post-match share screen (spec §11.1). Text-labelled buttons only: no third-party logos (DECISIONS 22). -->
+    <ui:VisualElement name="share" class="rf-share" picking-mode="Position">
+        <ui:VisualElement class="rf-share__header">
+            <ui:Label text="MATCH RECAP" class="rf-share__title" />
+            <ui:Button name="share-close" text="DONE" class="rf-share__close" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="share-rendering" class="rf-share__rendering">
+            <ui:Label name="share-status" text="BUILDING YOUR RECAP" class="rf-share__status" />
+            <ui:VisualElement class="rf-share__progress">
+                <ui:VisualElement name="share-progress-fill" class="rf-share__progress-fill" />
+            </ui:VisualElement>
+            <ui:Label name="share-percent" text="0%" class="rf-share__percent" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="share-preview" class="rf-share__preview">
+            <ui:Image name="share-video" class="rf-share__video" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="share-targets" class="rf-share__targets">
+            <ui:Button name="share-tiktok" text="TIKTOK" class="rf-share__target" />
+            <ui:Button name="share-reels" text="REELS" class="rf-share__target" />
+            <ui:Button name="share-stories" text="STORIES" class="rf-share__target" />
+            <ui:Button name="share-whatsapp" text="WHATSAPP" class="rf-share__target" />
+            <ui:Button name="share-save" text="SAVE" class="rf-share__target" />
+            <ui:Button name="share-more" text="MORE" class="rf-share__target" />
+        </ui:VisualElement>
+        <ui:Button name="share-raw" text="SAVE FULL MATCH" class="rf-share__target rf-share__target--wide" />
+        <ui:Label name="share-note" text="" class="rf-share__note" />
+    </ui:VisualElement>
+</ui:UXML>

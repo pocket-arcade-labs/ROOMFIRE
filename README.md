@@ -75,7 +75,8 @@ tests/builds through GameCI. Builds need these **GitHub Secrets** (never commit
 them): `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`, `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASS`, `ANDROID_KEYALIAS_NAME`, `ANDROID_KEYALIAS_PASS`,
 `APPSTORE_CONNECT_KEY_ID`, `APPSTORE_CONNECT_ISSUER_ID`, `APPSTORE_CONNECT_KEY_P8`,
-`IOS_TEAM_ID`, `PLAY_SERVICE_ACCOUNT_JSON`.
+`IOS_TEAM_ID`, `PLAY_SERVICE_ACCOUNT_JSON`. Optional: `META_APP_ID` (Instagram
+Stories button) and `TIKTOK_CLIENT_KEY`.
 
 Device builds: run the **Device builds** workflow (Actions tab), or push a tag
 `m1`, `m2`, ... It builds an Android App Bundle and uploads it to Play Internal

@@ -8,7 +8,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ### Added
 - Engine-free rules core (`Roomfire.Core`): damage, falloff, armor, shot
   validation, scoring, assists, XP/levels, killstreaks, respawn, all 7 modes,
-  PvE waves. 65 unit tests (run in .NET and in Unity EditMode).
+  PvE waves, recap planning. 73 unit tests (run in .NET and in Unity EditMode).
 - Cam Mode (M1, in progress): AR camera rig with light estimation and
   environment probes; first-person weapon with recoil springs, gyro sway, aim
   zoom, muzzle flash, pooled shell ejection, per-weapon audio, haptics
@@ -17,6 +17,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - 9:16 clip recording: GPU crop + watermark + NV12, async readback, native
   H.264/AAC encoders (iOS AVAssetWriter, Android MediaCodec), share sheet and
   save to gallery.
+- Video & sharing (spec §11): segmented match recording (highlights or creator
+  full-match POV, HUD Full/Clean, game/mic/both on separate tracks, kill
+  markers sidecar); automatic recap per player (intro, beat-synced highlights,
+  stats card, outro) rendered after the match with a progress bar; share
+  screen with preview and TikTok / Reels / Stories / WhatsApp / Save / system
+  sheet; watermark on every export, Pro-movable only; face-blur hook for
+  players who decline clip consent; shots/hits accuracy in the rules core.
+- Camera permission flow (denied → Settings) and AR availability messages.
 - `ROOMFIRE ▸ Setup Project` editor command, iOS post-build (frameworks and
   usage strings), CI build entry points, device build workflow for Play
   Internal Testing and TestFlight.

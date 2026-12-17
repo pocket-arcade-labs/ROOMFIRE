@@ -23,6 +23,7 @@ namespace Roomfire.EditorTools
         private static void Build(BuildTarget target, string output)
         {
             ProjectSetup.Run();
+            WriteShareIds();
 
             output = Arg("customBuildPath", output);
             string version = Arg("buildVersion", "0.1.0");
@@ -68,6 +69,20 @@ namespace Roomfire.EditorTools
             Debug.Log($"[ROOMFIRE] Build {report.summary.result}: {output}, {report.summary.totalSize} bytes, {report.summary.totalErrors} errors");
             if (Application.isBatchMode)
                 EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+        }
+
+        /// <summary>
+        /// Writes the share-target app ids (from -metaAppId / -tiktokClientKey, filled from GitHub Secrets)
+        /// into a git-ignored Resources file. Local builds get none and the direct buttons fall back.
+        /// </summary>
+        private static void WriteShareIds()
+        {
+            const string dir = "Assets/Roomfire/Resources/Generated";
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "ShareIds.txt"),
+                "meta_app_id=" + Arg("metaAppId", "") + "\n" +
+                "tiktok_client_key=" + Arg("tiktokClientKey", "") + "\n");
+            AssetDatabase.ImportAsset(dir + "/ShareIds.txt");
         }
 
         private static string Arg(string name, string fallback)

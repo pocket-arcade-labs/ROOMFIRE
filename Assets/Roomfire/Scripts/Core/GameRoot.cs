@@ -24,6 +24,8 @@ namespace Roomfire
         public WeaponRig Weapon { get; private set; }
         public HudController Hud { get; private set; }
         public ClipRecorder Recorder { get; private set; }
+        public ShareScreen Share { get; private set; }
+        public PostMatchFlow PostMatch { get; private set; }
         public PlayerInputState Input { get; } = new PlayerInputState();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -64,6 +66,12 @@ namespace Roomfire
             Recorder = gameObject.AddComponent<ClipRecorder>();
             Recorder.Init(Rig, Hud);
             Hud.RecordToggled += Recorder.Toggle;
+
+            Share = gameObject.AddComponent<ShareScreen>();
+            Share.Init(Config);
+            Recorder.ShareScreen = Share;
+            PostMatch = gameObject.AddComponent<PostMatchFlow>();
+            PostMatch.Init(Rig, Share);
 
             Hud.Show(UiScreen.Safety);
         }

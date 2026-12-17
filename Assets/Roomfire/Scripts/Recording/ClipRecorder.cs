@@ -33,6 +33,8 @@ namespace Roomfire.Recording
         public bool IsRecording { get; private set; }
         public string LastClipPath { get; private set; }
         public event Action<string> ClipSaved;
+        /// <summary>Optional: finished clips open the share screen instead of the bare system sheet.</summary>
+        public ShareScreen ShareScreen { get; set; }
 
         public void Init(ArRig rig, HudController hud)
         {
@@ -69,7 +71,7 @@ namespace Roomfire.Recording
             if (_compositor == null || _compositor.Width != w)
             {
                 _compositor?.Dispose();
-                _compositor = new FrameCompositor(w, h, WatermarkLayout.Default);
+                _compositor = new FrameCompositor(w, h, RecordingSettings.Watermark);
                 _compositor.FrameReady += OnFrame;
             }
             if (_audioChunk == null) _audioChunk = new float[_audio.SampleRate * _audio.Channels / 2];
@@ -164,7 +166,8 @@ namespace Roomfire.Recording
             }
             LastClipPath = _path;
             ClipSaved?.Invoke(_path);
-            ShareService.Share(_path);
+            if (ShareScreen != null) ShareScreen.ShowVideo(_path);
+            else ShareService.Share(_path);
         }
 
         private void OnApplicationPause(bool paused)

@@ -46,6 +46,7 @@ namespace Roomfire.Recording
         public int SampleRate;
         public int Channels;
         public bool CreatorMode;
+        public bool WatermarkBurned;    // segments already carry the watermark (creator mode)
         public string CreatorVideoPath; // whole match (creator mode), after concatenation
         public string MarkersPath;      // JSON sidecar with kill markers
 
@@ -130,7 +131,10 @@ namespace Roomfire.Recording
 
             ClipRecorder.OutputSize(out int w, out int h);
             _compositor?.Dispose();
-            _compositor = new FrameCompositor(w, h, WatermarkLayout.Default);
+            _compositor = new FrameCompositor(w, h, RecordingSettings.Watermark);
+            // Highlight-only segments are intermediate files (never exported, deleted after the recap):
+            // the recap burns the watermark. Creator-mode segments become an export themselves.
+            _compositor.BurnWatermark = options.CreatorMode;
             _compositor.FrameReady += OnFrame;
 
             string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
@@ -140,6 +144,7 @@ namespace Roomfire.Recording
                 SampleRate = _audio.SampleRate,
                 Channels = _audio.Channels,
                 CreatorMode = options.CreatorMode,
+                WatermarkBurned = options.CreatorMode,
             };
             Directory.CreateDirectory(_rec.Directory);
             _prefix = Path.Combine(_rec.Directory, "seg");
