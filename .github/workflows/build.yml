@@ -1,0 +1,194 @@
+name: Device builds
+
+# Builds signed device binaries and ships them to Play Internal Testing and TestFlight.
+# Runs on demand and on milestone tags (m1, m2, ...). Every credential comes from GitHub Secrets;
+# jobs skip with a notice when a secret is missing instead of failing.
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to Play Internal and TestFlight
+        type: boolean
+        default: true
+  push:
+    tags: ["m*", "v*"]
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  UNITY_VERSION: 6000.3.30f1
+  APP_VERSION: 0.1.0
+
+jobs:
+  secrets-check:
+    runs-on: ubuntu-latest
+    outputs:
+      unity: ${{ steps.s.outputs.unity }}
+      android_sign: ${{ steps.s.outputs.android_sign }}
+      play: ${{ steps.s.outputs.play }}
+      apple: ${{ steps.s.outputs.apple }}
+    steps:
+      - id: s
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          ASC_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_P8 }}
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          has() { if [ -n "$1" ]; then echo true; else echo false; fi; }
+          echo "unity=$(has "$UNITY_LICENSE")" >> "$GITHUB_OUTPUT"
+          echo "android_sign=$(has "$KEYSTORE")" >> "$GITHUB_OUTPUT"
+          echo "play=$(has "$PLAY")" >> "$GITHUB_OUTPUT"
+          if [ -n "$ASC_KEY" ] && [ -n "$TEAM" ]; then echo "apple=true" >> "$GITHUB_OUTPUT"; else echo "apple=false" >> "$GITHUB_OUTPUT"; fi
+          [ -n "$UNITY_LICENSE" ] || echo "::notice::UNITY_LICENSE not set: device builds skipped."
+
+  android:
+    name: Android (AAB)
+    needs: secrets-check
+    if: needs.secrets-check.outputs.unity == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Packages/manifest.json', 'Packages/packages-lock.json') }}
+          restore-keys: Library-Android-
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          targetPlatform: Android
+          buildMethod: Roomfire.EditorTools.CiBuild.Android
+          buildName: ROOMFIRE
+          versioning: Custom
+          version: ${{ env.APP_VERSION }}
+          androidVersionCode: ${{ github.run_number }}
+          androidExportType: androidAppBundle
+          androidKeystoreName: upload.keystore
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+      - name: Remove decoded keystore
+        if: always()
+        run: rm -f upload.keystore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ROOMFIRE-android-${{ github.run_number }}
+          path: build/Android
+          retention-days: 14
+      - name: Upload to Play Internal Testing
+        if: needs.secrets-check.outputs.play == 'true' && needs.secrets-check.outputs.android_sign == 'true' && (github.event_name == 'push' || inputs.upload)
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.pocketarcade.roomfire
+          releaseFiles: build/Android/*.aab
+          track: internal
+          status: completed
+
+  ios-xcode:
+    name: iOS (Xcode project)
+    needs: secrets-check
+    if: needs.secrets-check.outputs.unity == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-iOS-${{ hashFiles('Packages/manifest.json', 'Packages/packages-lock.json') }}
+          restore-keys: Library-iOS-
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          targetPlatform: iOS
+          buildMethod: Roomfire.EditorTools.CiBuild.IOS
+          buildName: ROOMFIRE
+          versioning: Custom
+          version: ${{ env.APP_VERSION }}
+          customParameters: -buildNumber ${{ github.run_number }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ROOMFIRE-ios-xcode-${{ github.run_number }}
+          path: build/iOS
+          retention-days: 3
+
+  testflight:
+    name: iOS archive + TestFlight
+    needs: [secrets-check, ios-xcode]
+    if: needs.secrets-check.outputs.apple == 'true'
+    runs-on: macos-15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ROOMFIRE-ios-xcode-${{ github.run_number }}
+          path: xcode
+      - name: App Store Connect key
+        env:
+          ASC_KEY_P8: ${{ secrets.APPSTORE_CONNECT_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+      - name: Archive (automatic signing via API key)
+        env:
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ASC_ISSUER: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          PROJ=$(find xcode -name "Unity-iPhone.xcodeproj" -maxdepth 3 | head -1)
+          xcodebuild -project "$PROJ" -scheme Unity-iPhone -configuration Release \
+            -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/ROOMFIRE.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic archive | xcbeautify || exit 1
+      - name: Upload to TestFlight
+        if: github.event_name == 'push' || inputs.upload
+        env:
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ASC_ISSUER: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${TEAM}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/ROOMFIRE.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER"
+      - name: Remove key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"

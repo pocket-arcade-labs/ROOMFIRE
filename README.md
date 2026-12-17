@@ -56,7 +56,8 @@ Assets/Roomfire/
   UI/             UXML, USS (design tokens), fonts, icons
   Tests/          EditMode and PlayMode tests
 Tests~/           .NET test project for Roomfire.Core (ignored by Unity)
-docs/             spec, decisions, play-test checklists
+docs/             spec, decisions, play-test checklists (docs/playtest)
+tools/            CI checks, logo geometry generator
 ```
 
 ## Tests
@@ -75,6 +76,17 @@ them): `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`, `ANDROID_KEYSTORE_BASE6
 `ANDROID_KEYSTORE_PASS`, `ANDROID_KEYALIAS_NAME`, `ANDROID_KEYALIAS_PASS`,
 `APPSTORE_CONNECT_KEY_ID`, `APPSTORE_CONNECT_ISSUER_ID`, `APPSTORE_CONNECT_KEY_P8`,
 `IOS_TEAM_ID`, `PLAY_SERVICE_ACCOUNT_JSON`.
+
+Device builds: run the **Device builds** workflow (Actions tab), or push a tag
+`m1`, `m2`, ... It builds an Android App Bundle and uploads it to Play Internal
+Testing, and builds the Xcode project, archives it on macOS with automatic
+signing through the App Store Connect API key, and uploads it to TestFlight.
+Each job skips with a notice if its secrets are missing. Locally,
+`Roomfire.EditorTools.CiBuild.Android` / `.IOS` are the same entry points.
+
+The Play app must exist in Play Console with one manual upload before the API
+can publish to it, and the App Store Connect app record must exist with bundle
+id `com.pocketarcade.roomfire`.
 
 ## Privacy and safety
 
