@@ -1,0 +1,86 @@
+.rf-root {
+    flex-grow: 1;
+    -unity-font: var(--rf-font-semibold);
+    color: var(--rf-ink);
+}
+
+.rf-label { font-size: var(--rf-type-body); color: var(--rf-ink); -unity-font: var(--rf-font-semibold); }
+.rf-caption { font-size: var(--rf-type-caption); color: var(--rf-ink-dim); -unity-font: var(--rf-font-medium); letter-spacing: 2px; }
+.rf-title { font-size: var(--rf-type-title); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
+.rf-display { font-size: var(--rf-type-display); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
+
+.rf-plate {
+    background-color: var(--rf-plate);
+    border-radius: var(--rf-radius);
+    border-width: var(--rf-hairline-width);
+    border-color: var(--rf-hairline);
+    padding: var(--rf-space-1) var(--rf-space-2);
+}
+
+/* ---------- HUD ---------- */
+#hud { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+#safe { position: absolute; left: var(--rf-space-3); right: var(--rf-space-3); top: var(--rf-space-3); bottom: var(--rf-space-4); }
+
+#top-bar { flex-direction: row; justify-content: space-between; align-items: flex-start; }
+#record { flex-direction: row; align-items: center; }
+#record-time { margin-left: var(--rf-space-1); -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-caption); }
+.rf-recording #record-time { color: var(--rf-danger); }
+
+#crosshair { position: absolute; left: 50%; top: 50%; width: 160px; height: 160px; translate: -80px -80px; }
+
+#bottom { position: absolute; left: 0; right: 0; bottom: 0; flex-direction: row; justify-content: space-between; align-items: flex-end; }
+#left-cluster { align-items: flex-start; }
+#right-cluster { align-items: flex-end; }
+
+.rf-button {
+    width: var(--rf-touch-min);
+    height: var(--rf-touch-min);
+    border-radius: 56px;
+    background-color: var(--rf-plate);
+    border-width: 2px;
+    border-color: var(--rf-hairline);
+    align-items: center;
+    justify-content: center;
+    margin-top: var(--rf-space-2);
+}
+.rf-button--fire { width: 184px; height: 184px; border-radius: 92px; border-color: var(--rf-ink); }
+.rf-button--pressed { background-color: var(--rf-plate-strong); border-color: var(--rf-accent); scale: 0.96 0.96; }
+.rf-button--active { border-color: var(--rf-accent); }
+.rf-button-label { font-size: 20px; letter-spacing: 2px; -unity-font: var(--rf-font-bold); color: var(--rf-ink); margin-top: 4px; }
+
+#ammo { flex-direction: row; align-items: flex-end; margin-bottom: var(--rf-space-1); }
+#ammo-mag { font-size: 72px; -unity-font: var(--rf-font-bold); -unity-text-align: lower-right; }
+#ammo-reserve { font-size: var(--rf-type-body); color: var(--rf-ink-dim); margin-left: var(--rf-space-1); margin-bottom: 10px; -unity-font: var(--rf-font-medium); }
+#weapon-name { font-size: var(--rf-type-caption); color: var(--rf-ink-dim); -unity-text-align: middle-right; }
+.rf-ammo-low #ammo-mag { color: var(--rf-danger); }
+
+#reload-bar { width: 220px; height: 4px; background-color: var(--rf-hairline); margin-top: var(--rf-space-1); }
+#reload-fill { height: 4px; width: 0; background-color: var(--rf-ink); }
+
+/* ---------- Overlays ---------- */
+.rf-overlay {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    background-color: var(--rf-plate-strong);
+    padding: var(--rf-space-8) var(--rf-space-6);
+    justify-content: center;
+}
+.rf-overlay .rf-title { margin-bottom: var(--rf-space-3); }
+.rf-overlay .rf-label { white-space: normal; margin-bottom: var(--rf-space-2); font-size: 30px; -unity-font: var(--rf-font-medium); }
+.rf-hidden { display: none; }
+
+.rf-cta {
+    height: 112px;
+    margin-top: var(--rf-space-3);
+    background-color: var(--rf-ink);
+    border-radius: var(--rf-radius);
+    border-width: 0;
+    color: rgb(14, 15, 16);
+    font-size: 32px;
+    -unity-font: var(--rf-font-bold);
+    letter-spacing: 2px;
+}
+.rf-cta--secondary { background-color: rgba(0, 0, 0, 0); border-width: 2px; border-color: var(--rf-hairline); color: var(--rf-ink); }
+.rf-cta:disabled { opacity: 0.4; }
+.rf-menu-note { font-size: var(--rf-type-caption); color: var(--rf-ink-dim); margin-top: var(--rf-space-1); -unity-font: var(--rf-font-medium); }
+
+#brand { font-size: 120px; -unity-font: var(--rf-font-bold); letter-spacing: 6px; margin-bottom: var(--rf-space-6); }

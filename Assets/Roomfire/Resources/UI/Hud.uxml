@@ -1,0 +1,69 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:rf="Roomfire.UI">
+    <ui:VisualElement name="root" class="rf-root">
+
+        <ui:VisualElement name="hud" class="rf-hidden">
+            <rf:Crosshair name="crosshair" />
+            <ui:VisualElement name="safe">
+                <ui:VisualElement name="top-bar">
+                    <ui:VisualElement name="status" class="rf-plate">
+                        <ui:Label name="mode-label" text="CAM MODE" class="rf-caption" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="record" class="rf-plate">
+                        <rf:LineIcon name="record-icon" icon="Record" />
+                        <ui:Label name="record-time" text="REC" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement name="bottom">
+                    <ui:VisualElement name="left-cluster">
+                        <ui:VisualElement name="btn-reload" class="rf-button">
+                            <rf:LineIcon icon="Reload" />
+                            <ui:Label text="RELOAD" class="rf-button-label" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="btn-menu" class="rf-button">
+                            <rf:LineIcon icon="Menu" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="right-cluster">
+                        <ui:Label name="weapon-name" text="CORVIN AR-7" />
+                        <ui:VisualElement name="ammo">
+                            <ui:Label name="ammo-mag" text="30" />
+                            <ui:Label name="ammo-reserve" text="/ 120" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="reload-bar"><ui:VisualElement name="reload-fill" /></ui:VisualElement>
+                        <ui:VisualElement name="btn-aim" class="rf-button">
+                            <rf:LineIcon icon="Aim" />
+                            <ui:Label text="AIM" class="rf-button-label" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="btn-fire" class="rf-button rf-button--fire">
+                            <rf:LineIcon icon="Fire" />
+                            <ui:Label text="FIRE" class="rf-button-label" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="menu" class="rf-overlay rf-hidden">
+            <ui:Label name="brand" text="ROOMFIRE" />
+            <ui:Button name="menu-cam" text="CAM MODE" class="rf-cta" />
+            <ui:Button name="menu-pve" text="DEFEND THE ROOM" class="rf-cta rf-cta--secondary" />
+            <ui:Button name="menu-mp" text="PLAY WITH FRIENDS" class="rf-cta rf-cta--secondary" />
+            <ui:Label name="menu-note" text="" class="rf-menu-note" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="safety" class="rf-overlay rf-hidden">
+            <ui:Label text="Before you play" class="rf-title" />
+            <ui:Label text="Play indoors, with friends who agreed to play." class="rf-label" />
+            <ui:Label text="Clear the space. Mind furniture, stairs, windows and pets." class="rf-label" />
+            <ui:Label text="Never point your phone at people who are not playing." class="rf-label" />
+            <ui:Label text="The camera is processed on this phone only. Nothing is uploaded." class="rf-label" />
+            <ui:Button name="safety-ok" text="I UNDERSTAND" class="rf-cta" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="toast" class="rf-plate rf-hidden" style="position: absolute; left: 24px; right: 24px; top: 140px;">
+            <ui:Label name="toast-text" text="" class="rf-label" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,224 @@
+using System;
+using Roomfire.Weapons;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Roomfire.UI
+{
+    public enum UiScreen
+    {
+        Safety,
+        Menu,
+        Hud,
+    }
+
+    /// <summary>
+    /// Owns the single UI Toolkit document: safety notice, main menu and the in-game HUD.
+    /// Text is only rewritten when a value changes, and numbers come from a pre-built string
+    /// table, so the HUD allocates nothing per frame.
+    /// </summary>
+    public sealed class HudController : MonoBehaviour
+    {
+        private static readonly string[] Numbers = BuildNumbers(999);
+
+        private UIDocument _doc;
+        private VisualElement _hud, _menu, _safety, _toast, _ammoRoot, _reloadFill, _recordRoot;
+        private Label _ammoMag, _ammoReserve, _weaponName, _recordTime, _modeLabel, _toastText, _menuNote;
+        private VisualElement _btnFire, _btnAim, _btnReload, _btnMenu;
+        private Crosshair _crosshair;
+        private WeaponController _weapon;
+        private PlayerInputState _input;
+        private Camera _worldCamera;
+
+        private int _shownMag = -1, _shownReserve = -1, _shownRecordSeconds = -1;
+        private bool _shownLow, _shownRecording;
+        private float _toastUntil;
+        private int _firePointer = -1;
+
+        public bool FireHeld => _firePointer >= 0;
+        public event Action<UiScreen> ScreenShown;
+        public event Action CamModeRequested;
+        public event Action MenuRequested;
+        public event Action RecordToggled;
+
+        public void Init(GameConfig config, PlayerInputState input, Camera worldCamera)
+        {
+            _input = input;
+            _worldCamera = worldCamera;
+            _doc = gameObject.AddComponent<UIDocument>();
+            _doc.panelSettings = config.PanelSettings;
+            _doc.visualTreeAsset = config.HudLayout;
+            var root = _doc.rootVisualElement;
+            foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
+
+            _hud = root.Q("hud");
+            _menu = root.Q("menu");
+            _safety = root.Q("safety");
+            _toast = root.Q("toast");
+            _toastText = root.Q<Label>("toast-text");
+            _ammoRoot = root.Q("right-cluster");
+            _ammoMag = root.Q<Label>("ammo-mag");
+            _ammoReserve = root.Q<Label>("ammo-reserve");
+            _weaponName = root.Q<Label>("weapon-name");
+            _reloadFill = root.Q("reload-fill");
+            _recordRoot = root.Q("record");
+            _recordTime = root.Q<Label>("record-time");
+            _modeLabel = root.Q<Label>("mode-label");
+            _menuNote = root.Q<Label>("menu-note");
+            _crosshair = root.Q<Crosshair>("crosshair");
+            _btnFire = root.Q("btn-fire");
+            _btnAim = root.Q("btn-aim");
+            _btnReload = root.Q("btn-reload");
+            _btnMenu = root.Q("btn-menu");
+
+            // FIRE is a hold button with multi-touch: track the pointer that pressed it.
+            _btnFire.RegisterCallback<PointerDownEvent>(e =>
+            {
+                _firePointer = e.pointerId;
+                _btnFire.CapturePointer(e.pointerId);
+                _btnFire.AddToClassList("rf-button--pressed");
+            });
+            _btnFire.RegisterCallback<PointerUpEvent>(e => ReleaseFire(e.pointerId));
+            _btnFire.RegisterCallback<PointerCancelEvent>(e => ReleaseFire(e.pointerId));
+            _btnFire.RegisterCallback<PointerCaptureOutEvent>(_ => ReleaseFire(_firePointer));
+
+            Tap(_btnAim, () => _input.ToggleAim());
+            Tap(_btnReload, () => _input.QueueReload());
+            Tap(_btnMenu, () => MenuRequested?.Invoke());
+            Tap(_recordRoot, () => RecordToggled?.Invoke());
+
+            root.Q<Button>("safety-ok").clicked += () => Show(UiScreen.Menu);
+            root.Q<Button>("menu-cam").clicked += () => CamModeRequested?.Invoke();
+            var pve = root.Q<Button>("menu-pve");
+            var mp = root.Q<Button>("menu-mp");
+            pve.SetEnabled(false);
+            mp.SetEnabled(false);
+            _menuNote.text = "Defend the Room and multiplayer arrive in the next milestones.";
+        }
+
+        private void ReleaseFire(int pointerId)
+        {
+            if (_firePointer < 0 || pointerId != _firePointer) return;
+            if (_btnFire.HasPointerCapture(pointerId)) _btnFire.ReleasePointer(pointerId);
+            _firePointer = -1;
+            _btnFire.RemoveFromClassList("rf-button--pressed");
+        }
+
+        private static void Tap(VisualElement el, Action onTap)
+        {
+            el.RegisterCallback<PointerDownEvent>(e =>
+            {
+                el.AddToClassList("rf-button--pressed");
+                onTap();
+            });
+            el.RegisterCallback<PointerUpEvent>(_ => el.RemoveFromClassList("rf-button--pressed"));
+            el.RegisterCallback<PointerLeaveEvent>(_ => el.RemoveFromClassList("rf-button--pressed"));
+        }
+
+        public void Show(UiScreen s)
+        {
+            Set(_safety, s == UiScreen.Safety);
+            Set(_menu, s == UiScreen.Menu);
+            Set(_hud, s == UiScreen.Hud);
+            if (s != UiScreen.Hud) ReleaseFire(_firePointer);
+            ScreenShown?.Invoke(s);
+        }
+
+        public void SetModeLabel(string text) => _modeLabel.text = text;
+
+        public void BindWeapon(WeaponController weapon)
+        {
+            if (_weapon != null)
+            {
+                _weapon.Fired -= OnFired;
+                _weapon.AimChanged -= OnAimChanged;
+            }
+            _weapon = weapon;
+            _weapon.Fired += OnFired;
+            _weapon.AimChanged += OnAimChanged;
+            _weaponName.text = weapon.Definition.DisplayName.ToUpperInvariant();
+            _shownMag = _shownReserve = -1;
+        }
+
+        public void ShowToast(string text, float seconds = 2.5f)
+        {
+            _toastText.text = text;
+            Set(_toast, true);
+            _toastUntil = Time.unscaledTime + seconds;
+        }
+
+        public void SetRecording(bool recording, float seconds)
+        {
+            if (recording != _shownRecording)
+            {
+                _shownRecording = recording;
+                _recordRoot.EnableInClassList("rf-recording", recording);
+                if (!recording)
+                {
+                    _recordTime.text = "REC";
+                    _shownRecordSeconds = -1;
+                }
+            }
+            if (!recording) return;
+            int secs = Mathf.FloorToInt(seconds);
+            if (secs == _shownRecordSeconds) return;
+            _shownRecordSeconds = secs;
+            _recordTime.text = Numbers[Mathf.Min(secs, Numbers.Length - 1)] + " s";
+        }
+
+        private void OnFired(ShotEvent e)
+        {
+            if (e.Hit && e.HitCollider != null && e.HitCollider.gameObject.layer != Layers.Room)
+                _crosshair.FlashHit(1f);
+        }
+
+        private void OnAimChanged(bool aiming) => _btnAim.EnableInClassList("rf-button--active", aiming);
+
+        private void Update()
+        {
+            if (_toast != null && _toastUntil > 0f && Time.unscaledTime > _toastUntil)
+            {
+                _toastUntil = 0f;
+                Set(_toast, false);
+            }
+            if (_weapon == null || _hud.ClassListContains("rf-hidden")) return;
+
+            int mag = _weapon.AmmoInMag;
+            if (mag != _shownMag)
+            {
+                _shownMag = mag;
+                _ammoMag.text = Numbers[Mathf.Clamp(mag, 0, Numbers.Length - 1)];
+                bool low = mag <= Mathf.Max(1, _weapon.Definition.Stats.MagazineSize / 4);
+                if (low != _shownLow)
+                {
+                    _shownLow = low;
+                    _ammoRoot.EnableInClassList("rf-ammo-low", low);
+                }
+            }
+            int reserve = _weapon.InfiniteReserve ? -2 : _weapon.AmmoReserve;
+            if (reserve != _shownReserve)
+            {
+                _shownReserve = reserve;
+                _ammoReserve.text = reserve == -2 ? "/ INF" : "/ " + Numbers[Mathf.Clamp(reserve, 0, Numbers.Length - 1)];
+            }
+
+            _reloadFill.style.width = Length.Percent(_weapon.ReloadProgress * 100f);
+
+            // Spread cone to pixels: tan(spread) / tan(halfFov) * half screen height in panel units.
+            float halfFov = _worldCamera.fieldOfView * 0.5f * Mathf.Deg2Rad;
+            float panelHalfH = _doc.rootVisualElement.layout.height * 0.5f;
+            float gap = Mathf.Tan(_weapon.CurrentSpread * Mathf.Deg2Rad) / Mathf.Tan(halfFov) * panelHalfH;
+            _crosshair.SetGap(Mathf.Clamp(gap + 6f, 6f, 120f));
+            _crosshair.TickHitFlash(Time.deltaTime);
+        }
+
+        private static void Set(VisualElement el, bool visible) => el.EnableInClassList("rf-hidden", !visible);
+
+        private static string[] BuildNumbers(int max)
+        {
+            var arr = new string[max + 1];
+            for (int i = 0; i <= max; i++) arr[i] = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return arr;
+        }
+    }
+}

@@ -1,0 +1,183 @@
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Roomfire.UI
+{
+    public enum IconKind
+    {
+        Fire,
+        Aim,
+        Reload,
+        Record,
+        Menu,
+        Close,
+        Share,
+    }
+
+    /// <summary>
+    /// Line icons drawn as vectors on a 24-unit grid with a 2-unit stroke and square caps,
+    /// so every icon matches exactly at any size (spec §9). Rendered at 48 px by default.
+    /// </summary>
+    [UxmlElement]
+    public partial class LineIcon : VisualElement
+    {
+        private IconKind _icon;
+        private Color _color = new Color(0.949f, 0.945f, 0.925f);
+
+        [UxmlAttribute]
+        public IconKind icon
+        {
+            get => _icon;
+            set { _icon = value; MarkDirtyRepaint(); }
+        }
+
+        public Color Color
+        {
+            get => _color;
+            set { _color = value; MarkDirtyRepaint(); }
+        }
+
+        public LineIcon()
+        {
+            style.width = 48;
+            style.height = 48;
+            pickingMode = PickingMode.Ignore;
+            generateVisualContent += Draw;
+        }
+
+        private void Draw(MeshGenerationContext ctx)
+        {
+            var r = contentRect;
+            float s = Mathf.Min(r.width, r.height) / 24f;
+            var p = ctx.painter2D;
+            p.lineWidth = 2f * s;
+            p.strokeColor = _color;
+            p.fillColor = _color;
+            p.lineCap = LineCap.Butt;
+            p.lineJoin = LineJoin.Miter;
+            Vector2 o = new Vector2(r.x + (r.width - 24f * s) * 0.5f, r.y + (r.height - 24f * s) * 0.5f);
+            Vector2 P(float x, float y) => o + new Vector2(x, y) * s;
+
+            switch (_icon)
+            {
+                case IconKind.Fire: // reticle: ring + four ticks
+                    p.BeginPath(); p.Arc(P(12, 12), 7f * s, 0f, 360f); p.Stroke();
+                    Line(p, P(12, 1), P(12, 6)); Line(p, P(12, 18), P(12, 23));
+                    Line(p, P(1, 12), P(6, 12)); Line(p, P(18, 12), P(23, 12));
+                    break;
+                case IconKind.Aim: // optic: ring with centre dot
+                    p.BeginPath(); p.Arc(P(12, 12), 9f * s, 0f, 360f); p.Stroke();
+                    p.BeginPath(); p.Arc(P(12, 12), 2f * s, 0f, 360f); p.Fill();
+                    break;
+                case IconKind.Reload: // 300° arc with square arrowhead
+                    p.BeginPath(); p.Arc(P(12, 12), 8f * s, 40f, 340f); p.Stroke();
+                    p.BeginPath(); p.MoveTo(P(20, 3)); p.LineTo(P(20, 9)); p.LineTo(P(14, 9)); p.Stroke();
+                    break;
+                case IconKind.Record:
+                    p.BeginPath(); p.Arc(P(12, 12), 9f * s, 0f, 360f); p.Stroke();
+                    p.fillColor = new Color(0.839f, 0.251f, 0.204f);
+                    p.BeginPath(); p.Arc(P(12, 12), 5f * s, 0f, 360f); p.Fill();
+                    break;
+                case IconKind.Menu:
+                    Line(p, P(4, 7), P(20, 7)); Line(p, P(4, 12), P(20, 12)); Line(p, P(4, 17), P(20, 17));
+                    break;
+                case IconKind.Close:
+                    Line(p, P(5, 5), P(19, 19)); Line(p, P(19, 5), P(5, 19));
+                    break;
+                case IconKind.Share:
+                    Line(p, P(12, 3), P(12, 15));
+                    p.BeginPath(); p.MoveTo(P(7, 8)); p.LineTo(P(12, 3)); p.LineTo(P(17, 8)); p.Stroke();
+                    p.BeginPath(); p.MoveTo(P(5, 12)); p.LineTo(P(5, 21)); p.LineTo(P(19, 21)); p.LineTo(P(19, 12)); p.Stroke();
+                    break;
+            }
+        }
+
+        private static void Line(Painter2D p, Vector2 a, Vector2 b)
+        {
+            p.BeginPath();
+            p.MoveTo(a);
+            p.LineTo(b);
+            p.Stroke();
+        }
+    }
+
+    /// <summary>Four-tick crosshair whose gap follows the weapon's current spread.</summary>
+    [UxmlElement]
+    public partial class Crosshair : VisualElement
+    {
+        private float _gapPx = 14f;
+        private float _hitFlash;
+        private static readonly Color Ink = new Color(0.949f, 0.945f, 0.925f, 0.95f);
+        private static readonly Color Shadow = new Color(0f, 0f, 0f, 0.55f);
+
+        public Crosshair()
+        {
+            pickingMode = PickingMode.Ignore;
+            generateVisualContent += Draw;
+        }
+
+        /// <summary>Gap from centre in pixels. Repaints only when it visibly changes.</summary>
+        public void SetGap(float px)
+        {
+            if (Mathf.Abs(px - _gapPx) < 0.5f) return;
+            _gapPx = px;
+            MarkDirtyRepaint();
+        }
+
+        public void FlashHit(float strength)
+        {
+            _hitFlash = strength;
+            MarkDirtyRepaint();
+        }
+
+        public void TickHitFlash(float dt)
+        {
+            if (_hitFlash <= 0f) return;
+            _hitFlash = Mathf.Max(0f, _hitFlash - dt * 5f);
+            MarkDirtyRepaint();
+        }
+
+        private void Draw(MeshGenerationContext ctx)
+        {
+            var c = contentRect.center;
+            var p = ctx.painter2D;
+            p.lineCap = LineCap.Butt;
+            const float len = 14f;
+            // 1 px dark outline under the ink keeps the crosshair legible on any camera feed.
+            for (int pass = 0; pass < 2; pass++)
+            {
+                p.lineWidth = pass == 0 ? 5f : 2.5f;
+                p.strokeColor = pass == 0 ? Shadow : Ink;
+                Tick(p, c, Vector2.up, _gapPx, len);
+                Tick(p, c, Vector2.down, _gapPx, len);
+                Tick(p, c, Vector2.left, _gapPx, len);
+                Tick(p, c, Vector2.right, _gapPx, len);
+            }
+            if (_hitFlash > 0f)
+            {
+                p.lineWidth = 3f;
+                p.strokeColor = new Color(1f, 1f, 1f, _hitFlash);
+                float a = 8f, b = 20f;
+                Diag(p, c, new Vector2(1, 1), a, b); Diag(p, c, new Vector2(-1, 1), a, b);
+                Diag(p, c, new Vector2(1, -1), a, b); Diag(p, c, new Vector2(-1, -1), a, b);
+            }
+        }
+
+        private static void Tick(Painter2D p, Vector2 c, Vector2 dir, float gap, float len)
+        {
+            p.BeginPath();
+            p.MoveTo(c + dir * gap);
+            p.LineTo(c + dir * (gap + len));
+            p.Stroke();
+        }
+
+        private static void Diag(Painter2D p, Vector2 c, Vector2 dir, float a, float b)
+        {
+            dir.Normalize();
+            p.BeginPath();
+            p.MoveTo(c + dir * a);
+            p.LineTo(c + dir * b);
+            p.Stroke();
+        }
+    }
+}
