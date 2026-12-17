@@ -1,0 +1,1069 @@
+"""
+Game asset from a high-poly weapon mesh (a scan-style GLB, hundreds of thousands of triangles).
+
+    python -I weapon_from_mesh.py <repo root> <tools/art/weapons/Name.json> --stage ingest|measure|build
+        [--size 4096] [--samples 16] [--tris 14800] [--no-render] [--out-root <dir>]
+
+ingest    --raw <generated.glb>: strip textures and UVs, weld, and store the geometry at the
+          config's "source" path (kept in the repo as the high-poly source).
+measure   Orthographic clay views (right, left, top) plus a sidecar with the pixel scale, so
+          tools/art/measure_grid.py can lay a millimetre grid over them. Regions, the trigger and
+          the sight landmarks in the config are read off those sheets.
+build     Scale to the real overall length, assign finishes by region, compute curvature for wear
+          and dirt, decimate to the LOD0 budget, unwrap (xatlas), bake base colour / normal /
+          metallic-smoothness / occlusion from the high poly, make LOD1-2, export FBX + PNG and a
+          rig file with the muzzle, ejection port, sight and hand positions, then review renders.
+
+Frames. "Measure" frame, millimetres: y from the butt (rearmost point) to the muzzle, z up from
+the lowest point, x from the bore plane, positive to the weapon's right. The working model is in
+metres, y forward from the trigger, z up with the bore 35 mm over the origin, and mirrored in x
+(-x is the weapon's right). Unity reads an FBX written here as (-x, z, -y), so the export negates
+y first: in Unity the muzzle is on +z, the weapon's right on +x and the rig file's numbers hold.
+"""
+import functools
+import json
+import math
+import os
+import sys
+
+import bpy
+import bmesh  # noqa: E402  (bmesh only exists once bpy is loaded)
+import numpy as np
+from mathutils import Matrix, Vector
+
+print = functools.partial(print, flush=True)  # the log is read while a long bake is running
+
+ROOT = sys.argv[1]
+CFG_PATH = sys.argv[2]
+
+
+def opt(flag, default):
+    return sys.argv[sys.argv.index(flag) + 1] if flag in sys.argv else default
+
+
+STAGE = opt("--stage", "build")
+CFG = json.load(open(CFG_PATH))
+SIZE = int(opt("--size", CFG.get("texture_size", 4096)))      # a pistol does not need the 4K of a rifle
+SAMPLES = int(opt("--samples", 16))
+TARGET_TRIS = int(opt("--tris", CFG.get("lod0_tris", 14800)))
+OUT_ROOT = opt("--out-root", ROOT)
+RENDER = "--no-render" not in sys.argv
+DETAIL_FACTOR = float(opt("--detail-factor", CFG.get("detail_factor", 0.006)))   # 0 spreads triangles evenly
+REVIEW_SAMPLES = int(opt("--review-samples", 128))
+REVIEW_SCALE = int(opt("--review-scale", 100))     # per cent of 2560 x 1440, for a quick look while tuning
+
+NAME = CFG["name"]
+TAG = "[%s]" % NAME
+OUT_DIR = os.path.join(OUT_ROOT, "Assets", "Roomfire", "Art", "Weapons", NAME)
+REVIEW_DIR = os.path.join(OUT_ROOT, "docs", "art", "turntables")
+MEASURE_DIR = os.path.join(OUT_ROOT, "measure")
+BORE_OVER_ORIGIN = 0.035
+
+
+def M(mm):
+    return mm / 1000.0
+
+
+# ----------------------------------------------------------------------------- import, orient, scale
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.render.engine = "CYCLES"
+scene.cycles.device = "CPU"
+scene.cycles.samples = SAMPLES
+
+src = CFG["source"] if os.path.isabs(CFG["source"]) else os.path.join(ROOT, CFG["source"])
+bpy.ops.import_scene.gltf(filepath=opt("--raw", src))
+meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+bpy.ops.object.select_all(action="DESELECT")
+for o in meshes:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = meshes[0]
+if len(meshes) > 1:
+    bpy.ops.object.join()
+high = bpy.context.view_layer.objects.active
+bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+for o in [o for o in bpy.data.objects if o is not high]:
+    bpy.data.objects.remove(o, do_unlink=True)
+high.name = NAME + "_high"
+bpy.ops.mesh.customdata_custom_splitnormals_clear()
+
+if STAGE == "ingest":
+    # Keep only the geometry of a raw generated file: welded, no textures. A fifth of the size.
+    bm = bmesh.new()
+    bm.from_mesh(high.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    bm.to_mesh(high.data)
+    bm.free()
+    for uv in list(high.data.uv_layers):
+        high.data.uv_layers.remove(uv)
+    high.data.materials.clear()
+    os.makedirs(os.path.dirname(src), exist_ok=True)
+    bpy.ops.object.select_all(action="DESELECT")
+    high.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=src, export_format="GLB", use_selection=True, export_materials="NONE",
+                              export_normals=False, export_texcoords=False, export_apply=True, export_yup=True)
+    print(TAG, "ingested %d triangles -> %s (%.1f MB)" % (sum(len(p.vertices) - 2 for p in high.data.polygons), src,
+                                                           os.path.getsize(src) / 1e6))
+    sys.exit(0)
+
+AXIS = {"+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0), "+z": (0, 0, 1), "-z": (0, 0, -1)}
+R = np.array([AXIS[CFG["axes"]["right"]], AXIS[CFG["axes"]["forward"]], AXIS[CFG["axes"]["up"]]], dtype=np.float64)
+assert round(float(np.linalg.det(R))) == 1, "axes in the config are not a rotation (they would mirror the weapon)"
+
+
+def get_co(me):
+    a = np.empty(len(me.vertices) * 3, dtype=np.float64)
+    me.vertices.foreach_get("co", a)
+    return a.reshape(-1, 3)
+
+
+def set_co(me, a):
+    me.vertices.foreach_set("co", np.ascontiguousarray(a, dtype=np.float32).ravel())
+    me.update()
+
+
+real = get_co(high.data) @ R.T                       # x right, y forward, z up, as the source scaled it
+real *= M(CFG["overall_length_mm"]) / (real[:, 1].max() - real[:, 1].min())
+ym = real[:, 1] - real[:, 1].min()
+zm = real[:, 2] - real[:, 2].min()
+tip = ym > ym.max() - M(20)
+bore_x = (real[tip, 0].min() + real[tip, 0].max()) / 2 if CFG.get("bore_x_mm") is None else M(CFG["bore_x_mm"]) + (real[:, 0].min() + real[:, 0].max()) / 2
+bore_z = (zm[tip].min() + zm[tip].max()) / 2 if CFG.get("bore_z_mm") is None else M(CFG["bore_z_mm"])
+trigger_y = M(CFG.get("trigger_y_mm") or 0.0)
+xm = real[:, 0] - bore_x
+print(TAG, "measure frame: length %.1f mm, height %.1f mm, width %.1f mm, bore z %.1f mm (auto %.1f)" % (
+    ym.max() * 1000, zm.max() * 1000, (xm.max() - xm.min()) * 1000, bore_z * 1000,
+    (zm[tip].min() + zm[tip].max()) / 2 * 1000))
+
+
+def to_measure(authored):
+    """Authored coordinates (m) -> measure frame (m): x to the weapon's right, y from the butt, z from the lowest point."""
+    return np.stack([-authored[:, 0], authored[:, 1] + trigger_y, authored[:, 2] + bore_z - BORE_OVER_ORIGIN], axis=1)
+
+
+def from_measure_mm(x, y, z):
+    """Measure frame (mm) -> authored coordinates (m)."""
+    return Vector((-M(x), M(y) - trigger_y, M(z) - bore_z + BORE_OVER_ORIGIN))
+
+
+set_co(high.data, np.stack([-xm, ym - trigger_y, zm - bore_z + BORE_OVER_ORIGIN], axis=1))
+
+# Weld the UV-split vertices, then turn the faces the right way out (the x mirror inverted them).
+bm = bmesh.new()
+bm.from_mesh(high.data)
+bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-5)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+bm.to_mesh(high.data)
+bm.free()
+for uv in list(high.data.uv_layers):
+    high.data.uv_layers.remove(uv)
+high.data.materials.clear()
+high.data.polygons.foreach_set("use_smooth", [True] * len(high.data.polygons))
+high.data.update()
+
+
+def tris(o):
+    return sum(len(p.vertices) - 2 for p in o.data.polygons)
+
+
+def signed_volume(me):
+    co = get_co(me)
+    idx = np.empty(len(me.polygons) * 3, dtype=np.int32)
+    me.polygons.foreach_get("vertices", idx)
+    a, b, c = (co[idx.reshape(-1, 3)[:, k]] for k in range(3))
+    return float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6.0)
+
+
+assert signed_volume(high.data) > 0, "high poly is inside out"
+print(TAG, "high poly: %d triangles, %d vertices" % (tris(high), len(high.data.vertices)))
+
+# ----------------------------------------------------------------------------- shared review rig
+
+
+def flip_parent(obj):
+    """The mesh is mirrored for Unity; mirror it back for pictures so they show the real right side."""
+    flip = bpy.data.objects.new("review_flip", None)
+    bpy.context.collection.objects.link(flip)
+    obj.parent = flip
+    flip.scale = (-1, 1, 1)
+    return flip
+
+
+def review_world(strength=0.35, backdrop=(0.045, 0.046, 0.048)):
+    world = bpy.data.worlds.new("review")
+    world.use_nodes = True
+    wn, wl = world.node_tree.nodes, world.node_tree.links
+    bg = wn["Background"]
+    env = wn.new("ShaderNodeTexEnvironment")
+    env.image = bpy.data.images.load(os.path.join(bpy.utils.system_resource("DATAFILES"), "studiolights", "world", "studio.exr"))
+    wl.new(env.outputs["Color"], bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = strength
+    back = wn.new("ShaderNodeBackground")
+    back.inputs["Color"].default_value = (*backdrop, 1)
+    lp = wn.new("ShaderNodeLightPath")
+    mix = wn.new("ShaderNodeMixShader")
+    wl.new(lp.outputs["Is Camera Ray"], mix.inputs[0])
+    wl.new(bg.outputs[0], mix.inputs[1])
+    wl.new(back.outputs[0], mix.inputs[2])
+    wl.new(mix.outputs[0], wn["World Output"].inputs["Surface"])
+    scene.world = world
+
+
+def look(cam, loc, target):
+    cam.location = loc
+    cam.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+
+
+def area_light(loc, energy, size, target=(0, 0, 0)):
+    d = bpy.data.lights.new("l", "AREA")
+    d.energy = energy
+    d.size = size
+    o = bpy.data.objects.new("l", d)
+    bpy.context.collection.objects.link(o)
+    look(o, loc, target)
+    return o
+
+
+def new_camera(ortho=False):
+    cd = bpy.data.cameras.new("cam")
+    cd.lens = 55
+    if ortho:
+        cd.type = "ORTHO"
+    cam = bpy.data.objects.new("cam", cd)
+    bpy.context.collection.objects.link(cam)
+    scene.camera = cam
+    return cam
+
+
+def extents(obj):
+    co = get_co(obj.data)
+    return co.min(axis=0), co.max(axis=0)
+
+
+# ----------------------------------------------------------------------------- stage: measure
+
+if STAGE == "measure":
+    os.makedirs(MEASURE_DIR, exist_ok=True)
+    clay = bpy.data.materials.new("clay")
+    clay.use_nodes = True
+    b = clay.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (0.55, 0.55, 0.55, 1)
+    b.inputs["Roughness"].default_value = 0.55
+    high.data.materials.append(clay)
+    flip_parent(high)
+    world = bpy.data.worlds.new("flat")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (1, 1, 1, 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.55
+    scene.world = world
+    scene.view_settings.view_transform = "Standard"
+    scene.render.film_transparent = True
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.cycles.samples = 24
+    scene.cycles.use_denoising = True
+    mn, mx = extents(high)
+    cy, cz = (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2
+    span = (mx[1] - mn[1]) + 0.06
+    W = 3600
+    ppm = W / span
+    cam = new_camera(ortho=True)
+    cam.data.ortho_scale = span
+    sun = bpy.data.lights.new("s", "SUN")
+    sun.energy = 3.0
+    sun.angle = math.radians(8)
+    so = bpy.data.objects.new("s", sun)
+    bpy.context.collection.objects.link(so)
+    sidecar = {"px_per_mm": ppm / 1000.0, "trigger_y_mm": trigger_y * 1000, "bore_z_mm": bore_z * 1000,
+               "length_mm": float(ym.max() * 1000), "height_mm": float(zm.max() * 1000), "views": {}}
+    for view in ("right", "left", "top"):
+        if view == "top":
+            Hm = (mx[0] - mn[0]) + 0.06
+            cam.location = (0, cy, 2)
+            cam.rotation_euler = (0, 0, math.radians(-90))       # muzzle to the right, weapon's left at the top
+            look(so, (0.3, cy - 0.4, 2), (0, cy, 0))
+            origin = (W / 2 - (cy + trigger_y) * ppm, None)     # pixel x of measure y = 0
+        else:
+            Hm = (mx[2] - mn[2]) + 0.06
+            sx = 1.0 if view == "right" else -1.0
+            look(cam, (2 * sx, cy, cz), (0, cy, cz))
+            look(so, (2 * sx, cy - 0.5 * sx, cz + 1.2), (0, cy, cz))
+        H = int(round(Hm * ppm))
+        scene.render.resolution_x, scene.render.resolution_y = W, H
+        path = os.path.join(MEASURE_DIR, "%s_%s.png" % (NAME, view))
+        scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        # Pixel of the measure-frame origin (y = 0 at the butt, z = 0 at the lowest point) and the axis directions.
+        if view == "top":
+            sidecar["views"][view] = {"image": os.path.basename(path), "size": [W, H],
+                                      "y0_px": W / 2 - (cy + trigger_y) * ppm, "x0_px": H / 2, "y_dir": 1, "x_down": 1}
+        else:
+            sx = 1 if view == "right" else -1
+            sidecar["views"][view] = {"image": os.path.basename(path), "size": [W, H],
+                                      "y0_px": W / 2 - sx * (cy + trigger_y) * ppm,
+                                      "z0_px": H / 2 + (cz + bore_z - BORE_OVER_ORIGIN) * ppm, "y_dir": sx}
+    with open(os.path.join(MEASURE_DIR, NAME + "_measure.json"), "w") as f:
+        json.dump(sidecar, f, indent=2)
+    print(TAG, "measure sheets in", MEASURE_DIR)
+    sys.exit(0)
+
+# ----------------------------------------------------------------------------- finishes by region
+
+os.makedirs(OUT_DIR, exist_ok=True)
+os.makedirs(REVIEW_DIR, exist_ok=True)
+
+PALETTE = {
+    # base colour (linear), roughness, bare-metal colour on worn edges (None: no metal under it),
+    # how far wear can go (0..1).
+    "anod": ((0.040, 0.043, 0.042), 0.46, (0.36, 0.37, 0.38), 0.75),     # type III hard-coat anodised aluminium
+    "anod_dark": ((0.022, 0.024, 0.023), 0.50, (0.34, 0.35, 0.36), 0.65),
+    "steel": ((0.036, 0.035, 0.033), 0.62, (0.40, 0.40, 0.40), 0.70),    # manganese phosphate (parkerised) steel
+    "blued": ((0.018, 0.020, 0.026), 0.34, (0.42, 0.42, 0.43), 0.75),    # blued or nitrided steel
+    "bare": ((0.30, 0.30, 0.31), 0.32, (0.46, 0.46, 0.47), 0.30),        # bolt carrier, chromed or polished steel
+    "mag": ((0.070, 0.076, 0.074), 0.48, (0.34, 0.35, 0.36), 0.85),      # aluminium magazine, dry-film grey
+    "polymer": ((0.020, 0.020, 0.021), 0.58, None, 0.0),                 # glass-filled nylon furniture
+    "polymer_tan": ((0.23, 0.17, 0.10), 0.60, None, 0.0),
+    "rubber": ((0.026, 0.026, 0.026), 0.88, None, 0.0),
+    "wood": ((0.115, 0.050, 0.022), 0.42, None, 0.0),                    # oiled walnut
+}
+METAL_BARE = {"bare"}        # finishes that are bare metal to begin with
+
+
+def in_poly(y, z, poly):
+    inside = np.zeros(len(y), dtype=bool)
+    n = len(poly)
+    for i in range(n):
+        y0, z0 = poly[i]
+        y1, z1 = poly[(i + 1) % n]
+        if z0 == z1:
+            continue
+        hit = ((z0 > z) != (z1 > z)) & (y < (y1 - y0) * (z - z0) / (z1 - z0) + y0)
+        inside ^= hit
+    return inside
+
+
+me = high.data
+nf = len(me.polygons)
+centre = np.empty(nf * 3, dtype=np.float64)
+me.polygons.foreach_get("center", centre)
+cm = to_measure(centre.reshape(-1, 3)) * 1000.0            # mm, measure frame
+cats = [CFG.get("default_material", "anod")]
+face_cat = np.zeros(nf, dtype=np.int32)
+face_wear = np.full(nf, float(CFG.get("default_wear", 1.0)))
+face_checker = np.zeros(nf)
+face_detail = np.zeros(nf)
+todo = np.ones(nf, dtype=bool)
+for reg in CFG.get("regions", []):
+    if "box" in reg:
+        y0, y1, z0, z1 = reg["box"]
+        poly = [[y0, z0], [y1, z0], [y1, z1], [y0, z1]]
+    else:
+        poly = reg["poly"]
+    m = in_poly(cm[:, 1], cm[:, 2], poly) & todo
+    if "x" in reg:
+        m &= (cm[:, 0] >= reg["x"][0]) & (cm[:, 0] <= reg["x"][1])
+    if reg["material"] not in cats:
+        cats.append(reg["material"])
+    face_cat[m] = cats.index(reg["material"])
+    face_wear[m] = float(reg.get("wear", 1.0))
+    face_checker[m] = 1.0 if reg.get("checker") else 0.0
+    face_detail[m] = float(reg.get("detail", 0.0))
+    todo &= ~m
+    print(TAG, "region %-16s %-10s %6d faces" % (reg["name"], reg["material"], int(m.sum())))
+me.polygons.foreach_set("material_index", face_cat)
+
+tri_v = np.empty(nf * 3, dtype=np.int32)
+me.polygons.foreach_get("vertices", tri_v)
+tri_v = tri_v.reshape(-1, 3)
+co = get_co(me)
+nv = len(co)
+
+
+def face_to_point(values):
+    out = np.zeros(nv)
+    for k in range(3):
+        np.maximum.at(out, tri_v[:, k], values)
+    return out
+
+
+def point_attr(name, values):
+    a = me.attributes.get(name) or me.attributes.new(name, "FLOAT", "POINT")
+    a.data.foreach_set("value", np.ascontiguousarray(values, dtype=np.float32))
+
+
+point_attr("wear_boost", face_to_point(face_wear))
+point_attr("checker", face_to_point(face_checker))
+
+# Curvature, the way a baker's curvature map does it: signed, convex positive, at two scales.
+# Fine drives the bright line on a worn edge, broad drives the rubbed zone around it and, negative,
+# the dirt that sits in recesses.
+fn = np.cross(co[tri_v[:, 1]] - co[tri_v[:, 0]], co[tri_v[:, 2]] - co[tri_v[:, 0]])
+vn = np.zeros((nv, 3))
+for k in range(3):
+    np.add.at(vn, tri_v[:, k], fn)
+vn /= np.linalg.norm(vn, axis=1, keepdims=True) + 1e-12
+e = np.concatenate([tri_v[:, [0, 1]], tri_v[:, [1, 2]], tri_v[:, [2, 0]]])
+e = np.concatenate([e, e[:, ::-1]])                          # both directions; duplicates only reweight evenly
+deg = np.bincount(e[:, 0], minlength=nv).astype(np.float64)
+
+
+def neighbour_mean(values):
+    if values.ndim == 1:
+        return np.bincount(e[:, 0], weights=values[e[:, 1]], minlength=nv) / np.maximum(deg, 1)
+    return np.stack([neighbour_mean(values[:, k]) for k in range(values.shape[1])], axis=1)
+
+
+def diffuse(values, radius, lazy=0.0):
+    """Neighbour averaging until the spread (RMS) reaches `radius` metres, whatever the mesh density."""
+    steps = max(1, int(round((radius / edge_len) ** 2 / (1.0 - lazy))))
+    for _ in range(steps):
+        values = lazy * values + (1.0 - lazy) * neighbour_mean(values)
+    return values
+
+
+edge_len = float(np.linalg.norm(co[e[:, 0]] - co[e[:, 1]], axis=1).mean())
+curv = -np.einsum("ij,ij->i", vn, neighbour_mean(co) - co) / edge_len
+fine = diffuse(curv, M(CFG.get("wear_fine_mm", 1.9)), lazy=0.5)
+broad = diffuse(fine, M(CFG.get("wear_broad_mm", 5.9)))
+scale_f = float(np.percentile(np.abs(fine), 97)) + 1e-9
+scale_b = float(np.percentile(np.abs(broad), 97)) + 1e-9
+point_attr("curv_fine", np.clip(fine / scale_f, -1, 1))
+point_attr("curv_broad", np.clip(broad / scale_b, -1, 1))
+print(TAG, "curvature: mean edge %.2f mm, fine p97 %.3f, broad p97 %.3f" % (edge_len * 1000, scale_f, scale_b))
+
+# ----------------------------------------------------------------------------- materials (procedural, baked)
+
+WEAR = float(CFG.get("wear_amount", 1.0))
+
+
+def make_material(cat):
+    base, rough, bare, wear_max = PALETTE[cat]
+    m = bpy.data.materials.new("%s_%s" % (NAME, cat))
+    m.use_nodes = True
+    nt = m.node_tree
+    n, l = nt.nodes, nt.links
+    n.clear()
+    out = n.new("ShaderNodeOutputMaterial")
+    bsdf = n.new("ShaderNodeBsdfPrincipled")
+    emit = n.new("ShaderNodeEmission")
+    emit.name = "BAKE_EMIT"
+    tex = n.new("ShaderNodeTexCoord")
+    geo = n.new("ShaderNodeNewGeometry")
+
+    def attr(name):
+        a = n.new("ShaderNodeAttribute")
+        a.attribute_type = "GEOMETRY"
+        a.attribute_name = name
+        return a.outputs["Fac"]
+
+    def noise(scale, detail=2.0, roughness=0.5, vector=None):
+        t = n.new("ShaderNodeTexNoise")
+        t.inputs["Scale"].default_value = scale
+        t.inputs["Detail"].default_value = detail
+        t.inputs["Roughness"].default_value = roughness
+        l.new(vector or tex.outputs["Object"], t.inputs["Vector"])
+        return t.outputs["Fac"]
+
+    def ramp(value, lo, hi, to_lo=0.0, to_hi=1.0):
+        r = n.new("ShaderNodeMapRange")
+        r.interpolation_type = "SMOOTHSTEP" if lo < hi else "LINEAR"
+        r.inputs["From Min"].default_value = lo
+        r.inputs["From Max"].default_value = hi
+        r.inputs["To Min"].default_value = to_lo
+        r.inputs["To Max"].default_value = to_hi
+        l.new(value, r.inputs["Value"])
+        return r.outputs["Result"]
+
+    def math2(op, a, b, clamp=False):
+        x = n.new("ShaderNodeMath")
+        x.operation = op
+        x.use_clamp = clamp
+        for sock, v in ((x.inputs[0], a), (x.inputs[1], b)):
+            if isinstance(v, (int, float)):
+                sock.default_value = v
+            else:
+                l.new(v, sock)
+        return x.outputs[0]
+
+    def mix_colour(fac, a, b, blend="MIX"):
+        x = n.new("ShaderNodeMix")
+        x.data_type = "RGBA"
+        x.blend_type = blend
+        for sock, v in ((x.inputs["Factor"], fac), (x.inputs[6], a), (x.inputs[7], b)):
+            if isinstance(v, (int, float)):
+                sock.default_value = v
+            elif isinstance(v, tuple):
+                sock.default_value = (*v, 1)
+            else:
+                l.new(v, sock)
+        return x.outputs[2]
+
+    def mix_value(fac, a, b):
+        x = n.new("ShaderNodeMix")
+        x.data_type = "FLOAT"
+        for sock, v in ((x.inputs["Factor"], fac), (x.inputs[2], a), (x.inputs[3], b)):
+            if isinstance(v, (int, float)):
+                sock.default_value = v
+            else:
+                l.new(v, sock)
+        return x.outputs[0]
+
+    cf, cb, boost = attr("curv_fine"), attr("curv_broad"), attr("wear_boost")
+
+    # Where the weapon is handled: a low-frequency gate keeps most edges clean.
+    gate = ramp(noise(5.0, 2.0), 0.40, 0.62)
+    amount = math2("MULTIPLY", math2("MULTIPLY", gate, boost), WEAR, clamp=True)
+    # Sharp line on convex edges, broken up so it never reads as an outline.
+    line = math2("MULTIPLY", ramp(cf, 0.30, 0.75), ramp(noise(90.0, 6.0, 0.6), 0.38, 0.60))
+    # Rubbed zone around edges and on proud surfaces.
+    rub = math2("MULTIPLY", ramp(cb, 0.25, 0.9), ramp(noise(26.0, 5.0, 0.6), 0.35, 0.70))
+    # Fine scratches: stretched noise, thresholded, along the weapon.
+    mp = n.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (520.0, 38.0, 520.0)
+    mp.inputs["Rotation"].default_value = (0.35, 0.15, 0.6)
+    l.new(tex.outputs["Object"], mp.inputs["Vector"])
+    scratch = ramp(noise(1.0, 2.0, 0.5, mp.outputs["Vector"]), 0.77, 0.81, 0.0, 0.35)
+
+    wear_line = math2("MULTIPLY", line, amount, clamp=True)
+    wear_rub = math2("MULTIPLY", rub, amount, clamp=True)
+    wear_metal = math2("MULTIPLY", math2("MAXIMUM", wear_line, math2("MULTIPLY", scratch, amount)), wear_max, clamp=True)
+
+    # Recesses: occlusion and concave curvature. Dry dust and lint, a touch lighter and matte.
+    ao = n.new("ShaderNodeAmbientOcclusion")
+    ao.inputs["Distance"].default_value = 0.012
+    ao.samples = 8
+    cavity = math2("MAXIMUM", ramp(ao.outputs["AO"], 0.9, 0.4), ramp(cb, -0.25, -0.9))
+    nsep = n.new("ShaderNodeSeparateXYZ")
+    l.new(geo.outputs["Normal"], nsep.inputs[0])
+    up = ramp(nsep.outputs["Z"], 0.15, 0.9, 0.2, 1.0)
+    dust = math2("MULTIPLY", math2("MAXIMUM", math2("MULTIPLY", cavity, 0.9),
+                                   math2("MULTIPLY", ramp(noise(34.0, 9.0, 0.6), 0.50, 0.74), up)), 1.0, clamp=True)
+
+    # Colour: base, large soft mottling so a flat is never one value, recess darkening, dust, wear.
+    mottle = noise(4.0, 3.0)
+    col = n.new("ShaderNodeVectorMath")
+    col.operation = "SCALE"
+    col.inputs[0].default_value = base
+    l.new(ramp(mottle, 0.3, 0.7, 0.82, 1.16), col.inputs["Scale"])
+    c = mix_colour(math2("MULTIPLY", cavity, 0.55), col.outputs["Vector"], (0.5, 0.49, 0.47), "MULTIPLY")
+    c = mix_colour(math2("MULTIPLY", dust, 0.20), c, (0.105, 0.10, 0.09))
+    rough_v = math2("ADD", rough, ramp(noise(18.0, 8.0, 0.65), 0.0, 1.0, -0.16, 0.10), clamp=True)
+    rough_v = math2("ADD", rough_v, ramp(mottle, 0.0, 1.0, -0.07, 0.07), clamp=True)
+    # Handling polish: smoother where it is rubbed, on every finish.
+    rough_v = math2("SUBTRACT", rough_v, math2("MULTIPLY", wear_rub, 0.16), clamp=True)
+    rough_v = math2("ADD", rough_v, math2("MULTIPLY", dust, 0.16), clamp=True)
+
+    if bare is not None:
+        # Thinning finish first (lighter, same dielectric), bare metal only where it is worn through.
+        c = mix_colour(math2("MULTIPLY", wear_rub, 0.35), c, tuple(0.5 * (a + b) for a, b in zip(base, bare)))
+        c = mix_colour(wear_metal, c, bare)
+        metal = ramp(wear_metal, 0.45, 0.9) if cat not in METAL_BARE else None
+        rough_v = mix_value(wear_metal, rough_v, 0.40)
+    else:
+        # Polymer and rubber burnish instead: a little lighter on the edges.
+        c = mix_colour(math2("MULTIPLY", wear_line, 0.5), c, tuple(min(1.0, v * 2.6 + 0.01) for v in base))
+        metal = None
+        if cat.startswith("polymer"):
+            st = n.new("ShaderNodeTexVoronoi")
+            st.inputs["Scale"].default_value = 900.0
+            l.new(tex.outputs["Object"], st.inputs["Vector"])
+            bump = n.new("ShaderNodeBump")
+            bump.inputs["Strength"].default_value = 0.22
+            bump.inputs["Distance"].default_value = 0.0002
+            l.new(st.outputs["Distance"], bump.inputs["Height"])
+            waves = []
+            for vz in (1.0, -1.0):
+                d = n.new("ShaderNodeVectorMath")
+                d.operation = "DOT_PRODUCT"
+                d.inputs[1].default_value = (0.0, 0.7071, 0.7071 * vz)
+                l.new(tex.outputs["Object"], d.inputs[0])
+                waves.append(math2("SINE", math2("MULTIPLY", d.outputs["Value"], 2 * math.pi / 0.0018), 0.0))
+            bump2 = n.new("ShaderNodeBump")
+            bump2.inputs["Strength"].default_value = 1.0
+            bump2.inputs["Distance"].default_value = 0.0005
+            l.new(math2("MULTIPLY", math2("MINIMUM", waves[0], waves[1]), attr("checker")), bump2.inputs["Height"])
+            l.new(bump.outputs["Normal"], bump2.inputs["Normal"])
+            l.new(bump2.outputs["Normal"], bsdf.inputs["Normal"])
+        if cat == "wood":
+            grain = n.new("ShaderNodeMapping")
+            grain.inputs["Scale"].default_value = (60.0, 3.0, 60.0)
+            l.new(tex.outputs["Object"], grain.inputs["Vector"])
+            c = mix_colour(ramp(noise(8.0, 6.0, 0.6, grain.outputs["Vector"]), 0.35, 0.7), c, tuple(v * 0.45 for v in base))
+
+    if metal is None:
+        mv = n.new("ShaderNodeValue")
+        mv.outputs[0].default_value = 1.0 if cat in METAL_BARE else 0.0
+        metal = mv.outputs[0]
+    l.new(c, bsdf.inputs["Base Color"])
+    l.new(metal, bsdf.inputs["Metallic"])
+    l.new(rough_v, bsdf.inputs["Roughness"])
+    l.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    l.new(metal, emit.inputs["Color"])      # the metallic bake reads emission
+    return m
+
+
+MATS = [make_material(c) for c in cats]
+for m in MATS:
+    me.materials.append(m)
+
+# ----------------------------------------------------------------------------- low poly: decimate, unwrap
+
+
+def duplicate(obj, name):
+    d = obj.copy()
+    d.data = obj.data.copy()
+    d.name = name
+    bpy.context.collection.objects.link(d)
+    return d
+
+
+def apply_modifier(obj, mod):
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+# Where the game holds the weapon, in camera space: position in metres, Unity euler angles in degrees
+# (pitch, yaw, roll). The view-model camera is a portrait phone, 52 degrees top to bottom and about
+# 25 across, so the hip pose brings the weapon in from the lower right corner, turned and leaned a
+# little inwards, and the aim pose puts the rear sight on the eye line well ahead of the eye, or the
+# sight would fill the screen.
+LM = CFG.get("landmarks", {})
+HIP = [float(v) for v in CFG.get("hip", [0.065, -0.125, 0.21])]
+HIP_ROT = [float(v) for v in CFG.get("hip_rot", [-1.0, -5.0, 5.0])]
+AIM = None
+if "rear_sight" in LM:
+    rear = from_measure_mm(0.0, LM["rear_sight"][-2], LM["rear_sight"][-1])
+    AIM = [0.0, round(-rear.z, 4), round(M(float(CFG.get("eye_relief_mm", 190.0))) - rear.y, 4)]
+VIEW_HALF_V = math.tan(math.radians(26.0))
+VIEW_HALF_H = VIEW_HALF_V * 9.0 / 19.5
+
+
+def unity_rot(euler):
+    """Quaternion.Euler(pitch, yaw, roll) as a matrix on Unity coordinates: about z, then x, then y."""
+    ex, ey, ez = (math.radians(v) for v in euler)
+    rx = np.array([[1, 0, 0], [0, math.cos(ex), -math.sin(ex)], [0, math.sin(ex), math.cos(ex)]])
+    ry = np.array([[math.cos(ey), 0, math.sin(ey)], [0, 1, 0], [-math.sin(ey), 0, math.cos(ey)]])
+    rz = np.array([[math.cos(ez), -math.sin(ez), 0], [math.sin(ez), math.cos(ez), 0], [0, 0, 1]])
+    return ry @ rx @ rz
+
+
+def seen(points, normals, position, euler):
+    """0..1 for each point: how much one game camera cares about it. Facing the eye or on the
+    silhouette, inside the frame with a margin, and near: a rear sight at 20 cm matters more than a
+    muzzle at 70. Points and normals are in working coordinates (x mirrored, y forward, z up)."""
+    r = unity_rot(euler)
+    cam = np.stack([-points[:, 0], points[:, 2], points[:, 1]], axis=1) @ r.T + np.array(position)
+    ncam = np.stack([-normals[:, 0], normals[:, 2], normals[:, 1]], axis=1) @ r.T
+    dist = np.linalg.norm(cam, axis=1) + 1e-9
+    facing = np.clip(-(ncam * cam).sum(1) / dist * 2.5 + 0.6, 0.0, 1.0)
+    depth = np.maximum(cam[:, 2], 1e-6)
+    inside = (cam[:, 2] > 0.02) & (np.abs(cam[:, 0]) / depth < VIEW_HALF_H * 1.25) & (np.abs(cam[:, 1]) / depth < VIEW_HALF_V * 1.15)
+    return facing * np.clip(0.30 / dist, 0.0, 1.0) * inside
+
+
+def importance(points, normals):
+    out = seen(points, normals, HIP, HIP_ROT)
+    if AIM is not None:
+        out = np.maximum(out, seen(points, normals, AIM, (0.0, 0.0, 0.0)))
+    return out
+
+
+# A first-person weapon is looked at from behind and above, from 20 to 70 cm. Fifteen thousand
+# triangles spread evenly leave the rear sight a lump and spend most of the budget on the far side
+# and the underside, so the decimator is told where the player looks: a vertex group whose weight
+# falls as the importance rises (weight 0 would freeze a vertex, so it stops at 0.1).
+if DETAIL_FACTOR > 0:
+    imp = np.maximum(diffuse(importance(co, vn), M(4.0), lazy=0.5), face_to_point(face_detail))
+    vg = high.vertex_groups.new(name="decimate")
+    level = np.round(np.clip(imp, 0.0, 1.0) * 9.0).astype(np.int32)
+    for k in range(10):
+        ids = np.nonzero(level == k)[0]
+        if len(ids):
+            vg.add(ids.tolist(), 1.0 - 0.1 * k, "REPLACE")
+    print(TAG, "view importance: %.1f%% of vertices above 0.5" % (100.0 * float((imp > 0.5).mean())))
+
+low = duplicate(high, NAME + "_LOD0")
+ratio = TARGET_TRIS / tris(high)
+for attempt in range(4):
+    dm = low.modifiers.new("dec", "DECIMATE")
+    dm.ratio = ratio if attempt == 0 else TARGET_TRIS / tris(low) * 0.995
+    dm.use_collapse_triangulate = True
+    if DETAIL_FACTOR > 0:
+        dm.vertex_group = "decimate"
+        dm.vertex_group_factor = DETAIL_FACTOR
+    apply_modifier(low, dm)
+    bm = bmesh.new()
+    bm.from_mesh(low.data)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(low.data)
+    bm.free()
+    if tris(low) <= TARGET_TRIS + 150:
+        break
+print(TAG, "LOD0 triangles:", tris(low), "vertices:", len(low.data.vertices))
+assert tris(low) <= 15000, "LOD0 over the 15k triangle budget"
+assert signed_volume(low.data) > 0
+low.vertex_groups.clear()
+
+
+def density_report(me):
+    """Triangles per square centimetre where the player looks and where they do not."""
+    c = get_co(me)
+    idx = np.empty(len(me.loops), dtype=np.int32)
+    me.loops.foreach_get("vertex_index", idx)
+    t = idx.reshape(-1, 3)
+    cross = np.cross(c[t[:, 1]] - c[t[:, 0]], c[t[:, 2]] - c[t[:, 0]])
+    area = np.linalg.norm(cross, axis=1) / 2
+    n = cross / (np.linalg.norm(cross, axis=1, keepdims=True) + 1e-12)
+    i = importance(c[t].mean(1), n)
+    hot, cold = i > 0.5, i < 0.1
+    return (hot.sum() / max(area[hot].sum(), 1e-9) / 1e4, cold.sum() / max(area[cold].sum(), 1e-9) / 1e4,
+            100.0 * area[hot].sum() / area.sum())
+
+
+d_hot, d_cold, hot_area = density_report(low.data)
+print(TAG, "triangles per cm2: %.2f where the player looks (%.0f%% of the surface), %.2f elsewhere" % (d_hot, hot_area, d_cold))
+
+import xatlas  # noqa: E402  (pip install xatlas into Blender's Python)
+
+lme = low.data
+for a in ("wear_boost", "checker", "curv_fine", "curv_broad"):
+    if lme.attributes.get(a):
+        lme.attributes.remove(lme.attributes[a])
+lco = get_co(lme).astype(np.float32)
+loops = np.empty(len(lme.loops), dtype=np.int32)
+lme.loops.foreach_get("vertex_index", loops)
+faces = loops.reshape(-1, 3).astype(np.uint32)
+atlas = xatlas.Atlas()
+atlas.add_mesh(lco, faces)
+chart_opt = xatlas.ChartOptions()
+chart_opt.max_cost = float(CFG.get("uv_chart_cost", 2.0))
+pack_opt = xatlas.PackOptions()
+pack_opt.resolution = SIZE
+pack_opt.padding = max(2, SIZE // 256)
+pack_opt.bruteForce = True
+pack_opt.create_image = False
+atlas.generate(chart_options=chart_opt, pack_options=pack_opt)
+vmap, idx, uvs = atlas[0]
+assert np.array_equal(vmap[idx], faces), "xatlas changed the face order"
+for uv in list(lme.uv_layers):
+    lme.uv_layers.remove(uv)
+uvl = lme.uv_layers.new(name="UVMap")
+uvl.data.foreach_set("uv", np.ascontiguousarray(uvs[idx.ravel()], dtype=np.float32).ravel())
+print(TAG, "UV atlas: %d charts, %.1f%% of the texture used" % (atlas.chart_count, atlas.utilization * 100))
+
+# Hard edges only where the unwrap already cut: a hard edge inside a UV island cannot hold a baked normal.
+bm = bmesh.new()
+bm.from_mesh(lme)
+uvlay = bm.loops.layers.uv.active
+sharp = 0
+for edge in bm.edges:
+    edge.smooth = True
+    if len(edge.link_faces) != 2:
+        continue
+    lo = {}
+    for face in edge.link_faces:
+        for loop in face.loops:
+            if loop.vert in edge.verts:
+                lo.setdefault(loop.vert.index, []).append(tuple(round(c, 6) for c in loop[uvlay].uv))
+    seam = any(len(set(v)) > 1 for v in lo.values())
+    if seam and edge.calc_face_angle(0.0) > math.radians(38):
+        edge.smooth = False
+        sharp += 1
+for face in bm.faces:
+    face.smooth = True
+bm.to_mesh(lme)
+bm.free()
+print(TAG, "hard edges on UV seams:", sharp)
+wnm = low.modifiers.new("wn", "WEIGHTED_NORMAL")
+wnm.keep_sharp = True
+apply_modifier(low, wnm)
+
+# ----------------------------------------------------------------------------- bake
+
+target_mat = bpy.data.materials.new(NAME + "_bake_target")
+target_mat.use_nodes = True
+target_node = target_mat.node_tree.nodes.new("ShaderNodeTexImage")
+target_mat.node_tree.nodes.active = target_node
+low.data.materials.clear()
+low.data.materials.append(target_mat)
+low.data.polygons.foreach_set("material_index", [0] * len(low.data.polygons))
+
+
+def new_image(name, color_space, fill=(0, 0, 0, 1)):
+    img = bpy.data.images.new(name, SIZE, SIZE, alpha=False, float_buffer=False)
+    img.generated_color = fill
+    img.colorspace_settings.name = color_space
+    return img
+
+
+def output_emission(on):
+    for mat in MATS:
+        nt = mat.node_tree
+        out = next(x for x in nt.nodes if x.type == "OUTPUT_MATERIAL")
+        srcn = nt.nodes["BAKE_EMIT"].outputs[0] if on else next(x for x in nt.nodes if x.type == "BSDF_PRINCIPLED").outputs[0]
+        nt.links.new(srcn, out.inputs["Surface"])
+
+
+bake = scene.render.bake
+bake.margin = max(2, SIZE // 256)
+bake.margin_type = "EXTEND"
+
+
+def run_bake(kind, img, pass_filter=None):
+    target_node.image = img
+    bpy.ops.object.select_all(action="DESELECT")
+    high.select_set(True)
+    low.select_set(True)
+    bpy.context.view_layer.objects.active = low
+    bake.use_selected_to_active = True
+    bake.cage_extrusion = M(float(CFG.get("bake_cage_mm", 2.0)))
+    bake.max_ray_distance = M(float(CFG.get("bake_ray_mm", 5.0)))
+    kw = {"type": kind}
+    if pass_filter:
+        kw["pass_filter"] = pass_filter
+    bpy.ops.object.bake(**kw)
+
+
+img_color = new_image(NAME + "_BaseColor", "sRGB")
+img_rough = new_image(NAME + "_Rough", "Non-Color", (0.8, 0.8, 0.8, 1))
+img_metal = new_image(NAME + "_Metal", "Non-Color")
+img_ao = new_image(NAME + "_Occlusion", "Non-Color", (1, 1, 1, 1))
+img_normal = new_image(NAME + "_Normal", "Non-Color", (0.5, 0.5, 1, 1))
+
+run_bake("DIFFUSE", img_color, {"COLOR"})
+run_bake("ROUGHNESS", img_rough)
+output_emission(True)
+run_bake("EMIT", img_metal)
+output_emission(False)
+run_bake("AO", img_ao)
+run_bake("NORMAL", img_normal)
+
+
+def pixels(img):
+    a = np.empty(SIZE * SIZE * 4, dtype=np.float32)
+    img.pixels.foreach_get(a)
+    return a.reshape(SIZE, SIZE, 4)
+
+
+# Bake health: a tangent-space normal that points sideways or inwards means the ray hit the wrong surface.
+nz = pixels(img_normal)[:, :, 2]
+uvd = np.empty(len(low.data.loops) * 2, dtype=np.float32)
+low.data.uv_layers.active.data.foreach_get("uv", uvd)
+fuv = uvd.reshape(-1, 3, 2).mean(axis=1)
+area = np.empty(len(low.data.polygons), dtype=np.float32)
+low.data.polygons.foreach_get("area", area)
+bad = nz[np.clip((fuv[:, 1] * SIZE).astype(int), 0, SIZE - 1), np.clip((fuv[:, 0] * SIZE).astype(int), 0, SIZE - 1)] < 0.63
+bad_area = float((area * bad).sum() / area.sum())
+print(TAG, "bake health by surface area: %.2f%% bad" % (bad_area * 100))
+
+
+def save(img, path):
+    img.filepath_raw = path
+    img.file_format = "PNG"
+    img.save()
+
+
+save(img_color, os.path.join(OUT_DIR, NAME + "_BaseColor.png"))
+save(img_normal, os.path.join(OUT_DIR, NAME + "_Normal.png"))
+save(img_ao, os.path.join(OUT_DIR, NAME + "_Occlusion.png"))
+ms = np.zeros((SIZE, SIZE, 4), dtype=np.float32)       # URP Lit metallic map: R = metallic, A = smoothness
+ms[..., 0] = pixels(img_metal)[..., 0]
+ms[..., 1] = ms[..., 0]
+ms[..., 2] = ms[..., 0]
+ms[..., 3] = 1.0 - pixels(img_rough)[..., 0]
+img_ms = bpy.data.images.new(NAME + "_MetallicSmoothness", SIZE, SIZE, alpha=True)
+img_ms.colorspace_settings.name = "Non-Color"
+img_ms.pixels.foreach_set(ms.ravel())
+save(img_ms, os.path.join(OUT_DIR, NAME + "_MetallicSmoothness.png"))
+
+# ----------------------------------------------------------------------------- final material, LODs, export
+
+final = bpy.data.materials.new(NAME)
+final.use_nodes = True
+fnt = final.node_tree
+fb = fnt.nodes["Principled BSDF"]
+
+
+def tex_node(img):
+    t = fnt.nodes.new("ShaderNodeTexImage")
+    t.image = img
+    return t
+
+
+fnt.links.new(tex_node(img_color).outputs[0], fb.inputs["Base Color"])
+fnt.links.new(tex_node(img_metal).outputs[0], fb.inputs["Metallic"])
+fnt.links.new(tex_node(img_rough).outputs[0], fb.inputs["Roughness"])
+nmap = fnt.nodes.new("ShaderNodeNormalMap")
+fnt.links.new(tex_node(img_normal).outputs[0], nmap.inputs["Color"])
+fnt.links.new(nmap.outputs[0], fb.inputs["Normal"])
+low.data.materials.clear()
+low.data.materials.append(final)
+bpy.data.objects.remove(high, do_unlink=True)
+
+lods = [low]
+for i, r in ((1, 0.5), (2, 0.22)):
+    d = duplicate(low, "%s_LOD%d" % (NAME, i))
+    dm = d.modifiers.new("dec", "DECIMATE")
+    dm.ratio = r
+    dm.use_collapse_triangulate = True
+    apply_modifier(d, dm)
+    lods.append(d)
+for o in lods:
+    o.data.name = o.name
+    print(TAG, "%s triangles: %d" % (o.name, tris(o)))
+
+mn, mx = extents(low)
+print(TAG, "overall %.1f mm, height %.1f mm, width %.1f mm" % ((mx[1] - mn[1]) * 1000, (mx[2] - mn[2]) * 1000, (mx[0] - mn[0]) * 1000))
+
+
+
+def turn_for_unity(objs):
+    """Negate y and restore the winding. The exporter writes Blender (x, y, z) as (x, z, -y) and
+    Unity's importer negates x, so Unity sees (-x, z, -y): the muzzle must point down -Y in the
+    file. The mesh here is mirrored in x with the muzzle on +Y; negating y turns that into the
+    unmirrored weapon facing -Y. Calling it twice puts everything back."""
+    for o in objs:
+        c = get_co(o.data)
+        c[:, 1] *= -1.0
+        set_co(o.data, c)
+        o.data.flip_normals()
+
+
+bpy.ops.object.select_all(action="DESELECT")
+for o in lods:
+    o.select_set(True)
+turn_for_unity(lods)
+bpy.ops.export_scene.fbx(
+    filepath=os.path.join(OUT_DIR, NAME + ".fbx"),
+    use_selection=True,
+    apply_scale_options="FBX_SCALE_UNITS",
+    axis_forward="-Z",
+    axis_up="Y",
+    bake_space_transform=True,
+    object_types={"MESH"},
+    mesh_smooth_type="OFF",
+    use_tspace=True,
+    path_mode="STRIP",
+    embed_textures=False,
+)
+turn_for_unity(lods)
+
+# Rig file, read by ProjectSetup. Muzzle, eject and the hands are in Unity model space (metres; +x
+# right, +y up, +z forward); hip and aim are where the model's origin sits in camera space.
+
+
+def unity(v):
+    return [round(-v.x, 4), round(v.z, 4), round(v.y, 4)]
+
+
+def lm(name, x=0.0):
+    p = LM[name]
+    return from_measure_mm(p[0] if len(p) == 3 else x, p[-2], p[-1])
+
+
+rig = {"name": NAME, "muzzle": [0.0, BORE_OVER_ORIGIN, round(float(mx[1]), 4)],
+       "lengthM": round(float(mx[1] - mn[1]), 4), "triangles": tris(low), "hip": HIP, "hipRot": HIP_ROT}
+if AIM is not None:
+    rig["aim"] = AIM
+if "eject" in LM:
+    rig["eject"] = unity(lm("eject"))
+if "grip" in LM:
+    rig["gripHand"] = unity(lm("grip"))
+if "support" in LM:
+    rig["supportHand"] = unity(lm("support"))
+with open(os.path.join(OUT_DIR, NAME + ".rig.json"), "w") as f:
+    json.dump(rig, f, indent=2)
+print(TAG, "rig:", json.dumps(rig))
+
+# ----------------------------------------------------------------------------- review renders
+
+if RENDER:
+    for o in lods[1:]:
+        o.hide_render = True
+    flip_parent(low)
+    review_world()
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.exposure = -0.7
+    for lk in ("AgX - Medium High Contrast", "Medium High Contrast"):
+        try:
+            scene.view_settings.look = lk
+            break
+        except TypeError:
+            pass
+    cy, cz = float(mn[1] + mx[1]) / 2, float(mn[2] + mx[2]) / 2
+    target = (0, cy, cz)
+    k = max(float(mx[1] - mn[1]) / 0.7745, 0.45)         # the rig was tuned on a 775 mm carbine
+    area_light((0.9 * k, cy - 0.58 * k, cz + 1.13 * k), 48 * k * k, 1.4 * k, target)
+    area_light((-1.0 * k, cy + 0.32 * k, cz + 0.53 * k), 10 * k * k, 1.8 * k, target)
+    area_light((0.1 * k, cy + 1.12 * k, cz + 0.63 * k), 45 * k * k, 0.6 * k, target)
+    cam = new_camera()
+    scene.render.resolution_x, scene.render.resolution_y = 2560, 1440
+    scene.render.resolution_percentage = REVIEW_SCALE
+    scene.cycles.samples = REVIEW_SAMPLES
+    scene.cycles.use_denoising = True
+    scene.render.image_settings.file_format = "JPEG"
+    scene.render.image_settings.quality = 88
+    views = {
+        "right": (1.5 * k, cy, cz),
+        "left_front": (-0.95 * k, cy + 0.87 * k, cz + 0.33 * k),
+        "right_rear": (0.95 * k, cy - 0.93 * k, cz + 0.33 * k),
+        "top": (0.02, cy, cz + 1.5 * k),
+    }
+    for vname, loc in views.items():
+        look(cam, loc, target)
+        scene.render.filepath = os.path.join(REVIEW_DIR, "%s_%s.jpg" % (NAME.lower(), vname))
+        bpy.ops.render.render(write_still=True)
+
+    # What the player sees: the game's view-model camera (ArRig: portrait phone, 52 degrees top to
+    # bottom) with the weapon at its hip and aim poses. The weapon stays where the lights are, so the
+    # camera takes the inverse of the pose. Unity is x right, y up, z forward; here it is x right,
+    # y forward, z up once the mirror is undone, and Quaternion.Euler turns about z, then x, then y.
+    def unity_pose(position, euler):
+        swap = np.array([[1.0, 0, 0], [0, 0, 1], [0, 1, 0]])
+        r = swap @ unity_rot(euler) @ swap
+        return Matrix.Translation((swap @ np.array(position)).tolist()) @ Matrix([list(row) for row in r]).to_4x4()
+
+    lens, clip, fit = cam.data.lens, cam.data.clip_start, cam.data.sensor_fit
+    cam.data.sensor_fit = "VERTICAL"
+    cam.data.angle_y = math.radians(52.0)
+    cam.data.clip_start = 0.01
+    scene.render.resolution_x, scene.render.resolution_y = 1080, 2340
+    for vname, position, euler in (("fp_hip", rig["hip"], rig["hipRot"]), ("fp_aim", rig.get("aim"), (0.0, 0.0, 0.0))):
+        if position is None:
+            continue
+        cam.matrix_world = unity_pose(position, euler).inverted() @ Matrix.Rotation(math.radians(90.0), 4, "X")
+        scene.render.filepath = os.path.join(REVIEW_DIR, "%s_%s.jpg" % (NAME.lower(), vname))
+        bpy.ops.render.render(write_still=True)
+    cam.data.sensor_fit, cam.data.lens, cam.data.clip_start = fit, lens, clip
+
+    # Orthographic silhouettes for 1:1 overlays on reference photos, with the muzzle and butt pixels.
+    cam.data.type = "ORTHO"
+    span = float(mx[1] - mn[1]) * 1.22
+    cam.data.ortho_scale = span
+    scene.render.resolution_x, scene.render.resolution_y = 2400, 1100
+    scene.render.resolution_percentage = 100        # the sidecar below is in pixels of the full frame
+    scene.render.film_transparent = True
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    ppm = 2400 / span
+    sidecar = {}
+    for side, sx in (("right", 1.0), ("left", -1.0)):
+        look(cam, (1.5 * sx, cy, cz), target)
+        path = os.path.join(REVIEW_DIR, "%s_ortho_%s.png" % (NAME.lower(), side))
+        scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        sidecar[side] = {"image": os.path.basename(path),
+                         "muzzle": [1200 + sx * (float(mx[1]) - cy) * ppm, 550 - (BORE_OVER_ORIGIN - cz) * ppm],
+                         "butt": [1200 + sx * (float(mn[1]) - cy) * ppm, 550 - (BORE_OVER_ORIGIN - cz) * ppm],
+                         "px_per_mm": ppm / 1000.0}
+    with open(os.path.join(REVIEW_DIR, "%s_ortho.json" % NAME.lower()), "w") as f:
+        json.dump(sidecar, f, indent=2)
+
+print(TAG, "done:", OUT_DIR)
