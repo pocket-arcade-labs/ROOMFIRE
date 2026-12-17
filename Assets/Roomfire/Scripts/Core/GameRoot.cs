@@ -1,0 +1,87 @@
+using Roomfire.CameraRig;
+using Roomfire.Recording;
+using Roomfire.UI;
+using Roomfire.Weapons;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Roomfire
+{
+    /// <summary>
+    /// Composition root. Builds the whole app from code when the Boot scene loads:
+    /// AR rig, first-person weapon, HUD and clip recorder. Flow: safety notice → menu → Cam Mode.
+    /// </summary>
+    [DefaultExecutionOrder(-100)]
+    public sealed class GameRoot : MonoBehaviour
+    {
+        public const string BootSceneName = "Boot";
+
+        public static GameRoot Instance { get; private set; }
+
+        public GameConfig Config { get; private set; }
+        public ArRig Rig { get; private set; }
+        public WeaponRig Weapon { get; private set; }
+        public HudController Hud { get; private set; }
+        public ClipRecorder Recorder { get; private set; }
+        public PlayerInputState Input { get; } = new PlayerInputState();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void AutoBoot()
+        {
+            if (Instance != null || SceneManager.GetActiveScene().name != BootSceneName) return;
+            new GameObject("ROOMFIRE").AddComponent<GameRoot>();
+        }
+
+        private void Awake()
+        {
+            if (Instance != null)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+
+            Config = GameConfig.Instance;
+            Application.targetFrameRate = Config.TargetFrameRate;
+            QualitySettings.vSyncCount = 0;
+            UnityEngine.Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            UnityEngine.Screen.orientation = ScreenOrientation.Portrait;
+
+            Rig = ArRig.Create(transform);
+            Weapon = WeaponRig.Create(Rig.WorldCamera, Input, Config.GetWeapon(Config.DefaultWeaponId), Config);
+            Weapon.gameObject.SetActive(false);
+
+            var uiGo = new GameObject("UI");
+            uiGo.transform.SetParent(transform, false);
+            Hud = uiGo.AddComponent<HudController>();
+            Hud.Init(Config, Input, Rig.WorldCamera);
+            Hud.BindWeapon(Weapon.Controller);
+            Hud.CamModeRequested += EnterCamMode;
+            Hud.MenuRequested += () => { Weapon.gameObject.SetActive(false); Hud.Show(UiScreen.Menu); };
+
+            Recorder = gameObject.AddComponent<ClipRecorder>();
+            Recorder.Init(Rig, Hud);
+            Hud.RecordToggled += Recorder.Toggle;
+
+            Hud.Show(UiScreen.Safety);
+        }
+
+        private void EnterCamMode()
+        {
+            Weapon.gameObject.SetActive(true);
+            Hud.SetModeLabel("CAM MODE");
+            Hud.Show(UiScreen.Hud);
+        }
+
+        private void Update()
+        {
+            Input.Poll(Hud.FireHeld);
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+    }
+}

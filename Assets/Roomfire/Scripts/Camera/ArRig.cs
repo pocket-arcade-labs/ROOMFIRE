@@ -1,0 +1,162 @@
+using Unity.XR.CoreUtils;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.XR;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.XR.ARFoundation;
+using UnityEngine.XR.Management;
+
+namespace Roomfire.CameraRig
+{
+    /// <summary>
+    /// Builds the AR session, XR Origin and back-camera rig in code (no prefab needed), plus the
+    /// overlay camera that draws the first-person view model. In the editor without an XR loader
+    /// it falls back to a mouse/keyboard look camera so gameplay can be iterated on a desktop.
+    /// </summary>
+    public sealed class ArRig : MonoBehaviour
+    {
+        public Camera WorldCamera { get; private set; }
+        public Camera ViewModelCamera { get; private set; }
+        public ARSession Session { get; private set; }
+        public ARCameraManager CameraManager { get; private set; }
+        public XROrigin Origin { get; private set; }
+        public Light MainLight { get; private set; }
+        public bool IsAr { get; private set; }
+
+        /// <summary>Field of view of the view model camera. Fixed so weapons never distort with the device lens.</summary>
+        public const float ViewModelFov = 52f;
+
+        public static ArRig Create(Transform parent)
+        {
+            var go = new GameObject("ArRig");
+            go.transform.SetParent(parent, false);
+            var rig = go.AddComponent<ArRig>();
+            rig.Build();
+            return rig;
+        }
+
+        private void Build()
+        {
+            IsAr = XRGeneralSettings.Instance != null
+                   && XRGeneralSettings.Instance.Manager != null
+                   && XRGeneralSettings.Instance.Manager.activeLoader != null;
+#if !UNITY_EDITOR
+            // On device a missing loader means XR init failed; still try AR so the session reports why.
+            IsAr = true;
+#endif
+            MainLight = CreateMainLight(transform);
+
+            if (IsAr)
+            {
+                var sessionGo = new GameObject("ARSession");
+                sessionGo.transform.SetParent(transform, false);
+                Session = sessionGo.AddComponent<ARSession>();
+                sessionGo.AddComponent<ARInputManager>();
+            }
+
+            var originGo = new GameObject("XROrigin");
+            originGo.transform.SetParent(transform, false);
+            originGo.SetActive(false);
+            var offset = new GameObject("CameraOffset");
+            offset.transform.SetParent(originGo.transform, false);
+
+            var camGo = new GameObject("WorldCamera");
+            camGo.tag = "MainCamera";
+            camGo.transform.SetParent(offset.transform, false);
+            WorldCamera = camGo.AddComponent<Camera>();
+            WorldCamera.clearFlags = CameraClearFlags.SolidColor;
+            WorldCamera.backgroundColor = new Color(0.12f, 0.12f, 0.13f, 1f);
+            WorldCamera.nearClipPlane = 0.05f;
+            WorldCamera.farClipPlane = 60f;
+            WorldCamera.cullingMask = ~Layers.ViewModelMask & ~(1 << Layers.PlayerHitbox);
+            camGo.AddComponent<AudioListener>();
+            var worldData = camGo.AddComponent<UniversalAdditionalCameraData>();
+            worldData.renderType = CameraRenderType.Base;
+            worldData.renderPostProcessing = false;
+            worldData.renderShadows = true;
+
+            if (IsAr)
+            {
+                CameraManager = camGo.AddComponent<ARCameraManager>();
+                CameraManager.requestedFacingDirection = CameraFacingDirection.World;
+                CameraManager.autoFocusRequested = true;
+                CameraManager.requestedLightEstimation =
+                    LightEstimation.AmbientIntensity | LightEstimation.AmbientColor |
+                    LightEstimation.AmbientSphericalHarmonics | LightEstimation.MainLightDirection |
+                    LightEstimation.MainLightIntensity;
+                camGo.AddComponent<ARCameraBackground>();
+                AddTrackedPoseDriver(camGo);
+                camGo.AddComponent<ArLightEstimator>().Init(CameraManager, MainLight);
+            }
+            else
+            {
+                camGo.AddComponent<EditorLookCamera>();
+            }
+
+            Origin = originGo.AddComponent<XROrigin>();
+            Origin.Camera = WorldCamera;
+            Origin.CameraFloorOffsetObject = offset;
+            Origin.Origin = originGo;
+            Origin.RequestedTrackingOriginMode = XROrigin.TrackingOriginMode.Device;
+
+            if (IsAr)
+            {
+                var probes = originGo.AddComponent<AREnvironmentProbeManager>();
+                probes.automaticPlacementRequested = true;
+                probes.environmentTextureHDRRequested = true;
+            }
+
+            ViewModelCamera = CreateViewModelCamera(camGo.transform, worldData);
+            originGo.SetActive(true);
+        }
+
+        private static void AddTrackedPoseDriver(GameObject camGo)
+        {
+            var tpd = camGo.AddComponent<TrackedPoseDriver>();
+            var position = new InputAction("Position", binding: "<XRHMD>/centerEyePosition", expectedControlType: "Vector3");
+            position.AddBinding("<HandheldARInputDevice>/devicePosition");
+            var rotation = new InputAction("Rotation", binding: "<XRHMD>/centerEyeRotation", expectedControlType: "Quaternion");
+            rotation.AddBinding("<HandheldARInputDevice>/deviceRotation");
+            tpd.positionInput = new InputActionProperty(position);
+            tpd.rotationInput = new InputActionProperty(rotation);
+            tpd.trackingType = TrackedPoseDriver.TrackingType.RotationAndPosition;
+            tpd.updateType = TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
+        }
+
+        private static Camera CreateViewModelCamera(Transform worldCam, UniversalAdditionalCameraData baseData)
+        {
+            var go = new GameObject("ViewModelCamera");
+            go.transform.SetParent(worldCam, false);
+            var cam = go.AddComponent<Camera>();
+            cam.cullingMask = Layers.ViewModelMask;
+            cam.fieldOfView = ViewModelFov;
+            cam.nearClipPlane = 0.01f;
+            cam.farClipPlane = 3f;
+            cam.clearFlags = CameraClearFlags.Depth;
+            var data = go.AddComponent<UniversalAdditionalCameraData>();
+            data.renderType = CameraRenderType.Overlay;
+            data.renderShadows = false;
+            data.renderPostProcessing = false;
+            baseData.cameraStack.Add(cam);
+            return cam;
+        }
+
+        private static Light CreateMainLight(Transform parent)
+        {
+            var go = new GameObject("MainLight");
+            go.transform.SetParent(parent, false);
+            go.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            var l = go.AddComponent<Light>();
+            l.type = LightType.Directional;
+            l.intensity = 1.1f;
+            l.color = new Color(1f, 0.97f, 0.92f);
+            l.shadows = LightShadows.Soft;
+            l.shadowStrength = 0.55f;
+            RenderSettings.sun = l;
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.45f, 0.45f, 0.47f);
+            return l;
+        }
+    }
+}
