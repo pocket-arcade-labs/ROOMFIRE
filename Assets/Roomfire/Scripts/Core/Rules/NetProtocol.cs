@@ -25,6 +25,7 @@ namespace Roomfire.Core
         Loadout = 17,   // client -> host: chosen weapon for the next match / next life
         UseStreak = 18, // client -> host: activate an earned killstreak
         Streak = 19,    // host -> all: a killstreak went off (player, kind, shared position, seconds)
+        Blocked = 20,   // host -> shooter: the shot reached a spawn-protected player (victim id)
     }
 
     /// <summary>What a player's phone offers or agreed to, sent when joining.</summary>

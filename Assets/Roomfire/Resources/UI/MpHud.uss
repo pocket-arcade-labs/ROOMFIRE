@@ -57,15 +57,8 @@
 .rf-mp--hurt .rf-mp__health-fill { background-color: var(--rf-danger); }
 .rf-mp__protected { position: absolute; left: 0; right: 0; top: 58%; -unity-text-align: middle-center; color: var(--rf-ink); }
 
-/* Hit marker: four short flat ticks around the crosshair. */
-.rf-mp__hitmarker { position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; margin-left: -36px; margin-top: -36px; opacity: 0; }
-.rf-mp__hitmarker--on { opacity: 1; }
-.rf-mp__hitmarker--kill .rf-mp__hit { background-color: var(--rf-danger); }
-.rf-mp__hit { position: absolute; width: 24px; height: 4px; background-color: var(--rf-ink); }
-.rf-mp__hit--tl { left: 0; top: 10px; rotate: 45deg; }
-.rf-mp__hit--tr { right: 0; top: 10px; rotate: -45deg; }
-.rf-mp__hit--bl { left: 0; bottom: 10px; rotate: -45deg; }
-.rf-mp__hit--br { right: 0; bottom: 10px; rotate: 45deg; }
+/* Hit marker: drawn by HitMarker (hit, blocked, elimination), centred on the crosshair; room for the 1.5x elimination. */
+.rf-mp__hitmarker { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin-left: -60px; margin-top: -60px; }
 
 .rf-mp__dead { position: absolute; left: 0; right: 0; bottom: 0; top: 0; align-items: center; justify-content: center; padding: var(--rf-space-6); }
 .rf-mp__dead-title { font-size: var(--rf-type-display); -unity-font: var(--rf-font-bold); color: var(--rf-ink); letter-spacing: 8px; }

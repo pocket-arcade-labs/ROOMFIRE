@@ -22,7 +22,6 @@ namespace Roomfire.UI
     /// </summary>
     public sealed class MpHud : MonoBehaviour
     {
-        private const float HitmarkerSeconds = 0.18f;
         private const float FeedSeconds = 5f;
         private const int FeedLines = 3;
         private const float FallbackDpi = 460f;
@@ -32,7 +31,8 @@ namespace Roomfire.UI
         private UIDocument _doc;
         private SafeArea _safe;
         private Button _overRecap;
-        private VisualElement _root, _qr, _players, _waitPlayers, _markerImage, _board, _healthFill, _hitmarker, _holdFill, _dead;
+        private VisualElement _root, _qr, _players, _waitPlayers, _markerImage, _board, _healthFill, _holdFill, _dead;
+        private HitMarker _hitmarker;
         private VisualElement _home, _lobby, _marker, _scan, _wait, _match, _over;
         private Label _homeNote, _code, _mode, _lobbyNote, _scanTitle, _scanText, _waitText, _scoreA, _scoreB, _scoreALabel, _scoreBLabel;
         private Label _clock, _modeTag, _health, _protected, _deadTitle, _deadBy, _deadHint, _overTitle, _overMvp;
@@ -48,7 +48,6 @@ namespace Roomfire.UI
         private TextField _name;
         private readonly Label[] _feed = new Label[FeedLines];
         private readonly float[] _feedUntil = new float[FeedLines];
-        private float _hitUntil;
         private int _shownHealth = -1, _shownA = int.MinValue, _shownB = int.MinValue, _shownClock = -1;
         private bool _shownProtected, _shownTeams = true;
         private static string[] _clockText;
@@ -96,7 +95,7 @@ namespace Roomfire.UI
             _markerImage = root.Q("mp-marker-image");
             _board = root.Q("mp-board");
             _healthFill = root.Q("mp-health-fill");
-            _hitmarker = root.Q("mp-hitmarker");
+            _hitmarker = root.Q<HitMarker>("mp-hitmarker");
             _safe.Changed += CentreHitmarker;
             CentreHitmarker();
             _holdFill = root.Q("mp-hold-fill");
@@ -190,7 +189,7 @@ namespace Roomfire.UI
             Set(_wait, s == Screen.Wait);
             Set(_match, s == Screen.Match);
             Set(_over, s == Screen.Over);
-            if (s != Screen.Match) Set(_dead, false);
+            if (s != Screen.Match) { Set(_dead, false); _hitmarker.Clear(); }
             // Full-screen panels get a backdrop (which also takes touches); the match HUD and the
             // camera scan pass touches through.
             _root.pickingMode = PickingMode.Ignore;
@@ -407,12 +406,8 @@ namespace Roomfire.UI
             _feed[0].RemoveFromClassList("rf-mp__feed-line--empty");
         }
 
-        public void ShowHitmarker(bool kill)
-        {
-            _hitUntil = Time.unscaledTime + (kill ? HitmarkerSeconds * 2f : HitmarkerSeconds);
-            _hitmarker.AddToClassList("rf-mp__hitmarker--on");
-            _hitmarker.EnableInClassList("rf-mp__hitmarker--kill", kill);
-        }
+        /// <summary>Restarts the hit marker in the state the host confirmed.</summary>
+        public void ShowHitmarker(Roomfire.Core.HitConfirmKind kind) => _hitmarker.Show(kind, Time.unscaledTime);
 
         public void ShowDead(string title, string by, string hint)
         {
@@ -476,11 +471,7 @@ namespace Roomfire.UI
         private void Update()
         {
             float now = Time.unscaledTime;
-            if (_hitUntil > 0f && now >= _hitUntil)
-            {
-                _hitUntil = 0f;
-                _hitmarker.RemoveFromClassList("rf-mp__hitmarker--on");
-            }
+            _hitmarker.Tick(now);
             for (int i = 0; i < FeedLines; i++)
             {
                 if (_feedUntil[i] > 0f && now >= _feedUntil[i])

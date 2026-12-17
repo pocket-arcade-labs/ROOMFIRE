@@ -51,6 +51,7 @@ namespace Roomfire.Multiplayer
         private WeaponRig _weapon;
         private MpHud _hud;
         private PostMatchFlow _postMatch;
+        private HitConfirmAudio _confirmAudio;
         private bool _recording;
         private NetSession _session;
         private OriginMarker _marker;
@@ -98,6 +99,7 @@ namespace Roomfire.Multiplayer
             _weapon = weapon;
             _hud = hud;
             _equippedId = config.DefaultWeaponId;
+            _confirmAudio = HitConfirmAudio.Create(transform);
 
             var sessionGo = new GameObject("NetSession");
             sessionGo.transform.SetParent(transform, false);
@@ -461,9 +463,20 @@ namespace Roomfire.Multiplayer
             _match.SetLoadout(_weaponId);
             _match.KillReported += OnKill;
             _match.LocalDamaged += (attacker, hp) => { _hp = hp; _hpAt = Time.unscaledTime; };
-            _match.HitConfirmed += (victim, killed) => _hud.ShowHitmarker(killed);
+            _match.HitConfirmed += OnHitConfirmed;
+            _confirmAudio.SetPitch(HitConfirm.CuePitch(_session.LocalPlayerId));
             _match.PhaseChanged += OnPhase;
             _match.MatchEnded += OnMatchEnded;
+        }
+
+        /// <summary>The hit-confirm trio: marker, sound and haptic land together on the host's word.</summary>
+        private void OnHitConfirmed(int victim, HitConfirmKind kind)
+        {
+            _hud.ShowHitmarker(kind);
+            _confirmAudio.Play(kind);
+            if (!HitConfirm.WantsHaptic(kind, _weapon.Controller.Stats.FireMode)) return;
+            if (kind == HitConfirmKind.Elimination) Haptics.Pulse(HitConfirm.EliminationHapticIntensity, HitConfirm.EliminationHapticSharpness);
+            else Haptics.Pulse(HitConfirm.HitHapticIntensity, HitConfirm.HitHapticSharpness);
         }
 
         private void OnPhase(MatchPhase phase)

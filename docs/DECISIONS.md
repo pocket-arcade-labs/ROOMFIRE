@@ -404,3 +404,26 @@ Format: date — decision — why.
     again (the setup does not overwrite existing assets). Both play-test
     checklists now cover these. Ejected casings now leave the port with
     their axis along the bore instead of across the gun.
+
+53. **2026-12-17 — Hit confirm is a marker, a sound and a haptic, landing
+    together.** Every confirm from the host restarts the marker: it pops
+    from 1.3x to full size in 60 ms and is gone by 180 ms, so automatic
+    fire (71 ms between shots at the fastest) shows each hit separately
+    instead of one steady mark. Three states, each its own shape, not
+    colour alone: a hit is an ink X with a dark under-stroke; a shot that
+    reached a spawn-protected player is a hollow X (the host now tells the
+    shooter, which it did not before, so firing at a protected player no
+    longer looks like a miss); an elimination is a red X that grows to
+    1.5x with a short bar under it and stays 300 ms, and a hit on someone
+    else does not cut it short. Three cues synthesised in code, original
+    and shipped as the real sounds rather than placeholders: a 45 ms
+    high tick on a hit, a 200 ms falling two-note cue on an elimination
+    and a 70 ms dull knock on a block, played on their own top-priority
+    voice so gunfire never drops them. Because every phone in the room is
+    heard by everyone, the cues sit below the gun's level and each phone
+    plays them at its own pitch (±3%, fixed by player number). Haptics:
+    every elimination pulses; a hit pulses only with semi-automatic and
+    pump weapons, since automatics already pulse on every shot and a second
+    pulse per hit would blur into one buzz; a block never pulses. Turret
+    hits and eliminations confirm the same way as the owner's own shots.
+    Timings and levels are proposals for the eight-phone play-test.

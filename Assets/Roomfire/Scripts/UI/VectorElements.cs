@@ -1,3 +1,4 @@
+using Roomfire.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -177,6 +178,110 @@ namespace Roomfire.UI
             p.BeginPath();
             p.MoveTo(c + dir * a);
             p.LineTo(c + dir * b);
+            p.Stroke();
+        }
+    }
+
+    /// <summary>
+    /// Multiplayer hit marker: an X around the crosshair in three states (<see cref="HitConfirmKind"/>).
+    /// A hit is a solid ink X, a shot blocked by spawn protection a hollow X, an elimination a red X
+    /// that grows with a short bar under it; every state carries a dark under-stroke for live video.
+    /// Each confirm restarts the pop; timing comes from <see cref="HitConfirm"/>. Repaints only while shown.
+    /// </summary>
+    [UxmlElement]
+    public partial class HitMarker : VisualElement
+    {
+        private const float Inner = 9f, Outer = 22f, BarGap = 10f, BarHalf = 13f;
+        private static readonly Color Ink = new Color(0.949f, 0.945f, 0.925f);
+        private static readonly Color Danger = new Color(0.839f, 0.251f, 0.204f);
+        private static readonly Color Shadow = new Color(0f, 0f, 0f, 0.6f);
+
+        private HitConfirmKind _kind;
+        private float _shownAt = float.NegativeInfinity;
+        private float _elapsed = float.PositiveInfinity;
+
+        public HitMarker()
+        {
+            pickingMode = PickingMode.Ignore;
+            generateVisualContent += Draw;
+        }
+
+        /// <summary>Shows <paramref name="kind"/> from <paramref name="now"/>, unless an elimination is still showing.</summary>
+        public void Show(HitConfirmKind kind, float now)
+        {
+            if (!HitConfirm.Replaces(_kind, now - _shownAt, kind)) return;
+            _kind = kind;
+            _shownAt = now;
+            _elapsed = 0f;
+            MarkDirtyRepaint();
+        }
+
+        /// <summary>Advances the animation; call every frame.</summary>
+        public void Tick(float now)
+        {
+            if (float.IsPositiveInfinity(_elapsed)) return;
+            _elapsed = now - _shownAt;
+            if (!HitConfirm.Visible(_kind, _elapsed)) _elapsed = float.PositiveInfinity;
+            MarkDirtyRepaint();
+        }
+
+        /// <summary>Clears the marker at once (screen change).</summary>
+        public void Clear()
+        {
+            if (float.IsPositiveInfinity(_elapsed)) return;
+            _elapsed = float.PositiveInfinity;
+            MarkDirtyRepaint();
+        }
+
+        private void Draw(MeshGenerationContext ctx)
+        {
+            float alpha = HitConfirm.Alpha(_kind, _elapsed);
+            if (alpha <= 0f) return;
+            float s = HitConfirm.Scale(_kind, _elapsed);
+            var c = contentRect.center;
+            var p = ctx.painter2D;
+            p.lineCap = LineCap.Butt;
+            var shadow = new Color(Shadow.r, Shadow.g, Shadow.b, Shadow.a * alpha);
+            var ink = _kind == HitConfirmKind.Elimination ? Danger : Ink;
+            ink.a = alpha;
+
+            if (_kind == HitConfirmKind.Blocked)
+            {
+                // Hollow: an ink outline round a dark core, so it never reads as a landed hit.
+                Cross(p, c, s, 11f, shadow);
+                Cross(p, c, s, 7f, ink);
+                Cross(p, c, s, 3f, new Color(0f, 0f, 0f, 0.85f * alpha));
+                return;
+            }
+            Cross(p, c, s, 7f, shadow);
+            Cross(p, c, s, 3.5f, ink);
+            if (_kind != HitConfirmKind.Elimination) return;
+            float y = c.y + (Outer * 0.7071f + BarGap) * s;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                p.lineWidth = pass == 0 ? 8f : 4.5f;
+                p.strokeColor = pass == 0 ? shadow : ink;
+                p.BeginPath();
+                p.MoveTo(new Vector2(c.x - BarHalf * s, y));
+                p.LineTo(new Vector2(c.x + BarHalf * s, y));
+                p.Stroke();
+            }
+        }
+
+        private static void Cross(Painter2D p, Vector2 c, float scale, float width, Color color)
+        {
+            p.lineWidth = width;
+            p.strokeColor = color;
+            Arm(p, c, new Vector2(1, 1), scale); Arm(p, c, new Vector2(-1, 1), scale);
+            Arm(p, c, new Vector2(1, -1), scale); Arm(p, c, new Vector2(-1, -1), scale);
+        }
+
+        private static void Arm(Painter2D p, Vector2 c, Vector2 dir, float scale)
+        {
+            dir.Normalize();
+            p.BeginPath();
+            p.MoveTo(c + dir * (Inner * scale));
+            p.LineTo(c + dir * (Outer * scale));
             p.Stroke();
         }
     }

@@ -1,4 +1,4 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements">
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:rf="Roomfire.UI">
     <!-- Same-room multiplayer (spec §5): lobby, QR join, origin marker, match HUD, death and results.
          Sits above the weapon HUD; empty space passes touches through. -->
     <ui:VisualElement name="mp" class="rf-mp" picking-mode="Ignore">
@@ -102,12 +102,7 @@
                     <ui:VisualElement name="mp-health-fill" class="rf-mp__health-fill" picking-mode="Ignore" />
                 </ui:VisualElement>
             </ui:VisualElement>
-            <ui:VisualElement name="mp-hitmarker" class="rf-mp__hitmarker" picking-mode="Ignore">
-                <ui:VisualElement class="rf-mp__hit rf-mp__hit--tl" picking-mode="Ignore" />
-                <ui:VisualElement class="rf-mp__hit rf-mp__hit--tr" picking-mode="Ignore" />
-                <ui:VisualElement class="rf-mp__hit rf-mp__hit--bl" picking-mode="Ignore" />
-                <ui:VisualElement class="rf-mp__hit rf-mp__hit--br" picking-mode="Ignore" />
-            </ui:VisualElement>
+            <rf:HitMarker name="mp-hitmarker" class="rf-mp__hitmarker" picking-mode="Ignore" />
             <ui:Label name="mp-objective" text="" class="rf-caption rf-plate rf-mp__objective rf-hidden" picking-mode="Ignore" />
             <ui:VisualElement name="mp-interact" class="rf-plate rf-mp__interact rf-hidden">
                 <ui:Label name="mp-interact-label" text="HOLD TO PLANT" class="rf-label rf-mp__interact-label" picking-mode="Ignore" />

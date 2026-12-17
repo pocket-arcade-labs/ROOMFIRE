@@ -45,8 +45,8 @@ namespace Roomfire.Multiplayer
         public event Action<KillEvent> KillReported;
         /// <summary>Local player took damage: attacker id, health after.</summary>
         public event Action<int, float> LocalDamaged;
-        /// <summary>Local player hit someone: victim id, killed.</summary>
-        public event Action<int, bool> HitConfirmed;
+        /// <summary>The host confirmed a local shot (or turret) reached someone: victim id, what happened.</summary>
+        public event Action<int, HitConfirmKind> HitConfirmed;
         public event Action<MatchPhase> PhaseChanged;
         public event Action<MatchResult> MatchEnded;
         /// <summary>A killstreak went off: player, kind, position in shared space.</summary>
@@ -399,7 +399,12 @@ namespace Roomfire.Multiplayer
                     claim.Distance = dist;
                 }
             }
-            HostMatch.ProcessShot(in claim, now, shotTime, out _);
+            if (HostMatch.ProcessShot(in claim, now, shotTime, out _) == ShotVerdict.TargetProtected)
+            {
+                var b = Session.Begin(NetMsg.Blocked);
+                b.U8((byte)claim.TargetId);
+                Session.SendTo(shooter, b, true);
+            }
         }
 
         // ------------------------------------------------------------------ host events
@@ -582,9 +587,13 @@ namespace Roomfire.Multiplayer
                     float hp = r.F32();
                     bool killed = r.Bool();
                     if (victim == Session.LocalPlayerId) LocalDamaged?.Invoke(attacker, hp);
-                    if (attacker == Session.LocalPlayerId && victim != attacker) HitConfirmed?.Invoke(victim, killed);
+                    if (attacker == Session.LocalPlayerId && victim != attacker)
+                        HitConfirmed?.Invoke(victim, killed ? HitConfirmKind.Elimination : HitConfirmKind.Hit);
                     break;
                 }
+                case NetMsg.Blocked when !Session.IsHost || from == Session.LocalPlayerId:
+                    HitConfirmed?.Invoke(r.U8(), HitConfirmKind.Blocked);
+                    break;
             }
         }
 
