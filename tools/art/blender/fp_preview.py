@@ -10,7 +10,9 @@ script reads what Unity reads, the exported FBX and the four PNG maps, and place
 game does: ArRig's view-model camera (portrait, 52 degrees top to bottom) sits at the origin and
 ViewModelMotion puts the weapon root at a position and rotation in camera space. So a weapon
 that comes out backwards, mirrored or badly placed here is backwards, mirrored or badly placed
-on the phone. Poses come from <Name>.rig.json unless --pos / --rot override them.
+on the phone. Poses come from <Name>.rig.json unless --pos / --rot override them: --pose hip
+uses hip and hipRot, --pose aim uses aim and aimRot (the small pitch that lines the rear and front
+sights up on the eye; zero when the rig file has none).
 
 Axes. Unity is left handed: +x right, +y up, +z forward, and Quaternion.Euler(pitch, yaw, roll)
 turns about z, then x, then y. Unity's importer reads an FBX position (x, y, z) as (-x, y, z).

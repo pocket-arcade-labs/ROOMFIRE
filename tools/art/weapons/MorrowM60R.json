@@ -33,10 +33,22 @@
     {"name": "bipod", "material": "steel", "box": [745, 1050, 95, 150.5], "wear": 1.4},
     {"name": "barrel", "material": "steel", "box": [719, 1020, 150.5, 183], "wear": 1.2}
   ],
+  "sights": [
+    {"name": "rear_leaf_aperture", "type": "aperture", "y": 440, "z": 255,
+     "outer_d": 12, "inner_d": 3.5, "thick": 2.5, "z0": 244, "base_w": 12,
+     "ears": {"gap": 12.6, "thick": 2.4, "depth": 3, "z0": 213, "top": 263.6},
+     "boxes": [[-8.7, 8.7, 438.5, 441.5, 263.6, 266.4],
+               [-6.3, 6.3, 438.25, 441.75, 243.5, 247.5],
+               [-9.5, 9.5, 437, 443, 212, 217.5]]},
+    {"name": "front_blade", "type": "blade", "y": 978, "z": 256, "z0": 245,
+     "width": 2.6, "length_top": 2.5, "length_base": 10,
+     "clear": [962, 992, 245.5, 262],
+     "boxes": [[-7.2, 9.6, 966.5, 988.5, 243, 246.2]]}
+  ],
   "landmarks": {
     "eject": [23, 368, 162],
-    "rear_sight": [436, 231],
-    "front_sight": [979, 256],
+    "rear_sight": [440, 255],
+    "front_sight": [978, 256],
     "grip": [318, 50],
     "support": [590, 120]
   }

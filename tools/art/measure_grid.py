@@ -5,7 +5,8 @@ Millimetre grid over the measure sheets written by blender/weapon_from_mesh.py -
 
 Writes <Name>_<view>_grid.jpg for right, left and top. Grid lines every 10 mm, labelled every 50 mm,
 in the measure frame: y from the butt, z from the lowest point (x from the bore plane in the top
-view). --crop writes an enlarged cut-out of one view (millimetres) with a 5 mm grid, for reading
+view, the weapon's right downwards; older top sheets were rendered a half turn round and are read
+that way, so the labels are right on both). --crop writes an enlarged cut-out of one view (millimetres) with a 5 mm grid, for reading
 landmarks and region outlines.
 """
 import json
@@ -21,7 +22,12 @@ FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
 
 def load(view):
-    v = side["views"][view]
+    v = dict(side["views"][view])
+    if view == "top" and not v.get("top_v2"):
+        # Sheets from before the fix were rendered a half turn round (muzzle on the left, the weapon's
+        # right at the top) while the sidecar described them the other way: read them as they are.
+        v["y0_px"], v["y_dir"] = v["size"][0] - v["y0_px"], -v["y_dir"]
+        v["x0_px"], v["x_down"] = v["size"][1] - v["x0_px"], -v.get("x_down", 1)
     im = Image.open(os.path.join(folder, v["image"])).convert("RGBA")
     bg = Image.new("RGBA", im.size, (245, 245, 245, 255))
     return Image.alpha_composite(bg, im).convert("RGB"), v
@@ -32,7 +38,7 @@ def to_px(v, y_mm, other_mm):
     x = v["y0_px"] + v["y_dir"] * y_mm * ppm
     if "z0_px" in v:
         return x, v["z0_px"] - other_mm * ppm
-    return x, v["x0_px"] + other_mm * ppm
+    return x, v["x0_px"] + v.get("x_down", 1) * other_mm * ppm
 
 
 def grid(im, v, step, label_every, scale=1.0, y_range=None, o_range=None):

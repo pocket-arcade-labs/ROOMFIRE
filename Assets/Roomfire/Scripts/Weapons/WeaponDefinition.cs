@@ -45,9 +45,11 @@ namespace Roomfire.Weapons
         public GameObject ViewModelPrefab;
         [Tooltip("Camera space, metres. The view is a portrait phone about 25 degrees across, so the weapon sits close to the centre line.")]
         public Vector3 HipPosition = new Vector3(0.065f, -0.125f, 0.21f);
-        [Tooltip("Euler degrees (pitch, yaw, roll) at the hip: turned and leaned a little towards the crosshair. Blends to zero when aiming.")]
+        [Tooltip("Euler degrees (pitch, yaw, roll) at the hip: turned and leaned a little towards the crosshair. Blends to AimRotation when aiming.")]
         public Vector3 HipRotation = new Vector3(-1f, -5f, 5f);
         public Vector3 AimPosition = new Vector3(0f, -0.065f, 0.20f);
+        [Tooltip("Euler degrees when aiming: a small pitch that lines the rear and front sights up on the eye.")]
+        public Vector3 AimRotation = Vector3.zero;
         public Vector3 MuzzleOffset = new Vector3(0f, 0.035f, 0.42f);
         public Vector3 EjectionPortOffset = new Vector3(0.018f, 0.03f, 0.12f);
         [Range(1f, 2.5f)] public float AimZoom = 1.5f;

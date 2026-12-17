@@ -2,43 +2,480 @@
   "name": "Bastion12",
   "real_type": "Mossberg 590A1 12 gauge pump-action shotgun, 20 in barrel, synthetic furniture",
   "source": "ArtSource/Weapons/Bastion12/Bastion12_high.glb",
-  "axes": {"forward": "+x", "up": "+z", "right": "-y"},
+  "axes": {
+    "forward": "+x",
+    "up": "+z",
+    "right": "-y"
+  },
   "overall_length_mm": 1041.0,
   "trigger_y_mm": 356.0,
   "bore_z_mm": 170.3,
-  "aim_drop_mm": 0,
   "default_material": "steel",
+  "sights": [
+    {
+      "type": "ghost_ring",
+      "name": "rear_ghost_ring",
+      "y": 392,
+      "z": 200,
+      "outer_d": 11,
+      "inner_d": 6.4,
+      "thick": 2.5,
+      "z0": 189.5,
+      "base_w": 5,
+      "ears": {
+        "gap": 14,
+        "thick": 2.5,
+        "depth": 12,
+        "z0": 189.5,
+        "top": 207
+      },
+      "boxes": [
+        [
+          -6,
+          6,
+          370,
+          414,
+          185,
+          189.5
+        ]
+      ]
+    },
+    {
+      "type": "blade",
+      "name": "front_blade_ramp",
+      "y": 1012,
+      "z": 200,
+      "z0": 187.5,
+      "width": 2.8,
+      "length_top": 2.5,
+      "length_base": 14,
+      "clear": [
+        1003,
+        1020,
+        184.0,
+        192
+      ],
+      "clear_x": [
+        -7,
+        7
+      ],
+      "boxes": [
+        [
+          -3.75,
+          3.75,
+          1003,
+          1024,
+          182.5,
+          188
+        ]
+      ],
+      "dot": true,
+      "dot_d": 1.8
+    }
+  ],
   "regions": [
-    {"name": "front_sight", "material": "steel", "box": [1004, 1019, 183.6, 190], "x": [-4, 4], "wear": 1.4, "detail": 1},
-    {"name": "recoil_pad", "material": "rubber", "wear": 0.8,
-     "poly": [[-3, -3], [33.5, -3], [32.6, 8], [31, 20], [27.8, 70], [26.5, 110], [26.2, 137], [-3, 140]]},
-    {"name": "sling_stud", "material": "steel", "poly": [[78, 13], [90, 13], [90, 31.5], [78, 28]], "wear": 1.4},
-    {"name": "stock", "material": "polymer", "wear": 0.8,
-     "poly": [[-3, -3], [300, -3], [300, 60], [322, 117], [319.5, 128], [311, 150], [304.5, 168], [300, 176], [-3, 176]]},
-    {"name": "safety", "material": "steel", "poly": [[305, 170.5], [341, 182], [341, 190], [305, 190]], "x": [-8, 8], "wear": 1.5},
-    {"name": "trigger", "material": "steel", "box": [348.5, 364.5, 95.5, 117.5], "x": [-4.6, 4.6], "wear": 1.5},
-    {"name": "trigger_guard", "material": "polymer", "box": [322, 424, 85, 125], "x": [-10.5, 10.5], "wear": 0.9},
-    {"name": "elevator", "material": "steel", "box": [424, 497, 117, 126], "x": [-14, 14], "wear": 1.3},
-    {"name": "bolt", "material": "bare", "box": [423.5, 495.5, 160.5, 177], "x": [0, 18], "wear": 1.2},
-    {"name": "pin_r1", "material": "steel", "box": [336, 344, 138.5, 146], "x": [20.8, 40], "wear": 1.6},
-    {"name": "pin_r2", "material": "steel", "box": [357.5, 367, 159.5, 168], "x": [20.8, 40], "wear": 1.6},
-    {"name": "pin_r3", "material": "steel", "box": [435.5, 444.5, 137.5, 146], "x": [20.8, 40], "wear": 1.6},
-    {"name": "pin_r4", "material": "steel", "box": [329.5, 335.5, 171, 180], "x": [18.5, 40], "wear": 1.6},
-    {"name": "pin_l1", "material": "steel", "box": [336, 344, 138.5, 146], "x": [-40, -20.8], "wear": 1.6},
-    {"name": "pin_l2", "material": "steel", "box": [357.5, 367, 159.5, 168], "x": [-40, -20.8], "wear": 1.6},
-    {"name": "pin_l3", "material": "steel", "box": [435.5, 444.5, 137.5, 146], "x": [-40, -20.8], "wear": 1.6},
-    {"name": "receiver", "material": "anod_dark", "wear": 0.9,
-     "poly": [[300, 176], [304.5, 168], [311, 150], [319.5, 128], [322, 117], [512.3, 117], [512.3, 190], [300, 190]]},
-    {"name": "forend", "material": "polymer", "box": [617.3, 823, 108, 160.8], "wear": 0.9},
-    {"name": "forend_ribs_r", "material": "polymer", "box": [662, 773, 160.8, 164.8], "x": [14.5, 40], "wear": 0.9},
-    {"name": "forend_ribs_l", "material": "polymer", "box": [662, 773, 160.8, 164.8], "x": [-40, -14.5], "wear": 0.9},
-    {"name": "heat_shield", "material": "steel", "box": [513, 857.5, 166, 190], "wear": 0.6}
+    {
+      "name": "recoil_pad",
+      "material": "rubber",
+      "wear": 0.8,
+      "poly": [
+        [
+          -3,
+          -3
+        ],
+        [
+          33.5,
+          -3
+        ],
+        [
+          32.6,
+          8
+        ],
+        [
+          31,
+          20
+        ],
+        [
+          27.8,
+          70
+        ],
+        [
+          26.5,
+          110
+        ],
+        [
+          26.2,
+          137
+        ],
+        [
+          -3,
+          140
+        ]
+      ]
+    },
+    {
+      "name": "sling_stud",
+      "material": "steel",
+      "poly": [
+        [
+          78,
+          13
+        ],
+        [
+          90,
+          13
+        ],
+        [
+          90,
+          31.5
+        ],
+        [
+          78,
+          28
+        ]
+      ],
+      "wear": 1.4
+    },
+    {
+      "name": "stock",
+      "material": "polymer",
+      "wear": 0.8,
+      "poly": [
+        [
+          -3,
+          -3
+        ],
+        [
+          300,
+          -3
+        ],
+        [
+          300,
+          60
+        ],
+        [
+          322,
+          117
+        ],
+        [
+          319.5,
+          128
+        ],
+        [
+          311,
+          150
+        ],
+        [
+          304.5,
+          168
+        ],
+        [
+          300,
+          176
+        ],
+        [
+          -3,
+          176
+        ]
+      ]
+    },
+    {
+      "name": "safety",
+      "material": "steel",
+      "poly": [
+        [
+          305,
+          170.5
+        ],
+        [
+          341,
+          182
+        ],
+        [
+          341,
+          190
+        ],
+        [
+          305,
+          190
+        ]
+      ],
+      "x": [
+        -8,
+        8
+      ],
+      "wear": 1.5
+    },
+    {
+      "name": "trigger",
+      "material": "steel",
+      "box": [
+        348.5,
+        364.5,
+        95.5,
+        117.5
+      ],
+      "x": [
+        -4.6,
+        4.6
+      ],
+      "wear": 1.5
+    },
+    {
+      "name": "trigger_guard",
+      "material": "polymer",
+      "box": [
+        322,
+        424,
+        85,
+        125
+      ],
+      "x": [
+        -10.5,
+        10.5
+      ],
+      "wear": 0.9
+    },
+    {
+      "name": "elevator",
+      "material": "steel",
+      "box": [
+        424,
+        497,
+        117,
+        126
+      ],
+      "x": [
+        -14,
+        14
+      ],
+      "wear": 1.3
+    },
+    {
+      "name": "bolt",
+      "material": "bare",
+      "box": [
+        423.5,
+        495.5,
+        160.5,
+        177
+      ],
+      "x": [
+        0,
+        18
+      ],
+      "wear": 1.2
+    },
+    {
+      "name": "pin_r1",
+      "material": "steel",
+      "box": [
+        336,
+        344,
+        138.5,
+        146
+      ],
+      "x": [
+        20.8,
+        40
+      ],
+      "wear": 1.6
+    },
+    {
+      "name": "pin_r2",
+      "material": "steel",
+      "box": [
+        357.5,
+        367,
+        159.5,
+        168
+      ],
+      "x": [
+        20.8,
+        40
+      ],
+      "wear": 1.6
+    },
+    {
+      "name": "pin_r3",
+      "material": "steel",
+      "box": [
+        435.5,
+        444.5,
+        137.5,
+        146
+      ],
+      "x": [
+        20.8,
+        40
+      ],
+      "wear": 1.6
+    },
+    {
+      "name": "pin_r4",
+      "material": "steel",
+      "box": [
+        329.5,
+        335.5,
+        171,
+        180
+      ],
+      "x": [
+        18.5,
+        40
+      ],
+      "wear": 1.6
+    },
+    {
+      "name": "pin_l1",
+      "material": "steel",
+      "box": [
+        336,
+        344,
+        138.5,
+        146
+      ],
+      "x": [
+        -40,
+        -20.8
+      ],
+      "wear": 1.6
+    },
+    {
+      "name": "pin_l2",
+      "material": "steel",
+      "box": [
+        357.5,
+        367,
+        159.5,
+        168
+      ],
+      "x": [
+        -40,
+        -20.8
+      ],
+      "wear": 1.6
+    },
+    {
+      "name": "pin_l3",
+      "material": "steel",
+      "box": [
+        435.5,
+        444.5,
+        137.5,
+        146
+      ],
+      "x": [
+        -40,
+        -20.8
+      ],
+      "wear": 1.6
+    },
+    {
+      "name": "receiver",
+      "material": "anod_dark",
+      "wear": 0.9,
+      "poly": [
+        [
+          300,
+          176
+        ],
+        [
+          304.5,
+          168
+        ],
+        [
+          311,
+          150
+        ],
+        [
+          319.5,
+          128
+        ],
+        [
+          322,
+          117
+        ],
+        [
+          512.3,
+          117
+        ],
+        [
+          512.3,
+          190
+        ],
+        [
+          300,
+          190
+        ]
+      ]
+    },
+    {
+      "name": "forend",
+      "material": "polymer",
+      "box": [
+        617.3,
+        823,
+        108,
+        160.8
+      ],
+      "wear": 0.9
+    },
+    {
+      "name": "forend_ribs_r",
+      "material": "polymer",
+      "box": [
+        662,
+        773,
+        160.8,
+        164.8
+      ],
+      "x": [
+        14.5,
+        40
+      ],
+      "wear": 0.9
+    },
+    {
+      "name": "forend_ribs_l",
+      "material": "polymer",
+      "box": [
+        662,
+        773,
+        160.8,
+        164.8
+      ],
+      "x": [
+        -40,
+        -14.5
+      ],
+      "wear": 0.9
+    },
+    {
+      "name": "heat_shield",
+      "material": "steel",
+      "box": [
+        513,
+        857.5,
+        166,
+        190
+      ],
+      "wear": 0.6
+    }
   ],
   "landmarks": {
-    "eject": [20, 459, 168.5],
-    "rear_sight": [385, 188.4],
-    "front_sight": [1010.5, 188.3],
-    "grip": [258, 98],
-    "support": [720, 138]
+    "eject": [
+      20,
+      459,
+      168.5
+    ],
+    "grip": [
+      258,
+      98
+    ],
+    "support": [
+      720,
+      138
+    ]
   }
 }

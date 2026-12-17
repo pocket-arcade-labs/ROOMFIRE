@@ -9,6 +9,22 @@
   "lod0_tris": 9000,
   "texture_size": 2048,
   "default_material": "anod_dark",
+  "class": "pistol",
+  "hip": [0.03, -0.08, 0.46],
+  "hip_rot": [-8, -22, 4],
+  "eye_relief_mm": 330,
+  "aim_drop_mm": 24,
+  "sights": [
+    {"name": "rear_notch", "type": "notch", "y": 43.0, "z0": 137.4, "z1": 142.7, "width": 14, "thick": 5.0,
+     "notch_w": 3.6, "notch_d": 2.6, "notch_shape": "square", "dots": true, "dot_d": 1.8, "dot_z": 141.6,
+     "material": "blued", "wear": 0.4,
+     "boxes": [[-8.3, 8.3, 38.7, 47.3, 136.4, 138.3]],
+     "clear": [38.4, 47.4, 137.9, 146], "clear_x": [-9.5, 9.5]},
+    {"name": "front_blade", "type": "blade", "y": 199.1, "z": 143.3, "z0": 139.2, "width": 3.2,
+     "length_top": 2.6, "length_base": 10.6, "dot": true, "dot_d": 1.8,
+     "material": "blued", "wear": 0.4,
+     "clear": [196.8, 209, 139.7, 146], "clear_x": [-2.2, 2.2]}
+  ],
   "regions": [
     {"name": "rear_sight", "material": "blued", "box": [36, 49, 137.75, 144], "x": [-8.5, 8.5], "detail": 1, "wear": 0.6},
     {"name": "front_sight", "material": "blued", "box": [195, 209, 139.3, 145], "x": [-2.2, 2.2], "detail": 1, "wear": 0.6},
@@ -37,8 +53,8 @@
   ],
   "landmarks": {
     "eject": [8, 106, 134],
-    "rear_sight": [42, 140.3],
-    "front_sight": [203, 143.3],
+    "rear_sight": [43.0, 142.7],
+    "front_sight": [199.1, 143.3],
     "grip": [39, 50],
     "support": [68, 50]
   }

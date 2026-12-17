@@ -6,7 +6,7 @@
   "overall_length_mm": 700.0,
   "trigger_y_mm": 344.0,
   "bore_z_mm": 216.6,
-  "aim_drop_mm": 3.5,
+  "aim_drop_mm": 12,
   "default_material": "blued",
   "regions": [
     {"name": "rear_sight", "material": "blued", "box": [270, 316, 247.5, 290], "detail": 1, "wear": 0.8},
@@ -37,10 +37,21 @@
     {"name": "magazine", "material": "steel", "wear": 0.9,
      "poly": [[422, 149.5], [461.5, 164.5], [464.5, 166], [467, 150], [471.5, 128], [479, 103], [490, 75], [505, 46], [517, 20], [480, -3], [462, 29], [447, 61], [437, 88], [427, 120], [421.5, 145]]}
   ],
+  "sights": [
+    {"name": "rear_drum", "type": "drum", "y": 298, "z": 270, "d": 18, "height": 14, "z0": 263, "inner_d": 6.5,
+     "material": "blued", "wear": 0.6,
+     "clear": [268, 314, 262.2, 292],
+     "boxes": [[-15.0, 14.4, 270.6, 307.6, 255, 263.2]]},
+    {"name": "front_post", "type": "post", "y": 645, "z": 270, "z0": 262, "width": 2.0, "base_w": 3.2, "depth": 3.0,
+     "material": "blued", "wear": 0.6,
+     "hood": {"z": 270, "outer_d": 22, "inner_d": 15.5, "thick": 10, "y": 645},
+     "clear": [632, 659, 258.6, 292],
+     "boxes": [[-11.8, 11.8, 635.5, 657, 252, 259.6]]}
+  ],
   "landmarks": {
     "eject": [21, 412, 236],
-    "rear_sight": [291, 283],
-    "front_sight": [641, 285],
+    "rear_sight": [298, 270],
+    "front_sight": [645, 270],
     "grip": [272, 105],
     "support": [565, 215]
   }

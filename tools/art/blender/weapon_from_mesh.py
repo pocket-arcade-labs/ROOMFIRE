@@ -19,6 +19,55 @@ the lowest point, x from the bore plane, positive to the weapon's right. The wor
 metres, y forward from the trigger, z up with the bore 35 mm over the origin, and mirrored in x
 (-x is the weapon's right). Unity reads an FBX written here as (-x, z, -y), so the export negates
 y first: in Unity the muzzle is on +z, the weapon's right on +x and the rig file's numbers hold.
+
+Poses. "hip" [x, y, z] (metres, camera space, where the trigger sits) and "hip_rot" [pitch, yaw,
+roll] (Unity euler degrees) override the class defaults; "class" is "pistol" or "long" and defaults
+to pistol under 320 mm overall:
+    long (carbine, rifle, SMG, shotgun, MG)  hip [0.065, -0.125, 0.21]  hip_rot [-1, -5, 5]
+    pistol                                   hip [0.03, -0.07, 0.33]    hip_rot [-2, -5, 4]
+A pistol at the long-gun pose fills the lower right corner with the front of the slide; held
+further out and nearer the centre line the whole slide and the rear sight show. The aim pose is
+computed: the rear sight goes "aim_drop_mm" (25) under the eye line at "eye_relief_mm" (260) and
+the weapon is pitched ("aimRot" in the rig) so the rear-to-front sight line runs through the eye.
+The pitch is on for configs with "sights" and otherwise off (pose parallel to the bore, as before);
+"aim_pitch" true or false overrides that.
+Landmarks: "rear_sight" is the point the front tip lines up with (aperture centre, top of the
+notch), "front_sight" the tip of the post or blade (bead centre); both [y, z] or [x, y, z] in mm.
+
+Sights. Generated meshes melt sights, so "sights" rebuilds them as clean bevelled parts, a list of
+objects in the measure frame (mm). Keys every part takes:
+    type        aperture | ghost_ring | drum | notch | post | blade | bead | box
+    name        for the log;  role: "rear" | "front" (default from the type) for the landmarks
+    y, x        centre of the part along the weapon and across it (x default 0, the bore plane)
+    clear       [y0, y1, z0, z1] or a list of them: generated faces whose centre falls inside are
+                deleted first;  clear_x: [x0, x1] limits every box of the part across
+    material    palette finish (default "steel");  wear: wear boost (default 0.5)
+    bevel       chamfer in mm on edges sharper than 40 degrees (0.25);  bevel_segments (1)
+    boxes       extra blocks [x0, x1, y0, y1, z0, z1] (bases, hinges);  box: one block (type box)
+    ears        protective ears either side: {gap (inner spacing, 9), thick (2), depth (y, 4),
+                y (part y), z0 (part z0), top (tip + 1)}
+Per type (defaults in brackets):
+    aperture    z (aperture centre), outer_d (11), inner_d (5), thick (y, 3), z0 (bottom of the
+                plate under the ring, z - outer_d/2), base_w (plate width, 0.8 outer_d, at most
+                outer_d)
+    ghost_ring  as aperture with outer_d (10), inner_d (6.4), thick (2.5), base_w (0.45 outer_d),
+                and ears by default (gap outer_d + 3, up to 1.5 mm over the ring)
+    drum        upright cylinder with a hole along the bore: z (hole centre), d (16), height (12),
+                z0 (z - height/2), inner_d (3)
+    notch       pistol rear blade: z0, z1 (top), width (x, 22), thick (y, 4), notch_w (3.4),
+                notch_d (2.6), notch_shape "square" | "U", dots (false), dot_d (1.6), dot_z
+    post        z (tip), z0 (bottom), width (1.8 at the tip), base_w (1.4 width), depth (y, 2.5),
+                dot (false), dot_d, hood {z, outer_d (16), inner_d (outer_d - 3), thick (4), y}
+    blade       z (tip), z0, width (2.2), length_top (2), length_base (8): upright face towards the
+                eye at y - length_top/2, front sloping
+    bead        z (centre), d (3.2), ramp {z0, length (10), width (0.8 d)}
+Dots are a region of their own (palette "dot", matte off-white, no wear). The other faces take the
+part's material and wear before any config region; their own low version replaces them in LOD0
+after decimation (within the triangle budget), so they stay crisp. Rear and front landmarks
+default to the parts' (aperture or drum centre, notch top, post/blade tip, bead centre).
+
+Finishes. "edge_wear" (0.55) scales bare metal on worn edges of coated finishes; "wear" in a
+region (1 = default) still brings it out on high-contact parts.
 """
 import functools
 import json
@@ -179,6 +228,394 @@ def signed_volume(me):
 assert signed_volume(high.data) > 0, "high poly is inside out"
 print(TAG, "high poly: %d triangles, %d vertices" % (tris(high), len(high.data.vertices)))
 
+# ----------------------------------------------------------------------------- sight kit
+#
+# Generated meshes melt sights: apertures close up, posts and blades go missing, a bead is a pimple.
+# In first person the sights are what the player looks at most, so they are rebuilt here as clean,
+# bevelled parts from real dimensions (config "sights", see the docstring). Each part first deletes
+# the generated geometry in its "clear" boxes. A dense copy of the parts joins the high poly before
+# regions, curvature and the bake, so the parts take finishes, wear and dirt like everything else;
+# the same parts at their own low resolution replace them in LOD0 after decimation, so they stay
+# crisp whatever the triangle budget does to the rest.
+
+SIGHTS = CFG.get("sights", []) if STAGE == "build" else []
+SIGHT_LM = {}             # landmarks the parts define: rear = aperture centre or notch top, front = tip
+
+
+def sight_landmark(part):
+    t = part["type"]
+    x, y = float(part.get("x", 0.0)), float(part["y"])
+    role = part.get("role", "rear" if t in ("aperture", "ghost_ring", "drum", "notch") else "front")
+    if t == "notch":
+        z = float(part["z1"])
+    elif t in ("aperture", "ghost_ring", "drum", "post", "blade", "bead"):
+        z = float(part["z"])
+    else:
+        return
+    SIGHT_LM.setdefault(role + "_sight", [x, y, z])
+
+
+def _circle(cx, cz, r, n, a0=0.0):
+    return [(cx + r * math.cos(a0 + 2 * math.pi * i / n), cz + r * math.sin(a0 + 2 * math.pi * i / n)) for i in range(n)]
+
+
+class SightKit:
+    """Shells in measure-frame millimetres: (x right, y forward, z up)."""
+
+    def __init__(self):
+        self.bm = bmesh.new()
+        self.dot = self.bm.faces.layers.int.new("sight_dot")
+        self.later = []          # shells that come chamfered already, added after the bevel
+
+    def shell(self, verts, faces, dot=False):
+        vs = [self.bm.verts.new(v) for v in verts]
+        for f in faces:
+            self.bm.faces.new([vs[i] for i in f])[self.dot] = int(dot)
+
+    def prism_xz(self, poly, y0, y1, dot=False):
+        """Outline in the x-z plane (seen from behind), extruded from y0 to y1."""
+        n = len(poly)
+        verts = [(x, y0, z) for x, z in poly] + [(x, y1, z) for x, z in poly]
+        faces = [list(range(n)), list(range(2 * n - 1, n - 1, -1))]
+        faces += [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+        self.shell(verts, faces, dot)
+
+    def prism_yz(self, poly, x0, x1):
+        """Outline in the y-z plane (seen from the side), extruded from x0 to x1."""
+        n = len(poly)
+        verts = [(x0, y, z) for y, z in poly] + [(x1, y, z) for y, z in poly]
+        faces = [list(range(n)), list(range(2 * n - 1, n - 1, -1))]
+        faces += [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+        self.shell(verts, faces)
+
+    def box(self, x0, x1, y0, y1, z0, z1):
+        self.prism_xz([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], y0, y1)
+
+    def holed(self, outline, hole, y_front, y_back, rings=0, bev=0.25):
+        """A plate with a through hole along y. outline and hole are matched point for point (the
+        outline is star shaped around the hole); y_front / y_back give each face's y at (x, z).
+        Chamfered as it is built (bmesh's bevel tears this topology): one closed tube of loops."""
+        n = len(outline)
+        d = []
+        for h, o in zip(hole, outline):
+            ln = math.hypot(o[0] - h[0], o[1] - h[1]) + 1e-12
+            d.append(((o[0] - h[0]) / ln, (o[1] - h[1]) / ln))
+        b = min(bev, 0.3 * min(math.hypot(o[0] - h[0], o[1] - h[1]) for h, o in zip(hole, outline)))
+        h1 = [(h[0] + u[0] * b, h[1] + u[1] * b) for h, u in zip(hole, d)]
+        o1 = [(o[0] - u[0] * b, o[1] - u[1] * b) for o, u in zip(outline, d)]
+        face = []
+        for k in range(rings + 2):
+            t = k / (rings + 1)
+            face.append([(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t) for p, q in zip(h1, o1)])
+        loops = [[(x, y_front(x, z), z) for x, z in lp] for lp in face]
+        if b > 0:
+            loops.append([(x, y_front(x, z) + b, z) for x, z in outline])
+            loops.append([(x, y_back(x, z) - b, z) for x, z in outline])
+        loops += [[(x, y_back(x, z), z) for x, z in lp] for lp in reversed(face)]
+        if b > 0:
+            loops.append([(x, y_back(x, z) - b, z) for x, z in hole])
+            loops.append([(x, y_front(x, z) + b, z) for x, z in hole])
+        L = len(loops)
+        verts = [p for lp in loops for p in lp]
+        faces = []
+        for k in range(L):
+            k2 = (k + 1) % L
+            for i in range(n):
+                j = (i + 1) % n
+                faces.append((k * n + i, k * n + j, k2 * n + j, k2 * n + i))
+        self.later.append((verts, faces))
+
+    def sphere(self, cx, cy, cz, r, seg=16, rings=10):
+        verts = [(cx, cy, cz - r)]
+        for k in range(1, rings):
+            phi = -math.pi / 2 + math.pi * k / rings
+            for i in range(seg):
+                th = 2 * math.pi * i / seg
+                verts.append((cx + r * math.cos(phi) * math.cos(th), cy + r * math.cos(phi) * math.sin(th), cz + r * math.sin(phi)))
+        verts.append((cx, cy, cz + r))
+        top = len(verts) - 1
+        faces = [(0, 1 + (i + 1) % seg, 1 + i) for i in range(seg)]
+        for k in range(rings - 2):
+            for i in range(seg):
+                a, b = 1 + k * seg + i, 1 + k * seg + (i + 1) % seg
+                faces.append((a, b, b + seg, a + seg))
+        last = 1 + (rings - 2) * seg
+        faces += [(last + i, last + (i + 1) % seg, top) for i in range(seg)]
+        self.shell(verts, faces)
+
+    def ears(self, part, x, y, z_default_top):
+        e = part.get("ears")
+        if not e:
+            return
+        gap, th = float(e.get("gap", 9.0)), float(e.get("thick", 2.0))
+        depth = float(e.get("depth", 4.0))
+        ye = float(e.get("y", y))
+        z0, z1 = float(e.get("z0", part.get("z0", z_default_top - 10.0))), float(e.get("top", z_default_top + 1.0))
+        for s in (-1, 1):
+            xa = x + s * gap / 2
+            self.box(min(xa, xa + s * th), max(xa, xa + s * th), ye - depth / 2, ye + depth / 2, z0, z1)
+
+
+def star_outline(cx, cz, R, hw, z0, n=48):
+    """Circle of radius R round the aperture centre joined to a plate of half width hw below it down
+    to z0, sampled along rays from the centre (corners included), with the hole on the same rays."""
+    hw = min(hw, R)
+    angles = [2 * math.pi * i / n - math.pi for i in range(n)]
+    if z0 < cz - R + 1e-6 or hw > 0:
+        dz = cz - z0
+        if hw > 0 and dz > 0:
+            for s in (-1, 1):
+                angles.append(math.atan2(-dz, s * hw))                                   # bottom corners
+                if hw < R and dz > math.sqrt(R * R - hw * hw):
+                    angles.append(math.atan2(-math.sqrt(R * R - hw * hw), s * hw))      # where side meets circle
+    angles = sorted(set(round(a, 9) for a in angles))
+    out = []
+    for a in angles:
+        dx, dz_ = math.cos(a), math.sin(a)
+        r = R
+        if dz_ < -1e-9 and hw > 0 and cz - z0 > 0:
+            t = (cz - z0) / -dz_
+            if abs(dx) > 1e-9:
+                t = min(t, hw / abs(dx))
+            r = max(r, t)
+        out.append((a, r))
+    return out
+
+
+def build_sight(part):
+    """One part: (bmesh in measure millimetres, bevelled; dots unbevelled), or raises on a bad entry."""
+    t = part["type"]
+    kit = SightKit()
+    x, y = float(part.get("x", 0.0)), float(part["y"])
+    dots = []
+    if t in ("aperture", "ghost_ring"):
+        ring = t == "ghost_ring"
+        z = float(part["z"])
+        od = float(part.get("outer_d", 10.0 if ring else 11.0))
+        idd = float(part.get("inner_d", 6.4 if ring else 5.0))
+        th = float(part.get("thick", 2.5 if ring else 3.0))
+        z0 = float(part.get("z0", z - od / 2))
+        bw = float(part.get("base_w", (0.45 if ring else 0.8) * od))
+        rays = star_outline(x, z, od / 2, bw / 2, z0, int(part.get("segments", 48)))
+        outline = [(x + r * math.cos(a), z + r * math.sin(a)) for a, r in rays]
+        hole = [(x + idd / 2 * math.cos(a), z + idd / 2 * math.sin(a)) for a, r in rays]
+        kit.holed(outline, hole, lambda px, pz: y - th / 2, lambda px, pz: y + th / 2, bev=float(part.get("bevel", 0.25)))
+        if ring and "ears" not in part:
+            part = dict(part, ears={"gap": od + 3.0, "thick": 2.2, "depth": 6.0, "top": z + od / 2 + 1.5, "z0": z0})
+        kit.ears(part, x, y, z + od / 2)
+    elif t == "drum":
+        z = float(part["z"])
+        D = float(part.get("d", 16.0))
+        H = float(part.get("height", 12.0))
+        idd = float(part.get("inner_d", 3.0))
+        z0 = float(part.get("z0", z - H / 2))
+        z1 = z0 + H
+        R = D / 2
+        corners = [(R, z0), (R, z1), (-R, z1), (-R, z0)]
+        n = int(part.get("segments", 48))
+        angles = sorted(set([2 * math.pi * i / n - math.pi for i in range(n)] +
+                            [math.atan2(cz_ - z, cx_) for cx_, cz_ in corners]))
+        outline = []
+        for a in angles:
+            dx, dz_ = math.cos(a), math.sin(a)
+            ts = [R / abs(dx)] if abs(dx) > 1e-9 else []
+            ts += [(z1 - z) / dz_] if dz_ > 1e-9 else ([(z0 - z) / dz_] if dz_ < -1e-9 else [])
+            r = min(ts)
+            outline.append((x + r * dx, z + r * dz_))
+        hole = [(x + idd / 2 * math.cos(a), z + idd / 2 * math.sin(a)) for a in angles]
+
+        def half(px, pz):
+            return math.sqrt(max(R * R - (px - x) ** 2, (0.2 * R) ** 2))
+        kit.holed(outline, hole, lambda px, pz: y - half(px, pz), lambda px, pz: y + half(px, pz), rings=5,
+                  bev=float(part.get("bevel", 0.25)))
+    elif t == "notch":
+        z0, z1 = float(part["z0"]), float(part["z1"])
+        w, th = float(part.get("width", 22.0)), float(part.get("thick", 4.0))
+        nw, nd = float(part.get("notch_w", 3.4)), float(part.get("notch_d", 2.6))
+        poly = [(x - w / 2, z0), (x + w / 2, z0), (x + w / 2, z1), (x + nw / 2, z1)]
+        if part.get("notch_shape", "square") == "U" and nd > nw / 2:
+            poly.append((x + nw / 2, z1 - nd + nw / 2))
+            for i in range(1, 8):
+                a = -math.pi * i / 8
+                poly.append((x + nw / 2 * math.cos(a), z1 - nd + nw / 2 + nw / 2 * math.sin(a)))
+            poly.append((x - nw / 2, z1 - nd + nw / 2))
+        else:
+            poly += [(x + nw / 2, z1 - nd), (x - nw / 2, z1 - nd)]
+        poly += [(x - nw / 2, z1), (x - w / 2, z1)]
+        kit.prism_xz(poly, y - th / 2, y + th / 2)
+        if part.get("dots"):
+            dd = float(part.get("dot_d", 1.6))
+            dz = float(part.get("dot_z", z1 - nd * 0.55))
+            dx = nw / 2 + (w - nw) / 4
+            dots += [(x - dx, dz, dd, y - th / 2), (x + dx, dz, dd, y - th / 2)]
+    elif t in ("post", "blade"):
+        z, z0 = float(part["z"]), float(part["z0"])
+        w = float(part.get("width", 1.8 if t == "post" else 2.2))
+        if t == "post":
+            bw = float(part.get("base_w", w * 1.4))
+            dp = float(part.get("depth", 2.5))
+            kit.prism_xz([(x - bw / 2, z0), (x + bw / 2, z0), (x + w / 2, z), (x - w / 2, z)], y - dp / 2, y + dp / 2)
+        else:
+            lt, lb = float(part.get("length_top", 2.0)), float(part.get("length_base", 8.0))
+            yr = y - lt / 2               # the face towards the eye stands upright; the front slopes
+            kit.prism_yz([(yr, z0), (yr + lb, z0), (yr + lt, z), (yr, z)], x - w / 2, x + w / 2)
+        if part.get("dot"):
+            dd = float(part.get("dot_d", min(1.6, w * 0.8)))
+            rear_face = y - (float(part.get("depth", 2.5)) if t == "post" else float(part.get("length_top", 2.0))) / 2
+            dots.append((x, z - dd * 0.9, dd, rear_face))
+        h = part.get("hood")
+        if h:
+            hz, hod = float(h.get("z", z)), float(h.get("outer_d", 16.0))
+            hid, hth = float(h.get("inner_d", hod - 3.0)), float(h.get("thick", 4.0))
+            hy = float(h.get("y", y))
+            angles = [2 * math.pi * i / 40 for i in range(40)]
+            kit.holed([(x + hod / 2 * math.cos(a), hz + hod / 2 * math.sin(a)) for a in angles],
+                      [(x + hid / 2 * math.cos(a), hz + hid / 2 * math.sin(a)) for a in angles],
+                      lambda px, pz: hy - hth / 2, lambda px, pz: hy + hth / 2, bev=float(part.get("bevel", 0.25)))
+        kit.ears(part, x, y, z)
+    elif t == "bead":
+        z, d = float(part["z"]), float(part.get("d", 3.2))
+        kit.sphere(x, y, z, d / 2)
+        rp = part.get("ramp")
+        if rp:
+            rz0, ln, rw = float(rp["z0"]), float(rp.get("length", 10.0)), float(rp.get("width", d * 0.8))
+            kit.prism_yz([(y - ln * 0.7, rz0), (y + ln * 0.3, rz0), (y + d * 0.3, z), (y - d * 0.3, z)], x - rw / 2, x + rw / 2)
+    elif t != "box":
+        raise ValueError("unknown sight type %r" % t)
+    for b in ([part["box"]] if "box" in part else []) + part.get("boxes", []):
+        kit.box(*[float(v) for v in b])
+    bm = kit.bm
+    bev = float(part.get("bevel", 0.25))
+    if bev > 0:
+        # The prisms come with their caps and sides wound opposite ways. Bevel takes every edge of an
+        # inconsistently wound shell for a reflex edge and grows a lip outwards (a 1.8 mm post came out
+        # 2.3 mm wide), so the winding is made consistent and outward first.
+        bm.normal_update()                                   # recalc reads the stored normals
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.normal_update()
+        edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(40)]
+        bmesh.ops.bevel(bm, geom=edges, offset=bev, offset_type="OFFSET", segments=int(part.get("bevel_segments", 1)),
+                        profile=0.5, affect="EDGES", clamp_overlap=True)
+    for verts, faces in kit.later:
+        kit.shell(verts, faces)
+    for dx_, dz_, dd, yface in dots:
+        kit.prism_xz(_circle(dx_, dz_, dd / 2, 16), yface - 0.25, yface + 0.1, dot=True)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.normal_update()
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def sight_meshes():
+    """(low bmesh, high bmesh) of every part in working coordinates, faces tagged sight_part and
+    sight_dot. The high copy is a voxel remesh of each part (sight_voxel_mm, 0.2): even, dense
+    triangles, so the curvature that drives wear and dirt reads the parts like the rest of the mesh."""
+    low = bmesh.new()
+    lp, ld = low.faces.layers.int.new("sight_part"), low.faces.layers.int.new("sight_dot")
+    high_bm = bmesh.new()
+    hp, hd = high_bm.faces.layers.int.new("sight_part"), high_bm.faces.layers.int.new("sight_dot")
+    voxel = M(float(CFG.get("sight_voxel_mm", 0.2)))
+    for k, part in enumerate(SIGHTS):
+        bm = build_sight(part)
+        dl = bm.faces.layers.int["sight_dot"]
+        for v in bm.verts:
+            v.co = from_measure_mm(*v.co)
+        bm.normal_update()                                   # recalc reads the stored normals
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)     # the x mirror turned them inside out
+        bad = sum(not e.is_manifold for e in bm.edges)
+        if bad:
+            print(TAG, "WARNING: sight %s has %d open edges" % (part.get("name", part["type"]), bad))
+
+        def copy_into(dst, layer_p, layer_d, faces, dot_of):
+            vmap = {}
+            for f in faces:
+                for v in f.verts:
+                    if v not in vmap:
+                        vmap[v] = dst.verts.new(v.co)
+                g = dst.faces.new([vmap[v] for v in f.verts])
+                g[layer_p], g[layer_d] = k + 1, dot_of(f)
+        copy_into(low, lp, ld, bm.faces, lambda f: f[dl])
+        # High: the body remeshed, the dots as they are (they carry no wear).
+        body = bmesh.new()
+        copy_into(body, body.faces.layers.int.new("p"), body.faces.layers.int.new("d"),
+                  [f for f in bm.faces if not f[dl]], lambda f: 0)
+        tmp = bm_object(body, "sight_tmp")
+        rm = tmp.modifiers.new("remesh", "REMESH")
+        rm.mode = "VOXEL"
+        rm.voxel_size = voxel
+        rm.adaptivity = 0.0
+        dense = bmesh.new()
+        dense.from_object(tmp, bpy.context.evaluated_depsgraph_get())
+        bpy.data.objects.remove(tmp, do_unlink=True)
+        bmesh.ops.triangulate(dense, faces=dense.faces)
+        copy_into(high_bm, hp, hd, dense.faces, lambda f: 0)
+        copy_into(high_bm, hp, hd, [f for f in bm.faces if f[dl]], lambda f: 1)
+        print(TAG, "sight %-14s %-10s %5d triangles in LOD0, %6d in the high poly" % (
+            part.get("name", part["type"]), part["type"], len(bm.faces), len(dense.faces)))
+        dense.free()
+        bm.free()
+    high_bm.normal_update()
+    bmesh.ops.recalc_face_normals(high_bm, faces=high_bm.faces)
+    low.normal_update()
+    for e in low.edges:
+        e.smooth = not (len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(35))
+    for b in (low, high_bm):
+        for f in b.faces:
+            f.smooth = True
+    return low, high_bm
+
+
+def bm_object(bm, name):
+    me_ = bpy.data.meshes.new(name)
+    bm.to_mesh(me_)
+    bm.free()
+    o = bpy.data.objects.new(name, me_)
+    bpy.context.collection.objects.link(o)
+    return o
+
+
+def join_into(target, other):
+    bpy.ops.object.select_all(action="DESELECT")
+    target.select_set(True)
+    other.select_set(True)
+    bpy.context.view_layer.objects.active = target
+    bpy.ops.object.join()
+
+
+SIGHT_LOW_BM = None
+if SIGHTS:
+    clear = []
+    for part in SIGHTS:
+        boxes = part.get("clear") or []
+        if boxes and not isinstance(boxes[0], (list, tuple)):
+            boxes = [boxes]
+        clear += [(b, part.get("clear_x")) for b in boxes]
+        sight_landmark(part)
+    if clear:
+        nf0 = len(high.data.polygons)
+        cen = np.empty(nf0 * 3, dtype=np.float64)
+        high.data.polygons.foreach_get("center", cen)
+        cmm = to_measure(cen.reshape(-1, 3)) * 1000.0
+        kill = np.zeros(nf0, dtype=bool)
+        for (y0, y1, z0, z1), xr in clear:
+            m = (cmm[:, 1] >= y0) & (cmm[:, 1] <= y1) & (cmm[:, 2] >= z0) & (cmm[:, 2] <= z1)
+            if xr:
+                m &= (cmm[:, 0] >= xr[0]) & (cmm[:, 0] <= xr[1])
+            kill |= m
+        bm = bmesh.new()
+        bm.from_mesh(high.data)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.nonzero(kill)[0]], context="FACES_ONLY")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bm.to_mesh(high.data)
+        bm.free()
+        print(TAG, "sight kit: cleared %d generated faces" % int(kill.sum()))
+    SIGHT_LOW_BM, hb = sight_meshes()
+    join_into(high, bm_object(hb, "sights_high"))
+    high.name = NAME + "_high"
+    print(TAG, "sight kit: %d parts, %d triangles in LOD0, high poly now %d triangles; landmarks from parts %s" % (
+        len(SIGHTS), len(SIGHT_LOW_BM.faces), tris(high), json.dumps(SIGHT_LM)))
+
 # ----------------------------------------------------------------------------- shared review rig
 
 
@@ -282,7 +719,9 @@ if STAGE == "measure":
         if view == "top":
             Hm = (mx[0] - mn[0]) + 0.06
             cam.location = (0, cy, 2)
-            cam.rotation_euler = (0, 0, math.radians(-90))       # muzzle to the right, weapon's left at the top
+            # Looking down -z, a turn of +90 degrees about z puts the camera's right on +y (muzzle to
+            # the right) and its up on -x of the mirrored-back weapon (the weapon's left at the top).
+            cam.rotation_euler = (0, 0, math.radians(90))
             look(so, (0.3, cy - 0.4, 2), (0, cy, 0))
             origin = (W / 2 - (cy + trigger_y) * ppm, None)     # pixel x of measure y = 0
         else:
@@ -298,7 +737,8 @@ if STAGE == "measure":
         # Pixel of the measure-frame origin (y = 0 at the butt, z = 0 at the lowest point) and the axis directions.
         if view == "top":
             sidecar["views"][view] = {"image": os.path.basename(path), "size": [W, H],
-                                      "y0_px": W / 2 - (cy + trigger_y) * ppm, "x0_px": H / 2, "y_dir": 1, "x_down": 1}
+                                      "y0_px": W / 2 - (cy + trigger_y) * ppm, "x0_px": H / 2, "y_dir": 1, "x_down": 1,
+                                      "top_v2": 1}    # sheets without this were rendered turned a half turn
         else:
             sx = 1 if view == "right" else -1
             sidecar["views"][view] = {"image": os.path.basename(path), "size": [W, H],
@@ -320,13 +760,14 @@ PALETTE = {
     "anod": ((0.040, 0.043, 0.042), 0.46, (0.36, 0.37, 0.38), 0.75),     # type III hard-coat anodised aluminium
     "anod_dark": ((0.022, 0.024, 0.023), 0.50, (0.34, 0.35, 0.36), 0.65),
     "steel": ((0.036, 0.035, 0.033), 0.62, (0.40, 0.40, 0.40), 0.70),    # manganese phosphate (parkerised) steel
-    "blued": ((0.018, 0.020, 0.026), 0.34, (0.42, 0.42, 0.43), 0.75),    # blued or nitrided steel
+    "blued": ((0.012, 0.013, 0.015), 0.53, (0.34, 0.34, 0.35), 0.60),    # blued, nitrided or Bruniton: satin black
     "bare": ((0.30, 0.30, 0.31), 0.32, (0.46, 0.46, 0.47), 0.30),        # bolt carrier, chromed or polished steel
     "mag": ((0.070, 0.076, 0.074), 0.48, (0.34, 0.35, 0.36), 0.85),      # aluminium magazine, dry-film grey
     "polymer": ((0.020, 0.020, 0.021), 0.58, None, 0.0),                 # glass-filled nylon furniture
     "polymer_tan": ((0.23, 0.17, 0.10), 0.60, None, 0.0),
     "rubber": ((0.026, 0.026, 0.026), 0.88, None, 0.0),
-    "wood": ((0.115, 0.050, 0.022), 0.42, None, 0.0),                    # oiled walnut
+    "wood": ((0.120, 0.048, 0.018), 0.64, None, 0.0),                    # oiled walnut
+    "dot": ((0.80, 0.80, 0.76), 0.70, None, 0.0),                        # sight dots: matte off-white paint
 }
 METAL_BARE = {"bare"}        # finishes that are bare metal to begin with
 
@@ -355,6 +796,33 @@ face_wear = np.full(nf, float(CFG.get("default_wear", 1.0)))
 face_checker = np.zeros(nf)
 face_detail = np.zeros(nf)
 todo = np.ones(nf, dtype=bool)
+
+
+def face_int(name):
+    out = np.zeros(nf, dtype=np.int32)
+    a = me.attributes.get(name)
+    if a is not None:
+        a.data.foreach_get("value", out)
+    return out
+
+
+# Sight parts are regions of their own and come first: steel unless the part says otherwise, dots
+# matte off-white and never worn, and the view importance at its highest.
+sight_face = face_int("sight_part")
+sight_dot = face_int("sight_dot")
+for k, part in enumerate(SIGHTS):
+    for dot in (0, 1):
+        m = (sight_face == k + 1) & (sight_dot == dot)
+        if not m.any():
+            continue
+        mat = "dot" if dot else part.get("material", "steel")
+        if mat not in cats:
+            cats.append(mat)
+        face_cat[m] = cats.index(mat)
+        face_wear[m] = 0.0 if dot else float(part.get("wear", 0.5))
+        face_detail[m] = 1.0
+        todo &= ~m
+        print(TAG, "region %-16s %-10s %6d faces" % ("sight:" + part.get("name", part["type"]), mat, int(m.sum())))
 for reg in CFG.get("regions", []):
     if "box" in reg:
         y0, y1, z0, z1 = reg["box"]
@@ -436,6 +904,10 @@ print(TAG, "curvature: mean edge %.2f mm, fine p97 %.3f, broad p97 %.3f" % (edge
 # ----------------------------------------------------------------------------- materials (procedural, baked)
 
 WEAR = float(CFG.get("wear_amount", 1.0))
+# Bare metal on worn edges, as a share of the full effect. At 1.0 every edge of a parkerised or
+# anodised part read as chrome trim; real service wear is a dark part with a faint rub on the
+# edges the hands and the holster reach, which "wear" above 1 in a region still brings out.
+EDGE_WEAR = float(CFG.get("edge_wear", 0.55))
 
 
 def make_material(cat):
@@ -449,6 +921,14 @@ def make_material(cat):
     bsdf = n.new("ShaderNodeBsdfPrincipled")
     emit = n.new("ShaderNodeEmission")
     emit.name = "BAKE_EMIT"
+    if cat == "dot":
+        # Paint dots: flat colour, no wear, no dust (they are a few pixels and must read white).
+        bsdf.inputs["Base Color"].default_value = (*base, 1)
+        bsdf.inputs["Roughness"].default_value = rough
+        bsdf.inputs["Metallic"].default_value = 0.0
+        emit.inputs["Color"].default_value = (0, 0, 0, 1)
+        l.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+        return m
     tex = n.new("ShaderNodeTexCoord")
     geo = n.new("ShaderNodeNewGeometry")
 
@@ -516,7 +996,7 @@ def make_material(cat):
     gate = ramp(noise(5.0, 2.0), 0.40, 0.62)
     amount = math2("MULTIPLY", math2("MULTIPLY", gate, boost), WEAR, clamp=True)
     # Sharp line on convex edges, broken up so it never reads as an outline.
-    line = math2("MULTIPLY", ramp(cf, 0.30, 0.75), ramp(noise(90.0, 6.0, 0.6), 0.38, 0.60))
+    line = math2("MULTIPLY", ramp(cf, 0.45, 0.85), ramp(noise(90.0, 6.0, 0.6), 0.42, 0.60))
     # Rubbed zone around edges and on proud surfaces.
     rub = math2("MULTIPLY", ramp(cb, 0.25, 0.9), ramp(noise(26.0, 5.0, 0.6), 0.35, 0.70))
     # Fine scratches: stretched noise, thresholded, along the weapon.
@@ -524,11 +1004,12 @@ def make_material(cat):
     mp.inputs["Scale"].default_value = (520.0, 38.0, 520.0)
     mp.inputs["Rotation"].default_value = (0.35, 0.15, 0.6)
     l.new(tex.outputs["Object"], mp.inputs["Vector"])
-    scratch = ramp(noise(1.0, 2.0, 0.5, mp.outputs["Vector"]), 0.77, 0.81, 0.0, 0.35)
+    scratch = ramp(noise(1.0, 2.0, 0.5, mp.outputs["Vector"]), 0.78, 0.81, 0.0, 0.25)
 
     wear_line = math2("MULTIPLY", line, amount, clamp=True)
     wear_rub = math2("MULTIPLY", rub, amount, clamp=True)
-    wear_metal = math2("MULTIPLY", math2("MAXIMUM", wear_line, math2("MULTIPLY", scratch, amount)), wear_max, clamp=True)
+    wear_metal = math2("MULTIPLY", math2("MAXIMUM", wear_line, math2("MULTIPLY", scratch, amount)),
+                       wear_max * (1.0 if cat in METAL_BARE else EDGE_WEAR), clamp=True)
 
     # Recesses: occlusion and concave curvature. Dry dust and lint, a touch lighter and matte.
     ao = n.new("ShaderNodeAmbientOcclusion")
@@ -538,8 +1019,11 @@ def make_material(cat):
     nsep = n.new("ShaderNodeSeparateXYZ")
     l.new(geo.outputs["Normal"], nsep.inputs[0])
     up = ramp(nsep.outputs["Z"], 0.15, 0.9, 0.2, 1.0)
+    # Oiled wood does not hold a dust film on its upper faces (it read pale grey-pink at grazing
+    # angles); it only collects dirt in the recesses.
     dust = math2("MULTIPLY", math2("MAXIMUM", math2("MULTIPLY", cavity, 0.9),
-                                   math2("MULTIPLY", ramp(noise(34.0, 9.0, 0.6), 0.50, 0.74), up)), 1.0, clamp=True)
+                                   math2("MULTIPLY", ramp(noise(34.0, 9.0, 0.6), 0.50, 0.74), up)),
+                 0.35 if cat == "wood" else 1.0, clamp=True)
 
     # Colour: base, large soft mottling so a flat is never one value, recess darkening, dust, wear.
     mottle = noise(4.0, 3.0)
@@ -548,18 +1032,20 @@ def make_material(cat):
     col.inputs[0].default_value = base
     l.new(ramp(mottle, 0.3, 0.7, 0.82, 1.16), col.inputs["Scale"])
     c = mix_colour(math2("MULTIPLY", cavity, 0.55), col.outputs["Vector"], (0.5, 0.49, 0.47), "MULTIPLY")
-    c = mix_colour(math2("MULTIPLY", dust, 0.20), c, (0.105, 0.10, 0.09))
+    c = mix_colour(math2("MULTIPLY", dust, 0.20), c, (0.045, 0.028, 0.016) if cat == "wood" else (0.105, 0.10, 0.09))
     rough_v = math2("ADD", rough, ramp(noise(18.0, 8.0, 0.65), 0.0, 1.0, -0.16, 0.10), clamp=True)
     rough_v = math2("ADD", rough_v, ramp(mottle, 0.0, 1.0, -0.07, 0.07), clamp=True)
     # Handling polish: smoother where it is rubbed, on every finish.
-    rough_v = math2("SUBTRACT", rough_v, math2("MULTIPLY", wear_rub, 0.16), clamp=True)
+    # (wood barely: a polished sheen on oiled walnut reads as a grey film at grazing angles)
+    rough_v = math2("SUBTRACT", rough_v, math2("MULTIPLY", wear_rub, 0.04 if cat == "wood" else 0.16), clamp=True)
     rough_v = math2("ADD", rough_v, math2("MULTIPLY", dust, 0.16), clamp=True)
 
     if bare is not None:
         # Thinning finish first (lighter, same dielectric), bare metal only where it is worn through.
-        c = mix_colour(math2("MULTIPLY", wear_rub, 0.35), c, tuple(0.5 * (a + b) for a, b in zip(base, bare)))
+        c = mix_colour(math2("MULTIPLY", wear_rub, 0.35 * (1.0 if cat in METAL_BARE else EDGE_WEAR)), c,
+                       tuple(0.5 * (a + b) for a, b in zip(base, bare)))
         c = mix_colour(wear_metal, c, bare)
-        metal = ramp(wear_metal, 0.45, 0.9) if cat not in METAL_BARE else None
+        metal = ramp(wear_metal, 0.45 * EDGE_WEAR, 0.9 * EDGE_WEAR) if cat not in METAL_BARE else None
         rough_v = mix_value(wear_metal, rough_v, 0.40)
     else:
         # Polymer and rubber burnish instead: a little lighter on the edges.
@@ -587,10 +1073,18 @@ def make_material(cat):
             l.new(bump.outputs["Normal"], bump2.inputs["Normal"])
             l.new(bump2.outputs["Normal"], bsdf.inputs["Normal"])
         if cat == "wood":
+            # Grain runs along the weapon (y). On faces across it (the butt, the ends of the forend)
+            # the stretched noise turned into speckle, so the streaks fade out there to a slightly
+            # darker even end-grain tone.
             grain = n.new("ShaderNodeMapping")
             grain.inputs["Scale"].default_value = (60.0, 3.0, 60.0)
             l.new(tex.outputs["Object"], grain.inputs["Vector"])
-            c = mix_colour(ramp(noise(8.0, 6.0, 0.6, grain.outputs["Vector"]), 0.35, 0.7), c, tuple(v * 0.45 for v in base))
+            sep = n.new("ShaderNodeSeparateXYZ")
+            l.new(geo.outputs["Normal"], sep.inputs[0])
+            side_grain = ramp(math2("ABSOLUTE", sep.outputs["Y"], 0.0), 0.45, 0.85, 1.0, 0.0)
+            streak = math2("MULTIPLY", ramp(noise(8.0, 6.0, 0.6, grain.outputs["Vector"]), 0.35, 0.7), side_grain)
+            c = mix_colour(streak, c, tuple(v * 0.5 for v in base))
+            c = mix_colour(math2("SUBTRACT", 1.0, side_grain), c, tuple(v * 0.8 for v in base))
 
     if metal is None:
         mv = n.new("ShaderNodeValue")
@@ -630,18 +1124,25 @@ def apply_modifier(obj, mod):
 # (pitch, yaw, roll). The view-model camera is a portrait phone, 52 degrees top to bottom and about
 # 25 across, so the hip pose brings the weapon in from the lower right corner, turned and leaned a
 # little inwards, and the aim pose centres the weapon with the rear sight well ahead of the eye.
-LM = CFG.get("landmarks", {})
-HIP = [float(v) for v in CFG.get("hip", [0.065, -0.125, 0.21])]
-HIP_ROT = [float(v) for v in CFG.get("hip_rot", [-1.0, -5.0, 5.0])]
-AIM = None
-if "rear_sight" in LM:
-    rear = from_measure_mm(0.0, LM["rear_sight"][-2], LM["rear_sight"][-1])
-    # The crosshair is the aiming mark in this game, so the sights sit a little under it and leave the
-    # target in view: on a screen this narrow a sight on the eye line hides whoever is being aimed at.
-    AIM = [0.0, round(-rear.z - M(float(CFG.get("aim_drop_mm", 25.0))), 4),
-           round(M(float(CFG.get("eye_relief_mm", 260.0))) - rear.y, 4)]
-VIEW_HALF_V = math.tan(math.radians(26.0))
-VIEW_HALF_H = VIEW_HALF_V * 9.0 / 19.5
+LM = dict(CFG.get("landmarks", {}))
+for key, p in SIGHT_LM.items():
+    if key not in LM:
+        LM[key] = p
+    elif abs(LM[key][-1] - p[-1]) > 1.0 or abs(LM[key][-2] - p[-2]) > 1.0:
+        print(TAG, "WARNING: landmark %s %s is more than 1 mm from the sight part's %s" % (key, LM[key], p))
+WEAPON_CLASS = CFG.get("class") or ("pistol" if CFG["overall_length_mm"] < 320 else "long")
+HIP_DEFAULTS = {"pistol": ([0.03, -0.07, 0.33], [-2.0, -5.0, 4.0]), "long": ([0.065, -0.125, 0.21], [-1.0, -5.0, 5.0])}
+HIP = [float(v) for v in CFG.get("hip", HIP_DEFAULTS.get(WEAPON_CLASS, HIP_DEFAULTS["long"])[0])]
+HIP_ROT = [float(v) for v in CFG.get("hip_rot", HIP_DEFAULTS.get(WEAPON_CLASS, HIP_DEFAULTS["long"])[1])]
+
+
+def lm(name, x=0.0):
+    p = LM[name]
+    return from_measure_mm(p[0] if len(p) == 3 else x, p[-2], p[-1])
+
+
+def unity(v):
+    return [round(-v.x, 4), round(v.z, 4), round(v.y, 4)]
 
 
 def unity_rot(euler):
@@ -651,6 +1152,31 @@ def unity_rot(euler):
     ry = np.array([[math.cos(ey), 0, math.sin(ey)], [0, 1, 0], [-math.sin(ey), 0, math.cos(ey)]])
     rz = np.array([[math.cos(ez), -math.sin(ez), 0], [math.sin(ez), math.cos(ez), 0], [0, 0, 1]])
     return ry @ rx @ rz
+
+
+# Aim pose. The crosshair is the aiming mark in this game, so the sights sit a little under it and
+# leave the target in view: on a screen this narrow a sight on the eye line hides whoever is being
+# aimed at. The rear sight goes aim_drop_mm under the eye line at eye_relief_mm, and the weapon is
+# pitched (aimRot) so the line from the rear sight to the front sight runs on through the eye: the
+# front tip then sits in the middle of the aperture (level with the notch top), the sight picture
+# just under the crosshair. Positive pitch is nose down (Unity: +x turns +z towards -y).
+# The pitch is on by default only for weapons with a sight kit: older configs tuned their landmarks
+# (stand-ins for missing leaves, notch bottoms, drum tops) and aim_drop_mm for a pose parallel to the
+# bore, and keep it unless they set "aim_pitch": true (re-measure rear_sight as the aperture centre or
+# notch top first).
+AIM_PITCH = bool(CFG.get("aim_pitch", bool(SIGHT_LM)))
+AIM, AIM_ROT = None, [0.0, 0.0, 0.0]
+if "rear_sight" in LM:
+    rear = lm("rear_sight")
+    drop, relief = M(float(CFG.get("aim_drop_mm", 25.0))), M(float(CFG.get("eye_relief_mm", 260.0)))
+    if AIM_PITCH and "front_sight" in LM:
+        front = lm("front_sight")
+        pitch = math.atan2(front.z - rear.z, front.y - rear.y) + math.atan2(drop, relief)
+        AIM_ROT = [round(math.degrees(pitch), 3), 0.0, 0.0]
+    aim = np.array([0.0, -drop, relief]) - unity_rot(AIM_ROT) @ np.array(unity(rear))
+    AIM = [round(float(v), 4) for v in aim]
+VIEW_HALF_V = math.tan(math.radians(26.0))
+VIEW_HALF_H = VIEW_HALF_V * 9.0 / 19.5
 
 
 def seen(points, normals, position, euler):
@@ -670,7 +1196,7 @@ def seen(points, normals, position, euler):
 def importance(points, normals):
     out = seen(points, normals, HIP, HIP_ROT)
     if AIM is not None:
-        out = np.maximum(out, seen(points, normals, AIM, (0.0, 0.0, 0.0)))
+        out = np.maximum(out, seen(points, normals, AIM, AIM_ROT))
     return out
 
 
@@ -689,10 +1215,21 @@ if DETAIL_FACTOR > 0:
     print(TAG, "view importance: %.1f%% of vertices above 0.5" % (100.0 * float((imp > 0.5).mean())))
 
 low = duplicate(high, NAME + "_LOD0")
-ratio = TARGET_TRIS / tris(high)
+budget = TARGET_TRIS
+if SIGHT_LOW_BM is not None:
+    # The dense sight parts leave; their clean low versions come back after decimation.
+    bm = bmesh.new()
+    bm.from_mesh(low.data)
+    lay = bm.faces.layers.int["sight_part"]
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[lay]], context="FACES_ONLY")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(low.data)
+    bm.free()
+    budget -= len(SIGHT_LOW_BM.faces)
+ratio = budget / tris(low)
 for attempt in range(4):
     dm = low.modifiers.new("dec", "DECIMATE")
-    dm.ratio = ratio if attempt == 0 else TARGET_TRIS / tris(low) * 0.995
+    dm.ratio = ratio if attempt == 0 else budget / tris(low) * 0.995
     dm.use_collapse_triangulate = True
     if DETAIL_FACTOR > 0:
         dm.vertex_group = "decimate"
@@ -706,12 +1243,15 @@ for attempt in range(4):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(low.data)
     bm.free()
-    if tris(low) <= TARGET_TRIS + 150:
+    if tris(low) <= budget + 150:
         break
+low.vertex_groups.clear()
+if SIGHT_LOW_BM is not None:
+    join_into(low, bm_object(SIGHT_LOW_BM, "sights_low"))
+    low.name = NAME + "_LOD0"
 print(TAG, "LOD0 triangles:", tris(low), "vertices:", len(low.data.vertices))
 assert tris(low) <= 15000, "LOD0 over the 15k triangle budget"
 assert signed_volume(low.data) > 0
-low.vertex_groups.clear()
 
 
 def density_report(me):
@@ -764,10 +1304,15 @@ print(TAG, "UV atlas: %d charts, %.1f%% of the texture used" % (atlas.chart_coun
 bm = bmesh.new()
 bm.from_mesh(lme)
 uvlay = bm.loops.layers.uv.active
+splay = bm.faces.layers.int.get("sight_part")
 sharp = 0
 for edge in bm.edges:
     edge.smooth = True
     if len(edge.link_faces) != 2:
+        continue
+    if splay is not None and all(f[splay] for f in edge.link_faces) and edge.calc_face_angle(0.0) > math.radians(35):
+        edge.smooth = False          # the sight parts keep their machined edges
+        sharp += 1
         continue
     lo = {}
     for face in edge.link_faces:
@@ -782,7 +1327,10 @@ for face in bm.faces:
     face.smooth = True
 bm.to_mesh(lme)
 bm.free()
-print(TAG, "hard edges on UV seams:", sharp)
+for a in ("sight_part", "sight_dot"):
+    if lme.attributes.get(a):
+        lme.attributes.remove(lme.attributes[a])
+print(TAG, "hard edges on UV seams and sight parts:", sharp)
 wnm = low.modifiers.new("wn", "WEIGHTED_NORMAL")
 wnm.keep_sharp = True
 apply_modifier(low, wnm)
@@ -961,19 +1509,11 @@ turn_for_unity(lods)
 # right, +y up, +z forward); hip and aim are where the model's origin sits in camera space.
 
 
-def unity(v):
-    return [round(-v.x, 4), round(v.z, 4), round(v.y, 4)]
-
-
-def lm(name, x=0.0):
-    p = LM[name]
-    return from_measure_mm(p[0] if len(p) == 3 else x, p[-2], p[-1])
-
-
 rig = {"name": NAME, "muzzle": [0.0, BORE_OVER_ORIGIN, round(float(mx[1]), 4)],
        "lengthM": round(float(mx[1] - mn[1]), 4), "triangles": tris(low), "hip": HIP, "hipRot": HIP_ROT}
 if AIM is not None:
     rig["aim"] = AIM
+    rig["aimRot"] = AIM_ROT
 if "eject" in LM:
     rig["eject"] = unity(lm("eject"))
 if "grip" in LM:
@@ -1037,7 +1577,7 @@ if RENDER:
     cam.data.angle_y = math.radians(52.0)
     cam.data.clip_start = 0.01
     scene.render.resolution_x, scene.render.resolution_y = 1080, 2340
-    for vname, position, euler in (("fp_hip", rig["hip"], rig["hipRot"]), ("fp_aim", rig.get("aim"), (0.0, 0.0, 0.0))):
+    for vname, position, euler in (("fp_hip", rig["hip"], rig["hipRot"]), ("fp_aim", rig.get("aim"), rig.get("aimRot", (0.0, 0.0, 0.0)))):
         if position is None:
             continue
         cam.matrix_world = unity_pose(position, euler).inverted() @ Matrix.Rotation(math.radians(90.0), 4, "X")

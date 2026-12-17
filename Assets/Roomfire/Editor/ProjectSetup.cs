@@ -271,7 +271,8 @@ namespace Roomfire.EditorTools
         /// What tools/art/blender/weapon_from_mesh.py measures on a model and writes next to it as
         /// Name.rig.json. Muzzle, eject and the hands are in model space (metres, Unity axes: +x right,
         /// +y up, +z forward, bore 35 mm over the origin at the trigger); hip and aim are where the
-        /// model's origin sits in camera space, hipRot is euler degrees. An entry the build could not
+        /// model's origin sits in camera space, hipRot and aimRot are euler degrees (aimRot pitches the
+        /// weapon so the line from the rear sight to the front sight runs through the eye). An entry the build could not
         /// measure is absent.
         /// </summary>
         [System.Serializable]
@@ -282,6 +283,7 @@ namespace Roomfire.EditorTools
             public float[] hip;
             public float[] hipRot;
             public float[] aim;
+            public float[] aimRot;
             public float[] gripHand;
             public float[] supportHand;
         }
@@ -342,6 +344,7 @@ namespace Roomfire.EditorTools
                     if (Point(rig.hip, out p)) def.HipPosition = p;
                     if (Point(rig.hipRot, out p)) def.HipRotation = p;
                     if (Point(rig.aim, out p)) def.AimPosition = p;
+                    def.AimRotation = Point(rig.aimRot, out p) ? p : Vector3.zero;
                     if (Point(rig.gripHand, out p)) def.GripHandPosition = p;
                     if (Point(rig.supportHand, out p)) def.SupportHandPosition = p;
                 }
