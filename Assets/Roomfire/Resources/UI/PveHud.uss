@@ -24,13 +24,6 @@
 }
 .rf-pve__banner--out { opacity: 0; translate: 0 -24px; }
 
-/* Directional damage: flat bars on the screen edge, toward the hit. */
-.rf-pve__edge { position: absolute; background-color: var(--rf-danger); opacity: 0; }
-.rf-pve__edge--left { left: 0; top: 0; bottom: 0; width: 16px; }
-.rf-pve__edge--right { right: 0; top: 0; bottom: 0; width: 16px; }
-.rf-pve__edge--top { left: 0; right: 0; top: 0; height: 16px; }
-.rf-pve__edge--bottom { left: 0; right: 0; bottom: 0; height: 16px; }
-
 .rf-pve__scan { justify-content: flex-end; padding-bottom: var(--rf-space-8); }
 .rf-pve__checks { flex-direction: row; margin-bottom: var(--rf-space-2); }
 .rf-pve__check {

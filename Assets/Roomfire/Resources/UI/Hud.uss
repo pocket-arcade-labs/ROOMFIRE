@@ -16,6 +16,21 @@
     text-shadow: 0 0 4px var(--rf-glyph-edge);
 }
 
+/* Fills its parent; for drawn layers laid over a whole screen. */
+.rf-fill { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+
+/* Damage direction (DamageArcs): arcs and the edge flash in the danger colour. */
+.rf-damage-arcs { --rf-damage: var(--rf-danger); }
+
+/* Friend-or-foe plates (PlayerTag): chevron and diamond in the viewer-relative side colours,
+   the name in ink with the glyph edge, at the in-match body size. */
+.rf-tag { --rf-tag-ally: var(--rf-ally); --rf-tag-enemy: var(--rf-enemy); }
+.rf-tag__name {
+    font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-ink);
+    -unity-text-align: lower-center; white-space: nowrap; letter-spacing: 1px;
+    margin: 0; padding: 0;
+}
+
 .rf-plate {
     background-color: var(--rf-plate);
     border-radius: var(--rf-radius);

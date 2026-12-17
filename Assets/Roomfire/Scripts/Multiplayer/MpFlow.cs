@@ -67,6 +67,8 @@ namespace Roomfire.Multiplayer
 
         // Local health shown between snapshots: damage events arrive before the next snapshot.
         private float _hp = 100f, _hpAt;
+        // When the local player last landed a confirmed hit on each player: an enemy plate shows the name briefly.
+        private readonly float[] _hitAt = new float[NetSession.MaxPlayers];
         private LifeState _shownLife = LifeState.Alive;
         private KillEvent _lastDeath;
         private bool _haveLastDeath;
@@ -464,16 +466,35 @@ namespace Roomfire.Multiplayer
             _match.StreakUsed += OnStreak;
             _match.SetLoadout(_weaponId);
             _match.KillReported += OnKill;
-            _match.LocalDamaged += (attacker, hp) => { _hp = hp; _hpAt = Time.unscaledTime; };
+            _match.LocalDamaged += OnLocalDamaged;
             _match.HitConfirmed += OnHitConfirmed;
             _confirmAudio.SetPitch(HitConfirm.CuePitch(_session.LocalPlayerId));
             _match.PhaseChanged += OnPhase;
             _match.MatchEnded += OnMatchEnded;
         }
 
+        /// <summary>
+        /// The host says the local player took damage: health, an arc toward the attacker's synced
+        /// position (an edge flash alone for their own damage or an attacker not being tracked) and
+        /// a damage haptic.
+        /// </summary>
+        private void OnLocalDamaged(int attacker, float hp)
+        {
+            float damage = Mathf.Max(0f, _hp - hp);
+            float now = Time.unscaledTime;
+            _hp = hp;
+            _hpAt = now;
+            if (_state != State.Match || damage <= 0f) return;
+            if (attacker != _session.LocalPlayerId && _match.Remotes.TryGetValue(attacker, out var rp) && rp.Tracked)
+                _hud.Damage.Show(attacker, rp.DevicePosition, damage, now);
+            else _hud.Damage.Flash(damage, now);
+            Haptics.Pulse(DamageFeedback.HapticIntensity(damage), DamageFeedback.HapticSharpness);
+        }
+
         /// <summary>The hit-confirm trio: marker, sound and haptic land together on the host's word.</summary>
         private void OnHitConfirmed(int victim, HitConfirmKind kind)
         {
+            if (victim >= 0 && victim < _hitAt.Length && kind != HitConfirmKind.Blocked) _hitAt[victim] = Time.unscaledTime;
             _hud.ShowHitmarker(kind);
             _confirmAudio.Play(kind);
             if (!HitConfirm.WantsHaptic(kind, _weapon.Controller.Stats.FireMode)) return;
@@ -494,6 +515,7 @@ namespace Roomfire.Multiplayer
             _shownLife = LifeState.Alive;
             _haveLastDeath = false;
             _reanchoring = false;
+            for (int i = 0; i < _hitAt.Length; i++) _hitAt[i] = float.NegativeInfinity;
             // The host counts a finite reserve from the catalog; the client's counter has to run dry with it.
             _weapon.Controller.InfiniteReserve = false;
             _weapon.Controller.CatalogStats = true;
@@ -710,8 +732,32 @@ namespace Roomfire.Multiplayer
             }
 
             UpdateLife(me, rules);
+            UpdateTags(me, rules);
             if (_match.IsObjectiveMode) UpdateObjectives(me);
             UpdateRings(me.Life == LifeState.WalkingBack ? me.Team : (Team)255);
+        }
+
+        /// <summary>
+        /// Friend-or-foe plates and damage arcs, every frame of the match screen. Only players whose
+        /// pose is fresh and who are in play get a plate; arcs keep pointing at the attacker's
+        /// latest synced position. Ids are walked by number so nothing is enumerated or allocated.
+        /// </summary>
+        private void UpdateTags(in NetPlayerView me, MatchRules rules)
+        {
+            var camera = _rig.WorldCamera;
+            float now = Time.unscaledTime;
+            var tags = _hud.Tags;
+            tags.Begin();
+            for (int id = 0; id < NetSession.MaxPlayers; id++)
+            {
+                if (!_match.Remotes.TryGetValue(id, out var rp) || !rp.Tracked) continue;
+                _hud.Damage.SetSource(id, rp.DevicePosition);
+                if (!_match.Views.TryGetValue(id, out var v) || !FoeTags.Tagged(v.Life)) continue;
+                var side = FoeTags.SideOf(v.Team, me.Team, rules.Teams);
+                tags.Place(id, rp.HeadTop, rp.BodyBottom, side, _session.NameOf(id), FoeTags.ShowsName(side, now - _hitAt[id]));
+            }
+            tags.End(camera, Time.unscaledDeltaTime);
+            _hud.Damage.Tick(camera.transform, now);
         }
 
         private void UpdateLife(in NetPlayerView me, MatchRules rules)

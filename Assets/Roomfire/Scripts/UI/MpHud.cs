@@ -33,6 +33,8 @@ namespace Roomfire.UI
         private Button _overRecap;
         private VisualElement _root, _qr, _players, _waitPlayers, _markerImage, _board, _healthFill, _holdFill, _dead;
         private HitMarker _hitmarker;
+        private PlayerTagLayer _tags;
+        private DamageArcs _damage;
         private VisualElement _home, _lobby, _marker, _scan, _wait, _match, _over;
         private Label _homeNote, _code, _mode, _lobbyNote, _scanTitle, _scanText, _waitText, _scoreOwn, _scoreOther, _scoreOwnLabel, _scoreOtherLabel;
         private Label _clock, _modeTag, _health, _protected, _deadTitle, _deadBy, _deadHint, _overTitle, _overMvp;
@@ -56,6 +58,10 @@ namespace Roomfire.UI
         private static string[] _clockText;
 
         public Screen Current { get; private set; }
+        /// <summary>Friend-or-foe plates over the other players; <see cref="Roomfire.Multiplayer.MpFlow"/> places them each frame.</summary>
+        public PlayerTagLayer Tags => _tags;
+        /// <summary>Damage arcs toward attackers and the edge flash; ticked by the flow with the camera.</summary>
+        public DamageArcs Damage => _damage;
         public string PlayerName => _name.value;
 
         public event Action HostRequested, JoinRequested, BackRequested;
@@ -100,6 +106,8 @@ namespace Roomfire.UI
             _board = root.Q("mp-board");
             _healthFill = root.Q("mp-health-fill");
             _hitmarker = root.Q<HitMarker>("mp-hitmarker");
+            _tags = root.Q<PlayerTagLayer>("mp-tags");
+            _damage = root.Q<DamageArcs>("mp-damage");
             _holdFill = root.Q("mp-hold-fill");
             _scoreOwnBox = root.Q("mp-score-own");
             _scoreOtherBox = root.Q("mp-score-other");
@@ -193,7 +201,13 @@ namespace Roomfire.UI
             Set(_wait, s == Screen.Wait);
             Set(_match, s == Screen.Match);
             Set(_over, s == Screen.Over);
-            if (s != Screen.Match) { Set(_dead, false); _hitmarker.Clear(); }
+            if (s != Screen.Match)
+            {
+                Set(_dead, false);
+                _hitmarker.Clear();
+                _tags.HideAll();
+                _damage.Clear();
+            }
             // Full-screen panels get a backdrop (which also takes touches); the match HUD and the
             // camera scan pass touches through.
             _root.pickingMode = PickingMode.Ignore;
@@ -219,14 +233,16 @@ namespace Roomfire.UI
         }
 
         /// <summary>
-        /// The hit marker and the spawn-protection label are placed from the crosshair, which sits on
-        /// the screen centre, not the safe area's.
+        /// The hit marker, the spawn-protection label and the damage arcs are placed from the
+        /// crosshair, which sits on the screen centre, not the safe area's; the damage flash reaches
+        /// the screen edges.
         /// </summary>
         private void CentreOnCrosshair()
         {
             var offset = _safe.CentreOffset;
             _hitmarker.style.translate = new Translate(offset.x, offset.y);
             _protected.style.translate = new Translate(0f, offset.y);
+            _damage.SetInsets(_safe.Left, _safe.Top, _safe.Right, _safe.Bottom);
         }
 
         private static void Set(VisualElement e, bool on) => e.EnableInClassList("rf-hidden", !on);

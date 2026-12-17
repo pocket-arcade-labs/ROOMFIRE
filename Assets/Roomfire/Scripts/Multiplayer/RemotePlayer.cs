@@ -19,6 +19,15 @@ namespace Roomfire.Multiplayer
         /// <summary>Latest interpolated device pose in this device's world space.</summary>
         public Vector3 DevicePosition { get; private set; }
         public Vector3 DeviceForward { get; private set; } = Vector3.forward;
+        /// <summary>
+        /// A fresh pose was placed this frame: false with no pose yet or when the latest is older
+        /// than <see cref="FoeTags.StaleSeconds"/> (tracking lost on that phone, or the link dropped).
+        /// </summary>
+        public bool Tracked { get; private set; }
+        /// <summary>Top of the hit capsule (head height) in this device's world space, from the latest render.</summary>
+        public Vector3 HeadTop { get; private set; }
+        /// <summary>Bottom of the body axis (floor) in this device's world space, from the latest render.</summary>
+        public Vector3 BodyBottom { get; private set; }
 
         private CapsuleCollider _capsule;
         private NetMatch _match;
@@ -49,9 +58,11 @@ namespace Roomfire.Multiplayer
         {
             if (!History.Sample(hostNow - InterpolationDelay, hostNow, out var s))
             {
+                Tracked = false;
                 _capsule.enabled = false;
                 return;
             }
+            Tracked = !FoeTags.IsStale(History.Latest.Time, hostNow);
             var dev = SharedOrigin.ToVector3(s.Position);
             var fwd = SharedOrigin.ToVector3(s.Forward);
             DevicePosition = SharedOrigin.ToWorld(dev);
@@ -60,6 +71,8 @@ namespace Roomfire.Multiplayer
             PlayerCapsule.Axis(in s, _floorY, out var bottom, out var top);
             var b = SharedOrigin.ToWorld(SharedOrigin.ToVector3(bottom));
             var t = SharedOrigin.ToWorld(SharedOrigin.ToVector3(top));
+            BodyBottom = b;
+            HeadTop = t + Vector3.up * PlayerCapsule.Radius;
             transform.position = (b + t) * 0.5f;
             transform.rotation = Quaternion.identity;
             _capsule.height = Mathf.Max(0.6f, (t - b).magnitude + 2f * PlayerCapsule.Radius);

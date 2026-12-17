@@ -21,20 +21,22 @@ namespace Roomfire.UI
     }
 
     /// <summary>
-    /// Defend the Room overlay: scan guide, health, wave and score, wave banner, directional damage
-    /// edges and the run-over panel. Text is rewritten only when a value changes.
+    /// Defend the Room overlay: scan guide, health, wave and score, wave banner, damage arcs toward
+    /// the enemy that hit (the same element as multiplayer) and the run-over panel. Text is
+    /// rewritten only when a value changes.
     /// </summary>
     public sealed class PveHud : MonoBehaviour
     {
         private const float BannerSeconds = 1.6f;
-        private const float EdgeFadePerSecond = 2.2f;
 
         private UIDocument _doc;
         private SafeArea _safe;
         private Button _recap;
-        private VisualElement _root, _scan, _over, _healthFill, _scanFill, _edgeL, _edgeR, _edgeT, _edgeB, _record;
+        private VisualElement _root, _scan, _over, _healthFill, _scanFill, _record;
+        private DamageArcs _damage;
+        private Transform _view;
         private Label _health, _wave, _left, _score, _banner, _scanFloor, _scanWalls, _overWave, _overBest, _overKills, _overScore;
-        private float _edgeLA, _edgeRA, _edgeTA, _edgeBA, _bannerUntil;
+        private float _bannerUntil;
         private int _shownHealth = -1, _shownWave = -1, _shownLeft = -1, _shownScore = -1, _shownBreak = -1, _shownWalls = -1;
         private bool _shownFloor, _shownBreakMode;
         private string[] _waveText = new string[0];
@@ -63,10 +65,9 @@ namespace Roomfire.UI
             _over = root.Q("pve-over");
             _healthFill = root.Q("pve-health-fill");
             _scanFill = root.Q("pve-scan-fill");
-            _edgeL = root.Q("pve-damage-left");
-            _edgeR = root.Q("pve-damage-right");
-            _edgeT = root.Q("pve-damage-top");
-            _edgeB = root.Q("pve-damage-bottom");
+            _damage = root.Q<DamageArcs>("pve-damage");
+            _safe.Changed += () => _damage.SetInsets(_safe.Left, _safe.Top, _safe.Right, _safe.Bottom);
+            _damage.SetInsets(_safe.Left, _safe.Top, _safe.Right, _safe.Bottom);
             _record = root.Q("pve-over-record");
             _health = root.Q<Label>("pve-health-value");
             _wave = root.Q<Label>("pve-wave");
@@ -97,6 +98,7 @@ namespace Roomfire.UI
             _scan.AddToClassList("rf-hidden");
             _over.AddToClassList("rf-hidden");
             _safe.SetBackdrop(null);
+            _damage.Clear();
         }
 
         public void ShowScan()
@@ -177,17 +179,15 @@ namespace Roomfire.UI
             _bannerUntil = Time.unscaledTime + BannerSeconds;
         }
 
-        /// <summary>Flashes the screen edge toward the source. <paramref name="localDir"/> is in camera space.</summary>
-        public void ShowDamage(Vector3 localDir, float strength)
+        /// <summary>
+        /// A hit of <paramref name="amount"/> from the enemy at <paramref name="source"/> (world): an
+        /// arc round the crosshair toward it, kept aimed from <paramref name="view"/> (the camera) as
+        /// the player turns, and a flash on the screen edge.
+        /// </summary>
+        public void ShowDamage(Vector3 source, float amount, Transform view)
         {
-            float a = Mathf.Clamp01(0.35f + strength);
-            if (Mathf.Abs(localDir.x) > Mathf.Abs(localDir.z) * 0.6f)
-            {
-                if (localDir.x < 0f) _edgeLA = a; else _edgeRA = a;
-            }
-            else if (localDir.z < 0f) { _edgeBA = a; _edgeLA = Mathf.Max(_edgeLA, a * 0.5f); _edgeRA = Mathf.Max(_edgeRA, a * 0.5f); }
-            else _edgeTA = Mathf.Max(_edgeTA, a * 0.6f);
-            if (localDir.y > 0.5f) _edgeTA = a;
+            _view = view;
+            _damage.Show(DamageArcs.AnySource, source, amount, Time.unscaledTime);
         }
 
         /// <summary>Run-over results. <paramref name="recap"/> shows WATCH RECAP (a recap is being built).</summary>
@@ -197,6 +197,7 @@ namespace Roomfire.UI
             _scan.AddToClassList("rf-hidden");
             _over.RemoveFromClassList("rf-hidden");
             _safe.SetBackdrop(SafeArea.Backdrop);
+            _damage.Clear();
             _recap.EnableInClassList("rf-hidden", !recap);
             _overWave.text = NumberText.Get(wave);
             _overBest.text = NumberText.Get(best);
@@ -207,23 +208,12 @@ namespace Roomfire.UI
 
         private void Update()
         {
-            float dt = Time.unscaledDeltaTime;
-            Fade(_edgeL, ref _edgeLA, dt);
-            Fade(_edgeR, ref _edgeRA, dt);
-            Fade(_edgeT, ref _edgeTA, dt);
-            Fade(_edgeB, ref _edgeBA, dt);
+            _damage.Tick(_view, Time.unscaledTime);
             if (_bannerUntil > 0f && Time.unscaledTime >= _bannerUntil)
             {
                 _bannerUntil = 0f;
                 _banner.AddToClassList("rf-pve__banner--out");
             }
-        }
-
-        private static void Fade(VisualElement e, ref float a, float dt)
-        {
-            if (a <= 0f) return;
-            a = Mathf.Max(0f, a - EdgeFadePerSecond * dt);
-            e.style.opacity = a;
         }
     }
 }

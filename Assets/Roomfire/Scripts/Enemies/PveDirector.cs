@@ -234,9 +234,8 @@ namespace Roomfire.Enemies
         {
             if (_run.Phase == PvePhase.GameOver) return;
             _run.DamagePlayer(amount);
-            var cam = _rig.WorldCamera.transform;
-            _hud.ShowDamage(cam.InverseTransformDirection(from - cam.position).normalized, amount / 40f);
-            Haptics.Pulse(Mathf.Clamp01(0.4f + amount / 40f), 0.2f);
+            _hud.ShowDamage(from, amount, _rig.WorldCamera.transform);
+            Haptics.Pulse(DamageFeedback.HapticIntensity(amount), DamageFeedback.HapticSharpness);
         }
 
         private void CountShot(ShotEvent e)

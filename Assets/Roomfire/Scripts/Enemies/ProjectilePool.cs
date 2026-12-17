@@ -17,6 +17,8 @@ namespace Roomfire.Enemies
         {
             public bool Live;
             public Vector3 Position, Velocity;
+            /// <summary>Where the shot was fired from: damage points back at the enemy, not the shot.</summary>
+            public Vector3 Origin;
             public float Age, Damage;
         }
 
@@ -52,7 +54,7 @@ namespace Roomfire.Enemies
             for (int i = 0; i < Capacity; i++)
             {
                 if (_shots[i].Live) continue;
-                _shots[i] = new Shot { Live = true, Position = from, Velocity = velocity, Damage = damage };
+                _shots[i] = new Shot { Live = true, Position = from, Origin = from, Velocity = velocity, Damage = damage };
                 _views[i].position = from;
                 _views[i].gameObject.SetActive(true);
                 return;
@@ -79,7 +81,7 @@ namespace Roomfire.Enemies
                 // Segment test so a fast frame cannot tunnel through the head.
                 if (SegmentDistanceSq(a, b, head) <= HitRadius * HitRadius)
                 {
-                    _ctx.DamagePlayer(s.Damage, a);
+                    _ctx.DamagePlayer(s.Damage, s.Origin);
                     Kill(i);
                     continue;
                 }

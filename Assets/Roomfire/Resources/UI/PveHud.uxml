@@ -1,10 +1,8 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements">
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:rf="Roomfire.UI">
     <!-- Defend the Room overlay (spec §4). Sits above the weapon HUD; empty space passes touches through. -->
     <ui:VisualElement name="pve" class="rf-pve" picking-mode="Ignore">
-        <ui:VisualElement name="pve-damage-left" class="rf-pve__edge rf-pve__edge--left" picking-mode="Ignore" />
-        <ui:VisualElement name="pve-damage-right" class="rf-pve__edge rf-pve__edge--right" picking-mode="Ignore" />
-        <ui:VisualElement name="pve-damage-top" class="rf-pve__edge rf-pve__edge--top" picking-mode="Ignore" />
-        <ui:VisualElement name="pve-damage-bottom" class="rf-pve__edge rf-pve__edge--bottom" picking-mode="Ignore" />
+        <!-- Damage direction: arcs round the crosshair toward the enemy, and an edge flash. -->
+        <rf:DamageArcs name="pve-damage" class="rf-fill rf-damage-arcs" picking-mode="Ignore" />
 
         <ui:VisualElement name="pve-top" class="rf-pve__top" picking-mode="Ignore">
             <ui:VisualElement class="rf-plate rf-pve__health" picking-mode="Ignore">

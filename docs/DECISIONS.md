@@ -532,3 +532,54 @@ Format: date — decision — why.
     close to the cyan ally. Still to check on phones with the other
     presets. The kill-cam line from your killer stays red: it marks
     danger to you, not a side.
+
+59. **2026-12-17 — Friend-or-foe plates over every tracked player.**
+    The owner asked for "a coloured arrow above his head". Each other
+    player in the match carries a plate just above the top of their hit
+    capsule (head height from the pose their phone shares, plus 15 cm):
+    an ally is a downward chevron in the ally colour with the name above
+    it in ink, an enemy a diamond in the enemy colour. Sides are per
+    viewer as in 57, so your team is always the ally colour in every
+    colour preset, and in free-for-all everyone else is an enemy. An
+    enemy's name is hidden by default and shows for 2.5 s after your
+    host-confirmed hit on them, so you learn who you are fighting
+    without labelling every opponent; it does not show when you merely
+    aim near them, because the plate fades out there (below). The plate
+    fades out as the crosshair ray comes within 1 m of the player's body
+    axis (gone at 0.6 m, measured at the player's own distance), so it
+    never covers the person you aim at, and fades back in over about
+    0.15 s. It is hidden when that player's pose is more than 0.5 s old
+    (tracking lost on their phone, or the link dropped), when they are
+    in kill-cam, walking back to base or spectating (their capsule is
+    off and they cannot be hit, so a tag would only draw fire at someone
+    out of play), when they are behind you or off screen (the damage
+    arcs give direction), and whenever the match screen is not showing
+    (lobby, re-anchoring, results). The shape is 0.1 m at the player's
+    distance, clamped to 36-64 units so it stays legible across the
+    room and small up close; the name is fixed at the 32-unit body size.
+    Screen position is smoothed (about 50 ms) against pose-sync jitter
+    and snaps after a jump. There is no per-player consent flag in the
+    protocol: joining the room and locking to the origin marker is the
+    opt-in to being a player, and plates come only from the pose each
+    phone already shares. Nothing reads the camera image for them; hits
+    stay confirmed by body shape and nothing identifies faces. Plates
+    can still sit on the wrong person when two players stand close
+    together; the play-test decides whether that needs a hide rule.
+
+60. **2026-12-17 — Damage arcs, edge flash and damage haptic in both
+    modes.** When you take damage, an arc 180 units from the crosshair
+    points toward the attacker's synced position (the host already sent
+    the attacker; the flow no longer throws it away) and keeps pointing
+    at them as you or they move. It spans 44 degrees, is 6 units thick
+    for 10 damage or less up to 20 for 60 or more, holds for 0.2 s and
+    is gone by 1 s, in the danger colour with a dark under-stroke;
+    repeated hits from the same player restart one arc and keep the
+    heavier width. A danger-coloured band 14 units wide flashes on the
+    screen edge for 0.3 s (peak opacity 0.25 to 0.6 by damage), and a
+    dull haptic pulse grows with damage. Damage with no direction (your
+    own, or an attacker whose pose is stale) gives the flash and pulse
+    only. A turret's damage points at its owner, not the turret. Defend
+    the Room's four edge bars are replaced by the same arcs, pointing at
+    the enemy that hit you; a Warden shot points back to where it was
+    fired from instead of the shot beside your head, and hits from
+    about the same place share an arc.

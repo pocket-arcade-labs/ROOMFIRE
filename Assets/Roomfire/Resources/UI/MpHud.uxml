@@ -77,6 +77,9 @@
 
         <!-- Match HUD -->
         <ui:VisualElement name="mp-match" class="rf-mp__match rf-hidden" picking-mode="Ignore">
+            <!-- Friend-or-foe plates over the other players, behind every other match element. -->
+            <rf:PlayerTagLayer name="mp-tags" class="rf-fill" picking-mode="Ignore" />
+            <rf:DamageArcs name="mp-damage" class="rf-fill rf-damage-arcs" picking-mode="Ignore" />
             <ui:VisualElement class="rf-mp__top" picking-mode="Ignore">
                 <ui:VisualElement name="mp-score-own" class="rf-plate rf-mp__score" picking-mode="Ignore">
                     <ui:Label name="mp-score-own-value" text="0" class="rf-mp__score-value" picking-mode="Ignore" />
