@@ -285,7 +285,8 @@ Format: date — decision — why.
     down, 21 cm forward with a small inward turn and lean
     (`WeaponDefinition.HipRotation`, blended out while aiming), and the aim
     pose centres the weapon with the rear sight 26 cm ahead of the eye and
-    25 mm under the eye line: the crosshair stays the aiming mark and the
+    25 mm under the eye line (superseded by 62: the sight line is now the
+    eye line): the crosshair stays the aiming mark and the
     person being aimed at stays visible above the sights. Because the player sees
     a weapon from behind and above, the decimator keeps about three times the
     triangle density on the surfaces the two game cameras see.
@@ -597,3 +598,16 @@ Format: date — decision — why.
     projection. The damage haptic now also fires while you re-anchor
     mid-match (the match keeps running then); the arcs and edge flash
     stay on the match screen only.
+
+62. **2026-12-17 — The aimed sight line is the camera's centre ray.**
+    Supersedes the 25 mm drop of entry 44. With the rear sight under the
+    eye line and the weapon pitched so the sight line ran up through the
+    eye, the sight picture sat about a tenth of the screen height under the
+    crosshair. Shots and multiplayer hit rays go along the camera's centre
+    ray, so a player who lined up the sights hit above them: the sights
+    lied. The aim pose now puts the rear sight on the eye line (still about
+    26 cm ahead of the eye, `eye_relief_mm`) and pitches the weapon by the
+    sight line's own pitch only, so the aperture centre or notch top and
+    the front tip both sit on the screen centre. `aim_drop_mm` defaults to
+    0 and no weapon sets it. The cost is that the front sight covers a
+    little of the target, as it does on a real weapon.

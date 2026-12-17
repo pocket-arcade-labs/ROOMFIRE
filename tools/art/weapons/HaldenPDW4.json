@@ -6,7 +6,6 @@
   "overall_length_mm": 700.0,
   "trigger_y_mm": 344.0,
   "bore_z_mm": 216.6,
-  "aim_drop_mm": 12,
   "default_material": "blued",
   "regions": [
     {"name": "rear_sight", "material": "blued", "box": [270, 316, 247.5, 290], "detail": 1, "wear": 0.8},

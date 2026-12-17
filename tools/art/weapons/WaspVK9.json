@@ -13,7 +13,6 @@
   "hip": [0.03, -0.08, 0.46],
   "hip_rot": [-8, -22, 4],
   "eye_relief_mm": 330,
-  "aim_drop_mm": 24,
   "sights": [
     {"name": "rear_notch", "type": "notch", "y": 43.0, "z0": 137.4, "z1": 142.7, "width": 14, "thick": 5.0,
      "notch_w": 3.6, "notch_d": 2.6, "notch_shape": "square", "dots": true, "dot_d": 1.8, "dot_z": 141.6,

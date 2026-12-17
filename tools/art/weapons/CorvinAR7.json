@@ -5,7 +5,6 @@
   "axes": {"forward": "+x", "up": "+z", "right": "-y"},
   "overall_length_mm": 800.0,
   "trigger_y_mm": 291.0,
-  "aim_drop_mm": 12,
   "default_material": "anod",
   "regions": [
     {"name": "rear_sight", "material": "polymer", "box": [254, 300, 209, 258]},

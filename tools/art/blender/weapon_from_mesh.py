@@ -27,8 +27,12 @@ to pistol under 320 mm overall:
     pistol                                   hip [0.03, -0.07, 0.33]    hip_rot [-2, -5, 4]
 A pistol at the long-gun pose fills the lower right corner with the front of the slide; held
 further out and nearer the centre line the whole slide and the rear sight show. The aim pose is
-computed: the rear sight goes "aim_drop_mm" (25) under the eye line at "eye_relief_mm" (260) and
-the weapon is pitched ("aimRot" in the rig) so the rear-to-front sight line runs through the eye.
+computed: the rear sight goes on the eye line at "eye_relief_mm" (260) ahead of the eye and the
+weapon is pitched ("aimRot" in the rig) by the sight line's own pitch, so the rear-to-front sight
+line is the camera's centre ray: aperture centre (notch top) and front tip both on the crosshair,
+where shots and hit rays go. "aim_drop_mm" (default 0) lowers the rear sight under the eye line,
+which puts the sight picture under the crosshair and makes a player who aims with the sights
+miss high: leave it at 0.
 The pitch is on for configs with "sights" and otherwise off (pose parallel to the bore, as before);
 "aim_pitch" true or false overrides that.
 Landmarks: "rear_sight" is the point the front tip lines up with (aperture centre, top of the
@@ -1154,21 +1158,23 @@ def unity_rot(euler):
     return ry @ rx @ rz
 
 
-# Aim pose. The crosshair is the aiming mark in this game, so the sights sit a little under it and
-# leave the target in view: on a screen this narrow a sight on the eye line hides whoever is being
-# aimed at. The rear sight goes aim_drop_mm under the eye line at eye_relief_mm, and the weapon is
-# pitched (aimRot) so the line from the rear sight to the front sight runs on through the eye: the
-# front tip then sits in the middle of the aperture (level with the notch top), the sight picture
-# just under the crosshair. Positive pitch is nose down (Unity: +x turns +z towards -y).
+# Aim pose. Shots and multiplayer hit rays go along the camera's centre ray (the crosshair), so the
+# aimed sight line must be that ray: the rear sight sits on the eye line at eye_relief_mm and the
+# weapon is pitched (aimRot) by the sight line's own pitch, so the line from the rear sight to the
+# front sight runs straight down the screen centre. The front tip then sits in the middle of the
+# aperture (level with the notch top) and both on the crosshair. aim_drop_mm (default 0) puts the
+# rear sight under the eye line and tilts the sight line up through the eye to match; the sight
+# picture then sits under the crosshair and a player who aims with the sights misses high, so no
+# weapon sets it (DECISIONS 62). Positive pitch is nose down (Unity: +x turns +z towards -y).
 # The pitch is on by default only for weapons with a sight kit: older configs tuned their landmarks
-# (stand-ins for missing leaves, notch bottoms, drum tops) and aim_drop_mm for a pose parallel to the
-# bore, and keep it unless they set "aim_pitch": true (re-measure rear_sight as the aperture centre or
-# notch top first).
+# (stand-ins for missing leaves, notch bottoms, drum tops) for a pose parallel to the bore, and keep
+# it unless they set "aim_pitch": true (re-measure rear_sight as the aperture centre or notch top
+# first).
 AIM_PITCH = bool(CFG.get("aim_pitch", bool(SIGHT_LM)))
 AIM, AIM_ROT = None, [0.0, 0.0, 0.0]
 if "rear_sight" in LM:
     rear = lm("rear_sight")
-    drop, relief = M(float(CFG.get("aim_drop_mm", 25.0))), M(float(CFG.get("eye_relief_mm", 260.0)))
+    drop, relief = M(float(CFG.get("aim_drop_mm", 0.0))), M(float(CFG.get("eye_relief_mm", 260.0)))
     if AIM_PITCH and "front_sight" in LM:
         front = lm("front_sight")
         pitch = math.atan2(front.z - rear.z, front.y - rear.y) + math.atan2(drop, relief)
