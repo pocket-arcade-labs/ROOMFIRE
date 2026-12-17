@@ -119,6 +119,13 @@ namespace Roomfire.Recording
 #endif
         }
 
+        /// <summary>
+        /// True while a session or a concat holds the one native encoder. The match recorder, the
+        /// recap renderer and Cam Mode share it, so none may begin while this is true.
+        /// </summary>
+        public static bool IsBusy =>
+            State == EncoderState.Recording || State == EncoderState.Finishing || ConcatState == EncoderState.Recording;
+
         public static EncoderState State
         {
             get

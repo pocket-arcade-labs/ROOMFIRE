@@ -241,6 +241,7 @@ namespace Roomfire.Multiplayer
             _shownLife = LifeState.Alive;
             _reanchoring = false;
             _weapon.Controller.InfiniteReserve = true;
+            _weapon.Controller.CatalogStats = false;
             if (_equippedId != _config.DefaultWeaponId) Equip(_config.DefaultWeaponId);
             _weapon.Controller.ShooterId = 0;
             WeaponHudRequested?.Invoke(false, null);
@@ -478,8 +479,9 @@ namespace Roomfire.Multiplayer
             _shownLife = LifeState.Alive;
             _haveLastDeath = false;
             _reanchoring = false;
-            // The host counts a finite reserve; the client's counter has to run dry with it.
+            // The host counts a finite reserve from the catalog; the client's counter has to run dry with it.
             _weapon.Controller.InfiniteReserve = false;
+            _weapon.Controller.CatalogStats = true;
             _weapon.Controller.Refill();
             _ammoDeaths = _match.Local.Deaths;
             _ammoRound = _match.Objectives.Round;
@@ -526,7 +528,8 @@ namespace Roomfire.Multiplayer
         {
             _reanchoring = false;
             _marker.StopScan();
-            if (_match == null || _match.Phase != MatchPhase.Running) return;
+            // A round intermission (RoundOver) is still the match: only a finished match has left it.
+            if (_match == null || _match.Phase == MatchPhase.Ended) return;
             _state = State.Match;
             // Re-shows the death panel if the player is down; the match HUD hid it.
             _shownLife = LifeState.Alive;
@@ -666,7 +669,10 @@ namespace Roomfire.Multiplayer
             UpdateStreakMarks(me);
 
             if (me.WeaponId > 0 && me.WeaponId != _equippedId) Equip(me.WeaponId);
+            // Round 0 is "no round yet" (set at match start): the first round number to arrive is
+            // adopted without a refill, so only a real round change refills, as on the host.
             int round = _match.Objectives.Round;
+            if (_ammoRound <= 0) _ammoRound = round;
             if (me.Life == LifeState.Alive && (me.Deaths != _ammoDeaths || round != _ammoRound))
             {
                 _ammoDeaths = me.Deaths;

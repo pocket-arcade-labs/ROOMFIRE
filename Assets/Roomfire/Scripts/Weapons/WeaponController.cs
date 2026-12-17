@@ -32,14 +32,22 @@ namespace Roomfire.Weapons
         /// <summary>Extra spread from sustained fire, degrees. Decays when not firing.</summary>
         public float Bloom { get; private set; }
         /// <summary>0..1 reload progress for the HUD.</summary>
-        public float ReloadProgress => IsReloading ? Mathf.Clamp01(1f - (_reloadEnd - Time.time) / Mathf.Max(0.01f, Definition.Stats.ReloadSeconds)) : 0f;
+        public float ReloadProgress => IsReloading ? Mathf.Clamp01(1f - (_reloadEnd - Time.time) / Mathf.Max(0.01f, Stats.ReloadSeconds)) : 0f;
         /// <summary>Current total spread half-angle in degrees.</summary>
-        public float CurrentSpread => (IsAiming ? Definition.Stats.AimSpread : Definition.Stats.HipSpread) + Bloom;
+        public float CurrentSpread => (IsAiming ? Stats.AimSpread : Stats.HipSpread) + Bloom;
         /// <summary>
         /// True outside multiplayer. A multiplayer match turns it off so the reserve counts down
         /// exactly as the host's copy does (<see cref="Match"/> refuses reloads from an empty reserve).
         /// </summary>
         public bool InfiniteReserve = true;
+        /// <summary>
+        /// False outside multiplayer. A multiplayer match turns it on: the host validates shots,
+        /// reloads and ammo against <see cref="WeaponCatalog"/>, so this phone must count with the
+        /// same numbers even when the equipped asset has been tuned.
+        /// </summary>
+        public bool CatalogStats;
+        /// <summary>The numbers this weapon fires, reloads and counts ammo with (see <see cref="CatalogStats"/>).</summary>
+        public WeaponStats Stats => CatalogStats && WeaponCatalog.IsValid(Definition.Id) ? WeaponCatalog.Get(Definition.Id) : Definition.Stats;
         public int ShooterId;
 
         /// <summary>A weapon was equipped (also raised on <see cref="Init"/>).</summary>
@@ -80,8 +88,8 @@ namespace Roomfire.Weapons
         /// <summary>Full magazine and reserve, reload cancelled: what the host gives a player on every spawn.</summary>
         public void Refill()
         {
-            AmmoInMag = Definition.Stats.MagazineSize;
-            AmmoReserve = Definition.Stats.ReserveAmmo;
+            AmmoInMag = Stats.MagazineSize;
+            AmmoReserve = Stats.ReserveAmmo;
             IsReloading = false;
             Bloom = 0f;
             _nextShotTime = 0f;
@@ -93,7 +101,7 @@ namespace Roomfire.Weapons
         {
             if (Definition == null || _input == null) return;
             float now = Time.time;
-            var s = Definition.Stats;
+            var s = Stats;
 
             if (IsAiming != _input.Aiming)
             {
@@ -140,7 +148,7 @@ namespace Roomfire.Weapons
 
         private void Shoot(float now)
         {
-            var s = Definition.Stats;
+            var s = Stats;
             _nextShotTime = now + s.SecondsBetweenShots;
             AmmoInMag--;
 
@@ -201,18 +209,18 @@ namespace Roomfire.Weapons
 
         public void StartReload()
         {
-            if (IsReloading || AmmoInMag >= Definition.Stats.MagazineSize) return;
+            if (IsReloading || AmmoInMag >= Stats.MagazineSize) return;
             if (!InfiniteReserve && AmmoReserve <= 0) return;
             IsReloading = true;
             _reloadMagOutSent = false;
-            _reloadEnd = Time.time + Definition.Stats.ReloadSeconds;
+            _reloadEnd = Time.time + Stats.ReloadSeconds;
             if (_input.Aiming) _input.Aiming = false;
             ReloadStarted?.Invoke();
         }
 
         private void FinishReload()
         {
-            int need = Definition.Stats.MagazineSize - AmmoInMag;
+            int need = Stats.MagazineSize - AmmoInMag;
             int take = InfiniteReserve ? need : Mathf.Min(need, AmmoReserve);
             AmmoInMag += take;
             if (!InfiniteReserve) AmmoReserve -= take;

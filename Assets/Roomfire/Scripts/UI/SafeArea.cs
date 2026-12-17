@@ -47,7 +47,6 @@ namespace Roomfire.UI
         {
             var area = doc.gameObject.AddComponent<SafeArea>();
             area._root = doc.rootVisualElement;
-            area._root.AddToClassList("rf-safe-root");
             area._root.pickingMode = PickingMode.Ignore;
             area._root.RegisterCallback<GeometryChangedEvent>(_ => area.Apply());
             area.Apply();

@@ -21,6 +21,10 @@
     --rf-ink-dim: rgba(242, 241, 236, 0.64);
     --rf-plate: rgba(14, 15, 16, 0.6);
     --rf-plate-strong: rgba(14, 15, 16, 0.86);
+    /* Veil that dims the live view behind a sheet; the scene stays readable through it. */
+    --rf-scrim: rgba(14, 15, 16, 0.55);
+    /* Plain white behind the origin marker, so the camera scanning it sees high contrast. */
+    --rf-marker-paper: rgb(255, 255, 255);
     --rf-hairline: rgba(242, 241, 236, 0.28);
     --rf-accent: rgb(232, 93, 42);
     --rf-alpha: rgb(76, 145, 224);

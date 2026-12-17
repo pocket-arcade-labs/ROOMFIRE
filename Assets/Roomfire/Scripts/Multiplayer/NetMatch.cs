@@ -190,6 +190,7 @@ namespace Roomfire.Multiplayer
             _interact.Clear();
             _sentries.Clear();
             Objectives.Mode = mode;
+            Objectives.Round = 0; // no round yet: the last match's count must not read as a round change
             HostMatch.Start(Session.Now);
             foreach (var id in _scratchIds) SendSetup(id);
             BroadcastSnapshot();
@@ -544,6 +545,7 @@ namespace Roomfire.Multiplayer
                     FloorY = r.F32();
                     Layout = ObjectiveLayout.FromBases(SharedOrigin.ToV3(BaseAlpha), SharedOrigin.ToV3(BaseBravo));
                     Objectives.Mode = Mode;
+                    Objectives.Round = 0; // no round yet: the last match's count must not read as a round change
                     break;
                 case NetMsg.Interact when Session.IsHost:
                     _interact[from] = r.Bool();

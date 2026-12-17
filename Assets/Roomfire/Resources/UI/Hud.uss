@@ -66,8 +66,8 @@
     justify-content: center;
 }
 .rf-backdrop { background-color: var(--rf-plate-strong); }
-.rf-backdrop--dim { background-color: rgba(14, 15, 16, 0.55); }
-.rf-backdrop--light { background-color: rgb(255, 255, 255); }
+.rf-backdrop--dim { background-color: var(--rf-scrim); }
+.rf-backdrop--light { background-color: var(--rf-marker-paper); }
 .rf-overlay .rf-title { margin-bottom: var(--rf-space-3); }
 .rf-overlay .rf-label { white-space: normal; margin-bottom: var(--rf-space-2); font-size: 30px; -unity-font: var(--rf-font-medium); }
 .rf-hidden { display: none; }

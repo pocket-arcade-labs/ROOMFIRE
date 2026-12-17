@@ -224,7 +224,7 @@ namespace Roomfire.UI
             {
                 _shownMag = mag;
                 _ammoMag.text = Numbers[Mathf.Clamp(mag, 0, Numbers.Length - 1)];
-                bool low = mag <= Mathf.Max(1, _weapon.Definition.Stats.MagazineSize / 4);
+                bool low = mag <= Mathf.Max(1, _weapon.Stats.MagazineSize / 4);
                 if (low != _shownLow)
                 {
                     _shownLow = low;

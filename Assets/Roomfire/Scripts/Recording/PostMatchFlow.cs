@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using Roomfire.CameraRig;
 using Roomfire.Core;
 using Roomfire.UI;
@@ -12,6 +13,8 @@ namespace Roomfire.Recording
     /// only starts once gameplay has stopped, so it never costs gameplay frame rate (spec §11.4).
     /// The results come first: the recap builds behind them and the share screen opens only from
     /// WATCH RECAP (<see cref="OpenRecap"/>), showing progress, the video or the failure.
+    /// Starting the next match abandons a recap that is still building: the match recorder, the
+    /// renderer and Cam Mode share one native encoder, and the recap must not encode during play.
     /// </summary>
     public sealed class PostMatchFlow : MonoBehaviour
     {
@@ -20,6 +23,7 @@ namespace Roomfire.Recording
         private ShareScreen _share;
         private Func<RecapData> _data;
         private MatchRecording _recording;
+        private Coroutine _beginning;
 
         public MatchRecorder Recorder => _recorder;
 
@@ -42,10 +46,24 @@ namespace Roomfire.Recording
             };
         }
 
-        /// <summary>Starts recording a match; a share screen left open from the last one closes.</summary>
+        /// <summary>
+        /// Starts recording a match; a share screen left open from the last one closes and a recap
+        /// still building for it is abandoned. Recording starts once the encoder is free, which is
+        /// at once unless the last recap or recording was still finishing.
+        /// </summary>
         public void Begin(MatchRecorderOptions options)
         {
             _share.Close();
+            _data = null; // a recording still finishing must not start a recap mid-match
+            _renderer.Cancel();
+            if (_beginning != null) StopCoroutine(_beginning);
+            _beginning = StartCoroutine(BeginWhenFree(options));
+        }
+
+        private IEnumerator BeginWhenFree(MatchRecorderOptions options)
+        {
+            while (_recorder.IsFinishing || ClipEncoder.IsBusy) yield return null;
+            _beginning = null;
             _recorder.Begin(options);
         }
 
@@ -76,6 +94,7 @@ namespace Roomfire.Recording
         public void Cancel()
         {
             _data = null;
+            if (_beginning != null) { StopCoroutine(_beginning); _beginning = null; }
             if (_recorder.IsRecording) _recorder.End();
         }
 

@@ -44,6 +44,7 @@ namespace Roomfire.Recording
         private long _audioPushed; // samples (interleaved)
         private long _framesDelivered;
         private float[] _audioChunk;
+        private Coroutine _routine;
 
         public bool IsRendering { get; private set; }
         public float Progress { get; private set; }
@@ -61,8 +62,22 @@ namespace Roomfire.Recording
 
         public void Render(MatchRecording rec, RecapData data, MusicTrack music)
         {
-            if (IsRendering) return;
-            StartCoroutine(RenderRoutine(rec, data, music ?? MusicTrack.Default()));
+            if (IsRendering) Cancel();
+            _routine = StartCoroutine(RenderRoutine(rec, data, music ?? MusicTrack.Default()));
+        }
+
+        /// <summary>
+        /// Abandons a render in progress without raising Completed or Failed: a new match is starting
+        /// and the recap must not encode during gameplay (spec §11.4). The encoder is told to end; it
+        /// is free again once <see cref="ClipEncoder.IsBusy"/> is false.
+        /// </summary>
+        public void Cancel()
+        {
+            if (!IsRendering) return;
+            StopCoroutine(_routine);
+            _routine = null;
+            if (ClipEncoder.State == EncoderState.Recording) ClipEncoder.End();
+            Cleanup();
         }
 
         private IEnumerator RenderRoutine(MatchRecording rec, RecapData data, MusicTrack music)
@@ -323,17 +338,23 @@ namespace Roomfire.Recording
 
         private void Finish(bool ok)
         {
-            if (_compositor != null) { _compositor.Dispose(); _compositor = null; }
-            if (_cards != null) { Destroy(_cards.gameObject); _cards = null; }
-            if (_player != null) { Destroy(_player); _player = null; _playerPath = null; }
-            _mix = null;
-            IsRendering = false;
+            _routine = null;
+            Cleanup();
             if (ok)
             {
                 SetProgress(1f);
                 Completed?.Invoke(OutputPath);
             }
             else Failed?.Invoke();
+        }
+
+        private void Cleanup()
+        {
+            if (_compositor != null) { _compositor.Dispose(); _compositor = null; }
+            if (_cards != null) { Destroy(_cards.gameObject); _cards = null; }
+            if (_player != null) { Destroy(_player); _player = null; _playerPath = null; }
+            _mix = null;
+            IsRendering = false;
         }
     }
 }

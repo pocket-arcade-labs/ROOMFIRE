@@ -12,7 +12,12 @@ in a normally lit room. Record device, OS version and build number.
 - [ ] `ROOMFIRE_match.markers.json` lists every kill at the right time.
 
 ## Recap
-- [ ] Share screen opens at match end with a moving progress bar.
+- [ ] Results show at match end; WATCH RECAP opens the share screen with a moving
+      progress bar, or the finished video.
+- [ ] PLAY AGAIN or BACK TO ROOM while the recap is still building: the next
+      match records normally (its recap is its own, not the last match's) and
+      play does not stutter from encoding.
+- [ ] Cam Mode REC while a recap is still building says so and records nothing.
 - [ ] Recap is 1080x1920, 19–34 s, intro → highlights → stats → outro.
 - [ ] Cuts land on beats; the final kill is included; no frozen frames.
 - [ ] Stats card matches the scoreboard (kills, K/D, accuracy, MVP badge).
@@ -24,3 +29,9 @@ in a normally lit room. Record device, OS version and build number.
 - [ ] TikTok, Reels, Stories, WhatsApp each open with the video attached.
 - [ ] SAVE puts the file in Photos / Movies/ROOMFIRE; SAVE FULL MATCH in creator mode.
 - [ ] Cam Mode REC clip also opens the share screen.
+
+## Known issues
+- Pausing Defend the Room (MENU) freezes the game, but the match recording runs
+  on real time: the recap can include the frozen scene, and moment times count
+  the pause. Cam Mode also keeps recording while the pause sheet is open.
+  Check on device how it looks before deciding whether recording should pause.

@@ -67,6 +67,12 @@ namespace Roomfire.Recording
                 _hud.ShowToast("Saving the last clip");
                 return;
             }
+            if (ClipEncoder.IsBusy)
+            {
+                // The match recap shares the encoder and is still being made.
+                _hud.ShowToast("Still making the recap");
+                return;
+            }
             OutputSize(out int w, out int h);
             if (_compositor == null || _compositor.Width != w)
             {

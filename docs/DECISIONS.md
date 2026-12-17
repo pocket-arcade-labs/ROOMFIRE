@@ -339,3 +339,20 @@ Format: date — decision — why.
     brushed-steel reticle and ROOM, orange FIRE, a small sharp orange core.
     Variants with a large glowing or blurred orange centre were rejected as
     unclear. Any later logo work keeps the centre small and crisp.
+
+50. **2026-12-17 — Starting the next match abandons an unfinished recap;
+    multiplayer counts ammo from the catalog.** The match recorder, the recap
+    renderer and Cam Mode share one native encoder, and the recap must not
+    encode during play (spec §11.4). Now that the results come before the
+    recap (decision 46), PLAY AGAIN is one tap away while the recap is still
+    building, so starting the next match (or run) stops that render and drops
+    it; the new match starts recording once the encoder has finished closing,
+    normally within a second. Cam Mode REC refuses to start while the recap is
+    still being made. In a multiplayer match the weapon counts magazine,
+    reserve, reload time and fire rate from `WeaponCatalog`, the numbers the
+    host checks, rather than from the weapon asset, so tuning an asset cannot
+    make a phone disagree with the host; outside multiplayer the asset still
+    rules. A re-anchor that finishes during a Search and Destroy round break
+    returns to the match. Pausing Defend the Room does not pause the match
+    recording yet; that is listed as a known issue in the §11 play-test
+    checklist until it has been seen on a device.
