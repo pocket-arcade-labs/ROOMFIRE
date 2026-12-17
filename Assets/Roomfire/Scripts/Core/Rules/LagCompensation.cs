@@ -120,3 +120,28 @@ namespace Roomfire.Core
         }
     }
 }
+
+namespace Roomfire.Core
+{
+    /// <summary>
+    /// Host-side hit check for a shot claim (spec §5.3.4). The ray is the shooter's own pose at
+    /// the shot time from the host's pose history, never a ray the client sent; the target is its
+    /// capsule rewound to the same time (≤ 150 ms). Returns the distance the host measured.
+    /// </summary>
+    public static class ShotResolver
+    {
+        public static bool Resolve(PoseHistory shooter, PoseHistory target, double shotTime, double now, float floorY,
+            float maxRange, bool bodyCheckAvailable, out float distance)
+        {
+            distance = 0f;
+            if (shooter == null || target == null || shooter.Count == 0 || target.Count == 0) return false;
+            if (!shooter.Sample(shotTime, now, out var s) || !target.Sample(shotTime, now, out var t)) return false;
+            float flen = s.Forward.Length;
+            if (flen < 1e-4f) return false;
+            var dir = s.Forward * (1f / flen);
+            PlayerCapsule.Axis(in t, floorY, out var bottom, out var top);
+            float radius = bodyCheckAvailable ? PlayerCapsule.Radius : PlayerCapsule.RadiusUnconfirmed;
+            return PlayerCapsule.Raycast(s.Position, dir, maxRange > 0f ? maxRange : 100f, bottom, top, radius, out distance);
+        }
+    }
+}
