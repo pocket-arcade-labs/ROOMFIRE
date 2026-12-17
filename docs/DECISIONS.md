@@ -284,7 +284,9 @@ Format: date — decision — why.
     the eye filled the screen when aiming. Hip is now 6.5 cm right, 12.5 cm
     down, 21 cm forward with a small inward turn and lean
     (`WeaponDefinition.HipRotation`, blended out while aiming), and the aim
-    pose holds the rear sight 19 cm ahead of the eye. Because the player sees
+    pose centres the weapon with the rear sight 26 cm ahead of the eye and
+    25 mm under the eye line: the crosshair stays the aiming mark and the
+    person being aimed at stays visible above the sights. Because the player sees
     a weapon from behind and above, the decimator keeps about three times the
     triangle density on the surfaces the two game cameras see.
 

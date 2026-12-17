@@ -3,7 +3,7 @@ First-person preview of a built weapon, framed the way the game frames it.
 
     python -I fp_preview.py <root> <Name> <out.jpg> [--pose hip|aim] [--pos x,y,z] [--rot pitch,yaw,roll]
         [--fov 52] [--size 1080x2340] [--samples 48] [--backdrop room.jpg] [--light interior]
-        [--level 0.32] [--exposure 0] [--lod 0]
+        [--level 0.14] [--tint r,g,b] [--exposure 0] [--lod 0]
 
 <root> holds Assets/Roomfire/Art/Weapons/<Name>/ (the repository, or a build's --out-root). The
 script reads what Unity reads, the exported FBX and the four PNG maps, and places them as the
@@ -45,7 +45,8 @@ W, H = (int(v) for v in opt("--size", "1080x2340").split("x"))
 SAMPLES = int(opt("--samples", 48))
 BACKDROP = opt("--backdrop", None)
 LIGHT = opt("--light", "interior")
-LEVEL = float(opt("--level", 0.32))          # mean radiance of the room light after scaling; 0.18 is a dim room
+LEVEL = float(opt("--level", 0.14))          # mean radiance of the room light after scaling
+TINT = floats(opt("--tint", "1,1,1"))         # colour of the room's light, e.g. 1,0.86,0.68 for warm lamps
 EXPOSURE = float(opt("--exposure", 0.0))
 LOD = int(opt("--lod", 0))
 
@@ -161,7 +162,7 @@ mean = (texels * solid).sum((0, 1)) / (solid.sum() * ew)
 balance = wn.new("ShaderNodeMixRGB")
 balance.blend_type = "MULTIPLY"
 balance.inputs["Fac"].default_value = 1.0
-balance.inputs["Color2"].default_value = (*(LEVEL / mean).tolist(), 1.0)
+balance.inputs["Color2"].default_value = (*(LEVEL / mean * np.array(TINT)).tolist(), 1.0)
 wl.new(env.outputs["Color"], balance.inputs["Color1"])
 wl.new(balance.outputs["Color"], bg.inputs["Color"])
 bg.inputs["Strength"].default_value = 1.0

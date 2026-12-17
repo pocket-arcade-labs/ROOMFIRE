@@ -629,15 +629,17 @@ def apply_modifier(obj, mod):
 # Where the game holds the weapon, in camera space: position in metres, Unity euler angles in degrees
 # (pitch, yaw, roll). The view-model camera is a portrait phone, 52 degrees top to bottom and about
 # 25 across, so the hip pose brings the weapon in from the lower right corner, turned and leaned a
-# little inwards, and the aim pose puts the rear sight on the eye line well ahead of the eye, or the
-# sight would fill the screen.
+# little inwards, and the aim pose centres the weapon with the rear sight well ahead of the eye.
 LM = CFG.get("landmarks", {})
 HIP = [float(v) for v in CFG.get("hip", [0.065, -0.125, 0.21])]
 HIP_ROT = [float(v) for v in CFG.get("hip_rot", [-1.0, -5.0, 5.0])]
 AIM = None
 if "rear_sight" in LM:
     rear = from_measure_mm(0.0, LM["rear_sight"][-2], LM["rear_sight"][-1])
-    AIM = [0.0, round(-rear.z, 4), round(M(float(CFG.get("eye_relief_mm", 190.0))) - rear.y, 4)]
+    # The crosshair is the aiming mark in this game, so the sights sit a little under it and leave the
+    # target in view: on a screen this narrow a sight on the eye line hides whoever is being aimed at.
+    AIM = [0.0, round(-rear.z - M(float(CFG.get("aim_drop_mm", 25.0))), 4),
+           round(M(float(CFG.get("eye_relief_mm", 260.0))) - rear.y, 4)]
 VIEW_HALF_V = math.tan(math.radians(26.0))
 VIEW_HALF_H = VIEW_HALF_V * 9.0 / 19.5
 
