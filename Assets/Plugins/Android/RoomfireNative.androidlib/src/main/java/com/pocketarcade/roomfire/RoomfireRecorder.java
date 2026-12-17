@@ -4,6 +4,7 @@ import android.media.Image;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
+import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.media.MediaMuxer;
 import android.util.Log;
@@ -11,23 +12,36 @@ import android.util.Log;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.Locale;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 /**
- * ROOMFIRE native clip encoder (Android): NV12 frames + float PCM -> H.264/HEVC + AAC in an .mp4.
- * Called from C# through raw JNI. push* copy the caller's direct buffers into pooled arrays and
- * return; a single worker thread feeds MediaCodec and MediaMuxer. Frames are dropped (never
- * queued without bound) when the encoder falls behind, so gameplay never waits on it.
+ * ROOMFIRE native clip encoder (Android): NV12 frames + float PCM -> H.264/HEVC + AAC in .mp4 files.
+ *
+ * Modes (same contract as the iOS encoder):
+ *  - single file: segmentSeconds == 0, path is the output file.
+ *  - segmented:   segmentSeconds > 0, path is a prefix; files are prefix_00000.mp4, ... A new file starts at
+ *                 the first key frame after the current one reaches segmentSeconds (key frames every second).
+ *  - offline:     realtime == false; callers poll canAcceptVideo() instead of having frames dropped.
+ * Timestamps are microseconds on the recording clock. push* copy the caller's direct buffers into pooled
+ * arrays and return; one worker thread feeds the codecs and muxers.
  */
 public final class RoomfireRecorder {
     private static final String TAG = "ROOMFIRE";
     private static final int IDLE = 0, RECORDING = 1, FINISHING = 2, DONE = 3, FAILED = -1;
     private static final int POOL = 4;
+    private static final int MAX_TRACKS = 2;
+    private static final int MAX_SEGMENTS = 1024;
     private static final long TIMEOUT_US = 5_000;
 
     private static volatile int state = IDLE;
+    private static volatile int concatState = IDLE;
     private static Worker worker;
+    private static final long[] segStart = new long[MAX_SEGMENTS];
+    private static final long[] segEnd = new long[MAX_SEGMENTS];
+    private static volatile int segCount;
 
     private RoomfireRecorder() {}
 
@@ -41,10 +55,14 @@ public final class RoomfireRecorder {
     }
 
     public static synchronized boolean begin(String path, int w, int h, int fps, int bitrate, boolean hevc,
-                                             int sampleRate, int channels, int audioBitrate) {
+                                             int sampleRate, int channels, int audioBitrate,
+                                             int audioTracks, float segmentSeconds, boolean realtime) {
         if (state == RECORDING || state == FINISHING) return false;
         try {
-            worker = new Worker(path, w, h, fps, bitrate, hevc && hevcSupported(), sampleRate, channels, audioBitrate);
+            segCount = 0;
+            int tracks = (sampleRate > 0 && channels > 0) ? Math.max(0, Math.min(audioTracks, MAX_TRACKS)) : 0;
+            worker = new Worker(path, w, h, fps, bitrate, hevc && hevcSupported(), sampleRate, channels, audioBitrate,
+                    tracks, segmentSeconds, realtime);
             state = RECORDING;
             worker.start();
             return true;
@@ -55,20 +73,25 @@ public final class RoomfireRecorder {
         }
     }
 
+    public static boolean canAcceptVideo() {
+        Worker wk = worker;
+        return state == RECORDING && wk != null && !wk.freeFrames.isEmpty();
+    }
+
     public static void pushVideo(ByteBuffer nv12, int length, long ptsMicros) {
         Worker wk = worker;
         if (state != RECORDING || wk == null) return;
         Frame f = wk.freeFrames.poll();
-        if (f == null) return; // encoder behind: drop
+        if (f == null) return; // encoder behind: drop (offline callers check canAcceptVideo first)
         nv12.position(0);
         nv12.get(f.data, 0, Math.min(length, f.data.length));
         f.pts = ptsMicros;
         wk.frames.offer(f);
     }
 
-    public static void pushAudio(ByteBuffer samples, int count) {
+    public static void pushAudio(int track, ByteBuffer samples, int count) {
         Worker wk = worker;
-        if (state != RECORDING || wk == null || wk.audioCodec == null) return;
+        if (state != RECORDING || wk == null || track < 0 || track >= wk.audioCodecs.length) return;
         Chunk c = wk.freeChunks.poll();
         if (c == null) return;
         FloatBuffer fb = samples.order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -79,6 +102,7 @@ public final class RoomfireRecorder {
             c.pcm[i] = (short) (v * 32767f);
         }
         c.count = n;
+        c.track = track;
         wk.chunks.offer(c);
     }
 
@@ -89,8 +113,60 @@ public final class RoomfireRecorder {
         if (wk != null) wk.interrupt();
     }
 
-    public static int state() {
-        return state;
+    public static int state() { return state; }
+    public static int segmentCount() { return segCount; }
+    public static long segmentStart(int i) { return i >= 0 && i < segCount ? segStart[i] : -1; }
+    public static long segmentEnd(int i) { return i >= 0 && i < segCount ? segEnd[i] : -1; }
+
+    // ---- Lossless concatenation of segment files (creator mode).
+    public static int concatState() { return concatState; }
+
+    public static void concat(final String newlineSeparatedPaths, final String outPath) {
+        concatState = RECORDING;
+        new Thread(() -> {
+            MediaMuxer muxer = null;
+            try {
+                String[] paths = newlineSeparatedPaths.split("\n");
+                muxer = new MediaMuxer(outPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+                int[] outTracks = null;
+                ByteBuffer buf = ByteBuffer.allocate(4 << 20);
+                MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+                long offset = 0;
+                for (String p : paths) {
+                    if (p.isEmpty()) continue;
+                    MediaExtractor ex = new MediaExtractor();
+                    ex.setDataSource(p);
+                    int n = ex.getTrackCount();
+                    if (outTracks == null) {
+                        outTracks = new int[n];
+                        for (int t = 0; t < n; t++) outTracks[t] = muxer.addTrack(ex.getTrackFormat(t));
+                        muxer.start();
+                    }
+                    long first = Long.MAX_VALUE, last = 0;
+                    for (int t = 0; t < Math.min(n, outTracks.length); t++) ex.selectTrack(t);
+                    while (true) {
+                        int size = ex.readSampleData(buf, 0);
+                        if (size < 0) break;
+                        int t = ex.getSampleTrackIndex();
+                        long pts = ex.getSampleTime();
+                        if (first == Long.MAX_VALUE) first = pts;
+                        info.set(0, size, offset + (pts - first), ex.getSampleFlags() & MediaCodec.BUFFER_FLAG_KEY_FRAME);
+                        if (t < outTracks.length) muxer.writeSampleData(outTracks[t], buf, info);
+                        last = Math.max(last, pts);
+                        ex.advance();
+                    }
+                    ex.release();
+                    if (first != Long.MAX_VALUE) offset += (last - first) + 33_333;
+                }
+                if (outTracks != null) muxer.stop();
+                concatState = DONE;
+            } catch (Exception e) {
+                Log.e(TAG, "concat failed", e);
+                concatState = FAILED;
+            } finally {
+                if (muxer != null) muxer.release();
+            }
+        }, "RoomfireConcat").start();
     }
 
     private static final class Frame {
@@ -102,31 +178,40 @@ public final class RoomfireRecorder {
     private static final class Chunk {
         final short[] pcm;
         int count;
+        int track;
         Chunk(int size) { pcm = new short[size]; }
     }
 
     private static final class Worker extends Thread {
         final ArrayBlockingQueue<Frame> frames = new ArrayBlockingQueue<>(POOL);
         final ArrayBlockingQueue<Frame> freeFrames = new ArrayBlockingQueue<>(POOL);
-        final ArrayBlockingQueue<Chunk> chunks = new ArrayBlockingQueue<>(64);
-        final ArrayBlockingQueue<Chunk> freeChunks = new ArrayBlockingQueue<>(64);
+        final ArrayBlockingQueue<Chunk> chunks = new ArrayBlockingQueue<>(96);
+        final ArrayBlockingQueue<Chunk> freeChunks = new ArrayBlockingQueue<>(96);
+        final String path;
         final int w, h, sampleRate, channels;
+        final long segmentUs;
         final MediaCodec videoCodec;
-        final MediaCodec audioCodec;
-        final MediaMuxer muxer;
+        final MediaCodec[] audioCodecs;
+        final long[] audioFrames;
         final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-        int videoTrack = -1, audioTrack = -1;
+        MediaFormat videoFormat;
+        final MediaFormat[] audioFormats;
+        MediaMuxer muxer;
+        int videoTrack = -1;
+        final int[] audioTrack;
         boolean muxing;
         boolean videoKeySeen;
-        long audioFrames;
         long lastVideoPts = -1;
+        long lastWrittenVideoPts = -1;
 
-        Worker(String path, int w, int h, int fps, int bitrate, boolean hevc,
-               int sampleRate, int channels, int audioBitrate) throws Exception {
+        Worker(String path, int w, int h, int fps, int bitrate, boolean hevc, int sampleRate, int channels,
+               int audioBitrate, int tracks, float segmentSeconds, boolean realtime) throws Exception {
             super("RoomfireRecorder");
+            this.path = path;
             this.w = w; this.h = h; this.sampleRate = sampleRate; this.channels = channels;
+            this.segmentUs = segmentSeconds > 0 ? (long) (segmentSeconds * 1_000_000L) : 0;
             for (int i = 0; i < POOL; i++) freeFrames.add(new Frame(w * h * 3 / 2));
-            for (int i = 0; i < 64; i++) freeChunks.add(new Chunk(Math.max(1, sampleRate * Math.max(1, channels) / 2)));
+            for (int i = 0; i < 96; i++) freeChunks.add(new Chunk(Math.max(1, sampleRate * Math.max(1, channels) / 2)));
 
             String mime = hevc ? MediaFormat.MIMETYPE_VIDEO_HEVC : MediaFormat.MIMETYPE_VIDEO_AVC;
             MediaFormat vf = MediaFormat.createVideoFormat(mime, w, h);
@@ -137,22 +222,68 @@ public final class RoomfireRecorder {
             vf.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709);
             vf.setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED);
             vf.setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
+            if (!realtime) vf.setInteger(MediaFormat.KEY_PRIORITY, 1); // best effort, not real time
             videoCodec = MediaCodec.createEncoderByType(mime);
             videoCodec.configure(vf, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
 
-            if (sampleRate > 0 && channels > 0) {
+            audioCodecs = new MediaCodec[tracks];
+            audioFormats = new MediaFormat[tracks];
+            audioTrack = new int[tracks];
+            audioFrames = new long[tracks];
+            for (int t = 0; t < tracks; t++) {
                 MediaFormat af = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, channels);
                 af.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
                 af.setInteger(MediaFormat.KEY_BIT_RATE, audioBitrate);
                 af.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, sampleRate * channels);
-                audioCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
-                audioCodec.configure(af, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
-            } else {
-                audioCodec = null;
+                audioCodecs[t] = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
+                audioCodecs[t].configure(af, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+                audioTrack[t] = -1;
             }
-            muxer = new MediaMuxer(path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            openMuxer();
             videoCodec.start();
-            if (audioCodec != null) audioCodec.start();
+            for (MediaCodec c : audioCodecs) c.start();
+        }
+
+        private String currentPath() {
+            return segmentUs > 0 ? String.format(Locale.ROOT, "%s_%05d.mp4", path, segCount) : path;
+        }
+
+        private void openMuxer() throws Exception {
+            muxer = new MediaMuxer(currentPath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            segStart[segCount] = -1;
+            segEnd[segCount] = -1;
+            segCount++;
+            muxing = false;
+            videoTrack = -1;
+            for (int t = 0; t < audioTrack.length; t++) audioTrack[t] = -1;
+            if (videoFormat != null) {
+                // Formats are known after the first segment: start straight away.
+                videoTrack = muxer.addTrack(videoFormat);
+                for (int t = 0; t < audioFormats.length; t++) audioTrack[t] = muxer.addTrack(audioFormats[t]);
+                muxer.start();
+                muxing = true;
+            }
+        }
+
+        private void closeMuxer() {
+            segEnd[segCount - 1] = lastWrittenVideoPts;
+            try {
+                if (muxing) muxer.stop();
+            } catch (Exception e) {
+                Log.e(TAG, "muxer stop failed", e);
+            }
+            muxer.release();
+            muxer = null;
+            muxing = false;
+        }
+
+        private void maybeStart() {
+            if (muxing || videoFormat == null) return;
+            for (MediaFormat f : audioFormats) if (f == null) return;
+            videoTrack = muxer.addTrack(videoFormat);
+            for (int t = 0; t < audioFormats.length; t++) audioTrack[t] = muxer.addTrack(audioFormats[t]);
+            muxer.start();
+            muxing = true;
         }
 
         @Override
@@ -175,11 +306,11 @@ public final class RoomfireRecorder {
                         encodeAudio(c);
                         freeChunks.offer(c);
                     }
-                    drain(videoCodec, false, true);
-                    if (audioCodec != null) drain(audioCodec, false, false);
+                    drainVideo(false);
+                    for (int t = 0; t < audioCodecs.length; t++) drainAudio(t, false);
                 }
                 signalEnd();
-                ok = muxing;
+                ok = lastWrittenVideoPts >= 0;
             } catch (Exception e) {
                 Log.e(TAG, "recorder failed", e);
             } finally {
@@ -219,69 +350,101 @@ public final class RoomfireRecorder {
         }
 
         private void encodeAudio(Chunk c) {
+            MediaCodec codec = audioCodecs[c.track];
             int offset = 0;
             while (offset < c.count) {
-                int index = audioCodec.dequeueInputBuffer(TIMEOUT_US);
+                int index = codec.dequeueInputBuffer(TIMEOUT_US);
                 if (index < 0) return;
-                ByteBuffer in = audioCodec.getInputBuffer(index);
+                ByteBuffer in = codec.getInputBuffer(index);
                 in.clear();
                 in.order(ByteOrder.nativeOrder());
                 int n = Math.min(c.count - offset, in.remaining() / 2);
                 n -= n % channels;
-                if (n <= 0) { audioCodec.queueInputBuffer(index, 0, 0, 0, 0); return; }
+                if (n <= 0) { codec.queueInputBuffer(index, 0, 0, 0, 0); return; }
                 in.asShortBuffer().put(c.pcm, offset, n);
-                long pts = audioFrames * 1_000_000L / sampleRate;
-                audioFrames += n / channels;
-                audioCodec.queueInputBuffer(index, 0, n * 2, pts, 0);
+                long pts = audioFrames[c.track] * 1_000_000L / sampleRate;
+                audioFrames[c.track] += n / channels;
+                codec.queueInputBuffer(index, 0, n * 2, pts, 0);
                 offset += n;
             }
         }
 
-        private void signalEnd() {
+        private void signalEnd() throws Exception {
             int vi = videoCodec.dequeueInputBuffer(100_000);
             if (vi >= 0) videoCodec.queueInputBuffer(vi, 0, 0, Math.max(0, lastVideoPts + 1), MediaCodec.BUFFER_FLAG_END_OF_STREAM);
-            if (audioCodec != null) {
-                int ai = audioCodec.dequeueInputBuffer(100_000);
-                if (ai >= 0) audioCodec.queueInputBuffer(ai, 0, 0, audioFrames * 1_000_000L / sampleRate, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+            for (int t = 0; t < audioCodecs.length; t++) {
+                int ai = audioCodecs[t].dequeueInputBuffer(100_000);
+                if (ai >= 0) audioCodecs[t].queueInputBuffer(ai, 0, 0, audioFrames[t] * 1_000_000L / sampleRate,
+                        MediaCodec.BUFFER_FLAG_END_OF_STREAM);
             }
             long deadline = System.currentTimeMillis() + 3000;
-            boolean vDone = false, aDone = audioCodec == null;
-            while ((!vDone || !aDone) && System.currentTimeMillis() < deadline) {
-                if (!vDone) vDone = drain(videoCodec, true, true);
-                if (!aDone) aDone = drain(audioCodec, true, false);
+            boolean vDone = false;
+            boolean[] aDone = new boolean[audioCodecs.length];
+            while (System.currentTimeMillis() < deadline) {
+                if (!vDone) vDone = drainVideo(true);
+                boolean all = vDone;
+                for (int t = 0; t < audioCodecs.length; t++) {
+                    if (!aDone[t]) aDone[t] = drainAudio(t, true);
+                    all &= aDone[t];
+                }
+                if (all) break;
             }
         }
 
-        /** Returns true once end-of-stream has come out of this codec. */
-        private boolean drain(MediaCodec codec, boolean ending, boolean isVideo) {
+        private boolean drainVideo(boolean ending) throws Exception {
+            while (true) {
+                int index = videoCodec.dequeueOutputBuffer(info, ending ? TIMEOUT_US : 0);
+                if (index == MediaCodec.INFO_TRY_AGAIN_LATER) return false;
+                if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    videoFormat = videoCodec.getOutputFormat();
+                    maybeStart();
+                    continue;
+                }
+                if (index < 0) continue;
+                ByteBuffer out = videoCodec.getOutputBuffer(index);
+                boolean config = (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
+                boolean key = (info.flags & MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0;
+                if (!config && info.size > 0 && out != null) {
+                    // Segment rotation on the first key frame past the boundary.
+                    int cur = segCount - 1;
+                    if (key && segmentUs > 0 && muxing && segStart[cur] >= 0
+                            && info.presentationTimeUs - segStart[cur] >= segmentUs && segCount < MAX_SEGMENTS) {
+                        closeMuxer();
+                        openMuxer();
+                    }
+                    if (muxing && !videoKeySeen && key) videoKeySeen = true;
+                    if (muxing && videoKeySeen) {
+                        out.position(info.offset);
+                        out.limit(info.offset + info.size);
+                        muxer.writeSampleData(videoTrack, out, info);
+                        if (segStart[segCount - 1] < 0) segStart[segCount - 1] = info.presentationTimeUs;
+                        lastWrittenVideoPts = info.presentationTimeUs;
+                    }
+                }
+                videoCodec.releaseOutputBuffer(index, false);
+                if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return true;
+            }
+        }
+
+        private boolean drainAudio(int t, boolean ending) {
+            MediaCodec codec = audioCodecs[t];
             while (true) {
                 int index = codec.dequeueOutputBuffer(info, ending ? TIMEOUT_US : 0);
                 if (index == MediaCodec.INFO_TRY_AGAIN_LATER) return false;
                 if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    if (isVideo) videoTrack = muxer.addTrack(codec.getOutputFormat());
-                    else audioTrack = muxer.addTrack(codec.getOutputFormat());
-                    if (!muxing && videoTrack >= 0 && (audioCodec == null || audioTrack >= 0)) {
-                        muxer.start();
-                        muxing = true;
-                        android.os.Bundle sync = new android.os.Bundle();
-                        sync.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
-                        videoCodec.setParameters(sync);
-                    }
+                    audioFormats[t] = codec.getOutputFormat();
+                    maybeStart();
                     continue;
                 }
                 if (index < 0) continue;
                 ByteBuffer out = codec.getOutputBuffer(index);
                 boolean config = (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
-                if (isVideo && muxing && !videoKeySeen && (info.flags & MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0)
-                    videoKeySeen = true;
-                boolean usable = !isVideo || videoKeySeen;
-                if (muxing && usable && !config && info.size > 0 && out != null) {
+                // Audio before the first written video frame of a file is dropped so every file starts on video.
+                if (muxing && videoKeySeen && segStart[segCount - 1] >= 0 && !config && info.size > 0 && out != null) {
                     out.position(info.offset);
                     out.limit(info.offset + info.size);
-                    muxer.writeSampleData(isVideo ? videoTrack : audioTrack, out, info);
+                    muxer.writeSampleData(audioTrack[t], out, info);
                 }
-                // Samples produced before the muxer starts (waiting for the other track), and video
-                // before the first key frame, are dropped: at most a few frames at the start.
                 codec.releaseOutputBuffer(index, false);
                 if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return true;
             }
@@ -290,17 +453,11 @@ public final class RoomfireRecorder {
         private void release(boolean ok) {
             try { videoCodec.stop(); } catch (Exception ignored) {}
             videoCodec.release();
-            if (audioCodec != null) {
-                try { audioCodec.stop(); } catch (Exception ignored) {}
-                audioCodec.release();
+            for (MediaCodec c : audioCodecs) {
+                try { c.stop(); } catch (Exception ignored) {}
+                c.release();
             }
-            try {
-                if (muxing) muxer.stop();
-            } catch (Exception e) {
-                Log.e(TAG, "muxer stop failed", e);
-                ok = false;
-            }
-            muxer.release();
+            if (muxer != null) closeMuxer();
             state = ok ? DONE : FAILED;
         }
     }

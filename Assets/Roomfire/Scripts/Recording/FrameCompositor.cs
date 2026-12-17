@@ -21,6 +21,12 @@ namespace Roomfire.Recording
         private static readonly int WatermarkAlphaId = Shader.PropertyToID("_WatermarkAlpha");
         private static readonly int FlipId = Shader.PropertyToID("_SourceFlipY");
         private static readonly int OutSizeId = Shader.PropertyToID("_OutSize");
+        private static readonly int BlurRectsId = Shader.PropertyToID("_BlurRects");
+        private static readonly int BlurCountId = Shader.PropertyToID("_BlurCount");
+        private static readonly int OverlayId = Shader.PropertyToID("_Overlay");
+        private static readonly int OverlayOnId = Shader.PropertyToID("_OverlayOn");
+        public const int MaxBlurRects = 8;
+        private readonly Vector4[] _blur = new Vector4[MaxBlurRects];
 
         private readonly Material _material;
         private readonly RenderTexture _rgba;
@@ -63,6 +69,8 @@ namespace Roomfire.Recording
                 _buffers[i] = new NativeArray<byte>(bytes, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
             _onReadback = OnReadback;
             SetWatermark(layout);
+            SetBlurRects(_blur, 0);
+            SetOverlay(null);
         }
 
         public void SetWatermark(WatermarkLayout layout)
@@ -82,10 +90,29 @@ namespace Roomfire.Recording
             _material.SetFloat(WatermarkAlphaId, WatermarkLayout.Opacity);
         }
 
-        /// <summary>Must be called after the frame has been rendered (end of frame).</summary>
-        public void Capture(long ptsMicros)
+        public bool CanSubmit => _inFlight < MaxInFlight;
+
+        /// <summary>Faces to blur this frame (clip consent), as top-left-origin rects in output fractions.</summary>
+        public void SetBlurRects(Vector4[] rects, int count)
         {
-            if (_inFlight >= MaxInFlight)
+            count = Mathf.Clamp(count, 0, MaxBlurRects);
+            for (int i = 0; i < count; i++) _blur[i] = rects[i];
+            for (int i = count; i < MaxBlurRects; i++) _blur[i] = Vector4.zero;
+            _material.SetVectorArray(BlurRectsId, _blur);
+            _material.SetInt(BlurCountId, count);
+        }
+
+        /// <summary>Full-frame overlay drawn under the watermark (e.g. the crosshair for Clean HUD); null for none.</summary>
+        public void SetOverlay(Texture overlay)
+        {
+            _material.SetTexture(OverlayId, overlay);
+            _material.SetFloat(OverlayOnId, overlay != null ? 1f : 0f);
+        }
+
+        /// <summary>Captures the finished screen (Full HUD). Call at end of frame.</summary>
+        public void CaptureScreen(long ptsMicros)
+        {
+            if (!CanSubmit)
             {
                 DroppedFrames++;
                 return;
@@ -98,16 +125,26 @@ namespace Roomfire.Recording
                 _screen.Create();
             }
             ScreenCapture.CaptureScreenshotIntoRenderTexture(_screen);
+            Submit(_screen, SystemInfo.graphicsUVStartsAtTop, ptsMicros);
+        }
 
-            // Centre-crop the screen to the output aspect.
-            float srcAspect = (float)sw / sh, dstAspect = (float)Width / Height;
+        /// <summary>Composites any source texture (clean camera output, decoded video, a card) and reads it back.</summary>
+        public void Submit(Texture source, bool flipY, long ptsMicros)
+        {
+            if (!CanSubmit)
+            {
+                DroppedFrames++;
+                return;
+            }
+            // Centre-crop the source to the output aspect.
+            float srcAspect = (float)source.width / source.height, dstAspect = (float)Width / Height;
             Vector4 crop = srcAspect > dstAspect
                 ? new Vector4(dstAspect / srcAspect, 1f, (1f - dstAspect / srcAspect) * 0.5f, 0f)
                 : new Vector4(1f, srcAspect / dstAspect, 0f, (1f - srcAspect / dstAspect) * 0.5f);
             _material.SetVector(CropId, crop);
-            _material.SetFloat(FlipId, SystemInfo.graphicsUVStartsAtTop ? 1f : 0f);
+            _material.SetFloat(FlipId, flipY ? 1f : 0f);
             _material.SetVector(OutSizeId, new Vector4(Width, Height, 1f / Width, 1f / Height));
-            Graphics.Blit(_screen, _rgba, _material, 0);
+            Graphics.Blit(source, _rgba, _material, 0);
             Graphics.Blit(_rgba, _nv12, _material, 1);
 
             int slot = _head;
@@ -117,6 +154,9 @@ namespace Roomfire.Recording
             var buffer = _buffers[slot];
             AsyncGPUReadback.RequestIntoNativeArray(ref buffer, _nv12, 0, _onReadback);
         }
+
+        /// <summary>The composited RGBA frame of the last submit (used for previews).</summary>
+        public RenderTexture Composite => _rgba;
 
         private void OnReadback(AsyncGPUReadbackRequest req)
         {

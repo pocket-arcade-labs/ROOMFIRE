@@ -14,6 +14,7 @@ namespace Roomfire.EditorTools
     public static class IosPostBuild
     {
         public const string PhotosUsage = "ROOMFIRE saves your clips to Photos when you tap Save.";
+        public const string MicrophoneUsage = "ROOMFIRE records your voice only when you turn on mic audio in Creator Mode.";
         public const string LocalNetworkUsage = "ROOMFIRE connects to friends' phones on the same Wi-Fi to play together in your room.";
 
         [PostProcessBuild(100)]
@@ -38,6 +39,10 @@ namespace Roomfire.EditorTools
             var root = plist.root;
             root.SetString("NSPhotoLibraryAddUsageDescription", PhotosUsage);
             root.SetString("NSLocalNetworkUsageDescription", LocalNetworkUsage);
+            root.SetString("NSMicrophoneUsageDescription", MicrophoneUsage);
+            var schemes = root["LSApplicationQueriesSchemes"] as PlistElementArray ?? root.CreateArray("LSApplicationQueriesSchemes");
+            foreach (var scheme in new[] { "instagram", "instagram-stories", "tiktok", "snssdk1233", "whatsapp" })
+                if (!schemes.values.Exists(v => v.AsString() == scheme)) schemes.AddString(scheme);
             root.SetBoolean("ITSAppUsesNonExemptEncryption", false);
             var services = root["NSBonjourServices"] as PlistElementArray ?? root.CreateArray("NSBonjourServices");
             if (services.values.Count == 0) services.AddString("_roomfire._udp");

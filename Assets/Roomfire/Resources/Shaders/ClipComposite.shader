@@ -1,6 +1,7 @@
 // ROOMFIRE clip compositor.
-// Pass 0: crop the screen capture to 9:16 and composite the watermark (cannot be skipped: every
-//         exported frame goes through this pass).
+// Pass 0: crop the source to 9:16, blur the faces of players who declined clip consent, add the
+//         optional overlay (clean-HUD crosshair) and composite the watermark. Every exported frame goes
+//         through this pass, so neither the blur nor the watermark can be skipped.
 // Pass 1: convert the RGBA composite to NV12 (BT.709, video range) laid out as one R8 texture of
 //         W x (H * 3/2): rows [0, H) are luma, rows [H, 1.5H) are interleaved CbCr. Row 0 = top of image.
 Shader "Hidden/Roomfire/ClipComposite"
@@ -24,6 +25,10 @@ Shader "Hidden/Roomfire/ClipComposite"
         float _WatermarkAlpha;
         float _SourceFlipY;
         float4 _OutSize;           // W, H, 1/W, 1/H of the RGBA composite
+        float4 _BlurRects[8];      // x, y (top-left origin, 0..1 of output), w, h
+        int _BlurCount;
+        sampler2D _Overlay;
+        float _OverlayOn;
 
         struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
         v2f vert(appdata_img v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.texcoord; return o; }
@@ -34,14 +39,40 @@ Shader "Hidden/Roomfire/ClipComposite"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma target 3.5
             fixed4 frag(v2f i) : SV_Target
             {
                 float2 suv = i.uv * _CropScaleOffset.xy + _CropScaleOffset.zw;
                 if (_SourceFlipY > 0.5) suv.y = 1.0 - suv.y;
                 float3 c = tex2D(_MainTex, suv).rgb;
 
-                // Watermark rect is in top-left space; i.uv.y = 1 is the top row.
+                // Rects are in top-left space; i.uv.y = 1 is the top row.
                 float2 top = float2(i.uv.x, 1.0 - i.uv.y);
+
+                // Consent blur: a wide 7x7 box over the face region, strong enough that nobody is recognisable.
+                for (int b = 0; b < 8; b++)
+                {
+                    if (b >= _BlurCount) break;
+                    float4 r = _BlurRects[b];
+                    float2 q = (top - r.xy) / r.zw;
+                    if (all(q >= 0.0) && all(q <= 1.0))
+                    {
+                        float2 step = r.zw * _CropScaleOffset.xy * 0.12;
+                        step.y = _SourceFlipY > 0.5 ? -step.y : step.y;
+                        float3 acc = 0;
+                        for (int y = -3; y <= 3; y++)
+                            for (int x = -3; x <= 3; x++)
+                                acc += tex2Dlod(_MainTex, float4(suv + float2(x, y) * step, 0, 0)).rgb;
+                        c = acc / 49.0;
+                    }
+                }
+
+                if (_OverlayOn > 0.5)
+                {
+                    float4 o = tex2D(_Overlay, i.uv);
+                    c = lerp(c, o.rgb, o.a);
+                }
+
                 float2 w = (top - _WatermarkRect.xy) / _WatermarkRect.zw;
                 if (all(w >= 0.0) && all(w <= 1.0))
                 {

@@ -131,6 +131,13 @@ namespace Roomfire.EditorTools
                 AssetDatabase.AddObjectToAsset(feature, renderer);
                 renderer.rendererFeatures.Add(feature);
             }
+            if (!renderer.rendererFeatures.Exists(f => f is Roomfire.Recording.CleanCaptureFeature))
+            {
+                var clean = ScriptableObject.CreateInstance<Roomfire.Recording.CleanCaptureFeature>();
+                clean.name = "ROOMFIRE Clean Capture";
+                AssetDatabase.AddObjectToAsset(clean, renderer);
+                renderer.rendererFeatures.Add(clean);
+            }
             EditorUtility.SetDirty(renderer);
 
             var asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(assetPath);

@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Creator mode commentary only; asked for when the player turns mic audio on. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Lets the share screen check whether TikTok / Instagram / WhatsApp are installed. -->
+    <queries>
+        <package android:name="com.zhiliaoapp.musically" />
+        <package android:name="com.ss.android.ugc.trill" />
+        <package android:name="com.instagram.android" />
+        <package android:name="com.whatsapp" />
+    </queries>
 </manifest>

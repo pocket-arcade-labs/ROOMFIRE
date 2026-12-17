@@ -88,6 +88,8 @@ namespace Roomfire.Recording
                 AudioSampleRate = _audio.SampleRate,
                 AudioChannels = _audio.Channels,
                 AudioBitrate = 128_000,
+                AudioTracks = 1,
+                Realtime = true,
             };
             if (!ClipEncoder.Begin(_path, config))
             {
@@ -111,7 +113,7 @@ namespace Roomfire.Recording
                 double now = Time.realtimeSinceStartupAsDouble;
                 if (now + 0.002 < _nextFrameTime) continue;
                 _nextFrameTime = Math.Max(_nextFrameTime + 1.0 / Fps, now - 0.5 / Fps);
-                _compositor.Capture((long)((now - _startTime) * 1_000_000.0));
+                _compositor.CaptureScreen((long)((now - _startTime) * 1_000_000.0));
             }
         }
 
@@ -125,7 +127,7 @@ namespace Roomfire.Recording
             if (IsRecording)
             {
                 int n;
-                while ((n = _audio.Drain(_audioChunk)) > 0) ClipEncoder.PushAudio(_audioChunk, n);
+                while ((n = _audio.Drain(_audioChunk)) > 0) ClipEncoder.PushAudio(0, _audioChunk, n);
                 float elapsed = (float)(Time.realtimeSinceStartupAsDouble - _startTime);
                 _hud.SetRecording(true, elapsed);
                 if (elapsed >= MaxSeconds) Stop();
@@ -147,7 +149,7 @@ namespace Roomfire.Recording
             _compositor.Flush(); // deliver frames still in flight before closing the file
             _audio.Disarm();
             int n;
-            while ((n = _audio.Drain(_audioChunk)) > 0) ClipEncoder.PushAudio(_audioChunk, n);
+            while ((n = _audio.Drain(_audioChunk)) > 0) ClipEncoder.PushAudio(0, _audioChunk, n);
             ClipEncoder.End();
             _hud.SetRecording(false, 0f);
         }
