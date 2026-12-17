@@ -115,6 +115,7 @@ namespace Roomfire.Recording
 
             _logo = LogoRasterizer.Render(Mathf.RoundToInt(540 * width / 1080f));
             _mark.style.backgroundImage = new StyleBackground(_logo);
+            _mark.style.height = 540f * _logo.height / _logo.width; // panel units: card is 1080 wide
         }
 
         public void SetData(in RecapData d)

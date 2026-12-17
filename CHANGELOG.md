@@ -5,6 +5,11 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+### Changed
+- New ROOMFIRE logo after the owner's reference (Higgsfield-made master with
+  alpha), used in the menu, the recap outro card and the export watermark. The
+  outro adds the slogan "YOUR ROOM · YOUR BATTLEFIELD" and the publisher line.
+
 ### Added
 - Engine-free rules core (`Roomfire.Core`): damage, falloff, armor, shot
   validation, scoring, assists, XP/levels, killstreaks, respawn, all 7 modes,

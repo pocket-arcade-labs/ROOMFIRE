@@ -89,11 +89,40 @@
 
 .rc-badge.rc-visible { display: flex; }
 
+/* Height is set from the logo geometry's aspect in RecapCards.cs. */
 .rc-mark {
     width: 540px;
-    height: 370px;
+    height: 400px;
     -unity-background-scale-mode: scale-to-fit;
-    margin-bottom: var(--rf-space-6);
+    margin-bottom: var(--rf-space-4);
+}
+
+/* Hairline under the lockup, as in the brand lockup: flat, no glow. */
+.rc-rule {
+    width: 540px;
+    height: 2px;
+    background-color: var(--rf-hairline);
+    margin-bottom: var(--rf-space-3);
+}
+
+.rc-slogan {
+    -unity-font: var(--rf-font-semibold);
+    font-size: var(--rf-type-body);
+    letter-spacing: 6px;
+    color: var(--rf-ink);
+    -unity-text-align: middle-center;
+}
+
+.rc-publisher {
+    position: absolute;
+    bottom: var(--rf-space-8);
+    left: 0;
+    right: 0;
+    -unity-font: var(--rf-font-medium);
+    font-size: var(--rf-type-caption);
+    letter-spacing: 4px;
+    color: var(--rf-ink-dim);
+    -unity-text-align: middle-center;
 }
 
 .rc-cta {

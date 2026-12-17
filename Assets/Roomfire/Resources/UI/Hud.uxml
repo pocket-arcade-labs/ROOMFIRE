@@ -46,7 +46,7 @@
         </ui:VisualElement>
 
         <ui:VisualElement name="menu" class="rf-overlay rf-hidden">
-            <ui:Label name="brand" text="ROOMFIRE" />
+            <ui:VisualElement name="brand" />
             <ui:Button name="menu-cam" text="CAM MODE" class="rf-cta" />
             <ui:Button name="menu-pve" text="DEFEND THE ROOM" class="rf-cta rf-cta--secondary" />
             <ui:Button name="menu-mp" text="PLAY WITH FRIENDS" class="rf-cta rf-cta--secondary" />

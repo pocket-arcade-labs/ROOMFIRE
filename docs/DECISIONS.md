@@ -69,7 +69,8 @@ Format: date — decision — why.
     time is unaffected. Audio is the mixed game output, tapped with
     `OnAudioFilterRead` into a lock-free ring. Full-HUD capture only in M1;
     the Clean HUD variant needs a renderer feature and comes with creator mode.
-15. **2026-12-17 — Watermark is vector geometry, rasterised on device.** The
+15. **2026-12-17 — Watermark is vector geometry, rasterised on device.**
+    *Superseded by 30.* The
     lockup (corner-bracket mark over an Inter Bold wordmark) is stored as
     polygons generated from the font by `tools/art/make_logo_geometry.py` and
     rasterised at the exact output size with a soft dark keyline for contrast
@@ -120,7 +121,7 @@ Format: date — decision — why.
     `-tiktokClientKey` into a git-ignored generated resource; without them the
     Stories button is hidden.
 24. **2026-12-17 — Placeholder slogan and music.** Outro slogan "THE ROOM IS THE
-    ARENA" and a synthesised 120 BPM bed (`PLACEHOLDER_ART_RecapMusic`) until
+    ARENA" (replaced by the owner's "YOUR ROOM · YOUR BATTLEFIELD", see 30) and a synthesised 120 BPM bed (`PLACEHOLDER_ART_RecapMusic`) until
     final copy and a licensed or commissioned track exist. The release check
     fails while the placeholder is referenced.
 25. **2026-12-17 — PvE rules in the engine-free core.** Wave pacing, spawn
@@ -143,3 +144,17 @@ Format: date — decision — why.
 29. **2026-12-17 — Every PvE run is recorded for the recap.** Highlights mode by
     default (creator mode if enabled); the share screen opens at game over.
     The Cam Mode REC button is hidden in PvE because both use the encoder.
+30. **2026-12-17 — Logo follows the owner's reference, made with Higgsfield.**
+    The owner supplied a reference (bracketed reticle over a wide squared
+    ROOMFIRE, ROOM silver / FIRE orange) and rejected a flat vector
+    reconstruction of it. The lockup is now generated from that reference
+    with Higgsfield (four variants, cleanest picked), kept in its brushed
+    metal and orange finish. That is the owner's call and an exception to the
+    flat-UI rule, which still applies to every other UI element. The master
+    is a 1632 px PNG with alpha at `Resources/Branding/RoomfireLogo.bytes`
+    (`.bytes` so it is readable without committed importer settings);
+    `LogoRasterizer` area-averages it to the shown size and adds a dark
+    keyline (stronger at watermark size). Watermark placement, size and
+    opacity are unchanged. The outro card carries the reference's slogan
+    "YOUR ROOM · YOUR BATTLEFIELD" and "POCKET ARCADE LABS". Still needs the
+    on-device review in real room lighting before it counts as done.

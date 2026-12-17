@@ -66,6 +66,11 @@ namespace Roomfire.UI
             _recordTime = root.Q<Label>("record-time");
             _modeLabel = root.Q<Label>("mode-label");
             _menuNote = root.Q<Label>("menu-note");
+            // Menu brand: the logo resampled to the device's real pixel size.
+            var brand = root.Q("brand");
+            var logo = Roomfire.Recording.LogoRasterizer.Render(Mathf.RoundToInt(600f * Mathf.Max(1, UnityEngine.Screen.width) / 1080f));
+            brand.style.backgroundImage = new StyleBackground(logo);
+            brand.style.height = 600f * logo.height / logo.width;
             _crosshair = root.Q<Crosshair>("crosshair");
             _btnFire = root.Q("btn-fire");
             _btnAim = root.Q("btn-aim");

@@ -20,9 +20,11 @@
 
         <ui:VisualElement name="outro" class="rc-card rc-outro">
             <ui:VisualElement name="outro-mark" class="rc-mark" />
-            <ui:Label name="outro-slogan" class="rc-body" text="THE ROOM IS THE ARENA" />
+            <ui:VisualElement class="rc-rule" />
+            <ui:Label name="outro-slogan" class="rc-slogan" text="YOUR ROOM · YOUR BATTLEFIELD" />
             <ui:Label name="outro-cta" class="rc-cta" text="PLAY ROOMFIRE" />
             <ui:VisualElement name="outro-badges" class="rc-badges" />
+            <ui:Label name="outro-publisher" class="rc-publisher" text="POCKET ARCADE LABS" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>
