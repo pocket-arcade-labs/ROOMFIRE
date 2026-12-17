@@ -679,3 +679,24 @@ Format: date — decision — why.
     1. Camera post-processing stays off (it would also bloom the camera feed);
     the muzzle flash gets its bloom from a faint additive glow card, 3.2 times
     the petal size at 0.32 opacity, shown with the flash.
+
+63. **2026-12-17 — The sight kit closes the holes its clear boxes cut.**
+    A clear box deletes the generated faces where a sight part goes, and
+    it is larger than the part's own footprint, so every weapon's shell
+    was left open round its sights (the CorvinAR7 front sight base by a
+    hole 37 by 19 mm). The inside showed as black slots, the bake rays
+    fell through the rim (a jagged dark tear) and wear read the open edge
+    as a ridge. The pipeline now closes each hole it cut: slivers left
+    standing in the hole go, the hole is triangulated on its rim's
+    best-fit plane over a grid at the rim's edge length, the patch's
+    height is relaxed with the rim fixed, and the seam is smoothed two
+    rings out, so the patch carries on the surface round it. Each patch is
+    wound like its neighbours rather than by recalculating the whole
+    mesh, whose outward guess turned the CorvinAR7's front sight block
+    inside out. The configs keep their clear boxes. CorvinAR7 and
+    MorrowM60R are rebuilt (the MorrowM60R's darker rear half of the
+    front sight base is its own and stays). Clay renders show smaller
+    slits of the same kind on the WaspVK9 front sight base and the
+    HaldenPDW4 rear sight base; those two, like TallowDMR and Bastion12
+    (no visible slit), keep their current builds until their next
+    rebuild picks the fix up.

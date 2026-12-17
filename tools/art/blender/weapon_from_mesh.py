@@ -44,7 +44,8 @@ objects in the measure frame (mm). Keys every part takes:
     name        for the log;  role: "rear" | "front" (default from the type) for the landmarks
     y, x        centre of the part along the weapon and across it (x default 0, the bore plane)
     clear       [y0, y1, z0, z1] or a list of them: generated faces whose centre falls inside are
-                deleted first;  clear_x: [x0, x1] limits every box of the part across
+                deleted first, and the holes that leaves are closed with a smooth patch;
+                clear_x: [x0, x1] limits every box of the part across
     material    palette finish (default "steel");  wear: wear boost (default 0.5)
     bevel       chamfer in mm on edges sharper than 40 degrees (0.25);  bevel_segments (1)
     boxes       extra blocks [x0, x1, y0, y1, z0, z1] (bases, hinges);  box: one block (type box)
@@ -586,6 +587,162 @@ def join_into(target, other):
     bpy.ops.object.join()
 
 
+def rim_loops(edges):
+    """Open edges walked into simple closed vertex loops (a rim that touches itself at a vertex is
+    split there into its loops)."""
+    left, loops = set(edges), []
+    for e in edges:                          # in mesh order, so a build is repeatable
+        if e not in left:
+            continue
+        left.discard(e)
+        loop, pos, v = [e.verts[0]], {e.verts[0]: 0}, e.verts[1]
+        while True:
+            if v in pos:                     # closed a loop: cut it off, carry on from v
+                i = pos[v]
+                if len(loop) - i >= 3:
+                    loops.append(loop[i:])
+                for u in loop[i + 1:]:
+                    del pos[u]
+                loop = loop[:i + 1]
+            else:
+                pos[v] = len(loop)
+                loop.append(v)
+            e = next((g for g in loop[-1].link_edges if g in left), None)
+            if e is None:
+                break
+            left.discard(e)
+            v = e.other_vert(loop[-1])
+    return loops
+
+
+def close_cleared(bm, rim):
+    """Close the holes the clear boxes leave. A clear box is larger than the part's own footprint, so
+    without this the shell stays open round the part: the inside shows as black slots, the bake rays
+    fall through the rim (a jagged dark tear) and wear and dirt read the open edge as a sharp ridge.
+    Each hole is triangulated on the rim's best-fit plane (constrained Delaunay over a grid at the
+    rim's own edge length, so the triangles are even and none folds), and the patch's height over
+    that plane is relaxed with the rim fixed: a smooth membrane that carries on the surrounding
+    surface. Only rims the clearing made are closed (rim: verts of the deleted faces). Returns
+    (holes closed, patch triangles)."""
+    from mathutils.geometry import delaunay_2d_cdt
+
+    def open_edges():
+        return [e for e in bm.edges if e.is_boundary and e.verts[0] in rim and e.verts[1] in rim]
+
+    # Slivers left standing in the hole (a face with all its verts on the rim) go first: an edge
+    # of theirs joins two rim verts, and a patch triangle could land on it (an edge with four faces).
+    for _ in range(8):
+        edges = open_edges()
+        on_rim = {v for e in edges for v in e.verts}
+        ears = {f for e in edges for f in e.link_faces if all(v in on_rim for v in f.verts)}
+        if not ears:
+            break
+        bmesh.ops.delete(bm, geom=list(ears), context="FACES_ONLY")
+        bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context="EDGES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    edges = open_edges()
+    if not edges:
+        return 0, 0
+    many = sum(1 for e in bm.edges if len(e.link_faces) > 2)        # the source's own, if any
+    target = float(np.mean([e.calc_length() for e in edges]))
+    holes, patch, groups = 0, [], []
+    for loop in rim_loops(edges):
+        P = np.array([u.co[:] for u in loop])
+        c = P.mean(axis=0)
+        ax = np.linalg.svd(P - c)[2]                         # in-plane axes, then the normal
+        uv = (P - c) @ ax[:2].T
+        if 0.5 * np.sum(uv[:, 0] * np.roll(uv[:, 1], -1) - np.roll(uv[:, 0], -1) * uv[:, 1]) < 0:
+            loop, uv = loop[::-1], uv[::-1]
+        # Grid points inside the rim, at least half a step clear of it.
+        lo, hi = uv.min(axis=0), uv.max(axis=0)
+        gu, gv = np.meshgrid(np.arange(lo[0] + target / 2, hi[0], target), np.arange(lo[1] + target / 2, hi[1], target))
+        q = np.stack([gu.ravel(), gv.ravel()], axis=1)
+        a_, b_ = uv, np.roll(uv, -1, axis=0)
+        inside = np.zeros(len(q), dtype=bool)
+        dmin = np.full(len(q), np.inf)
+        for (ax_, ay_), (bx_, by_) in zip(a_, b_):
+            if (ay_ > q[:, 1]).any() or (by_ > q[:, 1]).any():
+                cross = ((ay_ > q[:, 1]) != (by_ > q[:, 1])) & (
+                    q[:, 0] < ax_ + (q[:, 1] - ay_) * (bx_ - ax_) / ((by_ - ay_) or 1e-30))
+                inside ^= cross
+            d = np.array([bx_ - ax_, by_ - ay_])
+            t = np.clip(((q - [ax_, ay_]) @ d) / max(d @ d, 1e-30), 0, 1)
+            dmin = np.minimum(dmin, np.linalg.norm(q - ([ax_, ay_] + t[:, None] * d), axis=1))
+        q = q[inside & (dmin > 0.5 * target)]
+        n = len(loop)
+        pts = [Vector(p_) for p_ in uv] + [Vector(p_) for p_ in q]
+        out, _, tris_, orig, _, _ = delaunay_2d_cdt(pts, [], [list(range(n))], 1, target * 1e-3)
+        vmap = []
+        for k, o in enumerate(orig):
+            if o and o[0] < n:
+                vmap.append(loop[o[0]])
+            else:
+                w = out[k]
+                vmap.append(bm.verts.new(Vector(c + w[0] * ax[0] + w[1] * ax[1])))
+        free = [vm for vm, o in zip(vmap, orig) if not (o and o[0] < n)]
+        grp = []
+        for t in tris_:
+            vs = [vmap[i] for i in t]
+            if len(set(vs)) < 3:
+                continue
+            full = any(len(g.link_faces) >= 2 for g in (bm.edges.get((vs[i - 1], vs[i])) for i in range(3)) if g)
+            if not full and bm.faces.get(vs) is None:
+                grp.append(bm.faces.new(vs))
+        patch += grp
+        groups.append(grp)
+        # Height over the plane: harmonic (each free vert the mean of its neighbours), rim fixed.
+        if free:
+            nv = ax[2]
+            idx = {vm: i for i, vm in enumerate(vmap)}
+            h = np.array([float(np.dot(np.array(vm.co[:]) - c, nv)) for vm in vmap])
+            fi = np.array([idx[vm] for vm in free])
+            nb = [[idx[g.other_vert(vm)] for g in vm.link_edges] for vm in free]
+            deg = max(len(x) for x in nb)
+            nbm = np.array([x + [x[0]] * (deg - len(x)) for x in nb])
+            wts = np.array([[1.0] * len(x) + [0.0] * (deg - len(x)) for x in nb])
+            for _ in range(2000):
+                h[fi] = (h[nbm] * wts).sum(axis=1) / wts.sum(axis=1)
+            for vm, hv in zip(free, h[fi]):
+                vm.co = Vector(np.array(vm.co[:]) + nv * (hv - float(np.dot(np.array(vm.co[:]) - c, nv))))
+        holes += 1
+    # Whatever the plane could not take (a rim that folds over itself seen along the normal leaves
+    # a small gap) is closed with a fan from its centre.
+    rim = rim | {v for f in patch for v in f.verts}
+    for loop in rim_loops(open_edges()):
+        if len(set(loop)) == len(loop) and bm.faces.get(loop) is None:
+            f = bm.faces.new(loop)
+            grp = bmesh.ops.poke(bm, faces=[f], center_mode="MEAN")["faces"]
+            patch += grp
+            groups.append(grp)
+    # The clear box cuts the generated walls through their triangles, so the rim is a sawtooth.
+    # Relax the seam: the patch, the rim and two rings of the surrounding surface.
+    seam = {v for f in patch for v in f.verts}
+    for _ in range(2):
+        seam |= {g.other_vert(v) for v in seam for g in v.link_edges}
+    for _ in range(6):
+        bmesh.ops.smooth_vert(bm, verts=list(seam), factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    for f in patch:
+        f.smooth = True
+    # Wind each patch like the surface round it, in the order they were made (a fan's neighbours
+    # include the patch it finishes). Not a recalc of the whole mesh: on a generated shell that
+    # crosses itself its outward guess can turn a whole block inside out.
+    for grp in groups:
+        gset, agree = set(grp), 0
+        for f in grp:
+            for lp in f.loops:
+                for g in lp.edge.link_faces:
+                    if g not in gset:
+                        other = next(l2 for l2 in g.loops if l2.edge is lp.edge)
+                        agree += 1 if other.vert is not lp.vert else -1
+        if agree < 0:
+            bmesh.ops.reverse_faces(bm, faces=grp)
+    bm.normal_update()
+    bad = sum(1 for e in bm.edges if len(e.link_faces) > 2) - many + len(open_edges())
+    if bad:
+        print(TAG, "WARNING: closing the cleared holes left %d open or non-manifold edges" % bad)
+    return holes, len(patch)
+
+
 SIGHT_LOW_BM = None
 if SIGHTS:
     clear = []
@@ -609,11 +766,16 @@ if SIGHTS:
         bm = bmesh.new()
         bm.from_mesh(high.data)
         bm.faces.ensure_lookup_table()
-        bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.nonzero(kill)[0]], context="FACES_ONLY")
+        gone = [bm.faces[i] for i in np.nonzero(kill)[0]]
+        rim = {v for f in gone for v in f.verts}
+        bmesh.ops.delete(bm, geom=gone, context="FACES_ONLY")
+        bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context="EDGES")
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        holes, patch = close_cleared(bm, rim)
         bm.to_mesh(high.data)
         bm.free()
-        print(TAG, "sight kit: cleared %d generated faces" % int(kill.sum()))
+        print(TAG, "sight kit: cleared %d generated faces, closed %d holes with %d patch triangles" % (
+            int(kill.sum()), holes, patch))
     SIGHT_LOW_BM, hb = sight_meshes()
     join_into(high, bm_object(hb, "sights_high"))
     high.name = NAME + "_high"
