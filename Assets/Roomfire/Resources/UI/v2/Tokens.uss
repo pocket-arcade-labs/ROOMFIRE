@@ -68,6 +68,23 @@
     --rf-tag-h: 52px;
     --rf-seat-h: 120px;
     --rf-row-h: 128px;
+    --rf-ic-32: 32px;         /* icons beside 32 text; beside 40 text */
+    --rf-ic-40: 40px;
+    --rf-lvl-fs: 34px;        /* level badge digits */
+    --rf-mode-w: 288px;       /* mode card: 4 a row; 3 a row at LARGE and LARGEST */
+    --rf-weapon-w: 281px;
+    --rf-seat-w: 276px;       /* lobby team column: cols 1-2; cols 1-3 at LARGE and LARGEST */
+    --rf-stepper-value-w: 132px;
+
+    /* spacing: the 4-unit scale. Values off it in Components.uss are optical and say so where used. */
+    --rf-sp-4: 4px;
+    --rf-sp-8: 8px;
+    --rf-sp-12: 12px;
+    --rf-sp-16: 16px;
+    --rf-sp-24: 24px;
+    --rf-sp-32: 32px;
+    --rf-sp-48: 48px;
+    --rf-sp-64: 64px;
 
     color: var(--rf-ink);
     font-size: 32px;
@@ -87,6 +104,7 @@
     --rf-lvl-fs: 41px;
     --rf-mode-w: 392px;
     --rf-weapon-w: 340px;
+    --rf-seat-w: 430px;
     --rf-stepper-value-w: 160px;
 }
 
@@ -103,11 +121,13 @@
     --rf-lvl-fs: 48px;
     --rf-mode-w: 392px;
     --rf-weapon-w: 392px;
+    --rf-seat-w: 430px;
     --rf-stepper-value-w: 184px;
 }
 
-/* bright room: plates rise to .92 so ink-3 and ally hold contrast over white (spec 2.2) */
-.rf-v2.rf-bright {
+/* bright room: plates rise to .92 so ink-3 and ally hold contrast over white (spec 2.2). On the
+   root, or on one subtree under it (it then keeps the root's text size). */
+.rf-v2.rf-bright, .rf-v2 .rf-bright {
     --rf-s1: rgba(17, 18, 20, 0.92);
 }
 

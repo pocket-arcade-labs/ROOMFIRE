@@ -91,7 +91,7 @@
     background-color: var(--rf-paper); color: var(--rf-paper-ink);
     border-width: var(--rf-stroke); border-color: var(--rf-paper-ink);
 }
-.rf-btn--inline { min-height: 96px; padding-top: var(--rf-sp-8); padding-bottom: var(--rf-sp-8); }
+.rf-btn--inline { min-height: 96px; min-width: 128px; padding-top: var(--rf-sp-8); padding-bottom: var(--rf-sp-8); }
 .rf-btn--inline.rf-btn--secondary { padding: 0 28px; }
 
 /* disabled always says why: a quiet plate (the s1 ground with the 8% ink wash over it, so it holds
@@ -177,8 +177,8 @@
     min-height: 48px; flex-direction: row; align-items: center; padding: 0 16px; margin-bottom: 8px;
     background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
 }
-.rf-thd__name { margin-left: var(--rf-sp-12); flex-shrink: 1; }
-.rf-thd__count { margin-left: auto; color: var(--rf-ink-2); }
+.rf-thd__name { margin-left: var(--rf-sp-12); flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+.rf-thd__count { margin-left: auto; padding-left: var(--rf-sp-12); flex-shrink: 0; color: var(--rf-ink-2); }
 .rf-thd__u { position: absolute; left: 0; right: 0; bottom: -1px; height: var(--rf-team-rail); border-radius: 0 0 6px 6px; }
 .rf-thd--ally .rf-thd__u { background-color: var(--rf-ally); }
 .rf-thd--enemy .rf-thd__u {
@@ -196,17 +196,21 @@
 .rf-seat__marks { flex-direction: row; align-items: center; margin-left: auto; padding-left: 12px; }
 .rf-seat__face { color: var(--rf-ink-2); }
 .rf-seat__marks > .rf-recdot { margin-left: 10px; }
-.rf-seat__l2 { flex-direction: row; align-items: center; justify-content: space-between; min-height: var(--rf-tag-h); margin-top: var(--rf-sp-4); flex-wrap: wrap; }
-.rf-seat__kit { max-width: 96px; height: 20px; opacity: 0.55; -unity-background-scale-mode: scale-to-fit; }
-.rf-seat__meter { width: 96px; }
+.rf-seat__l2 { flex-direction: row; align-items: center; justify-content: space-between; min-height: var(--rf-tag-h); margin-top: var(--rf-sp-4); }
+/* one line: the kit scales down first, then the tag gives way (ellipsis) before it leaves the seat */
+.rf-seat__l2 > .rf-tag { flex-shrink: 1; min-width: 0; }
+.rf-seat__l2 > .rf-tag .rf-tag__text { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+.rf-seat__kit { max-width: 96px; height: 20px; margin-left: var(--rf-sp-12); flex-shrink: 100; min-width: 0; opacity: 0.55; -unity-background-scale-mode: scale-to-fit; }
+.rf-seat__meter { width: 96px; flex-shrink: 0; }
+.rf-seat__count { margin-left: var(--rf-sp-12); margin-right: auto; flex-shrink: 0; }
 .rf-seat--open {
     background-color: var(--rf-s1-open); padding: 0;
     flex-direction: row; align-items: center; justify-content: center; color: var(--rf-ink-2);
 }
 .rf-seat--open .rf-icon { margin-right: var(--rf-sp-12); }
 .rf-seat--locked { color: var(--rf-ink-3); }
-.rf-seat--warn .rf-seat__kit { display: none; }
-.rf-seat__hit { top: -4px; bottom: -4px; }
+.rf-seat--no-kit .rf-seat__kit { display: none; }
+.rf-seat__hit { top: -6px; bottom: -6px; } /* 120 + the hairline border inside: 128 or more */
 .rf-seat.rf-is-pressed, .rf-seat.rf-pin-pressed { background-color: var(--rf-s2); }
 .rf-seat--locked.rf-is-pressed { background-color: var(--rf-s1-open); }
 
@@ -289,10 +293,10 @@
 .rf-bar--stat .rf-bar__fill { background-color: var(--rf-ink); }
 .rf-bar__tick { position: absolute; top: -8px; width: 4px; height: 24px; margin-left: -2px; background-color: var(--rf-ink-2); }
 .rf-stat { margin-bottom: 30px; }
-.rf-stat__hd { flex-direction: row; align-items: center; margin-bottom: 12px; }
-.rf-stat__name { letter-spacing: 1px; }
-.rf-stat__value { margin-left: 12px; flex-direction: row; align-items: center; }
-.rf-stat__delta { margin-left: auto; flex-direction: row; align-items: center; color: var(--rf-ink-2); }
+.rf-stat__hd { flex-direction: row; flex-wrap: wrap; align-items: center; margin-bottom: 12px; } /* value and delta take a 2nd line at LARGEST */
+.rf-stat__name { letter-spacing: 1px; flex-shrink: 1; white-space: normal; }
+.rf-stat__value { margin-left: 12px; flex-direction: row; align-items: center; flex-shrink: 0; }
+.rf-stat__delta { margin-left: auto; padding-left: var(--rf-sp-12); flex-direction: row; align-items: center; flex-shrink: 0; color: var(--rf-ink-2); }
 .rf-stat__delta .rf-icon { margin-right: var(--rf-sp-4); }
 .rf-stat--better .rf-stat__delta { color: var(--rf-ink); }
 
@@ -317,12 +321,13 @@
     border-width: var(--rf-hair); border-color: var(--rf-line);
 }
 .rf-seg__item {
-    flex-grow: 1; flex-basis: 0; align-items: center; justify-content: center; margin-left: 6px;
+    flex-grow: 1; flex-basis: 0; min-width: 122px; align-items: center; justify-content: center; margin-left: 6px;
     border-radius: 4px; color: var(--rf-ink-2); padding: var(--rf-sp-8) var(--rf-sp-8);
     transition-property: background-color; transition-duration: 140ms; /* spec: SegmentUnderline */
 }
 /* each item is 84 tall inside the 96 plate; its hit area reaches 128 */
-.rf-seg__hit { top: -22px; bottom: -22px; }
+/* items are 82 inside the 96 control and at least 122 wide; picks also take half of each 6 gap: 128 or more */
+.rf-seg__hit { top: -24px; bottom: -24px; left: -3px; right: -3px; }
 .rf-seg__item.rf-is-pressed, .rf-seg__item.rf-pin-pressed { background-color: var(--rf-wash); }
 .rf-seg__item--first { margin-left: 0; }
 .rf-seg__text { letter-spacing: 1.5px; white-space: normal; -unity-text-align: middle-center; }
@@ -383,7 +388,7 @@
 .rf-field--error { border-color: var(--rf-ink); }
 .rf-field__input { flex-grow: 1; }
 .rf-field__hint { color: var(--rf-ink-3); position: absolute; left: var(--rf-sp-24); }
-.rf-field__hit { top: -16px; bottom: -16px; }
+.rf-field__hit { top: -18px; bottom: -18px; } /* offsets start inside the 2 border: 92 + 36 = 128 */
 .rf-field__msg { flex-direction: row; align-items: center; margin-top: var(--rf-sp-12); min-height: 40px; }
 .rf-field__msg .rf-icon { margin-right: var(--rf-sp-8); }
 .rf-field__error { flex-shrink: 1; white-space: normal; }
@@ -400,6 +405,7 @@
 .rf-lrow__ctl { flex-direction: row; align-items: center; justify-content: flex-end; margin-left: var(--rf-sp-32); flex-shrink: 0; }
 .rf-lrow--wide .rf-lrow__ctl { width: 400px; }
 .rf-lrow__ctl > .rf-seg { flex-grow: 1; }
+.rf-lrow--wide .rf-lrow__ctl > * { flex-shrink: 1; } /* a field's error line wraps inside the 400 column */
 .rf-lrow__ctl > .rf-slider { flex-grow: 1; }
 .rf-lrow--toggle.rf-is-pressed { background-color: var(--rf-wash); }
 /* LARGE and LARGEST: a wide control goes under its text, full width */
@@ -446,6 +452,8 @@
 .rf-dialog__body { margin-top: var(--rf-sp-16); white-space: normal; }
 .rf-dialog__actions { flex-direction: row; align-items: center; margin-top: 40px; flex-wrap: wrap; }
 .rf-dialog__actions .rf-btn--tertiary { margin-left: -8px; }
+/* a start-aligned tertiary hangs its label on the card's text edge (the inline padding is 20) */
+.rf-ecard__actions .rf-btn--tertiary.rf-btn--start { margin-left: -20px; }
 .rf-dialog__spacer { flex-grow: 1; }
 
 /* ---- error card: icon 48 + kind, title 40, body 32, one action ---- */
@@ -454,7 +462,7 @@
     background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
 }
 .rf-ecard__hd { min-height: 48px; flex-direction: row; align-items: center; justify-content: space-between; }
-.rf-ecard__kind { color: var(--rf-ink-3); white-space: nowrap; }
+.rf-ecard__kind { color: var(--rf-ink-3); white-space: normal; flex-shrink: 1; margin-left: var(--rf-sp-16); -unity-text-align: upper-right; }
 .rf-ecard__title { margin-top: var(--rf-sp-16); white-space: normal; }
 .rf-ecard__body { margin-top: var(--rf-sp-8); white-space: normal; }
 .rf-ecard__actions { margin-top: auto; padding-top: var(--rf-sp-24); flex-direction: row; }
@@ -504,10 +512,12 @@
 .rtl .rf-tag--ok { padding-left: 14px; padding-right: 4px; }
 .rtl .rf-tag--warn { padding-left: 14px; padding-right: 10px; }
 .rtl .rf-thd__name { margin-left: 0; margin-right: var(--rf-sp-12); }
-.rtl .rf-thd__count { margin-left: 0; margin-right: auto; }
+.rtl .rf-thd__count { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-12); }
 .rtl .rf-seat { padding: 14px 28px 0 20px; }
 .rtl .rf-seat__marks { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: 12px; }
 .rtl .rf-seat__marks > .rf-recdot { margin-left: 0; margin-right: 10px; }
+.rtl .rf-seat__kit { margin-left: 0; margin-right: var(--rf-sp-12); }
+.rtl .rf-seat__count { margin-left: auto; margin-right: var(--rf-sp-12); }
 .rtl .rf-seat--open { padding: 0; }
 .rtl .rf-seat--open .rf-icon { margin-right: 0; margin-left: var(--rf-sp-12); }
 .rtl .rf-arplate__plate { padding: 0 16px 0 18px; }
@@ -520,7 +530,7 @@
 .rtl .rf-meter--compact .rf-meter__seg { margin-left: 0; margin-right: 2px; }
 .rtl .rf-meter--compact .rf-meter__seg--first { margin-right: 0; }
 .rtl .rf-stat__value { margin-left: 0; margin-right: 12px; }
-.rtl .rf-stat__delta { margin-left: 0; margin-right: auto; }
+.rtl .rf-stat__delta { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-12); }
 .rtl .rf-stat__delta .rf-icon { margin-right: 0; margin-left: var(--rf-sp-4); }
 .rtl .rf-seg__item { margin-left: 0; margin-right: 6px; }
 .rtl .rf-seg__item--first { margin-right: 0; }
@@ -534,6 +544,7 @@
 .rtl .rf-toast { padding: 0 24px 0 32px; }
 .rtl .rf-toast__text { margin-left: 0; margin-right: var(--rf-sp-16); }
 .rtl .rf-dialog__actions .rf-btn--tertiary { margin-left: 0; margin-right: -8px; }
+.rtl .rf-ecard__actions .rf-btn--tertiary.rf-btn--start { margin-left: 0; margin-right: -20px; }
 .rtl .rf-slider__readout { margin-left: 0; margin-right: var(--rf-sp-24); -unity-text-align: middle-left; }
 .rtl .rf-slider__area { scale: -1 1; }
 .rtl .rf-rail { left: auto; right: 0; }
@@ -541,6 +552,7 @@
 .rtl .rf-toggle--on .rf-toggle__knob { translate: -44px 0; }
 .rtl .rf-bar, .rtl .rf-btn__bar { scale: -1 1; }  /* fill and tick grow from the right */
 .rtl .rf-ecard__progress { transform-origin: right; }
+.rtl .rf-ecard__kind { margin-left: 0; margin-right: var(--rf-sp-16); -unity-text-align: upper-left; }
 .rtl .rf-ic--dir { scale: -1 1; }
 .rtl .rf-t-body, .rtl .rf-t-eyebrow, .rtl .rf-lrow__name, .rtl .rf-lrow__desc, .rtl .rf-dialog__title,
 .rtl .rf-ecard__title, .rtl .rf-ecard__body, .rtl .rf-stepper__name, .rtl .rf-topband__title,
