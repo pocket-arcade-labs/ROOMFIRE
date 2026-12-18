@@ -765,3 +765,45 @@ Format: date — decision — why.
     the estimate, outweighs the warm diffuse on albedos near 0.03, and the
     weapon maps carry almost no metallic, so steel and polymer differ only in
     colour and smoothness. Those are game and asset questions, left open here.
+
+67. **2026-12-18 — The fallback reflection has the room's level and colour,
+    and dark rough parts stay dark at grazing angles.** With entry 66's
+    preview the board showed the near tops of every gun (handguards, stocks,
+    the MorrowM60R feed cover, the Bastion12 receiver) pale chalky warm grey,
+    about sRGB (86, 75, 63), where they should be near black. On albedos near
+    0.03 the reflection outweighed the diffuse, for three reasons. (1) The
+    generated interior averaged 0.29 linear over the sphere and was scaled by
+    clamp(L, 0.2, 1.3), so at the board's level 0.65 it gave 0.19, against
+    0.12 for the room photo itself, and it stayed neutral grey while the
+    diffuse took the lamp's colour. (2) URP's environment term
+    lerp(F0, grazing, (1 - N.V)^4) / (r2 + 1) roughly doubles a rough
+    surface's reflectance near grazing (perceptual roughness 0.55, N.V 0.05:
+    0.37 for F0 0.04). (3) No specular occlusion: tops and corners reflected
+    as much as open faces. The fixes: `RoomfireInterior.hdr` is normalised to
+    a mean luminance of 0.20 over the sphere (solid-angle weighted), which is
+    the camera frame of a normally lit room (AR level 1, mean sRGB luma 0.5:
+    0.214 linear; the board's photo measures 0.122 at level 0.648, 0.19 per
+    unit level). Its intensity is clamp(L, 0.1, 1): the level scales it to
+    the room, the ceiling of 1 keeps a bright room's reflection at the frame's
+    brightness, and the floor of 0.1 leaves some shape on metal in a very dark
+    room. ArLightEstimator writes the global `_RoomfireReflectionTint` = (T /
+    max(luminance(T), 0.25), 1): the estimate's colour at unit luminance, so
+    the level alone sets brightness (3600 K gives 1.53, 0.90, 0.43). Once an
+    `AREnvironmentProbeManager` probe has a texture the tint eases to white
+    (same smoothing as the estimate), because a probe of the real room carries
+    its colour already and reflectionIntensity does not scale probes. Unset,
+    the global reads as white. In Roomfire/Weapon the reflection is now
+    env x tint x EnvBRDFApprox(F0, p, N.V) x SO x H, where EnvBRDFApprox is
+    Karis' fit of the split-sum term (0.18 in the case above), SO =
+    saturate((N.V + AO)^(2^(-16 r - 1)) - 1 + AO) (Lagarde and de Rousiers,
+    stronger at grazing and on smooth surfaces) and H = saturate(1 + 1.3 R.Ng)²
+    fades reflections a normal map tilts under the geometric surface. The rim
+    is thinner (strength 0.25, power 8; at 0.5 and 5 it lit whole tops seen
+    edge-on). All of it is half precision, a few ALU, no texture reads, and
+    outside the UnityPerMaterial buffer only the one global, so the SRP
+    Batcher still applies; every variant compiles in the DXC harness. The
+    Lit fallback keeps URP's own term and ignores the tint, but its
+    reflection is still scaled to the room by the intensity. With only these
+    changes the MorrowM60R feed cover goes from (86, 75, 63) to (68, 51, 33)
+    in the preview: the room's colour, no longer chalky, but the steel still
+    looks like the polymer beside it (entry 68).
