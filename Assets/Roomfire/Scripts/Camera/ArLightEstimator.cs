@@ -109,17 +109,31 @@ namespace Roomfire.CameraRig
         public void SetSessionSpace(Transform trackablesParent) => _sessionSpace = trackablesParent;
 
         /// <summary>
-        /// The AR environment probe manager, if any. While none of its probes has a texture the
-        /// interior reflection is tinted by the estimate; once one has, the tint eases to white,
+        /// The AR environment probe manager, if any. While no probe with a texture contains the camera the
+        /// interior reflection is tinted by the estimate; once one does, the tint eases to white,
         /// because a probe of the real room already carries the room's colour.
         /// </summary>
         public void SetEnvironmentProbes(AREnvironmentProbeManager probes) => _probes = probes;
 
+        /// <summary>
+        /// True when a probe with a texture contains the camera, so URP blends it over the interior for
+        /// the view model (which sits at the camera). A probe elsewhere in the room, or in another room,
+        /// does not count: the weapon still reflects the interior and keeps the estimate's tint.
+        /// Probe size is in session space, as is the probe's local frame; an infinite (global) probe
+        /// contains every point.
+        /// </summary>
         private bool HasRoomProbe()
         {
-            if (_probes == null || !_probes.enabled) return false;
+            if (_probes == null || !_probes.enabled || _cameraManager == null) return false;
+            Vector3 eye = _cameraManager.transform.position;
             foreach (var probe in _probes.trackables)
-                if (probe.textureDescriptor.valid) return true;
+            {
+                if (!probe.textureDescriptor.valid) continue;
+                Vector3 local = probe.transform.InverseTransformPoint(eye);
+                Vector3 extents = probe.extents;
+                if (Mathf.Abs(local.x) <= extents.x && Mathf.Abs(local.y) <= extents.y && Mathf.Abs(local.z) <= extents.z)
+                    return true;
+            }
             return false;
         }
 
