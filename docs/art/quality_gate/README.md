@@ -51,3 +51,50 @@ everywhere (the generated meshes). Sight alignment passes on all six (at most 0.
 and MorrowM60R show no bare metal at all (no worn edge reaches metal). HaldenPDW4 and WaspVK9 are
 blued, so mostly metallic by design. Occlusion is still a separate map on every weapon (item 8
 packs it into the metallic-smoothness green channel; the gate reports `occlusion_in_ms_green`).
+
+## Lumpiness fit against 3D position (DECISIONS 75)
+
+The residual now comes from fitting the normal as an affine function of the 3D surface position
+rather than of the texel coordinates. A flat's normal is constant and a cylinder's or sphere's is
+(p - c) / r, so both fit exactly; against the unwrap, a perfect 15 mm tube already sat at 0.4 to
+0.6 deg, on the lump band's edge. Re-measured with the new fit (`--no-render`, maps as shipped
+before the rebuild; the five other weapons' stored reports above predate the change):
+
+| Weapon | lump p50 deg / band (all) | lump p50 / band (fp seen) |
+|---|---|---|
+| Bastion12 | 1.43 / 74% | 1.43 / 60% |
+| CorvinAR7 (generated, baseline) | 2.30 / 57% | 2.74 / 51% |
+| HaldenPDW4 | 2.19 / 65% | 2.62 / 60% |
+| MorrowM60R | 2.34 / 53% | 2.48 / 50% |
+| TallowDMR | 0.64 / 41% | 1.38 / 46% |
+| WaspVK9 | 2.84 / 43% | 2.25 / 47% |
+
+## CorvinAR7 rebuilt in parts (step 2): passes
+
+`build_corvin_ar7.py` models the rifle as 17 hard-surface parts (DECISIONS 75). Gate report:
+`corvinar7_gate.json`, contact sheet `corvinar7_turntable.jpg` (same cameras as the baseline's,
+commit a3d9504).
+
+| | baseline (generated) | rebuilt |
+|---|---|---|
+| LOD0 triangles | 14800 | 14646 |
+| open / non-manifold edges | 0 / 0 | 0 / 0 |
+| px/cm hot / other | 48 / 48 | 103 / 52 |
+| bake error | 1.49% | 0.29% |
+| metallic | 0.05% | 0.14% |
+| roughness std, within-region std | 0.105, 0.059 | 0.103, 0.042 |
+| lump p50 / band, all (3D fit) | 2.30 / 57% | 0.00 / 10% |
+| lump p50 / band, fp seen (3D fit) | 2.74 / 51% | 0.12 / 13% |
+| occlusion in MS green | no | yes |
+| sight error | 0.43 px | 0.00 px |
+| fails | 15 | 0 |
+
+Zones (3D fit; buffer tube and stock are the parts of those names, the two boxes moved with the
+new measure frame):
+
+| Zone | baseline p50 deg / band | rebuilt p50 deg / band |
+|---|---|---|
+| receiver_rear | 2.53 / 51% | 0.00 / 9% |
+| buffer_tube | 1.19 / 70% | 0.14 / 2% |
+| stock | 1.63 / 82% | 0.00 / 8% |
+| handguard_top | 3.94 / 42% | 0.00 / 12% |
