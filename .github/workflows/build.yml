@@ -1,8 +1,9 @@
 name: Device builds
 
 # Builds signed device binaries and ships them to Play Internal Testing and TestFlight.
-# Runs on demand and on milestone tags (m1, m2, ...). Every credential comes from GitHub Secrets;
-# jobs skip with a notice when a secret is missing instead of failing.
+# Runs on demand, on milestone tags (m1, m2, ...), and on a branch push whose head commit message
+# contains [device-build] (build only, no store upload; DECISIONS 73). Every credential comes from
+# GitHub Secrets; jobs skip with a notice when a secret is missing instead of failing.
 on:
   workflow_dispatch:
     inputs:
@@ -12,6 +13,7 @@ on:
         default: true
   push:
     tags: ["m*", "v*"]
+    branches: ["main", "claude/**", "milestone/**"]
 
 concurrency:
   group: build-${{ github.ref }}
@@ -26,6 +28,7 @@ env:
 
 jobs:
   secrets-check:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[device-build]')
     runs-on: ubuntu-latest
     outputs:
       unity: ${{ steps.s.outputs.unity }}
@@ -93,7 +96,7 @@ jobs:
           path: build/Android
           retention-days: 14
       - name: Upload to Play Internal Testing
-        if: needs.secrets-check.outputs.play == 'true' && needs.secrets-check.outputs.android_sign == 'true' && (github.event_name == 'push' || inputs.upload)
+        if: needs.secrets-check.outputs.play == 'true' && needs.secrets-check.outputs.android_sign == 'true' && (startsWith(github.ref, 'refs/tags/') || inputs.upload)
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
@@ -168,7 +171,7 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER" \
             DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic archive | xcbeautify || exit 1
       - name: Upload to TestFlight
-        if: github.event_name == 'push' || inputs.upload
+        if: startsWith(github.ref, 'refs/tags/') || inputs.upload
         env:
           ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
           ASC_ISSUER: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}

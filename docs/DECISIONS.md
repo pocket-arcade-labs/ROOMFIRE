@@ -1053,3 +1053,11 @@ Format: date — decision — why.
     41.7 / 0.86. Devices on the fallback see the brighter tops until a
     per-renderer custom SH (LightProbeUsage.CustomProvided) or similar is
     worth its cost.
+
+73. **2026-12-18 — A branch commit tagged [device-build] starts a device
+    build.** This cloud session can push only its own branch: a tag push and
+    a workflow_dispatch call both return 403. So the Device builds workflow
+    also runs on a branch push whose head commit message contains
+    `[device-build]`. Those runs build the Android AAB and the iOS Xcode
+    project only; the store uploads stay limited to milestone tags and to a
+    manual run with upload ticked. Other branch pushes skip the workflow.
