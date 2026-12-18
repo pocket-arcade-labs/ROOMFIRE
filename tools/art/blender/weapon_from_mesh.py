@@ -72,7 +72,9 @@ after decimation (within the triangle budget), so they stay crisp. Rear and fron
 default to the parts' (aperture or drum centre, notch top, post/blade tip, bead centre).
 
 Finishes. "edge_wear" (0.55) scales bare metal on worn edges of coated finishes; "wear" in a
-region (1 = default) still brings it out on high-contact parts.
+region (1 = default) still brings it out on high-contact parts. Which parts are metal follows from
+the finish each region (and sight part) names: steel, blued, anod, anod_dark, mag and bare are
+metallic (0.95 to 1, dark steel or aluminium colour), polymer, rubber, wood and dot are not.
 """
 import functools
 import json
@@ -922,18 +924,24 @@ os.makedirs(REVIEW_DIR, exist_ok=True)
 
 PALETTE = {
     # base colour (linear), roughness, bare-metal colour on worn edges (None: no metal under it),
-    # how far wear can go (0..1).
-    "anod": ((0.040, 0.043, 0.042), 0.46, (0.36, 0.37, 0.38), 0.75),     # type III hard-coat anodised aluminium
-    "anod_dark": ((0.022, 0.024, 0.023), 0.50, (0.34, 0.35, 0.36), 0.65),
-    "steel": ((0.036, 0.035, 0.033), 0.62, (0.40, 0.40, 0.40), 0.70),    # manganese phosphate (parkerised) steel
-    "blued": ((0.012, 0.013, 0.015), 0.53, (0.34, 0.34, 0.35), 0.60),    # blued, nitrided or Bruniton: satin black
-    "bare": ((0.30, 0.30, 0.31), 0.32, (0.46, 0.46, 0.47), 0.30),        # bolt carrier, chromed or polished steel
-    "mag": ((0.070, 0.076, 0.074), 0.48, (0.34, 0.35, 0.36), 0.85),      # aluminium magazine, dry-film grey
-    "polymer": ((0.020, 0.020, 0.021), 0.58, None, 0.0),                 # glass-filled nylon furniture
-    "polymer_tan": ((0.23, 0.17, 0.10), 0.60, None, 0.0),
-    "rubber": ((0.026, 0.026, 0.026), 0.88, None, 0.0),
-    "wood": ((0.120, 0.048, 0.018), 0.64, None, 0.0),                    # oiled walnut
-    "dot": ((0.80, 0.80, 0.76), 0.70, None, 0.0),                        # sight dots: matte off-white paint
+    # how far wear can go (0..1), metallic of the finish itself.
+    # Metal finishes are metallic with a dark steel or aluminium colour (DECISIONS 68): on a metal
+    # the base colour is the reflectance F0, so 0.2 reads as dark gunmetal that mirrors the room in
+    # its own colour, where the old dielectric 0.012 to 0.04 only showed a white Fresnel sheen and
+    # steel looked like the polymer next to it. Blued steel leans blue. Coated finishes stay at 0.95,
+    # not lower: URP gives the non-metal share the same 0.2 colour as diffuse, so at 0.85 a steel
+    # part's diffuse (0.029) came out brighter than the polymer's (0.019).
+    "anod": ((0.220, 0.225, 0.230), 0.46, (0.36, 0.37, 0.38), 0.75, 0.95),   # type III hard-coat anodised aluminium
+    "anod_dark": ((0.200, 0.203, 0.208), 0.50, (0.34, 0.35, 0.36), 0.65, 0.95),
+    "steel": ((0.210, 0.208, 0.200), 0.62, (0.40, 0.40, 0.40), 0.70, 0.95),  # manganese phosphate (parkerised) steel
+    "blued": ((0.200, 0.212, 0.245), 0.53, (0.34, 0.34, 0.35), 0.60, 1.0),   # blued, nitrided or Bruniton: satin
+    "bare": ((0.45, 0.45, 0.46), 0.32, (0.52, 0.52, 0.53), 0.30, 1.0),       # bolt carrier, chromed or polished steel
+    "mag": ((0.280, 0.290, 0.285), 0.48, (0.34, 0.35, 0.36), 0.85, 0.95),    # aluminium magazine, dry-film grey
+    "polymer": ((0.020, 0.020, 0.021), 0.58, None, 0.0, 0.0),                # glass-filled nylon furniture
+    "polymer_tan": ((0.23, 0.17, 0.10), 0.60, None, 0.0, 0.0),
+    "rubber": ((0.026, 0.026, 0.026), 0.88, None, 0.0, 0.0),
+    "wood": ((0.120, 0.048, 0.018), 0.64, None, 0.0, 0.0),                   # oiled walnut
+    "dot": ((0.80, 0.80, 0.76), 0.70, None, 0.0, 0.0),                       # sight dots: matte off-white paint
 }
 METAL_BARE = {"bare"}        # finishes that are bare metal to begin with
 
@@ -1077,7 +1085,7 @@ EDGE_WEAR = float(CFG.get("edge_wear", 0.55))
 
 
 def make_material(cat):
-    base, rough, bare, wear_max = PALETTE[cat]
+    base, rough, bare, wear_max, finish_metal = PALETTE[cat]
     m = bpy.data.materials.new("%s_%s" % (NAME, cat))
     m.use_nodes = True
     nt = m.node_tree
@@ -1087,12 +1095,17 @@ def make_material(cat):
     bsdf = n.new("ShaderNodeBsdfPrincipled")
     emit = n.new("ShaderNodeEmission")
     emit.name = "BAKE_EMIT"
+    # Base colour is baked from emission too: Cycles' diffuse colour pass is base x (1 - metallic),
+    # which baked every metallic texel near black.
+    emit_col = n.new("ShaderNodeEmission")
+    emit_col.name = "BAKE_COLOR"
     if cat == "dot":
         # Paint dots: flat colour, no wear, no dust (they are a few pixels and must read white).
         bsdf.inputs["Base Color"].default_value = (*base, 1)
         bsdf.inputs["Roughness"].default_value = rough
         bsdf.inputs["Metallic"].default_value = 0.0
         emit.inputs["Color"].default_value = (0, 0, 0, 1)
+        emit_col.inputs["Color"].default_value = (*base, 1)
         l.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
         return m
     tex = n.new("ShaderNodeTexCoord")
@@ -1211,7 +1224,13 @@ def make_material(cat):
         c = mix_colour(math2("MULTIPLY", wear_rub, 0.35 * (1.0 if cat in METAL_BARE else EDGE_WEAR)), c,
                        tuple(0.5 * (a + b) for a, b in zip(base, bare)))
         c = mix_colour(wear_metal, c, bare)
-        metal = ramp(wear_metal, 0.45 * EDGE_WEAR, 0.9 * EDGE_WEAR) if cat not in METAL_BARE else None
+        if cat in METAL_BARE:
+            metal = None
+        else:
+            # The finish's own metallic, rising to bare metal where it is worn through, and a little
+            # less under the dust film (dust is mixed into the colour at 0.2 x dust above).
+            metal = math2("MAXIMUM", ramp(wear_metal, 0.45 * EDGE_WEAR, 0.9 * EDGE_WEAR), finish_metal)
+            metal = math2("MULTIPLY", metal, math2("SUBTRACT", 1.0, math2("MULTIPLY", dust, 0.20)), clamp=True)
         rough_v = mix_value(wear_metal, rough_v, 0.40)
     else:
         # Polymer and rubber burnish instead: a little lighter on the edges.
@@ -1254,13 +1273,14 @@ def make_material(cat):
 
     if metal is None:
         mv = n.new("ShaderNodeValue")
-        mv.outputs[0].default_value = 1.0 if cat in METAL_BARE else 0.0
+        mv.outputs[0].default_value = finish_metal
         metal = mv.outputs[0]
     l.new(c, bsdf.inputs["Base Color"])
     l.new(metal, bsdf.inputs["Metallic"])
     l.new(rough_v, bsdf.inputs["Roughness"])
     l.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     l.new(metal, emit.inputs["Color"])      # the metallic bake reads emission
+    l.new(c, emit_col.inputs["Color"])      # and so does the base colour bake
     return m
 
 
@@ -1521,11 +1541,13 @@ def new_image(name, color_space, fill=(0, 0, 0, 1)):
     return img
 
 
-def output_emission(on):
+def output_emission(node):
+    """Route each material's output through its emission node `node` (BAKE_EMIT: metallic,
+    BAKE_COLOR: base colour) for an EMIT bake, or back to the BSDF when `node` is None."""
     for mat in MATS:
         nt = mat.node_tree
         out = next(x for x in nt.nodes if x.type == "OUTPUT_MATERIAL")
-        srcn = nt.nodes["BAKE_EMIT"].outputs[0] if on else next(x for x in nt.nodes if x.type == "BSDF_PRINCIPLED").outputs[0]
+        srcn = nt.nodes[node].outputs[0] if node else next(x for x in nt.nodes if x.type == "BSDF_PRINCIPLED").outputs[0]
         nt.links.new(srcn, out.inputs["Surface"])
 
 
@@ -1555,11 +1577,12 @@ img_metal = new_image(NAME + "_Metal", "Non-Color")
 img_ao = new_image(NAME + "_Occlusion", "Non-Color", (1, 1, 1, 1))
 img_normal = new_image(NAME + "_Normal", "Non-Color", (0.5, 0.5, 1, 1))
 
-run_bake("DIFFUSE", img_color, {"COLOR"})
 run_bake("ROUGHNESS", img_rough)
-output_emission(True)
+output_emission("BAKE_COLOR")
+run_bake("EMIT", img_color)
+output_emission("BAKE_EMIT")
 run_bake("EMIT", img_metal)
-output_emission(False)
+output_emission(None)
 run_bake("AO", img_ao)
 run_bake("NORMAL", img_normal)
 
