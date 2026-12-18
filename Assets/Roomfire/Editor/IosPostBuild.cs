@@ -14,7 +14,7 @@ namespace Roomfire.EditorTools
     public static class IosPostBuild
     {
         public const string PhotosUsage = "ROOMFIRE saves your clips to Photos when you tap Save.";
-        public const string MicrophoneUsage = "ROOMFIRE records your voice only when you turn on mic audio in Creator Mode.";
+        public const string MicrophoneUsage = ProjectSetup.MicrophoneUsage;
         public const string LocalNetworkUsage = "ROOMFIRE connects to friends' phones on the same Wi-Fi to play together in your room.";
 
         [PostProcessBuild(100)]

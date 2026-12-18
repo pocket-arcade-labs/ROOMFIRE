@@ -29,6 +29,10 @@ namespace Roomfire.EditorTools
         public const string BundleId = "com.pocketarcade.roomfire";
         public const string CameraUsage =
             "ROOMFIRE uses the camera to show your room and the players in it. Everything is processed on your phone and never uploaded.";
+        // Unity refuses an iOS build that uses Microphone with an empty usage text, so it is set here
+        // (before the build), not only in the Xcode post-build step.
+        public const string MicrophoneUsage =
+            "ROOMFIRE records your voice only when you turn on mic audio in Creator Mode.";
 
         [MenuItem("ROOMFIRE/Setup Project", priority = 0)]
         public static void Run()
@@ -93,6 +97,7 @@ namespace Roomfire.EditorTools
 
             // iOS: ARKit needs A12+ for people occlusion/body tracking; iPhone 12 is the spec floor.
             PlayerSettings.iOS.cameraUsageDescription = CameraUsage;
+            PlayerSettings.iOS.microphoneUsageDescription = MicrophoneUsage;
             PlayerSettings.iOS.targetOSVersionString = "15.0";
             PlayerSettings.iOS.requiresPersistentWiFi = true;
             PlayerSettings.iOS.appleEnableAutomaticSigning = false;

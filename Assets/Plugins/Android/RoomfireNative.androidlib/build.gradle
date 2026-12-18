@@ -1,7 +1,8 @@
 apply plugin: 'com.android.library'
 
 android {
-    namespace 'com.pocketarcade.roomfire'
+    // Must differ from the app's namespace (the bundle id); the Java classes keep their package.
+    namespace 'com.pocketarcade.roomfire.nativeplugin'
     compileSdk 35
     defaultConfig {
         minSdk 29
