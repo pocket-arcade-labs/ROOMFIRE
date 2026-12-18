@@ -36,6 +36,24 @@ namespace Roomfire.Weapons
 
         public float AimBlend => _aimBlend;
 
+        /// <summary>
+        /// Screen shape the hip poses are framed for (fp_camera.py): the 19.5:9 and 20:9 phones the game
+        /// is reviewed and played on. Framed against 16:9 instead, a pose set for those phones sat 22%
+        /// further right on a 16:9 phone and cut its rear sight at the edge.
+        /// </summary>
+        public const float ReferenceAspect = 19.5f / 9f;
+
+        /// <summary>
+        /// The hip position on a screen <paramref name="aspect"/> wide (width / height): on one narrower
+        /// than <see cref="ReferenceAspect"/> (16:9, an iPad's 4:3, a foldable's inner panel) the weapon
+        /// moves in with the narrower view, so it is framed the same and stays on screen; wider ones keep it.
+        /// </summary>
+        public static Vector3 HipForAspect(Vector3 hip, float aspect)
+        {
+            hip.x *= Mathf.Min(1f, aspect / ReferenceAspect);
+            return hip;
+        }
+
         public void Init(Transform worldCamera, WeaponController weapon)
         {
             _camera = worldCamera;
@@ -126,10 +144,7 @@ namespace Roomfire.Weapons
                 animRot = _anim.OffsetRotation;
             }
 
-            // The hip pose is solved for a 16:9 screen (decisions 85, 89); on a squarer screen (iPad 4:3, a
-            // foldable's inner panel) it moves in with the narrower view so the weapon stays on screen.
-            Vector3 hip = def.HipPosition;
-            hip.x *= Mathf.Min(1f, (float)Screen.width / Mathf.Max(1, Screen.height) / (16f / 9f));
+            Vector3 hip = HipForAspect(def.HipPosition, (float)Screen.width / Mathf.Max(1, Screen.height));
             Vector3 basePos = Vector3.Lerp(hip, def.AimPosition, aimEase);
 
             // The hip pose leans the weapon towards the crosshair; the aim pose pitches it so the sights line up on the eye.
