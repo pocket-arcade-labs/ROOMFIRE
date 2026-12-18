@@ -1,7 +1,8 @@
 // Screenshots the pages tools/ui/uxml_preview.py wrote. Usage: node render_pages.js jobs.json
 // Each job: {html, png, width, height, scale}; the viewport is the panel size and the device
 // scale factor maps it back to the phone's pixels (2120x978 at 1080/978 = 2340x1080).
-// Also checks the floors on every page: hit areas of controls at least 128 and text at least 32.
+// Also checks the floors on every page: hit areas of controls at least 128 and text at least 32;
+// exits 3 when any page misses one.
 const fs = require('fs');
 const path = require('path');
 let playwright;
@@ -55,4 +56,5 @@ if (!playwright) { console.error('render_pages: playwright is not installed (npm
   }
   await browser.close();
   console.log(problems ? `${problems} floor issue(s)` : 'floors ok: text >= 32, hits >= 128');
+  if (problems) process.exitCode = 3;
 })().catch(e => { console.error(e); process.exit(1); });
