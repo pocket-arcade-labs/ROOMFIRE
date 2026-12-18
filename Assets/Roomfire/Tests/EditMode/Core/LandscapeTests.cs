@@ -1,0 +1,155 @@
+using NUnit.Framework;
+using Roomfire.Core;
+
+namespace Roomfire.Tests
+{
+    public class RecordingFormatTests
+    {
+        [Test]
+        public void RecordsSixteenByNineAndExportsNineBySixteen()
+        {
+            RecordingFormat.OutputSize(ClipAspect.Landscape, true, out int w, out int h);
+            Assert.That((w, h), Is.EqualTo((1920, 1080)));
+            RecordingFormat.OutputSize(ClipAspect.Landscape, false, out w, out h);
+            Assert.That((w, h), Is.EqualTo((1280, 720)));
+            RecordingFormat.OutputSize(ClipAspect.Vertical, true, out w, out h);
+            Assert.That((w, h), Is.EqualTo((1080, 1920)));
+            RecordingFormat.OutputSize(ClipAspect.Vertical, false, out w, out h);
+            Assert.That((w, h), Is.EqualTo((720, 1280)));
+        }
+
+        [Test]
+        public void BitrateFollowsPixelCountNotWidth()
+        {
+            // The old width test gave a 1280 x 720 frame the full-HD rate.
+            Assert.That(RecordingFormat.VideoBitrate(1280, 720), Is.EqualTo(6_000_000));
+            Assert.That(RecordingFormat.VideoBitrate(720, 1280), Is.EqualTo(6_000_000));
+            Assert.That(RecordingFormat.VideoBitrate(1920, 1080), Is.EqualTo(10_000_000));
+            Assert.That(RecordingFormat.VideoBitrate(1080, 1920), Is.EqualTo(10_000_000));
+        }
+
+        [Test]
+        public void WatermarkIsTheSamePixelSizeInBothShapes()
+        {
+            var wide = RecordingFormat.WatermarkRect(true, true, 0.08f, 0.5f, 1920, 1080);
+            var tall = RecordingFormat.WatermarkRect(true, true, 0.08f, 0.5f, 1080, 1920);
+            Assert.That(wide.W * 1920, Is.EqualTo(86.4f).Within(0.01f));
+            Assert.That(tall.W * 1080, Is.EqualTo(86.4f).Within(0.01f));
+            Assert.That(wide.H * 1080, Is.EqualTo(43.2f).Within(0.01f));
+            Assert.That(tall.H * 1920, Is.EqualTo(43.2f).Within(0.01f));
+        }
+
+        [Test]
+        public void WatermarkStaysInsideEachShapesSafeZone()
+        {
+            foreach (var (fw, fh) in new[] { (1920, 1080), (1080, 1920), (1280, 720) })
+            {
+                RecordingFormat.SafeZone(fw, fh, out float l, out float t, out float r, out float b);
+                foreach (bool left in new[] { true, false })
+                foreach (bool top in new[] { true, false })
+                {
+                    var rect = RecordingFormat.WatermarkRect(left, top, 0.16f, 0.6f, fw, fh);
+                    Assert.That(rect.X, Is.GreaterThanOrEqualTo(l - 1e-5f));
+                    Assert.That(rect.Y, Is.GreaterThanOrEqualTo(t - 1e-5f));
+                    Assert.That(rect.X + rect.W, Is.LessThanOrEqualTo(r + 1e-5f));
+                    Assert.That(rect.Y + rect.H, Is.LessThanOrEqualTo(b + 1e-5f));
+                }
+            }
+            // The tall frame keeps the TikTok / Reels zone of a 1080 x 1920 video.
+            RecordingFormat.SafeZone(1080, 1920, out float tl, out float tt, out float tr, out float tb);
+            Assert.That(tl * 1080, Is.EqualTo(64f).Within(1e-3f));
+            Assert.That((1f - tr) * 1080, Is.EqualTo(160f).Within(1e-3f));
+            Assert.That(tt * 1920, Is.EqualTo(180f).Within(1e-3f));
+            Assert.That((1f - tb) * 1920, Is.EqualTo(440f).Within(1e-3f));
+        }
+
+        [Test]
+        public void WideWatermarkFallsOutsideTheVerticalCut()
+        {
+            // The 9:16 cut burns its own mark: the 16:9 file's corner mark must not show in the crop.
+            RecordingFormat.CentreCrop(1920, 1080, 1080, 1920, out float keepW, out float keepH);
+            Assert.That(keepW, Is.EqualTo(0.3164f).Within(1e-3f));
+            Assert.That(keepH, Is.EqualTo(1f));
+            float cropLeft = (1f - keepW) / 2f, cropRight = 1f - cropLeft;
+            foreach (bool left in new[] { true, false })
+            {
+                var r = RecordingFormat.WatermarkRect(left, true, 0.16f, 0.6f, 1920, 1080);
+                Assert.That(r.X + r.W <= cropLeft || r.X >= cropRight, Is.True);
+            }
+        }
+
+        [Test]
+        public void CrosshairIsSizedFromTheShortSide()
+        {
+            RecordingFormat.Crosshair(1920, 1080, out int g1, out int l1, out int t1);
+            RecordingFormat.Crosshair(1080, 1920, out int g2, out int l2, out int t2);
+            Assert.That((g1, l1, t1), Is.EqualTo((g2, l2, t2)));
+            Assert.That((g1, l1, t1), Is.EqualTo((13, 24, 2)));
+        }
+    }
+
+    public class BodyMaskMapTests
+    {
+        // A 400 x 200 sensor-shaped mask (landscape); points an eighth in from the corners.
+        private static (int, int) At(int turn, float aspect, float vx, float vy, int w = 400, int h = 200)
+        {
+            Assert.That(BodyMaskMap.Pixel(w, h, turn, aspect, vx, vy, out int px, out int py), Is.True);
+            return (px, py);
+        }
+
+        [Test]
+        public void LandscapeLeftReadsTheStencilAsItIs()
+        {
+            int turn = BodyMaskMap.StencilTurn(DisplayTurn.LandscapeLeft);
+            Assert.That(turn, Is.EqualTo(0));
+            // Screen 2:1 like the image: no crop, top-left origin in the mask.
+            Assert.That(At(turn, 2f, 0.125f, 0.875f), Is.EqualTo((50, 25)));
+            Assert.That(At(turn, 2f, 0.875f, 0.125f), Is.EqualTo((350, 175)));
+            Assert.That(At(turn, 2f, 0.5f, 0.5f), Is.EqualTo((200, 100)));
+        }
+
+        [Test]
+        public void LandscapeRightTurnsTheStencilHalfWay()
+        {
+            int turn = BodyMaskMap.StencilTurn(DisplayTurn.LandscapeRight);
+            Assert.That(turn, Is.EqualTo(180));
+            // The screen's top left is the sensor image's bottom right.
+            Assert.That(At(turn, 2f, 0.125f, 0.875f), Is.EqualTo((350, 175)));
+            Assert.That(At(turn, 2f, 0.875f, 0.125f), Is.EqualTo((50, 25)));
+        }
+
+        [Test]
+        public void PortraitStaysAsBefore()
+        {
+            // The old portrait mapping: upright x against sensor y, upright y along sensor x.
+            int turn = BodyMaskMap.StencilTurn(DisplayTurn.Portrait);
+            Assert.That(At(turn, 0.5f, 0.125f, 0.875f), Is.EqualTo((50, 175)));
+        }
+
+        [Test]
+        public void WiderScreenCropsTopAndBottom()
+        {
+            // A 19.5:9 screen over a 4:3 image shows the full width and the middle of the height.
+            float aspect = 19.5f / 9f, image = 4f / 3f;
+            Assert.That(BodyMaskMap.Pixel(400, 300, 0, aspect, 0.5f, 0.999f, out _, out int py), Is.True);
+            float shown = image / aspect;
+            Assert.That(py, Is.EqualTo((int)((0.5f - 0.499f * shown) * 300)).Within(1));
+        }
+
+        [Test]
+        public void MlKitRotationPerSide()
+        {
+            Assert.That(BodyMaskMap.SensorRotation(90, DisplayTurn.Portrait), Is.EqualTo(90));
+            Assert.That(BodyMaskMap.SensorRotation(90, DisplayTurn.LandscapeLeft), Is.EqualTo(0));
+            Assert.That(BodyMaskMap.SensorRotation(90, DisplayTurn.LandscapeRight), Is.EqualTo(180));
+            Assert.That(BodyMaskMap.SensorRotation(270, DisplayTurn.LandscapeLeft), Is.EqualTo(180));
+        }
+
+        [Test]
+        public void OutsideTheImageIsAMiss()
+        {
+            Assert.That(BodyMaskMap.Pixel(400, 200, 0, 2f, 1.2f, 0.5f, out _, out _), Is.False);
+            Assert.That(BodyMaskMap.Pixel(0, 200, 0, 2f, 0.5f, 0.5f, out _, out _), Is.False);
+        }
+    }
+}
