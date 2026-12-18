@@ -20,7 +20,7 @@ namespace Roomfire.EditorTools
         /// First CI pass: writes the project settings (input handling, graphics, identifiers) and quits.
         /// The editor only applies activeInputHandler after a restart, so the build runs in a second
         /// Unity session; building in the same session fails with "script class layout is incompatible"
-        /// (DECISIONS 75).
+        /// (DECISIONS 77).
         /// </summary>
         public static void Setup()
         {

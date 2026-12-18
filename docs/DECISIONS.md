@@ -1140,7 +1140,7 @@ Format: date — decision — why.
     3.94 / 42%); sight picture 0.00 px off centre (gate and fp_preview
     --pose aim). Owner approval on device is still open.
 
-75. **2026-12-18 — CI builds run Unity twice: a setup pass, then the build.**
+77. **2026-12-18 — CI builds run Unity twice: a setup pass, then the build.**
     The repo keeps no ProjectSettings files; ProjectSetup writes them. Unity
     applies activeInputHandler (Input System only) after an editor restart,
     so building in the same session as the setup compiled URP's
