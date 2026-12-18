@@ -1,0 +1,16 @@
+{
+    "name": "Roomfire.UI.V2",
+    "rootNamespace": "Roomfire.UI.V2",
+    "references": [
+        "Roomfire.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
