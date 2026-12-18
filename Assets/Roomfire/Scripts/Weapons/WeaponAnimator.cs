@@ -15,6 +15,12 @@ namespace Roomfire.Weapons
     public sealed class WeaponAnimator : MonoBehaviour
     {
         private const float DustCoverSeconds = 0.05f;
+        /// <summary>
+        /// Share of the reload offset dropped while the support hand is on the charging handle: the
+        /// handle is pulled with the rifle back down near the hip, where the reaching forearm stays
+        /// out of the view (raised, it filled the screen in the review renders).
+        /// </summary>
+        public const float ChargeLower = 0.8f;
 
         private struct Part
         {
@@ -178,8 +184,9 @@ namespace Roomfire.Weapons
 
             float aimT = ViewModelTimeline.AimTransition(aimBlend);
             float breath = ViewModelTimeline.Breath(now) * (1f - 0.7f * aimBlend);
-            Vector3 pos = a.ReloadOffset * r.Weapon + a.InspectOffset * ip.Turn + new Vector3(0f, -0.004f * aimT, 0f);
-            Vector3 euler = a.ReloadEuler * r.Weapon + a.KickEuler * r.Kick + a.InspectEuler * ip.Turn
+            float hold = r.Weapon * (1f - ChargeLower * r.HandToCharge);
+            Vector3 pos = a.ReloadOffset * hold + a.InspectOffset * ip.Turn + new Vector3(0f, -0.004f * aimT, 0f);
+            Vector3 euler = a.ReloadEuler * hold + a.KickEuler * r.Kick + a.InspectEuler * ip.Turn
                             + new Vector3(a.BreathPitch * breath + 1.5f * ip.Wobble, 2f * ip.Wobble, 2.5f * aimT);
             OffsetPosition = pos;
             OffsetRotation = Quaternion.Euler(euler);

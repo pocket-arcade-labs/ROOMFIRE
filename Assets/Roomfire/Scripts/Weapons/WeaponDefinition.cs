@@ -73,16 +73,19 @@ namespace Roomfire.Weapons
 
         public static WeaponAnimProfile For(WeaponClass c)
         {
+            // Landscape hip poses keep the weapon low against the bottom edge (DECISIONS 85), so a reload
+            // or an inspect brings it up and in towards the centre to be seen. Tuned on fp_preview
+            // --anim renders (tools/art/blender/fp_anim.py mirrors these numbers).
             var p = new WeaponAnimProfile
             {
-                ReloadOffset = new Vector3(-0.02f, -0.07f, -0.03f),
-                ReloadEuler = new Vector3(18f, -8f, 28f),
+                ReloadOffset = new Vector3(-0.03f, 0.05f, -0.02f),
+                ReloadEuler = new Vector3(-4f, -10f, 24f),
                 KickEuler = new Vector3(-2.5f, 0f, 1.5f),
                 HandAwayOffset = new Vector3(-0.06f, -0.24f, -0.10f),
                 MagazineAwayOffset = new Vector3(-0.07f, -0.20f, -0.06f),
                 HandArc = new Vector3(-0.025f, -0.05f, 0f),
-                InspectOffset = new Vector3(-0.035f, 0.02f, 0.01f),
-                InspectEuler = new Vector3(-8f, 32f, -22f),
+                InspectOffset = new Vector3(-0.10f, 0.08f, 0.03f),
+                InspectEuler = new Vector3(-4f, 55f, -6f),
                 InspectSeconds = 2.6f,
                 BreathPitch = 0.35f,
                 TriggerCurl = 9f,
@@ -90,22 +93,22 @@ namespace Roomfire.Weapons
             switch (c)
             {
                 case WeaponClass.Sidearm:
-                    p.ReloadOffset = new Vector3(-0.01f, -0.05f, -0.04f);
-                    p.ReloadEuler = new Vector3(24f, -6f, 18f);
-                    p.InspectEuler = new Vector3(-6f, 40f, -26f);
-                    p.InspectOffset = new Vector3(-0.03f, 0.02f, 0.02f);
+                    p.ReloadOffset = new Vector3(-0.02f, 0.04f, -0.02f);
+                    p.ReloadEuler = new Vector3(-8f, -6f, 18f);
+                    p.InspectEuler = new Vector3(-4f, 55f, -8f);
+                    p.InspectOffset = new Vector3(-0.06f, 0.07f, -0.04f);
                     p.InspectSeconds = 2.2f;
                     p.TriggerCurl = 11f;
                     break;
                 case WeaponClass.AssaultRifle:
-                    // Built in parts: the magazine change is on screen, so the rifle cants right to
-                    // show its magazine well to the support hand instead of dipping away.
-                    p.ReloadOffset = new Vector3(-0.015f, -0.035f, -0.02f);
-                    p.ReloadEuler = new Vector3(10f, -6f, -16f);
+                    // Built in parts: the magazine change is on screen, so the rifle comes up, in and
+                    // cants right (top to the right) to show its magazine well to the support hand.
+                    p.ReloadOffset = new Vector3(-0.10f, 0.065f, 0.06f);
+                    p.ReloadEuler = new Vector3(-2f, -4f, -30f);
                     break;
                 case WeaponClass.Shotgun:
                 case WeaponClass.Lmg:
-                    p.ReloadEuler = new Vector3(14f, -10f, 24f);
+                    p.ReloadEuler = new Vector3(-6f, -12f, 22f);
                     p.InspectSeconds = 3f;
                     break;
             }

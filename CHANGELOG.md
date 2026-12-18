@@ -12,6 +12,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   support hand on the handguard, pump or gun hand) and CorvinAR7 reload
   hand positions on the magazine and the charging handle
   (Art/Hands/HandPoses.json). The first-person preview tool shows them.
+- The hands are in the game, holding every weapon on its solved grip, and
+  the weapons move: the rifle's bolt cycles on every shot and locks back on
+  the last round, triggers and trigger fingers squeeze, the rifle's reload
+  is shown in full (magazine out and away, new one in, charging handle and
+  bolt catch when it was empty), the other weapons tilt up while the
+  support hand fetches the magazine, the weapon breathes at rest, and an
+  inspect turn shows its side (V in the editor; no touch button yet). The
+  preview tool renders any frame of it (`--anim`).
 - Vertical 9:16 export on the share screen: a centre crop of a clip, or the
   recap rendered again with tall cards. TikTok and Reels/Stories always get
   the 9:16 file.

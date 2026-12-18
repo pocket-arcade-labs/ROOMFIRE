@@ -6,6 +6,7 @@ First-person preview of a built weapon, framed and lit the way the game frames a
         [--model game|hdri] [--shader weapon|lit] [--estimate photo|none]
         [--brightness 0.5] [--cct 4000] [--interior file.hdr] [--reflection interior|photo] [--grain 1]
         [--probe x,y;x,y] [--hands | --no-hands] [--hand-poses grip_R,support_L] [--hand-file HandPoses.json]
+        [--anim fire|reload|reload-empty|inspect --anim-t 0.35] [--anim-no-offset]
         (--model hdri only:) [--light interior] [--level 0.14] [--tint r,g,b] [--exposure 0]
 
 <root> holds Assets/Roomfire/Art/Weapons/<Name>/ (the repository, or a build's --out-root). The
@@ -82,6 +83,11 @@ named by --hand-poses (grip_R and support_L by default; CorvinAR7 also has reloa
 reload_charge_L), in the weapon's model space, then placed with the weapon's own transform. The
 hands get the same treatment as the weapon (their maps through the same G-buffer and shader), and
 the hands look up their files in <root> first, then in the repository (hands_rig.py, DECISIONS 87).
+
+Animation (--anim, DECISIONS 96): the frame the game's procedural animation shows at --anim-t
+(fire: seconds after the shot, the bolt carrier back, trigger and trigger finger pulled; reload,
+reload-empty and inspect: the fraction 0..1 of the reload or inspect). fp_anim.py mirrors the game's
+timeline, sizes, weapon offset, moving parts (a weapon built in parts, CorvinAR7) and hand blends.
 
 --model hdri is the previous preview: a Principled BSDF lit by one of Blender's studio HDRIs at
 --level and --tint, with half-strength occlusion on the base colour. It ignores the game's lights.
@@ -163,6 +169,12 @@ EXPOSURE = float(opt("--exposure", 0.0))
 rig = json.load(open(os.path.join(ART, NAME + ".rig.json")))
 pos = floats(opt("--pos", ",".join(str(v) for v in rig.get(POSE, [0.0, 0.0, 0.4]))))
 rot = floats(opt("--rot", ",".join(str(v) for v in rig.get(POSE + "Rot", [0.0, 0.0, 0.0]))))
+ANIM = None
+if "--anim" in sys.argv:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import fp_anim
+    ANIM = fp_anim.State(opt("--anim", "fire"), float(opt("--anim-t", 0.0)),
+                         fp_anim.CLASS_OF.get(NAME, "AssaultRifle"), rig.get("parts", []))
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -179,6 +191,22 @@ parts = [weapon] + [o for o in weapon.children_recursive if o.type == "MESH"]
 for o in list(bpy.data.objects):
     if o not in parts:
         bpy.data.objects.remove(o, do_unlink=True)
+if ANIM is not None:
+    # Moving parts where the animation has them, before the parts are joined (Unity -> Blender import
+    # space: u = BM b, so a model-space map x -> R x + t is b -> BM^T R BM b + BM^T t).
+    _bm = np.array([[-1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]])
+    for name, part in ANIM.parts.items():
+        o = next((ob for ob in parts if ob.name.split(".")[0] == part["node"]), None)
+        if o is None:
+            continue
+        R, t = ANIM.part_transform(name)
+        m = np.eye(4)
+        m[:3, :3] = _bm.T @ R @ _bm
+        m[:3, 3] = _bm.T @ t
+        o.matrix_world = Matrix(m.tolist()) @ o.matrix_world
+    bpy.context.view_layer.update()
+    print("[fp_preview] anim %s t=%s reload %s" % (opt("--anim", ""), opt("--anim-t", "0"),
+          {k: round(v, 3) for k, v in ANIM.r.items() if v}))
 if len(parts) > 1:
     bpy.ops.object.select_all(action="DESELECT")
     for o in parts:
@@ -277,8 +305,11 @@ def unity_euler(pitch, yaw, roll):
 
 
 SWAP = np.array([[1.0, 0, 0], [0, 0, 1], [0, 1, 0]])          # Unity (x, y, z) <-> scene (x, z, y)
-r = SWAP @ unity_euler(*rot) @ SWAP
-p = SWAP @ np.array(pos)
+# --anim-no-offset keeps the weapon at --pose (or --pos/--rot) to look at the parts and hands alone.
+_anim_pos, _anim_euler = ANIM.offset() if ANIM is not None and "--anim-no-offset" not in sys.argv else (np.zeros(3), np.zeros(3))
+# ViewModelMotion: localRotation = sway/recoil * animation * base pose; position = base + animation.
+r = SWAP @ unity_euler(*_anim_euler) @ unity_euler(*rot) @ SWAP
+p = SWAP @ (np.array(pos) + _anim_pos)
 pose = Matrix.Translation(p.tolist()) @ Matrix([list(row) for row in r]).to_4x4()
 weapon.matrix_world = pose @ Matrix.Rotation(math.pi, 4, "Z") @ weapon.matrix_world
 
@@ -293,12 +324,23 @@ def add_hands():
     hands, objs, new = hr.load(os.path.join(HANDS_ART, "FPHands.fbx"), os.path.join(HANDS_ART, "FPHands.rig.json"))
     hmat = make_material(HANDS_ART, "FPHands")
     used = set()
-    for key in HAND_POSES:
-        pz = poses[key]
-        side = pz["hand"]
+    posed = {}
+    if ANIM is not None:
+        with open(os.path.join(HANDS_ART, "FPHands.rig.json")) as f:
+            rb = json.load(f)["bones"]
+        with open(HANDS_JSON) as f:
+            order = json.load(f)["bones"]
+        posed = ANIM.hands(poses, order, {b: rb[b]["parent"] for b in order}, {b: rb[b]["head"] for b in order}, hr.quat_matrix)
+    for key in (["anim_" + s for s in posed] if posed else HAND_POSES):
+        if posed:
+            side = key[-1]
+            D, P = posed[side]
+        else:
+            pz = poses[key]
+            side = pz["hand"]
+            D = {b: hr.quat_matrix(v["delta"]) for b, v in pz["bones"].items()}
+            P = {b: np.array(v["position"]) for b, v in pz["bones"].items()}
         h, ob = hands[side], objs[side]
-        D = {b: hr.quat_matrix(v["delta"]) for b, v in pz["bones"].items()}
-        P = {b: np.array(v["position"]) for b, v in pz["bones"].items()}
         co = h.skin(D, P) @ hr.BM                                # Unity -> Blender import space
         ob.parent = None
         ob.modifiers.clear()

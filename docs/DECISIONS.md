@@ -1621,3 +1621,58 @@ Format: date — decision — why.
       whenever the weapon has poses (`--no-hands` to hide them).
     - Not done here: the runtime component that applies the poses and the
       idle, fire, reload and inspect animations (part B of the item).
+
+96. **2026-12-18 — Hands and first-person animation are code-driven: the
+    solved poses as data, procedural timelines, no Animator clips.**
+    `ViewModelHands` puts one FPHands instance under the view-model root,
+    beside the weapon model, so it rides every recoil, sway, aim, reload and
+    inspect offset the weapon gets. Each frame (after `ViewModelMotion` has
+    placed the root, so nothing is a frame behind) it writes the bones from
+    the weapon's poses: posed rotation relative to the hands' root = Delta x
+    the bind-pose rotation, read from the skins' bind poses, not from the
+    imported transforms; the forearm also takes the pose's position. The gun
+    hand holds `grip_R` with the trigger finger curling with the trigger
+    (index joints 0.45 / 1 / 0.7 of `TriggerCurl`, about the bones' rest +x).
+    The support hand blends `support_L` -> `reload_magazine_L` ->
+    `reload_charge_L` (slerp per bone, lerp of the forearm), following the
+    part it holds and bowing down and out between poses.
+    - Data: Setup Project turns `HandPoses.json` into `Data/HandRig.asset`
+      (bones parents first, every weapon's poses), with a small JSON reader in
+      Core (`JsonLite`, tested) because JsonUtility cannot read objects keyed
+      by name; nothing parses JSON at runtime. The hands get a Roomfire/Weapon
+      material from their maps like the weapons (`ArtMaterial`), no shadows,
+      the view-model layer; their skins update bounds off screen because the
+      poses move the forearms far from the bind pose, and the generic rig's
+      Animator is disabled.
+    - Moving parts: the rig file's `parts` (pivot, axis in Unity model space,
+      travel) become `WeaponDefinition.Parts`, each with its node's path under
+      the prefab found by name at setup; `WeaponAnimator` finds them once per
+      equip and moves them in their parent space (slides along the axis,
+      rotations about the pivot). CorvinAR7: bolt carrier cycles back and
+      home per shot (35% of the cycle back, cycle = min(75 ms, 0.8 x the shot
+      interval)), trigger, dust cover opens on the first shot and stays open,
+      bolt locks back on the last round, magazine release, magazine,
+      charging handle and bolt catch in the reload.
+    - Timing is `Roomfire.Core.ViewModelTimeline` (pure, unit tested), sizes
+      are `WeaponAnimProfile.For(class)`, written by Setup Project on every
+      run like the weapon look values. Reload with parts (fractions of the
+      reload time, so it always matches the weapon's reload seconds): hand to
+      the magazine 0.02-0.15, release pressed, magazine out along its axis
+      0.18-0.27 and away out of view with the hand 0.26-0.50, back in and
+      seated at 0.58; empty only: hand to the charging handle 0.62-0.70, pull
+      0.71-0.76, bolt catch drops, release 0.78, bolt home 0.80 (with the
+      rifle lowered back towards the hip while the hand is on the handle:
+      raised, the reaching forearm filled the view), hand home by 0.94. The
+      other weapons dip, roll and come up while the support hand leaves the
+      view to fetch the magazine (0.10-0.82). Inspect turns the weapon about
+      55 degrees to show its right side, up and in to the middle, then back
+      (2.2-3 s); breathing is a slow uneven pitch; the aim transition adds a
+      small dip and roll at its middle.
+    - Landscape (DECISIONS 85) keeps the weapon low against the bottom edge,
+      so reload and inspect move it up and in rather than down: the earlier
+      portrait dip took it off the screen. Tuned on `fp_preview.py --anim`
+      renders; `tools/art/blender/fp_anim.py` mirrors the timeline, sizes,
+      part motion and hand blends in numpy and must be kept in step by hand.
+    - Inspect has no touch button: the HUD layouts are being reworked for
+      landscape in parallel, so `WeaponRig.Inspect()` is public and the
+      editor's V key calls it through `PlayerInputState`.
