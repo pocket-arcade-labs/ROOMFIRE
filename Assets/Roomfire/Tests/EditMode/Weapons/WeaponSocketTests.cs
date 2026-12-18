@@ -1,0 +1,172 @@
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using Roomfire.CameraRig;
+using Roomfire.Weapons;
+using UnityEditor;
+using UnityEngine;
+
+namespace Roomfire.Tests
+{
+    /// <summary>
+    /// The weapons as Unity imports them, against their rig files: the one check that runs Unity's own
+    /// FBX importer. WeaponRig instantiates the imported model at identity under the view-model root and
+    /// WeaponEffects puts the muzzle and ejection port there at the rig's muzzle and eject (ProjectSetup
+    /// copies them), so the rig numbers, the builder's turn for Unity and the importer's axis conversion
+    /// must all agree: the muzzle socket on the barrel's front face, the model the right length, the
+    /// right way up and not mirrored, and the hip pose keeping the muzzle on a 16:9 and a 19.5:9 screen
+    /// through the view-model camera, the way ViewModelMotion places it. A model turned round, upside
+    /// down, mirrored or in the wrong units, or a socket from the butt, fails here, not on the phone.
+    /// </summary>
+    public sealed class WeaponSocketTests
+    {
+        private static readonly string[] Weapons = { "WaspVK9", "HaldenPDW4", "CorvinAR7", "Bastion12", "TallowDMR", "MorrowM60R" };
+        private const string Art = "Assets/Roomfire/Art/Weapons/";
+
+        [System.Serializable]
+        private sealed class Part { public string name; public string node; public float[] pivot; }
+
+        [System.Serializable]
+        private sealed class Rig
+        {
+            public float[] muzzle;
+            public float[] eject;
+            public float[] hip;
+            public float[] hipRot;
+            public float lengthM;
+            public Part[] parts;
+        }
+
+        private static Vector3 V(float[] a) => new Vector3(a[0], a[1], a[2]);
+
+        private static bool Load(string name, out GameObject model, out Rig rig)
+        {
+            model = AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + "/" + name + ".fbx");
+            string rigPath = Art + name + "/" + name + ".rig.json";
+            rig = File.Exists(rigPath) ? JsonUtility.FromJson<Rig>(File.ReadAllText(rigPath)) : null;
+            return model != null && rig != null;
+        }
+
+        private static Transform Find(Transform t, System.Predicate<Transform> match)
+        {
+            if (match(t)) return t;
+            foreach (Transform c in t)
+            {
+                var hit = Find(c, match);
+                if (hit != null) return hit;
+            }
+            return null;
+        }
+
+        /// <summary>Every vertex of <paramref name="node"/> and its children, in the model root's space.</summary>
+        private static List<Vector3> Vertices(GameObject model, Transform node)
+        {
+            var list = new List<Vector3>();
+            foreach (var mf in node.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var m = model.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                foreach (var v in mf.sharedMesh.vertices) list.Add(m.MultiplyPoint3x4(v));
+            }
+            return list;
+        }
+
+        private static Bounds BoundsOf(List<Vector3> points)
+        {
+            var b = new Bounds(points[0], Vector3.zero);
+            for (int i = 1; i < points.Count; i++) b.Encapsulate(points[i]);
+            return b;
+        }
+
+        private static float Nearest(List<Vector3> points, Vector3 p)
+        {
+            float best = float.MaxValue;
+            foreach (var v in points) best = Mathf.Min(best, (v - p).sqrMagnitude);
+            return Mathf.Sqrt(best);
+        }
+
+        private static List<Vector3> Lod0(GameObject model, string name)
+        {
+            var lod0 = Find(model.transform, t => t.name.EndsWith("_LOD0"));
+            Assert.IsNotNull(lod0, name + ": no _LOD0 node");
+            var verts = Vertices(model, lod0);
+            Assert.That(verts.Count, Is.GreaterThan(0), name + ": LOD0 has no vertices");
+            return verts;
+        }
+
+        [Test]
+        public void MuzzleSocketIsOnTheFrontOfTheImportedMesh([ValueSource(nameof(Weapons))] string name)
+        {
+            if (!Load(name, out var model, out var rig)) Assert.Ignore(name + " is not built");
+            var verts = Lod0(model, name);
+            var b = BoundsOf(verts);
+            var muzzle = V(rig.muzzle);
+
+            // Units: the imported model is as long as the builder measured it (a centimetre or inch import
+            // is 100 or 39 times off).
+            Assert.That(b.size.z, Is.EqualTo(rig.lengthM).Within(0.005f), $"{name}: imported length {b.size.z:F4} m, rig says {rig.lengthM:F4} m");
+            // Turned round: the muzzle socket is on the mesh's front face (+z), not 0.2-1.1 m away at the butt.
+            Assert.That(Mathf.Abs(muzzle.z - b.max.z), Is.LessThan(0.003f), $"{name}: muzzle z {muzzle.z:F4} vs mesh front {b.max.z:F4} (rear {b.min.z:F4})");
+            Assert.That(muzzle.x, Is.InRange(b.min.x, b.max.x), name + ": muzzle x outside the mesh");
+            Assert.That(muzzle.y, Is.InRange(b.min.y, b.max.y), name + ": muzzle y outside the mesh");
+            // Upside down: the socket on the bore sits on the barrel's end (within 14 mm on all six); with
+            // the model flipped it is 30-61 mm from any vertex.
+            float gap = Nearest(verts, muzzle);
+            Assert.That(gap, Is.LessThan(0.02f), $"{name}: nearest vertex {gap * 1000f:F1} mm from the muzzle socket");
+
+            if (rig.eject != null && rig.eject.Length == 3)
+            {
+                var e = V(rig.eject);
+                Assert.That(e.z, Is.InRange(b.min.z, muzzle.z), name + ": ejection port not between butt and muzzle");
+                Assert.That(e.x, Is.GreaterThanOrEqualTo(-0.002f), name + ": ejection port on the left");
+                float eg = Nearest(verts, e);
+                Assert.That(eg, Is.LessThan(0.015f), $"{name}: ejection port {eg * 1000f:F1} mm from the receiver");
+            }
+        }
+
+        /// <summary>
+        /// Mirrored left to right: the weapons are nearly symmetric, so bounds cannot tell; the parts of a
+        /// weapon built in parts can. Each part whose pivot the builder put clearly on one side (the
+        /// CorvinAR7's dust cover and magazine release on the right, selector and bolt catch on the left)
+        /// must be on that side of the imported model.
+        /// </summary>
+        [Test]
+        public void SidedPartsAreOnTheirSideOfTheImportedModel()
+        {
+            int checkedParts = 0;
+            foreach (var name in Weapons)
+            {
+                if (!Load(name, out var model, out var rig) || rig.parts == null) continue;
+                foreach (var part in rig.parts)
+                {
+                    if (part.pivot == null || part.pivot.Length != 3 || Mathf.Abs(part.pivot[0]) < 0.005f) continue;
+                    var node = Find(model.transform, t => t.name == part.node);
+                    Assert.IsNotNull(node, $"{name}: no node {part.node} for part {part.name}");
+                    var b = BoundsOf(Vertices(model, node));
+                    Assert.That(Mathf.Sign(b.center.x), Is.EqualTo(Mathf.Sign(part.pivot[0])),
+                        $"{name}: {part.name} centre x {b.center.x:F4}, pivot x {part.pivot[0]:F4}: the model is mirrored");
+                    Assert.That(b.center.x, Is.EqualTo(part.pivot[0]).Within(0.005f), $"{name}: {part.name} is not at its pivot's side");
+                    checkedParts++;
+                }
+            }
+            if (checkedParts == 0) Assert.Ignore("no weapon is built in parts with a part on one side");
+        }
+
+        [Test]
+        public void HipPoseKeepsTheMuzzleOnScreen([ValueSource(nameof(Weapons))] string name,
+                                                  [Values(16f / 9f, 19.5f / 9f)] float aspect)
+        {
+            string path = Art + name + "/" + name + ".rig.json";
+            if (!File.Exists(path)) Assert.Ignore(name + " is not built");
+            var rig = JsonUtility.FromJson<Rig>(File.ReadAllText(path));
+            // ViewModelMotion at rest: localPosition = the hip for this screen, localRotation = Euler(hipRot).
+            var hip = ViewModelMotion.HipForAspect(V(rig.hip), aspect);
+            var p = hip + Quaternion.Euler(V(rig.hipRot)) * V(rig.muzzle);
+            Assert.That(p.z, Is.GreaterThan(0.05f), name + ": muzzle behind the eye");
+            float tanV = Mathf.Tan(ArRig.ViewModelFov * 0.5f * Mathf.Deg2Rad);
+            float sx = p.x / (p.z * tanV * aspect), sy = p.y / (p.z * tanV);   // -1..1 across the screen
+            // At least 5% of the screen from every edge.
+            Assert.That(Mathf.Abs(sx), Is.LessThan(0.9f), $"{name}: muzzle at {50 + 50 * sx:F0}% of the width on {aspect:F2}:1");
+            Assert.That(Mathf.Abs(sy), Is.LessThan(0.9f), $"{name}: muzzle at {50 - 50 * sy:F0}% of the height on {aspect:F2}:1");
+        }
+    }
+}
