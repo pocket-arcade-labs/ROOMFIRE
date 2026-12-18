@@ -87,5 +87,43 @@ namespace Roomfire.EditorTools
             mi.importTangents = ModelImporterTangents.Import;
             mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
         }
+
+        /// <summary>
+        /// A weapon built in parts (CorvinAR7) has its moving parts as children of the _LOD0 node.
+        /// Make the imported LODGroup's levels hold every renderer under each _LODn node, children
+        /// included, so the parts are culled with LOD0 instead of drawing on top of LOD1 and LOD2.
+        /// Additive: a level that already lists them is left as it is.
+        /// </summary>
+        private void OnPostprocessModel(GameObject root)
+        {
+            if (!assetPath.StartsWith(ArtRoot)) return;
+            var group = root.GetComponentInChildren<LODGroup>();
+            if (group == null) return;
+            var lods = group.GetLODs();
+            var changed = false;
+            for (var i = 0; i < lods.Length; i++)
+            {
+                var node = FindLodNode(root.transform, "_LOD" + i);
+                if (node == null) continue;
+                var all = node.GetComponentsInChildren<Renderer>(true);
+                if (lods[i].renderers != null && lods[i].renderers.Length >= all.Length) continue;
+                lods[i].renderers = all;
+                changed = true;
+            }
+            if (!changed) return;
+            group.SetLODs(lods);
+            group.RecalculateBounds();
+        }
+
+        private static Transform FindLodNode(Transform t, string suffix)
+        {
+            if (t.name.EndsWith(suffix)) return t;
+            foreach (Transform c in t)
+            {
+                var hit = FindLodNode(c, suffix);
+                if (hit != null) return hit;
+            }
+            return null;
+        }
     }
 }
