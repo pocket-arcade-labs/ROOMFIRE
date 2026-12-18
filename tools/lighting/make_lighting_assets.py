@@ -9,8 +9,9 @@
    from 1.4 m: a soft round ceiling light, a pale ceiling, warm and neutral walls, a low dark
    furniture band, a door, a soft window and a darker wooden floor. Nothing in it is saturated,
    so a reflection never tints the weapon blue or green. It is scaled to a mean luminance of 0.2,
-   the camera frame of a normally lit room; the game scales it by the light level and tints it
-   with the estimated light colour (ArLightEstimator, DECISIONS 67).
+   the camera frame of a normally lit room, and then its upper hemisphere is dimmed to 0.35
+   (DECISIONS 71); the game scales it by the light level and tints it with part of the
+   estimated light colour (ArLightEstimator, DECISIONS 67 and 71).
 2. Assets/Roomfire/Art/Shared/RoomfireMicroDetail_Normal.png
    A 256 x 256 tileable micro-surface normal map (fine bead-blast grain with faint machining
    streaks) for the weapon shader's detail normal on the high quality tier.
@@ -54,6 +55,13 @@ WINDOW_RADIANCE = np.array([2.1, 2.15, 2.2])  # soft overcast daylight, very sli
 # measures 0.122 at level 0.648, 0.19 per unit level. ArLightEstimator scales the cubemap by the
 # level and tints it with the estimate's colour, so the fallback reflection has the room's level.
 MEAN_LUMINANCE = 0.20
+# After that scaling the upper hemisphere fades to this share of itself, from the horizon to 30
+# degrees up (smoothstep), and the lower hemisphere stays as it is (DECISIONS 71). A camera frame
+# shows the floor, furniture and walls, not the ceiling, so the frame-matched level holds for the
+# lower half; the ceiling and its lamp are a guess, and at full strength they were what dark weapon
+# tops seen at a grazing angle mirrored, outweighing their diffuse light. Sphere mean afterwards 0.113.
+UPPER_SCALE = 0.35
+UPPER_FADE_DEGREES = (0.0, 30.0)
 LUMA = np.array([0.2126, 0.7152, 0.0722])
 
 
@@ -157,6 +165,14 @@ def normalise(img):
     return (img * (MEAN_LUMINANCE / mean_luminance(img))).astype(np.float32)
 
 
+def dim_upper(img):
+    """Fade the upper hemisphere to UPPER_SCALE (rows are latitudes, top row up)."""
+    h = img.shape[0]
+    lat = (0.5 - (np.arange(h) + 0.5) / h) * 180.0
+    f = 1.0 + (UPPER_SCALE - 1.0) * smoothstep(UPPER_FADE_DEGREES[0], UPPER_FADE_DEGREES[1], lat)
+    return (img * f[:, None, None]).astype(np.float32)
+
+
 def float_to_rgbe(img):
     m = np.max(img, axis=-1)
     out = np.zeros(img.shape[:2] + (4,), dtype=np.uint8)
@@ -237,7 +253,7 @@ def main():
     ap.add_argument("--preview", help="also write a tone-mapped PNG of the interior here")
     args = ap.parse_args()
 
-    room = normalise(render_room())
+    room = dim_upper(normalise(render_room()))
     write_hdr(HDR_PATH, room)
     lum = room @ LUMA
     print(f"wrote {os.path.relpath(HDR_PATH, REPO)}: mean luminance {mean_luminance(room):.3f} over the sphere, "

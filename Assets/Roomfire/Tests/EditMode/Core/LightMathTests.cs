@@ -52,13 +52,14 @@ namespace Roomfire.Tests
         }
 
         [Test]
-        public void ReflectionTintHasUnitLuminanceAndKeepsHue()
+        public void ReflectionTintHasUnitLuminanceAndIsDesaturated()
         {
             float r = 1f, g = 0.59f, b = 0.284f;               // a 3600 K estimate
             LightMath.ReflectionTint(ref r, ref g, ref b);
             Assert.That(0.2126f * r + 0.7152f * g + 0.0722f * b, Is.EqualTo(1f).Within(1e-5f));
-            Assert.That(g / r, Is.EqualTo(0.59f).Within(1e-5f));
-            Assert.That(r, Is.EqualTo(1.527f).Within(2e-3f));
+            Assert.That(r, Is.EqualTo(1f + 0.3f * 0.527f).Within(2e-3f));   // lerp(white, 1.527, 0.3)
+            Assert.That(r > g && g > b, Is.True);                            // still warm
+            Assert.That(b, Is.EqualTo(0.830f).Within(2e-3f));
 
             r = g = b = 1f;
             LightMath.ReflectionTint(ref r, ref g, ref b);
@@ -66,7 +67,8 @@ namespace Roomfire.Tests
 
             r = 1f; g = 0f; b = 0f;                            // pure red: luminance floored, at most 4x
             LightMath.ReflectionTint(ref r, ref g, ref b);
-            Assert.That(r, Is.EqualTo(4f).Within(1e-5f));
+            Assert.That(r, Is.EqualTo(1f + 0.3f * 3f).Within(1e-5f));
+            Assert.That(g, Is.EqualTo(0.7f).Within(1e-5f));
         }
 
         [Test]

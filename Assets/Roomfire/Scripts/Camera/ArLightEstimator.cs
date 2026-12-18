@@ -277,7 +277,7 @@ namespace Roomfire.CameraRig
                 _writtenReflection = reflection;
             }
 
-            // Interior reflection colour: the tint at unit luminance, white once probes of the room exist.
+            // Interior reflection colour: the tint at unit luminance, desaturated (LightMath.ReflectionTint), white once probes of the room exist.
             _probeShare = Mathf.Lerp(_probeShare, HasRoomProbe() ? 1f : 0f, t);
             float tr = _colorLinear.r, tg = _colorLinear.g, tb = _colorLinear.b;
             Roomfire.Core.LightMath.ReflectionTint(ref tr, ref tg, ref tb);

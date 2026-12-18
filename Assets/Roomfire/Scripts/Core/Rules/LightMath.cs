@@ -33,6 +33,13 @@ namespace Roomfire.Core
         /// <summary>Smallest luminance the reflection tint divides by, so a deep-red estimate cannot blow it up (at most 4x).</summary>
         public const float MinTintLuminance = 0.25f;
 
+        /// <summary>
+        /// How much of the light's colour the interior reflection keeps (DECISIONS 71): the tint is
+        /// lerp(white, T / luminance(T), this). The camera's white balance already pulls a warm room
+        /// towards neutral, and at 1 the dark weapon tops read as brown plastic.
+        /// </summary>
+        public const float ReflectionTintSaturation = 0.3f;
+
         /// <summary>Memory from which the Auto shading tier picks high (MB; a "6 GB" phone reports a little under 6144).</summary>
         public const int HighTierMinMemoryMb = 5500;
 
@@ -67,16 +74,18 @@ namespace Roomfire.Core
             level < MinReflection ? MinReflection : level > MaxReflection ? MaxReflection : level;
 
         /// <summary>
-        /// The light tint at unit luminance (Rec. 709 weights), for the interior reflection: it then
-        /// carries only the room light's colour and the level its brightness, as the camera frame does
-        /// (a 3600 K estimate gives 1.53, 0.90, 0.43). Luminance below <see cref="MinTintLuminance"/> is
-        /// taken as that.
+        /// The light tint at unit luminance (Rec. 709 weights), desaturated towards white by
+        /// <see cref="ReflectionTintSaturation"/>, for the interior reflection: it carries part of the
+        /// room light's colour and the level its brightness (a 3600 K estimate gives 1.16, 0.97, 0.83;
+        /// at full saturation it would be 1.53, 0.90, 0.43). Luminance below
+        /// <see cref="MinTintLuminance"/> is taken as that.
         /// </summary>
         public static void ReflectionTint(ref float r, ref float g, ref float b)
         {
             float y = 0.2126f * r + 0.7152f * g + 0.0722f * b;
             if (y < MinTintLuminance) y = MinTintLuminance;
-            r /= y; g /= y; b /= y;
+            const float s = ReflectionTintSaturation;
+            r = 1f + s * (r / y - 1f); g = 1f + s * (g / y - 1f); b = 1f + s * (b / y - 1f);
         }
 
         /// <summary>The Auto tier rule: high tier from <see cref="HighTierMinMemoryMb"/> of memory.</summary>

@@ -135,6 +135,7 @@ ENV_C1 = (1.0, 0.0425, 1.04, -0.04)           # and c1
 MIN_REFLECTION = 0.1                          # LightMath.MinReflection
 MAX_REFLECTION = 1.0                          # LightMath.MaxReflection
 MIN_TINT_LUMINANCE = 0.25                     # LightMath.MinTintLuminance
+REFLECTION_TINT_SATURATION = 0.3              # LightMath.ReflectionTintSaturation
 AMBIENT_UP = 0.50                             # LightMath.AmbientUp: SH(n) = T L (up + down + (up - down) n.y) / 2
 AMBIENT_DOWN = 0.20                           # LightMath.AmbientDown
 # --model hdri
@@ -521,8 +522,10 @@ def sample_latlong(img, d):
 
 
 def reflection_tint(t):
-    """The estimate's tint at unit luminance (ArLightEstimator.ReflectionTint): colour only, the level is separate."""
-    return np.asarray(t, dtype=np.float64) / max(float(np.asarray(t) @ LUMA), MIN_TINT_LUMINANCE)
+    """The estimate's tint at unit luminance, desaturated towards white (LightMath.ReflectionTint):
+    colour only, the level is separate."""
+    unit = np.asarray(t, dtype=np.float64) / max(float(np.asarray(t) @ LUMA), MIN_TINT_LUMINANCE)
+    return 1.0 + REFLECTION_TINT_SATURATION * (unit - 1.0)
 
 
 def env_brdf_approx(f0, perceptual, nov):
