@@ -6,6 +6,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Changed
+- The rifle is rebuilt as a machined weapon: receiver halves, bolt carrier,
+  charging handle, magazine, trigger, selector, dust cover, buffer tube and
+  stock, handguard, barrel, sights and grip are modelled as separate
+  hard-surface parts at real dimensions with rounded edges and baked 4K maps,
+  so the receiver, buffer tube, stock and handguard near the camera read as
+  flat metal and moulded polymer instead of clay. The moving parts sit on
+  their own pivots for upcoming weapon animation; the sight picture is
+  unchanged.
 - Dark guns read dark and steel reads as steel in your room: the fallback
   reflection takes the room's light level and colour, dark rough parts no
   longer go chalky grey at grazing angles (fitted environment term, specular
