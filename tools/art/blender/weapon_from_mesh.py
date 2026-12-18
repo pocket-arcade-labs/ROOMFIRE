@@ -930,12 +930,14 @@ PALETTE = {
     # and part from the polymer by roughness instead (coated 0.50 to 0.55, polymer 0.70). At metallic
     # 0.95 and F0 0.2 (entry 68) tops reflected about twice what they should at grazing angles, and
     # URP Lit's grazing term (smoothness + reflectivity, about 1 for a metal) made the fallback chalky.
-    # Blued steel and bare steel stay metal: blued at metallic 1 with F0 about 0.14, near neutral.
+    # Blued steel and bare steel stay metal: blued at metallic 1 with F0 about 0.09, near neutral
+    # (black oxide and nitride reflect little; at 0.14 a blued top at a grazing angle mirrored the
+    # room like a bronze plate, DECISIONS 71).
     # Worn edges still go to bare metal (metallic 1) where the coating is worn through.
     "anod": ((0.038, 0.039, 0.040), 0.50, (0.36, 0.37, 0.38), 0.75, 0.0),    # type III hard-coat anodised aluminium
     "anod_dark": ((0.026, 0.027, 0.028), 0.52, (0.34, 0.35, 0.36), 0.65, 0.0),
     "steel": ((0.033, 0.032, 0.031), 0.55, (0.40, 0.40, 0.40), 0.70, 0.0),   # manganese phosphate (parkerised) steel
-    "blued": ((0.140, 0.144, 0.155), 0.53, (0.34, 0.34, 0.35), 0.60, 1.0),   # blued, nitrided or Bruniton: satin
+    "blued": ((0.088, 0.090, 0.097), 0.53, (0.34, 0.34, 0.35), 0.60, 1.0),   # blued, nitrided or Bruniton: satin
     "bare": ((0.45, 0.45, 0.46), 0.32, (0.52, 0.52, 0.53), 0.30, 1.0),       # bolt carrier, chromed or polished steel
     "mag": ((0.045, 0.048, 0.047), 0.50, (0.34, 0.35, 0.36), 0.85, 0.0),     # aluminium magazine, dry-film grey
     "polymer": ((0.020, 0.020, 0.021), 0.70, None, 0.0, 0.0),                # glass-filled nylon furniture
