@@ -49,7 +49,7 @@ namespace Roomfire.Weapons
             _input = input;
 
             Effects = gameObject.AddComponent<WeaponEffects>();
-            Effects.Init(Controller, _modelRoot, config.ShellPoolSize);
+            Effects.Init(Controller, _modelRoot, config.ShellPoolSize, worldCamera);
 
             Audio = gameObject.AddComponent<WeaponAudio>();
             Audio.Init(Controller, config.AudioVoices);

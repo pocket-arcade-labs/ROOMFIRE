@@ -1,20 +1,44 @@
+using Roomfire.Core;
 using UnityEngine;
 
 namespace Roomfire.Weapons
 {
     /// <summary>
-    /// Muzzle flash (pooled quads + light, 1 frame on / 2 off for automatics) and shell ejection
-    /// (pooled rigidbody casings). All objects are created up front; nothing is instantiated while firing.
-    /// Camera post-processing stays off (bloom would also bloom the camera feed), so the flash's
-    /// bloom is faked by a larger, faint additive glow card facing the camera behind the petals.
+    /// Muzzle flash (pooled quads, glow card and light, on for the shot's frame and the next:
+    /// Roomfire.Core.MuzzleFlash), tracer streaks and shell ejection (pooled rigidbody casings). All
+    /// objects are created up front; nothing is instantiated while firing. Camera post-processing stays
+    /// off (bloom would also bloom the camera feed), so the flash's bloom is faked by a larger, faint
+    /// additive glow card. Runs after ViewModelMotion, so the flash and the tracer start from the muzzle
+    /// where this frame's pose put it, whatever order the other scripts run in.
     /// </summary>
+    [DefaultExecutionOrder(100)]
     public sealed class WeaponEffects : MonoBehaviour
     {
-        private const int FlashFramesOn = 1;
-        /// <summary>Glow card size relative to the flash petals, and its peak opacity.</summary>
-        private const float GlowScale = 3.2f;
-        private const float GlowAlpha = 0.32f;
+        /// <summary>Glow card size relative to the burst, and its peak opacity. 3.2 made a 0.29 m card:
+        /// wider than the whole portrait screen and half the landscape one at the muzzle's distance.</summary>
+        private const float GlowScale = 1.6f;
+        private const float GlowAlpha = 0.25f;
+        /// <summary>Burst size and how far ahead of the muzzle it sits (metres): centred on the
+        /// muzzle, half of it was inside the barrel and the gun's own front end hid the rest.</summary>
+        private const float BurstSize = 0.08f;
+        private const float BurstAhead = 0.03f;
+        /// <summary>Side flames, from the muzzle forward, in the bore's vertical and horizontal planes.</summary>
+        private const float FlameLength = 0.16f;
+        private const float FlameWidth = 0.06f;
+        /// <summary>The glow is drawn this far from the eye (m), on its line to the burst and scaled to the
+        /// same apparent size, so neither the rear sight and receiver (aiming) nor the weapon's own front
+        /// end (hip) hide it; it is smaller while aiming, where the muzzle is under the crosshair.</summary>
+        private const float GlowNear = 0.05f;
+        private const float GlowAimScale = 0.6f;
         private const float ShellLifetime = 2.5f;
+        /// <summary>Tracer streak (speed and length: MuzzleFlash): width (m), where it starts in front
+        /// of the world camera (m, along its view axis), how far it flies on a miss, and the shortest
+        /// path drawn (a hit closer than this to the start is inside the flash anyway).</summary>
+        private const float TracerWidth = 0.01f;
+        private const float TracerStartDepth = 0.5f;
+        private const float TracerMaxRange = 40f;
+        private const float TracerMinPath = 0.3f;
+        private const int TracerPool = 4;
 
         private Transform _muzzle;
         private Transform _ejectionPort;
@@ -22,17 +46,36 @@ namespace Roomfire.Weapons
         private Renderer[] _flashQuads;
         private Renderer _glowCard;
         private Light _flashLight;
-        private int _flashFramesLeft;
+        private ViewModelMotion _motion;
+        private int _firedFrame = int.MinValue;
+        private bool _flashShown;
         private int _flashIndex;
+        private float _flashScale = 1f;
 
         private Rigidbody[] _shells;
         private float[] _shellDeath;
         private int _nextShell;
         private System.Random _rng = new System.Random(3);
 
-        public void Init(WeaponController weapon, Transform viewModelRoot, int shellPoolSize)
+        private Camera _worldCam;
+        private Camera _viewCam;
+        private LineRenderer[] _tracers;
+        private GameObject _tracerRoot;
+        private Vector3[] _tracerFrom, _tracerTo;
+        private float[] _tracerBorn;
+        private int[] _tracerBornFrame;
+        private int _nextTracer;
+        private bool _tracerPending;
+        private Vector3 _pendingTo;
+
+        public void Init(WeaponController weapon, Transform viewModelRoot, int shellPoolSize, Camera worldCamera = null)
         {
             _weapon = weapon;
+            _worldCam = worldCamera;
+            if (worldCamera != null)
+                foreach (var c in worldCamera.GetComponentsInChildren<Camera>(true))
+                    if (c != worldCamera && (c.cullingMask & Layers.ViewModelMask) != 0) _viewCam = c;
+            _motion = GetComponent<ViewModelMotion>();
             var def = weapon.Definition;
             _muzzle = new GameObject("Muzzle").transform;
             _muzzle.SetParent(viewModelRoot, false);
@@ -43,6 +86,7 @@ namespace Roomfire.Weapons
 
             BuildFlash(def.MuzzleFlashScale);
             BuildShells(shellPoolSize, def.ShellSize);
+            if (_worldCam != null && _viewCam != null) BuildTracers();
             weapon.Fired += OnFired;
         }
 
@@ -50,15 +94,22 @@ namespace Roomfire.Weapons
         {
             _muzzle.localPosition = def.MuzzleOffset;
             _ejectionPort.localPosition = def.EjectionPortOffset;
-            for (int i = 0; i < _flashQuads.Length; i++)
-                _flashQuads[i].transform.localScale = Vector3.one * 0.09f * def.MuzzleFlashScale;
-            _glowCard.transform.localScale = Vector3.one * 0.09f * GlowScale * def.MuzzleFlashScale;
+            PlaceFlash(def.MuzzleFlashScale);
             for (int i = 0; i < _shells.Length; i++) _shells[i].transform.localScale = ShellScale(def.ShellSize);
         }
 
         private void OnDestroy()
         {
             if (_weapon != null) _weapon.Fired -= OnFired;
+            if (_tracerRoot != null) Destroy(_tracerRoot);
+        }
+
+        /// <summary>The tracers live in the room, not under the weapon: a hidden weapon (death, menus) hides them too.</summary>
+        private void OnDisable()
+        {
+            _tracerPending = false;
+            if (_tracers != null)
+                for (int i = 0; i < _tracers.Length; i++) _tracers[i].enabled = false;
         }
 
         private void BuildFlash(float scale)
@@ -74,22 +125,29 @@ namespace Roomfire.Weapons
             mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
             mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
             mat.SetInt("_ZWrite", 0);
+            // The shot roll turns the side flames over, so draw both faces.
+            mat.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mat.renderQueue = 3100;
+            var flameMat = new Material(mat) { name = "MuzzleFlame" };
+            flameMat.SetTexture("_BaseMap", MuzzleFlashTexture.GetFlame());
 
             _flashQuads = new Renderer[3];
             for (int i = 0; i < _flashQuads.Length; i++)
             {
                 var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                q.name = "FlashQuad";
+                q.name = i == 0 ? "FlashBurst" : "FlashFlame";
                 Destroy(q.GetComponent<Collider>());
                 q.layer = Layers.ViewModel;
                 q.transform.SetParent(_muzzle, false);
-                // Two crossed quads along the barrel + one facing the camera.
-                q.transform.localRotation = i == 0 ? Quaternion.identity : Quaternion.Euler(0f, 90f, i == 1 ? 0f : 90f);
-                q.transform.localScale = Vector3.one * 0.09f * scale;
+                // A burst facing back along the bore, and two side flames crossed in the bore's vertical
+                // (Euler 0, 90, 0) and horizontal (Euler 90, 90, 0) planes; in both the quad's +x points
+                // back along the bore, so the flame texture's hot end (u = 1) sits at the muzzle.
+                // Euler(0, 90, 90), the old second petal, lies in the same vertical plane as
+                // Euler(0, 90, 0): the cross was never there, and seen from above the flash vanished.
+                q.transform.localRotation = i == 0 ? Quaternion.identity : Quaternion.Euler(i == 1 ? 0f : 90f, 90f, 0f);
                 var r = q.GetComponent<MeshRenderer>();
-                r.sharedMaterial = mat;
+                r.sharedMaterial = i == 0 ? mat : flameMat;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 r.enabled = false;
                 _flashQuads[i] = r;
@@ -104,7 +162,6 @@ namespace Roomfire.Weapons
             Destroy(glow.GetComponent<Collider>());
             glow.layer = Layers.ViewModel;
             glow.transform.SetParent(_muzzle, false);
-            glow.transform.localScale = Vector3.one * 0.09f * GlowScale * scale;
             _glowCard = glow.GetComponent<MeshRenderer>();
             _glowCard.sharedMaterial = glowMat;
             _glowCard.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -115,11 +172,35 @@ namespace Roomfire.Weapons
             _flashLight = lightGo.AddComponent<Light>();
             _flashLight.type = LightType.Point;
             _flashLight.range = 2.5f;
-            _flashLight.intensity = 3f;
+            _flashLight.intensity = MuzzleFlash.LightIntensity(_weapon.Definition.Stats.Class);
             _flashLight.color = new Color(1f, 0.7f, 0.4f);
             _flashLight.shadows = LightShadows.None;
-            _flashLight.cullingMask = Layers.ViewModelMask;
+            // The weapon and hands, and an enemy close enough to be lit by the shot.
+            _flashLight.cullingMask = Layers.ViewModelMask | (1 << Layers.Enemy);
             _flashLight.enabled = false;
+            PlaceFlash(scale);
+        }
+
+        /// <summary>
+        /// Sizes and places the flash under Muzzle (model axes: +z along the bore, away from the player):
+        /// burst and glow a little ahead of the muzzle, flames from the muzzle forward, light ahead
+        /// of the muzzle so it lights the front of the weapon and the support hand, not the receiver.
+        /// </summary>
+        private void PlaceFlash(float scale)
+        {
+            _flashScale = scale;
+            var burst = _flashQuads[0].transform;
+            burst.localPosition = new Vector3(0f, 0f, BurstAhead * scale);
+            burst.localScale = Vector3.one * BurstSize * scale;
+            for (int i = 1; i < _flashQuads.Length; i++)
+            {
+                var t = _flashQuads[i].transform;
+                t.localPosition = new Vector3(0f, 0f, 0.5f * FlameLength * scale);
+                t.localScale = new Vector3(FlameLength, FlameWidth, 1f) * scale;
+            }
+            _glowCard.transform.localPosition = new Vector3(0f, 0f, BurstAhead * scale);
+            _glowCard.transform.localScale = Vector3.one * BurstSize * GlowScale * scale;
+            _flashLight.transform.localPosition = new Vector3(0f, 0f, 0.06f * scale);
         }
 
         private void BuildShells(int count, Vector3 size)
@@ -160,17 +241,107 @@ namespace Roomfire.Weapons
         /// </summary>
         private static Vector3 ShellScale(Vector3 size) => new Vector3(size.x, size.z * 0.5f, size.y);
 
+        /// <summary>
+        /// Fired from WeaponController's Update. Only records the shot: LateUpdate shows the flash
+        /// (MuzzleFlash.Visible counts frames from this one) and launches the tracer from where the
+        /// muzzle is once ViewModelMotion has posed the weapon for this frame.
+        /// </summary>
         private void OnFired(ShotEvent e)
         {
-            _flashFramesLeft = FlashFramesOn;
+            _firedFrame = Time.frameCount;
             _flashIndex = (_flashIndex + 1) % 4;
             float roll = _flashIndex * 37f + (float)_rng.NextDouble() * 40f;
             _muzzle.localRotation = Quaternion.Euler(0f, 0f, roll);
-            for (int i = 0; i < _flashQuads.Length; i++) _flashQuads[i].enabled = true;
-            _glowCard.enabled = true;
-            _flashLight.enabled = true;
-            _flashLight.intensity = 2.5f + (float)_rng.NextDouble();
+            _flashLight.intensity = MuzzleFlash.LightIntensity(_weapon.Definition.Stats.Class, _rng.NextDouble());
             EjectShell();
+            if (_tracers != null)
+            {
+                _tracerPending = true;
+                _pendingTo = e.Hit ? e.HitPoint : e.Origin + e.Direction * TracerMaxRange;
+            }
+        }
+
+        /// <summary>Shows or hides the flash for this frame; the light and glow stay off with reduce flashing.</summary>
+        private void ShowFlash(bool on)
+        {
+            bool reduce = on && AccessibilitySettings.ReduceFlashing;
+            for (int i = 0; i < _flashQuads.Length; i++) _flashQuads[i].enabled = on;
+            _glowCard.enabled = on && MuzzleFlash.GlowOn(reduce);
+            _flashLight.enabled = on && MuzzleFlash.LightOn(reduce);
+            _flashShown = on;
+        }
+
+        private void BuildTracers()
+        {
+            var mat = RuntimeMaterials.Transparent("Tracer", MuzzleFlashTexture.GetTracer(),
+                new Color(1f, 0.8f, 0.5f, 0.9f), additive: true);
+            _tracers = new LineRenderer[TracerPool];
+            _tracerFrom = new Vector3[TracerPool];
+            _tracerTo = new Vector3[TracerPool];
+            _tracerBorn = new float[TracerPool];
+            _tracerBornFrame = new int[TracerPool];
+            _tracerRoot = new GameObject("TracerPool");
+            for (int i = 0; i < TracerPool; i++)
+            {
+                var go = new GameObject("Tracer");   // world layer: drawn by the world camera, in the room
+                go.transform.SetParent(_tracerRoot.transform, false);
+                var l = go.AddComponent<LineRenderer>();
+                l.sharedMaterial = mat;
+                l.positionCount = 2;
+                l.useWorldSpace = true;
+                // Stretched texture: u 0 at the tail (position 0), 1 at the head (position 1).
+                l.textureMode = LineTextureMode.Stretch;
+                l.widthCurve = new AnimationCurve(new Keyframe(0f, TracerWidth * 0.3f), new Keyframe(1f, TracerWidth));
+                l.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                l.receiveShadows = false;
+                l.enabled = false;
+                _tracers[i] = l;
+            }
+        }
+
+        /// <summary>
+        /// The shot is a hitscan ray from the world camera (WeaponController), but the eye has to see it
+        /// leave the barrel: the streak starts where the muzzle is on screen (the view-model camera has
+        /// its own field of view, so the muzzle's world position is not on the world camera's line of
+        /// sight to it), unprojected through the world camera, and flies to the hit point. Called from
+        /// LateUpdate on the shot's frame, after ViewModelMotion has posed the weapon.
+        /// </summary>
+        private void LaunchTracer(Vector3 to)
+        {
+            Vector3 vp = _viewCam.WorldToViewportPoint(_muzzle.position + _muzzle.forward * (BurstAhead * _flashScale));
+            if (vp.z <= 0f) return;
+            Vector3 from = _worldCam.ViewportToWorldPoint(new Vector3(vp.x, vp.y, TracerStartDepth));
+            Vector3 path = to - from;
+            if (path.sqrMagnitude < TracerMinPath * TracerMinPath || Vector3.Dot(path, _worldCam.transform.forward) <= 0f) return;
+            int i = _nextTracer;
+            _nextTracer = (_nextTracer + 1) % TracerPool;
+            _tracerFrom[i] = from;
+            _tracerTo[i] = to;
+            _tracerBorn[i] = Time.time;
+            _tracerBornFrame[i] = Time.frameCount;
+            _tracers[i].enabled = true;
+        }
+
+        /// <summary>Places every live tracer along its path for this frame (MuzzleFlash.TracerSpan).</summary>
+        private void UpdateTracers()
+        {
+            float now = Time.time;
+            int frame = Time.frameCount;
+            for (int i = 0; i < _tracers.Length; i++)
+            {
+                var l = _tracers[i];
+                if (!l.enabled) continue;
+                Vector3 path = _tracerTo[i] - _tracerFrom[i];
+                float total = path.magnitude;
+                if (!MuzzleFlash.TracerSpan(total, now - _tracerBorn[i], frame - _tracerBornFrame[i], out float tail, out float head))
+                {
+                    l.enabled = false;
+                    continue;
+                }
+                Vector3 dir = path / total;
+                l.SetPosition(0, _tracerFrom[i] + dir * tail);
+                l.SetPosition(1, _tracerFrom[i] + dir * head);
+            }
         }
 
         private void EjectShell()
@@ -188,16 +359,43 @@ namespace Roomfire.Weapons
             rb.angularVelocity = new Vector3(18f + j * 10f, 4f, 25f);
         }
 
+        private void LateUpdate()
+        {
+            bool on = MuzzleFlash.Visible(_firedFrame, Time.frameCount);
+            if (on || _flashShown) ShowFlash(on);
+            if (_glowCard.enabled && _viewCam != null) PinGlowToEye();
+            if (_tracers == null) return;
+            if (_tracerPending)
+            {
+                _tracerPending = false;
+                LaunchTracer(_pendingTo);
+            }
+            UpdateTracers();
+        }
+
+        /// <summary>
+        /// Aiming, the muzzle is on screen just under the crosshair, behind the rear sight and receiver
+        /// (the sight line is 5-8 cm over the bore), so a glow there lights the back of the gun: the
+        /// "fires from the back" read. Aiming, it goes on the line of sight at the muzzle's depth instead,
+        /// round the front sight, where the eye expects the flash; between hip and aim it follows the
+        /// weapon's aim blend, so it does not jump when the button is pressed.
+        /// </summary>
+        private void PinGlowToEye()
+        {
+            var cam = _viewCam.transform;
+            Vector3 eye = cam.position;
+            Vector3 burst = _muzzle.TransformPoint(new Vector3(0f, 0f, BurstAhead * _flashScale));
+            float aim = _motion != null ? _motion.AimBlend : (_weapon.IsAiming ? 1f : 0f);
+            Vector3 onSight = eye + cam.forward * Vector3.Dot(burst - eye, cam.forward);
+            burst = Vector3.Lerp(burst, onSight, aim);
+            float k = GlowNear / Mathf.Max(GlowNear, Vector3.Distance(eye, burst));
+            var t = _glowCard.transform;
+            t.SetPositionAndRotation(eye + (burst - eye) * k, cam.rotation);
+            t.localScale = Vector3.one * BurstSize * GlowScale * _flashScale * k * Mathf.Lerp(1f, GlowAimScale, aim);
+        }
+
         private void Update()
         {
-            if (_flashFramesLeft > 0) _flashFramesLeft--;
-            else if (_flashLight != null && _flashLight.enabled)
-            {
-                for (int i = 0; i < _flashQuads.Length; i++) _flashQuads[i].enabled = false;
-                _glowCard.enabled = false;
-                _flashLight.enabled = false;
-            }
-
             float now = Time.time;
             for (int i = 0; i < _shells.Length; i++)
             {
@@ -207,11 +405,13 @@ namespace Roomfire.Weapons
         }
     }
 
-    /// <summary>Generates the muzzle flash sprite once: a soft core plus 5 uneven petals; and the glow card's soft disc.</summary>
+    /// <summary>Generates the muzzle flash sprites once: the burst (a soft core plus 5 uneven petals), the side flame, the glow card's soft disc and the tracer streak.</summary>
     public static class MuzzleFlashTexture
     {
         private static Texture2D _tex;
         private static Texture2D _glow;
+        private static Texture2D _flame;
+        private static Texture2D _tracer;
 
         /// <summary>Radial glow, alpha = (1 - r^2)^3 x e^(-3 r^2), white (the material tints it).</summary>
         public static Texture2D GetGlow()
@@ -232,6 +432,62 @@ namespace Roomfire.Weapons
             _glow.SetPixels32(px);
             _glow.Apply(false, true);
             return _glow;
+        }
+
+        /// <summary>
+        /// Side flame seen across the bore: u = 1 at the muzzle, u = 0 at the far tip, v across. A bulb
+        /// just ahead of the muzzle tapering forward, hottest and whitest at the muzzle, with a few
+        /// uneven tongues so the per-shot roll does not repeat one shape.
+        /// </summary>
+        public static Texture2D GetFlame()
+        {
+            if (_flame != null) return _flame;
+            const int w = 128, h = 32;
+            _flame = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "MuzzleFlameProcedural", wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float t = 1f - (x + 0.5f) / w;              // 0 at the muzzle, 1 at the tip
+                float v = (y + 0.5f) / h * 2f - 1f;
+                float half = 0.18f + 0.82f * Mathf.Sin(Mathf.PI * Mathf.Min(1f, 0.15f + t * 1.25f));
+                float tongues = 0.75f + 0.25f * Mathf.Sin(t * 23f + v * 5f) * Mathf.Sin(t * 9f - v * 3f);
+                float across = Mathf.Exp(-3.5f * (v / Mathf.Max(0.05f, half)) * (v / Mathf.Max(0.05f, half)));
+                float along = Mathf.Exp(-2.6f * t) * Mathf.Clamp01(t * 14f + 0.35f);
+                float a = Mathf.Clamp01(along * across * tongues * 1.25f);
+                float hot = Mathf.Clamp01(1f - t * 2.2f) * across;
+                px[y * w + x] = new Color32(255, (byte)(190 + 65 * hot), (byte)(120 + 135 * hot), (byte)(a * 255f));
+            }
+            _flame.SetPixels32(px);
+            _flame.Apply(false, true);
+            return _flame;
+        }
+
+        /// <summary>
+        /// Tracer streak along a LineRenderer (u 0 at the tail, 1 at the head, v across): faint at the
+        /// tail, brightest just behind the head, a white-hot core down the middle. The glow disc fades
+        /// at both ends, so a streak drawn with it started dark at the muzzle.
+        /// </summary>
+        public static Texture2D GetTracer()
+        {
+            if (_tracer != null) return _tracer;
+            const int w = 64, h = 16;
+            _tracer = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "TracerProcedural", wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float t = (x + 0.5f) / w;
+                float s = (y + 0.5f) / h * 2f - 1f;
+                float along = (0.15f + 0.85f * Mathf.Pow(t, 1.6f)) * Mathf.Clamp01((1f - t) / 0.08f);
+                float across = Mathf.Exp(-s * s * 5f);
+                float core = Mathf.Exp(-s * s * 30f) * t;
+                float a = Mathf.Clamp01(along * across);
+                px[y * w + x] = new Color32(255, (byte)(209 + 46 * core), (byte)(140 + 115 * core), (byte)(a * 255f));
+            }
+            _tracer.SetPixels32(px);
+            _tracer.Apply(false, true);
+            return _tracer;
         }
 
         public static Texture2D Get()
