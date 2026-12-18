@@ -78,6 +78,13 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   the back of the gun stays put. Heavier weapons take a little longer to
   aim (0.18-0.25 s). A reduce-flashing option (no muzzle light or glow) is
   ready for the settings screen.
+- Weapons at the hip are seen from the side, a little further out: the
+  barrel and handguard read along their length and the muzzle ends just
+  lower right of the crosshair, so shots visibly leave the front of the gun.
+  The hands were refitted to the new poses. The HaldenPDW4 has a slotted
+  flash hider and its support hand sits further back, so its muzzle is no
+  longer hidden. A new art check fails any weapon whose muzzle is hidden at
+  the hip.
 - If Defend the Room or a multiplayer match hits an error while playing, the
   game now returns to the menu and says so, in every build, instead of
   freezing. A part that fails at start-up no longer leaves pieces of itself

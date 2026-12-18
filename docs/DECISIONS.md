@@ -1762,6 +1762,10 @@ Format: date — decision — why.
       (`fp_camera.py` pistol (0.55, -0.62); WaspVK9 hip
       (0.0943, -0.0598, 0.36)), so the gun hand's knuckles and the support
       thumb are on screen; before, the pistol floated with no hand at all.
+      Amended by 98: the pistol target is now (0.42, -0.55) at 0.52 m,
+      turned (-1, -11, 4), and the WaspVK9 hip (0.1268, -0.0766, 0.52), so
+      the slide is seen from its side with the muzzle and both hands in
+      view.
       Bastion12 and TallowDMR aim further from the eye (eye relief 340 and
       300 mm; aim z 0.304 and 0.2839): on these stock-wrist guns the gun
       hand's wrist and cuff, not the forearm's angle, were 0.07 and 0.09 m
@@ -2001,3 +2005,79 @@ Format: date — decision — why.
     - Not yet seen: the UI Toolkit render itself (first CI run), any
       device, and weapon renders in the weapon cards (they come from the
       weapon workflow).
+
+98. **2026-12-18 — Side-on hip framing, a pixel muzzle gate, the HaldenPDW4
+    flash hider, and no weapon-shader change for tone (Phase A, art).**
+    - Hip framing: hip poses are framed for the 19.5:9 reference
+      (`fp_camera.REFERENCE_ASPECT`; `ViewModelMotion` scales the hip x in
+      on narrower screens) and turned in so the weapon reads from its left
+      side. Long guns: the trigger at (0.90, -1.30) of the half-extents at
+      0.44 m, turned (-1.5, -9, 4) (was (0.80, -1.50) at 0.32 m,
+      (-2, -5, 5)); the pistol (0.42, -0.55) at 0.52 m, (-1, -11, 4)
+      (amends 90). HaldenPDW4 (0.732, -1.125), turned (-1.5, -12, 6), and
+      CorvinAR7 (0.795, -1.254) at 0.40 m come from their configs.
+      `weapon_from_mesh.py --stage rig` rewrites only a rig file's hip and
+      hipRot from its config through `fp_camera.hip_for`, so no hip is typed
+      by hand; `WeaponDefinition`'s defaults are the long and pistol
+      targets. At the hip the muzzle now ends lower right of the crosshair
+      (x 0.58-0.64, y 0.62-0.70 of the screen from the top left), the bore
+      is 15.2-20.6 degrees off the eye's ray on 19.5:9 (13.5-18.6 on 16:9)
+      and, with 91's pivot, one shot moves the muzzle 1.10-1.53 times as
+      far as the receiver rear (0.97-1.39 at the old hips).
+    - Hands: `hand_poses.py` re-run at the new hips. Hand placements are
+      unchanged except the HaldenPDW4 support hand (below); four forearms
+      point elsewhere (WaspVK9 support, CorvinAR7 charging handle, Bastion12
+      support, TallowDMR grip). Every pose: gap at most 4.88 mm,
+      penetration at most 0.59 mm, aimed hand at least 0.150 m from the eye.
+      Hands cover 0.4-3.7 % of the 19.5:9 screen at the hip and up to
+      14.4 % aimed; no forearm ends inside the frame.
+    - Muzzle gate (`muzzle_gate.py`, the "muzzle" block of
+      `quality_gate.py`): the muzzle socket on the mesh's front face, the
+      eject socket on the right side, the muzzle on screen at the hip with
+      a 5 % margin on 19.5:9 and 16:9, the bore at least 13 degrees off the
+      eye's ray (under 15 warns), and at least 60 pixels of the front 15 mm
+      of the barrel or device nearest the camera in a numpy z-buffer of the
+      LOD0 and the posed hands at 2340 x 1080 and 1920 x 1080. A self-test
+      (a synthetic carbine and six broken copies) runs alone and on each
+      real weapon. 60 is calibrated: the shipped HaldenPDW4 showed 0 px
+      (1853 with nothing in front; its support hand's fingers covered the
+      barrel end, not the hood), the lowest passing weapon is Bastion12 at
+      93 px on 16:9. Muzzle devices are their own gate region
+      ("muzzle_device").
+    - HaldenPDW4 flash hider: a "muzzle" part type in `weapon_from_mesh.py`
+      (turned profiles, slots as annular sectors on the lathe's facets,
+      clear boxes for the generated barrel inside). A 39 mm sleeve over the
+      tri-lug barrel with two grooves, six 30-degree slots 17 mm long and a
+      15 mm crown ring, radius 14.4 mm, ending 35 mm past the old barrel end
+      (rig muzzle z 0.3559 to 0.391 m, length 0.700 to 0.735 m). The plan
+      asked for 3-4 cm past the front-sight hood, which the old stub already
+      met (3-5 cm); the hand, not the hood, hid it, so the support landmark
+      moved 30 mm back (supportHand z 0.221 to 0.191). LOD0 14800 triangles
+      (device 2136), LOD1 7400, LOD2 3256, 4096 maps. At the hip 810 px of
+      the muzzle end show on 19.5:9 and 690 on 16:9 (bore 20.5 and 18.4
+      degrees); recoil muzzle/rear 52/44 px. Gate before and after: bake
+      error 1.34 to 1.73 % (device region 7.5 %, front sight 2.1 to 6.6 %;
+      no artefact visible in a close render), handguard metallic share 1.00
+      to 1.01 %, now over the 1 % limit, hot texel density 58.3 to 57.2
+      px/cm. The other fails on the shipped weapons (texel density under
+      100 px/cm, bake error over 0.5 %, lumpiness, Wasp's 2048 maps, Tallow
+      and Morrow metallic coverage) are unchanged; they are Phase B.
+    - Look (A11): weapon p90 L* at the hip is 12.2-15.8 on 19.5:9 (aimed
+      14.6-26.3) against 41-51 for the room round it, with 48-81 % of the
+      weapon's pixels under 0.01 linear luminance. Capping smoothness at
+      0.85 or 1.0 changes nothing (no texel is over 0.7; the palette tops
+      out at 0.68). Scaling the fallback reflection by 1.75 (its mean then
+      matches the photo's) lifts CorvinAR7 p90 12.2 to 15.0 and TallowDMR
+      15.8 to 18.5 but lowers contrast (p90/p10 2.71 to 2.63, 3.95 to
+      3.70); a probe built from the photo itself gives 13.3 and 17.8. Both
+      are uniform lifts, so the shader is unchanged: the darkness is the
+      palette (albedo 0.02-0.09 linear, F0 0.04 coatings), a Phase B
+      material and camera-match task.
+    - Known and left: Bastion12, TallowDMR and MorrowM60R warn at 16:9
+      (bore 14.6, 13.5, 14.1 degrees); Bastion12's muzzle end is mostly
+      behind the support hand (106 of 2619 px); aimed, Bastion12's gun arm
+      is a slab across the lower right (14.4 %); MorrowM60R's hands barely
+      show (0.4 % at the hip, none aimed); CorvinAR7's support forearm is a
+      dark mass at the bottom centre at the hip; the CorvinAR7 reload fills
+      22-28 % of the screen. Renders are from `fp_preview.py`; nothing here
+      has been seen on a device yet.
