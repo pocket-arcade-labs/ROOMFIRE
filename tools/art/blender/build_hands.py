@@ -47,6 +47,7 @@ import json
 import math
 import os
 import sys
+import tempfile
 import time
 
 import bpy
@@ -77,7 +78,8 @@ NAME = "FPHands"
 TAG = "[%s]" % NAME
 OUT_DIR = os.path.join(OUT_ROOT, "Assets", "Roomfire", "Art", "Hands")
 REVIEW_DIR = os.path.join(OUT_ROOT, "docs", "art", "turntables")
-GEO_DIR = os.path.join(OUT_ROOT, "geo")
+# review frames and dumps (turntable tiles, uv.json): beside a scratch --out-root, never inside the repository
+GEO_DIR = os.path.join(OUT_ROOT, "geo") if OUT_ROOT != ROOT else os.path.join(tempfile.gettempdir(), "fphands_geo")
 for d in (OUT_DIR, REVIEW_DIR, GEO_DIR):
     os.makedirs(d, exist_ok=True)
 
@@ -1583,3 +1585,578 @@ if STAGE == "geo":
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(GEO_DIR, "geo.blend"))
     log("geo done")
     sys.exit(0)
+
+
+# ============================================================================= bake (full)
+
+def curvature(o):
+    """Per-vertex convexity of a mesh: the neighbour average's offset along the normal (mm, + convex)."""
+    co, nrm, lv, lf = mesh_arrays(o)
+    me = o.data
+    ev = np.empty(len(me.edges) * 2, dtype=np.int64)
+    me.edges.foreach_get("vertices", ev)
+    ev = ev.reshape(-1, 2)
+    acc = np.zeros_like(co)
+    cnt = np.zeros(len(co))
+    np.add.at(acc, ev[:, 0], co[ev[:, 1]])
+    np.add.at(acc, ev[:, 1], co[ev[:, 0]])
+    np.add.at(cnt, ev[:, 0], 1)
+    np.add.at(cnt, ev[:, 1], 1)
+    lap = acc / np.maximum(cnt, 1)[:, None] - co
+    return -np.einsum("ij,ij->i", lap, nrm) * 1000.0
+
+
+def set_point_color(o, name, rgb):
+    a = o.data.color_attributes.get(name) or o.data.color_attributes.new(name, "FLOAT_COLOR", "POINT")
+    rgba = np.concatenate([rgb, np.ones((len(rgb), 1))], 1).astype(np.float32)
+    a.data.foreach_set("color", rgba.ravel())
+
+
+def new_image(name, color_space, fill=(0, 0, 0, 1), float_buffer=False):
+    img = bpy.data.images.new(name, SIZE, SIZE, alpha=False, float_buffer=float_buffer)
+    img.generated_color = fill
+    img.colorspace_settings.name = color_space
+    return img
+
+
+def pixels(img):
+    a = np.empty(SIZE * SIZE * 4, dtype=np.float32)
+    img.pixels.foreach_get(a)
+    return a.reshape(SIZE, SIZE, 4)
+
+
+def bake_all():
+    curv = curvature(high)
+    onehot = np.zeros((len(HMAT), 9))
+    for k in range(9):
+        onehot[:, k] = (HMAT == k).astype(float)
+    set_point_color(high, "oh0", onehot[:, 0:3])
+    set_point_color(high, "oh1", onehot[:, 3:6])
+    set_point_color(high, "oh2", onehot[:, 6:9])
+    hco, _, _, _ = mesh_arrays(high)
+    set_point_color(high, "seam", np.stack([np.clip(HSEAM_D, -50, 50), HSEAM_A, HHEIGHT], 1))
+    set_point_color(high, "geo", np.stack([curv, np.zeros_like(curv), np.zeros_like(curv)], 1))
+    set_point_color(high, "pos", hco)                            # metres, hand frame
+    emat = bpy.data.materials.new("bake_emit")
+    emat.use_nodes = True
+    nt = emat.node_tree
+    for nd in list(nt.nodes):
+        nt.nodes.remove(nd)
+    attr = nt.nodes.new("ShaderNodeAttribute")
+    attr.attribute_type = "GEOMETRY"
+    em = nt.nodes.new("ShaderNodeEmission")
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(attr.outputs["Color"], em.inputs["Color"])
+    nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+    high.data.materials.clear()
+    high.data.materials.append(emat)
+
+    tmat = bpy.data.materials.new("bake_target")
+    tmat.use_nodes = True
+    tnode = tmat.node_tree.nodes.new("ShaderNodeTexImage")
+    tmat.node_tree.nodes.active = tnode
+    low.data.materials.clear()
+    low.data.materials.append(tmat)
+
+    bake = scene.render.bake
+    bake.margin = 8
+    bake.margin_type = "EXTEND"
+    bake.use_clear = True
+    scene.render.engine = "CYCLES"
+
+    def select(sel_high):
+        bpy.ops.object.select_all(action="DESELECT")
+        if sel_high:
+            high.select_set(True)
+        low.select_set(True)
+        bpy.context.view_layer.objects.active = low
+
+    imgs = {}
+    # occlusion on the low alone (crevices between the fingers, under the strap, inside the cuff)
+    img = new_image("ao", "Non-Color", (1, 1, 1, 1))
+    tnode.image = img
+    high.hide_render = True
+    scene.world = bpy.data.worlds.new("bake_world")
+    scene.world.light_settings.distance = 0.012
+    select(False)
+    bake.use_selected_to_active = False
+    scene.cycles.samples = 96
+    log("baking AO")
+    bpy.ops.object.bake(type="AO")
+    imgs["ao"] = img
+    high.hide_render = False
+
+    def from_high(kind, name, color_space="Non-Color", float_buffer=False, attr_name=None, samples=1):
+        img = new_image(name, color_space, (0.5, 0.5, 1, 1) if kind == "NORMAL" else (0, 0, 0, 1), float_buffer)
+        tnode.image = img
+        if attr_name:
+            attr.attribute_name = attr_name
+        select(True)
+        bake.use_selected_to_active = True
+        bake.cage_extrusion = 0.002
+        bake.max_ray_distance = 0.006
+        scene.cycles.samples = samples
+        log("baking", kind, name)
+        bpy.ops.object.bake(type=kind)
+        imgs[name] = img
+
+    from_high("NORMAL", "normal", samples=4)
+    for nm in ("oh0", "oh1", "oh2", "seam", "geo", "pos"):
+        from_high("EMIT", nm, float_buffer=True, attr_name=nm)
+    return {k: pixels(v) for k, v in imgs.items()}
+
+
+# ============================================================================= texture composition (numpy, per texel)
+
+def hash3(ix, iy, iz, seed):
+    h = (ix * 73856093) ^ (iy * 19349663) ^ (iz * 83492791) ^ (seed * 2654435761)
+    h = (h ^ (h >> 13)) * 1274126177
+    h = h ^ (h >> 16)
+    return (h & 0xFFFF).astype(np.float32) / 65535.0
+
+
+def vnoise(p, scale, seed=0):
+    """Smooth value noise of 3D points p (N, 3) at feature size scale (same units as p), in [0, 1]."""
+    q = p / scale
+    i = np.floor(q).astype(np.int64)
+    f = (q - i).astype(np.float32)
+    f = f * f * (3 - 2 * f)
+    out = np.zeros(len(p), dtype=np.float32)
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                w = ((f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2]))
+                out += w * hash3(i[:, 0] + dx, i[:, 1] + dy, i[:, 2] + dz, seed)
+    return out
+
+
+def fbm(p, scale, octaves=4, seed=0):
+    tot, amp, norm_ = np.zeros(len(p), dtype=np.float32), 1.0, 0.0
+    for o in range(octaves):
+        tot += amp * vnoise(p, scale / (2 ** o), seed + o * 17)
+        norm_ += amp
+        amp *= 0.5
+    return tot / norm_
+
+
+def srgb_to_lin(c):
+    c = np.asarray(c, dtype=np.float32)
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def lin_to_srgb(c):
+    c = np.clip(c, 0, 1)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1 / 2.4) - 0.055)
+
+
+# finishes: base colour (sRGB), smoothness, px/cm class for the detail normal
+FINISH = {
+    "fabric": ((0.135, 0.140, 0.146), 0.27),      # stretch softshell, back of the hand
+    "leather": ((0.128, 0.118, 0.108), 0.40),     # synthetic leather palm and finger fronts
+    "guard": ((0.100, 0.100, 0.106), 0.34),       # moulded thermoplastic rubber knuckle guard
+    "pad": ((0.112, 0.113, 0.118), 0.30),         # foam-backed padded panels
+    "patch": ((0.112, 0.102, 0.093), 0.44),       # double-layer leather reinforcement
+    "cuff": ((0.142, 0.146, 0.152), 0.30),        # neoprene cuff
+    "strap": ((0.088, 0.089, 0.094), 0.18),       # hook-and-loop strap
+    "tab": ((0.108, 0.108, 0.114), 0.38),         # rubber pull tab
+    "sleeve": ((0.232, 0.247, 0.190), 0.22),      # ranger-green ripstop sleeve
+}
+THREAD = (0.205, 0.205, 0.198)
+SLEEVE_THREAD = (0.180, 0.192, 0.145)
+DUST = (0.30, 0.275, 0.235)
+ABRADED = (0.235, 0.232, 0.226)
+
+
+def compose(maps):
+    S = SIZE
+    oh = np.concatenate([maps["oh0"][..., :3], maps["oh1"][..., :3], maps["oh2"][..., :3]], -1)   # (S, S, 9)
+    names = list(FINISH)
+    tot = oh.sum(-1, keepdims=True)
+    hidden = np.clip(1.0 - tot, 0, 1)[..., 0]
+    oh = oh / np.maximum(tot, 1e-6) * np.clip(tot, 0, 1)
+    seam_d, seam_a, height = maps["seam"][..., 0], maps["seam"][..., 1], maps["seam"][..., 2]
+    curv = maps["geo"][..., 0]
+    pos = maps["pos"][..., :3] * 1000.0                                   # mm, hand frame
+    ao = maps["ao"][..., 0]
+    nb = maps["normal"][..., :3] * 2 - 1
+    flat = pos.reshape(-1, 3)
+    # px per mm by texel (the detail normal's slope scale)
+    dens = sum(oh[..., k] * (TD.get("sleeve", 30.0) if n_ == "sleeve" else TD.get("strap", 48.0) if n_ == "strap"
+                             else TD.get("glove", 60.0)) for k, n_ in enumerate(names)) + hidden * TD.get("cuff_in", 20.0)
+    px_mm = dens / 10.0
+
+    def m(name):
+        return oh[..., names.index(name)]
+
+    fab = m("fabric") + m("cuff")
+    lea = m("leather") + m("patch")
+    rub = m("guard") + m("pad") + m("tab")
+    slv = m("sleeve")
+    stp = m("strap")
+    log("compose: noise")
+    n_big = fbm(flat, 18.0, 3, 1).reshape(S, S)
+    n_mid = fbm(flat, 4.0, 3, 2).reshape(S, S)
+    n_fine = fbm(flat, 0.7, 2, 3).reshape(S, S)
+    n_grain = vnoise(flat, 0.35, 4).reshape(S, S)
+    n_wear = fbm(flat, 2.2, 4, 5).reshape(S, S)
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
+
+    # ---------------------------------------------------------------- micro height (mm)
+    hd = np.zeros((S, S), dtype=np.float32)
+    # knit / twill on the softshell and neoprene: diagonal ribs about 0.9 mm apart in texture space
+    period = 0.9 * px_mm
+    hd += fab * 0.011 * np.sin(2 * np.pi * (xx + yy) / np.maximum(period, 2.5)) * (0.7 + 0.6 * n_fine)
+    hd += fab * 0.016 * (n_grain - 0.5) + fab * 0.02 * (n_mid - 0.5)
+    # leather grain: pebbled cells
+    hd += lea * 0.045 * (np.abs(n_grain - 0.5) * 2 - 0.5) + lea * 0.02 * (n_fine - 0.5)
+    # rubber: fine stipple
+    hd += rub * 0.025 * (n_grain - 0.5)
+    # hook-and-loop: fuzz
+    hd += stp * 0.06 * (vnoise(flat, 0.25, 9).reshape(S, S) - 0.5)
+    # ripstop sleeve: a raised grid every 5 mm plus the weave's noise
+    g = 5.0 * px_mm
+    gx = np.abs(((xx / np.maximum(g, 4)) % 1.0) - 0.5)
+    gy = np.abs(((yy / np.maximum(g, 4)) % 1.0) - 0.5)
+    hd += slv * (0.03 * (np.exp(-((0.5 - gx) * g / 0.6) ** 2) + np.exp(-((0.5 - gy) * g / 0.6) ** 2)) + 0.018 * (n_fine - 0.5))
+    # stitches: rows 1.3 mm either side of each seam line, 3 mm pitch with 2 mm dashes
+    row = np.minimum(np.abs(seam_d - 1.3), np.abs(seam_d + 1.3))
+    phase = (seam_a / 3.0) % 1.0
+    dash = np.clip(1.0 - np.abs(phase - 0.5) / 0.33, 0, 1) ** 0.6
+    stitch_core = np.exp(-(row / 0.26) ** 2) * dash * (1 - hidden)
+    hole = np.exp(-(row / 0.3) ** 2) * np.exp(-((phase - 0.08) / 0.05) ** 2)
+    hd += 0.16 * stitch_core - 0.06 * hole
+    # detail normal from the height's slope (px -> mm)
+    gy_, gx_ = np.gradient(hd)
+    dnx = -gx_ * px_mm
+    dny = gy_ * px_mm                                    # image rows grow downwards in v; pixels() rows are v upwards
+    dny = -dny
+    nx = nb[..., 0] + dnx
+    ny = nb[..., 1] + dny
+    nz = nb[..., 2]
+    ln = np.sqrt(nx * nx + ny * ny + nz * nz)
+    normal = np.stack([nx / ln, ny / ln, nz / ln], -1)
+
+    # ---------------------------------------------------------------- masks
+    convex = np.clip(curv / 0.06, 0, 1)                  # knuckles, finger backs, guard edges
+    cavity = np.clip(-height / 0.35, 0, 1) * 0.6 + np.clip((0.85 - ao) / 0.5, 0, 1) * 0.6
+    cavity = np.clip(cavity, 0, 1)
+    # where the hand works: fingertips, the knuckles, palm heel and the thumb's web
+    px, py, pz = pos[..., 0], pos[..., 1], pos[..., 2]
+    fingertip = np.clip((py - 150.0) / 30.0, 0, 1)
+    knuckles = np.exp(-((py - knuckle_line(px)) / 14.0) ** 2) * (pz > 0)
+    heel = np.exp(-(((px + 22.0) / 20.0) ** 2 + ((py - 22.0) / 22.0) ** 2)) * (pz < 0)
+    web = np.exp(-(((px - 28.0) / 16.0) ** 2 + ((py - 72.0) / 16.0) ** 2))
+    use = np.clip(0.55 * fingertip + 0.7 * knuckles + 0.6 * heel + 0.5 * web, 0, 1)
+    wear = np.clip((convex * 0.9 + use * 0.6) * (n_wear * 1.6 - 0.35), 0, 1)
+    wear *= (1 - hidden) * (1 - slv * 0.6)
+    grime = np.clip(cavity * (0.4 + 0.9 * n_mid) * 0.55 + use * 0.12 * n_big, 0, 1) * (1 - hidden)
+
+    # ---------------------------------------------------------------- base colour (linear)
+    base = np.zeros((S, S, 3), dtype=np.float32)
+    smooth = np.zeros((S, S), dtype=np.float32)
+    for k, n_ in enumerate(names):
+        col, sm = FINISH[n_]
+        base += oh[..., k:k + 1] * srgb_to_lin(col)[None, None, :]
+        smooth += oh[..., k] * sm
+    base += hidden[..., None] * srgb_to_lin((0.05, 0.05, 0.05))
+    smooth += hidden * 0.2
+    # large-scale dye and fading variation, fibre noise
+    base *= (0.90 + 0.20 * n_big)[..., None] * (0.94 + 0.12 * n_fine)[..., None]
+    # threads (tone on tone)
+    thread = np.where(slv[..., None] > 0.5, srgb_to_lin(SLEEVE_THREAD), srgb_to_lin(THREAD))
+    sc = np.clip(stitch_core * 1.3, 0, 1)[..., None]
+    base = base * (1 - sc) + thread * sc
+    smooth = smooth * (1 - sc[..., 0]) + 0.30 * sc[..., 0]
+    # abrasion: fabric and rubber go grey, leather goes darker and polished
+    ab = (wear * (fab + rub + stp))[..., None]
+    base = base * (1 - 0.65 * ab) + srgb_to_lin(ABRADED) * 0.65 * ab
+    pol = wear * lea
+    base *= (1 - 0.18 * pol)[..., None]
+    smooth += 0.12 * pol - 0.04 * wear * fab
+    # dust and grime settle in the creases and seams
+    gr = (grime * 0.45)[..., None]
+    base = base * (1 - gr) + srgb_to_lin(DUST) * gr
+    smooth -= 0.08 * grime
+    # palm oil darkening on the leather where the grip sits
+    base *= (1 - 0.10 * (lea * use * n_mid))[..., None]
+    smooth = np.clip(smooth + 0.03 * (n_fine - 0.5), 0.05, 0.7)
+
+    occl = np.clip(ao * (1 - 0.35 * np.clip(-height / 0.4, 0, 1)) * (1 - 0.25 * hole), 0, 1)
+    stats = {"base_srgb_mean": [round(float(v), 3) for v in lin_to_srgb(base.reshape(-1, 3).mean(0))],
+             "smooth_mean": round(float(smooth.mean()), 3), "ao_mean": round(float(occl.mean()), 3),
+             "wear_cover": round(float((wear > 0.3).mean()), 3)}
+    log("compose:", stats)
+    return lin_to_srgb(base), normal, occl, smooth
+
+
+def save_rgba(arr, path, color_space="sRGB"):
+    S = SIZE
+    if arr.shape[-1] == 3:
+        arr = np.concatenate([arr, np.ones((S, S, 1), dtype=np.float32)], -1)
+    img = bpy.data.images.new(os.path.basename(path), S, S, alpha=True)
+    img.colorspace_settings.name = color_space
+    img.alpha_mode = "CHANNEL_PACKED"
+    img.pixels.foreach_set(arr.astype(np.float32).ravel())
+    img.filepath_raw = path
+    img.file_format = "PNG"
+    img.save()
+    return img
+
+
+# ============================================================================= full: bake, maps, export, review
+
+O_R = Vector((-0.14, 0.30, -0.19))           # right wrist in the bind pose (working frame; Unity (0.14, -0.19, 0.30))
+MIRROR_X = Matrix.Scale(-1.0, 4, (1, 0, 0))
+
+
+def to_unity(v):
+    return [round(-v[0], 5) + 0.0, round(v[2], 5) + 0.0, round(v[1], 5) + 0.0]
+
+
+def triangulate(o):
+    m = o.modifiers.new("tri", "TRIANGULATE")
+    m.quad_method = "BEAUTY"
+    m.ngon_method = "BEAUTY"
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+    old = o.data
+    o.modifiers.clear()
+    o.data = me
+    me.name = o.name
+    bpy.data.meshes.remove(old)
+
+
+def mirror_mesh(o, axis):
+    me = o.data
+    me.transform(Matrix.Scale(-1.0, 4, axis))
+    me.flip_normals()
+    me.update()
+
+
+triangulate(low)
+log("low triangulated: %d triangles per hand" % tris_of(low))
+MAPS = bake_all()
+BASE, NORMAL, OCCL, SMOOTH = compose(MAPS)
+paths = {k: os.path.join(OUT_DIR, NAME + "_" + k + ".png") for k in ("BaseColor", "Normal", "MetallicSmoothness")}
+img_base = save_rgba(BASE, paths["BaseColor"], "sRGB")
+img_nrm = save_rgba(NORMAL * 0.5 + 0.5, paths["Normal"], "Non-Color")
+ms = np.zeros((SIZE, SIZE, 4), dtype=np.float32)          # R metallic, G occlusion, B metallic, A smoothness
+ms[..., 1] = OCCL
+ms[..., 3] = SMOOTH
+img_ms = save_rgba(ms, paths["MetallicSmoothness"], "Non-Color")
+# bake health: surface whose encoded normal blue is under 0.63 (as quality_gate counts it)
+nz = NORMAL[..., 2] * 0.5 + 0.5
+me = low.data
+uvd = np.empty(len(me.loops) * 2)
+me.uv_layers.active.data.foreach_get("uv", uvd)
+fuv = uvd.reshape(-1, 3, 2).mean(axis=1)
+ar = np.empty(len(me.polygons))
+me.polygons.foreach_get("area", ar)
+bad = nz[np.clip((fuv[:, 1] * SIZE).astype(int), 0, SIZE - 1), np.clip((fuv[:, 0] * SIZE).astype(int), 0, SIZE - 1)] < 0.63
+log("bake health by surface area: %.2f%% bad" % (100 * float((ar * bad).sum() / ar.sum())))
+bpy.data.objects.remove(high, do_unlink=True)
+
+final = bpy.data.materials.new(NAME)
+final.use_nodes = True
+fnt = final.node_tree
+fb = fnt.nodes["Principled BSDF"]
+
+
+def tex_node(img, cs):
+    t = fnt.nodes.new("ShaderNodeTexImage")
+    t.image = img
+    img.colorspace_settings.name = cs
+    return t
+
+
+fnt.links.new(tex_node(img_base, "sRGB").outputs[0], fb.inputs["Base Color"])
+tms = tex_node(img_ms, "Non-Color")
+inv = fnt.nodes.new("ShaderNodeMath")
+inv.operation = "SUBTRACT"
+inv.inputs[0].default_value = 1.0
+fnt.links.new(tms.outputs["Alpha"], inv.inputs[1])
+fnt.links.new(inv.outputs[0], fb.inputs["Roughness"])
+fb.inputs["Metallic"].default_value = 0.0
+nmap = fnt.nodes.new("ShaderNodeNormalMap")
+fnt.links.new(tex_node(img_nrm, "Non-Color").outputs[0], nmap.inputs["Color"])
+fnt.links.new(nmap.outputs[0], fb.inputs["Normal"])
+low.data.materials.clear()
+low.data.materials.append(final)
+
+# both hands in the bind pose: the right at O_R, the left its mirror
+low.name = low.data.name = "Hand_R"
+left = low.copy()
+left.data = low.data.copy()
+COLL.objects.link(left)
+left.name = left.data.name = "Hand_L"
+mirror_mesh(left, (1, 0, 0))
+for vg in left.vertex_groups:
+    vg.name = vg.name[:-2] + "_L"
+for o, t in ((low, O_R), (left, MIRROR_X @ O_R)):
+    o.data.transform(Matrix.Translation(t))
+    o.data.update()
+arm = make_armature(NAME, [("_R", Matrix.Translation(O_R), False),
+                           ("_L", Matrix.Translation(MIRROR_X @ O_R) @ MIRROR_X, True)])
+for o in (low, left):
+    o.parent = arm
+    md = o.modifiers.new("Armature", "ARMATURE")
+    md.object = arm
+log("both hands: %d triangles (LOD0 budget 8000)" % (tris_of(low) + tris_of(left)))
+assert tris_of(low) + tris_of(left) <= 8000
+
+# rest bones in Unity model space, for HandPoses and the game
+rest = {}
+for b in arm.data.bones:
+    mw = b.matrix_local
+    rest[b.name] = {"parent": b.parent.name if b.parent else None, "head": to_unity(b.head_local), "tail": to_unity(b.tail_local),
+                    "up": to_unity(b.z_axis.normalized())}
+rig = {"name": NAME, "units": "metres", "space": "Unity model space of FPHands.fbx (x right, y up, z forward)",
+       "bindWristRight": to_unity(O_R), "bones": rest,
+       "order": [b.name for b in arm.data.bones],
+       "triangles": {"Hand_R": tris_of(low), "Hand_L": tris_of(left)},
+       "texelDensityPxPerCm": {k: round(v, 1) for k, v in TD.items() if not k.endswith("_cm2") and k != "coverage"},
+       "uvCoverage": round(TD["coverage"], 3), "textureSize": SIZE}
+
+
+def export_fbx():
+    """Same axes and scale as the weapons (DECISIONS 43): y is negated, then -Z forward, Y up."""
+    for o in (low, left):
+        mirror_mesh(o, (0, 1, 0))
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for eb in arm.data.edit_bones:
+        z = eb.z_axis.copy()
+        eb.head = (eb.head.x, -eb.head.y, eb.head.z)
+        eb.tail = (eb.tail.x, -eb.tail.y, eb.tail.z)
+        eb.align_roll(Vector((z.x, -z.y, z.z)))
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in (arm, low, left):
+        o.select_set(True)
+    bpy.ops.export_scene.fbx(
+        filepath=os.path.join(OUT_DIR, NAME + ".fbx"), use_selection=True, apply_scale_options="FBX_SCALE_UNITS",
+        axis_forward="-Z", axis_up="Y", bake_space_transform=False, object_types={"ARMATURE", "MESH"},
+        mesh_smooth_type="OFF", use_tspace=True, add_leaf_bones=False, primary_bone_axis="Y",
+        secondary_bone_axis="X", use_armature_deform_only=True, bake_anim=False, path_mode="STRIP",
+        embed_textures=False, use_mesh_modifiers=False)
+    # back to the working frame
+    for o in (low, left):
+        mirror_mesh(o, (0, 1, 0))
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for eb in arm.data.edit_bones:
+        z = eb.z_axis.copy()
+        eb.head = (eb.head.x, -eb.head.y, eb.head.z)
+        eb.tail = (eb.tail.x, -eb.tail.y, eb.tail.z)
+        eb.align_roll(Vector((z.x, -z.y, z.z)))
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+export_fbx()
+with open(os.path.join(OUT_DIR, NAME + ".rig.json"), "w") as f:
+    json.dump(rig, f, indent=2)
+log("exported", os.path.join(OUT_DIR, NAME + ".fbx"))
+
+# ----------------------------------------------------------------------------- review renders
+
+
+def review_scene():
+    world = bpy.data.worlds.new("review")
+    world.use_nodes = True
+    wn, wl = world.node_tree.nodes, world.node_tree.links
+    bg = wn["Background"]
+    env = wn.new("ShaderNodeTexEnvironment")
+    env.image = bpy.data.images.load(os.path.join(bpy.utils.system_resource("DATAFILES"), "studiolights", "world", "studio.exr"))
+    wl.new(env.outputs["Color"], bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = 0.35
+    back = wn.new("ShaderNodeBackground")
+    back.inputs["Color"].default_value = (0.045, 0.046, 0.048, 1)
+    lp = wn.new("ShaderNodeLightPath")
+    mxs = wn.new("ShaderNodeMixShader")
+    wl.new(lp.outputs["Is Camera Ray"], mxs.inputs[0])
+    wl.new(bg.outputs[0], mxs.inputs[1])
+    wl.new(back.outputs[0], mxs.inputs[2])
+    wl.new(mxs.outputs[0], wn["World Output"].inputs["Surface"])
+    scene.world = world
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.exposure = -0.2
+    c = O_R + Vector((0, 0.04, 0))
+    for loc, e, sz in (((0.35, -0.25, 0.45), 9.0, 0.5), ((-0.45, 0.1, 0.15), 2.5, 0.7), ((0.05, 0.5, 0.25), 6.0, 0.3)):
+        ld = bpy.data.lights.new("l", "AREA")
+        ld.energy, ld.size = e, sz
+        lo = bpy.data.objects.new("l", ld)
+        COLL.objects.link(lo)
+        look(lo, c + Vector(loc), c)
+    cd = bpy.data.cameras.new("cam")
+    cd.lens = 55
+    cd.clip_start = 0.005
+    cam = bpy.data.objects.new("cam", cd)
+    COLL.objects.link(cam)
+    scene.camera = cam
+    scene.cycles.samples = REVIEW_SAMPLES
+    scene.cycles.use_denoising = True
+    scene.render.image_settings.file_format = "JPEG"
+    scene.render.image_settings.quality = 90
+    return cam, c
+
+
+def shot(cam, path, loc, target, res=(1600, 1200), lens=55):
+    cam.data.lens = lens
+    scene.render.resolution_x, scene.render.resolution_y = res
+    look(cam, loc, target)
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+
+def pose_side(pose, suffix):
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "XYZ"
+        pb.rotation_euler = (0, 0, 0)
+    for k, (ax, ay, az) in pose.items():
+        pb = arm.pose.bones[k + suffix]
+        pb.rotation_euler = (math.radians(ax), math.radians(ay), math.radians(az))
+    bpy.context.view_layer.update()
+
+
+if RENDER:
+    cam, c = review_scene()
+    tt = []
+    left.hide_render = True
+    for i in range(6):
+        a = math.radians(-60 + i * 60)
+        loc = c + Vector((0.40 * math.sin(a), -0.40 * math.cos(a), 0.18))
+        pth = os.path.join(GEO_DIR, "tt_%d.jpg" % i)
+        shot(cam, pth, loc, c, res=(1200, 900))
+        tt.append(pth)
+    sheet = np.zeros((900 * 2, 1200 * 3, 4), dtype=np.float32)
+    for i, pth in enumerate(tt):
+        im = bpy.data.images.load(pth)
+        px = np.empty(1200 * 900 * 4, dtype=np.float32)
+        im.pixels.foreach_get(px)
+        r, cc = 1 - i // 3, i % 3
+        sheet[r * 900:(r + 1) * 900, cc * 1200:(cc + 1) * 1200] = px.reshape(900, 1200, 4)
+    out = bpy.data.images.new("tt", 3600, 1800, alpha=False)
+    out.pixels.foreach_set(sheet.ravel())
+    out.filepath_raw = os.path.join(REVIEW_DIR, "hands_turntable.jpg")
+    out.file_format = "JPEG"
+    out.save()
+    shot(cam, os.path.join(REVIEW_DIR, "hands_back.jpg"), c + Vector((0.06, -0.10, 0.22)), c + Vector((0, 0.02, 0)))
+    shot(cam, os.path.join(REVIEW_DIR, "hands_palm.jpg"), c + Vector((0.10, -0.05, -0.26)), c + Vector((0, 0.02, 0)))
+    shot(cam, os.path.join(REVIEW_DIR, "hands_detail.jpg"), c + Vector((0.07, 0.02, 0.12)), c + Vector((0.0, 0.07, 0.0)),
+         lens=70)
+    pose_side(FIST, "_R")
+    shot(cam, os.path.join(REVIEW_DIR, "hands_fist.jpg"), c + Vector((0.20, -0.05, 0.20)), c + Vector((0, 0.03, -0.01)))
+    pose_side(PISTOL, "_R")
+    shot(cam, os.path.join(REVIEW_DIR, "hands_pistol.jpg"), c + Vector((0.24, 0.05, 0.08)), c + Vector((0, 0.04, -0.02)))
+    pose_side({}, "_R")
+    left.hide_render = False
+    # both hands from the player's eye (origin, looking forward)
+    cam.data.sensor_fit = "VERTICAL"
+    cam.data.angle_y = math.radians(52.0)
+    scene.render.resolution_x, scene.render.resolution_y = 1080, 2340
+    cam.location = (0, 0, 0)
+    cam.rotation_euler = (math.radians(90), 0, 0)
+    scene.render.filepath = os.path.join(REVIEW_DIR, "hands_fp_rest.jpg")
+    bpy.ops.render.render(write_still=True)
+
+log("done:", OUT_DIR)
