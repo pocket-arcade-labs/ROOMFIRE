@@ -15,30 +15,40 @@ namespace Roomfire.Weapons
         [Tooltip("Spring damping ratio, 1 = critical.")] public float Damping;
         [Tooltip("Crosshair bloom per shot, degrees.")] public float Bloom;
         [Tooltip("Point the climb turns the weapon about, model space metres (origin at the trigger): the shoulder for a long gun, the wrist for a pistol.")] public Vector3 Pivot;
+        [Tooltip("Aiming, the climb turns the weapon about the point on the line of sight this far (m) in front of the eye, by the rear sight, so the front sight climbs over it; 0 keeps Pivot when aiming too.")] public float AimPivotDepth;
 
         /// <summary>A long gun's stock on the shoulder: 30 cm behind the trigger, 3 cm under it.</summary>
         public static readonly Vector3 ShoulderPivot = new Vector3(0f, -0.03f, -0.30f);
         /// <summary>A pistol's grip hand: the wrist, under and behind the trigger (HandPoses.json grip_R).</summary>
         public static readonly Vector3 WristPivot = new Vector3(0f, -0.055f, -0.13f);
+        /// <summary>
+        /// A long gun aimed: the turn's pivot moves to the line of sight 12 cm in front of the eye, by the
+        /// rear sight. Turned about the shoulder there, 10 cm behind and under the eye, the rear sight and
+        /// receiver, a few centimetres from the eye, moved further on screen than the muzzle (0.80-0.96 of
+        /// it on the long guns) and aimed fire read as coming from the back again (DECISIONS 105).
+        /// </summary>
+        public const float SightPivotDepth = 0.12f;
 
         /// <summary>
         /// Recoil by class. The climb turns the weapon about the shoulder (long guns) or the wrist (the
         /// pistol), so the muzzle rises more than the back of the gun; turned about the trigger, the
         /// receiver and rear sight moved as far as the muzzle or further and the shot read as coming
-        /// from the back (DECISIONS 91). Kicks back are 0.4 of what they were; climbs are 1.5 times on the SMG, rifle
-        /// and LMG and 1.33 on the pistol, while the shotgun and marksman rifle keep theirs (x0.83 and
-        /// x1: at x1.5 the shotgun jumped 18 degrees).
+        /// from the back (DECISIONS 91). Kicks back are 0.4 of what they were; climbs are 1.5 times what they
+        /// were on the SMG, rifle and LMG and 1.33 times on the pistol; the shotgun's is 0.83 times its old
+        /// 9 degrees (at 1.5 times it jumped 18) and the marksman rifle's is unchanged. Aimed, the long guns
+        /// turn about the line of sight by the rear sight instead (<see cref="SightPivotDepth"/>); the
+        /// pistol keeps its wrist.
         /// </summary>
         public static RecoilProfile For(WeaponClass c)
         {
             switch (c)
             {
                 case WeaponClass.Sidearm: return new RecoilProfile { KickBack = 0.012f, PitchUp = 6.0f, YawJitter = 1.0f, RollJitter = 2f, Stiffness = 260f, Damping = 0.62f, Bloom = 0.9f, Pivot = WristPivot };
-                case WeaponClass.Smg: return new RecoilProfile { KickBack = 0.0064f, PitchUp = 2.4f, YawJitter = 0.9f, RollJitter = 1.2f, Stiffness = 320f, Damping = 0.7f, Bloom = 0.45f, Pivot = ShoulderPivot };
-                case WeaponClass.Shotgun: return new RecoilProfile { KickBack = 0.030f, PitchUp = 7.5f, YawJitter = 1.5f, RollJitter = 4f, Stiffness = 150f, Damping = 0.55f, Bloom = 2.5f, Pivot = ShoulderPivot };
-                case WeaponClass.Marksman: return new RecoilProfile { KickBack = 0.020f, PitchUp = 6.5f, YawJitter = 0.6f, RollJitter = 2.5f, Stiffness = 190f, Damping = 0.6f, Bloom = 1.4f, Pivot = ShoulderPivot };
-                case WeaponClass.Lmg: return new RecoilProfile { KickBack = 0.0088f, PitchUp = 3.0f, YawJitter = 1.3f, RollJitter = 1.5f, Stiffness = 240f, Damping = 0.72f, Bloom = 0.5f, Pivot = ShoulderPivot };
-                default: return new RecoilProfile { KickBack = 0.008f, PitchUp = 3.6f, YawJitter = 0.8f, RollJitter = 1.4f, Stiffness = 280f, Damping = 0.68f, Bloom = 0.55f, Pivot = ShoulderPivot };
+                case WeaponClass.Smg: return new RecoilProfile { KickBack = 0.0064f, PitchUp = 2.4f, YawJitter = 0.9f, RollJitter = 1.2f, Stiffness = 320f, Damping = 0.7f, Bloom = 0.45f, Pivot = ShoulderPivot, AimPivotDepth = SightPivotDepth };
+                case WeaponClass.Shotgun: return new RecoilProfile { KickBack = 0.030f, PitchUp = 7.5f, YawJitter = 1.5f, RollJitter = 4f, Stiffness = 150f, Damping = 0.55f, Bloom = 2.5f, Pivot = ShoulderPivot, AimPivotDepth = SightPivotDepth };
+                case WeaponClass.Marksman: return new RecoilProfile { KickBack = 0.020f, PitchUp = 6.5f, YawJitter = 0.6f, RollJitter = 2.5f, Stiffness = 190f, Damping = 0.6f, Bloom = 1.4f, Pivot = ShoulderPivot, AimPivotDepth = SightPivotDepth };
+                case WeaponClass.Lmg: return new RecoilProfile { KickBack = 0.0088f, PitchUp = 3.0f, YawJitter = 1.3f, RollJitter = 1.5f, Stiffness = 240f, Damping = 0.72f, Bloom = 0.5f, Pivot = ShoulderPivot, AimPivotDepth = SightPivotDepth };
+                default: return new RecoilProfile { KickBack = 0.008f, PitchUp = 3.6f, YawJitter = 0.8f, RollJitter = 1.4f, Stiffness = 280f, Damping = 0.68f, Bloom = 0.55f, Pivot = ShoulderPivot, AimPivotDepth = SightPivotDepth };
             }
         }
     }

@@ -11,9 +11,11 @@ namespace Roomfire.Tests
 {
     /// <summary>
     /// One shot's recoil on screen, through ViewModelMotion's own kick, settle and pivot code, on the
-    /// weapons as Unity imports them at their rig hip poses. Turned about the trigger, the receiver and
-    /// rear sight moved further on screen than the muzzle on every weapon and the shot read as coming
-    /// from the back of the gun; turned about the shoulder (the wrist for the pistol), the muzzle leads.
+    /// weapons as Unity imports them at their rig hip and aim poses. Turned about the trigger, the receiver
+    /// and rear sight moved further on screen than the muzzle on every weapon and the shot read as coming
+    /// from the back of the gun; turned about the shoulder (the wrist for the pistol), the muzzle leads at
+    /// the hip. Aimed, the rear sight is a few centimetres from the eye and the shoulder 10 cm behind it,
+    /// so the long guns turn about the line of sight by the rear sight instead (RecoilProfile.AimPivotDepth).
     /// </summary>
     public sealed class WeaponRecoilTests
     {
@@ -33,9 +35,11 @@ namespace Roomfire.Tests
             public float[] muzzle;
             public float[] hip;
             public float[] hipRot;
+            public float[] aim;
+            public float[] aimRot;
         }
 
-        private static Vector3 V(float[] a) => new Vector3(a[0], a[1], a[2]);
+        private static Vector3 V(float[] a) => a != null && a.Length == 3 ? new Vector3(a[0], a[1], a[2]) : Vector3.zero;
 
         /// <summary>A view-model camera space point in pixels from the screen centre (x right, y up).</summary>
         private static Vector2 ScreenPx(Vector3 p)
@@ -66,10 +70,41 @@ namespace Roomfire.Tests
         [Test]
         public void HipRecoilMovesTheMuzzleFurtherThanTheBackOfTheWeapon([ValueSource(nameof(Weapons))] string name)
         {
+            OneShot(name, aimed: false);
+        }
+
+        [Test]
+        public void AimedRecoilMovesTheMuzzleFurtherThanTheBackOfTheWeapon([ValueSource(nameof(Weapons))] string name)
+        {
+            OneShot(name, aimed: true);
+        }
+
+        [Test]
+        public void AimedPivotIsOnTheLineOfSightInFrontOfTheEye()
+        {
+            var r = RecoilProfile.For(WeaponClass.AssaultRifle);
+            var aim = new Vector3(0f, -0.1f, 0.29f);
+            Vector3 pivot = ViewModelMotion.RecoilPivot(r, aim, Vector3.zero, 1f);
+            Vector3 cam = aim + pivot;
+            Assert.That(cam.x, Is.EqualTo(0f).Within(1e-5f));
+            Assert.That(cam.y, Is.EqualTo(0f).Within(1e-5f));
+            Assert.That(cam.z, Is.EqualTo(RecoilProfile.SightPivotDepth).Within(1e-5f));
+            Assert.That(ViewModelMotion.RecoilPivot(r, aim, Vector3.zero, 0f), Is.EqualTo(r.Pivot));
+            var pistol = RecoilProfile.For(WeaponClass.Sidearm);
+            Assert.That(ViewModelMotion.RecoilPivot(pistol, aim, Vector3.zero, 1f), Is.EqualTo(pistol.Pivot));
+        }
+
+        /// <summary>
+        /// One shot at the hip (19.5:9 framing) or aimed: the largest on-screen move of the muzzle against
+        /// that of every vertex behind the trigger on screen at rest (in front of the near plane).
+        /// </summary>
+        private static void OneShot(string name, bool aimed)
+        {
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + "/" + name + ".fbx");
             string rigPath = Art + name + "/" + name + ".rig.json";
             if (model == null || !File.Exists(rigPath)) Assert.Ignore(name + " is not built");
             var rig = JsonUtility.FromJson<Rig>(File.ReadAllText(rigPath));
+            if (aimed && (rig.aim == null || rig.aim.Length != 3)) Assert.Ignore(name + " has no aim pose");
 
             Transform lod0 = null;
             foreach (var t in model.GetComponentsInChildren<Transform>(true))
@@ -83,8 +118,11 @@ namespace Roomfire.Tests
             }
 
             var recoil = RecoilProfile.For(Class[name]);
-            Vector3 hip = ViewModelMotion.HipForAspect(V(rig.hip), Aspect);
-            Quaternion baseRot = Quaternion.Euler(V(rig.hipRot));
+            Vector3 basePos = aimed ? V(rig.aim) : ViewModelMotion.HipForAspect(V(rig.hip), Aspect);
+            Quaternion baseRot = Quaternion.Euler(aimed ? V(rig.aimRot) : V(rig.hipRot));
+            Vector3 pivot = ViewModelMotion.RecoilPivot(recoil, V(rig.aim), V(rig.aimRot), aimed ? 1f : 0f);
+            // ViewModelMotion.OnFired: the kick is 0.6 of the hip's when aimed.
+            float aimScale = aimed ? 0.6f : 1f;
             Vector3 muzzle = V(rig.muzzle);
 
             // The back of the weapon: every vertex behind the trigger that is on screen at rest.
@@ -92,26 +130,26 @@ namespace Roomfire.Tests
             var rearRest = new List<Vector2>();
             foreach (var v in verts)
             {
-                Vector3 p = hip + baseRot * v;
+                Vector3 p = basePos + baseRot * v;
                 if (v.z < 0f && OnScreen(p)) { rear.Add(v); rearRest.Add(ScreenPx(p)); }
             }
             Assert.That(rear.Count, Is.GreaterThan(0), name + ": nothing behind the trigger on screen");
 
             Spring3 pos = default, rot = default;
-            ViewModelMotion.Kick(recoil, 1f, 0f, 0f, ref pos, ref rot);
-            Vector2 muzzleRest = ScreenPx(hip + baseRot * muzzle);
+            ViewModelMotion.Kick(recoil, aimScale, 0f, 0f, ref pos, ref rot);
+            Vector2 muzzleRest = ScreenPx(basePos + baseRot * muzzle);
             float muzzleMax = 0f, rearMax = 0f;
             for (int frame = 0; frame < 18; frame++)
             {
                 ViewModelMotion.Settle(recoil, 1f / 60f, ref pos, ref rot);
-                ViewModelMotion.TurnAboutPivot(hip + pos.Value, baseRot, Quaternion.identity, Quaternion.Euler(rot.Value),
-                                               recoil.Pivot, out var lp, out var lr);
+                ViewModelMotion.TurnAboutPivot(basePos + pos.Value, baseRot, Quaternion.identity, Quaternion.Euler(rot.Value),
+                                               pivot, out var lp, out var lr);
                 muzzleMax = Mathf.Max(muzzleMax, (ScreenPx(lp + lr * muzzle) - muzzleRest).magnitude);
                 for (int i = 0; i < rear.Count; i++)
                     rearMax = Mathf.Max(rearMax, (ScreenPx(lp + lr * rear[i]) - rearRest[i]).magnitude);
             }
             Assert.That(muzzleMax, Is.GreaterThanOrEqualTo(rearMax),
-                $"{name}: one shot moves the muzzle {muzzleMax:F0} px and the back of the weapon {rearMax:F0} px (of {ScreenHeight:F0} px high)");
+                $"{name} {(aimed ? "aimed" : "at the hip")}: one shot moves the muzzle {muzzleMax:F0} px and the back of the weapon {rearMax:F0} px (of {ScreenHeight:F0} px high)");
         }
     }
 }

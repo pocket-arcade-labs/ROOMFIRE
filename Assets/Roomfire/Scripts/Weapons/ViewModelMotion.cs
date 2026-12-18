@@ -107,6 +107,19 @@ namespace Roomfire.Weapons
         }
 
         /// <summary>
+        /// The recoil pivot in model space at aim blend <paramref name="aimEase"/>: the profile's Pivot (the
+        /// shoulder or wrist) at the hip; aimed, with an AimPivotDepth, the point on the line of sight that far
+        /// in front of the eye (by the rear sight), as the aim pose (<paramref name="aimPosition"/>,
+        /// <paramref name="aimEuler"/>) puts the model there; in between, a blend of the two.
+        /// </summary>
+        public static Vector3 RecoilPivot(in RecoilProfile r, Vector3 aimPosition, Vector3 aimEuler, float aimEase)
+        {
+            if (r.AimPivotDepth <= 0f || aimEase <= 0f) return r.Pivot;
+            Vector3 onSight = Quaternion.Inverse(Quaternion.Euler(aimEuler)) * (new Vector3(0f, 0f, r.AimPivotDepth) - aimPosition);
+            return Vector3.Lerp(r.Pivot, onSight, aimEase);
+        }
+
+        /// <summary>
         /// The view model's local pose with recoil turning it about <paramref name="pivot"/> (model space,
         /// RecoilProfile.Pivot) rather than its origin at the trigger: <paramref name="turn"/> is the sway
         /// and recoil turn, <paramref name="sway"/> the sway alone, so the pivot ends where the sway puts
@@ -184,10 +197,12 @@ namespace Roomfire.Weapons
             // The hip pose leans the weapon towards the crosshair; the aim pose pitches it so the sights line up on the eye.
             Quaternion baseRot = Quaternion.Slerp(Quaternion.Euler(def.HipRotation), Quaternion.Euler(def.AimRotation), aimEase);
 
-            // Recoil turns the weapon about its pivot (shoulder or wrist), not about the trigger at the
-            // model's origin: the turn moves the origin by what keeps the pivot where the sway alone puts it.
+            // Recoil turns the weapon about its pivot (shoulder or wrist; aimed, the line of sight by the rear
+            // sight), not about the trigger at the model's origin: the turn moves the origin by what keeps
+            // the pivot where the sway alone puts it.
             TurnAboutPivot(basePos + bob + new Vector3(0f, breath, 0f) + _recoilPos.Value + animPos, animRot * baseRot,
-                           Quaternion.Euler(_swaySpring.Value), Quaternion.Euler(_swaySpring.Value + _recoilRot.Value), r.Pivot,
+                           Quaternion.Euler(_swaySpring.Value), Quaternion.Euler(_swaySpring.Value + _recoilRot.Value),
+                           RecoilPivot(r, def.AimPosition, def.AimRotation, aimEase),
                            out var localPos, out var localRot);
             transform.SetLocalPositionAndRotation(localPos, localRot);
 
