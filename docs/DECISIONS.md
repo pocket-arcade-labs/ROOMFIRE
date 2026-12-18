@@ -2058,10 +2058,14 @@ Format: date — decision — why.
       degrees); recoil muzzle/rear 52/44 px. Gate before and after: bake
       error 1.34 to 1.73 % (device region 7.5 %, front sight 2.1 to 6.6 %;
       no artefact visible in a close render), handguard metallic share 1.00
-      to 1.01 %, now over the 1 % limit, hot texel density 58.3 to 57.2
-      px/cm. The other fails on the shipped weapons (texel density under
+      to 1.01 %, now over the 1 % limit (the same 1.45 cm2 of metal; the
+      device took 2.3 cm2 of the region's faces), hot texel density 58.3 to
+      57.2 px/cm. The other fails on the shipped weapons (texel density under
       100 px/cm, bake error over 0.5 %, lumpiness, Wasp's 2048 maps, Tallow
-      and Morrow metallic coverage) are unchanged; they are Phase B.
+      and Morrow metallic coverage) are unchanged; they are Phase B. The
+      stored gate reports for all six (`docs/art/quality_gate`) are re-run
+      with the muzzle block: it passes on all six, with hands, on both
+      screens.
     - Look (A11): weapon p90 L* at the hip is 12.2-15.8 on 19.5:9 (aimed
       14.6-26.3) against 41-51 for the room round it, with 48-81 % of the
       weapon's pixels under 0.01 linear luminance. Capping smoothness at
@@ -2074,10 +2078,16 @@ Format: date — decision — why.
       palette (albedo 0.02-0.09 linear, F0 0.04 coatings), a Phase B
       material and camera-match task.
     - Known and left: Bastion12, TallowDMR and MorrowM60R warn at 16:9
-      (bore 14.6, 13.5, 14.1 degrees); Bastion12's muzzle end is mostly
-      behind the support hand (106 of 2619 px); aimed, Bastion12's gun arm
+      (bore 14.6, 13.5, 14.1 degrees); Bastion12 shows the fewest muzzle-end
+      pixels (106 of 2619 on 19.5:9): no hand covers them; the rest is the
+      end face and far side of the last 15 mm, which the barrel itself hides
+      when seen from behind, and the barrel reads to its tip in the render;
+      aimed, Bastion12's gun arm
       is a slab across the lower right (14.4 %); MorrowM60R's hands barely
       show (0.4 % at the hip, none aimed); CorvinAR7's support forearm is a
       dark mass at the bottom centre at the hip; the CorvinAR7 reload fills
-      22-28 % of the screen. Renders are from `fp_preview.py`; nothing here
-      has been seen on a device yet.
+      22-28 % of the screen. The other five's reload (no parts move) dips
+      the gun so far that at t 0.35 no hand shows on HaldenPDW4, Bastion12
+      and MorrowM60R (19.5:9), and MorrowM60R's inspect fills 36 % of the
+      screen; no forearm ends inside the frame in any of them. Renders are
+      from `fp_preview.py`; nothing here has been seen on a device yet.
