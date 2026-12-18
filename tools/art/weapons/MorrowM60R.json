@@ -7,7 +7,6 @@
   "trigger_y_mm": 376.0,
   "bore_z_mm": 166.0,
   "default_material": "steel",
-  "hip_screen": [0.85, -1.7, 0.36],
   "regions": [
     {"name": "rear_sight", "material": "steel", "box": [419, 449, 187, 221], "wear": 1.3, "detail": 1},
     {"name": "front_sight", "material": "steel", "box": [944, 996, 179, 260], "wear": 1.3, "detail": 1},

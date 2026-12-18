@@ -1704,7 +1704,10 @@ def unity_rot(euler):
 
 allco = np.concatenate([np.array([o.matrix_world @ v.co for v in o.data.vertices]) for o in LOWS])
 mn, mx = allco.min(0), allco.max(0)
-HIP, HIP_ROT = fp_camera.hip_pose("long")                     # weapon_from_mesh's "long" class (landscape)
+# The hip pose from the config's hip_screen / hip_rot (or the long-gun target), solved as for every
+# other weapon (fp_camera.hip_for); weapon_from_mesh --stage rig rewrites it without a rebuild.
+with open(os.path.join(ROOT, "tools", "art", "weapons", NAME + ".json")) as _f:
+    HIP, HIP_ROT = fp_camera.hip_for(json.load(_f))
 rear, front = np.array(unity_pt(*REAR_AP)), np.array(unity_pt(*FRONT_TIP))
 pitch = round(math.degrees(math.atan2(FRONT_TIP[1] - REAR_AP[1], FRONT_TIP[0] - REAR_AP[0])), 3)
 AIM_ROT = [pitch, 0.0, 0.0]

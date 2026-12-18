@@ -7,6 +7,9 @@
   "trigger_y_mm": 344.0,
   "bore_z_mm": 216.6,
   "default_material": "blued",
+  "_hip_note": "Turned further in than the long-gun target (yaw -12, roll 6) and a little higher, so the magazine and the muzzle device both show at hip and the drum sight stays in frame (Phase A framing).",
+  "hip_screen": [0.732, -1.125, 0.44],
+  "hip_rot": [-1.5, -12, 6],
   "regions": [
     {"name": "rear_sight", "material": "blued", "box": [270, 316, 247.5, 290], "detail": 1, "wear": 0.8},
     {"name": "front_sight", "material": "blued", "detail": 1, "wear": 0.6,

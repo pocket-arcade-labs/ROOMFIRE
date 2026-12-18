@@ -71,6 +71,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fp_camera  # noqa: E402  (the view-model camera the rig's poses are framed for)
 import hands_rig as hr  # noqa: E402
 from hands_rig import rot  # noqa: E402
 
@@ -437,8 +438,8 @@ def forearm_rotation(ctx, R, t, ang, want_w, rig):
     idx = np.where((h.w.get("forearm" + s, zero) > 0.05) | (h.w.get("wrist" + s, zero) > 0.05))[0]
     base = min(0.0, float(ctx.sd(h.skin(*h.fk(R, t, ang), idx)).min()))   # what the hand itself already sinks
     cams = views(rig)
-    tv = math.tan(math.radians(15.0))
-    th = tv * 16.0 / 9.0
+    tv = fp_camera.half_v()
+    th = fp_camera.half_h(fp_camera.REFERENCE_ASPECT)          # the rig's hip is framed for 19.5:9
     e2w = -unit(want_w)                                       # dir runs elbow -> wrist
     cands = []
     for a in np.arange(WRIST_FLEX[0], WRIST_FLEX[1] + 0.1, 5.0):

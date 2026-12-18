@@ -8,6 +8,9 @@
   "overall_length_mm": 800.0,
   "trigger_y_mm": 291.0,
   "default_material": "anod",
+  "_hip_note": "Nearer than the long-gun target (0.40 m) so the 775 mm carbine fills the lower right like the longer guns; build_corvin_ar7.py reads hip_screen and hip_rot from here.",
+  "hip_screen": [0.795, -1.254, 0.40],
+  "hip_rot": [-1.5, -9, 4],
   "regions": [
     {"name": "rear_sight", "material": "polymer", "box": [254, 300, 209, 258]},
     {"name": "front_sight", "material": "polymer", "box": [622, 664, 214, 258]},

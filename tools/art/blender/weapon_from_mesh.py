@@ -1,7 +1,7 @@
 """
 Game asset from a high-poly weapon mesh (a scan-style GLB, hundreds of thousands of triangles).
 
-    python -I weapon_from_mesh.py <repo root> <tools/art/weapons/Name.json> --stage ingest|measure|build
+    python -I weapon_from_mesh.py <repo root> <tools/art/weapons/Name.json> --stage ingest|measure|build|rig
         [--size 4096] [--samples 16] [--tris 14800] [--no-render] [--out-root <dir>]
 
 ingest    --raw <generated.glb>: strip textures and UVs, weld, and store the geometry at the
@@ -13,6 +13,10 @@ build     Scale to the real overall length, assign finishes by region, compute c
           and dirt, decimate to the LOD0 budget, unwrap (xatlas), bake base colour / normal /
           metallic-smoothness / occlusion from the high poly, make LOD1-2, export FBX + PNG and a
           rig file with the muzzle, ejection port, sight and hand positions, then review renders.
+rig       Rewrites only "hip" and "hipRot" of the built weapon's <out-root>/.../<Name>.rig.json from
+          the config and fp_camera (hip_for), leaving everything else as built: a framing change
+          needs no rebuild, and no rig file's pose is typed in by hand. Works for any weapon with a
+          config, CorvinAR7 included (its builder reads the same keys). Seconds, no import.
 
 Frames. "Measure" frame, millimetres: y from the butt (rearmost point) to the muzzle, z up from
 the lowest point, x from the bore plane, positive to the weapon's right. The working model is in
@@ -22,11 +26,12 @@ y first: in Unity the muzzle is on +z, the weapon's right on +x and the rig file
 
 Poses. The game is landscape (DECISIONS 85) and fp_camera.py holds its view-model camera. The hip
 position (metres, camera space, where the trigger sits) is solved from a place on the screen:
-"hip_screen" [x, y, depth] is the trigger's position as fractions of the half-extents of a 16:9
-phone (x right, y up, -1 the bottom edge) at a depth in metres, and "hip_rot" [pitch, yaw, roll]
-(Unity euler degrees) turns it; both default to the class's in fp_camera.HIP_TARGETS, and "class"
-is "pistol" or "long" (pistol under 320 mm overall). A pistol is held further out and nearer the
-centre line than a long gun, so the whole slide and the rear sight show. The aim pose is
+"hip_screen" [x, y, depth] is the trigger's position as fractions of the half-extents of the 19.5:9
+reference phone (fp_camera.REFERENCE_ASPECT; x right, y up, -1 the bottom edge) at a depth in
+metres, and "hip_rot" [pitch, yaw, roll] (Unity euler degrees) turns it; both default to the
+class's in fp_camera.HIP_TARGETS, and "class" is "pistol" or "long" (pistol under 320 mm overall).
+fp_camera.hip_for does the solve for every builder. A pistol is held further out and nearer the
+centre line than a long gun, so the slide's side, the muzzle and both hands show. The aim pose is
 computed: the rear sight goes on the eye line at "eye_relief_mm" (260) ahead of the eye and the
 weapon is pitched ("aimRot" in the rig) by the sight line's own pitch, so the rear-to-front sight
 line is the camera's centre ray: aperture centre (notch top) and front tip both on the crosshair,
@@ -122,6 +127,19 @@ BORE_OVER_ORIGIN = 0.035
 def M(mm):
     return mm / 1000.0
 
+
+# ----------------------------------------------------------------------------- stage: rig (no import)
+
+if STAGE == "rig":
+    rig_path = os.path.join(OUT_DIR, NAME + ".rig.json")
+    with open(rig_path) as f:
+        rig = json.load(f)
+    hip, hip_rot = fp_camera.hip_for(CFG)
+    print(TAG, "hip %s -> %s, hipRot %s -> %s" % (rig.get("hip"), hip, rig.get("hipRot"), hip_rot))
+    rig["hip"], rig["hipRot"] = hip, hip_rot
+    with open(rig_path, "w") as f:
+        json.dump(rig, f, indent=2)
+    sys.exit(0)
 
 # ----------------------------------------------------------------------------- import, orient, scale
 
@@ -1325,10 +1343,8 @@ for key, p in SIGHT_LM.items():
         LM[key] = p
     elif abs(LM[key][-1] - p[-1]) > 1.0 or abs(LM[key][-2] - p[-2]) > 1.0:
         print(TAG, "WARNING: landmark %s %s is more than 1 mm from the sight part's %s" % (key, LM[key], p))
-WEAPON_CLASS = CFG.get("class") or ("pistol" if CFG["overall_length_mm"] < 320 else "long")
-_hip_target, _hip_rot = fp_camera.HIP_TARGETS.get(WEAPON_CLASS, fp_camera.HIP_TARGETS["long"])
-HIP = fp_camera.hip_from_screen(*[float(v) for v in CFG.get("hip_screen", _hip_target)])
-HIP_ROT = [float(v) for v in CFG.get("hip_rot", _hip_rot)]
+WEAPON_CLASS = fp_camera.weapon_class(CFG)
+HIP, HIP_ROT = fp_camera.hip_for(CFG)
 
 
 def lm(name, x=0.0):
