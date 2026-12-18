@@ -195,6 +195,10 @@ def prism(name, pts, a0, a1, axis="x", taper=None):
         j = (i + 1) % n
         bm.faces.new((r0[i], r0[j], r1[j], r1[i]))
     if taper is not None:
+        # Triangulate the caps while they are flat: a concave ngon bent by the taper triangulates
+        # across its own outline (a hole in the grip).
+        caps = [f for f in bm.faces if len(f.verts) > 4]
+        bmesh.ops.triangulate(bm, faces=caps, quad_method="BEAUTY", ngon_method="BEAUTY")
         for vv in bm.verts:
             y, z = vv.co.y * 1000.0, vv.co.z * 1000.0 - Z_BORE
             vv.co.x *= taper(y, z)
@@ -391,10 +395,18 @@ def bevel(o, width, segs, harden=True, angle=30.0, convex_only=False):
         bm.from_mesh(o.data)
         lay = bm.edges.layers.float.get("bevel_weight_edge") or bm.edges.layers.float.new("bevel_weight_edge")
         lim = math.radians(angle)
+        sharp = []
         for e in bm.edges:
-            e[lay] = 1.0 if (len(e.link_faces) == 2 and e.is_convex and e.calc_face_angle(0.0) > lim) else 0.0
+            turn = len(e.link_faces) == 2 and e.calc_face_angle(0.0) > lim
+            e[lay] = 1.0 if (turn and e.is_convex) else 0.0
+            sharp.append(bool(turn and not e.is_convex))
         bm.to_mesh(o.data)
         bm.free()
+        # Inside corners stay unbevelled, so they must be split: a smooth vertex normal averaged round
+        # a 90 degree inside corner bends every face that touches it (fans in the normal map, smudges
+        # in the render).
+        a = o.data.attributes.get("sharp_edge") or o.data.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
+        a.data.foreach_set("value", sharp)
         m.limit_method = "WEIGHT"
     else:
         m.limit_method = "ANGLE"
@@ -460,8 +472,8 @@ def part_upper(hi):
            RAIL_PROFILE[2:4] + RAIL_PROFILE[4:6] + RAIL_PROFILE[6:8] + [(-8.0, 22.2), (-10.0, 18.0), (-12.2, 13.5), (-13.0, 9.0)]
     body = prism("upper", sect, UR, UF, "y")
     # Forward assist: a boss on the right rear, angled out and back, faired into the side.
-    fa = lathe("fa_housing", [(UR + 0.5, 0), (UR + 0.5, 6.8), (UR + 20, 6.8), (UR + 30, 5.6), (UR + 40, 2.5), (UR + 42, 0)],
-               S(hi, 20), "y", (RIGHT * 12.3, 4.0))
+    fa = lathe("fa_housing", [(UR + 0.5, 0), (UR + 0.5, 6.8), (UR + 16, 6.8), (UR + 26, 6.2), (UR + 36, 4.6),
+                              (UR + 46, 2.4), (UR + 50, 0)], S(hi, 20), "y", (RIGHT * 11.4, 4.0))
     # Brass deflector behind the port, rising from the side, front face square to the port.
     defl = prism("deflector", [(PORT_Y0 - 24, -1.0), (PORT_Y0 - 1.5, -1.0), (PORT_Y0 - 1.5, 17.5), (PORT_Y0 - 9.0, 17.5)],
                  RIGHT * 17.6, RIGHT * 11.0, "x")
@@ -478,7 +490,7 @@ def part_upper(hi):
         cuts.append(prism("flute", stadium(UR + 30, UF - 26, -9.0, 3.4, 8), 12.2, 14.0, "x"))
     boolean(o, cuts)
     plunger = lathe("fa_plunger", [(UR - 2.6, 0), (UR - 2.6, 5.0), (UR - 1.8, 5.8), (UR + 2.0, 5.8), (UR + 2.0, 0)],
-                    S(hi, 20), "y", (RIGHT * 12.3, 4.0))
+                    S(hi, 20), "y", (RIGHT * 11.4, 4.0))
     return [o, plunger]
 
 
@@ -535,13 +547,9 @@ def part_grip(hi):
     g = chaikin(g, 2 if hi else 1)
     g = [(y, max(z, -151.4)) for y, z in g]
 
-    def taper(y, z):            # A2 grip: 14 mm half width at the back strap, 9.5 at the front strap
-        if z > -80:
-            return 1.0
-        back = -64.0 + (z + 80.0) * 0.862          # the back strap runs from (-64, -80) to (-114, -138)
-        t = min(1.0, max(0.0, (y - back) / 35.0))
-        return 1.0 - 0.3 * t
-    return [prism("Grip", g, -14.0, 14.0, "x", taper)]
+    # Constant width: a taper bent the flat sides between the low and high poly's different vertex
+    # sets by more than the bake cage (DECISIONS 73).
+    return [prism("Grip", g, -13.0, 13.0, "x")]
 
 
 def part_stock(hi):
@@ -563,7 +571,7 @@ def part_stock(hi):
         for sx in (1, -1):                       # four slots per side on the housing (photo), baked only
             for k in range(4):
                 y0 = -236.0 + k * 25.0
-                cuts.append(prism("hs", stadium(y0, y0 + 20.0, 5.5, 4.2, 6), sx * 16.0 - 6, sx * 16.0 + 6, "x"))
+                cuts.append(prism("hs", stadium(y0, y0 + 20.0, 5.5, 4.2, 6), sx * 15.6, sx * 22.0, "x"))
         for k in range(26):                      # butt-plate serrations
             z = -106.0 + 4.6 * k
             cuts.append(box("ser", -21, 21, -273.0, -271.4, z, z + 1.6))
@@ -574,17 +582,17 @@ def part_stock(hi):
 
 
 def part_buffer(hi):
-    tube = lathe("tube", [(-249.0, 0), (-249.0, 14.6), (-104.0, 14.6), (-104.0, 0)], S(hi, 28), "y", (0, 0))
-    strip = box("strip", -4.2, 4.2, -247.0, -110.0, -16.8, -12.0)
+    tube = lathe("tube", [(-150.0, 0), (-150.0, 14.6), (-104.0, 14.6), (-104.0, 0)], S(hi, 28), "y", (0, 0))
+    strip = box("strip", -4.2, 4.2, -148.0, -110.0, -16.8, -12.0)
     o = union("BufferTube", [tube, strip])
     cuts = []
     for k in range(6):
-        cuts.append(cyl("hole", 2.0, -20.0, -12.5, S(hi, 10, 40), "z", (0.0, -230.0 + 16.5 * k)) if hi else None)
+        cuts.append(cyl("hole", 2.0, -20.0, -12.5, S(hi, 10, 40), "z", (0.0, -213.0 + 16.5 * k)) if hi and k >= 4 else None)
     boolean(o, cuts)
     nut = lathe("nut", [(-104.6, 0), (-104.6, 16.6), (-103.6, 17.8), (-97.8, 17.8), (-97.8, 0)], S(hi, 24), "y", (0, 0))
-    notches = [box("n", -2.6, 2.6, -105.5, -101.0, 14.0, 20.0)]
+    notches = [box("n", -2.6, 2.6, -105.5, -101.0, 15.0, 20.0)]
     for a in (120, 240):
-        n_ = box("n", -2.6, 2.6, -105.5, -101.0, 14.0, 20.0)
+        n_ = box("n", -2.6, 2.6, -105.5, -101.0, 15.0, 20.0)
         n_.rotation_euler = (0, math.radians(a), 0)
         n_.location = Vector((0, 0, M(Z_BORE))) - Matrix.Rotation(math.radians(a), 3, "Y") @ Vector((0, 0, M(Z_BORE)))
         notches.append(n_)
@@ -592,7 +600,8 @@ def part_buffer(hi):
     plate = lathe("plate", [(-97.8, 0), (-97.8, 18.4), (-96.6, 18.4), (-96.6, 0)], S(hi, 24), "y", (0, 0))
     tab = box("tab", -5.0, 5.0, -97.9, -96.5, -26.0, -15.0)
     plate = union("plate", [plate, tab])
-    return [o, nut, plate]
+    # One shell: tube, nut and plate touch face to face, which the bake cannot tell apart.
+    return [union("BufferTube", [o, nut, plate])]
 
 
 def part_handguard(hi):
@@ -619,13 +628,12 @@ def part_handguard(hi):
 
 
 def part_barrel(hi):
-    n = S(hi, 20)
+    # Barrel and A2 "birdcage" flash hider turned as one profile (one shell, nothing coplanar inside
+    # the part for the bake to confuse): five slots closed at the bottom, bore 6.6 mm, 12 mm deep.
     prof = [(HG1 - 3.0, 0), (HG1 - 3.0, 8.0), (383.0, 8.0), (384.2, 7.1), (402.8, 7.1),
-            (404.0, 7.9), (FH0 - 1.8, 7.9), (FH0 - 1.8, 9.6), (FH0, 9.6), (FH0, 0)]
-    barrel = lathe("Barrel", prof, n, "y", (0, 0))
-    # A2 "birdcage" flash hider: five slots, closed at the bottom; bore 6.6 mm.
-    fh = lathe("fh", [(FH0, 4.0), (FH0, 9.6), (FH0 + 8.0, 10.6), (MUZZLE - 0.8, 10.6), (MUZZLE, 10.0), (MUZZLE, 6.6),
-                      (MUZZLE - 12.0, 6.6), (MUZZLE - 12.0, 4.0)], S(hi, 20), "y", (0, 0))
+            (404.0, 7.9), (FH0 - 1.8, 7.9), (FH0 - 1.8, 9.6), (FH0, 9.6), (FH0 + 8.0, 10.6),
+            (MUZZLE - 0.8, 10.6), (MUZZLE, 10.0), (MUZZLE, 6.6), (MUZZLE - 12.0, 6.6), (MUZZLE - 12.0, 0)]
+    barrel = lathe("Barrel", prof, S(hi, 20), "y", (0, 0))
     cuts = []
     for a in (90, 30, 150, -30, 210):          # 90 = top; the bottom (270) stays closed
         c = box("fhs", -1.7, 1.7, MUZZLE - 18.0, MUZZLE + 2.0, 5.0, 14.0)
@@ -633,11 +641,8 @@ def part_barrel(hi):
         c.rotation_euler = (0, -rot, 0)
         c.location = Vector(W(0, 0, 0)) - Matrix.Rotation(-rot, 3, "Y") @ Vector(W(0, 0, 0))
         cuts.append(c)
-    if hi:
-        for g in (FH0 + 3.0, FH0 + 6.0):
-            cuts.append(lathe("groove", [(g, 9.8), (g, 12.0), (g + 1.2, 12.0), (g + 1.2, 9.8)], 96, "y", (0, 0)))
-    boolean(fh, cuts)
-    return [barrel, fh]
+    boolean(barrel, cuts)
+    return [barrel]
 
 
 def part_rear_sight(hi):
@@ -676,9 +681,9 @@ def part_front_sight(hi):
 
 def part_magazine(hi):
     # Curved 30-round magazine: front and rear edges as smooth fits of the traced edges.
-    rear = [(27.7, -40.0), (27.7, -81.5), (34.8, -84.0), (38.0, -104.4), (41.0, -121.0), (45.9, -140.8), (49.8, -155.1),
+    rear = [(27.7, -62.0), (27.7, -81.5), (34.8, -84.0), (38.0, -104.4), (41.0, -121.0), (45.9, -140.8), (49.8, -155.1),
             (53.0, -168.5), (56.5, -180.0)]
-    front = [(101.3, -40.0), (101.3, -76.0), (103.6, -98.1), (106.8, -116.0), (110.8, -131.0), (114.5, -145.0),
+    front = [(101.3, -62.0), (101.3, -76.0), (103.6, -98.1), (106.8, -116.0), (110.8, -131.0), (114.5, -145.0),
              (116.8, -156.0), (117.9, -166.0), (117.9, -172.0)]
 
     def smooth_edge(pts, n):
@@ -687,7 +692,7 @@ def part_magazine(hi):
         sel = z < -78
         c = np.polyfit(z[sel], y[sel], 2)
         zz = np.linspace(-80.0, pts[-1][1], n)
-        return [(pts[0][0], -40.0), (pts[1][0], -76.0)] + [(float(np.polyval(c, v)), float(v)) for v in zz]
+        return [(pts[0][0], -62.0), (pts[1][0], -76.0)] + [(float(np.polyval(c, v)), float(v)) for v in zz]
     nseg = 14 if hi else 8
     r_e = smooth_edge(rear, nseg)
     f_e = smooth_edge(front, nseg)
@@ -715,7 +720,7 @@ def part_magazine(hi):
 
 
 def part_bolt_carrier(hi):
-    c = lathe("BoltCarrier", [(-48.0, 0), (-48.0, 9.4), (80.0, 9.4), (82.0, 8.4), (82.0, 0)], S(hi, 16), "y", (0, 0))
+    c = lathe("BoltCarrier", [(-20.0, 0), (-20.0, 9.4), (80.0, 9.4), (82.0, 8.4), (82.0, 0)], S(hi, 16), "y", (0, 0))
     bolt = lathe("bolt", [(80.0, 0), (80.0, 6.5), (98.5, 6.5), (99.5, 5.8), (99.5, 0)], S(hi, 12), "y", (0, 0))
     o = union("BoltCarrier", [c, bolt])
     cuts = [box("flat", RIGHT * 12, RIGHT * 7.4, 28.0, 78.0, -12.0, 12.0)]       # the cut the port shows
@@ -787,18 +792,18 @@ def part_mag_release(hi):
 PARTS = [
     ("receiver_upper", part_upper, "anod", 2, (0.8, 0.7), 1.0, None),
     ("receiver_lower", part_lower, "anod", 2, (0.8, 0.7), 1.0, None),
-    ("grip", part_grip, "polymer", 1, (2.6, 2.0), 0.9, None),
+    ("grip", part_grip, "polymer", 1, (3.5, 2.6), 0.9, None),
     ("stock", part_stock, "polymer", 1, (1.6, 1.2), 0.8, None),
     ("buffer_tube", part_buffer, "anod", 1, (0.6, 0.5), 1.0, None),
     ("handguard", part_handguard, "anod_dark", 1, (0.8, 0.7), 0.8, None),
     ("barrel", part_barrel, "steel", 1, (0.5, 0.4), 1.0, None),
     ("sight_rear", part_rear_sight, "steel", 2, (0.5, 0.4), 0.5, None),
     ("sight_front", part_front_sight, "steel", 2, (0.4, 0.3), 0.5, None),
-    ("magazine", part_magazine, "mag", 1, (1.0, 0.8), 1.5,
+    ("magazine", part_magazine, "mag", 1, (1.0, 0.8), 0.8,
      ("slide", (0.0, 65.0, -40.0), (0.0, 0.0, -1.0), 0.15)),
     ("bolt_carrier", part_bolt_carrier, "steel", 1, (0.5, 0.4), 1.2,
      ("slide", (0.0, 0.0, 0.0), (0.0, -1.0, 0.0), 0.082)),
-    ("charging_handle", part_charging_handle, "anod", 2, (0.6, 0.5), 1.5,
+    ("charging_handle", part_charging_handle, "anod", 1.5, (0.6, 0.5), 1.5,
      ("slide", (0.0, UR, 25.0), (0.0, -1.0, 0.0), 0.080)),
     ("trigger", part_trigger, "steel", 1, (0.4, 0.3), 1.5,
      ("rotate", (0.0, TRIG_PIN[0], TRIG_PIN[1]), (1.0, 0.0, 0.0), 12.0)),
@@ -896,7 +901,7 @@ def uv_area_ratio(o):
 for o in LOWS:
     o.data.uv_layers.new(name="UVMap")
 for o in LOWS:
-    edit([o], lambda: bpy.ops.uv.smart_project(angle_limit=math.radians(52), island_margin=0.0, area_weight=0.0,
+    edit([o], lambda: bpy.ops.uv.smart_project(angle_limit=math.radians(float(opt("--uv-angle", 66))), island_margin=0.0, area_weight=0.0,
                                                correct_aspect=True, scale_to_bounds=False))
 edit(LOWS, lambda: bpy.ops.uv.average_islands_scale(scale_uv=False, shear=False))
 DENS = {p[0]: p[3] for p in PARTS}
@@ -907,11 +912,132 @@ for o in LOWS:
         a = np.empty(len(uv) * 2)
         uv.foreach_get("uv", a)
         uv.foreach_set("uv", a * float(k))       # islands overlap until packed; only their size matters
-edit(LOWS, lambda: bpy.ops.uv.pack_islands(rotate=True, rotate_method="ANY", scale=True, merge_overlap=False,
-                                           margin_method="FRACTION", margin=0.0024, shape_method="CONCAVE"))
+
+
+def islands(o):
+    """UV islands of a mesh: lists of face indices joined across edges whose UVs agree."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    uvl = bm.loops.layers.uv.active
+    parent = list(range(len(bm.faces)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for e in bm.edges:
+        if len(e.link_faces) != 2:
+            continue
+        f0, f1 = e.link_faces
+        uv = []
+        for f in (f0, f1):
+            d = {}
+            for lp in f.loops:
+                if lp.vert in e.verts:
+                    d[lp.vert.index] = tuple(round(c, 6) for c in lp[uvl].uv)
+            uv.append(d)
+        if uv[0] == uv[1]:
+            parent[find(f0.index)] = find(f1.index)
+    groups = {}
+    for f in bm.faces:
+        groups.setdefault(find(f.index), []).append(f.index)
+    bm.free()
+    return list(groups.values())
+
+
+# Faces nobody can see (inside the magazine well, the buffer tube inside the stock, the upper's floor on
+# the lower, the carrier's far side) get a fifth of the linear density: rays from each face over its
+# hemisphere, against every part at rest except the dust cover (it opens, and the carrier then shows).
+def hidden_faces():
+    occ = [o for o in LOWS if o["part"] != "dust_cover"]
+    verts, polys, owner = [], [], []
+    for o in occ:
+        base = len(verts)
+        verts += [v.co.copy() for v in o.data.vertices]
+        polys += [[base + i for i in p.vertices] for p in o.data.polygons]
+    tree = BVHTree.FromPolygons(verts, polys)
+    n = 48
+    g = math.pi * (3 - math.sqrt(5))
+    dirs = [Vector((math.cos(g * i) * math.sqrt(1 - (1 - 2 * (i + 0.5) / n) ** 2),
+                    math.sin(g * i) * math.sqrt(1 - (1 - 2 * (i + 0.5) / n) ** 2), 1 - 2 * (i + 0.5) / n)) for i in range(n)]
+    out = {}
+    for o in LOWS:
+        hid = np.zeros(len(o.data.polygons), dtype=bool)
+        for p in o.data.polygons:
+            c, nn = p.center, p.normal
+            seen = False
+            for d in dirs:
+                if d.dot(nn) < 0.05:
+                    continue
+                if tree.ray_cast(c + nn * 2e-4 + d * 1e-4, d, 3.0)[0] is None:
+                    seen = True
+                    break
+            hid[p.index] = not seen
+        out[o.name] = hid
+    return out
+
+
+HIDDEN_SCALE = 0.25
+HID = hidden_faces()
 for o in LOWS:
-    d, a = uv_area_ratio(o)
-    log("%-16s %7.1f cm2  %6.1f px/cm at %d" % (o["part"], a, d, SIZE))
+    hid = HID[o.name]
+    ar = np.empty(len(o.data.polygons))
+    o.data.polygons.foreach_get("area", ar)
+    uv = o.data.uv_layers.active.data
+    a = np.empty(len(uv) * 2)
+    uv.foreach_get("uv", a)
+    a = a.reshape(-1, 2)
+    loop_start = np.empty(len(o.data.polygons), dtype=np.int64)
+    o.data.polygons.foreach_get("loop_start", loop_start)
+    shrunk = 0.0
+    for isl in islands(o):
+        isl = np.array(isl)
+        if ar[isl][hid[isl]].sum() >= 0.9 * ar[isl].sum():
+            lo = np.concatenate([np.arange(loop_start[f], loop_start[f] + 3) for f in isl])
+            c = a[lo].mean(axis=0)
+            a[lo] = c + (a[lo] - c) * HIDDEN_SCALE
+            shrunk += ar[isl].sum()
+    uv.foreach_set("uv", a.ravel())
+    o["hidden_cm2"] = shrunk * 1e4
+    log("%-16s hidden %.1f%% of %.1f cm2" % (o["part"], 100 * shrunk / ar.sum(), ar.sum() * 1e4))
+edit(LOWS, lambda: bpy.ops.uv.pack_islands(rotate=True, rotate_method="ANY", scale=True, merge_overlap=False,
+                                           margin_method="FRACTION", margin=float(opt("--uv-margin", 0.0007)), shape_method="CONCAVE"))
+for o in LOWS:
+    me = o.data
+    uv = np.empty(len(me.loops) * 2)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 3, 2)
+    e1, e2 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+    a_uv = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) / 2
+    ar = np.empty(len(me.polygons))
+    me.polygons.foreach_get("area", ar)
+    dens = np.sqrt(a_uv * SIZE * SIZE / np.maximum(ar * 1e4, 1e-12))
+    vis = ~HID[o.name]
+    o["px_cm"] = float(np.median(dens[vis])) if vis.any() else 0.0
+    o["uv_area"] = float(a_uv.sum())
+    o["dens_all"], o["area_all"] = dens, ar
+    log("%-16s %7.1f cm2  %6.1f px/cm visible median at %d, %d islands" % (o["part"], ar.sum() * 1e4, o["px_cm"], SIZE,
+                                                                       len(islands(o))))
+log("atlas used: %.1f%%" % (100 * sum(o["uv_area"] for o in LOWS)))
+HOT_WORDS = ("sight", "receiver", "body", "slide")          # quality_gate.json texel_density.hot_regions
+
+
+def class_median(hot):
+    d, w = [], []
+    for o in LOWS:
+        if any(h in o["part"] for h in HOT_WORDS) != hot:
+            continue
+        d.append(o["dens_all"])
+        w.append(o["area_all"])
+    d, w = np.concatenate(d), np.concatenate(w)
+    k = np.argsort(d)
+    c = np.cumsum(w[k])
+    return float(d[k][np.searchsorted(c, c[-1] / 2)])
+
+
+log("texel density (the gate's area-weighted median, hidden faces included): hot %.1f px/cm, other %.1f px/cm"
+    % (class_median(True), class_median(False)))
 
 # ----------------------------------------------------------------------------- pivots: each part's origin on its pivot
 
@@ -1002,6 +1128,11 @@ def clay_render(objs, path_prefix, views=None):
 
 
 if STAGE == "geo":
+    os.makedirs(GEO_DIR, exist_ok=True)
+    if "--save-blend" in args:
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(GEO_DIR, "geo.blend"))
+    if not RENDER:
+        sys.exit(0)
     for h in HIGHS:
         h.hide_render = True
     clay_render(LOWS, os.path.join(GEO_DIR, "low_"))
@@ -1013,3 +1144,588 @@ if STAGE == "geo":
     json.dump(RIG_PARTS, open(os.path.join(GEO_DIR, "parts.json"), "w"), indent=1)
     log("geo done")
     sys.exit(0)
+
+# ============================================================================= materials (procedural, baked)
+
+os.makedirs(OUT_DIR, exist_ok=True)
+os.makedirs(REVIEW_DIR, exist_ok=True)
+
+
+def make_material(cat):
+    """weapon_from_mesh.make_material's finish model on a modelled high poly: the edge mask comes from
+    Cycles' Bevel node (where a 1.5 mm rounded normal departs from the true one) instead of mesh
+    curvature, convex and concave told apart by occlusion. Wear only on convex edges, more on the
+    parts the hands reach (object property "wear"); grime and dust in recesses and on tops."""
+    base, rough, bare, wear_max, finish_metal = PALETTE[cat]
+    m = bpy.data.materials.new("%s_%s" % (NAME, cat))
+    m.use_nodes = True
+    nt = m.node_tree
+    n, l = nt.nodes, nt.links
+    n.clear()
+    out = n.new("ShaderNodeOutputMaterial")
+    bsdf = n.new("ShaderNodeBsdfPrincipled")
+    emit = n.new("ShaderNodeEmission")
+    emit.name = "BAKE_EMIT"
+    emit_col = n.new("ShaderNodeEmission")
+    emit_col.name = "BAKE_COLOR"
+    tex = n.new("ShaderNodeTexCoord")
+    geo = n.new("ShaderNodeNewGeometry")
+
+    def noise(scale, detail=2.0, roughness=0.5, vector=None):
+        t = n.new("ShaderNodeTexNoise")
+        t.inputs["Scale"].default_value = scale
+        t.inputs["Detail"].default_value = detail
+        t.inputs["Roughness"].default_value = roughness
+        l.new(vector or tex.outputs["Object"], t.inputs["Vector"])
+        return t.outputs["Fac"]
+
+    def ramp(value, lo, hi, to_lo=0.0, to_hi=1.0):
+        r = n.new("ShaderNodeMapRange")
+        r.interpolation_type = "SMOOTHSTEP" if lo < hi else "LINEAR"
+        r.inputs["From Min"].default_value = lo
+        r.inputs["From Max"].default_value = hi
+        r.inputs["To Min"].default_value = to_lo
+        r.inputs["To Max"].default_value = to_hi
+        l.new(value, r.inputs["Value"])
+        return r.outputs["Result"]
+
+    def math2(op, a, b, clamp=False):
+        x = n.new("ShaderNodeMath")
+        x.operation = op
+        x.use_clamp = clamp
+        for sock, v in ((x.inputs[0], a), (x.inputs[1], b)):
+            if isinstance(v, (int, float)):
+                sock.default_value = v
+            else:
+                l.new(v, sock)
+        return x.outputs[0]
+
+    def mix_colour(fac, a, b, blend="MIX"):
+        x = n.new("ShaderNodeMix")
+        x.data_type = "RGBA"
+        x.blend_type = blend
+        for sock, v in ((x.inputs["Factor"], fac), (x.inputs[6], a), (x.inputs[7], b)):
+            if isinstance(v, (int, float)):
+                sock.default_value = v
+            elif isinstance(v, tuple):
+                sock.default_value = (*v, 1)
+            else:
+                l.new(v, sock)
+        return x.outputs[2]
+
+    def mix_value(fac, a, b):
+        x = n.new("ShaderNodeMix")
+        x.data_type = "FLOAT"
+        for sock, v in ((x.inputs["Factor"], fac), (x.inputs[2], a), (x.inputs[3], b)):
+            if isinstance(v, (int, float)):
+                sock.default_value = v
+            else:
+                l.new(v, sock)
+        return x.outputs[0]
+
+    boost = n.new("ShaderNodeAttribute")
+    boost.attribute_type = "OBJECT"
+    boost.attribute_name = "wear"
+    bev = n.new("ShaderNodeBevel")
+    bev.inputs["Radius"].default_value = 0.0015
+    bev.samples = 8
+    dot = n.new("ShaderNodeVectorMath")
+    dot.operation = "DOT_PRODUCT"
+    l.new(bev.outputs["Normal"], dot.inputs[0])
+    l.new(geo.outputs["Normal"], dot.inputs[1])
+    edge = ramp(dot.outputs["Value"], 0.995, 0.90)            # 0 on flats, 1 on an edge's crest
+    ao = n.new("ShaderNodeAmbientOcclusion")
+    ao.inputs["Distance"].default_value = 0.006
+    ao.samples = 8
+    ao_far = n.new("ShaderNodeAmbientOcclusion")
+    ao_far.inputs["Distance"].default_value = 0.02
+    ao_far.samples = 8
+    convex = math2("MULTIPLY", edge, ramp(ao.outputs["AO"], 0.80, 0.95))
+    concave = math2("MULTIPLY", edge, ramp(ao.outputs["AO"], 0.90, 0.70))
+
+    gate = ramp(noise(5.0, 2.0), 0.40, 0.62)
+    amount = math2("MULTIPLY", math2("MULTIPLY", gate, boost.outputs["Fac"]), 1.0, clamp=True)
+    line = math2("MULTIPLY", convex, ramp(noise(90.0, 6.0, 0.6), 0.42, 0.60))
+    rub = math2("MULTIPLY", ramp(convex, 0.05, 0.6), ramp(noise(26.0, 5.0, 0.6), 0.35, 0.70))
+    mp = n.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (520.0, 38.0, 520.0)
+    mp.inputs["Rotation"].default_value = (0.35, 0.15, 0.6)
+    l.new(tex.outputs["Object"], mp.inputs["Vector"])
+    scratch = ramp(noise(1.0, 2.0, 0.5, mp.outputs["Vector"]), 0.78, 0.81, 0.0, 0.25)
+
+    wear_line = math2("MULTIPLY", line, amount, clamp=True)
+    wear_rub = math2("MULTIPLY", rub, amount, clamp=True)
+    wear_metal = math2("MULTIPLY", math2("MAXIMUM", wear_line, math2("MULTIPLY", scratch, amount)),
+                       wear_max * (1.0 if cat in METAL_BARE else EDGE_WEAR) * 1.6, clamp=True)
+
+    cavity = math2("MAXIMUM", ramp(ao_far.outputs["AO"], 0.9, 0.45), concave)
+    nsep = n.new("ShaderNodeSeparateXYZ")
+    l.new(geo.outputs["Normal"], nsep.inputs[0])
+    up = ramp(nsep.outputs["Z"], 0.15, 0.9, 0.2, 1.0)
+    dust = math2("MULTIPLY", math2("MAXIMUM", math2("MULTIPLY", cavity, 0.9),
+                                   math2("MULTIPLY", ramp(noise(34.0, 9.0, 0.6), 0.50, 0.74), up)), 1.0, clamp=True)
+
+    mottle = noise(4.0, 3.0)
+    col = n.new("ShaderNodeVectorMath")
+    col.operation = "SCALE"
+    col.inputs[0].default_value = base
+    l.new(ramp(mottle, 0.3, 0.7, 0.82, 1.16), col.inputs["Scale"])
+    c = mix_colour(math2("MULTIPLY", cavity, 0.55), col.outputs["Vector"], (0.5, 0.49, 0.47), "MULTIPLY")
+    c = mix_colour(math2("MULTIPLY", dust, 0.20), c, (0.105, 0.10, 0.09))
+    rough_v = math2("ADD", rough, ramp(noise(18.0, 8.0, 0.65), 0.0, 1.0, -0.16, 0.10), clamp=True)
+    rough_v = math2("ADD", rough_v, ramp(mottle, 0.0, 1.0, -0.07, 0.07), clamp=True)
+    rough_v = math2("SUBTRACT", rough_v, math2("MULTIPLY", wear_rub, 0.16), clamp=True)
+    rough_v = math2("ADD", rough_v, math2("MULTIPLY", dust, 0.16), clamp=True)
+
+    if bare is not None:
+        c = mix_colour(math2("MULTIPLY", wear_rub, 0.35 * (1.0 if cat in METAL_BARE else EDGE_WEAR)), c,
+                       tuple(0.5 * (a + b) for a, b in zip(base, bare)))
+        c = mix_colour(wear_metal, c, bare)
+        if cat in METAL_BARE:
+            metal = None
+        else:
+            metal = math2("MAXIMUM", ramp(wear_metal, 0.45 * EDGE_WEAR, 0.9 * EDGE_WEAR), finish_metal)
+            metal = math2("MULTIPLY", metal, math2("SUBTRACT", 1.0, math2("MULTIPLY", dust, 0.10)), clamp=True)
+        rough_v = mix_value(wear_metal, rough_v, 0.40)
+    else:
+        # Polymer burnishes on its edges instead; its moulded texture is in the roughness only (a
+        # stipple in the normal map reads as lumps at 6 mm, the gate's window; the shader's
+        # micro-detail normal carries the fine grain on the high tier).
+        c = mix_colour(math2("MULTIPLY", wear_line, 0.5), c, tuple(min(1.0, v * 2.6 + 0.01) for v in base))
+        metal = None
+        if cat.startswith("polymer"):
+            st = n.new("ShaderNodeTexVoronoi")
+            st.inputs["Scale"].default_value = 900.0
+            l.new(tex.outputs["Object"], st.inputs["Vector"])
+            rough_v = math2("ADD", rough_v, ramp(st.outputs["Distance"], 0.0, 0.6, -0.04, 0.04), clamp=True)
+    if metal is None:
+        mv = n.new("ShaderNodeValue")
+        mv.outputs[0].default_value = finish_metal
+        metal = mv.outputs[0]
+    l.new(c, bsdf.inputs["Base Color"])
+    l.new(metal, bsdf.inputs["Metallic"])
+    l.new(rough_v, bsdf.inputs["Roughness"])
+    l.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    l.new(metal, emit.inputs["Color"])
+    l.new(c, emit_col.inputs["Color"])
+    return m
+
+
+FINISH = {p[0]: p[2] for p in PARTS}
+WEARB = {p[0]: p[5] for p in PARTS}
+MATS = {cat: make_material(cat) for cat in sorted(set(FINISH.values()))}
+for h in HIGHS:
+    h.data.materials.clear()
+    h.data.materials.append(MATS[FINISH[h["part"]]])
+    h["wear"] = WEARB[h["part"]]
+
+# ============================================================================= bake
+
+
+def dup_joined(objs, name, offsets=None):
+    copies = []
+    for i, o in enumerate(objs):
+        d = o.copy()
+        d.data = o.data.copy()
+        d.hide_render = False
+        COLL.objects.link(d)
+        if offsets is not None:
+            d.location = d.location + offsets[i]
+        copies.append(d)
+    bpy.ops.object.select_all(action="DESELECT")
+    for d in copies:
+        d.select_set(True)
+    bpy.context.view_layer.objects.active = copies[0]
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.ops.object.join()
+    j = bpy.context.view_layer.objects.active
+    j.name = name
+    return j
+
+
+def new_image(name, color_space, fill=(0, 0, 0, 1)):
+    img = bpy.data.images.new(name, SIZE, SIZE, alpha=False, float_buffer=False)
+    img.generated_color = fill
+    img.colorspace_settings.name = color_space
+    return img
+
+
+bake_mat = bpy.data.materials.new("bake_target")
+bake_mat.use_nodes = True
+bake_node = bake_mat.node_tree.nodes.new("ShaderNodeTexImage")
+bake_mat.node_tree.nodes.active = bake_node
+
+
+def set_target(obj, img):
+    bake_node.image = img
+    obj.data.materials.clear()
+    obj.data.materials.append(bake_mat)
+
+
+def output_emission(node):
+    for mat in MATS.values():
+        nt = mat.node_tree
+        out = next(x for x in nt.nodes if x.type == "OUTPUT_MATERIAL")
+        srcn = nt.nodes[node].outputs[0] if node else next(x for x in nt.nodes if x.type == "BSDF_PRINCIPLED").outputs[0]
+        nt.links.new(srcn, out.inputs["Surface"])
+
+
+bake = scene.render.bake
+bake.margin = 6
+bake.margin_type = "EXTEND"
+bake.use_clear = True
+
+img_color = new_image(NAME + "_BaseColor", "sRGB")
+img_rough = new_image(NAME + "_Rough", "Non-Color", (0.7, 0.7, 0.7, 1))
+img_metal = new_image(NAME + "_Metal", "Non-Color")
+img_ao = new_image(NAME + "_AO", "Non-Color", (1, 1, 1, 1))
+img_normal = new_image(NAME + "_Normal", "Non-Color", (0.5, 0.5, 1, 1))
+
+# Occlusion on the assembled low (contact shadow between parts, the port, the pockets).
+assembled = dup_joined(LOWS, "bake_assembled")
+set_target(assembled, img_ao)
+scene.world = bpy.data.worlds.new("bake_world")
+scene.world.light_settings.distance = 0.025
+bpy.ops.object.select_all(action="DESELECT")
+assembled.select_set(True)
+bpy.context.view_layer.objects.active = assembled
+for o in LOWS + HIGHS:
+    o.hide_render = True
+bake.use_selected_to_active = False
+scene.cycles.samples = 64
+log("baking occlusion")
+bpy.ops.object.bake(type="AO")
+bpy.data.objects.remove(assembled, do_unlink=True)
+
+# Everything else from the high poly, exploded: each pair 0.6 m from the next, so a ray only meets
+# its own part.
+offs = [Vector((0.6 * (i + 1), 0, 0)) for i in range(len(LOWS))]
+exploded = dup_joined(LOWS, "bake_low", offs)
+for h, d in zip(HIGHS, offs):
+    h.location = h.location + d
+    h.hide_render = False
+set_target(exploded, img_normal)
+
+
+def run_bake(kind, img, samples, pass_filter=None):
+    set_target(exploded, img)
+    bpy.ops.object.select_all(action="DESELECT")
+    for h in HIGHS:
+        h.select_set(True)
+    exploded.select_set(True)
+    bpy.context.view_layer.objects.active = exploded
+    bake.use_selected_to_active = True
+    bake.cage_extrusion = M(0.6)
+    bake.max_ray_distance = M(12.0)
+    scene.cycles.samples = samples
+    kw = {"type": kind}
+    if pass_filter:
+        kw["pass_filter"] = pass_filter
+    log("baking", kind, img.name)
+    bpy.ops.object.bake(**kw)
+
+
+run_bake("NORMAL", img_normal, 4)
+run_bake("ROUGHNESS", img_rough, SAMPLES)
+output_emission("BAKE_COLOR")
+run_bake("EMIT", img_color, SAMPLES)
+output_emission("BAKE_EMIT")
+run_bake("EMIT", img_metal, SAMPLES)
+output_emission(None)
+bpy.data.objects.remove(exploded, do_unlink=True)
+for h, d in zip(HIGHS, offs):
+    h.location = h.location - d
+
+
+def pixels(img):
+    a = np.empty(SIZE * SIZE * 4, dtype=np.float32)
+    img.pixels.foreach_get(a)
+    return a.reshape(SIZE, SIZE, 4)
+
+
+def save(img, path):
+    img.filepath_raw = path
+    img.file_format = "PNG"
+    img.save()
+
+
+# Bake health, as the gate counts it: surface whose encoded normal blue is under 0.63.
+nz = pixels(img_normal)[:, :, 2]
+bad_a, all_a = 0.0, 0.0
+for o in LOWS:
+    me = o.data
+    uvd = np.empty(len(me.loops) * 2)
+    me.uv_layers.active.data.foreach_get("uv", uvd)
+    fuv = uvd.reshape(-1, 3, 2).mean(axis=1)
+    ar = np.empty(len(me.polygons))
+    me.polygons.foreach_get("area", ar)
+    b = nz[np.clip((fuv[:, 1] * SIZE).astype(int), 0, SIZE - 1), np.clip((fuv[:, 0] * SIZE).astype(int), 0, SIZE - 1)] < 0.63
+    bad_a += float((ar * b).sum())
+    all_a += float(ar.sum())
+    if b.any():
+        log("  bake: %-16s %.2f%% of its surface bad" % (o["part"], 100 * float((ar * b).sum() / ar.sum())))
+log("bake health by surface area: %.2f%% bad" % (100 * bad_a / all_a))
+
+save(img_color, os.path.join(OUT_DIR, NAME + "_BaseColor.png"))
+save(img_normal, os.path.join(OUT_DIR, NAME + "_Normal.png"))
+ms = np.zeros((SIZE, SIZE, 4), dtype=np.float32)       # R metallic, G occlusion, B metallic, A smoothness
+mt = pixels(img_metal)[..., 0]
+ms[..., 0] = mt
+ms[..., 1] = pixels(img_ao)[..., 0]
+ms[..., 2] = mt
+ms[..., 3] = 1.0 - pixels(img_rough)[..., 0]
+img_ms = bpy.data.images.new(NAME + "_MetallicSmoothness", SIZE, SIZE, alpha=True)
+img_ms.colorspace_settings.name = "Non-Color"
+img_ms.pixels.foreach_set(ms.ravel())
+save(img_ms, os.path.join(OUT_DIR, NAME + "_MetallicSmoothness.png"))
+stale = os.path.join(OUT_DIR, NAME + "_Occlusion.png")
+if os.path.isfile(stale):
+    os.remove(stale)                    # occlusion now lives in the MetallicSmoothness green channel
+log("maps saved; metallic > 0.5 on %.3f%% of the texels" % (100 * float((mt > 0.5).mean())))
+
+# ============================================================================= final material, LODs, export
+
+final = bpy.data.materials.new(NAME)
+final.use_nodes = True
+fnt = final.node_tree
+fb = fnt.nodes["Principled BSDF"]
+
+
+def tex_node(img):
+    t = fnt.nodes.new("ShaderNodeTexImage")
+    t.image = img
+    return t
+
+
+fnt.links.new(tex_node(img_color).outputs[0], fb.inputs["Base Color"])
+fnt.links.new(tex_node(img_metal).outputs[0], fb.inputs["Metallic"])
+fnt.links.new(tex_node(img_rough).outputs[0], fb.inputs["Roughness"])
+nmap = fnt.nodes.new("ShaderNodeNormalMap")
+fnt.links.new(tex_node(img_normal).outputs[0], nmap.inputs["Color"])
+fnt.links.new(nmap.outputs[0], fb.inputs["Normal"])
+for h in HIGHS:
+    bpy.data.objects.remove(h, do_unlink=True)
+for o in LOWS:
+    o.data.materials.clear()
+    o.data.materials.append(final)
+
+root = next(o for o in LOWS if o["part"] == "receiver_upper")
+for o in LOWS:
+    o.name = NODE[o["part"]]
+    o.data.name = o.name
+for o in LOWS:
+    if o is not root:
+        o.parent = root
+        o.matrix_parent_inverse = Matrix.Identity(4)
+
+lods = []
+for i, r in ((1, 0.5), (2, 0.22)):
+    d = dup_joined(LOWS, "%s_LOD%d" % (NAME, i))
+    d.parent = None
+    dm = d.modifiers.new("dec", "DECIMATE")
+    dm.ratio = r
+    dm.use_collapse_triangulate = True
+    apply_mods(d)
+    d.data.name = d.name
+    lods.append(d)
+    log("%s triangles: %d" % (d.name, tris(d)))
+lod0_tris = sum(tris(o) for o in LOWS)
+log("LOD0 triangles (all parts): %d" % lod0_tris)
+assert lod0_tris <= 15000, "LOD0 over the 15k triangle budget"
+
+
+def mirror_y(objs):
+    """Negate y (DECISIONS 43) keeping the custom normals: Mesh.transform with a negative scale does not
+    carry them (measured up to 28 degrees off), so they are read before and written back mirrored."""
+    for o in objs:
+        me = o.data
+        cn = np.empty(len(me.loops) * 3)
+        me.corner_normals.foreach_get("vector", cn)
+        cn = cn.reshape(-1, 3) * [1.0, -1.0, 1.0]
+        lv = np.empty(len(me.loops), dtype=np.int64)
+        me.loops.foreach_get("vertex_index", lv)
+        keyed = {}
+        for p in me.polygons:
+            for li in p.loop_indices:
+                keyed[(p.index, int(lv[li]))] = cn[li]
+        me.transform(Matrix.Scale(-1.0, 4, (0, 1, 0)))
+        me.flip_normals()
+        me.update()
+        me.loops.foreach_get("vertex_index", lv)
+        new = np.zeros((len(me.loops), 3))
+        for p in me.polygons:
+            for li in p.loop_indices:
+                new[li] = keyed[(p.index, int(lv[li]))]
+        me.normals_split_custom_set([tuple(v) for v in new])
+        me.update()
+        if o.parent is not None or o.location.length > 0:
+            o.location = (o.location.x, -o.location.y, o.location.z)
+
+
+export_objs = LOWS + lods
+mirror_y(export_objs)
+bpy.ops.object.select_all(action="DESELECT")
+for o in export_objs:
+    o.select_set(True)
+bpy.ops.export_scene.fbx(
+    filepath=os.path.join(OUT_DIR, NAME + ".fbx"),
+    use_selection=True,
+    apply_scale_options="FBX_SCALE_UNITS",
+    axis_forward="-Z",
+    axis_up="Y",
+    bake_space_transform=True,
+    object_types={"MESH"},
+    mesh_smooth_type="OFF",
+    use_tspace=True,
+    path_mode="STRIP",
+    embed_textures=False,
+)
+mirror_y(export_objs)
+
+# ----------------------------------------------------------------------------- rig file
+
+
+def unity_pt(y, z, x=0.0):
+    return [round(-M(x), 4), round(M(z + Z_BORE), 4), round(M(y), 4)]
+
+
+def unity_rot(euler):
+    ex, ey, ez = (math.radians(v) for v in euler)
+    rx = np.array([[1, 0, 0], [0, math.cos(ex), -math.sin(ex)], [0, math.sin(ex), math.cos(ex)]])
+    ry = np.array([[math.cos(ey), 0, math.sin(ey)], [0, 1, 0], [-math.sin(ey), 0, math.cos(ey)]])
+    rz = np.array([[math.cos(ez), -math.sin(ez), 0], [math.sin(ez), math.cos(ez), 0], [0, 0, 1]])
+    return ry @ rx @ rz
+
+
+allco = np.concatenate([np.array([o.matrix_world @ v.co for v in o.data.vertices]) for o in LOWS])
+mn, mx = allco.min(0), allco.max(0)
+HIP, HIP_ROT = [0.065, -0.125, 0.21], [-1.0, -5.0, 5.0]       # weapon_from_mesh's "long" class defaults
+rear, front = np.array(unity_pt(*REAR_AP)), np.array(unity_pt(*FRONT_TIP))
+pitch = round(math.degrees(math.atan2(FRONT_TIP[1] - REAR_AP[1], FRONT_TIP[0] - REAR_AP[0])), 3)
+AIM_ROT = [pitch, 0.0, 0.0]
+aim = np.array([0.0, 0.0, 0.26]) - unity_rot(AIM_ROT) @ rear
+port_c = ((PORT_Y0 + PORT_Y1) / 2, (PORT_Z0 + PORT_Z1) / 2)
+rig = {"name": NAME, "muzzle": [0.0, M(Z_BORE), round(float(mx[1]), 4)],
+       "lengthM": round(float(mx[1] - mn[1]), 4), "triangles": lod0_tris, "hip": HIP, "hipRot": HIP_ROT,
+       "aim": [round(float(v), 4) for v in aim], "aimRot": AIM_ROT,
+       "eject": unity_pt(port_c[0], port_c[1], RIGHT * 15.0),
+       "gripHand": unity_pt(-66.0, -96.5), "supportHand": unity_pt(229.0, -23.5),
+       "rearSight": unity_pt(*REAR_AP), "frontSight": unity_pt(*FRONT_TIP),
+       "parts": RIG_PARTS}
+for e in rig["parts"]:
+    e["triangles"] = tris(next(o for o in LOWS if o["part"] == e["name"]))
+with open(os.path.join(OUT_DIR, NAME + ".rig.json"), "w") as f:
+    json.dump(rig, f, indent=2)
+log("rig:", json.dumps({k: v for k, v in rig.items() if k != "parts"}))
+
+# ============================================================================= review renders
+# weapon_from_mesh's studio rig and views, so the turntables compare one to one with the other weapons.
+
+if RENDER:
+    for o in lods:
+        o.hide_render = True
+    for o in LOWS:
+        o.hide_render = False
+    flip = bpy.data.objects.new("review_flip", None)
+    COLL.objects.link(flip)
+    root.parent = flip
+    flip.scale = (-1, 1, 1)
+    world = bpy.data.worlds.new("review")
+    world.use_nodes = True
+    wn, wl = world.node_tree.nodes, world.node_tree.links
+    bg = wn["Background"]
+    env = wn.new("ShaderNodeTexEnvironment")
+    env.image = bpy.data.images.load(os.path.join(bpy.utils.system_resource("DATAFILES"), "studiolights", "world", "studio.exr"))
+    wl.new(env.outputs["Color"], bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = 0.35
+    back = wn.new("ShaderNodeBackground")
+    back.inputs["Color"].default_value = (0.045, 0.046, 0.048, 1)
+    lp = wn.new("ShaderNodeLightPath")
+    mxs = wn.new("ShaderNodeMixShader")
+    wl.new(lp.outputs["Is Camera Ray"], mxs.inputs[0])
+    wl.new(bg.outputs[0], mxs.inputs[1])
+    wl.new(back.outputs[0], mxs.inputs[2])
+    wl.new(mxs.outputs[0], wn["World Output"].inputs["Surface"])
+    scene.world = world
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.exposure = -0.7
+    for lk in ("AgX - Medium High Contrast", "Medium High Contrast"):
+        try:
+            scene.view_settings.look = lk
+            break
+        except TypeError:
+            pass
+
+    def look(o, loc, target):
+        o.location = loc
+        o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+
+    def area_light(loc, energy, size, target):
+        ld = bpy.data.lights.new("l", "AREA")
+        ld.energy, ld.size = energy, size
+        lo = bpy.data.objects.new("l", ld)
+        COLL.objects.link(lo)
+        look(lo, loc, target)
+
+    cy, cz = float(mn[1] + mx[1]) / 2, float(mn[2] + mx[2]) / 2
+    target = (0, cy, cz)
+    k = max(float(mx[1] - mn[1]) / 0.7745, 0.45)
+    area_light((0.9 * k, cy - 0.58 * k, cz + 1.13 * k), 48 * k * k, 1.4 * k, target)
+    area_light((-1.0 * k, cy + 0.32 * k, cz + 0.53 * k), 10 * k * k, 1.8 * k, target)
+    area_light((0.1 * k, cy + 1.12 * k, cz + 0.63 * k), 45 * k * k, 0.6 * k, target)
+    cd = bpy.data.cameras.new("cam")
+    cd.lens = 55
+    cam = bpy.data.objects.new("cam", cd)
+    COLL.objects.link(cam)
+    scene.camera = cam
+    scene.render.resolution_x, scene.render.resolution_y = 2560, 1440
+    scene.render.resolution_percentage = 100
+    scene.cycles.samples = REVIEW_SAMPLES
+    scene.cycles.use_denoising = True
+    scene.render.image_settings.file_format = "JPEG"
+    scene.render.image_settings.quality = 88
+    views = {"right": (1.5 * k, cy, cz), "left_front": (-0.95 * k, cy + 0.87 * k, cz + 0.33 * k),
+             "right_rear": (0.95 * k, cy - 0.93 * k, cz + 0.33 * k), "top": (0.02, cy, cz + 1.5 * k),
+             "near": (0.13, -0.30, 0.20)}
+    for vname, loc in views.items():
+        look(cam, loc, target if vname != "near" else (0.0, -0.02, 0.06))
+        scene.render.filepath = os.path.join(REVIEW_DIR, "%s_%s.jpg" % (NAME.lower(), vname))
+        bpy.ops.render.render(write_still=True)
+
+    def unity_pose(position, euler):
+        swap = np.array([[1.0, 0, 0], [0, 0, 1], [0, 1, 0]])
+        r = swap @ unity_rot(euler) @ swap
+        return Matrix.Translation((swap @ np.array(position)).tolist()) @ Matrix([list(row) for row in r]).to_4x4()
+
+    cam.data.sensor_fit = "VERTICAL"
+    cam.data.angle_y = math.radians(52.0)
+    cam.data.clip_start = 0.01
+    scene.render.resolution_x, scene.render.resolution_y = 1080, 2340
+    for vname, position, euler in (("fp_hip", rig["hip"], rig["hipRot"]), ("fp_aim", rig["aim"], rig["aimRot"])):
+        cam.matrix_world = unity_pose(position, euler).inverted() @ Matrix.Rotation(math.radians(90.0), 4, "X")
+        scene.render.filepath = os.path.join(REVIEW_DIR, "%s_%s.jpg" % (NAME.lower(), vname))
+        bpy.ops.render.render(write_still=True)
+
+    cam.data.type = "ORTHO"
+    span = float(mx[1] - mn[1]) * 1.22
+    cam.data.ortho_scale = span
+    cam.data.sensor_fit = "AUTO"
+    scene.render.resolution_x, scene.render.resolution_y = 2400, 1100
+    scene.render.film_transparent = True
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    ppm = 2400 / span
+    sidecar = {}
+    for side, sx in (("right", 1.0), ("left", -1.0)):
+        look(cam, (1.5 * sx, cy, cz), target)
+        path = os.path.join(REVIEW_DIR, "%s_ortho_%s.png" % (NAME.lower(), side))
+        scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        sidecar[side] = {"image": os.path.basename(path),
+                         "muzzle": [1200 + sx * (float(mx[1]) - cy) * ppm, 550 - (M(Z_BORE) - cz) * ppm],
+                         "butt": [1200 + sx * (float(mn[1]) - cy) * ppm, 550 - (M(Z_BORE) - cz) * ppm],
+                         "px_per_mm": ppm / 1000.0}
+    with open(os.path.join(REVIEW_DIR, "%s_ortho.json" % NAME.lower()), "w") as f:
+        json.dump(sidecar, f, indent=2)
+
+log("done:", OUT_DIR)

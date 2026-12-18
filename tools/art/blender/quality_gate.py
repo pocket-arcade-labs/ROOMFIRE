@@ -60,7 +60,8 @@ Unity (x, y, z) = (x_m, y_min + z_m, z_min + y_m) / 1000 (the butt is the rearmo
 lowest point is z_m = 0), within the decimation's fraction of a millimetre. Sight parts count as
 their own "sights" region. quality_gate.json "zones" adds named boxes per weapon (the owner's
 near-camera surfaces on the rifle: receiver rear, buffer tube, stock, handguard top), with optional
-"x" limits and "up" (minimum normal y) or "side" (minimum |normal x|) filters.
+"x" limits, "up" (minimum normal y) or "side" (minimum |normal x|) filters and, for a weapon built in
+parts, "parts" (rig.json part names the zone is limited to).
 
 Blender only rasterises and ray casts; everything else is numpy. A weapon takes about a minute
 without renders. Needs Blender's Python (bpy); tools/ci/repo_checks.py only checks the
@@ -317,7 +318,9 @@ def face_regions(d):
 def zone_masks(d, pm, fnormal):
     out = {}
     for zone in (TH.get("zones", {}).get(d["name"], []) if d["cfg"] else []):
-        m = shape_mask(pm, zone)
+        m = shape_mask(pm, zone) if ("box" in zone or "poly" in zone) else np.ones(len(pm), dtype=bool)
+        if "parts" in zone and d.get("face_names") is not None:
+            m &= np.isin(d["face_names"], zone["parts"])
         if "up" in zone:
             m &= fnormal[:, 1] >= zone["up"]
         if "side" in zone:
@@ -939,6 +942,7 @@ for name in NAMES:
     d = load_weapon(name)
     d["name"] = name
     names, _ = face_regions(d)
+    d["face_names"] = names
     cen = d["co"][d["tri"]].mean(axis=1)
     fn = np.cross(d["co"][d["tri"][:, 1]] - d["co"][d["tri"][:, 0]], d["co"][d["tri"][:, 2]] - d["co"][d["tri"][:, 0]])
     fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
