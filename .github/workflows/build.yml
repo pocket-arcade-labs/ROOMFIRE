@@ -75,6 +75,8 @@ jobs:
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
           targetPlatform: Android
+          # unityci/editor publishes 6000.3 images only in generation 4 (the action defaults to 3).
+          containerRegistryImageVersion: '4'
           buildMethod: Roomfire.EditorTools.CiBuild.Android
           buildName: ROOMFIRE
           versioning: Custom
@@ -130,6 +132,8 @@ jobs:
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
           targetPlatform: iOS
+          # unityci/editor publishes 6000.3 images only in generation 4 (the action defaults to 3).
+          containerRegistryImageVersion: '4'
           buildMethod: Roomfire.EditorTools.CiBuild.IOS
           buildName: ROOMFIRE
           versioning: Custom
