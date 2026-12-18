@@ -2173,3 +2173,30 @@ Format: date — decision — why.
      it. ARKit's default is 60 already, so iPhones match as before. The
      camera configuration, the camera rate and whether matching is on go in
      the telemetry export.
+
+102. **2026-12-18 — AR planes are not drawn after the scan; ground drones get
+     a contact shadow (Phase A, AR look).**
+     - Planes: `ARPlaneMeshVisualizer` sets each plane's `Renderer.enabled`
+       from its tracking state every frame, so RoomScanner's
+       `enabled = false` was undone a frame later and the planes were hidden
+       only by a clear material: every plane, the floor across most of the
+       screen, still went through the transparent pass. Hidden planes now
+       get `forceRenderingOff`, which the visualizer does not touch, and so
+       does the plane template, so planes found after the scan start hidden.
+       Colliders and mesh updates stay (shots, decals).
+     - Contact shadow (`BlobShadow`): the real floor has nothing to receive
+       a cast shadow, so Skitters and Breachers float on the feed. Each gets
+       one quad 4 mm above the floor height, 3.0 x 2.6 times its radius,
+       turned with its yaw, black with alpha 0.7 x (1 - smoothstep(0.35, 1,
+       r)), one shared material and 64 px texture, alpha by a property
+       block. It fades out over 0.5 m of lift, stays off until the body is
+       in front of its portal's wall and shrinks with the death scale. The
+       Warden hovers at head height and has none. Checked over the reference
+       room photo against a Cycles shadow catcher under an area lamp (the
+       placeholder drones, the same camera): the floor round a Skitter
+       darkens by 3.3 L* on average (90th percentile 8.7) and round a
+       Breacher by 4.6 (12.4), where the catcher darkens 12.4 and 11.4; the
+       first try (0.5, (1 - r^2)^2, 2.8 x 2.4 R) gave 1.0 and 1.9 and was
+       hidden under the Skitter's body. It is a contact cue, not a cast
+       shadow: no direction, no shape. At most one quad per ground drone
+       (10 alive at most), drawn before the other transparent effects.
