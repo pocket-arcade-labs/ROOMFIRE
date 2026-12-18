@@ -270,7 +270,7 @@ extern "C" void RoomfireRec_PushAudio(int track, const float *samples, int sampl
     int64_t start = sAudioFrames[track];
     sAudioFrames[track] += frames;
     CMSampleBufferRef sample = NULL;
-    CMSampleBufferCreateWithPacketDescriptions(kCFAllocatorDefault, block, true, NULL, NULL, sAudioFormat, frames,
+    CMAudioSampleBufferCreateWithPacketDescriptions(kCFAllocatorDefault, block, true, NULL, NULL, sAudioFormat, frames,
                                                CMTimeMake(start, sSampleRate), NULL, &sample);
     CFRelease(block);
     if (!sample) return;

@@ -12,7 +12,7 @@ static void StartEngine(void) {
     sEngine = [[CHHapticEngine alloc] initAndReturnError:&err];
     if (err || !sEngine) { sSupported = NO; return; }
     sEngine.playsHapticsOnly = YES;
-    sEngine.isAutoShutdownEnabled = NO;
+    sEngine.autoShutdownEnabled = NO;
     __weak CHHapticEngine *weakEngine = sEngine;
     sEngine.resetHandler = ^{ [weakEngine startAndReturnError:nil]; };
     sEngine.stoppedHandler = ^(CHHapticEngineStoppedReason reason) { (void)reason; };
