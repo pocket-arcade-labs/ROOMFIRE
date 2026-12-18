@@ -154,7 +154,7 @@ namespace Roomfire.Tests.UiV2
                 float panelHeight = doc.rootVisualElement.layout.height;
                 float scale = panelHeight > 0f ? _size.y / panelHeight : 1f;
                 string hair = RfTheme.HairlineClass(scale);
-                foreach (var c in new[] { "rf-dpr--s", "rf-dpr--m", "rf-dpr--l" })
+                foreach (var c in RfTheme.HairlineClasses)
                     Gallery.EnableInClassList(c, c == hair);
             }
 

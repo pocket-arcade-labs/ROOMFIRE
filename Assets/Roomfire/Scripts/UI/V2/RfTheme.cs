@@ -8,7 +8,7 @@ namespace Roomfire.UI.V2
     /// Loads the v2 style sheets onto a root and owns the root classes the tokens key off:
     /// TEXT SIZE (.rf-text--l / --xl), bright plates (.rf-bright), REDUCE MOTION
     /// (.rf-reduce-motion), TEAM MARKERS BOLD (.rf-markers--bold), right-to-left (.rtl) and
-    /// the hairline bucket (.rf-dpr--s / --m / --l: 1 device pixel at the panel scale).
+    /// the hairline bucket (.rf-dpr--s / --sm / --m / --l: about 1 device pixel at the panel scale).
     /// </summary>
     public static class RfTheme
     {
@@ -71,9 +71,13 @@ namespace Roomfire.UI.V2
             return Screen.height / root.layout.height;
         }
 
+        public static readonly string[] HairlineClasses = { "rf-dpr--s", "rf-dpr--sm", "rf-dpr--m", "rf-dpr--l" };
+
         public static string HairlineClass(float scale)
         {
-            if (scale < 0.85f) return "rf-dpr--s";
+            // 1.4 units below .8 (SE .69: .97 px), 1.15 to .95 (XR and 11 at .85: .97 px), .9 to 1.25, then .75.
+            if (scale < 0.8f) return "rf-dpr--s";
+            if (scale < 0.95f) return "rf-dpr--sm";
             if (scale < 1.25f) return "rf-dpr--m";
             return "rf-dpr--l";
         }
@@ -81,8 +85,7 @@ namespace Roomfire.UI.V2
         private static void UpdateHairline(VisualElement root)
         {
             string want = HairlineClass(PanelScale(root));
-            foreach (var c in new[] { "rf-dpr--s", "rf-dpr--m", "rf-dpr--l" })
-                RfDom.SetClass(root, c, c == want);
+            foreach (var c in HairlineClasses) RfDom.SetClass(root, c, c == want);
         }
     }
 }

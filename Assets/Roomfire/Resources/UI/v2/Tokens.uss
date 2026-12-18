@@ -140,6 +140,7 @@
 
 /* hairline = 1 device pixel at the current panel scale (RfTheme picks the class) */
 .rf-v2.rf-dpr--s { --rf-hair: 1.4px; }
+.rf-v2.rf-dpr--sm { --rf-hair: 1.15px; }
 .rf-v2.rf-dpr--m { --rf-hair: 0.9px; }
 .rf-v2.rf-dpr--l { --rf-hair: 0.75px; }
 
