@@ -39,12 +39,12 @@
                             <ui:Label name="ammo-reserve" text="/ 120" class="rf-glyph" />
                         </ui:VisualElement>
                         <ui:VisualElement name="reload-bar"><ui:VisualElement name="reload-fill" /></ui:VisualElement>
-                        <ui:VisualElement name="btn-aim" class="rf-button">
+                        <ui:VisualElement name="btn-aim" class="rf-button rf-button--over-weapon">
                             <ui:VisualElement class="rf-button__ring" picking-mode="Ignore"><ui:VisualElement class="rf-button__ring-ink" picking-mode="Ignore" /></ui:VisualElement>
                             <rf:LineIcon icon="Aim" />
                             <ui:Label text="AIM" class="rf-button-label" />
                         </ui:VisualElement>
-                        <ui:VisualElement name="btn-fire" class="rf-button rf-button--fire">
+                        <ui:VisualElement name="btn-fire" class="rf-button rf-button--fire rf-button--over-weapon">
                             <ui:VisualElement class="rf-button__ring" picking-mode="Ignore"><ui:VisualElement class="rf-button__ring-ink" picking-mode="Ignore" /></ui:VisualElement>
                             <rf:LineIcon icon="Fire" />
                             <ui:Label text="FIRE" class="rf-button-label" />

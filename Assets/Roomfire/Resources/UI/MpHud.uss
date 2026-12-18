@@ -51,8 +51,10 @@
 /* In-match labels read at a glance over live video: body size, not the caption floor. */
 .rf-mp__match .rf-caption { font-size: var(--rf-type-body); }
 /* In-match layout for landscape (Hud.uss has the weapon controls): scores and clock top centre
-   between the mode plate and REC / MENU, the kill feed under MENU, health beside RELOAD, streaks at
-   the middle of the left edge, and the press-and-hold plate bottom centre between the thumbs. */
+   between the mode plate and REC / MENU, the kill feed under MENU, health beside RELOAD, streaks and
+   the Overcharge status at the middle of the left edge, and the press-and-hold plate above health
+   under the left thumb. The weapon owns x 40-71% and y 53-100% of the screen (the barrel, muzzle
+   and support hand at hip, decision 103): no in-match element sits there. */
 .rf-mp__top { position: absolute; top: var(--rf-space-3); left: 50%; translate: -50% 0; flex-direction: row; align-items: flex-start; }
 .rf-mp__top > .rf-plate { margin: 0 var(--rf-space-1); }
 .rf-mp__score { min-width: 180px; align-items: center; border-top-width: 6px; }
@@ -103,10 +105,12 @@
 
 
 .rf-mp__objective { position: absolute; top: 152px; left: 50%; max-width: 960px; translate: -50% 0; -unity-text-align: middle-center; white-space: normal; color: var(--rf-ink); padding: 8px 16px; }
-.rf-mp__interact { position: absolute; left: 50%; bottom: var(--rf-space-8); width: 480px; margin-left: -240px; min-height: var(--rf-touch-min); align-items: center; justify-content: center; border-width: 2px; border-color: var(--rf-ink); }
+/* Right of the streak column (24 + 260) and 16 clear of it, above the health plate: x 20-38% of a
+   2340x1080 iPhone, 21-39% of a 2622x1206 one with its wider inset, out of the weapon's 40-71%. */
+.rf-mp__interact { position: absolute; left: 300px; bottom: 120px; width: 380px; min-height: var(--rf-touch-min); align-items: center; justify-content: center; border-width: 2px; border-color: var(--rf-ink); }
 .rf-mp__interact--pressed { background-color: var(--rf-plate-strong); }
 .rf-mp__interact-label { margin-bottom: 8px; }
-.rf-mp__interact-track { width: 400px; height: 6px; background-color: var(--rf-hairline); }
+.rf-mp__interact-track { width: 320px; height: 6px; background-color: var(--rf-hairline); }
 .rf-mp__interact-fill { height: 6px; width: 0; background-color: var(--rf-ink); }
 
 .rf-mp__level { color: var(--rf-ink-dim); margin-bottom: var(--rf-space-2); letter-spacing: 2px; }
@@ -118,7 +122,14 @@
     font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-ink); letter-spacing: 1px;
     background-color: var(--rf-plate-strong); border-width: 2px; border-color: var(--rf-ink); border-radius: var(--rf-radius);
 }
-.rf-mp__overcharge { position: absolute; left: 0; right: 0; top: 72%; -unity-text-align: middle-center; color: var(--rf-accent); letter-spacing: 3px; }
+/* Overcharge is a status, not a button: the last tile of the streak column, ink on the strong plate
+   with an accent bar and no ink ring, so it reads at any wall brightness and never as a tap target. */
+.rf-mp__overcharge {
+    min-width: 260px; margin-bottom: var(--rf-space-1); padding: 10px 14px;
+    font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-ink); letter-spacing: 0;
+    -unity-text-align: middle-center; background-color: var(--rf-plate-strong); border-radius: var(--rf-radius);
+    border-left-width: 6px; border-left-color: var(--rf-accent);
+}
 .rf-mp__xp { margin-top: var(--rf-space-1); }
 .rf-mp__xp-track { align-self: stretch; height: 6px; background-color: var(--rf-hairline); margin: var(--rf-space-1) 0 var(--rf-space-2); }
 .rf-mp__xp-fill { height: 6px; width: 0; background-color: var(--rf-ink); }

@@ -90,6 +90,12 @@
     margin-top: var(--rf-touch-gap);
 }
 .rf-button--fire { width: 184px; height: 184px; border-radius: 92px; border-color: var(--rf-ink); }
+/* FIRE and AIM sit over the receiver at hip, for up to 96% of their area (decision 103): a denser flat
+   backing keeps the weapon's detail from showing through as noise under the icon, and AIM's rim is
+   ink at half strength so its edge still reads where the dark plate meets the dark weapon. Declared
+   before the pressed state, which keeps its own plate and accent rim. */
+.rf-button--over-weapon { background-color: var(--rf-plate-control); }
+#btn-aim.rf-button--over-weapon { border-color: var(--rf-rim-control); }
 #btn-menu { margin-top: 0; margin-left: var(--rf-touch-gap); }
 /* Press feedback is a ring outside the button, so the finger on it does not hide it: an ink
    line centred in a dark band, readable on a white wall and in a dark room alike. */
@@ -107,6 +113,7 @@
 .rf-button--pressed { background-color: var(--rf-plate-strong); border-color: var(--rf-accent); }
 .rf-button--pressed > .rf-button__ring { display: flex; }
 .rf-button--active { border-color: var(--rf-accent); }
+#btn-aim.rf-button--pressed, #btn-aim.rf-button--active { border-color: var(--rf-accent); }
 /* Nothing to do (full magazine): still tappable, visibly at rest. Only the icon and label dim,
    so the press ring stays at full strength. */
 .rf-button--idle > LineIcon, .rf-button--idle > .rf-button-label { opacity: 0.45; }
@@ -170,3 +177,6 @@
    kill feed (at most 480 wide from the right edge) on 16:9 and wider screens. */
 #toast { position: absolute; left: 50%; top: 232px; max-width: 800px; translate: -50% 0; }
 #toast-text { -unity-text-align: middle-center; white-space: normal; }
+/* In play (HudController.Show puts the class on with the HUD) a toast is one line, cut with an
+   ellipsis at 800, so it stays a strip above the crosshair; the menu's longer notes still wrap. */
+#toast.rf-toast--line > #toast-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

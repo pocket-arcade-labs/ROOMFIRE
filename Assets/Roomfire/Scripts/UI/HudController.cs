@@ -183,6 +183,8 @@ namespace Roomfire.UI
             Set(_menu, s == UiScreen.Menu);
             Set(_hud, s == UiScreen.Hud);
             _safe.SetBackdrop(s == UiScreen.Safety || s == UiScreen.Menu ? SafeArea.Backdrop : null);
+            // In play a toast is one line (Hud.uss); menu notes may wrap.
+            _toast.EnableInClassList("rf-toast--line", s == UiScreen.Hud);
             if (s != UiScreen.Hud) ReleaseFire(_firePointer);
             ScreenShown?.Invoke(s);
         }

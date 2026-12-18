@@ -2200,3 +2200,41 @@ Format: date — decision — why.
        hidden under the Skitter's body. It is a contact cue, not a cast
        shadow: no direction, no shape. At most one quad per ground drone
        (10 alive at most), drawn before the other transparent effects.
+
+103. **2026-12-18 — The weapon owns the bottom middle of the screen; FIRE and
+     AIM get a denser backing (Phase A, HUD stopgap).**
+     - At hip the barrel, muzzle and support hand fill x 40-71% and y
+       53-100% of the screen (critique A8, UI audit F6). Nothing in the
+       match HUD sits there now. Measured by drawing the USS geometry over
+       the six hip renders at 2340x1080 with the iPhone safe area (a review
+       composite, not UI Toolkit).
+     - Press-and-hold plate (plant, defuse): was bottom centre, 480 wide,
+       94% of it inside that area, over the handguard. Now 380 wide at
+       left 300 and bottom 120: right of the streak column (24 + 260) and
+       above the health plate, x 20-38% of a 2340x1080 iPhone and 21-39%
+       of a 2622x1206 one with its wider inset. It is under the left thumb,
+       so the right one stays on FIRE while a bomb is planted.
+     - Overcharge: was accent text floating at 72% height, centred, all of
+       it inside that area and 1.20:1 against the lamp-lit wall. Now the
+       last tile of the streak column (whose Overcharge button it replaces
+       while it runs): ink on the strong plate, 11.6:1 even over white,
+       with a 6-unit accent bar on its left and no ink ring, so it reads as
+       a state, not a button.
+     - Toast: one line in play (`white-space: nowrap`, ellipsis at 800);
+       HudController puts the class on with the HUD, so the menu's longer
+       notes still wrap. Every in-play message measures 620 units or less
+       at 32 (Inter SemiBold), so none is cut today.
+     - FIRE and AIM sit over the receiver for much of their area (weapon
+       mask under FIRE: Corvin 73%, Halden 93, Wasp 0, Bastion 36, Tallow
+       46, Morrow 96; under AIM 4-74%). Their backing is
+       `--rf-plate-control` (0.74, plates are 0.6) and AIM's rim
+       `--rf-rim-control` (ink at 0.5, was the 0.28 hairline). Over the six
+       renders: AIM's rim against the weapon just outside it 1.6-1.9:1 ->
+       2.7-3.3:1, against its own fill 2.5-2.8 -> 4.2-4.5; the background
+       showing through the ring between icon and rim (L* standard
+       deviation) FIRE 2.9-4.9 -> 1.8-3.1, AIM 6.4-11.3 -> 4.3-7.5; ink on
+       the brightest 10% of the backing AIM 7.8-9.3:1 -> 10.8-12.0:1. Flat
+       fill and a solid rim: no glow, no gradient. Pressed and active keep
+       the strong plate and the accent rim.
+     - Left for the HUD redesign: the weapon name and ammo over the rear
+       sight, icon-only buttons, recording-off as a state of the REC chip.

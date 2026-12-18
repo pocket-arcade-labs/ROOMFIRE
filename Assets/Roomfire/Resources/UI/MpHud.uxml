@@ -133,8 +133,8 @@
                 <ui:Button name="mp-streak-1" text="ROOM SCAN" class="rf-mp__streak rf-hidden" />
                 <ui:Button name="mp-streak-2" text="OVERCHARGE" class="rf-mp__streak rf-hidden" />
                 <ui:Button name="mp-streak-3" text="SENTRY" class="rf-mp__streak rf-hidden" />
+                <ui:Label name="mp-overcharge" text="OVERCHARGE" class="rf-mp__overcharge rf-hidden" picking-mode="Ignore" />
             </ui:VisualElement>
-            <ui:Label name="mp-overcharge" text="OVERCHARGE" class="rf-caption rf-mp__overcharge rf-glyph rf-hidden" picking-mode="Ignore" />
             <ui:Label name="mp-protected" text="SPAWN PROTECTION" class="rf-caption rf-mp__protected rf-glyph rf-hidden" picking-mode="Ignore" />
         </ui:VisualElement>
 
