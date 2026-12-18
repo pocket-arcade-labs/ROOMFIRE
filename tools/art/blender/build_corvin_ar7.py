@@ -486,7 +486,7 @@ def part_upper(hi):
     body = prism("upper", sect, UR, UF, "y")
     # Forward assist: a boss on the right rear, angled out and back, faired into the side.
     fa = lathe("fa_housing", [(UR + 0.5, 0), (UR + 0.5, 6.8), (UR + 16, 6.8), (UR + 26, 6.2), (UR + 36, 4.6),
-                              (UR + 46, 2.4), (UR + 50, 0)], S(hi, 20), "y", (RIGHT * 9.8, 4.0))
+                              (UR + 44, 3.2), (UR + 44, 0)], S(hi, 20), "y", (RIGHT * 9.8, 4.0))
     # Brass deflector behind the port, rising from the side, front face square to the port.
     defl = prism("deflector", [(PORT_Y0 - 24, -1.0), (PORT_Y0 - 1.5, -1.0), (PORT_Y0 - 1.5, 17.5), (PORT_Y0 - 9.0, 17.5)],
                  RIGHT * 17.6, RIGHT * 11.0, "x")
@@ -619,11 +619,13 @@ def part_buffer(hi):
 
 def part_handguard(hi):
     # Free-float slotted handguard: an eight-sided tube section with the full-length top rail.
-    sect = [(-12.0, -19.0), (12.0, -19.0), (19.6, -11.4), (19.6, 15.5), (15.0, 20.5), (8.0, 22.2)] + \
-           RAIL_PROFILE[2:4] + RAIL_PROFILE[4:6] + RAIL_PROFILE[6:8] + [(-8.0, 22.2), (-15.0, 20.5), (-19.6, 15.5), (-19.6, -11.4)]
+    # The rail is machined out of the top: the shoulders run straight into its sides (no dovetail
+    # undercut, whose acute notch the bake could not resolve).
+    sect = [(-12.0, -19.0), (12.0, -19.0), (19.6, -11.4), (19.6, 15.5), (15.0, 20.5), (10.6, 22.0)] + \
+           RAIL_PROFILE[2:4] + RAIL_PROFILE[4:6] + RAIL_PROFILE[6:8] + [(-10.6, 22.0), (-15.0, 20.5), (-19.6, 15.5), (-19.6, -11.4)]
     o = prism("Handguard", sect, HG0, HG1, "y")
     cuts = rail_slots(HG0, HG1, -62.6, hi)
-    # Two rows of five slots per side (M-LOK pattern, 32 x 7.5 mm), pockets 3 mm deep.
+    # Two rows of five slots per side (the common slotted accessory pattern, 32 x 7.5 mm), pockets 3 mm deep.
     for sx in (1, -1):
         for zc in (12.0, 1.0):
             for k in range(5):
