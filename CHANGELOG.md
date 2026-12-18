@@ -23,6 +23,25 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - Vertical 9:16 export on the share screen: a centre crop of a clip, or the
   recap rendered again with tall cards. TikTok and Reels/Stories always get
   the 9:16 file.
+- UI v2 foundation and shell, for the redesigned menus (not used by any
+  shipped screen yet): the Saira typeface with Rubik for Hebrew names and
+  font assets built by `ROOMFIRE > UI v2 > Build Font Assets`; design tokens,
+  type roles, components and motion in USS; the RF Line v2 icon set (87
+  icons, drawn in the game from one path table, with SVG sprites for design
+  tools); a component library (buttons, top band, lobby seats and team
+  headers, mode and weapon cards, steppers, toggles, segmented controls,
+  sliders, fields, toasts, dialogs, error cards); a screen shell with a back
+  stack, scrims, screen, sheet and dialog transitions with a REDUCE MOTION
+  fallback, coalescing toasts, and sound and haptic hooks; keyed English
+  strings with right-to-left rules; TEXT SIZE, bright-room plates and TEAM
+  MARKERS BOLD as root classes. See `docs/design/README.md`.
+- A UI v2 component gallery in eight pages with two renderers: a quick HTML
+  preview (`tools/ui/uxml_preview.py`, which also enforces the 32-unit text
+  and 128-unit touch floors) and a PlayMode test that renders it with UI
+  Toolkit in CI and prints the images to the log for
+  `tools/ui/fetch_snapshots.py`; `ROOMFIRE > UI v2 > Open Component Gallery`
+  shows it in the editor or on a device. Tests cover the back stack, toast
+  coalescing and timing, legibility, grid, motion timings and strings.
 
 ### Changed
 - The game now runs in landscape, either way up, on iPhone and Android.
