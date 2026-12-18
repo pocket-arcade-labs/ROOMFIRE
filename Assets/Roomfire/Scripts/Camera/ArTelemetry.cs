@@ -6,6 +6,8 @@ using System.Text;
 using Roomfire.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.XR.ARFoundation;
 
 namespace Roomfire.CameraRig
@@ -14,11 +16,15 @@ namespace Roomfire.CameraRig
     /// The device telemetry log and its overlay (DECISIONS 99). Every frame it adds the frame time and
     /// FrameTimingManager's CPU and GPU times to a one-second accumulator; once a second it takes a
     /// sample (the light estimate as reported and as applied, the camera and target frame rates) into a
-    /// ring of the last 15 minutes. Four fingers held for 1.5 s (F10 on a desktop) show the overlay, in
-    /// every build: the latest second, and EXPORT, which writes the log as JSON to the app's data folder
-    /// and opens the share sheet, so the estimate on an iPhone can be read without a Mac. While the
-    /// overlay shows, each second is also logged as one line. Recording allocates nothing per frame;
-    /// the overlay builds its text once a second while it shows, and the export allocates once.
+    /// ring of the last 15 minutes. Each second also has the camera frames the session actually
+    /// delivered, the frames over 1.5 target frame times (hitches), the display's refresh rate, the
+    /// battery and the thermal status (DECISIONS 105). Four fingers held for 1.5 s (F10 on a desktop)
+    /// show the overlay, in every build, except that the gesture does not open it while the game HUD
+    /// shows (four fingers there are play): the latest second, and EXPORT, which writes the log as JSON
+    /// to the app's data folder and opens the share sheet, so the estimate on an iPhone can be read
+    /// without a Mac; FLASH switches reduce flashing for the device check. While the overlay shows, each
+    /// second is also logged as one line. Recording allocates nothing per frame; the overlay builds its
+    /// text once a second while it shows, and the export allocates once.
     /// </summary>
     [DefaultExecutionOrder(-150)]
     public sealed class ArTelemetry : MonoBehaviour
@@ -39,6 +45,10 @@ namespace Roomfire.CameraRig
         private bool _visible;
         private string _status = "";
         private float _statusUntil;
+        private int _cameraFrames;
+        private float _lastSampleAt;
+        private bool _skipFrame;
+        private Action<ARCameraFrameEventArgs> _onCameraFrame;
 
         private TelemetryOverlay _overlay;
         private readonly StringBuilder _text = new StringBuilder(1024);
@@ -53,7 +63,28 @@ namespace Roomfire.CameraRig
         {
             _estimator = estimator;
             _frameRate = frameRate;
+            if (_camera != null && _onCameraFrame != null) _camera.frameReceived -= _onCameraFrame;
             _camera = cameraManager;
+            _onCameraFrame = OnCameraFrame;
+            if (_camera != null && isActiveAndEnabled) _camera.frameReceived += _onCameraFrame;
+        }
+
+        private void OnEnable()
+        {
+            if (_camera != null && _onCameraFrame != null) _camera.frameReceived += _onCameraFrame;
+        }
+
+        private void OnDisable()
+        {
+            if (_camera != null && _onCameraFrame != null) _camera.frameReceived -= _onCameraFrame;
+        }
+
+        private void OnCameraFrame(ARCameraFrameEventArgs args) => _cameraFrames++;
+
+        /// <summary>The first frame after a resume spans the whole pause: it is not a frame time.</summary>
+        private void OnApplicationPause(bool paused)
+        {
+            if (!paused) _skipFrame = true;
         }
 
         private void Awake()
@@ -70,6 +101,7 @@ namespace Roomfire.CameraRig
             {
                 _startedAt = now;
                 _nextSampleAt = now + 1f;
+                _lastSampleAt = now;
             }
 
             FrameTimingManager.CaptureFrameTimings();
@@ -81,7 +113,8 @@ namespace Roomfire.CameraRig
                 cpuRender = _timings[0].cpuRenderThreadFrameTime;
                 gpu = _timings[0].gpuFrameTime;
             }
-            _frames.AddFrame(Time.unscaledDeltaTime, cpu, cpuMain, cpuRender, gpu);
+            if (_skipFrame) _skipFrame = false;
+            else _frames.AddFrame(Time.unscaledDeltaTime, cpu, cpuMain, cpuRender, gpu, Application.targetFrameRate);
 
             if (now >= _nextSampleAt)
             {
@@ -101,7 +134,14 @@ namespace Roomfire.CameraRig
             _frames.Flush(ref s);
             if (_estimator != null) _estimator.FillSample(ref s);
             s.CameraFps = _frameRate != null && _frameRate.CameraFps > 0 ? _frameRate.CameraFps : float.NaN;
+            float span = now - _lastSampleAt;
+            s.CameraFpsMeasured = _camera != null && _camera.enabled && span > 0.25f ? _cameraFrames / span : float.NaN;
+            _cameraFrames = 0;
+            _lastSampleAt = now;
             s.TargetFps = Application.targetFrameRate;
+            s.RefreshHz = (float)Screen.currentResolution.refreshRateRatio.value;
+            s.Battery = SystemInfo.batteryLevel >= 0f ? SystemInfo.batteryLevel : float.NaN;
+            s.Thermal = DeviceThermal.Status();
             _log.Add(s);
 
             if (_visible)
@@ -127,7 +167,8 @@ namespace Roomfire.CameraRig
                 int down = 0;
                 for (int i = 0; i < touches.Count; i++)
                     if (touches[i].press.isPressed) down++;
-                if (down == HoldFingers)
+                // In the game HUD four fingers can be play: there the gesture only closes the overlay.
+                if (down == HoldFingers && (_visible || !BootDiagnostics.GameHudIsShowing))
                 {
                     _held += Time.unscaledDeltaTime;
                     if (!_latched && _held >= HoldSeconds)
@@ -160,13 +201,22 @@ namespace Roomfire.CameraRig
                 case 0: Export(); break;
                 case 1: _log.Clear(); SetStatus("Cleared"); break;
                 case 2: Toggle(); break;
+                case 3:
+                    AccessibilitySettings.ReduceFlashing = !AccessibilitySettings.ReduceFlashing;
+                    _overlay.SetFlashLabel(AccessibilitySettings.ReduceFlashing);
+                    SetStatus("Reduce flashing " + (AccessibilitySettings.ReduceFlashing ? "on: no muzzle light or glow" : "off"));
+                    break;
             }
         }
 
         private void Toggle()
         {
             _visible = !_visible;
-            if (_visible) _overlay.SetText(OverlayText(_log.Latest));
+            if (_visible)
+            {
+                _overlay.SetFlashLabel(AccessibilitySettings.ReduceFlashing);
+                _overlay.SetText(OverlayText(_log.Latest));
+            }
             Debug.Log("[ROOMFIRE] Telemetry overlay " + (_visible ? "on" : "off"));
         }
 
@@ -220,6 +270,16 @@ namespace Roomfire.CameraRig
                                " (Auto by " + RuntimeMaterials.HighTierBasis + ")");
             Add("customWeaponShader", RuntimeMaterials.CustomWeaponShader ? "on" : "off");
             Add("frameTimingStats", FrameTimingManager.IsFeatureEnabled() ? "on" : "off");
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+            {
+                Add("renderScale", urp.renderScale.ToString("0.00", CultureInfo.InvariantCulture));
+                Add("msaa", urp.msaaSampleCount.ToString(CultureInfo.InvariantCulture));
+            }
+            Add("refreshHz", Screen.currentResolution.refreshRateRatio.value.ToString("0.##", CultureInfo.InvariantCulture));
+            Add("hitchMs", (1000f * FrameAccumulator.HitchFactor / (Application.targetFrameRate > 0 ? Application.targetFrameRate : 60))
+                .ToString("0.0", CultureInfo.InvariantCulture));
+            Add("thermalScale", DeviceThermal.Scale);
+            Add("reduceFlashing", AccessibilitySettings.ReduceFlashing ? "on" : "off");
             if (_frameRate != null)
             {
                 Add("cameraConfig", _frameRate.Configuration);
@@ -235,7 +295,8 @@ namespace Roomfire.CameraRig
                 Add("lightEstimation", _camera.currentLightEstimation.ToString());
             }
             Add("arState", ARSession.state.ToString());
-            Add("units", "ms for times; lumens, brightness 0-1, cct in K as reported; source 0 none 1 lumens 2 brightness 3 main-light; kind 0 none 1 level 2 full");
+            Add("units", "ms for times; lumens, brightness 0-1, cct in K as reported; source 0 none 1 lumens 2 brightness 3 main-light; kind 0 none 1 level 2 full; " +
+                         "cameraFps the configuration's rate, cameraFpsMeasured the frames delivered; hitches frames over hitchMs; battery 0-1; thermal as thermalScale");
             return h;
         }
 
@@ -246,12 +307,16 @@ namespace Roomfire.CameraRig
             var t = _text;
             t.Length = 0;
             t.Append("TELEMETRY  ").Append(_log.Count).Append(" s kept   four fingers 1.5 s to hide\n");
-            t.Append("fps ").Append(PerfTelemetry.F(s.Fps, "0.0")).Append("   worst ").Append(PerfTelemetry.F(s.FrameMsMax, "0.0"))
+            t.Append("fps ").Append(PerfTelemetry.F(s.Fps, "0.0")).Append("   hitches ").Append(PerfTelemetry.F(s.Hitches, "0"))
+             .Append("   worst ").Append(PerfTelemetry.F(s.FrameMsMax, "0.0"))
              .Append(" ms   cpu ").Append(PerfTelemetry.F(s.CpuMs, "0.0")).Append(" (main ").Append(PerfTelemetry.F(s.CpuMainMs, "0.0"))
              .Append(", render ").Append(PerfTelemetry.F(s.CpuRenderMs, "0.0")).Append(")   gpu ").Append(PerfTelemetry.F(s.GpuMs, "0.0")).Append(" ms\n");
             t.Append("camera ").Append(_frameRate != null ? _frameRate.Configuration : "-").Append("  ").Append(PerfTelemetry.F(s.CameraFps, "0"))
-             .Append(" fps   target ").Append(PerfTelemetry.F(s.TargetFps, "0")).Append("   match ")
-             .Append(_frameRate != null && _frameRate.Matching ? "on" : "off").Append('\n');
+             .Append(" fps, delivering ").Append(PerfTelemetry.F(s.CameraFpsMeasured, "0")).Append("   target ").Append(PerfTelemetry.F(s.TargetFps, "0"))
+             .Append("   match ").Append(_frameRate != null && _frameRate.Matching ? "on" : "off").Append("   display ")
+             .Append(PerfTelemetry.F(s.RefreshHz, "0")).Append(" Hz\n");
+            t.Append("battery ").Append(PerfTelemetry.F(s.Battery * 100f, "0")).Append(" %   thermal ").Append(PerfTelemetry.F(s.Thermal, "0"))
+             .Append(" (").Append(DeviceThermal.Scale).Append(")   reduce flashing ").Append(AccessibilitySettings.ReduceFlashing ? "on" : "off").Append('\n');
             t.Append("tier ").Append(RuntimeMaterials.HighTier ? "High" : "Low").Append(" (").Append(RuntimeMaterials.HighTierBasis)
              .Append(")   ").Append(SystemInfo.graphicsDeviceName).Append('\n');
             t.Append("level ").Append(PerfTelemetry.SourceName(s.Source)).Append("  raw ").Append(PerfTelemetry.F(s.LevelRaw, "0.00"))
@@ -277,7 +342,7 @@ namespace Roomfire.CameraRig
     /// <summary>Draws the telemetry overlay with IMGUI (built-in font) in the left half of the safe area; enabled only while it shows.</summary>
     public sealed class TelemetryOverlay : MonoBehaviour
     {
-        private static readonly string[] Buttons = { "EXPORT", "CLEAR", "CLOSE" };
+        private readonly string[] _buttons = { "EXPORT", "CLEAR", "CLOSE", "FLASH FULL" };
 
         private ArTelemetry _owner;
         private readonly GUIContent _content = new GUIContent("");
@@ -285,9 +350,12 @@ namespace Roomfire.CameraRig
         private GUIStyle _style, _button;
         private Texture2D _shade, _buttonShade;
         private int _fontFor = -1;
-        private readonly Rect[] _buttonRects = new Rect[3];
+        private readonly Rect[] _buttonRects = new Rect[4];
 
         public void Init(ArTelemetry owner) => _owner = owner;
+
+        /// <summary>The fourth button shows the reduce-flashing state it switches.</summary>
+        public void SetFlashLabel(bool reduced) => _buttons[3] = reduced ? "FLASH REDUCED" : "FLASH FULL";
 
         public void SetText(string text)
         {
@@ -357,14 +425,14 @@ namespace Roomfire.CameraRig
             GUI.DrawTexture(box, _shade);
             GUI.Label(new Rect(box.x + pad, box.y + pad, textW, _textHeight), _content, _style);
 
-            float bw = (box.width - pad * (Buttons.Length + 1)) / Buttons.Length;
+            float bw = (box.width - pad * (_buttons.Length + 1)) / _buttons.Length;
             float by = box.yMax - pad - buttonH;
-            for (int i = 0; i < Buttons.Length; i++)
+            for (int i = 0; i < _buttons.Length; i++)
             {
                 var r = new Rect(box.x + pad + i * (bw + pad), by, bw, buttonH);
                 _buttonRects[i] = r;
                 GUI.DrawTexture(r, _buttonShade);
-                GUI.Label(r, Buttons[i], _button);
+                GUI.Label(r, _buttons[i], _button);
             }
         }
 
@@ -372,5 +440,56 @@ namespace Roomfire.CameraRig
         {
             for (int i = 0; i < _buttonRects.Length; i++) _buttonRects[i] = default;
         }
+    }
+
+    /// <summary>
+    /// The device's thermal status for the telemetry, as the platform reports it: Android's
+    /// PowerManager.getCurrentThermalStatus (0 none to 6 shutdown, API 29 and later) and iOS's
+    /// NSProcessInfo.thermalState (0 nominal to 3 critical, RoomfireDevice.mm); NaN elsewhere or when
+    /// not available. Read once a second.
+    /// </summary>
+    public static class DeviceThermal
+    {
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private static AndroidJavaObject _power;
+        private static bool _failed;
+
+        public const string Scale = "android PowerManager 0 none, 1 light, 2 moderate, 3 severe, 4 critical, 5 emergency, 6 shutdown";
+
+        public static float Status()
+        {
+            if (_failed) return float.NaN;
+            try
+            {
+                if (_power == null)
+                {
+                    using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                    using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                        _power = activity.Call<AndroidJavaObject>("getSystemService", "power");
+                }
+                return _power != null ? _power.Call<int>("getCurrentThermalStatus") : float.NaN;
+            }
+            catch (Exception e)
+            {
+                _failed = true; // before API 29 the method does not exist
+                Debug.Log("[ROOMFIRE] Thermal status not available: " + e.Message);
+                return float.NaN;
+            }
+        }
+#elif UNITY_IOS && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] private static extern int RoomfireDevice_ThermalState();
+
+        public const string Scale = "ios NSProcessInfo 0 nominal, 1 fair, 2 serious, 3 critical";
+
+        public static float Status()
+        {
+            int v = RoomfireDevice_ThermalState();
+            return v >= 0 ? v : float.NaN;
+        }
+#else
+        public const string Scale = "none";
+
+        public static float Status() => float.NaN;
+#endif
     }
 }

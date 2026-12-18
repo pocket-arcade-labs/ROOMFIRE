@@ -18,9 +18,9 @@ namespace Roomfire
 
         /// <summary>
         /// Reduce flashing: no muzzle light and no glow round the flash (Roomfire.Core.MuzzleFlash), only
-        /// the small burst and flames at the muzzle. Automatic fire flashes 10-13 times a second; anything
-        /// else that flashes a large part of the screen or the room with the shots (a light pulse on the
-        /// camera feed) must read this too. Off by default.
+        /// the small burst and flames at the muzzle. Automatic fire flashes 10-14.2 times a second (600-850
+        /// rounds a minute); anything else that flashes a large part of the screen or the room with the
+        /// shots (a light pulse on the camera feed) must read this too. Off by default.
         /// </summary>
         public static bool ReduceFlashing
         {

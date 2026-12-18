@@ -214,6 +214,9 @@ namespace Roomfire
         /// <summary>The in-game HUD shows (or not): three fingers are then play, not the panel gesture.</summary>
         public static void GameHudShowing(bool showing) => _gameHudShowing = showing;
 
+        /// <summary>The in-game HUD shows: multi-finger dev gestures are play there.</summary>
+        public static bool GameHudIsShowing => _gameHudShowing;
+
         /// <summary>
         /// The AR session was started (camera mode entered with camera access). The first camera
         /// frame ends the "no camera image" clock; frames, not session state, since a session can

@@ -95,6 +95,38 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void AccumulatorCountsHitchesAgainstTheTarget()
+        {
+            var acc = new FrameAccumulator();
+            for (int i = 0; i < 50; i++) acc.AddFrame(1f / 60f, 0, 0, 0, 0, 60f);
+            for (int i = 0; i < 5; i++) acc.AddFrame(1f / 30f, 0, 0, 0, 0, 60f);   // 33 ms: over 1.5 x 16.7
+            acc.AddFrame(0.024f, 0, 0, 0, 0, 60f);                                   // 24 ms: under 25 ms
+            var s = TelemetrySample.Empty;
+            acc.Flush(ref s);
+            Assert.That(s.Hitches, Is.EqualTo(5f));
+            // At a 30 fps target, 33 ms frames are on time.
+            for (int i = 0; i < 10; i++) acc.AddFrame(1f / 30f, 0, 0, 0, 0, 30f);
+            acc.Flush(ref s);
+            Assert.That(s.Hitches, Is.EqualTo(0f));
+            acc.Flush(ref s);
+            Assert.That(float.IsNaN(s.Hitches), Is.True);
+        }
+
+        [Test]
+        public void TimeKeepsItsSecondsInALongSoak()
+        {
+            var log = new PerfTelemetry(2);
+            var a = TelemetrySample.Empty;
+            a.Time = 12345.6f;
+            log.Add(a);
+            var sb = new StringBuilder();
+            log.WriteJson(sb, null);
+            var row = JsonLite.AsArray(JsonLite.AsArray(JsonLite.Get(JsonLite.Parse(sb.ToString()), "samples"))[0]);
+            Assert.That((double)row[0], Is.EqualTo(12345.6).Within(0.05));
+            Assert.That(sb.ToString(), Does.Not.Contain("E+"));
+        }
+
+        [Test]
         public void LogLineNamesTheSource()
         {
             var s = TelemetrySample.Empty;

@@ -42,6 +42,22 @@ namespace Roomfire.Core
         /// <summary>The level before the one-stop clamp (LightMath.PickLevel).</summary>
         public float LevelRaw;
 
+        /// <summary>
+        /// Camera frames the session delivered in the second (frameReceived events), against
+        /// <see cref="CameraFps"/>, the configuration's nominal rate: with matching on, a camera that
+        /// delivers under the target (low light, heat) caps the game there, which reads as GPU-bound
+        /// from the frame rate alone.
+        /// </summary>
+        public float CameraFpsMeasured;
+        /// <summary>Frames in the second longer than <see cref="FrameAccumulator.HitchFactor"/> times the target frame time: repeated hitches the mean frame rate hides.</summary>
+        public float Hitches;
+        /// <summary>The display's refresh rate (Hz): a 90 or 120 Hz panel judders a 60 fps game unless it switches to 60.</summary>
+        public float RefreshHz;
+        /// <summary>Battery charge 0-1 (SystemInfo.batteryLevel).</summary>
+        public float Battery;
+        /// <summary>The platform's thermal status as reported (Android PowerManager 0-6, iOS NSProcessInfo 0-3; see the export header).</summary>
+        public float Thermal;
+
         /// <summary>Every field NaN (nothing reported) and the enums at None.</summary>
         public static TelemetrySample Empty
         {
@@ -62,11 +78,25 @@ namespace Roomfire.Core
     /// </summary>
     public struct FrameAccumulator
     {
-        private int _frames, _cpuN, _gpuN;
+        /// <summary>A frame longer than this many target frame times is a hitch.</summary>
+        public const float HitchFactor = 1.5f;
+
+        private int _frames, _cpuN, _gpuN, _hitches;
         private double _seconds, _cpu, _cpuMain, _cpuRender, _gpu, _maxMs;
 
         public int Frames => _frames;
         public double Seconds => _seconds;
+
+        /// <summary>
+        /// One frame, as <see cref="AddFrame(float, double, double, double, double)"/>, counted as a hitch
+        /// when it is longer than <see cref="HitchFactor"/> frames at <paramref name="targetFps"/> (60 when
+        /// not positive).
+        /// </summary>
+        public void AddFrame(float dt, double cpuMs, double cpuMainMs, double cpuRenderMs, double gpuMs, float targetFps)
+        {
+            AddFrame(dt, cpuMs, cpuMainMs, cpuRenderMs, gpuMs);
+            if (dt > HitchFactor / (targetFps > 0f ? targetFps : 60f)) _hitches++;
+        }
 
         /// <summary>One frame: its length in seconds and FrameTimingManager's times in ms (NaN or 0 when not reported).</summary>
         public void AddFrame(float dt, double cpuMs, double cpuMainMs, double cpuRenderMs, double gpuMs)
@@ -97,6 +127,7 @@ namespace Roomfire.Core
             s.CpuMainMs = _cpuN > 0 ? (float)(_cpuMain / _cpuN) : float.NaN;
             s.CpuRenderMs = _cpuN > 0 ? (float)(_cpuRender / _cpuN) : float.NaN;
             s.GpuMs = _gpuN > 0 ? (float)(_gpu / _gpuN) : float.NaN;
+            s.Hitches = _frames > 0 ? _hitches : float.NaN;
             this = default;
         }
     }
@@ -108,7 +139,8 @@ namespace Roomfire.Core
     /// </summary>
     public sealed class PerfTelemetry
     {
-        public const string Format = "roomfire-telemetry/1";
+        /// <summary>The export's format: 2 added the last five columns (measured camera rate, hitches, refresh, battery, thermal).</summary>
+        public const string Format = "roomfire-telemetry/2";
 
         /// <summary>Column names of each row, in <see cref="Get"/> order.</summary>
         public static readonly string[] Columns =
@@ -118,6 +150,7 @@ namespace Roomfire.Core
             "corrR", "corrG", "corrB", "mainR", "mainG", "mainB", "dirX", "dirY", "dirZ", "shR", "shG", "shB", "noise",
             "source", "kind", "levelTarget", "level", "light", "lightR", "lightG", "lightB", "darkness", "reflection", "probeShare",
             "cameraFps", "targetFps", "exposureMs", "exposureOffset", "levelRaw",
+            "cameraFpsMeasured", "hitches", "refreshHz", "battery", "thermal",
         };
 
         private readonly TelemetrySample[] _ring;
@@ -199,6 +232,11 @@ namespace Roomfire.Core
                 case 38: return s.ExposureMs;
                 case 39: return s.ExposureOffset;
                 case 40: return s.LevelRaw;
+                case 41: return s.CameraFpsMeasured;
+                case 42: return s.Hitches;
+                case 43: return s.RefreshHz;
+                case 44: return s.Battery;
+                case 45: return s.Thermal;
                 default: throw new ArgumentOutOfRangeException(nameof(column));
             }
         }
@@ -249,6 +287,11 @@ namespace Roomfire.Core
                 case 38: s.ExposureMs = v; break;
                 case 39: s.ExposureOffset = v; break;
                 case 40: s.LevelRaw = v; break;
+                case 41: s.CameraFpsMeasured = v; break;
+                case 42: s.Hitches = v; break;
+                case 43: s.RefreshHz = v; break;
+                case 44: s.Battery = v; break;
+                case 45: s.Thermal = v; break;
                 default: throw new ArgumentOutOfRangeException(nameof(column));
             }
         }
@@ -284,7 +327,8 @@ namespace Roomfire.Core
                 for (int c = 0; c < Columns.Length; c++)
                 {
                     if (c > 0) sb.Append(',');
-                    AppendNumber(sb, Get(s, c));
+                    if (c == 0) AppendTime(sb, s.Time);
+                    else AppendNumber(sb, Get(s, c));
                 }
                 sb.Append(']');
             }
@@ -296,6 +340,16 @@ namespace Roomfire.Core
         {
             if (float.IsNaN(v) || float.IsInfinity(v)) { sb.Append("null"); return; }
             sb.Append(v.ToString("G4", CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>
+        /// The time column: tenths of a second, fixed point. Four significant figures printed 10000 s
+        /// (2.8 h into a soak) as 1E+04 and lost the second.
+        /// </summary>
+        public static void AppendTime(StringBuilder sb, float t)
+        {
+            if (float.IsNaN(t) || float.IsInfinity(t)) { sb.Append("null"); return; }
+            sb.Append(t.ToString("0.0", CultureInfo.InvariantCulture));
         }
 
         public static void AppendString(StringBuilder sb, string s)
@@ -325,7 +379,10 @@ namespace Roomfire.Core
         {
             sb.Append("[ROOMFIRE] telemetry t=").Append(F(s.Time, "0")).Append(" fps=").Append(F(s.Fps, "0.0"))
               .Append(" max=").Append(F(s.FrameMsMax, "0.0")).Append("ms cpu=").Append(F(s.CpuMs, "0.0"))
-              .Append(" gpu=").Append(F(s.GpuMs, "0.0")).Append(" cam=").Append(F(s.CameraFps, "0"))
+              .Append(" gpu=").Append(F(s.GpuMs, "0.0")).Append(" hitches=").Append(F(s.Hitches, "0"))
+              .Append(" cam=").Append(F(s.CameraFps, "0")).Append("/").Append(F(s.CameraFpsMeasured, "0"))
+              .Append(" hz=").Append(F(s.RefreshHz, "0")).Append(" bat=").Append(F(s.Battery, "0.00"))
+              .Append(" therm=").Append(F(s.Thermal, "0"))
               .Append(" lm=").Append(F(s.Lumens, "0")).Append(" br=").Append(F(s.Brightness, "0.000"))
               .Append(" mainBr=").Append(F(s.MainLightBrightness, "0.000")).Append(" cct=").Append(F(s.ColorTemperature, "0"))
               .Append(" exp=").Append(F(s.ExposureMs, "0.0")).Append("ms/").Append(F(s.ExposureOffset, "0.00"))
