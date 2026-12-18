@@ -85,9 +85,40 @@ namespace Roomfire.Weapons
             float aimScale = Mathf.Lerp(1f, 0.6f, _aimBlend);
             float yaw = ((float)_rng.NextDouble() * 2f - 1f) * r.YawJitter;
             float roll = ((float)_rng.NextDouble() * 2f - 1f) * r.RollJitter;
-            // Velocity impulses so the spring gives a sharp kick then a natural settle.
-            _recoilPos.Impulse(new Vector3(0f, r.KickBack * 2f, -r.KickBack * 28f) * aimScale);
-            _recoilRot.Impulse(new Vector3(-r.PitchUp * 30f, yaw * 30f, roll * 30f) * aimScale);
+            Kick(r, aimScale, yaw, roll, ref _recoilPos, ref _recoilRot);
+        }
+
+        /// <summary>
+        /// One shot's recoil: velocity impulses on the position (metres) and turn (degrees) springs, so
+        /// they give a sharp kick then a natural settle. <paramref name="aimScale"/> is 1 at the hip, 0.6
+        /// aimed; <paramref name="yaw"/> and <paramref name="roll"/> are this shot's jitter in degrees.
+        /// </summary>
+        public static void Kick(in RecoilProfile r, float aimScale, float yaw, float roll, ref Spring3 pos, ref Spring3 rot)
+        {
+            pos.Impulse(new Vector3(0f, r.KickBack * 2f, -r.KickBack * 28f) * aimScale);
+            rot.Impulse(new Vector3(-r.PitchUp * 30f, yaw * 30f, roll * 30f) * aimScale);
+        }
+
+        /// <summary>The recoil springs' return to rest over <paramref name="dt"/> seconds.</summary>
+        public static void Settle(in RecoilProfile r, float dt, ref Spring3 pos, ref Spring3 rot)
+        {
+            pos.Step(Vector3.zero, r.Stiffness, r.Damping, dt);
+            rot.Step(Vector3.zero, r.Stiffness * 0.8f, r.Damping, dt);
+        }
+
+        /// <summary>
+        /// The view model's local pose with recoil turning it about <paramref name="pivot"/> (model space,
+        /// RecoilProfile.Pivot) rather than its origin at the trigger: <paramref name="turn"/> is the sway
+        /// and recoil turn, <paramref name="sway"/> the sway alone, so the pivot ends where the sway puts
+        /// it. <paramref name="pos"/> and <paramref name="rot"/> are the pose without the turn (base,
+        /// animation, bob and kick back).
+        /// </summary>
+        public static void TurnAboutPivot(Vector3 pos, Quaternion rot, Quaternion sway, Quaternion turn, Vector3 pivot,
+                                          out Vector3 localPosition, out Quaternion localRotation)
+        {
+            Vector3 p = rot * pivot;
+            localPosition = pos + sway * p - turn * p;
+            localRotation = turn * rot;
         }
 
         private void LateUpdate()
@@ -133,8 +164,7 @@ namespace Roomfire.Weapons
 
             // Recoil springs return to rest.
             var r = def.Recoil;
-            _recoilPos.Step(Vector3.zero, r.Stiffness, r.Damping, dt);
-            _recoilRot.Step(Vector3.zero, r.Stiffness * 0.8f, r.Damping, dt);
+            Settle(r, dt, ref _recoilPos, ref _recoilRot);
 
             float aimSeconds = def.Anim.AimSeconds > 0f ? def.Anim.AimSeconds : DefaultAimSeconds;
             _aimBlend = Mathf.MoveTowards(_aimBlend, _weapon.IsAiming ? 1f : 0f, dt / aimSeconds);
@@ -156,13 +186,10 @@ namespace Roomfire.Weapons
 
             // Recoil turns the weapon about its pivot (shoulder or wrist), not about the trigger at the
             // model's origin: the turn moves the origin by what keeps the pivot where the sway alone puts it.
-            Quaternion sway = Quaternion.Euler(_swaySpring.Value);
-            Quaternion turn = Quaternion.Euler(_swaySpring.Value + _recoilRot.Value);
-            Vector3 pivot = animRot * baseRot * r.Pivot;
-            Vector3 pivotShift = sway * pivot - turn * pivot;
-
-            transform.localPosition = basePos + bob + new Vector3(0f, breath, 0f) + _recoilPos.Value + animPos + pivotShift;
-            transform.localRotation = turn * animRot * baseRot;
+            TurnAboutPivot(basePos + bob + new Vector3(0f, breath, 0f) + _recoilPos.Value + animPos, animRot * baseRot,
+                           Quaternion.Euler(_swaySpring.Value), Quaternion.Euler(_swaySpring.Value + _recoilRot.Value), r.Pivot,
+                           out var localPos, out var localRot);
+            transform.SetLocalPositionAndRotation(localPos, localRot);
 
             if (_anim != null) _anim.ApplyParts();
             if (_hands != null && _anim != null) _hands.Apply(_anim);
