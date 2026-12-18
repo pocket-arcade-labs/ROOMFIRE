@@ -19,6 +19,33 @@ camera permission and the first error. Take a screenshot of it and send it.
   missing, camera access off, or the camera never starting) a message card says
   so. Tap anywhere to close it.
 
+## Performance and light log (no computer needed)
+
+Every build keeps a log of how the game runs and what the AR light estimate
+reports, one sample a second for the last 15 minutes.
+
+- Hold **four fingers** on the screen for **1.5 seconds** (F10 in the editor)
+  to show it, and again to hide it. A panel on the left shows the latest
+  second: frames per second and the longest frame, CPU and GPU time in ms,
+  the camera's frame rate, every light value the phone reported (lumens,
+  brightness, colour temperature, main light), the level the game picked
+  from them and what it applied to the weapon.
+- **EXPORT** writes `roomfire-telemetry-<date>-<time>.json` and opens the
+  share sheet: AirDrop, Mail or Files on an iPhone; on Android the file is
+  also saved in `Download/ROOMFIRE`. **CLEAR** empties the log, **CLOSE**
+  hides the panel.
+- For a light check, play a few minutes in the room, switch a lamp off and
+  on, then export. For a performance check, play a full Defend the Room
+  wave or a match first.
+
+The file is one JSON object: `"format": "roomfire-telemetry/1"`; header
+fields (device, OS, GPU and graphics API, memory, screen, shading tier and
+what decided it, the camera configuration before and after the game picked
+one, whether the frame rate follows the camera, which light values the
+phone's AR reports, the AR state, and the units); `columns`, the names of
+the values in each sample; and `samples`, one array a second, oldest first,
+with `null` where the phone reported nothing.
+
 ## iPhone (needs a Mac with Xcode)
 
 Either way works; the first is easiest when you build from Xcode anyway.
@@ -68,6 +95,7 @@ capture everything for a crash: `adb logcat > roomfire-full.txt`
 ## What to send
 
 - The screenshot of the boot panel, if one showed.
-- The log file.
+- The log file, and the exported telemetry file for anything about frame
+  rate, heat or how the weapon looks in your room's light.
 - Phone model, system version, and which build (the GitHub run number) you
   installed.

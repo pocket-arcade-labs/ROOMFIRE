@@ -42,6 +42,11 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   `tools/ui/fetch_snapshots.py`; `ROOMFIRE > UI v2 > Open Component Gallery`
   shows it in the editor or on a device. Tests cover the back stack, toast
   coalescing and timing, legibility, grid, motion timings and strings.
+- A performance and light log on the phone, in every build: hold four
+  fingers on the screen for 1.5 s (F10 in the editor) to see the frame
+  rate, CPU and GPU time and every value the AR light estimate reports,
+  one sample a second for the last 15 minutes. EXPORT shares it as a JSON
+  file through the share sheet (`docs/playtest/device-logs.md`).
 
 ### Changed
 - The game now runs in landscape, either way up, on iPhone and Android.
@@ -149,6 +154,24 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - New ROOMFIRE logo after the owner's reference (Higgsfield-made master with
   alpha), used in the menu, the recap outro card and the export watermark. The
   outro adds the slogan "YOUR ROOM · YOUR BATTLEFIELD" and the publisher line.
+- The weapon follows the room's light on Android phones in ARCore's full
+  lighting mode, where it stayed at normal brightness whatever the room. On
+  every phone a dim room shades the weapon by one stop at most instead of
+  turning it black, and a change of light is followed smoothly over about a
+  third of a second.
+- The finer shading detail is chosen by the phone's GPU instead of its
+  memory, so an iPhone 12 gets it and phones with older GPUs do not.
+- ARCore phones no longer drop to 30 fps: the AR session was holding the
+  game to the camera's rate. Where the camera can run at 60 it now does.
+- The floor and wall planes found by the room scan are no longer drawn after
+  it (they were still drawn, invisibly, every frame), and Skitters and
+  Breachers have a soft contact shadow under them.
+- In a match, the press-and-hold plate (plant, defuse) moves from the bottom
+  centre to above the health plate, under the left thumb, and Overcharge
+  shows as a status tile under the killstreak buttons instead of yellow text
+  over the gun, so nothing covers the barrel or the support hand. Toasts
+  during play stay on one line. FIRE and AIM have a slightly darker backing
+  and AIM a clearer rim, so they read over the dark weapon.
 
 ### Added
 - A start-up that goes wrong now shows what happened instead of a black

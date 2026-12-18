@@ -2142,6 +2142,14 @@ Format: date — decision — why.
       a second, null where nothing was reported) and opens the share sheet,
       so reading an iPhone's estimate no longer needs a Mac. Recording adds no
       allocation per frame.
+    - Checked with `fp_preview.py --estimate ios` (CorvinAR7 at hip,
+      2340x1080, the reference room photo): at 622 lumens, the photo's own
+      level, the weapon renders as before (90th percentile L* 12.2, 70 % of
+      it under L* 9). A dim room at 250 lumens, which the old clamp let
+      fall to level 0.25 (L* 6.4, 96 % under 9, the hands 7.8), now stops
+      at 0.5: L* 11.0, 78 % under 9, the hands 12.9, and the rail's ribs
+      read again. The weapon is still dark overall; that is its palette
+      (Phase B), not the estimate.
 
 100. **2026-12-18 — The Auto shading tier goes by GPU family, not memory
      (Phase A; amends 63).** Memory put the iPhone 12 (A14, 4 GB) on the low
@@ -2163,8 +2171,9 @@ Format: date — decision — why.
      to the camera's rate and blocked on the next camera frame: 30 on an
      ARCore phone with its default 30 fps camera configuration, overriding
      GameRoot's 60. ArRig now turns it off before the session starts, and
-     `ArFrameRate` waits for the camera's configurations: on ARCore it
-     switches to a configuration of at least 60 fps where one exists,
+     `ArFrameRate` waits for the camera's configurations: if the current one
+     is under 60 fps (ARCore's default) it switches to one of at least 60
+     where one exists,
      preferring the same CPU image size (QR join and the body check read it),
      then the smallest larger one, then the largest (`ArFrameRules.PickConfig`).
      If the camera then runs at 60 or more, matching is turned back on (frames
