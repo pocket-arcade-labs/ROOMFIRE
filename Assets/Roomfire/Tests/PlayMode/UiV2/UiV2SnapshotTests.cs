@@ -23,7 +23,9 @@ namespace Roomfire.Tests.UiV2
     ///   RFSNAP1 END gallery_lobby_2340x1080.png
     ///
     /// The numbers after the file name are the base64 length and the PNG byte count, so a truncated log
-    /// is caught. The test fails only if the gallery can't load or renders nothing at all.
+    /// is caught. The 2340x1080 phone is also rendered at LARGE and LARGEST text and in RTL
+    /// (gallery_lobby_2340x1080_xl.png). The test fails only if the gallery can't load, renders nothing
+    /// at all, or a page stops advancing frames (a watchdog, not the 15-minute timeout).
     /// </summary>
     public sealed class UiV2SnapshotTests : IPrebuildSetup
     {
@@ -31,6 +33,17 @@ namespace Roomfire.Tests.UiV2
         public const int ChunkChars = 8000;
         public static readonly Vector2Int[] Sizes = { new Vector2Int(2340, 1080), new Vector2Int(1334, 750) };
         private static readonly Color Room = new Color32(0x17, 0x17, 0x18, 0xFF);
+        /// <summary>Most realtime one page may take before the test gives up on the renderer.</summary>
+        public const float PageWatchdogSeconds = 20f;
+
+        /// <summary>Root-class variants rendered at the first size only (suffix, how to apply it).</summary>
+        private static readonly (string Suffix, Action<VisualElement> Apply)[] Variants =
+        {
+            ("", _ => { }),
+            ("_l", g => RfTheme.SetTextSize(g, Roomfire.Core.UiTextSize.Large)),
+            ("_xl", g => RfTheme.SetTextSize(g, Roomfire.Core.UiTextSize.Largest)),
+            ("_rtl", g => RfTheme.SetRtl(g, true)),
+        };
 
         /// <summary>Builds the v2 font assets in the editor first, if they are missing (reflection: the editor assembly is not referenced).</summary>
         public void Setup()
@@ -55,24 +68,30 @@ namespace Roomfire.Tests.UiV2
             try
             {
                 bool dumped = false;
-                foreach (var size in Sizes)
+                for (int si = 0; si < Sizes.Length; si++)
                 {
-                    var shot = new Shot(size, tree);
-                    yield return shot.Open();
-                    if (!dumped)
+                    var size = Sizes[si];
+                    int variants = si == 0 ? Variants.Length : 1;
+                    for (int vi = 0; vi < variants; vi++)
                     {
-                        Print("gallery_tree.txt", Encoding.UTF8.GetBytes(Dump(shot.Gallery)));
-                        dumped = true;
+                        var shot = new Shot(size, tree);
+                        yield return shot.Open();
+                        Variants[vi].Apply(shot.Gallery);
+                        if (!dumped)
+                        {
+                            Print("gallery_tree.txt", Encoding.UTF8.GetBytes(Dump(shot.Gallery)));
+                            dumped = true;
+                        }
+                        foreach (var page in shot.Pages)
+                        {
+                            yield return shot.Show(page);
+                            var png = shot.Capture(out bool blank);
+                            string file = "gallery_" + page.name.Replace("page-", "") + "_" + size.x + "x" + size.y + Variants[vi].Suffix + ".png";
+                            Print(file, png);
+                            if (!blank) rendered.Add(file);
+                        }
+                        shot.Close();
                     }
-                    foreach (var page in shot.Pages)
-                    {
-                        yield return shot.Show(page);
-                        var png = shot.Capture(out bool blank);
-                        string file = "gallery_" + page.name.Replace("page-", "") + "_" + size.x + "x" + size.y + ".png";
-                        Print(file, png);
-                        if (!blank) rendered.Add(file);
-                    }
-                    shot.Close();
                 }
             }
             finally
@@ -142,9 +161,17 @@ namespace Roomfire.Tests.UiV2
             public IEnumerator Show(VisualElement page)
             {
                 foreach (var p in Pages) p.EnableInClassList("rf-gal-page--hidden", p != page);
-                // Layout, then a repaint into the texture; the fourth frame also lets dynamic font atlases settle.
-                for (int k = 0; k < 4; k++) yield return null;
-                yield return new WaitForEndOfFrame();
+                Gallery.MarkDirtyRepaint();
+                // Layout, then a repaint into the texture; the later frames also let dynamic font atlases
+                // settle. Plain frames, not WaitForEndOfFrame, which never comes back in some batch modes.
+                float until = Time.realtimeSinceStartup + PageWatchdogSeconds;
+                int start = Time.frameCount;
+                while (Time.frameCount < start + 5)
+                {
+                    if (Time.realtimeSinceStartup > until)
+                        Assert.Fail("UiV2SnapshotTests: " + page.name + " did not render within " + PageWatchdogSeconds + " s");
+                    yield return null;
+                }
             }
 
             public byte[] Capture(out bool blank)

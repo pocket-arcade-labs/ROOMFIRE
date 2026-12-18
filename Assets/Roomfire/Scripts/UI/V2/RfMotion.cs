@@ -10,32 +10,64 @@ namespace Roomfire.UI.V2
 
     /// <summary>
     /// Enter and exit transitions (spec 4) on the classes in Motion.uss. An element shows with
-    /// .rf-m--kind and .rf-m--off, then drops .rf-m--off so it travels to rest; it hides by adding
-    /// .rf-m--off. Each finishes on TransitionEndEvent or TransitionCancelEvent, or after
-    /// duration + 50 ms, and a per-element generation counter stops a stale finish (a hide that
-    /// lands after a newer show). A hiding element is inert at once: pointer presses stop at it
-    /// during trickle-down, so the screen travelling out can't take a second tap. Reduce motion is
-    /// handled in USS: opacity only, 120 ms.
+    /// .rf-m--kind and .rf-m--off, then drops .rf-m--off so it travels to rest; it hides with the
+    /// kind's exit class (ease-in, faster: sheet 160, dialog 140) and .rf-m--off.
+    /// <list type="bullet">
+    /// <item>A show starts two scheduler ticks later, so the away state is resolved for one frame first
+    /// and the transition really runs (one tick can land before styles resolve).</item>
+    /// <item>It finishes on the TransitionEndEvent for opacity, or after delay + duration + 50 ms.
+    /// TransitionCancelEvent is not completion: Unity sends it whenever a running transition's
+    /// property changes again (a show that interrupts a hide), and taking it as the end would run
+    /// the old step's finish early. The fallback timer covers a cancelled transition.</item>
+    /// <item>A per-element generation counter stops a stale finish (a hide that lands after a newer show).</item>
+    /// <item>A hiding element, and a showing one when asked, is inert: presses stop at it during
+    /// trickle-down, so a screen in motion can't take a tap.</item>
+    /// </list>
+    /// Reduce motion is handled in USS: opacity only, 120 ms.
     /// </summary>
     public static class RfMotion
     {
         private sealed class Gen { public int Value; }
         private static readonly ConditionalWeakTable<VisualElement, Gen> Gens = new ConditionalWeakTable<VisualElement, Gen>();
         private static readonly string[] Kinds = { "push-in", "push-out", "pop-in", "pop-out", "sheet", "dialog", "join", "leave", "fade" };
+        private static readonly string[] Exits = { "push-in", "push-out", "pop-in", "pop-out", "sheet-out", "dialog-out", "leave", "leave", "fade" };
+        private static readonly string[] AllClasses =
+            { "rf-m--push-in", "rf-m--push-out", "rf-m--pop-in", "rf-m--pop-out", "rf-m--sheet", "rf-m--sheet-out",
+              "rf-m--dialog", "rf-m--dialog-out", "rf-m--join", "rf-m--leave", "rf-m--fade" };
         private static readonly EventCallback<PointerDownEvent> BlockDown = evt => evt.StopImmediatePropagation();
         private static readonly EventCallback<PointerUpEvent> BlockUp = evt => evt.StopImmediatePropagation();
+        private static readonly StylePropertyName Opacity = new StylePropertyName("opacity");
 
         public static string ClassOf(RfMove m) => "rf-m--" + Kinds[(int)m];
+        public static string ExitClassOf(RfMove m) => "rf-m--" + Exits[(int)m];
 
+        /// <summary>How long the enter runs, including the push-in's 40 ms fade delay.</summary>
         public static int DurationOf(RfMove m, bool reduced)
         {
             int ms;
             switch (m)
             {
-                case RfMove.PushIn: case RfMove.PushOut: ms = UiMotionSpec.PushIn; break;
+                case RfMove.PushIn: ms = UiMotionSpec.PushIn; break;
+                case RfMove.PushOut: ms = UiMotionSpec.PushIn; break;
                 case RfMove.PopIn: case RfMove.PopOut: ms = UiMotionSpec.Pop; break;
                 case RfMove.Sheet: ms = UiMotionSpec.SheetIn; break;
                 case RfMove.Dialog: ms = UiMotionSpec.DialogIn; break;
+                case RfMove.Join: case RfMove.Leave: ms = UiMotionSpec.LobbyJoin; break;
+                default: ms = UiMotionSpec.LabelCrossfade; break;
+            }
+            return UiMotionSpec.Duration(ms, reduced);
+        }
+
+        /// <summary>How long the exit's opacity runs (the element is gone when it is transparent).</summary>
+        public static int ExitDurationOf(RfMove m, bool reduced)
+        {
+            int ms;
+            switch (m)
+            {
+                case RfMove.PushIn: case RfMove.PushOut: ms = UiMotionSpec.PushOutFade; break;
+                case RfMove.PopIn: case RfMove.PopOut: ms = UiMotionSpec.Pop; break;
+                case RfMove.Sheet: ms = UiMotionSpec.SheetOut; break;
+                case RfMove.Dialog: ms = UiMotionSpec.DialogOut; break;
                 case RfMove.Join: case RfMove.Leave: ms = UiMotionSpec.LobbyJoin; break;
                 default: ms = UiMotionSpec.LabelCrossfade; break;
             }
@@ -48,13 +80,14 @@ namespace Roomfire.UI.V2
 
         private static void ClearMoves(VisualElement e)
         {
-            foreach (var k in Kinds) e.RemoveFromClassList("rf-m--" + k);
+            foreach (var c in AllClasses) e.RemoveFromClassList(c);
         }
 
-        /// <summary>True while <paramref name="e"/> is hiding or hidden by Hide (it takes no presses).</summary>
+        /// <summary>True while <paramref name="e"/> takes no presses (hiding, or showing with inert).</summary>
         public static bool IsInert(VisualElement e) => e.ClassListContains("rf-m--inert");
 
-        private static void SetInert(VisualElement e, bool inert)
+        /// <summary>Makes <paramref name="e"/> and everything in it ignore presses (the shell's nav lock uses this too).</summary>
+        public static void SetInert(VisualElement e, bool inert)
         {
             if (inert == IsInert(e)) return;
             if (inert)
@@ -71,32 +104,41 @@ namespace Roomfire.UI.V2
             }
         }
 
-        /// <summary>Shows <paramref name="e"/> with an entrance; <paramref name="done"/> runs once it is at rest.</summary>
-        public static void Show(VisualElement e, RfMove move, Action done = null, int delayMs = 0)
+        /// <summary>
+        /// Shows <paramref name="e"/> with an entrance; <paramref name="done"/> runs once it is at rest.
+        /// With <paramref name="inertUntilDone"/> it takes no presses until then (a screen arriving).
+        /// </summary>
+        public static void Show(VisualElement e, RfMove move, Action done = null, int delayMs = 0, bool inertUntilDone = false)
         {
             int g = Bump(e);
             ClearMoves(e);
-            SetInert(e, false);
+            SetInert(e, inertUntilDone);
             e.AddToClassList(ClassOf(move));
             e.AddToClassList("rf-m--off");
             e.style.display = DisplayStyle.Flex;
+            e.style.transitionDelay = delayMs > 0
+                ? new StyleList<TimeValue>(new List<TimeValue> { new TimeValue(delayMs, TimeUnit.Millisecond) })
+                : new StyleList<TimeValue>(StyleKeyword.Null);
             if (e.panel == null)
             {
                 e.RemoveFromClassList("rf-m--off");
+                SetInert(e, false);
                 done?.Invoke();
                 return;
             }
-            if (delayMs > 0) e.style.transitionDelay = new StyleList<TimeValue>(new List<TimeValue> { new TimeValue(delayMs, TimeUnit.Millisecond) });
-            e.schedule.Execute(() =>
+            bool reduced = RfTheme.ReduceMotion(e);
+            int total = DurationOf(move, reduced) + delayMs + (move == RfMove.PushIn && !reduced ? UiMotionSpec.PushInDelay : 0);
+            e.schedule.Execute(() => e.schedule.Execute(() =>
             {
                 if (Generation(e) != g) return;
                 e.RemoveFromClassList("rf-m--off");
-                Await(e, g, DurationOf(move, RfTheme.ReduceMotion(e)) + delayMs, () =>
+                Await(e, g, total, () =>
                 {
-                    if (delayMs > 0) e.style.transitionDelay = StyleKeyword.Null;
+                    if (delayMs > 0) e.style.transitionDelay = new StyleList<TimeValue>(StyleKeyword.Null);
+                    SetInert(e, false);
                     done?.Invoke();
                 });
-            }).ExecuteLater(16);
+            }));
         }
 
         /// <summary>Hides <paramref name="e"/> with an exit, then sets display none and runs <paramref name="done"/>.</summary>
@@ -105,7 +147,8 @@ namespace Roomfire.UI.V2
             int g = Bump(e);
             ClearMoves(e);
             SetInert(e, true);
-            e.AddToClassList(ClassOf(move));
+            e.style.transitionDelay = new StyleList<TimeValue>(StyleKeyword.Null);
+            e.AddToClassList(ExitClassOf(move));
             e.AddToClassList("rf-m--off");
             if (e.panel == null)
             {
@@ -113,7 +156,7 @@ namespace Roomfire.UI.V2
                 done?.Invoke();
                 return;
             }
-            Await(e, g, DurationOf(move, RfTheme.ReduceMotion(e)), () =>
+            Await(e, g, ExitDurationOf(move, RfTheme.ReduceMotion(e)), () =>
             {
                 e.style.display = DisplayStyle.None;
                 done?.Invoke();
@@ -134,19 +177,18 @@ namespace Roomfire.UI.V2
         {
             bool finished = false;
             EventCallback<TransitionEndEvent> onEnd = null;
-            EventCallback<TransitionCancelEvent> onCancel = null;
             void Finish()
             {
                 if (finished) return;
                 finished = true;
                 e.UnregisterCallback(onEnd);
-                e.UnregisterCallback(onCancel);
                 if (Generation(e) == g) finish?.Invoke();
             }
-            onEnd = evt => { if (evt.target == e) Finish(); };
-            onCancel = evt => { if (evt.target == e) Finish(); };
+            onEnd = evt =>
+            {
+                if (evt.target == e && evt.stylePropertyNames.Contains(Opacity)) Finish();
+            };
             e.RegisterCallback(onEnd);
-            e.RegisterCallback(onCancel);
             e.schedule.Execute(Finish).ExecuteLater(UiMotionSpec.FallbackAfter(durationMs));
         }
     }

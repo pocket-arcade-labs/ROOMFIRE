@@ -1,3 +1,4 @@
+using Roomfire.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -5,8 +6,10 @@ namespace Roomfire.UI.V2
 {
     /// <summary>
     /// What sits under the veil. Live: transparent, the AR camera shows through. Frozen (solid
-    /// screens): one frame, blurred once at low resolution and desaturated to .6, so the room is still
-    /// felt but nothing in it competes. The work happens once per freeze, never per frame.
+    /// screens): one frame, scaled down in two GPU steps (1/4, then 1/8), read back without stalling
+    /// the frame (AsyncGPUReadback where supported), blurred once and desaturated to .6, then
+    /// crossfaded in over 200 ms with the veil, so the room is still felt but nothing in it competes.
+    /// The work happens once per freeze, never per frame.
     /// </summary>
     [UxmlElement]
     public partial class RfBackdrop : VisualElement
@@ -14,6 +17,8 @@ namespace Roomfire.UI.V2
         public const float Saturation = 0.6f;
         public const int Downsample = 8;
         private Texture2D _frozen;
+        private VisualElement _incoming;
+        private int _request;
 
         public RfBackdrop()
         {
@@ -25,31 +30,76 @@ namespace Roomfire.UI.V2
 
         public void Live()
         {
+            _request++;
+            _incoming?.RemoveFromHierarchy();
+            _incoming = null;
             style.backgroundImage = StyleKeyword.Null;
             if (_frozen != null) Object.Destroy(_frozen);
             _frozen = null;
         }
 
-        /// <summary>Freezes <paramref name="source"/> (a camera frame): 1/8 size, a box blur, then .6 saturation.</summary>
+        /// <summary>Freezes <paramref name="source"/> (a camera frame): 1/8 size, a box blur, .6 saturation, a 200 ms crossfade.</summary>
         public void Freeze(Texture source)
         {
             if (source == null) { Live(); return; }
+            int id = ++_request;
             int w = Mathf.Max(1, source.width / Downsample), h = Mathf.Max(1, source.height / Downsample);
+            var quarter = RenderTexture.GetTemporary(Mathf.Max(1, source.width / 4), Mathf.Max(1, source.height / 4), 0, RenderTextureFormat.ARGB32);
             var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
-            Graphics.Blit(source, rt);
+            Graphics.Blit(source, quarter);
+            Graphics.Blit(quarter, rt);
+            RenderTexture.ReleaseTemporary(quarter);
+            if (SystemInfo.supportsAsyncGPUReadback)
+            {
+                UnityEngine.Rendering.AsyncGPUReadback.Request(rt, 0, TextureFormat.RGBA32, req =>
+                {
+                    RenderTexture.ReleaseTemporary(rt);
+                    if (req.hasError || id != _request) return;
+                    Finish(req.GetData<Color32>().ToArray(), w, h);
+                });
+                return;
+            }
             var prev = RenderTexture.active;
             RenderTexture.active = rt;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0, false);
+            var read = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            read.ReadPixels(new Rect(0, 0, w, h), 0, 0, false);
             RenderTexture.active = prev;
             RenderTexture.ReleaseTemporary(rt);
-            var px = tex.GetPixels32();
+            var px = read.GetPixels32();
+            Object.Destroy(read);
+            Finish(px, w, h);
+        }
+
+        private void Finish(Color32[] px, int w, int h)
+        {
             BlurAndDesaturate(px, w, h, 2, Saturation);
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             tex.SetPixels32(px);
             tex.Apply(false, true);
-            if (_frozen != null) Object.Destroy(_frozen);
+            var old = _frozen;
             _frozen = tex;
-            style.backgroundImage = new StyleBackground(tex);
+            if (panel == null)
+            {
+                style.backgroundImage = new StyleBackground(tex);
+                if (old != null) Object.Destroy(old);
+                return;
+            }
+            // Crossfade: the new frame fades in over the old one with the veil (200 ms linear), then replaces it.
+            _incoming?.RemoveFromHierarchy();
+            var layer = RfDom.El(this, "rf-backdrop__layer rf-m--off");
+            layer.pickingMode = PickingMode.Ignore;
+            layer.style.backgroundImage = new StyleBackground(tex);
+            _incoming = layer;
+            int id = _request;
+            layer.schedule.Execute(() => layer.schedule.Execute(() => layer.RemoveFromClassList("rf-m--off")));
+            layer.schedule.Execute(() =>
+            {
+                if (id != _request || _frozen != tex) return;
+                style.backgroundImage = new StyleBackground(tex);
+                layer.RemoveFromHierarchy();
+                if (_incoming == layer) _incoming = null;
+                if (old != null) Object.Destroy(old);
+            }).ExecuteLater(UiMotionSpec.FallbackAfter(UiMotionSpec.Veil));
         }
 
         /// <summary>Two passes of a separable box blur of the given radius, then a saturation mix toward luma.</summary>

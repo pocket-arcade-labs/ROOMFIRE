@@ -12,7 +12,8 @@ namespace Roomfire.Tests.UiV2
     /// <summary>
     /// RfShell on a live UI Toolkit panel (rendering into a RenderTexture so no screen is needed):
     /// screens push and pop, a covered screen ends hidden and inert, back closes a dialog before it pops,
-    /// Home hands back to the system, chrome follows the screen, and the toast host coalesces.
+    /// Home hands back to the system, chrome follows the screen, the toast host coalesces, the nav lock
+    /// drops a double tap, an interrupting ResetTo lands and unlocks, and no dialog outlives its flow.
     /// The stack and toast rules themselves are covered in Roomfire.Core (UiScreenStackTests,
     /// UiToastQueueTests).
     /// </summary>
@@ -94,10 +95,18 @@ namespace Roomfire.Tests.UiV2
 
         private static bool Hidden(VisualElement e) => e.resolvedStyle.display == DisplayStyle.None;
 
+        /// <summary>Home, at rest: the shell is locked while the first screen fades in.</summary>
+        private IEnumerator AtHome()
+        {
+            _shell.ResetTo("home");
+            yield return Settle();
+            Assert.IsFalse(_shell.IsBusy, "the nav lock opens once the first screen is at rest");
+        }
+
         [UnityTest]
         public IEnumerator PushHidesTheCoveredScreenAndPopBringsItBack()
         {
-            _shell.ResetTo("home");
+            yield return AtHome();
             _shell.Push("lobby");
             yield return Settle();
             Assert.AreSame(_lobby, _shell.Current);
@@ -117,7 +126,7 @@ namespace Roomfire.Tests.UiV2
         [UnityTest]
         public IEnumerator BackClosesTheDialogFirstThenAsksThenPassesToTheSystem()
         {
-            _shell.ResetTo("home");
+            yield return AtHome();
             _shell.Push("lobby");
             yield return Settle();
             var dialog = new RfDialog { Title = "Close the room?" };
@@ -142,8 +151,7 @@ namespace Roomfire.Tests.UiV2
         [UnityTest]
         public IEnumerator ChromeFollowsTheScreen()
         {
-            _shell.ResetTo("home");
-            yield return Settle();
+            yield return AtHome();
             Assert.IsTrue(Hidden(_shell.TopBand), "home has no top band");
             Assert.IsTrue(Hidden(_shell.PrimaryButton), "home has no persistent primary");
 
@@ -170,6 +178,82 @@ namespace Roomfire.Tests.UiV2
             Assert.AreEqual("Dana and 2 others joined", host.Queue.Current.Text);
             var title = host.Q<Label>(className: "rf-toast__title");
             Assert.AreEqual("DANA AND 2 OTHERS JOINED", title.text);
+        }
+        [UnityTest]
+        public IEnumerator TheNavLockDropsASecondPushInTheSameFrame()
+        {
+            yield return AtHome();
+            _shell.Push("lobby");
+            _shell.Push("modes");
+            Assert.IsTrue(_shell.IsBusy);
+            Assert.IsTrue(_shell.HandleBack(), "back mid-travel is consumed");
+            yield return Settle();
+            Assert.AreSame(_lobby, _shell.Current, "a double tap moves one screen");
+            Assert.AreEqual(2, _shell.Stack.Count);
+            Assert.IsNull(_modes.parent);
+        }
+
+        [UnityTest]
+        public IEnumerator ResetToMidTravelLandsAndUnlocks()
+        {
+            yield return AtHome();
+            _shell.Push("lobby");
+            yield return null;
+            Assert.IsTrue(_shell.IsBusy);
+            _shell.ResetTo("home");
+            yield return Settle();
+            Assert.AreSame(_home, _shell.Current);
+            Assert.IsFalse(_shell.IsBusy, "an interrupted change never leaves the UI locked");
+            Assert.IsFalse(Hidden(_home));
+            Assert.IsFalse(RfMotion.IsInert(_home));
+            Assert.IsFalse(RfMotion.IsInert(_shell.Screens));
+            Assert.IsNull(_lobby.parent, "the screen that left the stack leaves the tree");
+
+            _shell.Push("modes");
+            yield return Settle();
+            Assert.AreSame(_modes, _shell.Current, "navigation works after the interrupt");
+        }
+
+        [UnityTest]
+        public IEnumerator ResetToClosesAnOpenDialog()
+        {
+            yield return AtHome();
+            _shell.Push("lobby");
+            yield return Settle();
+            var dialog = new RfDialog { Title = "Close the room?" };
+            Assert.IsTrue(_shell.ShowDialog("close-room", dialog));
+            Assert.IsFalse(_shell.ShowDialog("close-room", new RfDialog()), "one dialog per id");
+            yield return Settle();
+            Assert.AreEqual(1, _shell.Overlays.childCount);
+
+            _shell.ResetTo("home");
+            yield return Settle();
+            Assert.AreEqual(0, _shell.Stack.OverlayCount);
+            Assert.IsNull(dialog.parent, "no dialog outlives the flow that opened it");
+            Assert.AreEqual(0, _shell.Overlays.childCount);
+        }
+
+        [UnityTest]
+        public IEnumerator BackOnAnAskDialogAsksIt()
+        {
+            yield return AtHome();
+            var dialog = new RfDialog { Title = "Leave the room?" };
+            int cancelled = 0;
+            dialog.cancelled += () => cancelled++;
+            _shell.ShowDialog("leave", dialog, UiBackPolicy.Ask);
+            yield return Settle();
+            Assert.IsTrue(_shell.HandleBack());
+            Assert.AreEqual(1, cancelled, "with no backRequested handler, back is the dialog's CANCEL");
+            Assert.AreEqual(1, _shell.Stack.OverlayCount, "the dialog decides; back alone does not close it");
+        }
+
+        [UnityTest]
+        public IEnumerator TheToastHostTakesNoTaps()
+        {
+            yield return AtHome();
+            Assert.AreEqual(PickingMode.Ignore, _shell.Toasts.pickingMode);
+            var toast = _shell.Toasts.Q(className: "rf-toast");
+            Assert.AreEqual(PickingMode.Ignore, toast.pickingMode, "toasts never block a tap on the screen under them");
         }
     }
 }
