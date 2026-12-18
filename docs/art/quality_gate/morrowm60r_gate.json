@@ -54,10 +54,10 @@
    "rough_std": 0.087,
    "bake_error_area": 0.0117,
    "lump_measured_share": 0.52,
-   "lump_p50_deg": 2.95,
-   "lump_p75_deg": 7.65,
-   "lumpy_area": 0.607,
-   "lump_band_area": 0.492
+   "lump_p50_deg": 2.34,
+   "lump_p75_deg": 6.29,
+   "lumpy_area": 0.545,
+   "lump_band_area": 0.531
   },
   "fp_seen": {
    "area_cm2": 793.6,
@@ -67,10 +67,10 @@
    "rough_std": 0.069,
    "bake_error_area": 0.0114,
    "lump_measured_share": 0.506,
-   "lump_p50_deg": 2.9,
-   "lump_p75_deg": 8.43,
-   "lumpy_area": 0.607,
-   "lump_band_area": 0.463
+   "lump_p50_deg": 2.48,
+   "lump_p75_deg": 6.83,
+   "lumpy_area": 0.565,
+   "lump_band_area": 0.498
   },
   "occlusion_in_ms_green": false,
   "occlusion_map": true
@@ -84,10 +84,10 @@
    "rough_std": 0.059,
    "bake_error_area": 0.0281,
    "lump_measured_share": 0.553,
-   "lump_p50_deg": 1.13,
-   "lump_p75_deg": 2.33,
-   "lumpy_area": 0.281,
-   "lump_band_area": 0.804
+   "lump_p50_deg": 0.75,
+   "lump_p75_deg": 1.68,
+   "lumpy_area": 0.219,
+   "lump_band_area": 0.619
   },
   "bipod": {
    "area_cm2": 791.8,
@@ -97,10 +97,10 @@
    "rough_std": 0.059,
    "bake_error_area": 0.0152,
    "lump_measured_share": 0.441,
-   "lump_p50_deg": 2.76,
-   "lump_p75_deg": 4.61,
-   "lumpy_area": 0.639,
-   "lump_band_area": 0.654
+   "lump_p50_deg": 1.98,
+   "lump_p75_deg": 3.57,
+   "lumpy_area": 0.495,
+   "lump_band_area": 0.74
   },
   "body": {
    "area_cm2": 1318.5,
@@ -110,10 +110,10 @@
    "rough_std": 0.063,
    "bake_error_area": 0.0082,
    "lump_measured_share": 0.445,
-   "lump_p50_deg": 2.18,
-   "lump_p75_deg": 5.63,
-   "lumpy_area": 0.523,
-   "lump_band_area": 0.493
+   "lump_p50_deg": 1.83,
+   "lump_p75_deg": 4.4,
+   "lumpy_area": 0.474,
+   "lump_band_area": 0.543
   },
   "butt_plate": {
    "area_cm2": 119.8,
@@ -123,10 +123,10 @@
    "rough_std": 0.037,
    "bake_error_area": 0.0029,
    "lump_measured_share": 0.674,
-   "lump_p50_deg": 0.72,
-   "lump_p75_deg": 2.03,
-   "lumpy_area": 0.254,
-   "lump_band_area": 0.447
+   "lump_p50_deg": 0.62,
+   "lump_p75_deg": 1.55,
+   "lumpy_area": 0.194,
+   "lump_band_area": 0.492
   },
   "feed_cover": {
    "area_cm2": 291.6,
@@ -136,10 +136,10 @@
    "rough_std": 0.057,
    "bake_error_area": 0.0102,
    "lump_measured_share": 0.636,
-   "lump_p50_deg": 1.53,
-   "lump_p75_deg": 3.41,
-   "lumpy_area": 0.416,
-   "lump_band_area": 0.546
+   "lump_p50_deg": 1.27,
+   "lump_p75_deg": 2.8,
+   "lumpy_area": 0.354,
+   "lump_band_area": 0.565
   },
   "flash_hider": {
    "area_cm2": 172.6,
@@ -149,10 +149,10 @@
    "rough_std": 0.056,
    "bake_error_area": 0.0305,
    "lump_measured_share": 0.4,
-   "lump_p50_deg": 7.99,
-   "lump_p75_deg": 12.07,
-   "lumpy_area": 0.967,
-   "lump_band_area": 0.154
+   "lump_p50_deg": 5.8,
+   "lump_p75_deg": 8.87,
+   "lumpy_area": 0.919,
+   "lump_band_area": 0.319
   },
   "forearm": {
    "area_cm2": 489.5,
@@ -162,10 +162,10 @@
    "rough_std": 0.04,
    "bake_error_area": 0.0009,
    "lump_measured_share": 0.748,
-   "lump_p50_deg": 9.59,
-   "lump_p75_deg": 12.12,
-   "lumpy_area": 0.95,
-   "lump_band_area": 0.122
+   "lump_p50_deg": 8.66,
+   "lump_p75_deg": 11.24,
+   "lumpy_area": 0.943,
+   "lump_band_area": 0.155
   },
   "front_sight": {
    "area_cm2": 73.3,
@@ -175,10 +175,10 @@
    "rough_std": 0.047,
    "bake_error_area": 0.0354,
    "lump_measured_share": 0.406,
-   "lump_p50_deg": 1.78,
-   "lump_p75_deg": 5.73,
-   "lumpy_area": 0.478,
-   "lump_band_area": 0.429
+   "lump_p50_deg": 1.6,
+   "lump_p75_deg": 5.49,
+   "lumpy_area": 0.456,
+   "lump_band_area": 0.438
   },
   "grip": {
    "area_cm2": 209.5,
@@ -188,10 +188,10 @@
    "rough_std": 0.051,
    "bake_error_area": 0.0306,
    "lump_measured_share": 0.661,
-   "lump_p50_deg": 2.84,
-   "lump_p75_deg": 8.04,
-   "lumpy_area": 0.637,
-   "lump_band_area": 0.603
+   "lump_p50_deg": 2.42,
+   "lump_p75_deg": 6.71,
+   "lumpy_area": 0.583,
+   "lump_band_area": 0.656
   },
   "grip_left_front": {
    "area_cm2": 6.0,
@@ -201,10 +201,10 @@
    "rough_std": 0.07,
    "bake_error_area": 0.0084,
    "lump_measured_share": 0.451,
-   "lump_p50_deg": 7.74,
-   "lump_p75_deg": 10.72,
-   "lumpy_area": 0.946,
-   "lump_band_area": 0.125
+   "lump_p50_deg": 5.95,
+   "lump_p75_deg": 8.7,
+   "lumpy_area": 0.936,
+   "lump_band_area": 0.173
   },
   "rear_sight": {
    "area_cm2": 51.1,
@@ -214,10 +214,10 @@
    "rough_std": 0.051,
    "bake_error_area": 0.0255,
    "lump_measured_share": 0.214,
-   "lump_p50_deg": 6.34,
-   "lump_p75_deg": 13.62,
-   "lumpy_area": 0.916,
-   "lump_band_area": 0.265
+   "lump_p50_deg": 4.99,
+   "lump_p75_deg": 10.64,
+   "lumpy_area": 0.905,
+   "lump_band_area": 0.356
   },
   "safety_l": {
    "area_cm2": 3.4,
@@ -227,10 +227,10 @@
    "rough_std": 0.079,
    "bake_error_area": 0.0097,
    "lump_measured_share": 0.306,
-   "lump_p50_deg": 4.2,
-   "lump_p75_deg": 5.14,
-   "lumpy_area": 0.818,
-   "lump_band_area": 0.455
+   "lump_p50_deg": 2.08,
+   "lump_p75_deg": 3.09,
+   "lumpy_area": 0.514,
+   "lump_band_area": 0.926
   },
   "safety_r": {
    "area_cm2": 5.8,
@@ -240,10 +240,10 @@
    "rough_std": 0.089,
    "bake_error_area": 0.0215,
    "lump_measured_share": 0.145,
-   "lump_p50_deg": 6.14,
-   "lump_p75_deg": 9.77,
-   "lumpy_area": 0.91,
-   "lump_band_area": 0.248
+   "lump_p50_deg": 5.41,
+   "lump_p75_deg": 8.63,
+   "lumpy_area": 0.905,
+   "lump_band_area": 0.271
   },
   "shoulder_rest": {
    "area_cm2": 18.2,
@@ -253,10 +253,10 @@
    "rough_std": 0.061,
    "bake_error_area": 0.0129,
    "lump_measured_share": 0.164,
-   "lump_p50_deg": 7.9,
-   "lump_p75_deg": 11.46,
-   "lumpy_area": 0.988,
-   "lump_band_area": 0.18
+   "lump_p50_deg": 6.37,
+   "lump_p75_deg": 9.49,
+   "lumpy_area": 0.963,
+   "lump_band_area": 0.224
   },
   "sights": {
    "area_cm2": 5.8,
@@ -279,10 +279,10 @@
    "rough_std": 0.051,
    "bake_error_area": 0.0021,
    "lump_measured_share": 0.56,
-   "lump_p50_deg": 4.26,
-   "lump_p75_deg": 6.97,
-   "lumpy_area": 0.973,
-   "lump_band_area": 0.446
+   "lump_p50_deg": 3.47,
+   "lump_p75_deg": 5.74,
+   "lumpy_area": 0.824,
+   "lump_band_area": 0.598
   },
   "stock": {
    "area_cm2": 606.1,
@@ -292,10 +292,10 @@
    "rough_std": 0.039,
    "bake_error_area": 0.0029,
    "lump_measured_share": 0.555,
-   "lump_p50_deg": 2.44,
-   "lump_p75_deg": 6.09,
-   "lumpy_area": 0.571,
-   "lump_band_area": 0.62
+   "lump_p50_deg": 2.01,
+   "lump_p75_deg": 5.34,
+   "lumpy_area": 0.502,
+   "lump_band_area": 0.67
   },
   "stock_latch_l": {
    "area_cm2": 8.6,
@@ -305,10 +305,10 @@
    "rough_std": 0.08,
    "bake_error_area": 0.0003,
    "lump_measured_share": 0.286,
-   "lump_p50_deg": 12.23,
-   "lump_p75_deg": 16.85,
-   "lumpy_area": 1.0,
-   "lump_band_area": 0.122
+   "lump_p50_deg": 9.22,
+   "lump_p75_deg": 14.11,
+   "lumpy_area": 0.963,
+   "lump_band_area": 0.156
   },
   "stock_latch_r": {
    "area_cm2": 9.0,
@@ -318,10 +318,10 @@
    "rough_std": 0.083,
    "bake_error_area": 0.0015,
    "lump_measured_share": 0.115,
-   "lump_p50_deg": 7.84,
-   "lump_p75_deg": 11.23,
-   "lumpy_area": 0.984,
-   "lump_band_area": 0.183
+   "lump_p50_deg": 7.13,
+   "lump_p75_deg": 9.68,
+   "lumpy_area": 0.981,
+   "lump_band_area": 0.248
   },
   "trigger": {
    "area_cm2": 6.7,
@@ -331,10 +331,10 @@
    "rough_std": 0.048,
    "bake_error_area": 0.0175,
    "lump_measured_share": 0.285,
-   "lump_p50_deg": 2.95,
-   "lump_p75_deg": 5.01,
-   "lumpy_area": 0.642,
-   "lump_band_area": 0.457
+   "lump_p50_deg": 2.71,
+   "lump_p75_deg": 4.73,
+   "lumpy_area": 0.604,
+   "lump_band_area": 0.496
   }
  },
  "zones": {},
@@ -359,17 +359,16 @@
   ],
   "max_error_px": 0.19
  },
- "turntable": "docs/art/quality_gate/morrowm60r_turntable.jpg",
  "fails": [
   "2 non-manifold edges",
   "hot texel density 41 px/cm < 100",
   "texel density elsewhere 41 px/cm < 50",
   "bake error area 1.17% > 0.50%",
   "metallic coverage 0.0% outside 0.1-60.0%",
-  "lumpy: all median residual 2.95 deg > 0.80",
-  "lumpy: all 49% of the area in the lump band [0.5, 4.0] deg > 30%",
-  "lumpy: fp_seen median residual 2.90 deg > 0.80",
-  "lumpy: fp_seen 46% of the area in the lump band [0.5, 4.0] deg > 30%"
+  "lumpy: all median residual 2.34 deg > 0.80",
+  "lumpy: all 53% of the area in the lump band [0.5, 4.0] deg > 30%",
+  "lumpy: fp_seen median residual 2.48 deg > 0.80",
+  "lumpy: fp_seen 50% of the area in the lump band [0.5, 4.0] deg > 30%"
  ],
  "warnings": [],
  "pass": false

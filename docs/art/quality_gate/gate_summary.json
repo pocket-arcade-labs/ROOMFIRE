@@ -32,10 +32,10 @@
     "rough_std": 0.106,
     "bake_error_area": 0.0186,
     "lump_measured_share": 0.474,
-    "lump_p50_deg": 1.49,
-    "lump_p75_deg": 2.38,
-    "lumpy_area": 0.305,
-    "lump_band_area": 0.77
+    "lump_p50_deg": 1.43,
+    "lump_p75_deg": 1.98,
+    "lumpy_area": 0.247,
+    "lump_band_area": 0.744
    },
    "fp_seen": {
     "area_cm2": 543.8,
@@ -45,10 +45,10 @@
     "rough_std": 0.107,
     "bake_error_area": 0.0328,
     "lump_measured_share": 0.356,
-    "lump_p50_deg": 1.58,
-    "lump_p75_deg": 3.39,
-    "lumpy_area": 0.397,
-    "lump_band_area": 0.606
+    "lump_p50_deg": 1.43,
+    "lump_p75_deg": 2.91,
+    "lumpy_area": 0.351,
+    "lump_band_area": 0.597
    },
    "occlusion_in_ms_green": false,
    "occlusion_map": true
@@ -81,10 +81,10 @@
    "3 non-manifold edges",
    "hot texel density 50 px/cm < 100",
    "bake error area 1.86% > 0.50%",
-   "lumpy: all median residual 1.49 deg > 0.80",
-   "lumpy: all 77% of the area in the lump band [0.5, 4.0] deg > 30%",
-   "lumpy: fp_seen median residual 1.58 deg > 0.80",
-   "lumpy: fp_seen 61% of the area in the lump band [0.5, 4.0] deg > 30%"
+   "lumpy: all median residual 1.43 deg > 0.80",
+   "lumpy: all 74% of the area in the lump band [0.5, 4.0] deg > 30%",
+   "lumpy: fp_seen median residual 1.43 deg > 0.80",
+   "lumpy: fp_seen 60% of the area in the lump band [0.5, 4.0] deg > 30%"
   ]
  },
  "CorvinAR7": {
@@ -252,10 +252,10 @@
     "rough_std": 0.088,
     "bake_error_area": 0.0134,
     "lump_measured_share": 0.477,
-    "lump_p50_deg": 2.54,
-    "lump_p75_deg": 5.61,
-    "lumpy_area": 0.592,
-    "lump_band_area": 0.591
+    "lump_p50_deg": 2.19,
+    "lump_p75_deg": 4.58,
+    "lumpy_area": 0.538,
+    "lump_band_area": 0.645
    },
    "fp_seen": {
     "area_cm2": 705.7,
@@ -265,10 +265,10 @@
     "rough_std": 0.086,
     "bake_error_area": 0.0218,
     "lump_measured_share": 0.423,
-    "lump_p50_deg": 3.1,
-    "lump_p75_deg": 6.39,
-    "lumpy_area": 0.662,
-    "lump_band_area": 0.537
+    "lump_p50_deg": 2.62,
+    "lump_p75_deg": 5.29,
+    "lumpy_area": 0.611,
+    "lump_band_area": 0.596
    },
    "occlusion_in_ms_green": false,
    "occlusion_map": true
@@ -299,10 +299,10 @@
   "fails": [
    "hot texel density 58 px/cm < 100",
    "bake error area 1.34% > 0.50%",
-   "lumpy: all median residual 2.54 deg > 0.80",
-   "lumpy: all 59% of the area in the lump band [0.5, 4.0] deg > 30%",
-   "lumpy: fp_seen median residual 3.10 deg > 0.80",
-   "lumpy: fp_seen 54% of the area in the lump band [0.5, 4.0] deg > 30%"
+   "lumpy: all median residual 2.19 deg > 0.80",
+   "lumpy: all 64% of the area in the lump band [0.5, 4.0] deg > 30%",
+   "lumpy: fp_seen median residual 2.62 deg > 0.80",
+   "lumpy: fp_seen 60% of the area in the lump band [0.5, 4.0] deg > 30%"
   ]
  },
  "MorrowM60R": {
@@ -338,10 +338,10 @@
     "rough_std": 0.087,
     "bake_error_area": 0.0117,
     "lump_measured_share": 0.52,
-    "lump_p50_deg": 2.95,
-    "lump_p75_deg": 7.65,
-    "lumpy_area": 0.607,
-    "lump_band_area": 0.492
+    "lump_p50_deg": 2.34,
+    "lump_p75_deg": 6.29,
+    "lumpy_area": 0.545,
+    "lump_band_area": 0.531
    },
    "fp_seen": {
     "area_cm2": 793.6,
@@ -351,10 +351,10 @@
     "rough_std": 0.069,
     "bake_error_area": 0.0114,
     "lump_measured_share": 0.506,
-    "lump_p50_deg": 2.9,
-    "lump_p75_deg": 8.43,
-    "lumpy_area": 0.607,
-    "lump_band_area": 0.463
+    "lump_p50_deg": 2.48,
+    "lump_p75_deg": 6.83,
+    "lumpy_area": 0.565,
+    "lump_band_area": 0.498
    },
    "occlusion_in_ms_green": false,
    "occlusion_map": true
@@ -388,10 +388,10 @@
    "texel density elsewhere 41 px/cm < 50",
    "bake error area 1.17% > 0.50%",
    "metallic coverage 0.0% outside 0.1-60.0%",
-   "lumpy: all median residual 2.95 deg > 0.80",
-   "lumpy: all 49% of the area in the lump band [0.5, 4.0] deg > 30%",
-   "lumpy: fp_seen median residual 2.90 deg > 0.80",
-   "lumpy: fp_seen 46% of the area in the lump band [0.5, 4.0] deg > 30%"
+   "lumpy: all median residual 2.34 deg > 0.80",
+   "lumpy: all 53% of the area in the lump band [0.5, 4.0] deg > 30%",
+   "lumpy: fp_seen median residual 2.48 deg > 0.80",
+   "lumpy: fp_seen 50% of the area in the lump band [0.5, 4.0] deg > 30%"
   ]
  },
  "TallowDMR": {
@@ -427,10 +427,10 @@
     "rough_std": 0.059,
     "bake_error_area": 0.0082,
     "lump_measured_share": 0.614,
-    "lump_p50_deg": 0.8,
-    "lump_p75_deg": 2.65,
-    "lumpy_area": 0.296,
-    "lump_band_area": 0.454
+    "lump_p50_deg": 0.64,
+    "lump_p75_deg": 2.15,
+    "lumpy_area": 0.261,
+    "lump_band_area": 0.412
    },
    "fp_seen": {
     "area_cm2": 688.9,
@@ -440,10 +440,10 @@
     "rough_std": 0.063,
     "bake_error_area": 0.0152,
     "lump_measured_share": 0.589,
-    "lump_p50_deg": 1.59,
-    "lump_p75_deg": 5.92,
-    "lumpy_area": 0.45,
-    "lump_band_area": 0.454
+    "lump_p50_deg": 1.38,
+    "lump_p75_deg": 4.73,
+    "lumpy_area": 0.425,
+    "lump_band_area": 0.463
    },
    "occlusion_in_ms_green": false,
    "occlusion_map": true
@@ -477,9 +477,9 @@
    "hot texel density 54 px/cm < 100",
    "bake error area 0.82% > 0.50%",
    "metallic coverage 0.0% outside 0.1-60.0%",
-   "lumpy: all 45% of the area in the lump band [0.5, 4.0] deg > 30%",
-   "lumpy: fp_seen median residual 1.59 deg > 0.80",
-   "lumpy: fp_seen 45% of the area in the lump band [0.5, 4.0] deg > 30%"
+   "lumpy: all 41% of the area in the lump band [0.5, 4.0] deg > 30%",
+   "lumpy: fp_seen median residual 1.38 deg > 0.80",
+   "lumpy: fp_seen 46% of the area in the lump band [0.5, 4.0] deg > 30%"
   ]
  },
  "WaspVK9": {
@@ -515,10 +515,10 @@
     "rough_std": 0.076,
     "bake_error_area": 0.0207,
     "lump_measured_share": 0.248,
-    "lump_p50_deg": 3.39,
-    "lump_p75_deg": 9.15,
-    "lumpy_area": 0.638,
-    "lump_band_area": 0.411
+    "lump_p50_deg": 2.84,
+    "lump_p75_deg": 8.24,
+    "lumpy_area": 0.566,
+    "lump_band_area": 0.434
    },
    "fp_seen": {
     "area_cm2": 249.2,
@@ -528,10 +528,10 @@
     "rough_std": 0.078,
     "bake_error_area": 0.0237,
     "lump_measured_share": 0.24,
-    "lump_p50_deg": 2.7,
-    "lump_p75_deg": 11.64,
-    "lumpy_area": 0.559,
-    "lump_band_area": 0.456
+    "lump_p50_deg": 2.25,
+    "lump_p75_deg": 9.78,
+    "lumpy_area": 0.514,
+    "lump_band_area": 0.466
    },
    "occlusion_in_ms_green": false,
    "occlusion_map": true
@@ -563,10 +563,10 @@
    "hot texel density 46 px/cm < 100",
    "texel density elsewhere 46 px/cm < 50",
    "bake error area 2.07% > 0.50%",
-   "lumpy: all median residual 3.39 deg > 0.80",
-   "lumpy: all 41% of the area in the lump band [0.5, 4.0] deg > 30%",
-   "lumpy: fp_seen median residual 2.70 deg > 0.80",
-   "lumpy: fp_seen 46% of the area in the lump band [0.5, 4.0] deg > 30%"
+   "lumpy: all median residual 2.84 deg > 0.80",
+   "lumpy: all 43% of the area in the lump band [0.5, 4.0] deg > 30%",
+   "lumpy: fp_seen median residual 2.25 deg > 0.80",
+   "lumpy: fp_seen 47% of the area in the lump band [0.5, 4.0] deg > 30%"
   ]
  }
 }

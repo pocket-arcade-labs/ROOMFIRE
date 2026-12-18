@@ -58,13 +58,15 @@ The residual now comes from fitting the normal as an affine function of the 3D s
 rather than of the texel coordinates. A flat's normal is constant and a cylinder's or sphere's is
 (p - c) / r, so both fit exactly; against the unwrap, a perfect 15 mm tube already sat at 0.4 to
 0.6 deg, on the lump band's edge. Re-measured with the new fit (`--no-render`, maps as shipped
-before the rebuild; the five other weapons' stored reports above predate the change):
+before the rebuild). The five other weapons' stored reports (`<name>_gate.json`) were re-run on
+the new fit and hold these numbers; their fail counts are unchanged from the baseline table, which
+stays as measured with the old fit:
 
 | Weapon | lump p50 deg / band (all) | lump p50 / band (fp seen) |
 |---|---|---|
 | Bastion12 | 1.43 / 74% | 1.43 / 60% |
 | CorvinAR7 (generated, baseline) | 2.30 / 57% | 2.74 / 51% |
-| HaldenPDW4 | 2.19 / 65% | 2.62 / 60% |
+| HaldenPDW4 | 2.19 / 64% | 2.62 / 60% |
 | MorrowM60R | 2.34 / 53% | 2.48 / 50% |
 | TallowDMR | 0.64 / 41% | 1.38 / 46% |
 | WaspVK9 | 2.84 / 43% | 2.25 / 47% |
