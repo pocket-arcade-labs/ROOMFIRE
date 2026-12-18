@@ -1,4 +1,5 @@
 using Roomfire.CameraRig;
+using Roomfire.Core;
 using Unity.Collections;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
@@ -7,47 +8,40 @@ using UnityEngine.XR.ARSubsystems;
 namespace Roomfire.Multiplayer
 {
     /// <summary>
-    /// Maps a screen viewport point into a camera-space mask, for a portrait app showing the
-    /// camera image scaled to fill the screen (centre crop). Masks are body shapes only.
+    /// Looks up a viewport point in a camera-space body mask, for the camera image scaled to fill
+    /// the screen (centre crop), in either landscape side (BodyMaskMap does the mapping).
     /// </summary>
     public static class BodyMask
     {
+        /// <summary>The current screen orientation in the engine-free form.</summary>
+        public static DisplayTurn Display
+        {
+            get
+            {
+                switch (Screen.orientation)
+                {
+                    case ScreenOrientation.Portrait: return DisplayTurn.Portrait;
+                    case ScreenOrientation.PortraitUpsideDown: return DisplayTurn.PortraitUpsideDown;
+                    case ScreenOrientation.LandscapeRight: return DisplayTurn.LandscapeRight;
+                    default: return DisplayTurn.LandscapeLeft;
+                }
+            }
+        }
+
         /// <summary>
-        /// Is any mask value within ~2% of the screen around <paramref name="vp"/> at or above <paramref name="threshold"/>?
-        /// <paramref name="landscape"/>: the mask is in the sensor's landscape orientation (ARKit);
-        /// otherwise it is upright portrait (ML Kit with rotation applied).
+        /// Is any mask value within ~2% of the screen around <paramref name="vp"/> at or above
+        /// <paramref name="threshold"/>? <paramref name="turnCw"/>: the clockwise turn that makes
+        /// the mask upright on the screen (BodyMaskMap.StencilTurn for ARKit; 0 for ML Kit's upright mask).
         /// </summary>
-        public static bool Hit(byte[] mask, int w, int h, bool landscape, Vector2 vp, byte threshold)
+        public static bool Hit(byte[] mask, int w, int h, int turnCw, Vector2 vp, byte threshold)
         {
             if (mask == null || w <= 0 || h <= 0) return false;
-            float screenAspect = (float)Mathf.Max(1, Screen.width) / Mathf.Max(1, Screen.height); // < 1 in portrait
-            // The upright image's width / height.
-            float imageAspect = landscape ? (float)h / w : (float)w / h;
-            float fracX = 1f, fracY = 1f;
-            if (screenAspect < imageAspect) fracX = screenAspect / imageAspect; // image wider: sides cropped
-            else fracY = imageAspect / screenAspect;                          // image taller: top/bottom cropped
-
+            float screenAspect = (float)Mathf.Max(1, Screen.width) / Mathf.Max(1, Screen.height);
             const float r = 0.02f;
             for (int dy = -1; dy <= 1; dy++)
             for (int dx = -1; dx <= 1; dx++)
             {
-                // Upright image coordinates, origin top-left, 0..1.
-                float ux = 0.5f + (vp.x + dx * r - 0.5f) * fracX;
-                float uy = 0.5f + (0.5f - (vp.y + dy * r)) * fracY;
-                if (ux < 0f || ux > 1f || uy < 0f || uy > 1f) continue;
-                int px, py;
-                if (landscape)
-                {
-                    // Portrait is the sensor image turned 90 degrees clockwise: upright x runs
-                    // against sensor y, upright y runs along sensor x.
-                    px = Mathf.Clamp((int)(uy * w), 0, w - 1);
-                    py = Mathf.Clamp((int)((1f - ux) * h), 0, h - 1);
-                }
-                else
-                {
-                    px = Mathf.Clamp((int)(ux * w), 0, w - 1);
-                    py = Mathf.Clamp((int)(uy * h), 0, h - 1);
-                }
+                if (!BodyMaskMap.Pixel(w, h, turnCw, screenAspect, vp.x + dx * r, vp.y + dy * r, out int px, out int py)) continue;
                 if (mask[py * w + px] >= threshold) return true;
             }
             return false;
@@ -87,7 +81,7 @@ namespace Roomfire.Multiplayer
                     Copy(plane.data, plane.rowStride, plane.pixelStride, _w, _h, _mask);
                 }
             }
-            return BodyMask.Hit(_mask, _w, _h, true, vp, 128);
+            return BodyMask.Hit(_mask, _w, _h, BodyMaskMap.StencilTurn(BodyMask.Display), vp, 128);
         }
 
         private static void Copy(NativeArray<byte> src, int rowStride, int pixelStride, int w, int h, byte[] dst)
@@ -109,6 +103,8 @@ namespace Roomfire.Multiplayer
         private const float Interval = 0.2f;
         private const float MaxMaskAge = 0.5f;
         private const string JavaClass = "com.pocketarcade.roomfire.BodySegmenter";
+        /// <summary>Back camera mounting, degrees clockwise from the natural portrait (Camera2 SENSOR_ORIENTATION).</summary>
+        private const int BackSensorOrientation = 90;
 
         private readonly ARCameraManager _camera;
         private readonly AndroidJavaClass _java;
@@ -153,8 +149,10 @@ namespace Roomfire.Multiplayer
                 QrScanner.Downsample(plane.data, plane.rowStride, plane.pixelStride, w, h, _luma);
             }
             System.Buffer.BlockCopy(_luma, 0, _send, 0, _luma.Length);
-            // Back camera on portrait phones: the sensor is mounted 90 degrees from upright.
-            _java.CallStatic<bool>("submit", _send, w, h, 90);
+            // The back camera's sensor is mounted 90 degrees from the phone's natural portrait on
+            // nearly every phone; less the display's turn that is 0 in LandscapeLeft and 180 in
+            // LandscapeRight, so ML Kit sees the people upright and returns an upright mask.
+            _java.CallStatic<bool>("submit", _send, w, h, BodyMaskMap.SensorRotation(BackSensorOrientation, BodyMask.Display));
         }
 
         public bool BodyAt(Vector2 vp)
@@ -173,7 +171,7 @@ namespace Roomfire.Multiplayer
                 _maskAt = Time.unscaledTime;
             }
             if (Time.unscaledTime - _maskAt > MaxMaskAge) return false;
-            return BodyMask.Hit(_mask, _w, _h, false, vp, 128);
+            return BodyMask.Hit(_mask, _w, _h, 0, vp, 128);
         }
     }
 
