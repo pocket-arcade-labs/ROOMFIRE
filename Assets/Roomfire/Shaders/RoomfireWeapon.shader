@@ -218,7 +218,7 @@ Shader "Roomfire/Weapon"
 
             // Karis' analytic fit of the split-sum environment BRDF (Unreal's EnvBRDFApprox, "Physically
             // Based Shading on Mobile", 2014). Unlike URP's lerp(F0, grazing, (1 - N.V)^4) / (r2 + 1) it
-            // keeps a rough surface's grazing reflectance low (perceptual roughness 0.55, N.V 0.05: 0.18
+            // keeps a rough surface's grazing reflectance low (perceptual roughness 0.55, N.V 0.05: 0.12
             // against URP's 0.37 for F0 0.04), which is what kept dark tops from going chalky.
             half3 EnvironmentBRDFApprox(half3 f0, half perceptualRoughness, half NoV)
             {

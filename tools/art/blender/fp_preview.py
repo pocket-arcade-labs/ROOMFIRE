@@ -59,7 +59,8 @@ backdrop photo, and composites the result over the photo in linear light as the 
     lerp(F0, grazing, (1 - N.V)^4) / (r2 + 1) x AO, no reflection tint, shoulder, rim or grain).
   * --probe x,y;... prints, for a 9 x 9 pixel patch at each image point (top left origin), the
     output sRGB value and the shader's terms there (diffuse, reflection, rim, metallic, smoothness,
-    occlusion, N.V), for before / after measurements.
+    occlusion, N.V), for before / after measurements. Check map or lighting changes with both
+    --shader weapon and --shader lit (DECISIONS 70): devices without the weapon shader see Lit.
   * No tone mapping, no HDR: the result is clipped to 1 and sRGB-encoded, as the 8-bit target does.
 What this cannot match: the full ARCore Environmental HDR branch (reported direction and
 harmonics; a photo has none); ARKit's own intensity (it comes from the camera exposure, not the
@@ -118,6 +119,24 @@ GRAIN = float(opt("--grain", 1.0))           # 0 turns the sensor grain off (for
 # probe of the real room (ARKit environment texturing, once a probe covers the weapon), from the backdrop.
 REFLECTION = opt("--reflection", "interior")
 assert REFLECTION in ("interior", "photo"), "--reflection is interior or photo"
+
+# The game's constants, as RoomfireWeapon.shader, ProjectSetup.WeaponLook and LightMath hold them.
+# tools/ci/repo_checks.py fails if any of these no longer matches the game's value.
+LUMA = np.array([0.2126, 0.7152, 0.0722])
+SMOOTHNESS_MAX = 0.7                          # _SmoothnessMax (the Lit copy scales smoothness by it)
+HIGHLIGHT_KNEE = 0.55                         # _HighlightKnee
+RIM_STRENGTH = 0.25                           # _RimStrength
+RIM_POWER = 8.0                               # _RimPower
+GRAIN_BRIGHT = 0.008                          # _GrainBright
+GRAIN_DARK = 0.035                            # _GrainDark
+HORIZON_FADE = 1.3                            # HorizonFade's k
+ENV_C0 = (-1.0, -0.0275, -0.572, 0.022)       # EnvironmentBRDFApprox's c0
+ENV_C1 = (1.0, 0.0425, 1.04, -0.04)           # and c1
+MIN_REFLECTION = 0.1                          # LightMath.MinReflection
+MAX_REFLECTION = 1.0                          # LightMath.MaxReflection
+MIN_TINT_LUMINANCE = 0.25                     # LightMath.MinTintLuminance
+AMBIENT_UP = 0.50                             # LightMath.AmbientUp: SH(n) = T L (up + down + (up - down) n.y) / 2
+AMBIENT_DOWN = 0.20                           # LightMath.AmbientDown
 # --model hdri
 LIGHT = opt("--light", "interior")
 LEVEL = float(opt("--level", 0.14))          # mean radiance of the room light after scaling
@@ -503,16 +522,13 @@ def sample_latlong(img, d):
 
 def reflection_tint(t):
     """The estimate's tint at unit luminance (ArLightEstimator.ReflectionTint): colour only, the level is separate."""
-    return np.asarray(t, dtype=np.float64) / max(float(np.asarray(t) @ LUMA), 0.25)
-
-
-LUMA = np.array([0.2126, 0.7152, 0.0722])
+    return np.asarray(t, dtype=np.float64) / max(float(np.asarray(t) @ LUMA), MIN_TINT_LUMINANCE)
 
 
 def env_brdf_approx(f0, perceptual, nov):
     """Karis' fit of the split-sum environment BRDF (Unreal's EnvBRDFApprox), as the shader writes it."""
-    c0 = np.array([-1.0, -0.0275, -0.572, 0.022])
-    c1 = np.array([1.0, 0.0425, 1.04, -0.04])
+    c0 = np.array(ENV_C0)
+    c1 = np.array(ENV_C1)
     r = perceptual[:, None] * c0 + c1
     a004 = np.minimum(r[:, 0] * r[:, 0], np.exp2(-9.28 * nov)) * r[:, 0] + r[:, 1]
     a = -1.04 * a004 + r[:, 2]
@@ -531,10 +547,7 @@ def horizon_fade(r, ng):
     return h * h
 
 
-HORIZON_FADE = 1.3
-
-
-def shoulder(x, k=0.55):
+def shoulder(x, k=HIGHLIGHT_KNEE):
     rng = max(1.0 - k, 0.01)
     return np.minimum(x, k) + rng * (1.0 - np.exp(-np.maximum(x - k, 0.0) / rng))
 
@@ -566,7 +579,7 @@ def render_game():
         refl_tint = reflection_tint(tint)
     else:
         refl_tint = reflection_tint(to_linear(np.array([1.0, 0.97, 0.92])))
-    reflection = float(np.clip(level, 0.1, 1.0))
+    reflection = float(np.clip(level, MIN_REFLECTION, MAX_REFLECTION))
     to_light = -(unity_euler(*light_rot) @ np.array([0.0, 0.0, 1.0]))   # Unity world, towards the light
 
     # Sun along the same direction, only for the main light's shadow.
@@ -614,7 +627,7 @@ def render_game():
     metallic = np.clip(msa[:, 0], 0, 1)
     smooth = np.clip(msa[:, 1], 0, 1)
     occlusion = np.clip(msa[:, 2], 0, 1)[:, None]
-    smooth = np.minimum(smooth, 0.7) if SHADER == "weapon" else smooth * 0.7
+    smooth = np.minimum(smooth, SMOOTHNESS_MAX) if SHADER == "weapon" else smooth * SMOOTHNESS_MAX
 
     # Shadow: Cycles' white diffuse under a strength-1 sun is N.L / pi times the light that gets there.
     ngl = Ng @ to_light
@@ -642,7 +655,7 @@ def render_game():
     specular = f0 * spec_term[:, None] * radiance
 
     # Ambient probe and the interior reflection.
-    sh = sh_tint[None, :] * level * (0.35 + 0.15 * N[:, 1:2])
+    sh = sh_tint[None, :] * level * (0.5 * (AMBIENT_UP + AMBIENT_DOWN) + 0.5 * (AMBIENT_UP - AMBIENT_DOWN) * N[:, 1:2])
     diffuse += sh * diff_col * occlusion
     if REFLECTION == "photo":
         mips = prefilter(photo_probe(back))
@@ -681,11 +694,11 @@ def render_game():
 
     if SHADER == "weapon":
         color = diffuse + shoulder(specular)
-        rim = (1 - np.clip(np.sum(Ng * V, -1), 0, 1)) ** 8 * 0.25
+        rim = (1 - np.clip(np.sum(Ng * V, -1), 0, 1)) ** RIM_POWER * RIM_STRENGTH
         color += rim[:, None] * sh * occlusion
         rng = np.random.default_rng(1)
         g = rng.uniform(-1, 1, size=(len(color), 1)) * GRAIN
-        amount = 0.008 + (0.035 - 0.008) * darkness
+        amount = GRAIN_BRIGHT + (GRAIN_DARK - GRAIN_BRIGHT) * darkness
         gc = np.sqrt(np.maximum(color, 0)) + g * amount
         color = np.where(gc > 0, gc * gc, 0)
     else:
@@ -701,12 +714,12 @@ def render_game():
         terms = {"diffuse": diffuse, "reflection": env_term, "rim": rim[:, None] * sh * occlusion if SHADER == "weapon"
                  else np.zeros_like(diffuse), "metallic": metallic[:, None], "smooth": smooth[:, None],
                  "ao": occlusion, "N.V": nov[:, None]}
+        idx = np.zeros((H, W), dtype=np.int64) - 1                # pixel -> index into the masked arrays
+        idx[mask] = np.arange(mask.sum())
         for x, y in PROBES:
             rows = slice(H - 1 - y - 4, H - 1 - y + 5)            # image rows top first; arrays bottom first
             cols = slice(x - 4, x + 5)
             px = np.round(to_srgb(out)[rows, cols].reshape(-1, 3).mean(0) * 255).astype(int)
-            idx = np.zeros((H, W), dtype=np.int64) - 1
-            idx[mask] = np.arange(mask.sum())
             sel = idx[rows, cols].ravel()
             sel = sel[sel >= 0]
             parts = " ".join("%s %s" % (k, np.round(v[sel].mean(0), 4).tolist()) for k, v in terms.items()) if len(sel) else ""

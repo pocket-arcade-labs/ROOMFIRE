@@ -9,6 +9,10 @@ Checks:
   5. With --release: no asset or reference marked PLACEHOLDER (art bar, DECISIONS.md #8).
   6. The ally and enemy colours in ColorScheme.cs match --rf-ally and --rf-enemy in Tokens.uss
      for every colour preset.
+  7. The first-person preview (tools/art/blender/fp_preview.py) uses the weapon shader's constants:
+     the property defaults and EnvBRDFApprox / horizon constants in RoomfireWeapon.shader, the
+     values ProjectSetup.WeaponLook writes to the materials, and LightMath's reflection clamp,
+     tint floor and ambient (DECISIONS 70).
 
 Exit code 1 on any failure.
 """
@@ -79,6 +83,76 @@ def palette_errors():
     return errors
 
 
+WEAPON_SHADER = "Assets/Roomfire/Shaders/RoomfireWeapon.shader"
+PROJECT_SETUP_CS = "Assets/Roomfire/Editor/ProjectSetup.cs"
+LIGHT_MATH_CS = "Assets/Roomfire/Scripts/Core/Rules/LightMath.cs"
+FP_PREVIEW = "tools/art/blender/fp_preview.py"
+# Preview constant -> (shader property default, WeaponLook entry), for the material properties.
+PREVIEW_PROPERTIES = {"SMOOTHNESS_MAX": "_SmoothnessMax", "HIGHLIGHT_KNEE": "_HighlightKnee",
+                      "RIM_STRENGTH": "_RimStrength", "RIM_POWER": "_RimPower",
+                      "GRAIN_BRIGHT": "_GrainBright", "GRAIN_DARK": "_GrainDark"}
+PREVIEW_LIGHT_MATH = {"MIN_REFLECTION": "MinReflection", "MAX_REFLECTION": "MaxReflection",
+                      "MIN_TINT_LUMINANCE": "MinTintLuminance", "AMBIENT_UP": "AmbientUp",
+                      "AMBIENT_DOWN": "AmbientDown"}
+NUM = r"(-?[0-9]*\.?[0-9]+)"
+
+
+def _floats(text):
+    return [float(v) for v in re.findall(NUM, text)]
+
+
+def preview_constant_errors():
+    """The preview reproduces the weapon shader term for term; its copies of the constants must agree."""
+    shader, setup, light, preview = (read_text(p) for p in (WEAPON_SHADER, PROJECT_SETUP_CS, LIGHT_MATH_CS, FP_PREVIEW))
+    if None in (shader, setup, light, preview):
+        return [f"missing one of {WEAPON_SHADER}, {PROJECT_SETUP_CS}, {LIGHT_MATH_CS}, {FP_PREVIEW}"]
+    errors = []
+
+    def pv(name):
+        m = re.search(r"^" + name + r"\s*=\s*(.+?)\s*(#.*)?$", preview, re.M)
+        if m is None:
+            errors.append(f"{FP_PREVIEW}: no constant {name}")
+            return None
+        return _floats(m.group(1))
+
+    def same(a, b):
+        return a is not None and b is not None and len(a) == len(b) and all(abs(x - y) <= 1e-6 for x, y in zip(a, b))
+
+    look = re.search(r"WeaponLook\s*=\s*\{(.*?)\};", setup, re.S)
+    look = dict((k, float(v)) for k, v in re.findall(r'\("(_\w+)",\s*' + NUM + r"f?\)", look.group(1))) if look else {}
+    for const, prop in PREVIEW_PROPERTIES.items():
+        value = pv(const)
+        m = re.search(re.escape(prop) + r'\s*\(.*?\)\s*=\s*' + NUM, shader)
+        if m is None:
+            errors.append(f"{WEAPON_SHADER}: no default for {prop}")
+        elif not same(value, [float(m.group(1))]):
+            errors.append(f"{prop}: shader default {m.group(1)} but {FP_PREVIEW} {const} {value}")
+        if prop not in look:
+            errors.append(f"{PROJECT_SETUP_CS}: WeaponLook does not set {prop}")
+        elif not same(value, [look[prop]]):
+            errors.append(f"{prop}: WeaponLook {look[prop]} but {FP_PREVIEW} {const} {value}")
+
+    for const, name in (("ENV_C0", "c0"), ("ENV_C1", "c1")):
+        m = re.search(r"const half4 " + name + r"\s*=\s*half4\(([^)]*)\)", shader)
+        if m is None:
+            errors.append(f"{WEAPON_SHADER}: no EnvironmentBRDFApprox {name}")
+        elif not same(pv(const), _floats(m.group(1))):
+            errors.append(f"EnvironmentBRDFApprox {name}: shader ({m.group(1)}) but {FP_PREVIEW} {const} differs")
+    m = re.search(r"half\(" + NUM + r"\)\s*\*\s*dot\(R,\s*geometricNormal\)", shader)
+    if m is None:
+        errors.append(f"{WEAPON_SHADER}: no HorizonFade constant")
+    elif not same(pv("HORIZON_FADE"), [float(m.group(1))]):
+        errors.append(f"HorizonFade k: shader {m.group(1)} but {FP_PREVIEW} HORIZON_FADE differs")
+
+    for const, name in PREVIEW_LIGHT_MATH.items():
+        m = re.search(r"const float " + name + r"\s*=\s*" + NUM + r"f\s*;", light)
+        if m is None:
+            errors.append(f"{LIGHT_MATH_CS}: no const {name}")
+        elif not same(pv(const), [float(m.group(1))]):
+            errors.append(f"LightMath.{name} {m.group(1)} but {FP_PREVIEW} {const} {pv(const)}")
+    return errors
+
+
 def tracked_files():
     out = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True).stdout
     return [f for f in out.splitlines() if f]
@@ -129,6 +203,7 @@ def main():
             errors.append(f"emoji in UI file {f}")
 
     errors.extend(palette_errors())
+    errors.extend(preview_constant_errors())
 
     if args.release:
         for f in files:
