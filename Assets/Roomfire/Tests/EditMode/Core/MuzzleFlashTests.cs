@@ -16,6 +16,14 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void AWeaponThatHasNotFiredShowsNoFlash()
+        {
+            Assert.That(MuzzleFlash.Visible(MuzzleFlash.NeverFired, 0), Is.False);
+            Assert.That(MuzzleFlash.Visible(MuzzleFlash.NeverFired, 1), Is.False);
+            Assert.That(MuzzleFlash.Visible(MuzzleFlash.NeverFired, int.MaxValue), Is.False);
+        }
+
+        [Test]
         public void LightStaysInRangeForEveryClassAndFlicker()
         {
             foreach (WeaponClass c in System.Enum.GetValues(typeof(WeaponClass)))

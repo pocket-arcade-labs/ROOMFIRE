@@ -35,8 +35,14 @@ namespace Roomfire.Core
         /// <summary>The share of the streak's length left at the end of a short path on its last frame.</summary>
         public const float TracerEndShare = 0.5f;
 
-        /// <summary>True while a flash fired on frame <paramref name="firedFrame"/> is on screen in <paramref name="frame"/>.</summary>
-        public static bool Visible(int firedFrame, int frame) => frame >= firedFrame && frame - firedFrame < FramesOn;
+        /// <summary>A shot frame for a weapon that has not fired: never visible.</summary>
+        public const int NeverFired = int.MinValue;
+
+        /// <summary>
+        /// True while a flash fired on frame <paramref name="firedFrame"/> is on screen in <paramref name="frame"/>.
+        /// The difference is taken in 64 bits: in 32, <see cref="NeverFired"/> wrapped round and showed the flash.
+        /// </summary>
+        public static bool Visible(int firedFrame, int frame) => frame >= firedFrame && (long)frame - firedFrame < FramesOn;
 
         /// <summary>
         /// The class's muzzle light: a pistol's short barrel flashes least, a shotgun's charge most.

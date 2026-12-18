@@ -47,7 +47,7 @@ namespace Roomfire.Weapons
         private Renderer _glowCard;
         private Light _flashLight;
         private ViewModelMotion _motion;
-        private int _firedFrame = int.MinValue;
+        private int _firedFrame = MuzzleFlash.NeverFired;
         private bool _flashShown;
         private int _flashIndex;
         private float _flashScale = 1f;
