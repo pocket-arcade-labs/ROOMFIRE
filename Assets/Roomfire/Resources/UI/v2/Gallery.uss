@@ -1,0 +1,57 @@
+/* Component gallery layout only (Gallery.uxml). The page is a mid room (#171718), the backdrop the
+   contrast figures in spec 2.2 are measured on. Spans: 154k - 32 on the 1816 content width. */
+.rf-gal { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.rf-gal-page {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    background-color: #171718; padding-top: 40px; align-items: center;
+}
+.rf-gal-page--hidden { display: none; }
+.rf-gal-band { width: 1816px; }
+.rf-gal-body { width: 1816px; margin-top: 32px; flex-grow: 1; }
+.rf-gal-row { flex-direction: row; align-items: center; margin-right: -32px; margin-bottom: 32px; flex-shrink: 0; }
+.rf-gal-row > * { margin-right: 32px; }
+.rf-gal-row--tight { margin-bottom: 20px; }
+.rf-gal-top { align-items: flex-start; }
+.rf-gal-wrap { flex-direction: row; flex-wrap: wrap; }
+.rf-gal-row > .rf-gal-modes { width: 1216px; margin-right: 16px; }
+.rf-gal-modes > * { margin-right: 16px; margin-bottom: 16px; }
+.rf-gal-col { flex-direction: column; }
+.rf-gal-util { margin-right: 12px; }
+.rf-gal-cap { margin-top: 24px; margin-bottom: 12px; }
+.rf-gal-ml { margin-left: 24px; }
+.rf-gal-mt { margin-top: 24px; }
+.rf-gal-inline { position: relative; top: 0; align-items: flex-start; }
+.rf-gal-paper { background-color: #FFFFFF; padding: 16px; border-radius: 6px; }
+
+.rf-w-1 { width: 122px; } .rf-w-2 { width: 276px; } .rf-w-3 { width: 430px; } .rf-w-4 { width: 584px; }
+.rf-w-5 { width: 738px; } .rf-w-6 { width: 892px; } .rf-w-7 { width: 1046px; } .rf-w-8 { width: 1200px; }
+.rf-w-9 { width: 1354px; } .rf-w-10 { width: 1508px; } .rf-w-11 { width: 1662px; } .rf-w-12 { width: 1816px; }
+
+/* lobby: a strip of "room" between the team columns for the AR plates */
+.rf-gal-room { height: 584px; }
+.rf-gal-at { position: absolute; }
+
+/* modes and armoury detail plates */
+.rf-gal-detail { padding: 28px 28px 0 28px; height: 561px; }
+.rf-gal-para { margin-top: 14px; }
+.rf-gal-steppers { margin-top: 12px; border-top-width: var(--rf-hair); border-color: var(--rf-line); }
+.rf-gal-last { border-bottom-width: 0; }
+.rf-gal-row > .rf-gal-weapons { width: 606px; margin-right: 10px; }
+.rf-gal-weapons > * { margin-right: 22px; margin-bottom: 24px; }
+.rf-gal-badge { width: 256px; height: 256px; margin: 16px 0 8px 16px; }
+
+/* dialog sample on its focus scrim, over a mid-grey "room" so the scrim itself reads */
+.rf-gal-dialog { height: 680px; background-color: #6A6C70; border-radius: 6px; overflow: hidden; }
+.rf-gal-dialog .rf-dialog { width: 760px; }
+
+/* bright room: plates at .92 over white, the worst case in spec 2.2 */
+.rf-gal-bright { background-color: #FFFFFF; padding: 24px; border-radius: 6px; }
+.rf-gal-bright .rf-arplate { align-items: flex-start; margin-top: 16px; }
+.rf-gal-xl { padding-top: 24px; }
+.rf-gal-xl .rf-tag { align-self: flex-start; margin-top: 8px; }
+
+/* icons */
+.rf-gal-glyphs { flex-direction: row; flex-wrap: wrap; width: 1816px; }
+.rf-gal-glyph { width: 95px; height: 96px; align-items: center; justify-content: center; }
+.rf-gal-ramps { margin-top: 24px; align-items: flex-end; }
+.rf-gal-ramp { margin-right: 32px; }
