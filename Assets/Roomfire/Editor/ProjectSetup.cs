@@ -419,8 +419,10 @@ namespace Roomfire.EditorTools
                 if (def == null) continue;
                 def.ViewModelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
                 def.Hands = hands;
-                // Animation sizes are code (WeaponAnimProfile.For), written on every run like WeaponLook.
+                // Animation sizes and recoil are code (WeaponAnimProfile.For, RecoilProfile.For), written
+                // on every run like WeaponLook, so an asset made before a change picks it up.
                 def.Anim = WeaponAnimProfile.For(def.Stats.Class);
+                def.Recoil = RecoilProfile.For(def.Stats.Class);
                 def.Parts = new WeaponPart[0];
 
                 string rigPath = dir + art + ".rig.json";

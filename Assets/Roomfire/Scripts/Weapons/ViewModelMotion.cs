@@ -4,7 +4,8 @@ namespace Roomfire.Weapons
 {
     /// <summary>
     /// Procedural first-person motion: gyro sway (lags behind device rotation, max 4°),
-    /// walk bob from real device translation, idle breathing, recoil springs and aim blend, plus the
+    /// walk bob from real device translation, idle breathing, recoil springs (turning about the
+    /// shoulder or wrist, RecoilProfile.Pivot) and aim blend (WeaponAnimProfile.AimSeconds), plus the
     /// <see cref="WeaponAnimator"/>'s reload, inspect and breathing turn. Then the animator moves the
     /// weapon's parts and <see cref="ViewModelHands"/> poses the hands on the result, in that order,
     /// so parts and hands are never a frame behind. Lives on the view-model root, which is parented
@@ -18,6 +19,8 @@ namespace Roomfire.Weapons
         private const float BreathAmplitude = 0.0012f;
         /// <summary>More turn than a hand can make in one frame: a screen flip or a tracking reset.</summary>
         private const float MaxFrameTurnDeg = 45f;
+        /// <summary>Hip to aim time for a definition without one (an asset from before AimSeconds).</summary>
+        private const float DefaultAimSeconds = 0.18f;
 
         private Transform _camera;
         private WeaponController _weapon;
@@ -133,7 +136,8 @@ namespace Roomfire.Weapons
             _recoilPos.Step(Vector3.zero, r.Stiffness, r.Damping, dt);
             _recoilRot.Step(Vector3.zero, r.Stiffness * 0.8f, r.Damping, dt);
 
-            _aimBlend = Mathf.MoveTowards(_aimBlend, _weapon.IsAiming ? 1f : 0f, dt / 0.18f);
+            float aimSeconds = def.Anim.AimSeconds > 0f ? def.Anim.AimSeconds : DefaultAimSeconds;
+            _aimBlend = Mathf.MoveTowards(_aimBlend, _weapon.IsAiming ? 1f : 0f, dt / aimSeconds);
             float aimEase = _aimBlend * _aimBlend * (3f - 2f * _aimBlend);
             Vector3 animPos = Vector3.zero;
             Quaternion animRot = Quaternion.identity;
@@ -150,8 +154,15 @@ namespace Roomfire.Weapons
             // The hip pose leans the weapon towards the crosshair; the aim pose pitches it so the sights line up on the eye.
             Quaternion baseRot = Quaternion.Slerp(Quaternion.Euler(def.HipRotation), Quaternion.Euler(def.AimRotation), aimEase);
 
-            transform.localPosition = basePos + bob + new Vector3(0f, breath, 0f) + _recoilPos.Value + animPos;
-            transform.localRotation = Quaternion.Euler(_swaySpring.Value + _recoilRot.Value) * animRot * baseRot;
+            // Recoil turns the weapon about its pivot (shoulder or wrist), not about the trigger at the
+            // model's origin: the turn moves the origin by what keeps the pivot where the sway alone puts it.
+            Quaternion sway = Quaternion.Euler(_swaySpring.Value);
+            Quaternion turn = Quaternion.Euler(_swaySpring.Value + _recoilRot.Value);
+            Vector3 pivot = animRot * baseRot * r.Pivot;
+            Vector3 pivotShift = sway * pivot - turn * pivot;
+
+            transform.localPosition = basePos + bob + new Vector3(0f, breath, 0f) + _recoilPos.Value + animPos + pivotShift;
+            transform.localRotation = turn * animRot * baseRot;
 
             if (_anim != null) _anim.ApplyParts();
             if (_hands != null && _anim != null) _hands.Apply(_anim);

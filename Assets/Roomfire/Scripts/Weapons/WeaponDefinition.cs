@@ -14,17 +14,31 @@ namespace Roomfire.Weapons
         [Tooltip("Spring stiffness of the return.")] public float Stiffness;
         [Tooltip("Spring damping ratio, 1 = critical.")] public float Damping;
         [Tooltip("Crosshair bloom per shot, degrees.")] public float Bloom;
+        [Tooltip("Point the climb turns the weapon about, model space metres (origin at the trigger): the shoulder for a long gun, the wrist for a pistol.")] public Vector3 Pivot;
 
+        /// <summary>A long gun's stock on the shoulder: 30 cm behind the trigger, 3 cm under it.</summary>
+        public static readonly Vector3 ShoulderPivot = new Vector3(0f, -0.03f, -0.30f);
+        /// <summary>A pistol's grip hand: the wrist, under and behind the trigger (HandPoses.json grip_R).</summary>
+        public static readonly Vector3 WristPivot = new Vector3(0f, -0.055f, -0.13f);
+
+        /// <summary>
+        /// Recoil by class. The climb turns the weapon about the shoulder (long guns) or the wrist (the
+        /// pistol), so the muzzle rises more than the back of the gun; turned about the trigger, the
+        /// receiver and rear sight moved as far as the muzzle or further and the shot read as coming
+        /// from the back. Kicks back are 0.4 of what they were; climbs are 1.5 times on the SMG, rifle
+        /// and LMG and 1.33 on the pistol, while the shotgun and marksman rifle keep theirs (x0.83 and
+        /// x1: at x1.5 the shotgun jumped 18 degrees).
+        /// </summary>
         public static RecoilProfile For(WeaponClass c)
         {
             switch (c)
             {
-                case WeaponClass.Sidearm: return new RecoilProfile { KickBack = 0.030f, PitchUp = 4.5f, YawJitter = 1.0f, RollJitter = 2f, Stiffness = 260f, Damping = 0.62f, Bloom = 0.9f };
-                case WeaponClass.Smg: return new RecoilProfile { KickBack = 0.016f, PitchUp = 1.6f, YawJitter = 0.9f, RollJitter = 1.2f, Stiffness = 320f, Damping = 0.7f, Bloom = 0.45f };
-                case WeaponClass.Shotgun: return new RecoilProfile { KickBack = 0.075f, PitchUp = 9f, YawJitter = 1.5f, RollJitter = 4f, Stiffness = 150f, Damping = 0.55f, Bloom = 2.5f };
-                case WeaponClass.Marksman: return new RecoilProfile { KickBack = 0.050f, PitchUp = 6.5f, YawJitter = 0.6f, RollJitter = 2.5f, Stiffness = 190f, Damping = 0.6f, Bloom = 1.4f };
-                case WeaponClass.Lmg: return new RecoilProfile { KickBack = 0.022f, PitchUp = 2.0f, YawJitter = 1.3f, RollJitter = 1.5f, Stiffness = 240f, Damping = 0.72f, Bloom = 0.5f };
-                default: return new RecoilProfile { KickBack = 0.022f, PitchUp = 2.4f, YawJitter = 0.8f, RollJitter = 1.4f, Stiffness = 280f, Damping = 0.68f, Bloom = 0.55f };
+                case WeaponClass.Sidearm: return new RecoilProfile { KickBack = 0.012f, PitchUp = 6.0f, YawJitter = 1.0f, RollJitter = 2f, Stiffness = 260f, Damping = 0.62f, Bloom = 0.9f, Pivot = WristPivot };
+                case WeaponClass.Smg: return new RecoilProfile { KickBack = 0.0064f, PitchUp = 2.4f, YawJitter = 0.9f, RollJitter = 1.2f, Stiffness = 320f, Damping = 0.7f, Bloom = 0.45f, Pivot = ShoulderPivot };
+                case WeaponClass.Shotgun: return new RecoilProfile { KickBack = 0.030f, PitchUp = 7.5f, YawJitter = 1.5f, RollJitter = 4f, Stiffness = 150f, Damping = 0.55f, Bloom = 2.5f, Pivot = ShoulderPivot };
+                case WeaponClass.Marksman: return new RecoilProfile { KickBack = 0.020f, PitchUp = 6.5f, YawJitter = 0.6f, RollJitter = 2.5f, Stiffness = 190f, Damping = 0.6f, Bloom = 1.4f, Pivot = ShoulderPivot };
+                case WeaponClass.Lmg: return new RecoilProfile { KickBack = 0.0088f, PitchUp = 3.0f, YawJitter = 1.3f, RollJitter = 1.5f, Stiffness = 240f, Damping = 0.72f, Bloom = 0.5f, Pivot = ShoulderPivot };
+                default: return new RecoilProfile { KickBack = 0.008f, PitchUp = 3.6f, YawJitter = 0.8f, RollJitter = 1.4f, Stiffness = 280f, Damping = 0.68f, Bloom = 0.55f, Pivot = ShoulderPivot };
             }
         }
     }
@@ -68,6 +82,7 @@ namespace Roomfire.Weapons
         public float InspectSeconds;
         [Tooltip("Pitch of the breathing, degrees.")] public float BreathPitch;
         [Tooltip("Curl of the trigger finger's middle joint at full squeeze, degrees.")] public float TriggerCurl;
+        [Tooltip("Seconds from hip to aim (and back): a heavier weapon, or one that travels further to the eye, is slower.")] public float AimSeconds;
 
         public bool IsSet => InspectSeconds > 0f;
 
@@ -89,6 +104,9 @@ namespace Roomfire.Weapons
                 InspectSeconds = 2.6f,
                 BreathPitch = 0.35f,
                 TriggerCurl = 9f,
+                // Hip to eye is 0.22-0.34 m on the long guns at the 19.5:9 hip poses; 0.18 s for all of
+                // them snapped the heavy ones up.
+                AimSeconds = 0.22f,
             };
             switch (c)
             {
@@ -99,6 +117,13 @@ namespace Roomfire.Weapons
                     p.InspectOffset = new Vector3(-0.06f, 0.07f, -0.04f);
                     p.InspectSeconds = 2.2f;
                     p.TriggerCurl = 11f;
+                    p.AimSeconds = 0.18f;
+                    break;
+                case WeaponClass.Smg:
+                    p.AimSeconds = 0.2f;
+                    break;
+                case WeaponClass.Marksman:
+                    p.AimSeconds = 0.24f;
                     break;
                 case WeaponClass.AssaultRifle:
                     // Built in parts: the magazine change is on screen, so the rifle comes up, in, cants
@@ -108,9 +133,13 @@ namespace Roomfire.Weapons
                     p.ReloadEuler = new Vector3(-2f, -14f, -30f);
                     break;
                 case WeaponClass.Shotgun:
+                    p.ReloadEuler = new Vector3(-6f, -12f, 22f);
+                    p.InspectSeconds = 3f;
+                    break;
                 case WeaponClass.Lmg:
                     p.ReloadEuler = new Vector3(-6f, -12f, 22f);
                     p.InspectSeconds = 3f;
+                    p.AimSeconds = 0.25f;
                     break;
             }
             return p;
