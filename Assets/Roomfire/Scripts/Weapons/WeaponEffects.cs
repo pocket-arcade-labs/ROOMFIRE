@@ -9,7 +9,9 @@ namespace Roomfire.Weapons
     /// objects are created up front; nothing is instantiated while firing. Camera post-processing stays
     /// off (bloom would also bloom the camera feed), so the flash's bloom is faked by a larger, faint
     /// additive glow card. Runs after ViewModelMotion, so the flash and the tracer start from the muzzle
-    /// where this frame's pose put it, whatever order the other scripts run in (DECISIONS 92).
+    /// where this frame's pose put it, whatever order the other scripts run in (DECISIONS 92). The
+    /// flash's size is the class's (MuzzleFlash.Scale) times the definition's MuzzleFlashScale; while
+    /// aiming a burst is also drawn on the line of sight, where the sights cannot hide it (DECISIONS 105).
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class WeaponEffects : MonoBehaviour
@@ -18,6 +20,9 @@ namespace Roomfire.Weapons
         /// wider than the whole portrait screen and half the landscape one at the muzzle's distance.</summary>
         private const float GlowScale = 1.6f;
         private const float GlowAlpha = 0.25f;
+        /// <summary>The glow's opacity while aiming, where it sits round the sights at full size: shrunk to 0.6
+        /// at 0.25 it was a faint smudge inside the rear sight's ring.</summary>
+        private const float GlowAlphaAim = 0.3f;
         /// <summary>Burst size and how far ahead of the muzzle it sits (metres): centred on the
         /// muzzle, half of it was inside the barrel and the gun's own front end hid the rest.</summary>
         private const float BurstSize = 0.08f;
@@ -25,11 +30,12 @@ namespace Roomfire.Weapons
         /// <summary>Side flames, from the muzzle forward, in the bore's vertical and horizontal planes.</summary>
         private const float FlameLength = 0.16f;
         private const float FlameWidth = 0.06f;
-        /// <summary>The glow is drawn this far from the eye (m), on its line to the burst and scaled to the
-        /// same apparent size, so neither the rear sight and receiver (aiming) nor the weapon's own front
-        /// end (hip) hide it; it is smaller while aiming, where the muzzle is under the crosshair.</summary>
+        /// <summary>The glow and the sight burst are drawn this far from the eye (m), on its line to the
+        /// burst and scaled to the same apparent size, so neither the rear sight and receiver (aiming) nor
+        /// the weapon's own front end (hip) hide them.</summary>
         private const float GlowNear = 0.05f;
-        private const float GlowAimScale = 0.6f;
+        /// <summary>The sight burst shows from this much of the aim blend up (it fades in with it).</summary>
+        private const float SightBurstMinAim = 0.05f;
         private const float ShellLifetime = 2.5f;
         /// <summary>Tracer streak (speed and length: MuzzleFlash): width (m), where it starts in front
         /// of the world camera (m, along its view axis), how far it flies on a miss, and the shortest
@@ -45,6 +51,9 @@ namespace Roomfire.Weapons
         private WeaponController _weapon;
         private Renderer[] _flashQuads;
         private Renderer _glowCard;
+        private Renderer _sightBurst;
+        private Material _glowMat, _sightBurstMat;
+        private float _shotRoll;
         private Light _flashLight;
         private ViewModelMotion _motion;
         private int _firedFrame = MuzzleFlash.NeverFired;
@@ -56,6 +65,9 @@ namespace Roomfire.Weapons
         private float[] _shellDeath;
         private int _nextShell;
         private System.Random _rng = new System.Random(3);
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly Color FlashTint = new Color(1f, 0.78f, 0.45f, 1f);
+        private static readonly Color GlowTint = new Color(1f, 0.72f, 0.42f, 1f);
 
         private Camera _worldCam;
         private Camera _viewCam;
@@ -84,7 +96,7 @@ namespace Roomfire.Weapons
             _ejectionPort.SetParent(viewModelRoot, false);
             _ejectionPort.localPosition = def.EjectionPortOffset;
 
-            BuildFlash(def.MuzzleFlashScale);
+            BuildFlash(FlashScale(def));
             BuildShells(shellPoolSize, def.ShellSize);
             if (_worldCam != null && _viewCam != null) BuildTracers();
             weapon.Fired += OnFired;
@@ -94,14 +106,18 @@ namespace Roomfire.Weapons
         {
             _muzzle.localPosition = def.MuzzleOffset;
             _ejectionPort.localPosition = def.EjectionPortOffset;
-            PlaceFlash(def.MuzzleFlashScale);
+            PlaceFlash(FlashScale(def));
             for (int i = 0; i < _shells.Length; i++) _shells[i].transform.localScale = ShellScale(def.ShellSize);
         }
+
+        /// <summary>The class's flash size (MuzzleFlash.Scale) times the definition's own MuzzleFlashScale.</summary>
+        private static float FlashScale(WeaponDefinition def) => MuzzleFlash.Scale(def.Stats.Class) * def.MuzzleFlashScale;
 
         private void OnDestroy()
         {
             if (_weapon != null) _weapon.Fired -= OnFired;
             if (_tracerRoot != null) Destroy(_tracerRoot);
+            if (_sightBurstMat != null) Destroy(_sightBurstMat);
         }
 
         /// <summary>The tracers live in the room, not under the weapon: a hidden weapon (death, menus) hides them too.</summary>
@@ -118,7 +134,7 @@ namespace Roomfire.Weapons
             var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
             var mat = new Material(shader) { name = "MuzzleFlash" };
             mat.SetTexture("_BaseMap", tex);
-            mat.SetColor("_BaseColor", new Color(1f, 0.78f, 0.45f, 1f));
+            mat.SetColor("_BaseColor", FlashTint);
             mat.SetFloat("_Surface", 1f);        // transparent
             mat.SetFloat("_Blend", 2f);          // additive
             mat.SetOverrideTag("RenderType", "Transparent");
@@ -148,23 +164,36 @@ namespace Roomfire.Weapons
                 q.transform.localRotation = i == 0 ? Quaternion.identity : Quaternion.Euler(i == 1 ? 0f : 90f, 90f, 0f);
                 var r = q.GetComponent<MeshRenderer>();
                 r.sharedMaterial = i == 0 ? mat : flameMat;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                Unlit(r);
                 r.enabled = false;
                 _flashQuads[i] = r;
             }
 
+            // Aiming, the rear sight and the receiver stand between the eye and the muzzle: the same burst,
+            // drawn on the line of sight in front of the sights (PinToEye), shows where the eye is looking.
+            _sightBurstMat = new Material(mat) { name = "MuzzleSightBurst", renderQueue = mat.renderQueue + 1 };
+            var sight = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            sight.name = "FlashSightBurst";
+            Destroy(sight.GetComponent<Collider>());
+            sight.layer = Layers.ViewModel;
+            sight.transform.SetParent(_muzzle, false);
+            _sightBurst = sight.GetComponent<MeshRenderer>();
+            _sightBurst.sharedMaterial = _sightBurstMat;
+            Unlit(_sightBurst);
+            _sightBurst.enabled = false;
+
             // Fake bloom: one soft radial card facing the camera (identity rotation under the muzzle,
             // whose only own rotation is a roll), drawn just before the petals.
-            var glowMat = RuntimeMaterials.Transparent("MuzzleGlow", MuzzleFlashTexture.GetGlow(),
-                new Color(1f, 0.72f, 0.42f, GlowAlpha), additive: true, queueOffset: 99);
+            _glowMat = RuntimeMaterials.Transparent("MuzzleGlow", MuzzleFlashTexture.GetGlow(),
+                new Color(GlowTint.r, GlowTint.g, GlowTint.b, GlowAlpha), additive: true, queueOffset: 99);
             var glow = GameObject.CreatePrimitive(PrimitiveType.Quad);
             glow.name = "FlashGlow";
             Destroy(glow.GetComponent<Collider>());
             glow.layer = Layers.ViewModel;
             glow.transform.SetParent(_muzzle, false);
             _glowCard = glow.GetComponent<MeshRenderer>();
-            _glowCard.sharedMaterial = glowMat;
-            _glowCard.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _glowCard.sharedMaterial = _glowMat;
+            Unlit(_glowCard);
             _glowCard.enabled = false;
 
             var lightGo = new GameObject("FlashLight");
@@ -175,8 +204,11 @@ namespace Roomfire.Weapons
             _flashLight.intensity = MuzzleFlash.LightIntensity(_weapon.Definition.Stats.Class);
             _flashLight.color = new Color(1f, 0.7f, 0.4f);
             _flashLight.shadows = LightShadows.None;
-            // The weapon and hands, and an enemy close enough to be lit by the shot.
-            _flashLight.cullingMask = Layers.ViewModelMask | (1 << Layers.Enemy);
+            // The weapon and hands only. In URP a light's culling mask picks the cameras that use it, not
+            // the objects it lights: with the Enemy layer in it the world camera took the light too and lit
+            // every lit surface it draws within range (the enemies today; a shadow-catching floor or lighter
+            // enemy art would flash with every shot). Lighting enemies alone needs Rendering Layers.
+            _flashLight.cullingMask = Layers.ViewModelMask;
             _flashLight.enabled = false;
             PlaceFlash(scale);
         }
@@ -201,6 +233,15 @@ namespace Roomfire.Weapons
             _glowCard.transform.localPosition = new Vector3(0f, 0f, BurstAhead * scale);
             _glowCard.transform.localScale = Vector3.one * BurstSize * GlowScale * scale;
             _flashLight.transform.localPosition = new Vector3(0f, 0f, 0.06f * scale);
+        }
+
+        /// <summary>A flash or tracer renderer: unlit and additive, so no shadows and no probe lookups.</summary>
+        private static void Unlit(Renderer r)
+        {
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
         }
 
         private void BuildShells(int count, Vector3 size)
@@ -251,6 +292,7 @@ namespace Roomfire.Weapons
             _firedFrame = Time.frameCount;
             _flashIndex = (_flashIndex + 1) % 4;
             float roll = _flashIndex * 37f + (float)_rng.NextDouble() * 40f;
+            _shotRoll = roll;
             _muzzle.localRotation = Quaternion.Euler(0f, 0f, roll);
             _flashLight.intensity = MuzzleFlash.LightIntensity(_weapon.Definition.Stats.Class, _rng.NextDouble());
             EjectShell();
@@ -265,11 +307,25 @@ namespace Roomfire.Weapons
         private void ShowFlash(bool on)
         {
             bool reduce = on && AccessibilitySettings.ReduceFlashing;
-            for (int i = 0; i < _flashQuads.Length; i++) _flashQuads[i].enabled = on;
-            _glowCard.enabled = on && MuzzleFlash.GlowOn(reduce);
-            _flashLight.enabled = on && MuzzleFlash.LightOn(reduce);
+            bool aiming = on && _viewCam != null && AimBlend() >= SightBurstMinAim;
+            SetFlashParts(on, reduce, aiming, _flashQuads, _sightBurst, _glowCard, _flashLight);
             _flashShown = on;
         }
+
+        /// <summary>
+        /// Which parts of a flash show: the burst and flames whenever it is on, the sight burst while
+        /// aiming, the glow and the light only without reduce flashing (MuzzleFlash.GlowOn, LightOn). The
+        /// one place WeaponEffects switches them, public so EditMode tests drive this code itself.
+        /// </summary>
+        public static void SetFlashParts(bool on, bool reduceFlashing, bool aiming, Renderer[] quads, Renderer sightBurst, Renderer glow, Light light)
+        {
+            for (int i = 0; i < quads.Length; i++) quads[i].enabled = on;
+            if (sightBurst != null) sightBurst.enabled = on && aiming;
+            if (glow != null) glow.enabled = on && MuzzleFlash.GlowOn(reduceFlashing);
+            if (light != null) light.enabled = on && MuzzleFlash.LightOn(reduceFlashing);
+        }
+
+        private float AimBlend() => _motion != null ? _motion.AimBlend : (_weapon.IsAiming ? 1f : 0f);
 
         private void BuildTracers()
         {
@@ -292,8 +348,7 @@ namespace Roomfire.Weapons
                 // Stretched texture: u 0 at the tail (position 0), 1 at the head (position 1).
                 l.textureMode = LineTextureMode.Stretch;
                 l.widthCurve = new AnimationCurve(new Keyframe(0f, TracerWidth * 0.3f), new Keyframe(1f, TracerWidth));
-                l.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                l.receiveShadows = false;
+                Unlit(l);
                 l.enabled = false;
                 _tracers[i] = l;
             }
@@ -363,7 +418,7 @@ namespace Roomfire.Weapons
         {
             bool on = MuzzleFlash.Visible(_firedFrame, Time.frameCount);
             if (on || _flashShown) ShowFlash(on);
-            if (_glowCard.enabled && _viewCam != null) PinGlowToEye();
+            if (on && _viewCam != null) PinToEye();
             if (_tracers == null) return;
             if (_tracerPending)
             {
@@ -375,23 +430,43 @@ namespace Roomfire.Weapons
 
         /// <summary>
         /// Aiming, the muzzle is on screen just under the crosshair, behind the rear sight and receiver
-        /// (the sight line is 5-8 cm over the bore), so a glow there lights the back of the gun: the
-        /// "fires from the back" read. Aiming, it goes on the line of sight at the muzzle's depth instead,
-        /// round the front sight, where the eye expects the flash; between hip and aim it follows the
-        /// weapon's aim blend, so it does not jump when the button is pressed.
+        /// (the sight line is 5-8 cm over the bore), so a glow there lights the back of the gun and the
+        /// burst itself is hidden: the "fires from the back" read. Aiming, the glow and the sight burst go
+        /// on the line of sight at the muzzle's depth instead, round the front sight, where the eye expects
+        /// the flash, pinned in front of the eye so the sights cannot cover them; between hip and aim they
+        /// follow the weapon's aim blend (the sight burst fading in with it), so nothing jumps when the
+        /// button is pressed. The sight burst has a fixed apparent size per class
+        /// (MuzzleFlash.SightBurstDegrees) and the shot's roll. No allocations.
         /// </summary>
-        private void PinGlowToEye()
+        private void PinToEye()
         {
             var cam = _viewCam.transform;
             Vector3 eye = cam.position;
             Vector3 burst = _muzzle.TransformPoint(new Vector3(0f, 0f, BurstAhead * _flashScale));
-            float aim = _motion != null ? _motion.AimBlend : (_weapon.IsAiming ? 1f : 0f);
+            float aim = AimBlend();
             Vector3 onSight = eye + cam.forward * Vector3.Dot(burst - eye, cam.forward);
             burst = Vector3.Lerp(burst, onSight, aim);
             float k = GlowNear / Mathf.Max(GlowNear, Vector3.Distance(eye, burst));
-            var t = _glowCard.transform;
-            t.SetPositionAndRotation(eye + (burst - eye) * k, cam.rotation);
-            t.localScale = Vector3.one * BurstSize * GlowScale * _flashScale * k * Mathf.Lerp(1f, GlowAimScale, aim);
+            Vector3 pinned = eye + (burst - eye) * k;
+            if (_glowCard.enabled)
+            {
+                var t = _glowCard.transform;
+                t.SetPositionAndRotation(pinned, cam.rotation);
+                t.localScale = Vector3.one * (BurstSize * GlowScale * _flashScale * k);
+                var c = GlowTint;
+                c.a = Mathf.Lerp(GlowAlpha, GlowAlphaAim, aim);
+                _glowMat.SetColor(BaseColorId, c);
+            }
+            if (_sightBurst.enabled)
+            {
+                var t = _sightBurst.transform;
+                t.SetPositionAndRotation(pinned, cam.rotation * Quaternion.Euler(0f, 0f, _shotRoll));
+                float degrees = MuzzleFlash.SightBurstDegrees(_weapon.Definition.Stats.Class);
+                t.localScale = Vector3.one * (2f * GlowNear * Mathf.Tan(0.5f * degrees * Mathf.Deg2Rad));
+                var c = FlashTint;
+                c.a = aim * aim * (3f - 2f * aim);
+                _sightBurstMat.SetColor(BaseColorId, c);
+            }
         }
 
         private void Update()

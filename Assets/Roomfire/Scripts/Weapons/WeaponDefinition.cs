@@ -180,6 +180,7 @@ namespace Roomfire.Weapons
         public WeaponAnimProfile Anim = WeaponAnimProfile.For(WeaponClass.AssaultRifle);
 
         [Header("Effects")]
+        [Tooltip("This weapon's flash size on top of its class's (Roomfire.Core.MuzzleFlash.Scale, which makes up for how deep the heavy guns sit): 1 for the class size.")]
         public float MuzzleFlashScale = 1f;
         /// <summary>Ejected casing in metres: diameter in x and y, length in z.</summary>
         public Vector3 ShellSize = new Vector3(0.0055f, 0.0055f, 0.022f);
