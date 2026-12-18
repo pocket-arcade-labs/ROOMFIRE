@@ -52,7 +52,7 @@ jobs:
           [ -n "$UNITY_LICENSE" ] || echo "::notice::UNITY_LICENSE not set: device builds skipped."
 
   android:
-    name: Android (AAB)
+    name: Android (APK or AAB)
     needs: secrets-check
     if: needs.secrets-check.outputs.unity == 'true'
     runs-on: ubuntu-latest
@@ -80,7 +80,8 @@ jobs:
           versioning: Custom
           version: ${{ env.APP_VERSION }}
           androidVersionCode: ${{ github.run_number }}
-          androidExportType: androidAppBundle
+          # Store runs (tags, manual run with upload) build an AAB; test runs build an APK.
+          androidExportType: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.upload) && 'androidAppBundle' || 'androidPackage' }}
           androidKeystoreName: upload.keystore
           androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}

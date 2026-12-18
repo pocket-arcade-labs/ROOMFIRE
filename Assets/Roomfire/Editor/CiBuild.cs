@@ -33,7 +33,9 @@ namespace Roomfire.EditorTools
             if (target == BuildTarget.Android)
             {
                 PlayerSettings.Android.bundleVersionCode = buildNumber;
-                EditorUserBuildSettings.buildAppBundle = true;
+                // unity-builder names the output from androidExportType: .aab for store uploads,
+                // .apk for test builds installed straight on a phone (DECISIONS 74).
+                EditorUserBuildSettings.buildAppBundle = output.EndsWith(".aab", StringComparison.OrdinalIgnoreCase);
                 string keystore = Arg("androidKeystoreName", "");
                 if (keystore.Length > 0 && File.Exists(keystore))
                 {
@@ -45,7 +47,7 @@ namespace Roomfire.EditorTools
                 }
                 else
                 {
-                    Debug.LogWarning("[ROOMFIRE] No upload keystore: building an unsigned/debug-signed bundle.");
+                    Debug.LogWarning("[ROOMFIRE] No upload keystore: building a debug-signed package.");
                     PlayerSettings.Android.useCustomKeystore = false;
                 }
             }

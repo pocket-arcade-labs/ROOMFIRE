@@ -1061,3 +1061,11 @@ Format: date — decision — why.
     `[device-build]`. Those runs build the Android AAB and the iOS Xcode
     project only; the store uploads stay limited to milestone tags and to a
     manual run with upload ticked. Other branch pushes skip the workflow.
+
+74. **2026-12-18 — Test builds are APKs; store builds stay AABs.** The owner
+    tests on their own Android phone, which installs an APK directly but not
+    an AAB. Device-build runs from a branch commit, or a manual run without
+    upload, now set androidExportType to androidPackage; milestone tags and
+    manual runs with upload keep androidAppBundle for Play. CiBuild picks
+    buildAppBundle from the output extension unity-builder passes. Without an
+    upload keystore the APK is debug-signed, which installs fine on a phone.
