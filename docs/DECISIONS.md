@@ -1878,3 +1878,126 @@ Format: date — decision — why.
     - Checked on emulated frames of all six weapons (the game's poses,
       sockets, LOD0, hands, cameras and this construction), not on a
       device; the light is not tuned on a device yet.
+
+93. **2026-12-18 — UI v2 owner defaults, decided by default (the owner may
+    override any of them).** The redesign's open owner questions each had a
+    default so work does not block; these are now in effect for UI v2.
+    Amends 6, 57 and 58 for the v2 screens; the shipped UI and the HUD keep
+    their current tokens until they move to v2 (the HUD workflow adopts the
+    same tokens then).
+    - Type: Saira replaces Inter (amends 6). Four static instances
+      (SemiCondensed 700 and 800, Normal 500, SemiExpanded 800); Rubik
+      Hebrew 500/700/800 is the fallback for player-typed names.
+    - Colour: the accent is brand fire #F05A28 (accent-press #D4481A, text
+      on it #0E0F10), used only for the single primary action of a screen
+      and for progress fills (amends 57's signal-yellow accent). Danger is
+      never a fill: icon plus text, except the REC dot.
+    - Teams: ally is blue #4C91E0 with a solid downward chevron, enemy
+      yellow #E9D44A with a hollow diamond, still viewer-relative with the
+      ALPHA / BRAVO names. One palette serves every colour-vision type
+      (ally/enemy ΔE 117.6 normal, 119.1 protan, 119.2 deutan, 60.9 tritan)
+      and TEAM MARKERS BOLD (marks 1.5x, rails 12, outlines 4) replaces the
+      three CVD presets and the pause sheet's COLOURS row as screens move
+      over (amends 57 and 58).
+    - Platform: iPhone-only on iOS (no iPad layout).
+    - Language: English in v1 with every string keyed and the RTL rules
+      defined now (`.rtl` root class, names isolated with FSI/PDI); Hebrew
+      in v1.1.
+    - Age rating target: 12+ (App Store) / PEGI 12 / ESRB T, with art
+      direction to match (downs, no blood).
+
+94. **2026-12-18 — UI v2 is built beside the shipped UI, scoped and
+    floored.** Plan steps 1 (foundation) and 2 (shell) of the experience
+    redesign.
+    - Everything is new files: `Resources/UI/v2/` (Tokens, Type,
+      Components, Motion, Shell USS, ScreenFrame and Gallery UXML,
+      Strings/en.txt) and the `Roomfire.UI.V2` assembly (references
+      `Roomfire.Core` only). Tokens and resets live on a `.rf-v2` root, so
+      the v1 sheets and screens are untouched until each screen moves.
+    - USS has no line-height, text-transform or OpenType features, so the
+      Saira instances carry their line box (1.20 / 1.10 / 1.30 / 1.00 em,
+      caps centred), tabular digits and case forms in the files
+      (`tools/ui/make_fonts.py`), and capitals are applied in code for Latin
+      only (`UiText.Caps`).
+    - Type selectors count in USS specificity, so the Label resets are
+      single-class (`.unity-label`) in the first v2 sheet: they beat the
+      runtime theme and lose to every role and component rule.
+    - Font assets: `ROOMFIRE > UI v2 > Build Font Assets` (also run by Setup
+      Project and the snapshot test, missing ones only) makes SDF assets
+      with the Latin UI set prewarmed, each Saira face with its Rubik
+      weight as fallback, and `Generated/RfFonts.uss`, which repeats every
+      selector that sets `-unity-font` with `-unity-font-definition`, so
+      the asset applies exactly where the TTF did. Without them the sheets
+      still render from the TTFs, minus the Hebrew fallback. The generated
+      assets are not committed.
+    - Floors are checked, not hoped for: the preview renderer fails when any
+      text is under 32 units or any control's hit area under 128. Hit areas
+      come from padded `rf-hit` boxes where the visual is smaller (96
+      buttons, 72 utility buttons).
+    - TEXT SIZE (1.0 / 1.2 / 1.4) is root classes over the 32-40 roles;
+      bright rooms raise plates to .92 and the room scrim to .65 with
+      hysteresis (`UiLegibility`); the hairline is one device pixel per
+      panel scale (`.rf-dpr--s/m/l`).
+    - Strings: `UiStringTable` ("key = value", key-by-key fallback, a
+      missing key shows as `[key]`) and `RfStrings`; a test fails if a v2
+      control uses a key that `en.txt` lacks.
+
+95. **2026-12-18 — RF Line v2 icons: one path table, drawn with Painter2D;
+    outlined SVGs for design tools.** The plan said to import outlined
+    SVGs per size as Vector Images. Instead:
+    - `tools/ui/export_icons.py` turns the 87 glyphs of the redesign into
+      `docs/design/icons/rf-line-v2.json` and the generated
+      `RfIconData.g.cs`; `RfIcon` strokes those paths at runtime with
+      Painter2D at a constant 3 units on the 48-unit grid (24-grid paths
+      scaled), miter joins, square caps (Painter2D has only butt and round,
+      so open ends are extended by half the stroke), filled glyphs (team
+      marks, REC dot) filled, tinted by USS `color`.
+    - The same tool outlines every stroke with skia-pathops into one symbol
+      sprite per size (`rf-line-v2-{32,40,48,64,96}.svg`) for Figma and the
+      web previews, and `--check` fails when any output is stale.
+    - Why: one source for 87 glyphs x 5 sizes instead of 435 imported
+      assets; the stroke stays exactly 3 units at any size and any panel
+      scale; colour follows tokens and states with no per-colour assets; no
+      package or manifest change. The SVG importer on 6000.3 was not tried.
+
+96. **2026-12-18 — UI v2 shell: one stack, back order, transitions,
+    feedback hooks.**
+    - `RfShell` binds `ScreenFrame.uxml` (frozen camera backdrop, one veil,
+      screens, persistent top band and primary that never travel, toast
+      host, overlays) and drives it from `UiScreenStack`.
+    - Back: an open dialog or sheet closes first; a screen with the Ask
+      policy (lobby) confirms; otherwise it pops; on Home it goes to the
+      system (predictive back).
+    - Transitions are spec 4's: push +32 in / -16 out over 240 ms, pop
+      reverses in 140 ms, sheets +48 over 220 ms, dialogs y +24 and scale
+      .98 over 200 ms, label crossfades 120 ms; REDUCE MOTION turns them all
+      into 120 ms fades. A screen that is leaving takes no taps. A test
+      reads `Motion.uss` and checks each timing against `UiMotionSpec`.
+    - Toasts coalesce by kind ("DANA and 2 others joined"), last 2.5 s plus
+      60 ms per character up to 6 s, and never queue more than four.
+    - Sound and haptics go through `IUiSound` / `IUiHaptics` with silent
+      placeholders, rate-limited and yielding to weapon haptics
+      (`UiCueGate`); the cue ids are the cue sheet's
+      (`docs/design/ui-cue-sheet.json`). Real sounds and AHAP files are
+      plan step 7.
+
+97. **2026-12-18 — UI v2 review loop: two renderers of one gallery, and what
+    the first renders changed.**
+    - `Resources/UI/v2/Gallery.uxml` (generated by `make_gallery.py`) shows
+      every component on eight pages. `tools/ui/uxml_preview.py` renders it
+      as HTML and CSS with Playwright Chromium in seconds, for every change;
+      the PlayMode test `UiV2SnapshotTests` renders it with UI Toolkit into
+      a RenderTexture in CI at 2340x1080 and 1334x750 and prints the PNGs
+      to the job log, where `tools/ui/fetch_snapshots.py` collects them.
+      The preview is a mirror; the CI render is the truth, and the tree
+      dumps of the two can be diffed.
+    - Changes from comparing renders with the mocks: the seat's
+      RECONNECTING tag reads REJOINING (the word did not fit the fixed
+      276-unit seat; full-screen states keep "Reconnecting"); the warn tag
+      lost its box (glyph plus text, like ok); team headers are 48 tall;
+      error-card actions are the 96 inline size with padded hits;
+      segmented controls fill their row control; the focus-scrim dialog
+      and bright-room samples sit on their own backgrounds in the gallery.
+    - Not yet seen: the UI Toolkit render itself (first CI run), any
+      device, and weapon renders in the weapon cards (they come from the
+      weapon workflow).

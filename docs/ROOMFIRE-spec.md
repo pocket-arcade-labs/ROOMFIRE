@@ -19,7 +19,8 @@ No servers, no accounts: one phone hosts over local Wi-Fi or a hotspot.
 |---|---|
 | Engine | Unity 6.3 LTS (6000.3.x), URP |
 | AR | AR Foundation 6 (ARKit on iOS, ARCore on Android) |
-| Minimum devices | iPhone 12 (A14), Pixel 6 (Tensor G1) |
+| Minimum devices | iPhone 12 (A14), Pixel 6 (Tensor G1); iPhone only on iOS, no iPad layout (DECISIONS 93) |
+| Languages | English in v1 with every UI string keyed and RTL rules in place; Hebrew in v1.1 (DECISIONS 93) |
 | Orientation | Landscape only, either way up (autorotates between landscape left and right; DECISIONS 85) |
 | Frame rate | 60 fps target, 30 fps floor |
 | Thermal | Stable for a 10-minute match at 60 fps (no throttle to < 30 fps) |
@@ -191,7 +192,8 @@ contact shadows on detected planes.
 - Safety notice before every session: play indoors with friends, clear the
   space, mind obstacles, stairs and windows, do not point phones at strangers.
 - Age rating: violence (fantasy/realistic), no blood. Hit feedback uses sparks
-  and shield-flicker effects.
+  and shield-flicker effects. Target 12+ (App Store) / PEGI 12 / ESRB T
+  (DECISIONS 93).
 - Camera permission text (iOS `NSCameraUsageDescription`, Android rationale):
   "ROOMFIRE uses the camera to show your room and the players in it. Everything
   is processed on your phone and never uploaded."
@@ -205,6 +207,23 @@ contact shadows on detected planes.
 - Line icons on a 24 px grid, 2 px stroke, square caps.
 - No glow, no gradients, no emoji. Flat fills, 1 px hairlines, high contrast
   over a live camera feed (dark translucent plates at 60% opacity).
+
+UI v2 (DECISIONS 93-97, `docs/design/README.md`) replaces the rules above
+screen by screen as screens move to it; until a screen moves, the rules above
+apply to it, and the in-match HUD keeps them until the HUD adopts the v2
+tokens:
+
+- Saira (four static instances: SemiCondensed 700/800, Medium 500,
+  SemiExpanded 800) replaces Inter; Rubik Hebrew 500/700/800 is the fallback
+  for player names.
+- Panel units on a 1920x1080 reference (match 0.5): no information text under
+  32, no touch target under 128, a fluid 12-column grid (32 gutters, columns
+  108-140, margins of the safe inset + 32).
+- RF Line v2 icons: 24 grid, 3-unit stroke, square caps, miter joins.
+- Plates at .86 opacity, .92 in a bright room; hairlines are one device pixel.
+- Brand fire #F05A28 only for the screen's single primary action and for
+  progress. Ally blue with a solid chevron, enemy yellow with a hollow
+  diamond, one palette for every colour-vision type.
 
 ## 10. Delivery
 
