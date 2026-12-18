@@ -162,13 +162,20 @@ scene.cycles.samples = SAMPLES
 scene.cycles.use_denoising = True
 
 bpy.ops.import_scene.fbx(filepath=os.path.join(ART, NAME + ".fbx"))
-weapon = None
-for o in list(bpy.data.objects):
-    if o.type == "MESH" and o.name.endswith("_LOD%d" % LOD):
-        weapon = o
-    else:
-        bpy.data.objects.remove(o, do_unlink=True)
+weapon = next((o for o in bpy.data.objects if o.type == "MESH" and o.name.endswith("_LOD%d" % LOD)), None)
 assert weapon is not None, "no _LOD%d mesh in the FBX" % LOD
+# A weapon built in parts (build_corvin_ar7) has its other LOD0 parts as children of the _LOD0 mesh.
+parts = [weapon] + [o for o in weapon.children_recursive if o.type == "MESH"]
+for o in list(bpy.data.objects):
+    if o not in parts:
+        bpy.data.objects.remove(o, do_unlink=True)
+if len(parts) > 1:
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in parts:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = weapon
+    bpy.ops.object.join()
+    weapon = bpy.context.view_layer.objects.active
 
 # ----------------------------------------------------------------------------- material from the maps
 
@@ -195,7 +202,12 @@ base = tex(image("_BaseColor.png", "sRGB"))
 ms = tex(image("_MetallicSmoothness.png", "Non-Color"))
 ms.image.alpha_mode = "CHANNEL_PACKED"                       # alpha is smoothness, not coverage
 nrm = tex(image("_Normal.png", "Non-Color"))
-occ = tex(image("_Occlusion.png", "Non-Color"))
+# Occlusion: its own map, or packed into the metallic-smoothness green (DECISIONS 73). Either way
+# the green channel is read.
+occ_file = "_Occlusion.png" if os.path.isfile(os.path.join(ART, NAME + "_Occlusion.png")) else "_MetallicSmoothness.png"
+occ = tex(image(occ_file, "Non-Color"))
+occ_g = nt.nodes.new("ShaderNodeSeparateColor")
+nt.links.new(occ.outputs["Color"], occ_g.inputs["Color"])
 nmap = nt.nodes.new("ShaderNodeNormalMap")                   # tangent space, +y up, MikkTSpace: as Unity
 nt.links.new(nrm.outputs["Color"], nmap.inputs["Color"])
 
@@ -205,7 +217,7 @@ if MODEL == "hdri":
     ao.blend_type = "MULTIPLY"
     ao.inputs["Fac"].default_value = 0.5
     nt.links.new(base.outputs["Color"], ao.inputs["Color1"])
-    nt.links.new(occ.outputs["Color"], ao.inputs["Color2"])
+    nt.links.new(occ_g.outputs["Green"], ao.inputs["Color2"])
     nt.links.new(ao.outputs["Color"], bsdf.inputs["Base Color"])
     nt.links.new(ms.outputs["Color"], bsdf.inputs["Metallic"])
     inv = nt.nodes.new("ShaderNodeInvert")                   # roughness = 1 - smoothness (alpha)
@@ -221,9 +233,8 @@ else:
     nt.links.new(diff.outputs["BSDF"], nt.nodes["Material Output"].inputs["Surface"])
     geo = nt.nodes.new("ShaderNodeNewGeometry")
     sep_ms = nt.nodes.new("ShaderNodeSeparateColor")
-    sep_oc = nt.nodes.new("ShaderNodeSeparateColor")
     nt.links.new(ms.outputs["Color"], sep_ms.inputs["Color"])
-    nt.links.new(occ.outputs["Color"], sep_oc.inputs["Color"])
+    sep_oc = occ_g
     msa = nt.nodes.new("ShaderNodeCombineColor")                 # metallic R, smoothness A, occlusion G
     nt.links.new(sep_ms.outputs["Red"], msa.inputs["Red"])
     nt.links.new(ms.outputs["Alpha"], msa.inputs["Green"])

@@ -163,13 +163,25 @@ def load_weapon(name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     art = os.path.join(WEAPONS, name)
     bpy.ops.import_scene.fbx(filepath=os.path.join(art, name + ".fbx"))
-    low = None
-    for o in list(bpy.data.objects):
-        if o.type == "MESH" and o.name.endswith("_LOD0"):
-            low = o
-        else:
-            bpy.data.objects.remove(o, do_unlink=True)
+    low = next((o for o in bpy.data.objects if o.type == "MESH" and o.name.endswith("_LOD0")), None)
     assert low is not None, "%s: no _LOD0 mesh in the FBX" % name
+    # A weapon built in parts (build_corvin_ar7) ships LOD0 as the _LOD0 mesh with the other parts as
+    # its children: measured joined, each triangle tagged with its part's node name.
+    parts = [low] + [o for o in low.children_recursive if o.type == "MESH"]
+    for o in list(bpy.data.objects):
+        if o not in parts:
+            bpy.data.objects.remove(o, do_unlink=True)
+    part_nodes = [o.name for o in parts]
+    if len(parts) > 1:
+        for i, o in enumerate(parts):
+            a = o.data.attributes.new("gate_part", "INT", "FACE")
+            a.data.foreach_set("value", [i] * len(o.data.polygons))
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in parts:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = low
+        bpy.ops.object.join()
+        low = bpy.context.view_layer.objects.active
     me = low.data
     me.calc_tangents(uvmap=me.uv_layers.active.name)
     rot = np.array(low.matrix_world.to_3x3())
@@ -193,8 +205,13 @@ def load_weapon(name):
     # Everything in Unity model coordinates from here on (a mirror of Blender's world: lengths and
     # angles hold, handedness does not matter to anything measured below).
     m = B2U
+    part_of = np.zeros(len(me.polygons), dtype=np.int32)
+    if "gate_part" in me.attributes:
+        me.attributes["gate_part"].data.foreach_get("value", part_of)
     d = {
         "obj": low,
+        "part_nodes": part_nodes,
+        "part_of": part_of,
         "co": co @ m.T,
         "tri": lv.reshape(-1, 3),
         "cn": (cn.reshape(-1, 3).astype(np.float64) @ rot.T) @ m.T,
@@ -272,6 +289,13 @@ def face_regions(d):
     cen = d["co"][tri].mean(axis=1)
     pm = to_measure_mm(d, cen)
     names = np.full(len(tri), "body", dtype=object)
+    rig_parts = (d["rig"] or {}).get("parts")
+    if rig_parts and len(d["part_nodes"]) > 1:
+        # Built in parts: each part is its own region, named as in rig.json ("sight_rear" and
+        # "receiver_upper" are hot by name), finish from rig.json.
+        by_node = {p["node"]: p["name"] for p in rig_parts}
+        lut = np.array([by_node.get(n_, n_) for n_ in d["part_nodes"]], dtype=object)
+        return lut[d["part_of"]], pm
     todo = np.ones(len(tri), dtype=bool)
     for part in cfg.get("sights", []):
         clears = part.get("clear", [])
@@ -565,15 +589,20 @@ def sight_landmarks(cfg):
 
 def sight_alignment(d):
     rig, cfg = d["rig"], d["cfg"]
-    if not rig or "aim" not in rig or not cfg:
+    if not rig or "aim" not in rig or not (cfg or "rearSight" in rig):
         return None
-    lms = sight_landmarks(cfg)
+    if "rearSight" in rig and "frontSight" in rig:
+        # The builder's own sight points (Unity model coordinates): rear aperture centre, front tip.
+        lms = {"rear": {"type": "aperture", "unity": rig["rearSight"]}, "front": {"type": "post", "unity": rig["frontSight"]}}
+    else:
+        lms = sight_landmarks(cfg)
     if "rear" not in lms or "front" not in lms:
         return None
     rm = unity_rot(rig.get("aimRot", [0, 0, 0]))
     posed = d["co"] @ rm.T + np.array(rig["aim"])
     bvh = BVHTree.FromPolygons([tuple(v) for v in posed], [tuple(t) for t in d["tri"]])
-    cam = {k: rm @ from_measure_mm(d, *v["xyz"]) + np.array(rig["aim"]) for k, v in lms.items()}
+    cam = {k: rm @ (np.array(v["unity"]) if "unity" in v else from_measure_mm(d, *v["xyz"])) + np.array(rig["aim"])
+           for k, v in lms.items()}
     split = (cam["rear"][2] + cam["front"][2]) / 2
 
     def ray(px, py):
@@ -894,7 +923,9 @@ def verdict(rep):
         fails.append("sights: " + sa["error"])
     else:
         chk(sa["max_error_px"] <= T["sight_max_error_px"], "sight picture %.2f px off the screen centre > %.2f" % (sa["max_error_px"], T["sight_max_error_px"]))
-    chk(w["occlusion_in_ms_green"] or not T.get("occlusion_packed_required", False), "occlusion is not packed into the metallic-smoothness green channel")
+    req = T.get("occlusion_packed_required", False)          # true, or a list of weapon names
+    req = req is True or (isinstance(req, list) and rep["name"] in req)
+    chk(w["occlusion_in_ms_green"] or not req, "occlusion is not packed into the metallic-smoothness green channel")
     return fails, warns
 
 
@@ -916,6 +947,8 @@ for name in NAMES:
            "window_mm": WINDOW_MM, "grid": RES, "mesh": mesh_health(d)}
     whole, regions, zones, _ = texel_metrics(d, names, zm)
     rep["region_finish"] = {g["name"]: g["material"] for g in (d["cfg"] or {}).get("regions", [])}
+    if (d["rig"] or {}).get("parts") and len(d["part_nodes"]) > 1:
+        rep["region_finish"] = {p["name"]: p["finish"] for p in d["rig"]["parts"]}
     rep["whole"], rep["regions"], rep["zones"] = whole, regions, zones
     rep["sight"] = sight_alignment(d)
     if RENDER:

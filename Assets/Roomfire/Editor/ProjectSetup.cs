@@ -351,8 +351,13 @@ namespace Roomfire.EditorTools
                 mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_BaseColor.png"));
                 mat.SetColor("_BaseColor", Color.white);
                 mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_Normal.png"));
-                mat.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_MetallicSmoothness.png"));
-                mat.SetTexture("_OcclusionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_Occlusion.png"));
+                var metallicSmoothness = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_MetallicSmoothness.png");
+                mat.SetTexture("_MetallicGlossMap", metallicSmoothness);
+                // Occlusion is read from green (Roomfire/Weapon and URP Lit alike), so a weapon that packs
+                // it into the metallic-smoothness green (CorvinAR7, DECISIONS 73) points the occlusion
+                // slot at that texture and ships no _Occlusion.png.
+                var occlusion = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_Occlusion.png");
+                mat.SetTexture("_OcclusionMap", occlusion != null ? occlusion : metallicSmoothness);
                 // Roomfire/Weapon: smoothness = min(map alpha, _SmoothnessMax). Lit has no cap, so on Lit
                 // the scale carries it (map alpha x cap), as in RuntimeMaterials.LitFallback.
                 mat.SetFloat("_Smoothness", onLit ? smoothnessCap : 1f);
