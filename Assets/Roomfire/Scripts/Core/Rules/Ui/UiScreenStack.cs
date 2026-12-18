@@ -29,6 +29,8 @@ namespace Roomfire.Core
         Ask,
         /// <summary>Back is not ours: Home never intercepts it, so the system's back-to-home preview plays.</summary>
         PassToSystem,
+        /// <summary>Back is swallowed: a blocking dialog (a required choice, a host that left) stays open.</summary>
+        Ignore,
     }
 
     /// <summary>What a back press resolved to.</summary>
@@ -42,6 +44,10 @@ namespace Roomfire.Core
         Ask,
         /// <summary>Hand the gesture to the system.</summary>
         PassToSystem,
+        /// <summary>The top overlay swallows back (UiBackPolicy.Ignore): nothing moves, nothing else gets it.</summary>
+        Ignored,
+        /// <summary>The top overlay intercepts back and must ask (UiBackPolicy.Ask on an overlay).</summary>
+        AskOverlay,
     }
 
     /// <summary>One screen on the stack: its id, the scrim it sits on and its back policy.</summary>
@@ -102,6 +108,7 @@ namespace Roomfire.Core
     {
         private readonly List<UiScreenEntry> _screens = new List<UiScreenEntry>();
         private readonly List<string> _overlays = new List<string>();
+        private readonly List<UiBackPolicy> _overlayBack = new List<UiBackPolicy>();
 
         public int Count => _screens.Count;
         public bool IsEmpty => _screens.Count == 0;
@@ -110,11 +117,30 @@ namespace Roomfire.Core
         public int OverlayCount => _overlays.Count;
         public string TopOverlay => _overlays.Count > 0 ? _overlays[_overlays.Count - 1] : null;
 
-        /// <summary>The scrim the veil shows now: the top screen's.</summary>
-        public UiScrim Scrim => Top.IsValid ? Top.Scrim : UiScrim.None;
+        /// <summary>The open overlays, bottom first. The shell keeps one view per id in step with this list.</summary>
+        public IReadOnlyList<string> Overlays => _overlays;
+
+        /// <summary>
+        /// The scrim the veil shows now: Focus (.72) while an overlay is open over a lighter screen, so a
+        /// dialog always sits on the one focus veil; otherwise the top screen's.
+        /// </summary>
+        public UiScrim Scrim
+        {
+            get
+            {
+                var s = Top.IsValid ? Top.Scrim : UiScrim.None;
+                return _overlays.Count > 0 && s != UiScrim.Solid ? UiScrim.Focus : s;
+            }
+        }
 
         /// <summary>Fires after every change that moved something.</summary>
         public event Action<UiNavChange> Changed;
+
+        /// <summary>
+        /// Fires whenever the overlay list changes, including when a screen change closes the overlays of the
+        /// screen that left (the shell must drop their views, or an orphan dialog would block every tap).
+        /// </summary>
+        public event Action OverlaysChanged;
 
         public bool Contains(string id) => IndexOf(id) >= 0;
 
@@ -135,9 +161,9 @@ namespace Roomfire.Core
             if (from.IsValid && from.Id == entry.Id) return UiNavChange.None(from);
             int existing = IndexOf(entry.Id);
             if (existing >= 0) return PopToIndex(existing);
-            _overlays.Clear();
+            bool closed = DropOverlays();
             _screens.Add(entry);
-            return Emit(new UiNavChange(from, entry, UiNavDirection.Forward));
+            return Emit(new UiNavChange(from, entry, UiNavDirection.Forward), closed);
         }
 
         /// <summary>Swaps the top screen without leaving a way back to it (primer to Play Safe, scan to lobby).</summary>
@@ -149,9 +175,9 @@ namespace Roomfire.Core
             if (from.Id == entry.Id) return UiNavChange.None(from);
             int existing = IndexOf(entry.Id);
             if (existing >= 0) return PopToIndex(existing);
-            _overlays.Clear();
+            bool closed = DropOverlays();
             _screens[_screens.Count - 1] = entry;
-            return Emit(new UiNavChange(from, entry, UiNavDirection.Forward));
+            return Emit(new UiNavChange(from, entry, UiNavDirection.Forward), closed);
         }
 
         /// <summary>Closes the top screen. The root never pops.</summary>
@@ -173,54 +199,82 @@ namespace Roomfire.Core
         {
             Require(root);
             var from = Top;
-            _overlays.Clear();
+            bool closed = DropOverlays();
             if (_screens.Count == 1 && from.Id == root.Id)
             {
                 _screens[0] = root;
+                if (closed) OverlaysChanged?.Invoke();
                 return UiNavChange.None(from);
             }
             _screens.Clear();
             _screens.Add(root);
-            return Emit(new UiNavChange(from, root, from.IsValid ? UiNavDirection.Back : UiNavDirection.Forward));
+            return Emit(new UiNavChange(from, root, from.IsValid ? UiNavDirection.Back : UiNavDirection.Forward), closed);
         }
 
-        /// <summary>Opens a dialog or sheet over the top screen.</summary>
-        public void PushOverlay(string id)
+        public bool HasOverlay(string id) => _overlays.IndexOf(id) >= 0;
+
+        /// <summary>
+        /// Opens a dialog or sheet over the top screen. An id is open at most once: opening it again brings
+        /// it to the top (and takes the new back policy). Returns false when it was already the top one.
+        /// </summary>
+        public bool PushOverlay(string id, UiBackPolicy back = UiBackPolicy.Pop)
         {
             if (string.IsNullOrEmpty(id)) throw new ArgumentException("An overlay needs an id.", nameof(id));
-            if (TopOverlay == id) return;
-            _overlays.Remove(id);
+            if (back == UiBackPolicy.PassToSystem) back = UiBackPolicy.Pop;
+            int i = _overlays.IndexOf(id);
+            if (i >= 0 && i == _overlays.Count - 1)
+            {
+                _overlayBack[i] = back;
+                return false;
+            }
+            if (i >= 0)
+            {
+                _overlays.RemoveAt(i);
+                _overlayBack.RemoveAt(i);
+            }
             _overlays.Add(id);
+            _overlayBack.Add(back);
+            OverlaysChanged?.Invoke();
+            return true;
         }
 
         /// <summary>Closes one overlay by id (or the top one with null). False when it was not open.</summary>
         public bool CloseOverlay(string id = null)
         {
             if (_overlays.Count == 0) return false;
-            if (id == null)
-            {
-                _overlays.RemoveAt(_overlays.Count - 1);
-                return true;
-            }
-            return _overlays.Remove(id);
+            int i = id == null ? _overlays.Count - 1 : _overlays.IndexOf(id);
+            if (i < 0) return false;
+            _overlays.RemoveAt(i);
+            _overlayBack.RemoveAt(i);
+            OverlaysChanged?.Invoke();
+            return true;
         }
 
         /// <summary>What back does now, without doing it.</summary>
         public UiBackResult PeekBack()
         {
-            if (_overlays.Count > 0) return UiBackResult.ClosedOverlay;
+            if (_overlays.Count > 0)
+            {
+                switch (_overlayBack[_overlayBack.Count - 1])
+                {
+                    case UiBackPolicy.Ignore: return UiBackResult.Ignored;
+                    case UiBackPolicy.Ask: return UiBackResult.AskOverlay;
+                    default: return UiBackResult.ClosedOverlay;
+                }
+            }
             if (_screens.Count <= 1) return UiBackResult.PassToSystem;
             switch (Top.Back)
             {
                 case UiBackPolicy.Ask: return UiBackResult.Ask;
                 case UiBackPolicy.PassToSystem: return UiBackResult.PassToSystem;
+                case UiBackPolicy.Ignore: return UiBackResult.Ignored;
                 default: return UiBackResult.Popped;
             }
         }
 
         /// <summary>
-        /// Handles a back press: closes the top overlay, else pops the top screen, else reports Ask (the
-        /// screen confirms, then calls <see cref="Pop"/>) or PassToSystem.
+        /// Handles a back press: closes the top overlay (unless it asks or ignores back), else pops the top
+        /// screen, else reports Ask (the screen confirms, then calls <see cref="Pop"/>), Ignored or PassToSystem.
         /// </summary>
         public UiBackResult HandleBack(out UiNavChange change)
         {
@@ -235,13 +289,23 @@ namespace Roomfire.Core
         {
             var from = Top;
             if (index == _screens.Count - 1) return UiNavChange.None(from);
-            _overlays.Clear();
+            bool closed = DropOverlays();
             _screens.RemoveRange(index + 1, _screens.Count - index - 1);
-            return Emit(new UiNavChange(from, Top, UiNavDirection.Back));
+            return Emit(new UiNavChange(from, Top, UiNavDirection.Back), closed);
         }
 
-        private UiNavChange Emit(UiNavChange change)
+        private bool DropOverlays()
         {
+            if (_overlays.Count == 0) return false;
+            _overlays.Clear();
+            _overlayBack.Clear();
+            return true;
+        }
+
+        // Overlays first: by the time Changed runs, the views of the screen that left are gone.
+        private UiNavChange Emit(UiNavChange change, bool overlaysClosed = false)
+        {
+            if (overlaysClosed) OverlaysChanged?.Invoke();
             if (change.Changed) Changed?.Invoke(change);
             return change;
         }

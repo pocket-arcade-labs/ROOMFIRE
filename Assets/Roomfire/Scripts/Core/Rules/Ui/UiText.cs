@@ -61,19 +61,30 @@ namespace Roomfire.Core
         /// Upper-cases Latin letters only (spec 2.1: strings are stored in sentence case and capitalised at
         /// runtime, because USS has no text-transform). Hebrew has no case and is left alone, and so is any
         /// script whose capitals would change the name a player typed. Culture-invariant, so a Turkish
-        /// phone still turns "i" into "I".
+        /// phone still turns "i" into "I". A unit right after a number keeps its case ("6 s", "120 ms",
+        /// "1.4x", "-18 dB"), because "6 S" and "120 MS" read as different units.
         /// </summary>
         public static string Caps(string s)
         {
             if (string.IsNullOrEmpty(s)) return s;
             StringBuilder sb = null;
+            int keepUntil = -1;
             for (int k = 0; k < s.Length; k++)
             {
                 char c = s[k];
+                if (k > keepUntil && IsAsciiLetter(c) && (k == 0 || !IsAsciiLetter(s[k - 1])))
+                {
+                    int end = k;
+                    while (end < s.Length && IsAsciiLetter(s[end])) end++;
+                    if (IsUnitAt(s, k, end)) keepUntil = end - 1;
+                }
                 char u = c;
-                if (c >= 'a' && c <= 'z') u = (char)(c - 32);
-                else if (c >= '\u00E0' && c <= '\u00FE' && c != '\u00F7') u = (char)(c - 32);
-                else if (c >= '\u0100' && c <= '\u017F') u = char.ToUpperInvariant(c);
+                if (k > keepUntil)
+                {
+                    if (c >= 'a' && c <= 'z') u = (char)(c - 32);
+                    else if (c >= '\u00E0' && c <= '\u00FE' && c != '\u00F7') u = (char)(c - 32);
+                    else if (c >= '\u0100' && c <= '\u017F') u = char.ToUpperInvariant(c);
+                }
                 if (u != c)
                 {
                     if (sb == null) sb = new StringBuilder(s, 0, k, s.Length);
@@ -82,6 +93,68 @@ namespace Roomfire.Core
                 else sb?.Append(c);
             }
             return sb == null ? s : sb.ToString();
+        }
+
+        private static readonly string[] Units = { "s", "ms", "min", "h", "m", "cm", "mm", "km", "x", "dB", "Hz", "kHz", "fps", "px", "pt", "dp" };
+
+        private static bool IsAsciiLetter(char c) => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+
+        // A unit is a known token right after a digit (one space allowed) and not followed by a letter.
+        private static bool IsUnitAt(string s, int start, int end)
+        {
+            int p = start - 1;
+            if (p >= 0 && s[p] == ' ') p--;
+            if (p < 0 || s[p] < '0' || s[p] > '9') return false;
+            int len = end - start;
+            foreach (var u in Units)
+                if (u.Length == len && string.CompareOrdinal(s, start, u, 0, len) == 0) return true;
+            return false;
+        }
+
+        /// <summary>The most characters a player name has (spec 3D, YOUR NAME).</summary>
+        public const int NameMaxLength = 12;
+
+        /// <summary>
+        /// A player name as the UI shows it: trimmed, Latin capitals (names are caps everywhere, inside
+        /// sentence-case copy too: "Join NOA's Wi-Fi"), and isolated when it is Hebrew so it never reorders
+        /// the text around it.
+        /// </summary>
+        public static string Name(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return name;
+            string n = Caps(name.Trim());
+            return HasRtl(n) ? IsolateName(n) : n;
+        }
+
+        /// <summary>
+        /// Why a typed name can't be used, or null when it can: Empty, TooLong (over 12), Controls
+        /// (control, bidi or zero-width characters, which could reorder or hide text on every phone in the
+        /// room), or Script (letters other than Latin and Hebrew; the fonts have no other scripts).
+        /// The word filter is separate (spec 3D).
+        /// </summary>
+        public static string NameProblem(string name)
+        {
+            string n = name?.Trim();
+            if (string.IsNullOrEmpty(n)) return "Empty";
+            int letters = 0;
+            for (int i = 0; i < n.Length; i++)
+            {
+                char c = n[i];
+                if (char.IsHighSurrogate(c) || char.IsLowSurrogate(c)) return "Script";
+                if (char.IsControl(c) || (c >= '\u200B' && c <= '\u200F') || (c >= '\u202A' && c <= '\u202E')
+                    || (c >= '\u2060' && c <= '\u2069') || c == '\uFEFF') return "Controls";
+                if (char.IsLetter(c))
+                {
+                    bool latin = c < '\u0250';
+                    bool hebrew = (c >= '\u05D0' && c <= '\u05EA') || (c >= '\uFB1D' && c <= '\uFB4F');
+                    if (!latin && !hebrew) return "Script";
+                    letters++;
+                }
+                else if (c >= '\u0591' && c <= '\u05C7') return "Script";
+            }
+            if (n.Length > NameMaxLength) return "TooLong";
+            if (letters == 0) return "Empty";
+            return null;
         }
 
         /// <summary>

@@ -58,6 +58,56 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void AJoinBurstCannotPinTheToast()
+        {
+            var q = new UiToastQueue();
+            var t = q.Post(Joined, 0.0, "DANA");
+            for (int i = 0; i < 20; i++) q.Post(Joined, 0.5 * (i + 1), "P" + i);
+            Assert.That(t.FirstShownAt, Is.EqualTo(0));
+            Assert.That(t.EndsAt, Is.EqualTo(UiToastQueue.MaxTotalSeconds).Within(1e-9));
+            Assert.That(q.Tick(UiToastQueue.MaxTotalSeconds - 0.01), Is.EqualTo(UiToastChange.None));
+            Assert.That(q.Tick(UiToastQueue.MaxTotalSeconds), Is.EqualTo(UiToastChange.Hidden));
+        }
+
+        [Test]
+        public void TextAndDurationFollowEveryMerge()
+        {
+            var q = new UiToastQueue();
+            var t = q.Post(Joined, 0.0, "DANA");
+            double d1 = t.Duration;
+            q.Post(Joined, 0.1, "NOA");
+            Assert.That(t.Text, Is.EqualTo("DANA and NOA joined"));
+            Assert.That(t.Duration, Is.EqualTo(UiToastQueue.DurationFor(t.Text.Length)).Within(1e-9));
+            Assert.That(t.Duration, Is.GreaterThan(d1));
+        }
+
+        [Test]
+        public void WarningsWaitAheadOfPlainToastsAndAreDroppedLast()
+        {
+            var q = new UiToastQueue();
+            q.Post(Joined, 0, "DANA");
+            for (int i = 0; i < 3; i++) q.Post(new UiToastKind("plain" + i, "plain " + i), 0);
+            var warn = q.Post(Hot, 0.1);
+            Assert.That(q.WaitingCount, Is.EqualTo(4));
+            q.Post(new UiToastKind("plain9", "plain 9"), 0.2);
+            Assert.That(q.WaitingCount, Is.EqualTo(UiToastQueue.MaxWaiting));
+            Assert.That(q.Dismiss(1), Is.EqualTo(UiToastChange.Shown));
+            Assert.That(q.Current, Is.SameAs(warn), "the warning jumped the plain toasts");
+            Assert.That(q.Current.Text, Is.EqualTo("PHONE IS HOT"));
+        }
+
+        [Test]
+        public void TheQueueSaysWhenItIsIdle()
+        {
+            var q = new UiToastQueue();
+            Assert.That(q.IsBusy, Is.False);
+            var t = q.Post(Hot, 0);
+            Assert.That(q.IsBusy, Is.True);
+            q.Tick(t.Duration);
+            Assert.That(q.IsBusy, Is.False);
+        }
+
+        [Test]
         public void TheSameSubjectTwiceDoesNotCount()
         {
             var q = new UiToastQueue();

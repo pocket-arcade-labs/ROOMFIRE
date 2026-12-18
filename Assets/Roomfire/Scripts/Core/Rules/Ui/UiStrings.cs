@@ -101,6 +101,22 @@ namespace Roomfire.Core
             catch (FormatException) { return pattern; }
         }
 
+        /// <summary>
+        /// A count in words with the language's plural rule (CLDR categories): looks up
+        /// "key.one", "key.two" or "key.other" for <paramref name="n"/> and formats it with n as {0}.
+        /// Falls back to "key.other", then to "key" itself.
+        /// </summary>
+        public string Plural(string key, int n, params object[] more)
+        {
+            string k = key + "." + UiPlural.Category(Language, n);
+            if (!Has(k)) k = key + ".other";
+            if (!Has(k)) k = key;
+            var args = new object[1 + (more?.Length ?? 0)];
+            args[0] = n;
+            if (more != null) Array.Copy(more, 0, args, 1, more.Length);
+            return Format(k, args);
+        }
+
         /// <summary>Keys the reference table has and this one (without its fallback) does not: a translation's to-do list.</summary>
         public List<string> MissingFrom(UiStringTable reference)
         {
@@ -125,6 +141,24 @@ namespace Roomfire.Core
                 else sb.Append(v[k]);
             }
             return sb.ToString();
+        }
+    }
+
+    /// <summary>
+    /// CLDR cardinal plural categories for the UI languages (integers only; the UI never counts fractions):
+    /// English one/other; Hebrew one (1), two (2), other (CLDR 42 folded "many" into other).
+    /// </summary>
+    public static class UiPlural
+    {
+        public static string Category(string language, int n)
+        {
+            if (language == UiLanguage.Hebrew)
+            {
+                if (n == 1) return "one";
+                if (n == 2) return "two";
+                return "other";
+            }
+            return n == 1 ? "one" : "other";
         }
     }
 }

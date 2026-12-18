@@ -24,8 +24,20 @@ namespace Roomfire.Tests
             var wide = new UiGrid(2600, 1080, 0, 0);
             Assert.That(wide.Column, Is.EqualTo(UiGrid.MaxColumn));
             Assert.That(wide.Left + wide.ContentWidth / 2, Is.EqualTo(1300f).Within(1e-3));
-            var narrow = new UiGrid(1500, 1080, 0, 0);
-            Assert.That(narrow.Column, Is.EqualTo(UiGrid.MinColumn));
+            var narrow = new UiGrid(1712, 1080, 0, 0);
+            Assert.That(narrow.Column, Is.EqualTo(UiGrid.MinColumn).Within(1e-3));
+            Assert.That(narrow.Compressed, Is.False);
+        }
+
+        [Test]
+        public void ANarrowPanelShrinksTheColumnsInsteadOfOverflowing()
+        {
+            var g = new UiGrid(1500, 1080, 0, 0);
+            Assert.That(g.Compressed, Is.True);
+            Assert.That(g.Column, Is.LessThan(UiGrid.MinColumn));
+            Assert.That(g.Left, Is.EqualTo(UiGrid.EdgeMargin).Within(1e-3));
+            Assert.That(g.Right, Is.EqualTo(1500 - UiGrid.EdgeMargin).Within(1e-3), "the grid still ends at the right margin");
+            Assert.That(new UiGrid(100, 100, 0, 0).Column, Is.EqualTo(0f));
         }
 
         [Test]

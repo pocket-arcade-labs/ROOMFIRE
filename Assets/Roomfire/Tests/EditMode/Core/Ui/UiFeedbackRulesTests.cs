@@ -32,6 +32,69 @@ namespace Roomfire.Tests
             Assert.That(H(UiCues.Reject), Is.EqualTo(UiHaptic.Warning));
             Assert.That(H(UiCues.Error), Is.EqualTo(UiHaptic.Warning));
             Assert.That(H(UiCues.XpCount), Is.EqualTo(UiHaptic.None), "XP count-up has no haptics");
+            Assert.That(H(UiCues.QrFound), Is.EqualTo(UiHaptic.Light));
+            Assert.That(H(UiCues.ToggleOn), Is.EqualTo(UiHaptic.ToggleOn));
+            Assert.That(H(UiCues.ToastIn), Is.EqualTo(UiHaptic.None));
+            Assert.That(H(UiCues.ToastWarn), Is.EqualTo(UiHaptic.Warning));
+        }
+
+        [Test]
+        public void TheMvpStingIsForTheRoomAndTheBuzzOnlyForTheMvp()
+        {
+            UiCues.TryGet(UiCues.Mvp, out var room);
+            UiCues.TryGet(UiCues.MvpSelf, out var self);
+            Assert.That(room.Scope, Is.EqualTo(UiCueScope.Room));
+            Assert.That(room.Haptic, Is.EqualTo(UiHaptic.None), "every phone in the room plays the sting; none buzz");
+            Assert.That(self.Scope, Is.EqualTo(UiCueScope.Personal));
+            Assert.That(self.Haptic, Is.EqualTo(UiHaptic.Success));
+            Assert.That(self.HasSound, Is.False, "the sting is already playing");
+            UiCues.TryGet(UiCues.ToastIn, out var info);
+            Assert.That(info.HasSound, Is.False, "info toasts are silent");
+        }
+
+        [Test]
+        public void ABlockedActionWarnsOnceNotOnEveryTap()
+        {
+            var g = new UiCueGate();
+            UiCues.TryGet(UiCues.Reject, out var reject);
+            Assert.That(g.Evaluate(reject, 0, out var h), Is.True);
+            Assert.That(h, Is.EqualTo(UiHaptic.Warning));
+            for (int t = 200; t < UiCues.RejectCoalesceMs; t += 200)
+                Assert.That(g.Evaluate(reject, t, out _), Is.False, "tap at " + t);
+            Assert.That(g.Evaluate(reject, UiCues.RejectCoalesceMs + 1, out _), Is.True);
+        }
+
+        [Test]
+        public void AMomentHapticHeldByTheRateLimitIsDeferredNotLost()
+        {
+            var g = new UiCueGate();
+            UiCues.TryGet(UiCues.Select, out var sel);
+            UiCues.TryGet(UiCues.Synced, out var synced);
+            g.Evaluate(sel, 0, out _);
+            g.Evaluate(synced, 20, out var h);
+            Assert.That(h, Is.EqualTo(UiHaptic.None));
+            Assert.That(g.HasDeferred, Is.True);
+            Assert.That(g.TakeDeferred(40), Is.EqualTo(UiHaptic.None), "still inside the 50 ms window");
+            Assert.That(g.TakeDeferred(55), Is.EqualTo(UiHaptic.Success));
+            Assert.That(g.HasDeferred, Is.False);
+            g.Evaluate(sel, 200, out _);
+            g.Evaluate(sel, 220, out _);
+            Assert.That(g.HasDeferred, Is.False, "a late Selection tick is dropped, not deferred");
+            g.NoteWeaponPulse(400);
+            g.Evaluate(synced, 405, out _);
+            Assert.That(g.TakeDeferred(405 + UiCueGate.DeferMaxMs + 1), Is.EqualTo(UiHaptic.None), "too late: dropped");
+        }
+
+        [Test]
+        public void CueContextDefaultsToNow()
+        {
+            var now = UiCueContext.Now;
+            Assert.That(now.HasHostTime, Is.False);
+            Assert.That(now.Pitch, Is.EqualTo(1f));
+            var at = new UiCueContext(12.5, step: 2, pitch: 0f);
+            Assert.That(at.HasHostTime, Is.True);
+            Assert.That(at.Step, Is.EqualTo(2));
+            Assert.That(at.Pitch, Is.EqualTo(1f));
         }
 
         [Test]
@@ -122,6 +185,55 @@ namespace Roomfire.Tests
             Assert.That(UiText.Caps("ALREADY"), Is.SameAs("ALREADY").Or.EqualTo("ALREADY"));
             Assert.That(UiText.Caps(""), Is.EqualTo(""));
             Assert.That(UiText.Caps(null), Is.Null);
+        }
+
+        [Test]
+        public void CapsLeavesUnitsAfterNumbersAlone()
+        {
+            Assert.That(UiText.Caps("Toast · 6 s"), Is.EqualTo("TOAST · 6 s"));
+            Assert.That(UiText.Caps("fade 120 ms, then 2s"), Is.EqualTo("FADE 120 ms, THEN 2s"));
+            Assert.That(UiText.Caps("largest is 1.4x"), Is.EqualTo("LARGEST IS 1.4x"));
+            Assert.That(UiText.Caps("-18 dB under the gun"), Is.EqualTo("-18 dB UNDER THE GUN"));
+            Assert.That(UiText.Caps("6 sets"), Is.EqualTo("6 SETS"), "a word that starts like a unit is a word");
+            Assert.That(UiText.Caps("s 6 s"), Is.EqualTo("S 6 s"));
+        }
+
+        [Test]
+        public void NamesAreCapsAndHebrewNamesAreIsolated()
+        {
+            Assert.That(UiText.Name(" noa "), Is.EqualTo("NOA"));
+            Assert.That(UiText.Name("מאיה"), Is.EqualTo("\u2068מאיה\u2069"));
+            Assert.That(UiText.Name(null), Is.Null);
+        }
+
+        [Test]
+        public void NameProblemsAreCaughtBeforeTheRoomSeesThem()
+        {
+            Assert.That(UiText.NameProblem("Noa"), Is.Null);
+            Assert.That(UiText.NameProblem("מאיה"), Is.Null);
+            Assert.That(UiText.NameProblem("D.J. Itai"), Is.Null);
+            Assert.That(UiText.NameProblem("   "), Is.EqualTo("Empty"));
+            Assert.That(UiText.NameProblem("..."), Is.EqualTo("Empty"));
+            Assert.That(UiText.NameProblem("ABCDEFGHIJKLM"), Is.EqualTo("TooLong"));
+            Assert.That(UiText.NameProblem("NOA\u202E"), Is.EqualTo("Controls"));
+            Assert.That(UiText.NameProblem("A\u200BB"), Is.EqualTo("Controls"));
+            Assert.That(UiText.NameProblem("Иван"), Is.EqualTo("Script"));
+            Assert.That(UiText.NameProblem("NOA\uD83D\uDE00"), Is.EqualTo("Script"));
+        }
+
+        [Test]
+        public void PluralsFollowCldrPerLanguage()
+        {
+            Assert.That(UiPlural.Category("en", 1), Is.EqualTo("one"));
+            Assert.That(UiPlural.Category("en", 2), Is.EqualTo("other"));
+            Assert.That(UiPlural.Category("en", 0), Is.EqualTo("other"));
+            Assert.That(UiPlural.Category("he", 2), Is.EqualTo("two"));
+            Assert.That(UiPlural.Category("he", 20), Is.EqualTo("other"));
+            var en = UiStringTable.Parse("en", "seat.more.one = {0} more needs to sync\nseat.more.other = {0} more need to sync\n");
+            Assert.That(en.Plural("seat.more", 1), Is.EqualTo("1 more needs to sync"));
+            Assert.That(en.Plural("seat.more", 3), Is.EqualTo("3 more need to sync"));
+            var he = UiStringTable.Parse("he", "", en);
+            Assert.That(he.Plural("seat.more", 2), Is.EqualTo("2 more need to sync"), "falls back to other");
         }
 
         [Test]

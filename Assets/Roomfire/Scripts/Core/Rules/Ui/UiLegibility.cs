@@ -59,8 +59,9 @@ namespace Roomfire.Core
 
     /// <summary>
     /// The fluid 12-column grid (UI v2 spec 2.3), in panel units. Side margin = safe inset on that side
-    /// + 32; gutter 32; column = (W - 2M - 352) / 12 clamped to 108..140; content is centred when the
-    /// clamp leaves room. On a 2340x1080 iPhone (panel 2120 wide, 120 inset) the grid is x 152..1968
+    /// + 32; gutter 32; column = (W - 2M - 352) / 12 capped at 140 (108 is the design floor); content is centred when the
+    /// clamp leaves room. Below the 108 floor (a split-screen or a 4:3 tablet window) the columns shrink
+    /// rather than overflow the margins: the grid always fits, and <see cref="Compressed"/> says so. On a 2340x1080 iPhone (panel 2120 wide, 120 inset) the grid is x 152..1968
     /// with 122-unit columns: column n starts at 152 + (n - 1) * 154 and k columns span 154k - 32.
     /// </summary>
     public readonly struct UiGrid
@@ -94,11 +95,15 @@ namespace Roomfire.Core
             float mr = Math.Max(0f, safeRight) + EdgeMargin;
             float free = panelWidth - ml - mr - Gutter * (Columns - 1);
             float col = free / Columns;
-            Column = Math.Min(MaxColumn, Math.Max(MinColumn, col));
+            // Never wider than the space between the margins: below the floor the columns shrink.
+            Column = Math.Max(0f, Math.Min(MaxColumn, col));
             float used = Column * Columns + Gutter * (Columns - 1);
             // Centre the grid in the space between the margins when the clamp leaves slack.
             Left = ml + Math.Max(0f, (panelWidth - ml - mr - used) * 0.5f);
         }
+
+        /// <summary>True when the panel is too narrow for 108-unit columns and they shrank to fit.</summary>
+        public bool Compressed => Column < MinColumn;
 
         public float Pitch => Column + Gutter;
         public float ContentWidth => Column * Columns + Gutter * (Columns - 1);

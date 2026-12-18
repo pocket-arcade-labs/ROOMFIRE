@@ -21,7 +21,14 @@ namespace Roomfire.Core
         public const int PushIn = 240;
         public const float PushInFrom = 32f;
         public const float PushOutTo = -16f;
+        /// <summary>The leaving screen fades out in this long (ease-in) while it travels, so the two never sit
+        /// on top of each other at full strength; the arriving screen starts its fade <see cref="PushInDelay"/> late.</summary>
+        public const int PushOutFade = 100;
+        public const int PushInDelay = 40;
         public const int Pop = 140;
+        /// <summary>The pause sheet and dialogs leave faster than they arrive, with ease-in.</summary>
+        public const int SheetOut = 160;
+        public const int DialogOut = 140;
         public const int LabelCrossfade = 120;
         public const int Veil = 200;
         public const int SheetIn = 220;

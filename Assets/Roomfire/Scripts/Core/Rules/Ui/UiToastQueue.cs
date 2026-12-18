@@ -55,6 +55,7 @@ namespace Roomfire.Core
             Kind = kind;
             Detail = detail;
             if (!string.IsNullOrEmpty(subject)) _subjects.Add(subject);
+            Refresh();
         }
 
         public int Id { get; }
@@ -62,18 +63,35 @@ namespace Roomfire.Core
         /// <summary>Optional second line ("Effects lowered. Take a break soon.").</summary>
         public string Detail { get; }
         public IReadOnlyList<string> Subjects => _subjects;
-        public string Text => Kind.Format(_subjects);
+        /// <summary>The line of text, formatted once per change (not every tick).</summary>
+        public string Text { get; private set; }
         /// <summary>Seconds on screen: the kind's fixed time, or the length rule over both lines.</summary>
-        public double Duration => Kind.FixedSeconds > 0 ? Kind.FixedSeconds : UiToastQueue.DurationFor(Text.Length + (Detail?.Length ?? 0));
+        public double Duration { get; private set; }
         /// <summary>When it was shown (or last re-shown by a merge), on the queue's clock; NaN while waiting.</summary>
         public double ShownAt { get; internal set; } = double.NaN;
+        /// <summary>When it first came on screen; merges never move this. NaN while waiting.</summary>
+        public double FirstShownAt { get; internal set; } = double.NaN;
         public bool IsShowing => !double.IsNaN(ShownAt);
+        public bool IsWarning => Kind.IsWarning;
+
+        /// <summary>
+        /// When it leaves: its time from the last merge, but never later than
+        /// <see cref="UiToastQueue.MaxTotalSeconds"/> after it first showed, so a join burst cannot pin it.
+        /// </summary>
+        public double EndsAt => Math.Min(ShownAt + Duration, FirstShownAt + UiToastQueue.MaxTotalSeconds);
 
         internal bool Merge(string subject)
         {
             if (string.IsNullOrEmpty(subject) || _subjects.Contains(subject)) return false;
             _subjects.Add(subject);
+            Refresh();
             return true;
+        }
+
+        private void Refresh()
+        {
+            Text = Kind.Format(_subjects);
+            Duration = Kind.FixedSeconds > 0 ? Kind.FixedSeconds : UiToastQueue.DurationFor(Text.Length + (Detail?.Length ?? 0));
         }
     }
 
@@ -93,14 +111,17 @@ namespace Roomfire.Core
     /// Toasts one at a time, top centre under the top band (UI v2 spec 2.5). Duration is
     /// 2.5 s + 60 ms per character, capped at 6 s. A toast of the same kind as one on screen or
     /// waiting merges into it ("DANA and 2 others joined") instead of queueing, and a merge into the
-    /// toast on screen restarts its time. Time is passed in (seconds on any monotonic clock), so the
-    /// rules are tested without a frame loop.
+    /// toast on screen restarts its time, up to 8 s in all from when it first showed. Warnings wait
+    /// ahead of plain toasts and are the last to be dropped when a burst overflows the queue. Time is
+    /// passed in (seconds on any monotonic clock), so the rules are tested without a frame loop.
     /// </summary>
     public sealed class UiToastQueue
     {
         public const double BaseSeconds = 2.5;
         public const double SecondsPerCharacter = 0.06;
         public const double MaxSeconds = 6.0;
+        /// <summary>A toast that keeps merging still leaves this long after it first showed.</summary>
+        public const double MaxTotalSeconds = 8.0;
         /// <summary>Waiting toasts beyond this drop the oldest waiting one, so a burst never builds a backlog.</summary>
         public const int MaxWaiting = 4;
 
@@ -109,6 +130,8 @@ namespace Roomfire.Core
 
         public UiToast Current { get; private set; }
         public int WaitingCount => _waiting.Count;
+        /// <summary>True while a toast is on screen or waiting; the view can stop its clock when false.</summary>
+        public bool IsBusy => Current != null || _waiting.Count > 0;
 
         /// <summary>Fires on every change the view must draw.</summary>
         public event Action<UiToastChange, UiToast> Changed;
@@ -150,8 +173,7 @@ namespace Roomfire.Core
             }
             else
             {
-                _waiting.Add(toast);
-                if (_waiting.Count > MaxWaiting) _waiting.RemoveAt(0);
+                Enqueue(toast);
             }
             return toast;
         }
@@ -159,7 +181,7 @@ namespace Roomfire.Core
         /// <summary>Advances time: the toast on screen leaves when its time is up and the next one shows.</summary>
         public UiToastChange Tick(double now)
         {
-            if (Current == null || now - Current.ShownAt < Current.Duration) return UiToastChange.None;
+            if (Current == null || now < Current.EndsAt) return UiToastChange.None;
             return Advance(now);
         }
 
@@ -191,10 +213,29 @@ namespace Roomfire.Core
             return UiToastChange.Hidden;
         }
 
+        // Warnings go after the last waiting warning (ahead of every plain toast); plain toasts go last.
+        // Over MaxWaiting, the oldest plain toast is dropped; only a queue of warnings drops a warning.
+        private void Enqueue(UiToast toast)
+        {
+            int at = _waiting.Count;
+            if (toast.IsWarning)
+            {
+                at = 0;
+                while (at < _waiting.Count && _waiting[at].IsWarning) at++;
+            }
+            _waiting.Insert(at, toast);
+            if (_waiting.Count <= MaxWaiting) return;
+            int drop = -1;
+            for (int i = 0; i < _waiting.Count; i++)
+                if (!_waiting[i].IsWarning) { drop = i; break; }
+            _waiting.RemoveAt(drop >= 0 ? drop : 0);
+        }
+
         private void Show(UiToast toast, double now)
         {
             Current = toast;
             toast.ShownAt = now;
+            toast.FirstShownAt = now;
             Raise(UiToastChange.Shown, toast);
         }
 

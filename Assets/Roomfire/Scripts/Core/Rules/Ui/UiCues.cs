@@ -9,12 +9,16 @@ namespace Roomfire.Core
         None,
         /// <summary>Tabs, segmented controls, gallery picks, stepper steps, every 4th sync sample.</summary>
         Selection,
-        /// <summary>The primary action's press.</summary>
+        /// <summary>The primary action's press; the QR lock.</summary>
         Light,
         /// <summary>SYNCED, level-up, MVP (for the MVP only).</summary>
         Success,
         /// <summary>Errors and blocked actions, once (never on each retry).</summary>
         Warning,
+        /// <summary>A switch turned on (Android TOGGLE_ON on API 34+; Selection elsewhere).</summary>
+        ToggleOn,
+        /// <summary>A switch turned off (Android TOGGLE_OFF on API 34+; Selection elsewhere).</summary>
+        ToggleOff,
     }
 
     /// <summary>Who hears a cue: this phone, only the host (lobby events), or every phone at one host time.</summary>
@@ -31,6 +35,30 @@ namespace Roomfire.Core
         Off,
         Ui,
         All,
+    }
+
+    /// <summary>
+    /// What a cue call knows beyond its id (spec 4 audio): the host time a room cue must start at
+    /// (RoomAudio.PlayAt schedules it on the DSP clock), a step for repeating cues (the countdown's
+    /// 3-2-1, the sync sample index) and this phone's pitch offset for personal cues (DECISIONS 53).
+    /// </summary>
+    public readonly struct UiCueContext
+    {
+        /// <summary>Session.Now seconds the cue starts at, or NaN for "now" (personal and host cues).</summary>
+        public readonly double HostTime;
+        public readonly int Step;
+        /// <summary>Pitch multiplier for personal cues (about 0.97 to 1.03); 1 for room cues, which sum to one chord.</summary>
+        public readonly float Pitch;
+
+        public UiCueContext(double hostTime, int step = 0, float pitch = 1f)
+        {
+            HostTime = hostTime;
+            Step = step;
+            Pitch = pitch <= 0f ? 1f : pitch;
+        }
+
+        public bool HasHostTime => !double.IsNaN(HostTime);
+        public static UiCueContext Now => new UiCueContext(double.NaN);
     }
 
     /// <summary>One row of the UI cue sheet: what fires together on the frame of a state change.</summary>
@@ -71,10 +99,14 @@ namespace Roomfire.Core
         public const string Select = "ui.select";
         public const string Back = "ui.back";
         public const string Sheet = "ui.sheet";
+        public const string SheetClose = "ui.sheet.close";
+        public const string ToggleOn = "ui.toggle.on";
+        public const string ToggleOff = "ui.toggle.off";
         public const string Reject = "ui.reject";
         public const string Error = "ui.error";
         public const string Confirm = "ui.confirm";
         public const string ToastIn = "toast.in";
+        public const string ToastWarn = "toast.warn";
         public const string LaunchReveal = "launch.reveal";
         public const string CameraReveal = "camera.reveal";
         public const string QrFound = "qr.found";
@@ -82,18 +114,22 @@ namespace Roomfire.Core
         public const string Synced = "origin.locked";
         public const string LobbyJoin = "lobby.join";
         public const string LobbyLeave = "lobby.leave";
+        public const string LobbySynced = "lobby.synced";
         public const string Countdown = "match.countdown";
         public const string ResultBanner = "result.banner";
         public const string ResultBoard = "result.board";
         public const string XpCount = "xp.count";
         public const string LevelUp = "level.up";
         public const string Mvp = "mvp";
+        public const string MvpSelf = "mvp.self";
         public const string RecStart = "rec.start";
         public const string RecapReady = "recap.ready";
         public const string BracketSnap = "bracket.snap";
 
         /// <summary>Host event cues (join, leave, synced) coalesce within this window.</summary>
         public const int HostCoalesceMs = 600;
+        /// <summary>A blocked action warns once: repeated taps on it inside this window are silent.</summary>
+        public const int RejectCoalesceMs = 1500;
 
         private static readonly Dictionary<string, UiCue> Table = Build();
 
@@ -115,23 +151,31 @@ namespace Roomfire.Core
                 new UiCue(Select, UiHaptic.Selection),
                 new UiCue(Back, UiHaptic.None),
                 new UiCue(Sheet, UiHaptic.None),
-                new UiCue(Reject, UiHaptic.Warning),
+                new UiCue(SheetClose, UiHaptic.None),
+                new UiCue(ToggleOn, UiHaptic.ToggleOn),
+                new UiCue(ToggleOff, UiHaptic.ToggleOff),
+                new UiCue(Reject, UiHaptic.Warning, coalesceMs: RejectCoalesceMs),
                 new UiCue(Error, UiHaptic.Warning),
                 new UiCue(Confirm, UiHaptic.None),
-                new UiCue(ToastIn, UiHaptic.None),
+                // Info toasts are silent (a toast is ambient); warnings sound and buzz once.
+                new UiCue(ToastIn, UiHaptic.None, hasSound: false),
+                new UiCue(ToastWarn, UiHaptic.Warning),
                 new UiCue(LaunchReveal, UiHaptic.None),
                 new UiCue(CameraReveal, UiHaptic.None, hasSound: false),
-                new UiCue(QrFound, UiHaptic.Selection),
+                new UiCue(QrFound, UiHaptic.Light),
                 new UiCue(SyncSample, UiHaptic.Selection, hapticEvery: 4, hasSound: false),
                 new UiCue(Synced, UiHaptic.Success, UiCueScope.Personal),
                 new UiCue(LobbyJoin, UiHaptic.None, UiCueScope.Host, HostCoalesceMs),
                 new UiCue(LobbyLeave, UiHaptic.None, UiCueScope.Host, HostCoalesceMs),
+                new UiCue(LobbySynced, UiHaptic.None, UiCueScope.Host, HostCoalesceMs),
                 new UiCue(Countdown, UiHaptic.None, UiCueScope.Room),
                 new UiCue(ResultBanner, UiHaptic.None, UiCueScope.Room),
                 new UiCue(ResultBoard, UiHaptic.None, hasSound: false),
                 new UiCue(XpCount, UiHaptic.None),
                 new UiCue(LevelUp, UiHaptic.Success),
-                new UiCue(Mvp, UiHaptic.Success, UiCueScope.Room),
+                // The MVP sting plays in the room on every phone; only the MVP's own phone buzzes (mvp.self).
+                new UiCue(Mvp, UiHaptic.None, UiCueScope.Room),
+                new UiCue(MvpSelf, UiHaptic.Success, hasSound: false),
                 new UiCue(RecStart, UiHaptic.None),
                 new UiCue(RecapReady, UiHaptic.None),
                 new UiCue(BracketSnap, UiHaptic.None, hasSound: false),
@@ -146,17 +190,24 @@ namespace Roomfire.Core
     /// Decides whether a cue's sound and haptic fire now (spec 4): haptics are rate-limited to one per
     /// 50 ms, yield for 30 ms after a weapon pulse, follow VIBRATION (UI haptics need UI or ALL) and
     /// fire every n-th repeat where the cue says so; same-id cues inside their coalesce window are
-    /// dropped whole. Times are milliseconds on any monotonic clock.
+    /// dropped whole. A Success or Warning haptic held back by the rate limit or the weapon yield is
+    /// deferred, not lost: <see cref="TakeDeferred"/> hands it out once the window has passed (at most
+    /// <see cref="DeferMaxMs"/> late; a Selection tick that late is just dropped). Times are
+    /// milliseconds on any monotonic clock.
     /// </summary>
     public sealed class UiCueGate
     {
         public const int HapticMinIntervalMs = 50;
         public const int WeaponYieldMs = 30;
+        /// <summary>A deferred haptic older than this is dropped: late feedback reads as a fault.</summary>
+        public const int DeferMaxMs = 120;
 
         private readonly Dictionary<string, double> _lastPlayed = new Dictionary<string, double>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _repeats = new Dictionary<string, int>(StringComparer.Ordinal);
         private double _lastHaptic = double.NegativeInfinity;
         private double _lastWeaponPulse = double.NegativeInfinity;
+        private UiHaptic _deferred = UiHaptic.None;
+        private double _deferredAt;
 
         public UiVibration Vibration { get; set; } = UiVibration.Ui;
 
@@ -179,12 +230,42 @@ namespace Roomfire.Core
             int n = _repeats.TryGetValue(cue.Id, out int r) ? r + 1 : 1;
             _repeats[cue.Id] = n;
             if ((n - 1) % cue.HapticEvery != 0) return true;
-            if (nowMs - _lastHaptic < HapticMinIntervalMs) return true;
-            if (nowMs - _lastWeaponPulse < WeaponYieldMs) return true;
+            if (nowMs - _lastHaptic < HapticMinIntervalMs || nowMs - _lastWeaponPulse < WeaponYieldMs)
+            {
+                if (IsMoment(cue.Haptic) && Rank(cue.Haptic) >= Rank(_deferred))
+                {
+                    _deferred = cue.Haptic;
+                    _deferredAt = nowMs;
+                }
+                return true;
+            }
             _lastHaptic = nowMs;
             haptic = cue.Haptic;
             return true;
         }
+
+        /// <summary>True while a deferred haptic waits (the caller polls <see cref="TakeDeferred"/> each frame).</summary>
+        public bool HasDeferred => _deferred != UiHaptic.None;
+
+        /// <summary>The deferred haptic once the rate limit and weapon yield allow it, else None.</summary>
+        public UiHaptic TakeDeferred(double nowMs)
+        {
+            if (_deferred == UiHaptic.None) return UiHaptic.None;
+            if (nowMs - _deferredAt > DeferMaxMs || Vibration == UiVibration.Off)
+            {
+                _deferred = UiHaptic.None;
+                return UiHaptic.None;
+            }
+            if (nowMs - _lastHaptic < HapticMinIntervalMs || nowMs - _lastWeaponPulse < WeaponYieldMs) return UiHaptic.None;
+            var h = _deferred;
+            _deferred = UiHaptic.None;
+            _lastHaptic = nowMs;
+            return h;
+        }
+
+        // Success and Warning carry meaning (SYNCED, a blocked action); ticks and presses do not.
+        private static bool IsMoment(UiHaptic h) => h == UiHaptic.Success || h == UiHaptic.Warning;
+        private static int Rank(UiHaptic h) => h == UiHaptic.Success ? 2 : h == UiHaptic.Warning ? 1 : 0;
 
         /// <summary>Starts a repeating cue's count again (a new sync attempt counts samples from one).</summary>
         public void ResetRepeats(string id) => _repeats.Remove(id);

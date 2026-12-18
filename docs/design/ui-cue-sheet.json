@@ -1,40 +1,931 @@
 {
-  "about": "ROOMFIRE front-end feedback cue sheet (draft). One row per UI event: motion, sound, haptic, all starting on the same frame. Times in ms. Sounds are original and synthesised or generated with the licence recorded (never sampled from a game). Levels are relative to the gun shot at 0 dB.",
+  "version": 2,
+  "about": "ROOMFIRE front-end feedback cue sheet, v2 (UI v2 spec 4). One row per state change: motion, sound and haptic all start on the frame of the trigger. UiCues (Assets/Roomfire/Scripts/Core/Rules/Ui/UiCues.cs) carries the haptic tier, scope, coalesce window, every-n and whether a sound exists; UiMotionSpec carries every duration named under motion.spec. UiCueSheetParityTests keeps the three in step. Times in ms; levels in dB relative to the gun shot at 0 dB.",
   "global_rules": {
-    "trigger": "Press feedback fires on PointerDown, the action on click (release). Moments fire on the state change, never on a timer guess.",
-    "multi_phone": "Personal cues (tap, select, sheet) sit 18 dB or more under the gun and use the per-phone pitch offset already used for hit confirms (HitConfirm.CuePitch, DECISIONS 53). Room-wide cues (countdown, GO, result stings) are scheduled on Session.Now so every phone plays them together.",
+    "trigger": "Press feedback fires on PointerDown (80 ms late inside a ScrollView, cancelled when the finger leaves); the action fires on release. Moments fire on the state change, never on a timer guess.",
+    "entry_point": "UiFeedback.Play(id) for personal and host cues; UiFeedback.PlayAt(id, hostTime, step) for room cues, which RoomAudio schedules with AudioSource.PlayScheduled.",
+    "levels": "UI 18 dB under the gun; room stings 10 dB under.",
+    "pitch": "Personal cues keep the per-phone pitch offset (DECISIONS 53); room cues never do, so the room sums to one chord.",
     "haptic_rate_limit_ms": 50,
     "haptic_yield_to_weapon_ms": 30,
-    "reduced_motion": "iOS Reduce Motion or Android animator scale 0: translate and scale off, opacity only, 120 ms.",
-    "settings": "Sound: Music, UI and effects sliders. Haptics: Off, UI only, All."
+    "haptic_defer_max_ms": 120,
+    "haptic_tiers": "A: composition primitives. B: amplitude only, ticks of at least 12 ms. C: on/off motors, Success and Warning only (tier_c column).",
+    "toasts": "2.5 s + 60 ms per character, at most 6 s; merges restart the time, at most 8 s from first shown. Info toasts are silent; warnings sound and buzz once.",
+    "scrim": "room .42 to .65 by light level, focus .72 (any open overlay), solid .93; one persistent veil tweens alpha over 200 ms linear.",
+    "reduce_motion": "opacity only, 120 ms, everywhere; no travel, scale, count-ups, stagger or overshoot.",
+    "banned": "glow pulses, shimmer, confetti, UI shake, number pops."
   },
   "cues": [
-    {"id": "ui.press",        "event": "any CTA or arrow PointerDown", "motion": "scale 1 to 0.97, fill darkens, 70 ease-out-cubic; release 140 ease-out-cubic", "sound": "25 ms click, 2-4 kHz transient on a 1 kHz body, -24 dB", "ios": "UIImpactFeedbackGenerator light, intensity 0.5", "android": "createPredefined EFFECT_TICK"},
-    {"id": "ui.select",       "event": "mode or weapon cycler step, format switch, palette step", "motion": "label out 80 ease-in (12 units against travel), in 120 ease-out-cubic (from 24 units on travel side); position pips slide 160", "sound": "30 ms tick, next is 2 semitones above prev", "ios": "UISelectionFeedbackGenerator selectionChanged", "android": "Composition PRIMITIVE_TICK 0.4"},
-    {"id": "ui.back",         "event": "BACK, CANCEL, DONE, sheet dismiss", "motion": "screen out 140 ease-in toward +16 x, previous in 240 from -32 x", "sound": "40 ms falling tick", "ios": "none", "android": "none"},
-    {"id": "ui.sheet",        "event": "pause sheet, confirm page, any modal", "motion": "scrim 0 to .55 in 160 linear; sheet from +48 x and 0 opacity, 220 ease-out-cubic; close 160 ease-in-cubic", "sound": "120 ms filtered air, -30 dB, close is the same reversed", "ios": "none", "android": "none"},
-    {"id": "ui.reject",       "event": "a tap the game refuses (START with no friend, join fails, code not ROOMFIRE)", "motion": "control shakes 6 units x3 in 240; reason appears beside the control, 160 fade", "sound": "160 ms two muted low notes, falling a minor second, -20 dB", "ios": "UINotificationFeedbackGenerator error", "android": "performHapticFeedback REJECT (API 30+) or THUD 0.6, 50 ms, THUD 0.6"},
-    {"id": "ui.confirm",      "event": "saved to gallery, name saved, setting applied", "motion": "check icon draws 200; label swap 120", "sound": "180 ms rising fifth, -22 dB", "ios": "UINotificationFeedbackGenerator success", "android": "performHapticFeedback CONFIRM (API 30+) or CLICK 0.6, 60 ms, CLICK 0.9"},
-    {"id": "toast.in",        "event": "toast shown", "motion": "from -16 y, 180 ease-out-cubic; out 160 ease-in; queue, one at a time; 3.5 s plus 0.3 s per word over 8", "sound": "info silent; warning and error use ui.reject at -26 dB", "ios": "warning and error only: notification warning or error", "android": "error only: REJECT"},
-    {"id": "launch.reveal",   "event": "first frame after the native launch screen", "motion": "mark holds the launch screen position, then settles 1.04 to 1 over 600 ease-out-cubic; safety content rises 16 units, 240, stagger 40", "sound": "none (the player may be in a quiet room)", "ios": "none", "android": "none"},
-    {"id": "camera.reveal",   "event": "ARSession tracking and first camera frame after a mode is chosen", "motion": "while waiting: veil stays .86, 2 px scan line sweeps the bottom edge every 1.2 s, WAKING THE CAMERA; then veil .86 to 0 over 400 ease-out-sine, HUD top plates from -16 y and thumb controls from +16 y, 240 ease-out-cubic, stagger 40", "sound": "menu bed fades out over 600; 300 ms low rise ending on the reveal", "ios": "continuous 0.2 to 0.5 over 300, then transient 0.6 / 0.5", "android": "PRIMITIVE_SLOW_RISE 0.5"},
-    {"id": "qr.found",        "event": "QrScanner decoded a ROOMFIRE link", "motion": "frame corners snap inward 0.94, 120 ease-out-back; stepper FOUND, CONNECTING, IN THE ROOM; 2 px bar runs while connecting; elapsed bar from 6 s to the 10 s timeout", "sound": "60 ms bright lock-on tick", "ios": "transient 0.6 / 0.9", "android": "PRIMITIVE_CLICK 0.7"},
-    {"id": "origin.progress", "event": "each stable marker sample (0 to 12)", "motion": "ring round the frame fills to samples / 12, 80 ease-out per step; frame corners follow the tracked image", "sound": "none (the ring carries it)", "ios": "every 4th sample transient 0.3 / 0.9", "android": "every 4th sample PRIMITIVE_TICK 0.3"},
-    {"id": "origin.locked",   "event": "OriginMarker.Anchored", "motion": "ring completes, frame goes to the ok colour for 160, contracts 0.96 over 200; LOCKED TO THE ROOM holds 600 over the live camera with the base rings shown, then the screen transition", "sound": "450 ms three-note rising motif (the brand motif), -14 dB", "ios": "transient 0.5 / 0.9 at 0, transient 1.0 / 0.6 at 80", "android": "PRIMITIVE_QUICK_RISE 0.6, PRIMITIVE_CLICK 1.0"},
-    {"id": "lobby.join",      "event": "a friend joins (all phones) or locks (host and that friend)", "motion": "seat fills: scale 0.92 to 1 and fade, 160 ease-out-cubic; lock pip fills 200; count rolls", "sound": "220 ms soft two-note up; leave is the same two notes down", "ios": "host only: impact light", "android": "host only: PRIMITIVE_TICK 0.5"},
-    {"id": "match.countdown", "event": "host START: start time = Session.Now + 3.0 s, sent to all", "motion": "3, 2, 1 at display size over the live room, each 1.0 to 0.92 scale and fade over 900; GO cuts to the HUD reveal", "sound": "120 ms tick at each second on every phone at once; GO is a 600 ms hit with a low body", "ios": "tick transient 0.6 / 0.8; GO transient 1.0 / 0.3 plus continuous 0.4 decaying over 150", "android": "tick PRIMITIVE_CLICK 0.6; GO PRIMITIVE_THUD 1.0"},
-    {"id": "death.down",      "event": "LifeState leaves Alive", "motion": "greyscale ramps 0 to 1 over 350 ease-out; title 1.06 to 1 and fade 200; killer line at +80; hint at +160", "sound": "500 ms low thud; game bus low-passed to 800 Hz and -12 dB while dead", "ios": "transient 1.0 / 0.1, continuous 0.6 falling to 0 over 250", "android": "PRIMITIVE_THUD 1.0, PRIMITIVE_QUICK_FALL 0.6"},
-    {"id": "walkback.tick",   "event": "each full second of the 3 s hold in the base ring", "motion": "hold ring fills continuously; at each second the ring flashes ink for 80", "sound": "80 ms tick, one step higher each second", "ios": "transient 0.4 / 0.9", "android": "PRIMITIVE_TICK 0.6"},
-    {"id": "walkback.drain",  "event": "player leaves the ring mid-hold", "motion": "progress drains over 300 ease-in, not a snap", "sound": "none", "ios": "transient 0.3 / 0.2", "android": "PRIMITIVE_LOW_TICK 0.5"},
-    {"id": "respawn",         "event": "LifeState back to Alive", "motion": "colour returns over 250; SPAWN PROTECTION chip with its own 3 s ring", "sound": "400 ms rise; low-pass lifts over 250", "ios": "continuous 0.2 to 0.8 over 300, transient 0.9 / 0.7 at 300", "android": "PRIMITIVE_SLOW_RISE 0.8, PRIMITIVE_CLICK 1.0"},
-    {"id": "result.banner",   "event": "MatchEnded (MP) or game over (PvE)", "motion": "HUD out 200; VICTORY, DEFEAT, DRAW or RUN OVER on a flat band over the live room, 1.06 to 1, 240; hold to 1.4 s; any tap skips the sequence to the final board", "sound": "victory sting 2.5 s, defeat 2 s, draw 2 s, all on Session.Now", "ios": "victory: transients 0.5, 0.7, 1.0 at 0, 90, 180; defeat: transient 1.0 / 0.1", "android": "victory: CLICK 0.5, CLICK 0.7, CLICK 1.0 at 60 ms gaps; defeat: THUD 1.0"},
-    {"id": "result.board",    "event": "1.4 s after the banner (or on skip)", "motion": "MVP card from -32 x 240; board rows rise 16 units, 200 ease-out-cubic, 35 stagger, capped at 280 total; your row highlight sweeps 240", "sound": "none per row", "ios": "none", "android": "none"},
-    {"id": "xp.count",        "event": "each XP line (match score, win bonus, completion bonus)", "motion": "number counts up over 600 ease-out-cubic; bar fill follows", "sound": "20 ms tick, at most 15 per second, pitch rises a semitone per 10% of the bar", "ios": "none (sound carries it)", "android": "none"},
-    {"id": "level.up",        "event": "bar crosses a level", "motion": "bar completes, ink flash 120, empties to the carry-over; LEVEL n scales 1.15 to 1 over 300 ease-out-back", "sound": "900 ms motif, the room-lock motif one octave up", "ios": "transients 0.5, 0.7, 1.0 at 0, 90, 180", "android": "CLICK 0.5, CLICK 0.7, CLICK 1.0"},
-    {"id": "rec.start",       "event": "Cam Mode REC on", "motion": "dot fills red, plate border to danger, timer starts 0:00", "sound": "60 ms double click, audible to people nearby (a courtesy cue that a clip is being taken)", "ios": "impact medium", "android": "EFFECT_CLICK"},
-    {"id": "rec.saving",      "event": "REC off or the 60 s cap", "motion": "REC plate becomes SAVING with a ring round the dot; stays in the HUD, never covers play", "sound": "40 ms single click", "ios": "impact light", "android": "EFFECT_TICK"},
-    {"id": "clip.ready",      "event": "encoder Done", "motion": "clip card slides in from the right edge, 220: thumbnail, 0:12, SHARE; 5 s, swipe right to dismiss; tap opens the share screen", "sound": "ui.confirm", "ios": "notification success", "android": "CONFIRM"},
-    {"id": "recap.ready",     "event": "recap Completed while the results are up", "motion": "WATCH RECAP button: its own fill runs 0 to 100% while building; on ready label swaps 120 and a thumbnail appears", "sound": "ui.confirm at -26 dB", "ios": "impact light", "android": "PRIMITIVE_TICK 0.6"},
-    {"id": "menu.bed",        "event": "safety, menu, multiplayer home, lobby, results", "motion": "n/a", "sound": "original 60-90 s loop, sparse, -24 LUFS; ducks 8 dB under stings; fades 600 when the camera reveal starts; off on the match HUD", "ios": "n/a", "android": "n/a"}
+    {
+      "id": "ui.press",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "PointerDown on a button, card, row or icon button (after 80 ms inside a ScrollView; cancelled if the finger moves off or the scroll takes it)",
+      "motion": {
+        "property": "scale (elements up to 480 wide) and background-color",
+        "from": "1, fill",
+        "to": "0.97, fill-press",
+        "ms": 70,
+        "easing": "ease-out-cubic",
+        "spec": "Press",
+        "exit": {
+          "ms": 120,
+          "easing": "ease-out-cubic",
+          "spec": "Release"
+        }
+      },
+      "sound": {
+        "name": "ui_press",
+        "length_ms": 25,
+        "level_db": -24,
+        "description": "click, 2-4 kHz transient on a 1 kHz body, per-phone pitch"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "fill change only, no scale"
+    },
+    {
+      "id": "ui.press.primary",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "PointerDown on the persistent primary action (enabled)",
+      "motion": {
+        "property": "scale and background-color",
+        "from": "1, accent",
+        "to": "0.97, accent-press",
+        "ms": 70,
+        "easing": "ease-out-cubic",
+        "spec": "Press",
+        "exit": {
+          "ms": 120,
+          "easing": "ease-out-cubic",
+          "spec": "Release"
+        }
+      },
+      "sound": {
+        "name": "ui_press_primary",
+        "length_ms": 30,
+        "level_db": -22,
+        "description": "firmer click, per-phone pitch"
+      },
+      "haptic": {
+        "tier": "Light",
+        "ios": "UIImpactFeedbackGenerator .light",
+        "android": "performHapticFeedback VIRTUAL_KEY",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "fill change only, no scale"
+    },
+    {
+      "id": "ui.select",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "a selection changed: tab, segmented item, gallery pick, stepper step (never on a re-tap of the same value)",
+      "motion": {
+        "property": "underline translate / bracket travel",
+        "from": "old item",
+        "to": "new item",
+        "ms": 140,
+        "easing": "ease-out-cubic",
+        "spec": "SegmentUnderline"
+      },
+      "sound": {
+        "name": "ui_select",
+        "length_ms": 30,
+        "level_db": -24,
+        "description": "tick, two semitones above the last"
+      },
+      "haptic": {
+        "tier": "Selection",
+        "ios": "UISelectionFeedbackGenerator selectionChanged",
+        "android": "SEGMENT_TICK (API 34+), CLOCK_TICK fallback",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "ui.toggle.on",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "a switch turned on",
+      "motion": {
+        "property": "knob translate",
+        "from": "off",
+        "to": "on",
+        "ms": 120,
+        "easing": "ease-out-cubic",
+        "spec": "ToggleKnob"
+      },
+      "sound": {
+        "name": "ui_toggle_on",
+        "length_ms": 30,
+        "level_db": -24,
+        "description": "up tick"
+      },
+      "haptic": {
+        "tier": "ToggleOn",
+        "ios": "UISelectionFeedbackGenerator",
+        "android": "TOGGLE_ON (API 34+), CLOCK_TICK fallback",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "knob jumps, fill fades 120 ms"
+    },
+    {
+      "id": "ui.toggle.off",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "a switch turned off",
+      "motion": {
+        "property": "knob translate",
+        "from": "on",
+        "to": "off",
+        "ms": 120,
+        "easing": "ease-out-cubic",
+        "spec": "ToggleKnob"
+      },
+      "sound": {
+        "name": "ui_toggle_off",
+        "length_ms": 30,
+        "level_db": -24,
+        "description": "down tick"
+      },
+      "haptic": {
+        "tier": "ToggleOff",
+        "ios": "UISelectionFeedbackGenerator",
+        "android": "TOGGLE_OFF (API 34+), CLOCK_TICK fallback",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "knob jumps, fill fades 120 ms"
+    },
+    {
+      "id": "ui.back",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "the shell moved back (back, close, system back), played once by the shell when something moved",
+      "motion": {
+        "property": "translate, opacity",
+        "from": "0",
+        "to": "+32 x",
+        "ms": 140,
+        "easing": "ease-in-cubic",
+        "spec": "Pop"
+      },
+      "sound": {
+        "name": "ui_back",
+        "length_ms": 40,
+        "level_db": -24,
+        "description": "falling tick"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "ui.sheet",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "the pause sheet or another sheet opens",
+      "motion": {
+        "property": "translate, opacity",
+        "from": "+48 x, 0",
+        "to": "0, 1",
+        "ms": 220,
+        "easing": "ease-out-cubic",
+        "spec": "SheetIn"
+      },
+      "sound": {
+        "name": "ui_sheet",
+        "length_ms": 120,
+        "level_db": -30,
+        "description": "filtered air"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "ui.sheet.close",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "a sheet closes",
+      "motion": {
+        "property": "translate, opacity",
+        "from": "0, 1",
+        "to": "+48 x, 0",
+        "ms": 160,
+        "easing": "ease-in-cubic",
+        "spec": "SheetOut"
+      },
+      "sound": {
+        "name": "ui_sheet_close",
+        "length_ms": 100,
+        "level_db": -30,
+        "description": "the sheet sound reversed"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "ui.reject",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "a tap on a disabled action, once per press (never during a hold that began enabled); repeats inside 1.5 s are silent",
+      "motion": null,
+      "sound": {
+        "name": "ui_reject",
+        "length_ms": 160,
+        "level_db": -20,
+        "description": "two muted low notes falling a minor second"
+      },
+      "haptic": {
+        "tier": "Warning",
+        "ios": "UINotificationFeedbackGenerator .error",
+        "android": "REJECT (API 30+), LONG_PRESS fallback",
+        "tier_c": "one 40 ms pulse",
+        "every": 1
+      },
+      "coalesce_ms": 1500,
+      "reduce_motion": "no motion: the reason line shows (no shake, spec 4 bans UI shake)"
+    },
+    {
+      "id": "ui.error",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "an error card or error state appears",
+      "motion": {
+        "property": "translate, opacity",
+        "from": "+24 y, 0",
+        "to": "0, 1",
+        "ms": 200,
+        "easing": "ease-out-cubic",
+        "spec": "DialogIn"
+      },
+      "sound": {
+        "name": "ui_error",
+        "length_ms": 200,
+        "level_db": -20,
+        "description": "low two-note fall"
+      },
+      "haptic": {
+        "tier": "Warning",
+        "ios": "UINotificationFeedbackGenerator .error",
+        "android": "REJECT (API 30+)",
+        "tier_c": "one 40 ms pulse",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "ui.confirm",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "saved, applied, name saved",
+      "motion": null,
+      "sound": {
+        "name": "ui_confirm",
+        "length_ms": 180,
+        "level_db": -22,
+        "description": "rising fifth"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "no motion"
+    },
+    {
+      "id": "toast.in",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "an info toast is shown (silent: toasts are ambient)",
+      "motion": {
+        "property": "translate, opacity",
+        "from": "-16 y, 0",
+        "to": "0, 1",
+        "ms": 200,
+        "easing": "ease-out-cubic",
+        "spec": "DialogIn",
+        "exit": {
+          "ms": 140,
+          "easing": "ease-in-cubic",
+          "spec": "DialogOut"
+        }
+      },
+      "sound": null,
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "toast.warn",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "a warning or error toast is shown",
+      "motion": {
+        "property": "translate, opacity",
+        "from": "-16 y, 0",
+        "to": "0, 1",
+        "ms": 200,
+        "easing": "ease-out-cubic",
+        "spec": "DialogIn",
+        "exit": {
+          "ms": 140,
+          "easing": "ease-in-cubic",
+          "spec": "DialogOut"
+        }
+      },
+      "sound": {
+        "name": "ui_reject",
+        "length_ms": 160,
+        "level_db": -26,
+        "description": "ui.reject, quieter"
+      },
+      "haptic": {
+        "tier": "Warning",
+        "ios": "UINotificationFeedbackGenerator .warning",
+        "android": "REJECT (API 30+)",
+        "tier_c": "one 40 ms pulse",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "launch.reveal",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "first frame after the native launch screen",
+      "motion": {
+        "property": "scale, opacity",
+        "from": "1.04",
+        "to": "1",
+        "ms": 600,
+        "easing": "ease-out-cubic"
+      },
+      "sound": {
+        "name": "launch",
+        "length_ms": 600,
+        "level_db": -24,
+        "description": "soft rise (the player may be in a quiet room)"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "camera.reveal",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "ARSession tracking and the first camera frame",
+      "motion": {
+        "property": "veil alpha",
+        "from": "0.86",
+        "to": "0",
+        "ms": 200,
+        "easing": "linear",
+        "spec": "Veil"
+      },
+      "sound": null,
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "qr.found",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "QrScanner decoded a ROOMFIRE link",
+      "motion": {
+        "property": "bracket corners translate",
+        "from": "24 out",
+        "to": "rest",
+        "ms": 160,
+        "easing": "ease-out-back",
+        "spec": "BracketSnap"
+      },
+      "sound": {
+        "name": "qr_found",
+        "length_ms": 60,
+        "level_db": -20,
+        "description": "bright lock-on tick"
+      },
+      "haptic": {
+        "tier": "Light",
+        "ios": "UIImpactFeedbackGenerator .light",
+        "android": "CONFIRM (API 30+), VIRTUAL_KEY fallback",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "corners fade in 120 ms, no travel"
+    },
+    {
+      "id": "origin.progress",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "each stable marker sample (0 to 12)",
+      "motion": {
+        "property": "ring scale",
+        "from": "n-1/12",
+        "to": "n/12",
+        "ms": 80,
+        "easing": "ease-out-cubic"
+      },
+      "sound": null,
+      "haptic": {
+        "tier": "Selection",
+        "ios": "UISelectionFeedbackGenerator",
+        "android": "CLOCK_TICK",
+        "tier_c": "none",
+        "every": 4
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "origin.locked",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "OriginMarker.Anchored on this phone",
+      "motion": {
+        "property": "bracket corners translate",
+        "from": "24 out",
+        "to": "rest",
+        "ms": 160,
+        "easing": "ease-out-back",
+        "spec": "BracketSnap"
+      },
+      "sound": {
+        "name": "motif_lock",
+        "length_ms": 450,
+        "level_db": -14,
+        "description": "the three-note brand motif"
+      },
+      "haptic": {
+        "tier": "Success",
+        "ios": "UINotificationFeedbackGenerator .success",
+        "android": "CONFIRM (API 30+)",
+        "tier_c": "one 60 ms pulse",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "corners fade in 120 ms, no travel"
+    },
+    {
+      "id": "lobby.join",
+      "owner": "front-end",
+      "scope": "Host",
+      "trigger": "a friend joins (host phone only; a client hears only its own events)",
+      "motion": {
+        "property": "scale, opacity",
+        "from": "0.96, 0",
+        "to": "1, 1",
+        "ms": 160,
+        "easing": "ease-out-cubic",
+        "spec": "LobbyJoin"
+      },
+      "sound": {
+        "name": "lobby_join",
+        "length_ms": 220,
+        "level_db": -20,
+        "description": "soft two-note up"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 600,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "lobby.leave",
+      "owner": "front-end",
+      "scope": "Host",
+      "trigger": "a friend leaves (host phone only)",
+      "motion": {
+        "property": "opacity",
+        "from": "1",
+        "to": "0",
+        "ms": 160,
+        "easing": "linear",
+        "spec": "LobbyJoin"
+      },
+      "sound": {
+        "name": "lobby_leave",
+        "length_ms": 220,
+        "level_db": -20,
+        "description": "the join notes, down"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 600,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "lobby.synced",
+      "owner": "front-end",
+      "scope": "Host",
+      "trigger": "a friend's phone reports SYNCED (host phone only)",
+      "motion": {
+        "property": "opacity (status crossfade)",
+        "from": "old",
+        "to": "new",
+        "ms": 120,
+        "easing": "linear",
+        "spec": "StatusCrossfade"
+      },
+      "sound": {
+        "name": "lobby_synced",
+        "length_ms": 200,
+        "level_db": -20,
+        "description": "the motif's first two notes"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 600,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "match.countdown",
+      "owner": "front-end",
+      "scope": "Room",
+      "trigger": "host START: start time = Session.Now + 3.0 s, sent at least 250 ms ahead; step = 3, 2, 1, 0 (GO)",
+      "motion": {
+        "property": "scale, opacity",
+        "from": "1",
+        "to": "0.92, 0",
+        "ms": 900,
+        "easing": "ease-out-cubic"
+      },
+      "sound": {
+        "name": "countdown",
+        "length_ms": 120,
+        "level_db": -10,
+        "description": "tick per second, GO a 600 ms hit; RoomAudio.PlayAt on host time, pitch fixed"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "numbers swap, no scale"
+    },
+    {
+      "id": "result.banner",
+      "owner": "front-end",
+      "scope": "Room",
+      "trigger": "MatchEnded, on host time",
+      "motion": {
+        "property": "scale, opacity",
+        "from": "1.06, 0",
+        "to": "1, 1",
+        "ms": 240,
+        "easing": "ease-out-cubic"
+      },
+      "sound": {
+        "name": "result",
+        "length_ms": 2000,
+        "level_db": -10,
+        "description": "one 2.0 s composition: win resolves up, lose minor, draw sus; RoomAudio.PlayAt, pitch fixed"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "result.board",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "1.4 s after the banner (or on skip)",
+      "motion": {
+        "property": "translate, opacity",
+        "from": "+16 y, 0",
+        "to": "0, 1",
+        "ms": 200,
+        "easing": "ease-out-cubic"
+      },
+      "sound": null,
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "rows fade in together, no stagger"
+    },
+    {
+      "id": "xp.count",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "each XP line",
+      "motion": {
+        "property": "bar scale-x",
+        "from": "old",
+        "to": "new",
+        "ms": 600,
+        "easing": "ease-out-cubic"
+      },
+      "sound": {
+        "name": "xp_tick",
+        "length_ms": 20,
+        "level_db": -26,
+        "description": "tick, at most 15 a second"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "the final number, no count-up"
+    },
+    {
+      "id": "level.up",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "the bar crosses a level",
+      "motion": {
+        "property": "bracket corners translate",
+        "from": "24 out",
+        "to": "rest",
+        "ms": 160,
+        "easing": "ease-out-back",
+        "spec": "BracketSnap"
+      },
+      "sound": {
+        "name": "motif_level",
+        "length_ms": 900,
+        "level_db": -14,
+        "description": "the motif one octave up"
+      },
+      "haptic": {
+        "tier": "Success",
+        "ios": "UINotificationFeedbackGenerator .success",
+        "android": "CONFIRM (API 30+)",
+        "tier_c": "one 60 ms pulse",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "corners fade in 120 ms"
+    },
+    {
+      "id": "mvp",
+      "owner": "front-end",
+      "scope": "Room",
+      "trigger": "the MVP beat, on host time on every phone",
+      "motion": {
+        "property": "bracket corners translate",
+        "from": "24 out",
+        "to": "rest",
+        "ms": 160,
+        "easing": "ease-out-back",
+        "spec": "BracketSnap"
+      },
+      "sound": {
+        "name": "motif_mvp",
+        "length_ms": 900,
+        "level_db": -10,
+        "description": "the motif, room sting; RoomAudio.PlayAt, pitch fixed"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "corners fade in 120 ms"
+    },
+    {
+      "id": "mvp.self",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "the MVP beat on the MVP's own phone (with the room sting)",
+      "motion": null,
+      "sound": null,
+      "haptic": {
+        "tier": "Success",
+        "ios": "UINotificationFeedbackGenerator .success",
+        "android": "CONFIRM (API 30+)",
+        "tier_c": "one 60 ms pulse",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "no motion"
+    },
+    {
+      "id": "rec.start",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "Cam Mode REC on",
+      "motion": null,
+      "sound": {
+        "name": "rec_start",
+        "length_ms": 60,
+        "level_db": -18,
+        "description": "double click, a courtesy cue audible nearby"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "no motion"
+    },
+    {
+      "id": "recap.ready",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "recap Completed while the results are up",
+      "motion": {
+        "property": "opacity (label crossfade)",
+        "from": "old",
+        "to": "new",
+        "ms": 120,
+        "easing": "linear",
+        "spec": "LabelCrossfade"
+      },
+      "sound": {
+        "name": "ui_confirm",
+        "length_ms": 180,
+        "level_db": -26,
+        "description": "ui.confirm, quieter"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "bracket.snap",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "a bracket snap without its own cue (gallery selection, your results row)",
+      "motion": {
+        "property": "bracket corners translate",
+        "from": "24 out",
+        "to": "rest",
+        "ms": 160,
+        "easing": "ease-out-back",
+        "spec": "BracketSnap"
+      },
+      "sound": null,
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "corners fade in 120 ms"
+    },
+    {
+      "id": "death.down",
+      "owner": "hud",
+      "scope": "Personal",
+      "trigger": "LifeState leaves Alive",
+      "motion": {
+        "property": "greyscale",
+        "from": "0",
+        "to": "1",
+        "ms": 350,
+        "easing": "ease-out-cubic"
+      },
+      "sound": {
+        "name": "death",
+        "length_ms": 500,
+        "level_db": -6,
+        "description": "low thud; game bus low-passed while dead"
+      },
+      "haptic": {
+        "tier": "Warning",
+        "ios": "transient 1.0 / 0.1",
+        "android": "THUD",
+        "tier_c": "one 80 ms pulse",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "opacity only, 120 ms linear"
+    },
+    {
+      "id": "respawn",
+      "owner": "hud",
+      "scope": "Personal",
+      "trigger": "LifeState back to Alive",
+      "motion": {
+        "property": "colour",
+        "from": "grey",
+        "to": "full",
+        "ms": 250,
+        "easing": "ease-out-cubic"
+      },
+      "sound": {
+        "name": "respawn",
+        "length_ms": 400,
+        "level_db": -10,
+        "description": "rise; low-pass lifts"
+      },
+      "haptic": {
+        "tier": "Success",
+        "ios": "continuous rise then transient",
+        "android": "SLOW_RISE then CLICK",
+        "tier_c": "one 60 ms pulse",
+        "every": 1
+      },
+      "coalesce_ms": 0,
+      "reduce_motion": "opacity only, 120 ms linear"
+    }
   ]
 }

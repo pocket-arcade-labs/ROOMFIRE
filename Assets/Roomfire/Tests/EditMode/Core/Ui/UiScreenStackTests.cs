@@ -114,6 +114,75 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void ClosingOverlaysOnAScreenChangeIsAnnouncedBeforeTheChange()
+        {
+            var s = new UiScreenStack();
+            s.Push(Home);
+            var log = new List<string>();
+            s.OverlaysChanged += () => log.Add("overlays:" + s.OverlayCount);
+            s.Changed += c => log.Add("screen:" + c.To.Id);
+            s.PushOverlay("dialog.quit");
+            s.Push(Settings);
+            Assert.That(log, Is.EqualTo(new[] { "overlays:1", "overlays:0", "screen:settings" }));
+            log.Clear();
+            s.PushOverlay("dialog.reset");
+            s.ResetTo(Home);
+            Assert.That(log, Is.EqualTo(new[] { "overlays:1", "overlays:0", "screen:home" }));
+            log.Clear();
+            s.PushOverlay("dialog.quit");
+            s.ResetTo(Home);
+            Assert.That(log, Is.EqualTo(new[] { "overlays:1", "overlays:0" }), "a reset that moves nothing still drops the overlay");
+        }
+
+        [Test]
+        public void AnOverlayIsOpenOnceAndReopeningIsQuiet()
+        {
+            var s = new UiScreenStack();
+            s.Push(Home);
+            int fired = 0;
+            s.OverlaysChanged += () => fired++;
+            Assert.That(s.PushOverlay("dialog.quit"), Is.True);
+            Assert.That(s.PushOverlay("dialog.quit"), Is.False);
+            Assert.That(s.OverlayCount, Is.EqualTo(1));
+            Assert.That(fired, Is.EqualTo(1));
+            s.PushOverlay("sheet.seat");
+            s.PushOverlay("dialog.quit");
+            Assert.That(s.Overlays, Is.EqualTo(new[] { "sheet.seat", "dialog.quit" }));
+            Assert.That(s.CloseOverlay("nope"), Is.False);
+            Assert.That(fired, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void OverlaysCanAskOrSwallowBack()
+        {
+            var s = new UiScreenStack();
+            s.Push(Home);
+            s.Push(Lobby);
+            s.PushOverlay("dialog.hostleft", UiBackPolicy.Ignore);
+            Assert.That(s.HandleBack(out var c), Is.EqualTo(UiBackResult.Ignored));
+            Assert.That(c.Changed, Is.False);
+            Assert.That(s.TopOverlay, Is.EqualTo("dialog.hostleft"));
+            s.CloseOverlay();
+            s.PushOverlay("sheet.edit", UiBackPolicy.Ask);
+            Assert.That(s.HandleBack(out _), Is.EqualTo(UiBackResult.AskOverlay));
+            Assert.That(s.OverlayCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AnOpenOverlaySitsOnTheFocusVeil()
+        {
+            var s = new UiScreenStack();
+            s.Push(Home);
+            Assert.That(s.Scrim, Is.EqualTo(UiScrim.Room));
+            s.PushOverlay("dialog.quit");
+            Assert.That(s.Scrim, Is.EqualTo(UiScrim.Focus));
+            s.CloseOverlay();
+            s.Replace(new UiScreenEntry("playsafe", UiScrim.Solid));
+            s.PushOverlay("dialog.quit");
+            Assert.That(s.Scrim, Is.EqualTo(UiScrim.Solid), "a solid screen stays solid");
+        }
+
+        [Test]
         public void ReplaceLeavesNoWayBack()
         {
             var s = new UiScreenStack();
