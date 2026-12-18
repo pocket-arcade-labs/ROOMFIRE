@@ -160,6 +160,8 @@ fastlane/report.xml
 # .NET test harness
 /Tests~/**/bin/
 /Tests~/**/obj/
+# The .NET test harness project is hand-written, not Unity-generated: keep it.
+!/Tests~/**/*.csproj
 /TestResults/
 # Blender autosaves
 *.blend1
