@@ -5,7 +5,7 @@ First-person preview of a built weapon, framed and lit the way the game frames a
         [--fov 52] [--size 1080x2340] [--samples 32 (48 for hdri)] [--backdrop room.jpg] [--lod 0]
         [--model game|hdri] [--shader weapon|lit] [--estimate photo|none]
         [--brightness 0.5] [--cct 4000] [--interior file.hdr] [--reflection interior|photo] [--grain 1]
-        [--reflection-tint]
+        [--probe x,y;x,y]
         (--model hdri only:) [--light interior] [--level 0.14] [--tint r,g,b] [--exposure 0]
 
 <root> holds Assets/Roomfire/Art/Weapons/<Name>/ (the repository, or a build's --out-root). The
@@ -30,7 +30,8 @@ base colour, the metallic / smoothness / occlusion maps, the normal-mapped norma
 interpolated vertex normal, the view direction and the main light's shadow. This script then runs
 the Roomfire/Weapon shader's formulas (Assets/Roomfire/Shaders/RoomfireWeapon.shader, DECISIONS
 63 to 65) on those values in numpy, with the inputs ArLightEstimator would hand it for the
-backdrop photo, and composites the result over the photo in linear light as the phone does:
+backdrop photo, and composites the result over the photo in linear light as the phone does
+(DECISIONS 66, with the reflection and specular occlusion of entry 67):
   * Estimate (--estimate photo): the brightness-and-colour branch, which is what an iPhone (ARKit
     ambient intensity and colour temperature) and ARCore's ambient-intensity mode produce.
     Brightness = mean sRGB-encoded luma of the visible camera frame (ARCore's pixel intensity),
@@ -42,18 +43,23 @@ backdrop photo, and composites the result over the photo in linear light as the 
   * Main light: from Euler(70, -30, 0) (down from above), shader colour = T x min(0.6 L, 1.2)
     (Light.color is T.gamma, URP linearises it); soft shadow at strength 0.55.
   * Ambient: SH(n) = T x L x (0.35 + 0.15 n.y) on the normal-mapped normal.
-  * Reflection: the generated interior (Resources/Lighting/RoomfireInterior.hdr), GGX-prefiltered
-    here into the mip chain Unity's specular convolution makes (mip = 6p(1.7 - 0.7p)), times the
-    reflection intensity clamp(L, 0.2, 1.3).
+  * Reflection: the generated interior (Resources/Lighting/RoomfireInterior.hdr, mean luminance
+    0.2), GGX-prefiltered here into the mip chain Unity's specular convolution makes
+    (mip = 6p(1.7 - 0.7p)), times the reflection intensity clamp(L, 0.1, 1) and the reflection tint
+    T / luminance(T) (luminance at least 0.25), as ArLightEstimator writes them.
     --reflection photo stands in for an AR environment probe of the real room (ARKit environment
     texturing; ArRig asks for automatic probes): the backdrop wrapped round the sphere through the
     camera's projection, edges extended, the back mirrored from the front, at its own linear values
-    (reflectionIntensity does not scale probes). --reflection-tint is not what the game does: it
-    multiplies the interior reflection by T, to try that change before making it in the game.
-  * BRDF, smoothness cap 0.7, highlight shoulder (knee 0.55) on the specular sum, rim
-    0.5 (1 - Ng.V)^5 SH(N) AO, and grain lerp(0.008, 0.035, 1 - L) in gamma-2 space, all as the
-    shader writes them. --shader lit renders the stock URP Lit fallback instead (smoothness =
-    map alpha x 0.7, no shoulder, no rim, no grain).
+    (reflectionIntensity does not scale probes, and the tint is white once a probe exists).
+  * BRDF, smoothness cap 0.7; reflection = env x EnvBRDFApprox(F0, p, N.V) (Karis' fit) x specular
+    occlusion saturate((N.V + AO)^(2^(-16 r - 1)) - 1 + AO) x horizon fade saturate(1 + 1.3 R.Ng)^2;
+    highlight shoulder (knee 0.55) on the specular sum, rim 0.25 (1 - Ng.V)^8 SH(N) AO, and grain
+    lerp(0.008, 0.035, 1 - L) in gamma-2 space, all as the shader writes them. --shader lit renders
+    the stock URP Lit fallback instead (smoothness = map alpha x 0.7, URP's own environment term
+    lerp(F0, grazing, (1 - N.V)^4) / (r2 + 1) x AO, no reflection tint, shoulder, rim or grain).
+  * --probe x,y;... prints, for a 9 x 9 pixel patch at each image point (top left origin), the
+    output sRGB value and the shader's terms there (diffuse, reflection, rim, metallic, smoothness,
+    occlusion, N.V), for before / after measurements.
   * No tone mapping, no HDR: the result is clipped to 1 and sRGB-encoded, as the 8-bit target does.
 What this cannot match: the full ARCore Environmental HDR branch (reported direction and
 harmonics; a photo has none); ARKit's own intensity (it comes from the camera exposure, not the
@@ -106,9 +112,8 @@ assert ESTIMATE in ("photo", "none"), "--estimate is photo or none"
 BRIGHTNESS = opt("--brightness", None)
 CCT = opt("--cct", None)
 INTERIOR = opt("--interior", os.path.join(REPO, "Assets", "Roomfire", "Resources", "Lighting", "RoomfireInterior.hdr"))
+PROBES = [tuple(int(v) for v in p.split(",")) for p in opt("--probe", "").split(";") if p]   # x,y;x,y (pixels, top left)
 GRAIN = float(opt("--grain", 1.0))           # 0 turns the sensor grain off (for diffing renders)
-# Not what the game does: a proposal to try, the interior reflection also tinted by the estimate's T.
-REFLECTION_TINT = "--reflection-tint" in sys.argv
 # interior: the generated cubemap ArRig sets (always there). photo: a stand-in for an AR environment
 # probe of the real room (ARKit environment texturing, once a probe covers the weapon), from the backdrop.
 REFLECTION = opt("--reflection", "interior")
@@ -496,6 +501,39 @@ def sample_latlong(img, d):
             (img[y1, x0m] * (1 - fx) + img[y1, x1m] * fx) * fy)
 
 
+def reflection_tint(t):
+    """The estimate's tint at unit luminance (ArLightEstimator.ReflectionTint): colour only, the level is separate."""
+    return np.asarray(t, dtype=np.float64) / max(float(np.asarray(t) @ LUMA), 0.25)
+
+
+LUMA = np.array([0.2126, 0.7152, 0.0722])
+
+
+def env_brdf_approx(f0, perceptual, nov):
+    """Karis' fit of the split-sum environment BRDF (Unreal's EnvBRDFApprox), as the shader writes it."""
+    c0 = np.array([-1.0, -0.0275, -0.572, 0.022])
+    c1 = np.array([1.0, 0.0425, 1.04, -0.04])
+    r = perceptual[:, None] * c0 + c1
+    a004 = np.minimum(r[:, 0] * r[:, 0], np.exp2(-9.28 * nov)) * r[:, 0] + r[:, 1]
+    a = -1.04 * a004 + r[:, 2]
+    b = 1.04 * a004 + r[:, 3]
+    return f0 * a[:, None] + b[:, None]
+
+
+def specular_occlusion(nov, ao, rough):
+    """Lagarde and de Rousiers' specular occlusion from the ambient occlusion, N.V and roughness."""
+    return np.clip((nov + ao) ** np.exp2(-16.0 * rough - 1.0) - 1.0 + ao, 0.0, 1.0)
+
+
+def horizon_fade(r, ng):
+    """Reflections that point under the geometric surface fade out (normal maps tilt N past it)."""
+    h = np.clip(1.0 + HORIZON_FADE * np.sum(r * ng, -1), 0.0, 1.0)
+    return h * h
+
+
+HORIZON_FADE = 1.3
+
+
 def shoulder(x, k=0.55):
     rng = max(1.0 - k, 0.01)
     return np.minimum(x, k) + rng * (1.0 - np.exp(-np.maximum(x - k, 0.0) / rng))
@@ -524,7 +562,11 @@ def render_game():
         light_color = to_linear(np.array([1.0, 0.97, 0.92])) * 1.1
         sh_tint = np.ones(3)
         note = "no estimate yet: ArRig defaults"
-    reflection = float(np.clip(level, 0.2, 1.3))
+    if ESTIMATE == "photo":
+        refl_tint = reflection_tint(tint)
+    else:
+        refl_tint = reflection_tint(to_linear(np.array([1.0, 0.97, 0.92])))
+    reflection = float(np.clip(level, 0.1, 1.0))
     to_light = -(unity_euler(*light_rot) @ np.array([0.0, 0.0, 1.0]))   # Unity world, towards the light
 
     # Sun along the same direction, only for the main light's shadow.
@@ -620,17 +662,26 @@ def render_game():
         val = sample_latlong(mips[m], Rv[sel])
         wgt = np.where(lo[sel] == m, 1 - t[sel, 0], 0) + np.where(hi[sel] == m, t[sel, 0], 0)
         env[sel] += val * wgt[:, None]
-    env *= reflection
-    if REFLECTION_TINT:
-        env *= sh_tint[None, :]
+    if REFLECTION == "interior":
+        env *= reflection                                      # reflectionIntensity: the custom cubemap only
+        if SHADER == "weapon":
+            env *= refl_tint[None, :]                          # Lit does not read the tint
+    else:
+        refl_tint = np.ones(3)                                 # probes of the real room stay as captured
     nov = np.clip(np.sum(N * V, -1), 0, 1)
-    fres = (1 - nov) ** 4
-    env_brdf = (f0 * (1 - fres[:, None]) + grazing * fres[:, None]) / (rough2 + 1)[:, None]
-    specular += env * env_brdf * occlusion
+    if SHADER == "lit":
+        fres = (1 - nov) ** 4
+        env_brdf = (f0 * (1 - fres[:, None]) + grazing * fres[:, None]) / (rough2 + 1)[:, None]
+        spec_occ = occlusion
+    else:
+        env_brdf = env_brdf_approx(f0, perceptual, nov)
+        spec_occ = (specular_occlusion(nov, occlusion[:, 0], rough) * horizon_fade(Rv, Ng))[:, None]
+    env_term = env * env_brdf * spec_occ
+    specular += env_term
 
     if SHADER == "weapon":
         color = diffuse + shoulder(specular)
-        rim = (1 - np.clip(np.sum(Ng * V, -1), 0, 1)) ** 5 * 0.5
+        rim = (1 - np.clip(np.sum(Ng * V, -1), 0, 1)) ** 8 * 0.25
         color += rim[:, None] * sh * occlusion
         rng = np.random.default_rng(1)
         g = rng.uniform(-1, 1, size=(len(color), 1)) * GRAIN
@@ -646,8 +697,22 @@ def render_game():
     cov = np.clip(alpha, 0, 1)[..., None]
     out = fg * cov + to_linear(back) * (1 - cov)
     save(to_srgb(out))
-    print("[fp_preview] %s %s pos %s rot %s -> %s (game, %s shader; %s; reflection %.2f, darkness %.2f)"
-          % (NAME, POSE, pos, rot, OUT, SHADER, note, reflection, darkness))
+    if PROBES:
+        terms = {"diffuse": diffuse, "reflection": env_term, "rim": rim[:, None] * sh * occlusion if SHADER == "weapon"
+                 else np.zeros_like(diffuse), "metallic": metallic[:, None], "smooth": smooth[:, None],
+                 "ao": occlusion, "N.V": nov[:, None]}
+        for x, y in PROBES:
+            rows = slice(H - 1 - y - 4, H - 1 - y + 5)            # image rows top first; arrays bottom first
+            cols = slice(x - 4, x + 5)
+            px = np.round(to_srgb(out)[rows, cols].reshape(-1, 3).mean(0) * 255).astype(int)
+            idx = np.zeros((H, W), dtype=np.int64) - 1
+            idx[mask] = np.arange(mask.sum())
+            sel = idx[rows, cols].ravel()
+            sel = sel[sel >= 0]
+            parts = " ".join("%s %s" % (k, np.round(v[sel].mean(0), 4).tolist()) for k, v in terms.items()) if len(sel) else ""
+            print("[fp_preview] probe %d,%d sRGB %s %s" % (x, y, px.tolist(), parts))
+    print("[fp_preview] %s %s pos %s rot %s -> %s (game, %s shader; %s; reflection %.2f x %s, darkness %.2f)"
+          % (NAME, POSE, pos, rot, OUT, SHADER, note, reflection, np.round(refl_tint, 3).tolist(), darkness))
 
 
 def _look_along(d):
