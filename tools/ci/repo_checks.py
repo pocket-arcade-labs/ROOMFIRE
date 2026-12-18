@@ -21,7 +21,9 @@ Checks:
      NullReferenceException in the view's Init on the phone, which loses the whole boot stage.
  10. The game is landscape only (DECISIONS 85): ProjectSetup allows landscape left and right and no
      portrait, the PanelSettings reference resolution is landscape in ProjectSetup and GameConfig,
-     and the art tools' view-model camera (tools/art/blender/fp_camera.py) has ArRig.ViewModelFov.
+     and the art tools' view-model camera (tools/art/blender/fp_camera.py) has ArRig.ViewModelFov,
+     ViewModelMotion.ReferenceAspect and the hips the game uses: WeaponDefinition's long-gun and
+     pistol defaults and every weapon rig file's hip solved from its config (DECISIONS 105).
 
  11. The preview's animation mirror (tools/art/blender/fp_anim.py, DECISIONS 88) has the game's
      numbers: ViewModelTimeline's constants and the literals of its Reload and Inspect timelines,
@@ -229,6 +231,74 @@ def landscape_errors():
         errors.append(f"no ViewModelFov in {AR_RIG_CS} or VIEW_MODEL_FOV in {FP_CAMERA}")
     elif abs(float(game.group(1)) - float(tools.group(1))) > 1e-6:
         errors.append(f"ArRig.ViewModelFov {game.group(1)} but {FP_CAMERA} VIEW_MODEL_FOV {tools.group(1)}: art review would not match the game")
+    errors.extend(hip_mirror_errors(camera))
+    return errors
+
+
+VIEW_MODEL_MOTION_CS = "Assets/Roomfire/Scripts/Weapons/ViewModelMotion.cs"
+WEAPON_CONFIGS = "tools/art/weapons"
+
+
+def _cs_vector(expr):
+    """[x, y, z] of a C# 'new Vector3(1f, -2.5f, 0f)' expression."""
+    m = re.search(r"new Vector3\(([^)]*)\)", expr)
+    return [float(v.strip().rstrip("f")) for v in m.group(1).split(",")] if m else None
+
+
+def hip_mirror_errors(camera_source):
+    """The hip framing has three copies: fp_camera solves it (review renders, the gate, the hands), the
+    rig files carry each weapon's, and WeaponDefinition and ViewModelMotion hold the game's defaults and
+    the aspect the hips are framed for. A drift frames the weapon one way in review and another in play."""
+    import json
+    errors = []
+    motion, definition = read_text(VIEW_MODEL_MOTION_CS), read_text(WEAPON_DEFINITION_CS)
+    if motion is None or definition is None:
+        return [f"missing {VIEW_MODEL_MOTION_CS} or {WEAPON_DEFINITION_CS}"]
+    cam = {}
+    exec(compile(camera_source, FP_CAMERA, "exec"), cam)  # math only; exec keeps __pycache__ out of tools/
+
+    m = re.search(r"const float ReferenceAspect\s*=\s*([0-9.]+)f?\s*/\s*([0-9.]+)f?\s*;", motion)
+    if m is None:
+        errors.append(f"no ReferenceAspect = a / b in {VIEW_MODEL_MOTION_CS}")
+    elif abs(float(m.group(1)) / float(m.group(2)) - cam["REFERENCE_ASPECT"]) > 1e-6:
+        errors.append(f"ViewModelMotion.ReferenceAspect {m.group(1)}/{m.group(2)} but {FP_CAMERA} REFERENCE_ASPECT "
+                      f"{cam['REFERENCE_ASPECT']:.4f}: the 16:9 framing would differ between the game and the gate")
+
+    def close(a, b):
+        return a is not None and len(a) == len(b) and all(abs(x - y) <= 1e-4 for x, y in zip(a, b))
+
+    long_hip, long_rot = cam["hip_pose"]("long")
+    field_hip = re.search(r"public Vector3 HipPosition\s*=\s*(new Vector3\([^)]*\))", definition)
+    field_rot = re.search(r"public Vector3 HipRotation\s*=\s*(new Vector3\([^)]*\))", definition)
+    for label, found, want in (("HipPosition", field_hip, long_hip), ("HipRotation", field_rot, long_rot)):
+        got = _cs_vector(found.group(1)) if found else None
+        if not close(got, want):
+            errors.append(f"WeaponDefinition.{label} default {got} but fp_camera's long-gun hip is {want}")
+    pistol_hip, pistol_rot = cam["hip_pose"]("pistol")
+    body = definition[definition.find("CreateRuntimeDefault"):]
+    for label, want in (("HipPosition", pistol_hip), ("HipRotation", pistol_rot)):
+        found = re.search(r"d\." + label + r"\s*=\s*(new Vector3\([^)]*\))", body)
+        got = _cs_vector(found.group(1)) if found else None
+        if not close(got, want):
+            errors.append(f"WeaponDefinition.CreateRuntimeDefault sidearm {label} {got} but fp_camera's pistol hip is {want}")
+
+    if os.path.isdir(WEAPON_CONFIGS):
+        for fname in sorted(os.listdir(WEAPON_CONFIGS)):
+            if not fname.endswith(".json"):
+                continue
+            name = fname[:-5]
+            rig_path = os.path.join(WEAPON_ART, name, name + ".rig.json")
+            if not os.path.isfile(rig_path):
+                continue
+            try:
+                cfg, rig = json.load(open(os.path.join(WEAPON_CONFIGS, fname))), json.load(open(rig_path))
+            except ValueError as e:
+                errors.append(f"{name}: {e}")
+                continue
+            hip, rot = cam["hip_for"](cfg)
+            if not close(rig.get("hip"), hip) or not close(rig.get("hipRot"), rot):
+                errors.append(f"{rig_path}: hip {rig.get('hip')} {rig.get('hipRot')} but fp_camera solves {hip} {rot} "
+                              f"from {WEAPON_CONFIGS}/{fname}: rebuild the rig file")
     return errors
 
 
