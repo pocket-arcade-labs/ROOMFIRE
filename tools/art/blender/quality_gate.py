@@ -73,8 +73,9 @@ Region and zone frames. Regions are the config's, in its measure frame (mm: x to
 y from the butt, z from the lowest point). The measure frame is recovered from the exported mesh:
 Unity (x, y, z) = (x_m, y_min + z_m, z_min + y_m) / 1000 (the butt is the rearmost point and the
 lowest point is z_m = 0), within the decimation's fraction of a millimetre. Sight parts count as
-their own "sights" region. quality_gate.json "zones" adds named boxes per weapon (the owner's
-near-camera surfaces on the rifle: receiver rear, buffer tube, stock, handguard top), with optional
+their own "sights" region and a muzzle device (its turned volume) as "muzzle_device".
+quality_gate.json "zones" adds named boxes per weapon (the owner's near-camera surfaces on the
+rifle: receiver rear, buffer tube, stock, handguard top), with optional
 "x" limits, "up" (minimum normal y) or "side" (minimum |normal x|) filters and, for a weapon built in
 parts, "parts" (rig.json part names the zone is limited to).
 
@@ -323,6 +324,14 @@ def face_regions(d):
         lut = np.array([by_node.get(n_, n_) for n_ in d["part_nodes"]], dtype=object)
         return lut[d["part_of"]], pm
     todo = np.ones(len(tri), dtype=bool)
+    for part in cfg.get("sights", []):
+        if part["type"] == "muzzle":                         # a turned device: its own region, by its volume
+            yr = [float(q[0]) for o in part["profiles"] for q in o]
+            rr = max(float(q[1]) for o in part["profiles"] for q in o)
+            rad = np.hypot(pm[:, 0] - float(part.get("x", 0.0)), pm[:, 2] - float(part["z"]))
+            m = (pm[:, 1] >= min(yr) - 0.5) & (pm[:, 1] <= max(yr) + 0.5) & (rad <= rr + 0.5) & todo
+            names[m] = "muzzle_device"
+            todo &= ~m
     for part in cfg.get("sights", []):
         clears = part.get("clear", [])
         if clears and not isinstance(clears[0], (list, tuple)):
@@ -622,6 +631,8 @@ def sight_landmarks(cfg):
     lm = {}
     for part in cfg.get("sights", []):
         t = part["type"]
+        if t in ("muzzle", "box"):                           # no sight landmark
+            continue
         role = part.get("role", "rear" if t in ("aperture", "ghost_ring", "drum", "notch") else "front")
         z = part.get("z1") if t == "notch" else part.get("z")
         if z is None:
