@@ -24,8 +24,14 @@ namespace Roomfire.CameraRig
         public Light MainLight { get; private set; }
         public bool IsAr { get; private set; }
 
-        /// <summary>Field of view of the view model camera. Fixed so weapons never distort with the device lens.</summary>
-        public const float ViewModelFov = 52f;
+        /// <summary>
+        /// Vertical field of view of the view model camera, fixed so weapons never distort with the
+        /// device lens. The game is landscape (DECISIONS 85): 30 degrees top to bottom is 60 across a
+        /// 19.5:9 phone and 51 across a 16:9 one, so the weapon keeps its place against the bottom
+        /// edge on every phone. tools/art/blender/fp_camera.py renders with the same value
+        /// (repo_checks.py keeps the two equal).
+        /// </summary>
+        public const float ViewModelFov = 30f;
 
         private GameObject _sessionGo;
         // AR components that need a running session; built disabled and enabled by StartSession, so

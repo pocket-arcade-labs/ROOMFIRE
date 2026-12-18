@@ -10,8 +10,6 @@
   "texture_size": 2048,
   "default_material": "anod_dark",
   "class": "pistol",
-  "hip": [0.03, -0.08, 0.46],
-  "hip_rot": [-8, -22, 4],
   "eye_relief_mm": 330,
   "sights": [
     {"name": "rear_notch", "type": "notch", "y": 43.0, "z0": 137.4, "z1": 142.7, "width": 14, "thick": 5.0,

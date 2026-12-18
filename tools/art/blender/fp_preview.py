@@ -2,7 +2,7 @@
 First-person preview of a built weapon, framed and lit the way the game frames and lights it.
 
     python -I fp_preview.py <root> <Name> <out.jpg> [--pose hip|aim] [--pos x,y,z] [--rot pitch,yaw,roll]
-        [--fov 52] [--size 1080x2340] [--samples 32 (48 for hdri)] [--backdrop room.jpg] [--lod 0]
+        [--fov 30] [--size 2340x1080] [--samples 32 (48 for hdri)] [--backdrop room.jpg] [--lod 0]
         [--model game|hdri] [--shader weapon|lit] [--estimate photo|none]
         [--brightness 0.5] [--cct 4000] [--interior file.hdr] [--reflection interior|photo] [--grain 1]
         [--probe x,y;x,y] [--hands | --no-hands] [--hand-poses grip_R,support_L] [--hand-file HandPoses.json]
@@ -10,13 +10,14 @@ First-person preview of a built weapon, framed and lit the way the game frames a
 
 <root> holds Assets/Roomfire/Art/Weapons/<Name>/ (the repository, or a build's --out-root). The
 script reads what Unity reads, the exported FBX and the PNG maps, and places them as the
-game does: ArRig's view-model camera (portrait, 52 degrees top to bottom) sits at the origin and
-ViewModelMotion puts the weapon root at a position and rotation in camera space. So a weapon
-that comes out backwards, mirrored or badly placed here is backwards, mirrored or badly placed
-on the phone. Poses come from <Name>.rig.json unless --pos / --rot override them: --pose hip
-uses hip and hipRot, --pose aim uses aim and aimRot (the small pitch that puts the rear and front
-sights on the camera's centre ray, so both sit on the screen centre where the crosshair and the
-shots are; zero when the rig file has none).
+game does: ArRig's view-model camera (landscape, fp_camera.py: 30 degrees top to bottom on a
+19.5:9 phone on its side by default) sits at the origin and ViewModelMotion puts the weapon root
+at a position and rotation in camera space. So a weapon that comes out backwards, mirrored or
+badly placed here is backwards, mirrored or badly placed on the phone. Poses come from
+<Name>.rig.json unless --pos / --rot override them: --pose hip uses hip and hipRot, --pose aim
+uses aim and aimRot (the small pitch that puts the rear and front sights on the camera's centre
+ray, so both sit on the screen centre where the crosshair and the shots are; zero when the rig
+file has none).
 
 Axes. Unity is left handed: +x right, +y up, +z forward, and Quaternion.Euler(pitch, yaw, roll)
 turns about z, then x, then y. Unity's importer reads an FBX position (x, y, z) as (-x, y, z).
@@ -109,8 +110,10 @@ def floats(text):
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 ART = os.path.join(ROOT, "Assets", "Roomfire", "Art", "Weapons", NAME)
 POSE = opt("--pose", "hip")
-FOV = float(opt("--fov", 52.0))
-W, H = (int(v) for v in opt("--size", "1080x2340").split("x"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fp_camera  # noqa: E402  (the game's view-model camera, shared with the builders and the gate)
+FOV = float(opt("--fov", fp_camera.VIEW_MODEL_FOV))
+W, H = (int(v) for v in opt("--size", "%dx%d" % fp_camera.REVIEW_SIZE).split("x"))
 BACKDROP = opt("--backdrop", None)
 LOD = int(opt("--lod", 0))
 MODEL = opt("--model", "game")

@@ -66,17 +66,17 @@
    "lump_band_area": 0.412
   },
   "fp_seen": {
-   "area_cm2": 688.9,
+   "area_cm2": 448.4,
    "texel_density_px_cm": 54.2,
    "metallic_coverage": 0.0,
-   "rough_p50": 0.586,
-   "rough_std": 0.063,
-   "bake_error_area": 0.0152,
-   "lump_measured_share": 0.589,
-   "lump_p50_deg": 1.38,
-   "lump_p75_deg": 4.73,
-   "lumpy_area": 0.425,
-   "lump_band_area": 0.463
+   "rough_p50": 0.584,
+   "rough_std": 0.062,
+   "bake_error_area": 0.0196,
+   "lump_measured_share": 0.533,
+   "lump_p50_deg": 1.44,
+   "lump_p75_deg": 4.47,
+   "lumpy_area": 0.432,
+   "lump_band_area": 0.452
   },
   "occlusion_in_ms_green": false,
   "occlusion_map": true
@@ -427,21 +427,22 @@
   "front_type": "blade",
   "rear_landmark_px": [
    0.0,
-   1.14
+   0.96
   ],
   "front_landmark_px": [
    0.0,
-   0.32
+   0.27
   ],
-  "front_tip_dy_px": 0.04,
+  "front_tip_dy_px": 0.03,
   "front_dx_px": 0.0,
   "rear_dx_px": 0.0,
-  "rear_dy_px": 0.17,
+  "rear_dy_px": 0.14,
   "rear_hole_px": [
-   36.6,
-   36.6
+   30.8,
+   30.8
   ],
-  "max_error_px": 0.17
+  "max_error_px": 0.14,
+  "max_error_arcmin": 0.24
  },
  "fails": [
   "3 open edges (4.4 mm)",
@@ -450,8 +451,8 @@
   "bake error area 0.82% > 0.50%",
   "metallic coverage 0.0% outside 0.1-60.0%",
   "lumpy: all 41% of the area in the lump band [0.5, 4.0] deg > 30%",
-  "lumpy: fp_seen median residual 1.38 deg > 0.80",
-  "lumpy: fp_seen 46% of the area in the lump band [0.5, 4.0] deg > 30%"
+  "lumpy: fp_seen median residual 1.44 deg > 0.80",
+  "lumpy: fp_seen 45% of the area in the lump band [0.5, 4.0] deg > 30%"
  ],
  "warnings": [],
  "pass": false

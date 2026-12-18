@@ -127,3 +127,21 @@ texel-coordinate fit (`quality_gate.py` as of e55d465^, its own thresholds, `--n
 The rebuilt asset passes the old fit too, so the metric change is not what lets it through; the old
 fit only reads round parts (the buffer tube) as rougher. The stock's band share rose with its new
 sloped, tapered body (more bevelled edges per area); it stays under the 30% limit.
+
+## Landscape camera (DECISIONS 85)
+
+The game is landscape, and the gate now views each weapon as the game does: `fp_camera.py` gives the
+view-model camera (30 degrees vertical), the review frame (2340 x 1080) and the hip pose solved from a
+screen target. The sight check is measured in arcminutes, so it does not depend on the review frame.
+The limit is 2.15', the old 1.5 px at the portrait camera's scale. Re-run with `--no-render`; the
+turntables do not use this camera and are unchanged. In the hip pose the weapon now sits lower and
+further out, so less of it is visible ("fp seen" area). The fail counts do not change:
+
+| Weapon | fp seen area cm2, before / now | fp seen lump p50 / band, before | fp seen lump p50 / band, now | sight error now | fails before / now |
+|---|---|---|---|---|---|
+| Bastion12 | 544 / 403 | 1.43 / 60% | 1.19 / 53% | 0.00 px, 0.00' | 8 / 8 |
+| CorvinAR7 | 856 / 538 | 0.12 / 12% | 0.13 / 11% | 0.00 px, 0.00' | 0 / 0 |
+| HaldenPDW4 | 706 / 461 | 2.62 / 60% | 3.03 / 54% | 0.00 px, 0.00' | 6 / 6 |
+| MorrowM60R | 794 / 521 | 2.48 / 50% | 2.43 / 55% | 0.16 px, 0.27' | 9 / 9 |
+| TallowDMR | 689 / 448 | 1.38 / 46% | 1.44 / 45% | 0.14 px, 0.24' | 8 / 8 |
+| WaspVK9 | 249 / 192 | 2.25 / 47% | 2.30 / 48% | 0.10 px, 0.17' | 10 / 10 |

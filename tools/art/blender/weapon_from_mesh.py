@@ -20,13 +20,13 @@ metres, y forward from the trigger, z up with the bore 35 mm over the origin, an
 (-x is the weapon's right). Unity reads an FBX written here as (-x, z, -y), so the export negates
 y first: in Unity the muzzle is on +z, the weapon's right on +x and the rig file's numbers hold.
 
-Poses. "hip" [x, y, z] (metres, camera space, where the trigger sits) and "hip_rot" [pitch, yaw,
-roll] (Unity euler degrees) override the class defaults; "class" is "pistol" or "long" and defaults
-to pistol under 320 mm overall:
-    long (carbine, rifle, SMG, shotgun, MG)  hip [0.065, -0.125, 0.21]  hip_rot [-1, -5, 5]
-    pistol                                   hip [0.03, -0.07, 0.33]    hip_rot [-2, -5, 4]
-A pistol at the long-gun pose fills the lower right corner with the front of the slide; held
-further out and nearer the centre line the whole slide and the rear sight show. The aim pose is
+Poses. The game is landscape (DECISIONS 85) and fp_camera.py holds its view-model camera. The hip
+position (metres, camera space, where the trigger sits) is solved from a place on the screen:
+"hip_screen" [x, y, depth] is the trigger's position as fractions of the half-extents of a 16:9
+phone (x right, y up, -1 the bottom edge) at a depth in metres, and "hip_rot" [pitch, yaw, roll]
+(Unity euler degrees) turns it; both default to the class's in fp_camera.HIP_TARGETS, and "class"
+is "pistol" or "long" (pistol under 320 mm overall). A pistol is held further out and nearer the
+centre line than a long gun, so the whole slide and the rear sight show. The aim pose is
 computed: the rear sight goes on the eye line at "eye_relief_mm" (260) ahead of the eye and the
 weapon is pitched ("aimRot" in the rig) by the sight line's own pitch, so the rear-to-front sight
 line is the camera's centre ray: aperture centre (notch top) and front tip both on the crosshair,
@@ -86,6 +86,9 @@ import bpy
 import bmesh  # noqa: E402  (bmesh only exists once bpy is loaded)
 import numpy as np
 from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fp_camera  # noqa: E402  (the game's view-model camera, shared with fp_preview and the gate)
 
 print = functools.partial(print, flush=True)  # the log is read while a long bake is running
 
@@ -1312,9 +1315,10 @@ def apply_modifier(obj, mod):
 
 
 # Where the game holds the weapon, in camera space: position in metres, Unity euler angles in degrees
-# (pitch, yaw, roll). The view-model camera is a portrait phone, 52 degrees top to bottom and about
-# 25 across, so the hip pose brings the weapon in from the lower right corner, turned and leaned a
-# little inwards, and the aim pose centres the weapon with the rear sight well ahead of the eye.
+# (pitch, yaw, roll). The view-model camera is a landscape phone (fp_camera: 30 degrees top to
+# bottom, 60 across on 19.5:9), so the hip pose brings the weapon up from the lower right corner,
+# turned and leaned a little inwards, and the aim pose centres the weapon with the rear sight well
+# ahead of the eye.
 LM = dict(CFG.get("landmarks", {}))
 for key, p in SIGHT_LM.items():
     if key not in LM:
@@ -1322,9 +1326,9 @@ for key, p in SIGHT_LM.items():
     elif abs(LM[key][-1] - p[-1]) > 1.0 or abs(LM[key][-2] - p[-2]) > 1.0:
         print(TAG, "WARNING: landmark %s %s is more than 1 mm from the sight part's %s" % (key, LM[key], p))
 WEAPON_CLASS = CFG.get("class") or ("pistol" if CFG["overall_length_mm"] < 320 else "long")
-HIP_DEFAULTS = {"pistol": ([0.03, -0.07, 0.33], [-2.0, -5.0, 4.0]), "long": ([0.065, -0.125, 0.21], [-1.0, -5.0, 5.0])}
-HIP = [float(v) for v in CFG.get("hip", HIP_DEFAULTS.get(WEAPON_CLASS, HIP_DEFAULTS["long"])[0])]
-HIP_ROT = [float(v) for v in CFG.get("hip_rot", HIP_DEFAULTS.get(WEAPON_CLASS, HIP_DEFAULTS["long"])[1])]
+_hip_target, _hip_rot = fp_camera.HIP_TARGETS.get(WEAPON_CLASS, fp_camera.HIP_TARGETS["long"])
+HIP = fp_camera.hip_from_screen(*[float(v) for v in CFG.get("hip_screen", _hip_target)])
+HIP_ROT = [float(v) for v in CFG.get("hip_rot", _hip_rot)]
 
 
 def lm(name, x=0.0):
@@ -1368,8 +1372,8 @@ if "rear_sight" in LM:
         AIM_ROT = [round(math.degrees(pitch), 3), 0.0, 0.0]
     aim = np.array([0.0, -drop, relief]) - unity_rot(AIM_ROT) @ np.array(unity(rear))
     AIM = [round(float(v), 4) for v in aim]
-VIEW_HALF_V = math.tan(math.radians(26.0))
-VIEW_HALF_H = VIEW_HALF_V * 9.0 / 19.5
+VIEW_HALF_V = fp_camera.half_v()
+VIEW_HALF_H = fp_camera.half_h()
 
 
 def seen(points, normals, position, euler):
@@ -1759,8 +1763,8 @@ if RENDER:
         scene.render.filepath = os.path.join(REVIEW_DIR, "%s_%s.jpg" % (NAME.lower(), vname))
         bpy.ops.render.render(write_still=True)
 
-    # What the player sees: the game's view-model camera (ArRig: portrait phone, 52 degrees top to
-    # bottom) with the weapon at its hip and aim poses. The weapon stays where the lights are, so the
+    # What the player sees: the game's view-model camera (ArRig, fp_camera: a landscape phone,
+    # 30 degrees top to bottom) with the weapon at its hip and aim poses. The weapon stays where the lights are, so the
     # camera takes the inverse of the pose. Unity is x right, y up, z forward; here it is x right,
     # y forward, z up once the mirror is undone, and Quaternion.Euler turns about z, then x, then y.
     def unity_pose(position, euler):
@@ -1770,9 +1774,9 @@ if RENDER:
 
     lens, clip, fit = cam.data.lens, cam.data.clip_start, cam.data.sensor_fit
     cam.data.sensor_fit = "VERTICAL"
-    cam.data.angle_y = math.radians(52.0)
+    cam.data.angle_y = math.radians(fp_camera.VIEW_MODEL_FOV)
     cam.data.clip_start = 0.01
-    scene.render.resolution_x, scene.render.resolution_y = 1080, 2340
+    scene.render.resolution_x, scene.render.resolution_y = fp_camera.REVIEW_SIZE
     for vname, position, euler in (("fp_hip", rig["hip"], rig["hipRot"]), ("fp_aim", rig.get("aim"), rig.get("aimRot", (0.0, 0.0, 0.0)))):
         if position is None:
             continue

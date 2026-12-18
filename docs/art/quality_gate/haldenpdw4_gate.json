@@ -61,17 +61,17 @@
    "lump_band_area": 0.645
   },
   "fp_seen": {
-   "area_cm2": 705.7,
-   "texel_density_px_cm": 58.2,
-   "metallic_coverage": 0.6325,
-   "rough_p50": 0.546,
-   "rough_std": 0.086,
-   "bake_error_area": 0.0218,
-   "lump_measured_share": 0.423,
-   "lump_p50_deg": 2.62,
-   "lump_p75_deg": 5.29,
-   "lumpy_area": 0.611,
-   "lump_band_area": 0.596
+   "area_cm2": 461.2,
+   "texel_density_px_cm": 58.3,
+   "metallic_coverage": 0.7948,
+   "rough_p50": 0.537,
+   "rough_std": 0.084,
+   "bake_error_area": 0.0255,
+   "lump_measured_share": 0.386,
+   "lump_p50_deg": 3.03,
+   "lump_p75_deg": 6.12,
+   "lumpy_area": 0.637,
+   "lump_band_area": 0.54
   },
   "occlusion_in_ms_green": false,
   "occlusion_map": true
@@ -353,29 +353,30 @@
   "front_type": "post",
   "rear_landmark_px": [
    0.0,
-   0.49
+   0.41
   ],
   "front_landmark_px": [
    0.0,
-   0.21
+   0.18
   ],
   "front_tip_dy_px": -0.0,
   "front_dx_px": 0.0,
   "rear_dx_px": 0.0,
   "rear_dy_px": 0.0,
   "rear_hole_px": [
-   58.2,
-   58.0
+   48.9,
+   48.7
   ],
-  "max_error_px": 0.0
+  "max_error_px": 0.0,
+  "max_error_arcmin": 0.0
  },
  "fails": [
   "hot texel density 58 px/cm < 100",
   "bake error area 1.34% > 0.50%",
   "lumpy: all median residual 2.19 deg > 0.80",
   "lumpy: all 64% of the area in the lump band [0.5, 4.0] deg > 30%",
-  "lumpy: fp_seen median residual 2.62 deg > 0.80",
-  "lumpy: fp_seen 60% of the area in the lump band [0.5, 4.0] deg > 30%"
+  "lumpy: fp_seen median residual 3.03 deg > 0.80",
+  "lumpy: fp_seen 54% of the area in the lump band [0.5, 4.0] deg > 30%"
  ],
  "warnings": [],
  "pass": false

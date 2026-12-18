@@ -70,6 +70,8 @@ print = functools.partial(print, flush=True)
 T0 = time.time()
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import fp_camera  # noqa: E402  (the game's view-model camera and hip pose, shared with weapon_from_mesh)
 args = sys.argv[1:]
 
 
@@ -1702,7 +1704,7 @@ def unity_rot(euler):
 
 allco = np.concatenate([np.array([o.matrix_world @ v.co for v in o.data.vertices]) for o in LOWS])
 mn, mx = allco.min(0), allco.max(0)
-HIP, HIP_ROT = [0.065, -0.125, 0.21], [-1.0, -5.0, 5.0]       # weapon_from_mesh's "long" class defaults
+HIP, HIP_ROT = fp_camera.hip_pose("long")                     # weapon_from_mesh's "long" class (landscape)
 rear, front = np.array(unity_pt(*REAR_AP)), np.array(unity_pt(*FRONT_TIP))
 pitch = round(math.degrees(math.atan2(FRONT_TIP[1] - REAR_AP[1], FRONT_TIP[0] - REAR_AP[0])), 3)
 AIM_ROT = [pitch, 0.0, 0.0]
@@ -1801,9 +1803,9 @@ if RENDER:
         return Matrix.Translation((swap @ np.array(position)).tolist()) @ Matrix([list(row) for row in r]).to_4x4()
 
     cam.data.sensor_fit = "VERTICAL"
-    cam.data.angle_y = math.radians(52.0)
+    cam.data.angle_y = math.radians(fp_camera.VIEW_MODEL_FOV)
     cam.data.clip_start = 0.01
-    scene.render.resolution_x, scene.render.resolution_y = 1080, 2340
+    scene.render.resolution_x, scene.render.resolution_y = fp_camera.REVIEW_SIZE
     for vname, position, euler in (("fp_hip", rig["hip"], rig["hipRot"]), ("fp_aim", rig["aim"], rig["aimRot"])):
         cam.matrix_world = unity_pose(position, euler).inverted() @ Matrix.Rotation(math.radians(90.0), 4, "X")
         scene.render.filepath = os.path.join(REVIEW_DIR, "%s_%s.jpg" % (NAME.lower(), vname))

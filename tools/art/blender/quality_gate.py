@@ -46,11 +46,14 @@ Metrics, all on LOD0 and the shipped maps (thresholds in quality_gate.json next 
                       reported weighted by where the player looks (hip and aim poses, the builder's
                       view-importance formula): "fp_seen".
   sight alignment     the aim pose from <Name>.rig.json (aim, aimRot) applied as ViewModelMotion and
-                      fp_preview apply it (Quaternion.Euler, the 1080 x 2340 portrait view-model
-                      camera, 52 degrees vertical), rays cast against the posed LOD0 mesh: the front
-                      tip (top of the post or blade) and the rear reference (aperture or drum hole
-                      centre, notch top) must sit on the screen centre, in pixels, found by bisection
-                      to 0.01 px. This is the check of DECISIONS 62 (bdf220d), done on geometry.
+                      fp_preview apply it (Quaternion.Euler, the game's landscape view-model camera
+                      from fp_camera.py: 2340 x 1080, 30 degrees vertical), rays cast against the
+                      posed LOD0 mesh: the front tip (top of the post or blade) and the rear
+                      reference (aperture or drum hole centre, notch top) must sit on the screen
+                      centre, found by bisection to 0.01 px. The limit is an angle
+                      (sight_max_error_arcmin), so it means the same at any render size; the
+                      reports give pixels of this render too. This is the check of DECISIONS 62
+                      (bdf220d), done on geometry.
   turntable           studio-rig renders (the builder's review light rig and studio HDRI) at --frames
                       angles plus the hip view, as a contact sheet for the human review against the
                       reference images: numbers catch regressions, eyes still approve (owner on device).
@@ -121,9 +124,18 @@ if NAMES == ["all"]:
     NAMES = sorted(d for d in os.listdir(WEAPONS) if os.path.isfile(os.path.join(WEAPONS, d, d + ".fbx")))
 os.makedirs(OUT, exist_ok=True)
 
-# Unity's view-model camera (ArRig): portrait phone, 52 degrees top to bottom.
-CAM_W, CAM_H, CAM_FOV = 1080, 2340, 52.0
-TAN_V = math.tan(math.radians(CAM_FOV / 2))
+# Unity's view-model camera (ArRig, fp_camera.py): a landscape phone, 30 degrees top to bottom.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fp_camera  # noqa: E402
+CAM_W, CAM_H = fp_camera.REVIEW_SIZE
+CAM_FOV = fp_camera.VIEW_MODEL_FOV
+TAN_V = fp_camera.half_v()
+PX_PER_TAN = CAM_H / 2 / TAN_V                 # pixels of this render per unit of tan(angle) off the centre
+
+
+def tan_px(tan):
+    """A length on the screen given as tan(angle) off the centre, in pixels of this render."""
+    return tan * PX_PER_TAN
 B2U = np.array([[-1.0, 0, 0], [0, 0, 1], [0, -1, 0]])     # Blender world -> Unity (x, y, z) = (-x, z, -y)
 
 
@@ -452,7 +464,7 @@ def seen(points, normals, position, euler):
     facing = np.clip(-(ncam * cam).sum(1) / dist * 2.5 + 0.6, 0.0, 1.0)
     depth = np.maximum(cam[:, 2], 1e-6)
     half_v = TAN_V
-    half_h = half_v * 9.0 / 19.5
+    half_h = fp_camera.half_h()
     inside = (cam[:, 2] > 0.02) & (np.abs(cam[:, 0]) / depth < half_h * 1.25) & (np.abs(cam[:, 1]) / depth < half_v * 1.15)
     return facing * np.clip(0.30 / dist, 0.0, 1.0) * inside
 
@@ -672,7 +684,7 @@ def sight_alignment(d):
         out["%s_landmark_px" % k] = [r(c[0] / c[2] / TAN_V * CAM_H / 2, 2), r(-c[1] / c[2] / TAN_V * CAM_H / 2, 2)]
 
     # Front tip: march up the centre column from well under the centre to the last front hit.
-    span = int(CAM_H * 0.08)
+    span = int(tan_px(0.078))                    # search lengths are angles (tan), so any render size works
     tip = None
     prev_front = None
     for dy in range(span, -span, -1):
@@ -702,7 +714,7 @@ def sight_alignment(d):
         if kind(cx, cy) == 1:
             out["error"] = "the rear sight covers the screen centre (no hole there)"
             return out
-        lim = CAM_H * 0.2
+        lim = tan_px(0.195)
         up = march(cy, -1.0, not_rear, True, cx, lim)
         dn = march(cy, 1.0, not_rear, True, cx, lim)
         lf = march(cx, -1.0, not_rear, False, cy, lim)
@@ -714,7 +726,7 @@ def sight_alignment(d):
         out["rear_dy_px"] = r((up + dn) / 2 - cy, 2)
         out["rear_hole_px"] = [r(rg - lf, 1), r(dn - up, 1)]
     elif rt == "notch":
-        lim = CAM_W * 0.2
+        lim = tan_px(0.09)
         # Notch walls on a row just under the centre, then the blade's top just outside each wall.
         rowy = cy + 4.0
         lf = march(cx, -1.0, lambda k: k != 1, False, rowy, lim)
@@ -725,7 +737,7 @@ def sight_alignment(d):
         tops = []
         for xw in (lf - 3.0, rg + 3.0):
             start = None
-            for dy in range(40, -60, -1):
+            for dy in range(int(tan_px(0.0167)), -int(tan_px(0.025)), -1):
                 if kind(xw, cy + dy + 0.5) == 1:
                     start = cy + dy + 0.5
                 else:
@@ -738,6 +750,7 @@ def sight_alignment(d):
         out["notch_px"] = r(rg - lf, 1)
     keys = [k for k in ("front_tip_dy_px", "front_dx_px", "rear_dx_px", "rear_dy_px") if out.get(k) is not None]
     out["max_error_px"] = r(max(abs(out[k]) for k in keys), 2)
+    out["max_error_arcmin"] = r(math.degrees(math.atan(out["max_error_px"] / PX_PER_TAN)) * 60.0, 2)
     return out
 
 
@@ -945,7 +958,7 @@ def verdict(rep):
     elif "error" in sa:
         fails.append("sights: " + sa["error"])
     else:
-        chk(sa["max_error_px"] <= T["sight_max_error_px"], "sight picture %.2f px off the screen centre > %.2f" % (sa["max_error_px"], T["sight_max_error_px"]))
+        chk(sa["max_error_arcmin"] <= T["sight_max_error_arcmin"], "sight picture %.2f arcmin (%.2f px) off the screen centre > %.2f arcmin" % (sa["max_error_arcmin"], sa["max_error_px"], T["sight_max_error_arcmin"]))
     req = T.get("occlusion_packed_required", False)          # true, or a list of weapon names
     req = req is True or (isinstance(req, list) and rep["name"] in req)
     chk(w["occlusion_in_ms_green"] or not req, "occlusion is not packed into the metallic-smoothness green channel")
