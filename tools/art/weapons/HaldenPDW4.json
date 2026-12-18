@@ -10,6 +10,7 @@
   "_hip_note": "Turned further in than the long-gun target (yaw -12, roll 6) and a little higher, so the magazine and the muzzle device both show at hip and the drum sight stays in frame (Phase A framing).",
   "hip_screen": [0.732, -1.125, 0.44],
   "hip_rot": [-1.5, -12, 6],
+  "_support_note": "Support hand 30 mm further back on the handguard than the generated mesh's middle, so its fingers leave the muzzle device in sight at hip (muzzle gate).",
   "regions": [
     {"name": "rear_sight", "material": "blued", "box": [270, 316, 247.5, 290], "detail": 1, "wear": 0.8},
     {"name": "front_sight", "material": "blued", "detail": 1, "wear": 0.6,
@@ -48,13 +49,22 @@
      "material": "blued", "wear": 0.6,
      "hood": {"z": 270, "outer_d": 22, "inner_d": 15.5, "thick": 10, "y": 645},
      "clear": [632, 659, 258.6, 292],
-     "boxes": [[-11.8, 11.8, 635.5, 657, 252, 259.6]]}
+     "boxes": [[-11.8, 11.8, 635.5, 657, 252, 259.6]]},
+    {"name": "flash_hider", "type": "muzzle", "z": 216.6, "segments": 24, "bevel": 0.3,
+     "material": "blued", "wear": 0.7,
+     "_note": "Slotted flash hider on the tri-lug barrel (Phase A). The generated barrel ended 3 cm past the front-sight hood, inside the support hand's silhouette at hip; the sleeve covers the lugs and the barrel's end, six 30-degree slots 17 mm long, and the crown ring ends 35 mm further forward than the barrel did.",
+     "profiles": [
+       [[663.8, 4.8], [663.8, 13.2], [665.2, 14.4], [680.0, 14.4], [680.0, 13.6], [681.3, 13.6], [681.3, 14.4], [690.0, 14.4], [690.0, 13.6], [691.3, 13.6], [691.3, 14.4], [703.0, 14.4], [703.0, 4.8]],
+       [[720.0, 5.4], [720.0, 14.4], [733.2, 14.4], [735.0, 12.8], [735.0, 6.8], [734.0, 5.4]]
+     ],
+     "bars": {"count": 6, "y0": 703.0, "y1": 720.0, "r0": 9.0, "r1": 14.4, "width": 30, "angle0": 0},
+     "clear": [663.9, 701, 199, 234]}
   ],
   "landmarks": {
     "eject": [21, 412, 236],
     "rear_sight": [298, 270],
     "front_sight": [645, 270],
     "grip": [272, 105],
-    "support": [565, 215]
+    "support": [535, 215]
   }
 }
