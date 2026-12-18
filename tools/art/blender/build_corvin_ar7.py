@@ -4,10 +4,12 @@ flip-up sights, 6-position stock), built in Blender from code as separate hard-s
 item 8: the gold-standard weapon. No manufacturer names, roll marks, markings or logos (DECISIONS 41).
 
     python -I build_corvin_ar7.py <repo root> [--stage geo|full] [--size 4096] [--samples 16]
-        [--out-root <dir>] [--no-render] [--review-samples 96]
+        [--out-root <dir>] [--no-render] [--review-samples 96] [--uv-angle 66] [--uv-margin 0.0007]
+        [--save-blend]
 
 geo   builds the high and low parts, unwraps, prints triangles and texel density per part and renders
-      quick clay views into <out-root>/geo (minutes, for iterating on shapes).
+      quick clay views into <out-root>/geo (minutes, for iterating on shapes; --no-render skips them,
+      --save-blend keeps the scene as <out-root>/geo/geo.blend).
 full  geo, then bakes the maps from the high poly, exports FBX + PNG + rig file into
       <out-root>/Assets/Roomfire/Art/Weapons/CorvinAR7 and renders the review turntables into
       <out-root>/docs/art/turntables (about an hour at 4096 on 4 cores).
@@ -34,8 +36,9 @@ far). LOD1 and LOD2 are single merged meshes (a view model never leaves LOD0).
 High / low. Each part is built twice from the same code: the high with round 3-segment bevels on
 every hard edge, 96-sided round parts and the small detail that only the normal map carries (stock
 slots, serrations, screw slots); the low with a one-segment chamfer on every edge sharper than 30
-degrees, hardened normals (the chamfer takes the turn, flats stay flat), and 16 to 32-sided round
-parts. The bake explodes the parts so a ray only meets its own high. Occlusion is baked on the
+degrees (inside corners stay sharp and split), and 12 to 32-sided round parts. Both carry
+weighted normals by face strength (flats stay flat up to the bevel, rounds stay round). Every part is
+one closed shell or several that do not touch face to face, and low and high enclose the same volume. The bake explodes the parts so a ray only meets its own high. Occlusion is baked on the
 assembled low and packed into the green channel of the MetallicSmoothness map (URP Lit reads
 occlusion from G; R metallic, A smoothness), so there is no separate occlusion map.
 
@@ -412,9 +415,19 @@ def bevel(o, width, segs, harden=True, angle=30.0, convex_only=False):
         m.limit_method = "ANGLE"
         m.angle_limit = math.radians(angle)
     m.use_clamp_overlap = True
-    m.harden_normals = harden
     m.miter_outer = "MITER_ARC" if segs > 1 else "MITER_SHARP"
     o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
+    if harden:
+        # Weighted normals by face strength instead of the bevel's own hardening: the original faces
+        # are strong and the bevel's weak, so a flat keeps its own normal up to the bevel while a
+        # round (tube, barrel, knob) stays smooth round its circumference. Hardening flattened every
+        # facet of a round next to a bevelled end, which the bake then carried as 3 to 13 degree steps.
+        m.face_strength_mode = "FSTR_ALL"
+        wn = o.modifiers.new("weighted", "WEIGHTED_NORMAL")
+        wn.mode = "FACE_AREA"
+        wn.weight = 50
+        wn.use_face_influence = True
+        wn.keep_sharp = True
     apply_mods(o)
 
 
@@ -633,7 +646,7 @@ def part_barrel(hi):
     prof = [(HG1 - 3.0, 0), (HG1 - 3.0, 8.0), (383.0, 8.0), (384.2, 7.1), (402.8, 7.1),
             (404.0, 7.9), (FH0 - 1.8, 7.9), (FH0 - 1.8, 9.6), (FH0, 9.6), (FH0 + 8.0, 10.6),
             (MUZZLE - 0.8, 10.6), (MUZZLE, 10.0), (MUZZLE, 6.6), (MUZZLE - 12.0, 6.6), (MUZZLE - 12.0, 0)]
-    barrel = lathe("Barrel", prof, S(hi, 20), "y", (0, 0))
+    barrel = lathe("Barrel", prof, S(hi, 28), "y", (0, 0))
     cuts = []
     for a in (90, 30, 150, -30, 210):          # 90 = top; the bottom (270) stays closed
         c = box("fhs", -1.7, 1.7, MUZZLE - 18.0, MUZZLE + 2.0, 5.0, 14.0)
@@ -1262,18 +1275,23 @@ def make_material(cat):
     nsep = n.new("ShaderNodeSeparateXYZ")
     l.new(geo.outputs["Normal"], nsep.inputs[0])
     up = ramp(nsep.outputs["Z"], 0.15, 0.9, 0.2, 1.0)
+    # Dust settles in the recesses; on open tops only a thin, sparse film (blotches on a machined
+    # top read as clay near the camera).
     dust = math2("MULTIPLY", math2("MAXIMUM", math2("MULTIPLY", cavity, 0.9),
-                                   math2("MULTIPLY", ramp(noise(34.0, 9.0, 0.6), 0.50, 0.74), up)), 1.0, clamp=True)
+                                   math2("MULTIPLY", ramp(noise(34.0, 9.0, 0.6), 0.56, 0.78), math2("MULTIPLY", up, 0.45))),
+                 1.0, clamp=True)
 
     mottle = noise(4.0, 3.0)
     col = n.new("ShaderNodeVectorMath")
     col.operation = "SCALE"
     col.inputs[0].default_value = base
-    l.new(ramp(mottle, 0.3, 0.7, 0.82, 1.16), col.inputs["Scale"])
+    l.new(ramp(mottle, 0.3, 0.7, 0.88, 1.10), col.inputs["Scale"])
     c = mix_colour(math2("MULTIPLY", cavity, 0.55), col.outputs["Vector"], (0.5, 0.49, 0.47), "MULTIPLY")
     c = mix_colour(math2("MULTIPLY", dust, 0.20), c, (0.105, 0.10, 0.09))
-    rough_v = math2("ADD", rough, ramp(noise(18.0, 8.0, 0.65), 0.0, 1.0, -0.16, 0.10), clamp=True)
-    rough_v = math2("ADD", rough_v, ramp(mottle, 0.0, 1.0, -0.07, 0.07), clamp=True)
+    # Roughness varies finely (handling, machining) more than in broad patches.
+    rough_v = math2("ADD", rough, ramp(noise(18.0, 8.0, 0.65), 0.0, 1.0, -0.07, 0.05), clamp=True)
+    rough_v = math2("ADD", rough_v, ramp(noise(140.0, 4.0, 0.6), 0.2, 0.8, -0.03, 0.03), clamp=True)
+    rough_v = math2("ADD", rough_v, ramp(mottle, 0.0, 1.0, -0.04, 0.04), clamp=True)
     rough_v = math2("SUBTRACT", rough_v, math2("MULTIPLY", wear_rub, 0.16), clamp=True)
     rough_v = math2("ADD", rough_v, math2("MULTIPLY", dust, 0.16), clamp=True)
 

@@ -35,8 +35,9 @@ Metrics, all on LOD0 and the shipped maps (thresholds in quality_gate.json next 
                       reads as plastic, one with too much as dirt.
   lumpiness           shading smoothness. The shading normal (vertex normal bent by the normal map,
                       MikkTSpace as Unity) is rebuilt in world space on a texel grid over the UV atlas.
-                      In a window of about --window-mm (6 mm) round each texel a plane is fitted to
-                      the normal as a function of position; the RMS residual angle is what a flat or
+                      In a window of about --window-mm (6 mm) round each texel the normal is fitted
+                      as an affine function of the 3D surface position (a flat's normal is constant,
+                      a cylinder's or sphere's (p - c) / r); the RMS residual angle is what a flat or
                       evenly curved surface (a machined face, a tube, a bevel's middle) does not have
                       and a clay-like, lumpy surface has everywhere. Edges and real detail are thin
                       bands with a high residual, so each region reports the area-weighted median
@@ -403,23 +404,42 @@ def box_sum(a, h):
     return c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]
 
 
-def lumpiness_map(n, valid, h):
-    """RMS residual angle (radians) of a plane fitted to the normal field over a (2h+1)^2 window;
-    NaN where the window leaves the valid texels."""
-    res = n.shape[0]
+def lumpiness_map(n, valid, h, pos):
+    """RMS residual angle (radians) of an affine fit of the normal field to the 3D surface position
+    over a (2h+1)^2 texel window; NaN where the window leaves the valid texels.
+
+    The fit is n ~ a + B p with p the texel's position on the mesh (not its texel coordinates): a
+    flat's normal is constant and a perfect cylinder's or sphere's, (p - c) / r, is exactly affine in
+    p, so machined flats and rounds of any radius leave no residual and what remains is shape that is
+    neither (lumps, dents, waves). Against texel coordinates a smooth 15 mm tube already left 0.4 to
+    0.6 degrees (its unwrap is flat, its normal is not affine in it), on the lump band's edge.
+    A small ridge keeps flat windows (no spread in depth) solvable; it changes nothing measurable."""
     v = valid.astype(np.float64)
-    nn = n * v[..., None]
     k = 2 * h + 1
     full = box_sum(v, h) > k * k - 0.5
-    ys, xs = np.mgrid[0:res, 0:res].astype(np.float64)
-    s1 = box_sum(nn, h)
-    sx = box_sum(nn * xs[..., None], h) - xs[..., None] * s1
-    sy = box_sum(nn * ys[..., None], h) - ys[..., None] * s1
-    s2 = box_sum((nn * nn).sum(axis=2), h)
-    u2 = k * (h * (h + 1) * (2 * h + 1) / 3.0)
-    ss = s2 - (s1 * s1).sum(2) / (k * k) - (sx * sx).sum(2) / u2 - (sy * sy).sum(2) / u2
-    out = np.sqrt(np.maximum(ss, 0.0) / (k * k))
-    out[~full] = np.nan
+    cnt = float(k * k)
+    pw = pos * v[..., None]
+    nw = n * v[..., None]
+    mp = box_sum(pw, h) / cnt                                     # (res, res, 3)
+    mn = box_sum(nw, h) / cnt
+    cpp = np.empty(pos.shape[:2] + (3, 3))
+    cnp = np.empty(pos.shape[:2] + (3, 3))
+    for a in range(3):
+        for b in range(a, 3):
+            cpp[..., a, b] = box_sum(pw[..., a] * pos[..., b] * v, h) / cnt - mp[..., a] * mp[..., b]
+            cpp[..., b, a] = cpp[..., a, b]
+        for b in range(3):
+            cnp[..., a, b] = box_sum(nw[..., a] * pos[..., b] * v, h) / cnt - mn[..., a] * mp[..., b]
+    snn = box_sum((nw * n).sum(axis=2), h) / cnt - (mn * mn).sum(axis=2)
+    ridge = (0.02e-3) ** 2                                        # (0.02 mm)^2
+    cpp += np.eye(3) * ridge
+    out = np.full(valid.shape, np.nan)
+    sel = full & valid
+    if sel.any():
+        c, x = cpp[sel], cnp[sel]
+        coef = np.linalg.solve(c, np.transpose(x, (0, 2, 1)))     # (m, 3 p, 3 n) = C^-1 X^T
+        explained = np.einsum("mij,mji->m", x, coef)              # trace(X C^-1 X^T)
+        out[sel] = np.sqrt(np.maximum(snn[sel] - explained, 0.0))
     return out
 
 
@@ -490,7 +510,7 @@ def texel_metrics(d, names, zmasks):
     for h in hs:
         sel = cov & (np.clip(np.round(half_tex), 1, 24) == h)
         if sel.any():
-            lump[sel] = lumpiness_map(shade, cov, h)[sel]
+            lump[sel] = lumpiness_map(shade, cov, h, pos)[sel]
     lump_deg = np.degrees(lump)
     print("  lumpiness windows %s texels, %.1f s" % (hs, time.time() - t0))
 
