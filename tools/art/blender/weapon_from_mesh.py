@@ -45,7 +45,7 @@ notch), "front_sight" the tip of the post or blade (bead centre); both [y, z] or
 
 Sights. Generated meshes melt sights, so "sights" rebuilds them as clean bevelled parts, a list of
 objects in the measure frame (mm). Keys every part takes:
-    type        aperture | ghost_ring | drum | notch | post | blade | bead | box
+    type        aperture | ghost_ring | drum | notch | post | blade | bead | muzzle | box
     name        for the log;  role: "rear" | "front" (default from the type) for the landmarks
     y, x        centre of the part along the weapon and across it (x default 0, the bore plane)
     clear       [y0, y1, z0, z1] or a list of them: generated faces whose centre falls inside are
@@ -71,6 +71,16 @@ Per type (defaults in brackets):
     blade       z (tip), z0, width (2.2), length_top (2), length_base (8): upright face towards the
                 eye at y - length_top/2, front sloping
     bead        z (centre), d (3.2), ramp {z0, length (10), width (0.8 d)}
+    muzzle      a muzzle device turned about the bore: z (bore centre), profiles: a list of closed
+                outlines [[y, r], ...] in mm (r from the bore axis, every r > 0), each revolved into
+                its own shell (a sleeve over the barrel's end, a crown ring with the bore through
+                it), segments (32); bars {count, y0, y1, r0, r1, width (deg), angle0 (deg from up,
+                the first bar's centre)}: the cage's bars between them, so the slots of a birdcage
+                are real openings. With r1 the rings' radius, a width of whole facets (360/segments)
+                and angle0 on a facet edge or centre to match, the bars' outer faces lie on the
+                rings' facets and the cage reads as one turned part. Clear the generated barrel
+                it covers. It defines no sight landmark; the rig's muzzle socket (the front of
+                LOD0) moves to the device's front.
 Dots are a region of their own (palette "dot", matte off-white, no wear). The other faces take the
 part's material and wear before any config region; their own low version replaces them in LOD0
 after decimation (within the triangle budget), so they stay crisp. Rear and front landmarks
@@ -272,6 +282,8 @@ SIGHT_LM = {}             # landmarks the parts define: rear = aperture centre o
 
 def sight_landmark(part):
     t = part["type"]
+    if t in ("muzzle", "box"):
+        return
     x, y = float(part.get("x", 0.0)), float(part["y"])
     role = part.get("role", "rear" if t in ("aperture", "ghost_ring", "drum", "notch") else "front")
     if t == "notch":
@@ -353,6 +365,29 @@ class SightKit:
                 faces.append((k * n + i, k * n + j, k2 * n + j, k2 * n + i))
         self.later.append((verts, faces))
 
+    def lathe(self, outline, x, z, n=32):
+        """A closed outline [(y, r), ...] (r > 0) revolved about the axis through (x, z) along y."""
+        m = len(outline)
+        verts = []
+        for k in range(n):
+            a = 2 * math.pi * k / n
+            for y_, r_ in outline:
+                verts.append((x + r_ * math.sin(a), y_, z + r_ * math.cos(a)))
+        faces = []
+        for k in range(n):
+            k2 = (k + 1) % n
+            for i in range(m):
+                j = (i + 1) % m
+                faces.append((k * m + i, k * m + j, k2 * m + j, k2 * m + i))
+        self.shell(verts, faces)
+
+    def sector(self, x, z, a0, a1, y0, y1, r0, r1, n):
+        """An annular sector between radii r0 and r1 and angles a0..a1 (rad, 0 up, as lathe) about the
+        axis through (x, z), in n facets, from y0 to y1."""
+        outer = [(x + r1 * math.sin(a0 + (a1 - a0) * k / n), z + r1 * math.cos(a0 + (a1 - a0) * k / n)) for k in range(n + 1)]
+        inner = [(x + r0 * math.sin(a0 + (a1 - a0) * k / n), z + r0 * math.cos(a0 + (a1 - a0) * k / n)) for k in range(n, -1, -1)]
+        self.prism_xz(outer + inner, y0, y1)
+
     def sphere(self, cx, cy, cz, r, seg=16, rings=10):
         verts = [(cx, cy, cz - r)]
         for k in range(1, rings):
@@ -414,7 +449,7 @@ def build_sight(part):
     """One part: (bmesh in measure millimetres, bevelled; dots unbevelled), or raises on a bad entry."""
     t = part["type"]
     kit = SightKit()
-    x, y = float(part.get("x", 0.0)), float(part["y"])
+    x, y = float(part.get("x", 0.0)), float(part["y"]) if t != "muzzle" else 0.0    # a muzzle device is placed by its profiles
     dots = []
     if t in ("aperture", "ghost_ring"):
         ring = t == "ghost_ring"
@@ -508,6 +543,18 @@ def build_sight(part):
         if rp:
             rz0, ln, rw = float(rp["z0"]), float(rp.get("length", 10.0)), float(rp.get("width", d * 0.8))
             kit.prism_yz([(y - ln * 0.7, rz0), (y + ln * 0.3, rz0), (y + d * 0.3, z), (y - d * 0.3, z)], x - rw / 2, x + rw / 2)
+    elif t == "muzzle":
+        z = float(part["z"])
+        n = int(part.get("segments", 32))
+        for outline in part["profiles"]:
+            kit.lathe([(float(a), float(b)) for a, b in outline], x, z, n)
+        b = part.get("bars")
+        if b:
+            w = math.radians(float(b["width"]))
+            facets = max(1, int(round(float(b["width"]) / (360.0 / n))))
+            for k in range(int(b["count"])):
+                a = math.radians(float(b.get("angle0", 0.0))) + 2 * math.pi * k / int(b["count"])
+                kit.sector(x, z, a - w / 2, a + w / 2, float(b["y0"]), float(b["y1"]), float(b["r0"]), float(b["r1"]), facets)
     elif t != "box":
         raise ValueError("unknown sight type %r" % t)
     for b in ([part["box"]] if "box" in part else []) + part.get("boxes", []):
