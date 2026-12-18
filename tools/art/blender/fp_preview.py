@@ -5,7 +5,7 @@ First-person preview of a built weapon, framed and lit the way the game frames a
         [--fov 52] [--size 1080x2340] [--samples 32 (48 for hdri)] [--backdrop room.jpg] [--lod 0]
         [--model game|hdri] [--shader weapon|lit] [--estimate photo|none]
         [--brightness 0.5] [--cct 4000] [--interior file.hdr] [--reflection interior|photo] [--grain 1]
-        [--probe x,y;x,y]
+        [--probe x,y;x,y] [--hands | --no-hands] [--hand-poses grip_R,support_L] [--hand-file HandPoses.json]
         (--model hdri only:) [--light interior] [--level 0.14] [--tint r,g,b] [--exposure 0]
 
 <root> holds Assets/Roomfire/Art/Weapons/<Name>/ (the repository, or a build's --out-root). The
@@ -74,6 +74,13 @@ real room blending over the interior cubemap (--reflection photo is a rough stan
 importer (taken as the generator's: u = 0.5 looks down +z); the high tier's micro-detail normal;
 vertex-interpolated SH; 2x MSAA (Cycles' pixel filter stands in) and the shadow map's bias and
 cascades (Cycles traces the shadow); the camera feed's own white balance and exposure response.
+
+Hands (--hands, on by default when Assets/Roomfire/Art/Hands/HandPoses.json has poses for the
+weapon; --no-hands turns them off): FPHands.fbx is imported and skinned in numpy from the poses
+named by --hand-poses (grip_R and support_L by default; CorvinAR7 also has reload_magazine_L and
+reload_charge_L), in the weapon's model space, then placed with the weapon's own transform. The
+hands get the same treatment as the weapon (their maps through the same G-buffer and shader), and
+the hands look up their files in <root> first, then in the repository (hands_rig.py, DECISIONS 85).
 
 --model hdri is the previous preview: a Principled BSDF lit by one of Blender's studio HDRIs at
 --level and --tint, with half-strength occlusion on the base colour. It ignores the game's lights.
@@ -180,73 +187,77 @@ if len(parts) > 1:
 # ----------------------------------------------------------------------------- material from the maps
 
 
-def image(suffix, color_space):
-    img = bpy.data.images.load(os.path.join(ART, NAME + suffix))
-    img.colorspace_settings.name = color_space
-    return img
+def make_material(art, prefix):
+    """The preview material for one asset's maps (<prefix>_BaseColor.png, _MetallicSmoothness.png, _Normal.png)."""
+    def image(suffix, color_space):
+        img = bpy.data.images.load(os.path.join(art, prefix + suffix))
+        img.colorspace_settings.name = color_space
+        return img
+
+    mat = bpy.data.materials.new(prefix + "_preview")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+
+    def tex(img):
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = img
+        return t
+
+    base = tex(image("_BaseColor.png", "sRGB"))
+    ms = tex(image("_MetallicSmoothness.png", "Non-Color"))
+    ms.image.alpha_mode = "CHANNEL_PACKED"                       # alpha is smoothness, not coverage
+    nrm = tex(image("_Normal.png", "Non-Color"))
+    # Occlusion: its own map, or packed into the metallic-smoothness green (DECISIONS 75). Either way
+    # the green channel is read.
+    occ_file = "_Occlusion.png" if os.path.isfile(os.path.join(art, prefix + "_Occlusion.png")) else "_MetallicSmoothness.png"
+    occ = tex(image(occ_file, "Non-Color"))
+    occ_g = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(occ.outputs["Color"], occ_g.inputs["Color"])
+    nmap = nt.nodes.new("ShaderNodeNormalMap")                   # tangent space, +y up, MikkTSpace: as Unity
+    nt.links.new(nrm.outputs["Color"], nmap.inputs["Color"])
+
+    if MODEL == "hdri":
+        # URP Lit applies occlusion to ambient light only; half strength on the base colour stands in for it.
+        ao = nt.nodes.new("ShaderNodeMixRGB")
+        ao.blend_type = "MULTIPLY"
+        ao.inputs["Fac"].default_value = 0.5
+        nt.links.new(base.outputs["Color"], ao.inputs["Color1"])
+        nt.links.new(occ_g.outputs["Green"], ao.inputs["Color2"])
+        nt.links.new(ao.outputs["Color"], bsdf.inputs["Base Color"])
+        nt.links.new(ms.outputs["Color"], bsdf.inputs["Metallic"])
+        inv = nt.nodes.new("ShaderNodeInvert")                   # roughness = 1 - smoothness (alpha)
+        nt.links.new(ms.outputs["Alpha"], inv.inputs["Color"])
+        nt.links.new(inv.outputs["Color"], bsdf.inputs["Roughness"])
+        nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    else:
+        # G-buffer: the surface itself is plain white diffuse lit only by the main light (its shadow);
+        # everything the shader needs goes out as AOVs.
+        nt.nodes.remove(bsdf)
+        diff = nt.nodes.new("ShaderNodeBsdfDiffuse")
+        diff.inputs["Color"].default_value = (1, 1, 1, 1)
+        nt.links.new(diff.outputs["BSDF"], nt.nodes["Material Output"].inputs["Surface"])
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        sep_ms = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(ms.outputs["Color"], sep_ms.inputs["Color"])
+        sep_oc = occ_g
+        msa = nt.nodes.new("ShaderNodeCombineColor")                 # metallic R, smoothness A, occlusion G
+        nt.links.new(sep_ms.outputs["Red"], msa.inputs["Red"])
+        nt.links.new(ms.outputs["Alpha"], msa.inputs["Green"])
+        nt.links.new(sep_oc.outputs["Green"], msa.inputs["Blue"])
+        for name, socket in (("alb", base.outputs["Color"]), ("nrm", nmap.outputs["Normal"]),
+                             ("geo", geo.outputs["Normal"]), ("inc", geo.outputs["Incoming"]),
+                             ("msa", msa.outputs["Color"])):
+            if name not in scene.view_layers[0].aovs:
+                aov = scene.view_layers[0].aovs.add()
+                aov.name, aov.type = name, "COLOR"
+            out_node = nt.nodes.new("ShaderNodeOutputAOV")
+            out_node.aov_name = name
+            nt.links.new(socket, out_node.inputs["Color"])
+    return mat
 
 
-mat = bpy.data.materials.new(NAME + "_preview")
-mat.use_nodes = True
-nt = mat.node_tree
-bsdf = nt.nodes["Principled BSDF"]
-
-
-def tex(img):
-    t = nt.nodes.new("ShaderNodeTexImage")
-    t.image = img
-    return t
-
-
-base = tex(image("_BaseColor.png", "sRGB"))
-ms = tex(image("_MetallicSmoothness.png", "Non-Color"))
-ms.image.alpha_mode = "CHANNEL_PACKED"                       # alpha is smoothness, not coverage
-nrm = tex(image("_Normal.png", "Non-Color"))
-# Occlusion: its own map, or packed into the metallic-smoothness green (DECISIONS 75). Either way
-# the green channel is read.
-occ_file = "_Occlusion.png" if os.path.isfile(os.path.join(ART, NAME + "_Occlusion.png")) else "_MetallicSmoothness.png"
-occ = tex(image(occ_file, "Non-Color"))
-occ_g = nt.nodes.new("ShaderNodeSeparateColor")
-nt.links.new(occ.outputs["Color"], occ_g.inputs["Color"])
-nmap = nt.nodes.new("ShaderNodeNormalMap")                   # tangent space, +y up, MikkTSpace: as Unity
-nt.links.new(nrm.outputs["Color"], nmap.inputs["Color"])
-
-if MODEL == "hdri":
-    # URP Lit applies occlusion to ambient light only; half strength on the base colour stands in for it.
-    ao = nt.nodes.new("ShaderNodeMixRGB")
-    ao.blend_type = "MULTIPLY"
-    ao.inputs["Fac"].default_value = 0.5
-    nt.links.new(base.outputs["Color"], ao.inputs["Color1"])
-    nt.links.new(occ_g.outputs["Green"], ao.inputs["Color2"])
-    nt.links.new(ao.outputs["Color"], bsdf.inputs["Base Color"])
-    nt.links.new(ms.outputs["Color"], bsdf.inputs["Metallic"])
-    inv = nt.nodes.new("ShaderNodeInvert")                   # roughness = 1 - smoothness (alpha)
-    nt.links.new(ms.outputs["Alpha"], inv.inputs["Color"])
-    nt.links.new(inv.outputs["Color"], bsdf.inputs["Roughness"])
-    nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
-else:
-    # G-buffer: the surface itself is plain white diffuse lit only by the main light (its shadow);
-    # everything the shader needs goes out as AOVs.
-    nt.nodes.remove(bsdf)
-    diff = nt.nodes.new("ShaderNodeBsdfDiffuse")
-    diff.inputs["Color"].default_value = (1, 1, 1, 1)
-    nt.links.new(diff.outputs["BSDF"], nt.nodes["Material Output"].inputs["Surface"])
-    geo = nt.nodes.new("ShaderNodeNewGeometry")
-    sep_ms = nt.nodes.new("ShaderNodeSeparateColor")
-    nt.links.new(ms.outputs["Color"], sep_ms.inputs["Color"])
-    sep_oc = occ_g
-    msa = nt.nodes.new("ShaderNodeCombineColor")                 # metallic R, smoothness A, occlusion G
-    nt.links.new(sep_ms.outputs["Red"], msa.inputs["Red"])
-    nt.links.new(ms.outputs["Alpha"], msa.inputs["Green"])
-    nt.links.new(sep_oc.outputs["Green"], msa.inputs["Blue"])
-    for name, socket in (("alb", base.outputs["Color"]), ("nrm", nmap.outputs["Normal"]),
-                         ("geo", geo.outputs["Normal"]), ("inc", geo.outputs["Incoming"]),
-                         ("msa", msa.outputs["Color"])):
-        aov = scene.view_layers[0].aovs.add()
-        aov.name, aov.type = name, "COLOR"
-        out_node = nt.nodes.new("ShaderNodeOutputAOV")
-        out_node.aov_name = name
-        nt.links.new(socket, out_node.inputs["Color"])
+mat = make_material(ART, NAME)
 weapon.data.materials.clear()
 weapon.data.materials.append(mat)
 
@@ -267,6 +278,50 @@ r = SWAP @ unity_euler(*rot) @ SWAP
 p = SWAP @ np.array(pos)
 pose = Matrix.Translation(p.tolist()) @ Matrix([list(row) for row in r]).to_4x4()
 weapon.matrix_world = pose @ Matrix.Rotation(math.pi, 4, "Z") @ weapon.matrix_world
+
+# ----------------------------------------------------------------------------- first-person hands
+
+
+def add_hands():
+    """FPHands posed from HandPoses.json in the weapon's space, so they ride with the weapon's pose."""
+    import hands_rig as hr
+    with open(HANDS_JSON) as f:
+        poses = json.load(f)["weapons"][NAME]["poses"]
+    hands, objs, new = hr.load(os.path.join(HANDS_ART, "FPHands.fbx"), os.path.join(HANDS_ART, "FPHands.rig.json"))
+    hmat = make_material(HANDS_ART, "FPHands")
+    used = set()
+    for key in HAND_POSES:
+        pz = poses[key]
+        side = pz["hand"]
+        h, ob = hands[side], objs[side]
+        D = {b: hr.quat_matrix(v["delta"]) for b, v in pz["bones"].items()}
+        P = {b: np.array(v["position"]) for b, v in pz["bones"].items()}
+        co = h.skin(D, P) @ hr.BM                                # Unity -> Blender import space
+        ob.parent = None
+        ob.modifiers.clear()
+        ob.matrix_world = pose @ Matrix.Rotation(math.pi, 4, "Z")
+        ob.data.vertices.foreach_set("co", co.ravel())
+        ob.data.update()
+        ob.data.materials.clear()
+        ob.data.materials.append(hmat)
+        used.add(ob)
+    for o in new:
+        if o not in used:
+            bpy.data.objects.remove(o, do_unlink=True)
+    print("[fp_preview] hands: %s" % ", ".join(HAND_POSES))
+
+
+HANDS_ART = os.path.join(ROOT, "Assets", "Roomfire", "Art", "Hands")
+if not os.path.isfile(os.path.join(HANDS_ART, "FPHands.fbx")):
+    HANDS_ART = os.path.join(REPO, "Assets", "Roomfire", "Art", "Hands")
+HANDS_JSON = opt("--hand-file", os.path.join(HANDS_ART, "HandPoses.json"))
+HAND_POSES = opt("--hand-poses", "grip_R,support_L").split(",")
+_has_poses = os.path.isfile(HANDS_JSON) and NAME in json.load(open(HANDS_JSON)).get("weapons", {})
+HANDS = ("--hands" in sys.argv or _has_poses) and "--no-hands" not in sys.argv
+if HANDS:
+    assert _has_poses, "--hands: no poses for %s in %s" % (NAME, HANDS_JSON)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    add_hands()
 
 cam_data = bpy.data.cameras.new("eye")
 cam_data.sensor_fit = "VERTICAL"

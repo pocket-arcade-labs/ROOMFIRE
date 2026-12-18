@@ -15,6 +15,7 @@ namespace Roomfire.EditorTools
     public sealed class ArtImportRules : AssetPostprocessor
     {
         public const string ArtRoot = "Assets/Roomfire/Art/";
+        public const string HandsRoot = ArtRoot + "Hands/";
         public const string LightingRoot = "Assets/Roomfire/Resources/Lighting/";
 
         private void OnPreprocessTexture()
@@ -86,6 +87,13 @@ namespace Roomfire.EditorTools
             mi.importNormals = ModelImporterNormals.Import;
             mi.importTangents = ModelImporterTangents.Import;
             mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+            if (assetPath.StartsWith(HandsRoot))
+            {
+                // FPHands: a generic rig whose bone transforms stay in the hierarchy, so the grip
+                // poses in HandPoses.json can be written to them (DECISIONS 84, 85).
+                mi.animationType = ModelImporterAnimationType.Generic;
+                mi.optimizeGameObjects = false;
+            }
         }
 
         /// <summary>
