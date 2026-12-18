@@ -15,10 +15,12 @@
 .rf-m--push-out { transition-property: translate, opacity; transition-duration: 240ms, 100ms; transition-timing-function: ease-in-cubic, ease-in; } /* spec: PushIn */
 .rf-m--push-out.rf-m--off { translate: -16px 0; }
 
-/* pop: 140 ms, the reverse travel */
-.rf-m--pop-in { transition-property: translate, opacity; transition-duration: 140ms; transition-timing-function: ease-out-cubic; } /* spec: Pop */
+/* pop: 140 ms, the reverse travel, staggered like the push: the leaving screen is gone in 60 ms
+   (ease-in) and the arriving one starts its fade 30 ms late (the filmstrip showed both at full
+   strength at 40 ms with one shared 140 ms fade). */
+.rf-m--pop-in { transition-property: translate, opacity; transition-duration: 140ms, 110ms; transition-delay: 0ms, 30ms; transition-timing-function: ease-out-cubic; } /* spec: Pop */
 .rf-m--pop-in.rf-m--off { translate: -16px 0; }
-.rf-m--pop-out { transition-property: translate, opacity; transition-duration: 140ms; transition-timing-function: ease-in-cubic; } /* spec: Pop */
+.rf-m--pop-out { transition-property: translate, opacity; transition-duration: 140ms, 60ms; transition-timing-function: ease-in-cubic, ease-in; } /* spec: Pop */
 .rf-m--pop-out.rf-m--off { translate: 32px 0; }
 
 /* pause sheet: x +48 over 220 ms in, 160 ms out */
@@ -62,4 +64,5 @@
 .rf-reduce-motion .rf-btn.rf-press-scale.rf-is-pressed, .rf-reduce-motion .rf-btn.rf-press-scale.rf-pin-pressed { scale: 1 1; }
 .rf-reduce-motion .rf-toggle__knob, .rf-reduce-motion .rf-bar__fill, .rf-reduce-motion .rf-btn__bar-fill { transition-duration: 0ms; }
 .rf-reduce-motion .rf-toast, .rf-reduce-motion .rf-toast--leave { transition-property: opacity; transition-duration: 120ms; }
-.rf-reduce-motion .rf-toast--from, .rf-reduce-motion .rf-toast--leave { translate: 0 0; }
+.rf-reduce-motion .rf-toast--leave { translate: 0 0; }
+.rf-reduce-motion .rf-toast--from { translate: 0 0; transition-duration: 0ms; }

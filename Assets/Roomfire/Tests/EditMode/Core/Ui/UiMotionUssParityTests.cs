@@ -55,5 +55,94 @@ namespace Roomfire.Tests
             }
             Assert.That(checkedNotes, Is.GreaterThanOrEqualTo(10), "the spec notes went missing from Motion.uss");
         }
+
+        private const string Components = "Assets/Roomfire/Resources/UI/v2/Components.uss";
+
+        private static string Find(string relative)
+        {
+            foreach (var start in new[] { Directory.GetCurrentDirectory(), TestContext.CurrentContext.TestDirectory })
+                for (var dir = new DirectoryInfo(start); dir != null; dir = dir.Parent)
+                {
+                    string path = Path.Combine(dir.FullName, relative);
+                    if (File.Exists(path)) return path;
+                }
+            return null;
+        }
+
+        private static string RuleLine(string sheet, string selector)
+        {
+            foreach (string line in File.ReadAllLines(Find(sheet)))
+                if (line.StartsWith(selector + " {")) return line;
+            Assert.Fail($"{sheet}: no rule line starting with {selector}");
+            return null;
+        }
+
+        private static int[] Ms(string line, string property)
+        {
+            var m = new Regex(property + @":\s*([^;]+);").Match(line);
+            Assert.IsTrue(m.Success, $"no {property} on: {line}");
+            var list = new System.Collections.Generic.List<int>();
+            foreach (string part in m.Groups[1].Value.Split(','))
+                list.Add(int.Parse(part.Trim().Replace("ms", "")));
+            return list.ToArray();
+        }
+
+        /// <summary>Push and pop stagger their fades (translate first, opacity second), so the leaving and
+        /// arriving screens never sit on top of each other at full strength.</summary>
+        [Test]
+        public void PushAndPopFadesAreStaggeredAsUiMotionSpecSays()
+        {
+            const string M = Sheet;
+            CollectionAssert.AreEqual(new[] { UiMotionSpec.PushIn, UiMotionSpec.PushIn - UiMotionSpec.PushInDelay },
+                Ms(RuleLine(M, ".rf-m--push-in"), "transition-duration"));
+            CollectionAssert.AreEqual(new[] { 0, UiMotionSpec.PushInDelay }, Ms(RuleLine(M, ".rf-m--push-in"), "transition-delay"));
+            CollectionAssert.AreEqual(new[] { UiMotionSpec.PushIn, UiMotionSpec.PushOutFade },
+                Ms(RuleLine(M, ".rf-m--push-out"), "transition-duration"));
+            CollectionAssert.AreEqual(new[] { UiMotionSpec.Pop, UiMotionSpec.Pop - UiMotionSpec.PopInDelay },
+                Ms(RuleLine(M, ".rf-m--pop-in"), "transition-duration"));
+            CollectionAssert.AreEqual(new[] { 0, UiMotionSpec.PopInDelay }, Ms(RuleLine(M, ".rf-m--pop-in"), "transition-delay"));
+            CollectionAssert.AreEqual(new[] { UiMotionSpec.Pop, UiMotionSpec.PopOutFade },
+                Ms(RuleLine(M, ".rf-m--pop-out"), "transition-duration"));
+        }
+
+        /// <summary>Enters decelerate and exits accelerate (spec 4): every exit rule eases in, no enter rule does.</summary>
+        [Test]
+        public void ExitsEaseInAndEntersEaseOut()
+        {
+            string[] exits = { ".rf-m--push-out", ".rf-m--pop-out", ".rf-m--sheet-out", ".rf-m--dialog-out", ".rf-m--leave" };
+            string[] enters = { ".rf-m--push-in", ".rf-m--pop-in", ".rf-m--sheet", ".rf-m--dialog", ".rf-m--join" };
+            var easing = new Regex(@"transition-timing-function:\s*([^;]+);");
+            foreach (string sel in exits)
+                foreach (string k in easing.Match(RuleLine(Sheet, sel)).Groups[1].Value.Split(','))
+                    StringAssert.StartsWith("ease-in", k.Trim(), sel);
+            foreach (string sel in enters)
+                foreach (string k in easing.Match(RuleLine(Sheet, sel)).Groups[1].Value.Split(','))
+                    StringAssert.StartsWith("ease-out", k.Trim(), sel);
+            string leave = RuleLine(Components, ".rf-toast--leave");
+            StringAssert.Contains("ease-in", easing.Match(leave).Groups[1].Value, ".rf-toast--leave");
+        }
+
+        /// <summary>The "spec:" notes in Components.uss (press, release, toggle, segmented, bracket snap,
+        /// toast, veil) are checked like Motion.uss's.</summary>
+        [Test]
+        public void EverySpecNoteInComponentsUssMatchesUiMotionSpec()
+        {
+            string path = Find(Components);
+            Assert.IsNotNull(path, Components + " not found above the test directory");
+            int checkedNotes = 0, lineNo = 0;
+            foreach (string line in File.ReadAllLines(path))
+            {
+                lineNo++;
+                var note = Note.Match(line);
+                if (!note.Success) continue;
+                var field = typeof(UiMotionSpec).GetField(note.Groups[1].Value, BindingFlags.Public | BindingFlags.Static);
+                Assert.IsNotNull(field, $"Components.uss line {lineNo}: UiMotionSpec has no {note.Groups[1].Value}");
+                var d = Duration.Match(line);
+                Assert.IsTrue(d.Success, $"Components.uss line {lineNo}: a spec note without a transition-duration");
+                Assert.AreEqual((int)field.GetValue(null), int.Parse(d.Groups[1].Value), $"Components.uss line {lineNo}");
+                checkedNotes++;
+            }
+            Assert.That(checkedNotes, Is.GreaterThanOrEqualTo(8), "the spec notes went missing from Components.uss");
+        }
     }
 }

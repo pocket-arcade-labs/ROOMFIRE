@@ -433,7 +433,7 @@
 .rf-toast__text { margin-left: var(--rf-sp-16); justify-content: center; flex-shrink: 1; padding: var(--rf-sp-16) 0; }
 .rf-toast__title { letter-spacing: 1.5px; white-space: normal; }
 .rf-toast__detail { color: var(--rf-ink-2); white-space: normal; }
-.rf-toast--from { opacity: 0; translate: 0 -16px; }
+.rf-toast--from { opacity: 0; translate: 0 -16px; transition-duration: 0ms; } /* the from state lands at once; dropping it travels */
 .rf-toast--leave { opacity: 0; translate: 0 -16px; transition-duration: 140ms; transition-timing-function: ease-in-cubic; } /* spec: DialogOut */
 .rf-toast--warn .rf-toast__icon { color: var(--rf-ink); }
 

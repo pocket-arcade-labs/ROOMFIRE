@@ -26,6 +26,10 @@ namespace Roomfire.Core
         public const int PushOutFade = 100;
         public const int PushInDelay = 40;
         public const int Pop = 140;
+        /// <summary>Pop staggers its fades like the push: the leaving screen is transparent after this long,
+        /// and the arriving one starts its fade <see cref="PopInDelay"/> late (ending at <see cref="Pop"/>).</summary>
+        public const int PopOutFade = 60;
+        public const int PopInDelay = 30;
         /// <summary>The pause sheet and dialogs leave faster than they arrive, with ease-in.</summary>
         public const int SheetOut = 160;
         public const int DialogOut = 140;

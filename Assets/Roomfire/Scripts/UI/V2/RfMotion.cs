@@ -15,6 +15,11 @@ namespace Roomfire.UI.V2
     /// <list type="bullet">
     /// <item>A show starts two scheduler ticks later, so the away state is resolved for one frame first
     /// and the transition really runs (one tick can land before styles resolve).</item>
+    /// <item>The away state is applied with an inline transition-duration and -delay of 0. A transition
+    /// starts whenever a value changes under a non-zero duration or delay, so without it an element already at
+    /// rest (a seat that joins, a reused card) would start fading out on the move's own curve and
+    /// then turn round two ticks later: a dip, not an entrance. Duration and delay come back in the
+    /// same style pass that drops .rf-m--off.</item>
     /// <item>It finishes on the TransitionEndEvent for opacity, or after delay + duration + 50 ms.
     /// TransitionCancelEvent is not completion: Unity sends it whenever a running transition's
     /// property changes again (a show that interrupts a hide), and taking it as the end would run
@@ -37,6 +42,8 @@ namespace Roomfire.UI.V2
         private static readonly EventCallback<PointerDownEvent> BlockDown = evt => evt.StopImmediatePropagation();
         private static readonly EventCallback<PointerUpEvent> BlockUp = evt => evt.StopImmediatePropagation();
         private static readonly StylePropertyName Opacity = new StylePropertyName("opacity");
+        private static readonly StyleList<TimeValue> Instant =
+            new StyleList<TimeValue>(new List<TimeValue> { new TimeValue(0, TimeUnit.Millisecond) });
 
         public static string ClassOf(RfMove m) => "rf-m--" + Kinds[(int)m];
         public static string ExitClassOf(RfMove m) => "rf-m--" + Exits[(int)m];
@@ -65,7 +72,7 @@ namespace Roomfire.UI.V2
             switch (m)
             {
                 case RfMove.PushIn: case RfMove.PushOut: ms = UiMotionSpec.PushOutFade; break;
-                case RfMove.PopIn: case RfMove.PopOut: ms = UiMotionSpec.Pop; break;
+                case RfMove.PopIn: case RfMove.PopOut: ms = UiMotionSpec.PopOutFade; break;
                 case RfMove.Sheet: ms = UiMotionSpec.SheetOut; break;
                 case RfMove.Dialog: ms = UiMotionSpec.DialogOut; break;
                 case RfMove.Join: case RfMove.Leave: ms = UiMotionSpec.LobbyJoin; break;
@@ -113,14 +120,19 @@ namespace Roomfire.UI.V2
             int g = Bump(e);
             ClearMoves(e);
             SetInert(e, inertUntilDone);
+            // Away at once: duration and delay both 0 (a delay alone still makes a transition).
+            e.style.transitionDuration = Instant;
+            e.style.transitionDelay = Instant;
             e.AddToClassList(ClassOf(move));
             e.AddToClassList("rf-m--off");
             e.style.display = DisplayStyle.Flex;
-            e.style.transitionDelay = delayMs > 0
+            var delay = delayMs > 0
                 ? new StyleList<TimeValue>(new List<TimeValue> { new TimeValue(delayMs, TimeUnit.Millisecond) })
                 : new StyleList<TimeValue>(StyleKeyword.Null);
             if (e.panel == null)
             {
+                e.style.transitionDuration = new StyleList<TimeValue>(StyleKeyword.Null);
+                e.style.transitionDelay = delay;
                 e.RemoveFromClassList("rf-m--off");
                 SetInert(e, false);
                 done?.Invoke();
@@ -131,6 +143,8 @@ namespace Roomfire.UI.V2
             e.schedule.Execute(() => e.schedule.Execute(() =>
             {
                 if (Generation(e) != g) return;
+                e.style.transitionDuration = new StyleList<TimeValue>(StyleKeyword.Null);
+                e.style.transitionDelay = delay;
                 e.RemoveFromClassList("rf-m--off");
                 Await(e, g, total, () =>
                 {
@@ -148,6 +162,7 @@ namespace Roomfire.UI.V2
             ClearMoves(e);
             SetInert(e, true);
             e.style.transitionDelay = new StyleList<TimeValue>(StyleKeyword.Null);
+            e.style.transitionDuration = new StyleList<TimeValue>(StyleKeyword.Null);
             e.AddToClassList(ExitClassOf(move));
             e.AddToClassList("rf-m--off");
             if (e.panel == null)
