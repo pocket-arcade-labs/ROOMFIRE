@@ -25,7 +25,7 @@ namespace Roomfire.Weapons
         /// Recoil by class. The climb turns the weapon about the shoulder (long guns) or the wrist (the
         /// pistol), so the muzzle rises more than the back of the gun; turned about the trigger, the
         /// receiver and rear sight moved as far as the muzzle or further and the shot read as coming
-        /// from the back. Kicks back are 0.4 of what they were; climbs are 1.5 times on the SMG, rifle
+        /// from the back (DECISIONS 91). Kicks back are 0.4 of what they were; climbs are 1.5 times on the SMG, rifle
         /// and LMG and 1.33 on the pistol, while the shotgun and marksman rifle keep theirs (x0.83 and
         /// x1: at x1.5 the shotgun jumped 18 degrees).
         /// </summary>

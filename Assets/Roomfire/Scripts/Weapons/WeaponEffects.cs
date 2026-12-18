@@ -9,7 +9,7 @@ namespace Roomfire.Weapons
     /// objects are created up front; nothing is instantiated while firing. Camera post-processing stays
     /// off (bloom would also bloom the camera feed), so the flash's bloom is faked by a larger, faint
     /// additive glow card. Runs after ViewModelMotion, so the flash and the tracer start from the muzzle
-    /// where this frame's pose put it, whatever order the other scripts run in.
+    /// where this frame's pose put it, whatever order the other scripts run in (DECISIONS 92).
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class WeaponEffects : MonoBehaviour

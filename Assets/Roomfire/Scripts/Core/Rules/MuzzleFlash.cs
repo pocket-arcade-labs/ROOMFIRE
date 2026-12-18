@@ -1,8 +1,8 @@
 namespace Roomfire.Core
 {
     /// <summary>
-    /// Timing, light and tracer path of a shot's muzzle effects (WeaponEffects), engine-free so it is
-    /// unit tested.
+    /// Timing, light and tracer path of a shot's muzzle effects (WeaponEffects, DECISIONS 92),
+    /// engine-free so it is unit tested.
     /// <list type="bullet">
     /// <item>The flash is on for <see cref="FramesOn"/> rendered frames counted from the shot's frame,
     /// so it is the same whatever order the scripts run in. It was 1 or 2: the controller fires in its
