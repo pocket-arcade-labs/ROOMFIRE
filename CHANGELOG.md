@@ -13,7 +13,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   so the receiver, buffer tube, stock and handguard near the camera read as
   flat metal and moulded polymer instead of clay. The moving parts sit on
   their own pivots for upcoming weapon animation; the sight picture is
-  unchanged.
+  unchanged. Review pass: a short angled forward assist with a flat button,
+  a sloped six-position stock that narrows toward the front with a rounded
+  heel and sling slot, an oval tapered grip, a blued barrel, a bright bolt
+  carrier, anodised sights, patchier and fainter edge wear, and full texture
+  detail on what the magazine, bolt carrier and charging handle uncover when
+  they move. After pulling, re-run ROOMFIRE > Setup Project once: an existing
+  CorvinAR7 material still points at the removed occlusion map (no crash, it
+  just loses its ambient occlusion until then).
 - Dark guns read dark and steel reads as steel in your room: the fallback
   reflection takes the room's light level and colour, dark rough parts no
   longer go chalky grey at grazing angles (fitted environment term, specular

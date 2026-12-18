@@ -1153,3 +1153,51 @@ Format: date — decision — why.
     "Resource not accessible by integration"), and the manifest no longer
     lists Netcode as testable: its 5,500 package tests took 16 minutes of
     every run and test the package, not this game.
+
+76. **2026-12-18 — CorvinAR7 review pass: truer silhouette, finishes that
+    part, texture where the moving parts go (backlog item 8).** The review of
+    entry 75's rebuild found it clean but CAD-like. Changes in
+    `build_corvin_ar7.py`, same frame, rig keys, pivots, aim (unchanged at
+    [0, -0.1015, 0.29], aimRot 0) and packing:
+    - Forward assist: a short 14 mm housing with its axis about 26 deg out
+      from the side, buried at the front so the high's bevel fillets it in,
+      and a flat 11 mm plunger button (was a long pointed cone).
+    - Stock: the body's lower edge is one slope from the toe up to the
+      housing; the butt narrows toward the front and top (39 to about 32 mm),
+      has a rounded heel, a sloped toe with a sling slot and a face leaning
+      2.6 mm; the lock lever hangs under the front. The end plate has a sling
+      loop. Grip: 30 mm at the back strap to 25 at the front with 6 mm rounds
+      on its long edges (oval section). A taper must be linear in y and z:
+      caps stay planar ngons. Triangulating a concave cap before the taper
+      folded triangles over the outline (inward-facing patches, bake error
+      0.72%), which is what had broken the grip's taper before; the grip's
+      low and high now share one outline.
+    - Finishes, all from PALETTE: barrel and flash hider blued, bolt carrier
+      bare, sights anodised; anodised roughness varies 1.6x more. Edge wear
+      half as wide (Bevel radius 0.9 mm) and half as bright, gated by a
+      hand-sized noise so most edges stay coated; magazine wear lower.
+    - Texel density: hidden faces are found in three states (rest, magazine
+      out, carrier and handle back), so what item 9 uncovers (magazine body
+      and lips, handle shaft, carrier) keeps about 50 px/cm instead of a
+      quarter; receiver faces seen only into the empty well get 0.35 of
+      their class; receiver faces turned down (never seen from the view
+      model) join the 50 px/cm class, which pays for it. Barrel and the
+      small controls at 0.85, charging handle at the receiver's 100 px/cm.
+    - Charging-handle grip grooves 2.2 mm (0.9 mm ones baked into black
+      specks under the eye). Shallow normal-map slots on the handguard's
+      angled faces. Barrel 24 sides (budget).
+    - Import: ArtImportRules makes each LOD level hold every renderer under
+      its _LODn node, so the child parts are culled with LOD0 (additive).
+    - After pulling, re-run ROOMFIRE > Setup Project: a CorvinAR7 material
+      made before entry 75 still points at the removed _Occlusion.png.
+    Result (4096, gate pass): LOD0 14690 triangles (LOD1 7344, LOD2 3230);
+    103 / 52 px/cm; bake error 0.27%; lump 0.00 deg / 11% all, 0.12 / 12%
+    fp seen; zones receiver rear 0.00 / 10%, buffer tube 0.15 / 6%, stock
+    0.11 / 17%, handguard top 0.01 / 9%; sight 0.00 px. On the old
+    texel-coordinate fit it also passes (all 0.00 / 14%, buffer tube 0.40 /
+    26%), so entry 75's metric change is not what lets it through. The
+    other five weapons' stored gate reports are now on the new fit.
+    Open: no cross-serration on the forward-assist button and the
+    charging-handle T face is still split over UV islands; the magazine
+    stays a plain extrusion; the eye relief in the aim pose (26 cm behind
+    the aperture) belongs to item 10. Owner approval on device is open.

@@ -100,3 +100,30 @@ new measure frame):
 | buffer_tube | 1.19 / 70% | 0.14 / 2% |
 | stock | 1.63 / 82% | 0.00 / 8% |
 | handguard_top | 3.94 / 42% | 0.00 / 12% |
+
+## CorvinAR7 review pass (DECISIONS 76): passes on both fits
+
+The review of the rebuild asked for a truer silhouette, more material contrast and an independent
+check of the metric change. Rebuilt (forward assist, stock, grip, finishes, wear, texel density
+over the moving parts' travel) and measured again with the 3D-position fit and with the old
+texel-coordinate fit (`quality_gate.py` as of e55d465^, its own thresholds, `--no-render`):
+
+| | rebuild (c4919ff) | review pass | review pass, old fit |
+|---|---|---|---|
+| LOD0 triangles | 14646 | 14690 | |
+| px/cm hot / other | 103 / 52 | 103 / 52 | |
+| bake error | 0.29% | 0.27% | |
+| metallic | 0.14% | 6.4% (blued barrel, bare carrier) | |
+| roughness std, within-region std | 0.103, 0.042 | 0.113, 0.042 | |
+| lump p50 / band, all | 0.00 / 10% | 0.00 / 11% | 0.00 / 14% |
+| lump p50 / band, fp seen | 0.12 / 13% | 0.12 / 12% | 0.12 / 21% |
+| receiver_rear | 0.00 / 9% | 0.00 / 10% | 0.00 / 13% |
+| buffer_tube | 0.14 / 2% | 0.15 / 6% | 0.40 / 26% |
+| stock | 0.00 / 8% | 0.11 / 17% | 0.11 / 17% |
+| handguard_top | 0.00 / 12% | 0.01 / 9% | 0.01 / 12% |
+| sight error | 0.00 px | 0.00 px | |
+| fails | 0 | 0 | 0 |
+
+The rebuilt asset passes the old fit too, so the metric change is not what lets it through; the old
+fit only reads round parts (the buffer tube) as rougher. The stock's band share rose with its new
+sloped, tapered body (more bevelled edges per area); it stays under the 30% limit.
