@@ -22,10 +22,12 @@ namespace Roomfire
         public const string WeaponShader = "Roomfire/Weapon";
         /// <summary>Global keyword: the weapon shader samples its detail normal.</summary>
         public const string HighTierKeyword = "ROOMFIRE_TIER_HIGH";
-        /// <summary>Generated neutral interior (tools/lighting), the reflection metal falls back to.</summary>
+        /// <summary>Generated interior (tools/lighting), the reflection metal falls back to; tinted by the light estimate.</summary>
         public const string InteriorCubemapResource = "Lighting/RoomfireInterior";
         /// <summary>Global 0..1: 0 in a well-lit room, 1 in a dark one. Drives the weapon grain.</summary>
         public static readonly int DarknessId = Shader.PropertyToID("_RoomfireDarkness");
+        /// <summary>Global (r, g, b, 1): colour of the interior reflection, from the light estimate. Unset reads as white.</summary>
+        public static readonly int ReflectionTintId = Shader.PropertyToID("_RoomfireReflectionTint");
 
         /// <summary>Memory from which Auto picks the high tier (MB; a "6 GB" phone reports a little under 6144).</summary>
         public const int HighTierMinMemoryMb = Roomfire.Core.LightMath.HighTierMinMemoryMb;

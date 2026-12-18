@@ -107,6 +107,7 @@ namespace Roomfire.CameraRig
                 var probes = originGo.AddComponent<AREnvironmentProbeManager>();
                 probes.automaticPlacementRequested = true;
                 probes.environmentTextureHDRRequested = true;
+                if (estimator != null) estimator.SetEnvironmentProbes(probes);
             }
 
             ViewModelCamera = CreateViewModelCamera(camGo.transform, worldData);

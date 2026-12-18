@@ -44,6 +44,32 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void ReflectionFollowsTheLevelUpToOne()
+        {
+            Assert.That(LightMath.ReflectionIntensity(0.648f), Is.EqualTo(0.648f).Within(1e-6f));
+            Assert.That(LightMath.ReflectionIntensity(1.6f), Is.EqualTo(1f));
+            Assert.That(LightMath.ReflectionIntensity(0.05f), Is.EqualTo(0.1f));
+        }
+
+        [Test]
+        public void ReflectionTintHasUnitLuminanceAndKeepsHue()
+        {
+            float r = 1f, g = 0.59f, b = 0.284f;               // a 3600 K estimate
+            LightMath.ReflectionTint(ref r, ref g, ref b);
+            Assert.That(0.2126f * r + 0.7152f * g + 0.0722f * b, Is.EqualTo(1f).Within(1e-5f));
+            Assert.That(g / r, Is.EqualTo(0.59f).Within(1e-5f));
+            Assert.That(r, Is.EqualTo(1.527f).Within(2e-3f));
+
+            r = g = b = 1f;
+            LightMath.ReflectionTint(ref r, ref g, ref b);
+            Assert.That(new[] { r, g, b }, Is.EqualTo(new[] { 1f, 1f, 1f }).Within(1e-5f));
+
+            r = 1f; g = 0f; b = 0f;                            // pure red: luminance floored, at most 4x
+            LightMath.ReflectionTint(ref r, ref g, ref b);
+            Assert.That(r, Is.EqualTo(4f).Within(1e-5f));
+        }
+
+        [Test]
         public void AutoTierNeedsAboutSixGigabytes()
         {
             Assert.That(LightMath.AutoPicksHighTier(3800), Is.False);  // a 4 GB phone

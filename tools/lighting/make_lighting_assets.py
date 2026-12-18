@@ -8,7 +8,9 @@
    AR Foundation has no environment probe of the real room yet: a 5 x 4 m room, 2.6 m high, seen
    from 1.4 m: a soft round ceiling light, a pale ceiling, warm and neutral walls, a low dark
    furniture band, a door, a soft window and a darker wooden floor. Nothing in it is saturated,
-   so a reflection never tints the weapon blue or green.
+   so a reflection never tints the weapon blue or green. It is scaled to a mean luminance of 0.2,
+   the camera frame of a normally lit room; the game scales it by the light level and tints it
+   with the estimated light colour (ArLightEstimator, DECISIONS 67).
 2. Assets/Roomfire/Art/Shared/RoomfireMicroDetail_Normal.png
    A 256 x 256 tileable micro-surface normal map (fine bead-blast grain with faint machining
    streaks) for the weapon shader's detail normal on the high quality tier.
@@ -45,6 +47,14 @@ LAMP_RADIANCE = np.array([9.0, 8.4, 7.4])  # warm white, HDR
 LAMP_POWER = 2.3                            # irradiance scale for surfaces lit by the fixture
 AMBIENT = 0.26                              # bounce light everywhere
 WINDOW_RADIANCE = np.array([2.1, 2.15, 2.2])  # soft overcast daylight, very slightly cool
+
+# The finished room is scaled so its luminance averaged over the sphere is this (it comes out of
+# the lighting above at 0.292). A camera frame of a normally lit room (AR light level 1, mean sRGB
+# luma 0.5) averages about 0.2 in linear light: 0.5 encoded is 0.214, and the board's room photo
+# measures 0.122 at level 0.648, 0.19 per unit level. ArLightEstimator scales the cubemap by the
+# level and tints it with the estimate's colour, so the fallback reflection has the room's level.
+MEAN_LUMINANCE = 0.20
+LUMA = np.array([0.2126, 0.7152, 0.0722])
 
 
 def directions(w, h):
@@ -134,6 +144,19 @@ def render_room(w=1024, h=512):
     return radiance.astype(np.float32)
 
 
+def mean_luminance(img):
+    """Luminance averaged over the sphere (each lat-long row weighted by its solid angle)."""
+    h, w, _ = img.shape
+    weight = np.cos((0.5 - (np.arange(h) + 0.5) / h) * np.pi)[:, None]
+    return float(((img @ LUMA) * weight).sum() / (weight.sum() * w))
+
+
+def normalise(img):
+    """Scale the room to MEAN_LUMINANCE: the reflection then has the brightness of the camera frame
+    of a normally lit room at light level 1 (DECISIONS 67)."""
+    return (img * (MEAN_LUMINANCE / mean_luminance(img))).astype(np.float32)
+
+
 def float_to_rgbe(img):
     m = np.max(img, axis=-1)
     out = np.zeros(img.shape[:2] + (4,), dtype=np.uint8)
@@ -214,10 +237,11 @@ def main():
     ap.add_argument("--preview", help="also write a tone-mapped PNG of the interior here")
     args = ap.parse_args()
 
-    room = render_room()
+    room = normalise(render_room())
     write_hdr(HDR_PATH, room)
-    lum = room @ np.array([0.2126, 0.7152, 0.0722])
-    print(f"wrote {os.path.relpath(HDR_PATH, REPO)}: mean luminance {lum.mean():.3f}, max {lum.max():.2f}")
+    lum = room @ LUMA
+    print(f"wrote {os.path.relpath(HDR_PATH, REPO)}: mean luminance {mean_luminance(room):.3f} over the sphere, "
+          f"max {lum.max():.2f}")
 
     os.makedirs(os.path.dirname(DETAIL_PATH), exist_ok=True)
     Image.fromarray(detail_normal(), "RGB").save(DETAIL_PATH, optimize=True)

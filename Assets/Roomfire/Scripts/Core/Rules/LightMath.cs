@@ -21,6 +21,18 @@ namespace Roomfire.Core
         public const float AmbientUp = 0.50f;
         public const float AmbientDown = 0.20f;
 
+        /// <summary>
+        /// Reflection intensity of the generated interior cubemap = clamp(level, these) (DECISIONS 67).
+        /// The cubemap is normalised to the camera frame of a room at level 1, so the level scales it
+        /// to the room; the ceiling of 1 keeps a bright room's reflection at the frame's brightness,
+        /// the floor keeps a little shape on metal in a very dark room.
+        /// </summary>
+        public const float MinReflection = 0.1f;
+        public const float MaxReflection = 1f;
+
+        /// <summary>Smallest luminance the reflection tint divides by, so a deep-red estimate cannot blow it up (at most 4x).</summary>
+        public const float MinTintLuminance = 0.25f;
+
         /// <summary>Memory from which the Auto shading tier picks high (MB; a "6 GB" phone reports a little under 6144).</summary>
         public const int HighTierMinMemoryMb = 5500;
 
@@ -48,6 +60,23 @@ namespace Roomfire.Core
             float m = Math.Max(r, Math.Max(g, b));
             if (m > 1e-4f) { r /= m; g /= m; b /= m; }
             else { r = g = b = 1f; }
+        }
+
+        /// <summary>Reflection intensity of the interior cubemap at a light level: clamp(level, MinReflection, MaxReflection).</summary>
+        public static float ReflectionIntensity(float level) =>
+            level < MinReflection ? MinReflection : level > MaxReflection ? MaxReflection : level;
+
+        /// <summary>
+        /// The light tint at unit luminance (Rec. 709 weights), for the interior reflection: it then
+        /// carries only the room light's colour and the level its brightness, as the camera frame does
+        /// (a 3600 K estimate gives 1.53, 0.90, 0.43). Luminance below <see cref="MinTintLuminance"/> is
+        /// taken as that.
+        /// </summary>
+        public static void ReflectionTint(ref float r, ref float g, ref float b)
+        {
+            float y = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+            if (y < MinTintLuminance) y = MinTintLuminance;
+            r /= y; g /= y; b /= y;
         }
 
         /// <summary>The Auto tier rule: high tier from <see cref="HighTierMinMemoryMb"/> of memory.</summary>

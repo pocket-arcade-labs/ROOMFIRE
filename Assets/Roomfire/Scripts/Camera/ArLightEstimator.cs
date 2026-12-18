@@ -19,7 +19,9 @@ namespace Roomfire.CameraRig
     /// </list>
     /// Every value is smoothed so a flickering estimate never pulses the weapon's shading. The
     /// brightness also sets the reflection intensity of the generated interior cubemap and the
-    /// weapon shader's grain (<see cref="RuntimeMaterials.DarknessId"/>). Nothing here allocates per frame.
+    /// weapon shader's grain (<see cref="RuntimeMaterials.DarknessId"/>), and the tint colours that
+    /// cubemap (<see cref="RuntimeMaterials.ReflectionTintId"/>, DECISIONS 67) until AR environment
+    /// probes of the real room, which carry its colour already, take over. Nothing here allocates per frame.
     /// <para>Colour spaces (DECISIONS 65): every tint is kept and smoothed in linear space, which is
     /// what the reported colours are and what the ambient harmonics need. Light.color is an sRGB
     /// value that URP converts to linear itself (lightsUseLinearIntensity), so the light gets the
@@ -47,8 +49,8 @@ namespace Roomfire.CameraRig
         public const float AmbientDown = Roomfire.Core.LightMath.AmbientDown;
 
         /// <summary>Reflection intensity of the custom interior cubemap = clamp(level, these).</summary>
-        public const float MinReflection = 0.2f;
-        public const float MaxReflection = 1.3f;
+        public const float MinReflection = Roomfire.Core.LightMath.MinReflection;
+        public const float MaxReflection = Roomfire.Core.LightMath.MaxReflection;
 
         private const float WriteEpsilon = 1e-4f;
 
@@ -64,6 +66,10 @@ namespace Roomfire.CameraRig
         private SphericalHarmonicsL2 _writtenSh;
         private float _writtenReflection = float.NaN;
         private float _writtenDarkness = float.NaN;
+        private Vector4 _writtenReflectionTint = new Vector4(float.NaN, 0f, 0f, 0f);
+        private AREnvironmentProbeManager _probes;
+        /// <summary>0 while only the generated interior is reflected, 1 once AR probes of the room exist (smoothed).</summary>
+        private float _probeShare;
         private readonly float[] _shScratch = new float[9];
         private readonly float[] _rotScratch = new float[9];
         private SphericalHarmonicsL2 _targetSh;
@@ -101,6 +107,21 @@ namespace Roomfire.CameraRig
         /// Null or unrotated: estimates are used as reported.
         /// </summary>
         public void SetSessionSpace(Transform trackablesParent) => _sessionSpace = trackablesParent;
+
+        /// <summary>
+        /// The AR environment probe manager, if any. While none of its probes has a texture the
+        /// interior reflection is tinted by the estimate; once one has, the tint eases to white,
+        /// because a probe of the real room already carries the room's colour.
+        /// </summary>
+        public void SetEnvironmentProbes(AREnvironmentProbeManager probes) => _probes = probes;
+
+        private bool HasRoomProbe()
+        {
+            if (_probes == null || !_probes.enabled) return false;
+            foreach (var probe in _probes.trackables)
+                if (probe.textureDescriptor.valid) return true;
+            return false;
+        }
 
         private void OnEnable()
         {
@@ -235,11 +256,23 @@ namespace Roomfire.CameraRig
             _level = Mathf.Lerp(_level, _targetLevel, t);
             _darkness = Mathf.Lerp(_darkness, _targetDarkness, t);
 
-            float reflection = Mathf.Clamp(_level, MinReflection, MaxReflection);
+            float reflection = Roomfire.Core.LightMath.ReflectionIntensity(_level);
             if (!(Mathf.Abs(reflection - _writtenReflection) <= 1e-3f))
             {
                 RenderSettings.reflectionIntensity = reflection;
                 _writtenReflection = reflection;
+            }
+
+            // Interior reflection colour: the tint at unit luminance, white once probes of the room exist.
+            _probeShare = Mathf.Lerp(_probeShare, HasRoomProbe() ? 1f : 0f, t);
+            float tr = _colorLinear.r, tg = _colorLinear.g, tb = _colorLinear.b;
+            Roomfire.Core.LightMath.ReflectionTint(ref tr, ref tg, ref tb);
+            var reflectionTint = new Vector4(Mathf.Lerp(tr, 1f, _probeShare), Mathf.Lerp(tg, 1f, _probeShare),
+                                             Mathf.Lerp(tb, 1f, _probeShare), 1f);
+            if (!((reflectionTint - _writtenReflectionTint).sqrMagnitude <= WriteEpsilon * WriteEpsilon))
+            {
+                Shader.SetGlobalVector(RuntimeMaterials.ReflectionTintId, reflectionTint);
+                _writtenReflectionTint = reflectionTint;
             }
             if (!(Mathf.Abs(_darkness - _writtenDarkness) <= WriteEpsilon))
             {
