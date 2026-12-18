@@ -1132,3 +1132,10 @@ Format: date — decision — why.
     unwrap a perfect 15 mm tube already sat at 0.4 to 0.6 deg, on the band's
     edge (the rebuilt buffer tube measured 0.55 deg / 63% that way, 0.14 /
     1% now). The old asset fails the new fit as before.
+    Result (4096 maps, gate pass): LOD0 14646 triangles; 103 px/cm on
+    receiver and sights, 52 elsewhere; bake error 0.29% (was 1.49%); lump
+    median 0.00 deg with 10% in the band (old asset on the same fit 2.30 /
+    57%); zones receiver rear 0.00 / 9%, buffer tube 0.14 / 2%, stock 0.00 /
+    8%, handguard top 0.00 / 12% (old 2.53 / 51%, 1.19 / 70%, 1.63 / 82%,
+    3.94 / 42%); sight picture 0.00 px off centre (gate and fp_preview
+    --pose aim). Owner approval on device is still open.
