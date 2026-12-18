@@ -6,6 +6,14 @@ components under their own licenses:
 | Component | Version | License | Where |
 |---|---|---|---|
 | Inter typeface | as shipped | SIL Open Font License 1.1 | `Assets/Roomfire/UI/Fonts/` (license text alongside) |
+| Saira typeface (four static instances) | google/fonts `Saira[wdth,wght].ttf`, Version 1.101 | SIL Open Font License 1.1 | `Assets/Roomfire/Fonts/Saira/` (`OFL.txt` alongside) |
+| Rubik typeface (Hebrew subset, 500/700/800) | google/fonts `Rubik[wght].ttf`, Version 2.300 | SIL Open Font License 1.1 | `Assets/Roomfire/Fonts/Rubik/` (`OFL.txt` alongside) |
 | ZXing.Net | 0.16.10 | Apache License 2.0 | `Assets/Plugins/ZXing/` (notice alongside) |
 
 Unity packages are used under the Unity Companion License / Unity terms.
+
+The Saira and Rubik files are Modified Versions under the OFL, built by `tools/ui/make_fonts.py`
+from the pinned google/fonts sources: static instances of the variable fonts, OpenType `tnum`/`case`
+frozen into the character map, vertical metrics set for UI line boxes, and Rubik subset to Hebrew
+and scaled by 1.06. Neither font declares a Reserved Font Name; the originals' copyright and licence
+notices are kept in each file's name table and in the `OFL.txt` beside it.
