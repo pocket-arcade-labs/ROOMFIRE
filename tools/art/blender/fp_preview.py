@@ -9,7 +9,7 @@ First-person preview of a built weapon, framed and lit the way the game frames a
         (--model hdri only:) [--light interior] [--level 0.14] [--tint r,g,b] [--exposure 0]
 
 <root> holds Assets/Roomfire/Art/Weapons/<Name>/ (the repository, or a build's --out-root). The
-script reads what Unity reads, the exported FBX and the four PNG maps, and places them as the
+script reads what Unity reads, the exported FBX and the PNG maps, and places them as the
 game does: ArRig's view-model camera (portrait, 52 degrees top to bottom) sits at the origin and
 ViewModelMotion puts the weapon root at a position and rotation in camera space. So a weapon
 that comes out backwards, mirrored or badly placed here is backwards, mirrored or badly placed

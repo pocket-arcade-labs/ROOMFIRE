@@ -145,6 +145,8 @@ TAKEDOWN = (-60.0, -20.0)
 PIVOT_PIN = (109.0, -18.0)
 MAG_REL = (LM["mag_release"][0], LM["mag_release"][1])
 RIGHT = -1.0                                                  # the weapon's right is -x
+FA_END = (RIGHT * 19.0, -60.0, 5.0)                           # forward-assist housing's rear face centre
+FA_DIR = (RIGHT * 11.0, -22.0, 2.0)                           # its axis, pointing out of the housing
 
 
 # ----------------------------------------------------------------------------- geometry primitives
@@ -264,6 +266,15 @@ def lathe(name, prof, segs, axis="y", centre=(0.0, 0.0), a0=0.0):
 
 def cyl(name, r, a0, a1, segs, axis="y", centre=(0.0, 0.0)):
     return lathe(name, [(a0, 0), (a0, r), (a1, r), (a1, 0)], segs, axis, centre)
+
+
+def orient(o, at, direction):
+    """Move an object built round the bore line (y axis, x = z = 0 from the bore) so its +y axis points
+    along direction and its origin lands on at (mm, z from the bore)."""
+    d = Vector(direction).normalized()
+    q = Vector((0.0, 1.0, 0.0)).rotation_difference(d)
+    o.data.transform(Matrix.Translation(W(*at)) @ q.to_matrix().to_4x4() @ Matrix.Translation((0, 0, -M(Z_BORE))))
+    return o
 
 
 def box(name, x0, x1, y0, y1, z0, z1):
@@ -484,9 +495,11 @@ def part_upper(hi):
     sect = [(-13.0, -14.6), (13.0, -14.6), (13.0, 9.0), (12.2, 13.5), (10.0, 18.0), (8.0, 22.2)] + \
            RAIL_PROFILE[2:4] + RAIL_PROFILE[4:6] + RAIL_PROFILE[6:8] + [(-8.0, 22.2), (-10.0, 18.0), (-12.2, 13.5), (-13.0, 9.0)]
     body = prism("upper", sect, UR, UF, "y")
-    # Forward assist: a boss on the right rear, angled out and back, faired into the side.
-    fa = lathe("fa_housing", [(UR + 0.5, 0), (UR + 0.5, 6.8), (UR + 16, 6.8), (UR + 26, 6.2), (UR + 36, 4.6),
-                              (UR + 44, 3.2), (UR + 44, 0)], S(hi, 20), "y", (RIGHT * 9.8, 4.0))
+    # Forward assist: a short round housing (14 mm) on the right rear, its axis about 26 degrees out
+    # from the side and a little up, buried in the receiver at the front so the hi poly's bevel
+    # fillets it into the side; the plunger button (separate shell) closes its rear end.
+    fa = lathe("fa_housing", [(-24.0, 0), (-24.0, 7.0), (0.0, 7.0), (0.0, 0)], S(hi, 20), "y", (0.0, 0.0))
+    orient(fa, FA_END, FA_DIR)
     # Brass deflector behind the port, rising from the side, front face square to the port.
     defl = prism("deflector", [(PORT_Y0 - 24, -1.0), (PORT_Y0 - 1.5, -1.0), (PORT_Y0 - 1.5, 17.5), (PORT_Y0 - 9.0, 17.5)],
                  RIGHT * 17.6, RIGHT * 11.0, "x")
@@ -502,8 +515,9 @@ def part_upper(hi):
         # Left side flute and the forward-assist plunger seat; both shallow, normal-map only.
         cuts.append(prism("flute", stadium(UR + 30, UF - 26, -9.0, 3.4, 8), 12.2, 14.0, "x"))
     boolean(o, cuts)
-    plunger = lathe("fa_plunger", [(UR - 2.6, 0), (UR - 2.6, 5.0), (UR - 1.8, 5.8), (UR + 2.0, 5.8), (UR + 2.0, 0)],
-                    S(hi, 20), "y", (RIGHT * 9.8, 4.0))
+    # Plunger: a flat 11 mm button with a rounded edge (the bevel), 3.5 mm proud of the housing.
+    plunger = lathe("fa_plunger", [(-1.5, 0), (-1.5, 5.5), (3.5, 5.5), (3.5, 0)], S(hi, 20), "y", (0.0, 0.0))
+    orient(plunger, FA_END, FA_DIR)
     return [o, plunger]
 
 
@@ -554,42 +568,52 @@ def part_lower(hi):
 def part_grip(hi):
     g = [(-31.6, -54.6), (-64.1, -54.6), (-65.7, -63.3), (-81.5, -85.4), (-89.4, -98.1), (-111.5, -128.2),
          (-116.3, -135.3), (-116.3, -138.4), (-102.1, -143.2), (-92.6, -144.8), (-69.6, -151.1), (-64.1, -151.1),
-         (-59.3, -147.9), (-59.3, -145.6), (-61.7, -142.4), (-61.7, -138.4), (-49.0, -115.5), (-44.3, -109.2),
+         (-59.3, -147.9), (-60.4, -142.0), (-49.0, -115.5), (-44.3, -109.2),
          (-41.1, -107.6), (-34.8, -107.6), (-34.0, -105.2), (-36.4, -102.1), (-38.0, -97.3), (-31.6, -85.4),
          (-28.5, -82.3), (-25.0, -82.3), (-25.0, -78.3), (-30.9, -78.3)]
     g = chaikin(g, 2 if hi else 1)
     g = [(y, max(z, -151.4)) for y, z in g]
 
-    # Constant width: a taper bent the flat sides between the low and high poly's different vertex
-    # sets by more than the bake cage (DECISIONS 75).
-    return [prism("Grip", g, -13.0, 13.0, "x")]
+    # A2-type section: 30 mm wide at the back strap narrowing to about 25 at the front strap (a taper
+    # linear in y and z, so the sides stay planar and low and high agree), its long edges rounded
+    # with a 6 mm radius (BEVEL_OPTS: the low carries it in two segments, within the bake cage), which
+    # makes the section an oval rather than a plank. u runs across the grip, back strap to front.
+    return [prism("Grip", g, -15.0, 15.0, "x", taper=lambda y, z: 1.0 - 0.0026 * (0.910 * y - 0.414 * z + 50.0))]
 
 
 def part_stock(hi):
     housing = lathe("housing", [(-247.5, 0), (-247.5, 18.0), (-138.0, 18.0), (-135.5, 16.8), (-135.5, 0)], S(hi, 32), "y", (0, 0))
-    butt = prism("butt", fillet([(-272.1, 13.0), (-270.0, 18.6), (-264.0, 20.6), (-250.0, 20.6), (-246.0, 17.0),
-                                 (-246.0, -95.0), (-236.0, -101.8), (-229.4, -109.0), (-231.0, -111.5), (-261.0, -111.5),
-                                 (-264.0, -104.0), (-267.4, -72.0), (-270.6, -44.0)],
-                                {0: 2, 1: 3, 2: 3, 4: 2, 6: 2, 7: 1.5, 8: 1.5, 9: 3, 10: 3, 11: 6, 12: 6}, 3 if hi else 2),
-                 -19.5, 19.5, "x")
+    # Butt: the face leans 2.6 mm forward toward the toe, the heel (top rear) is rounded, the toe is
+    # sloped up toward the front and pierced by the sling slot. The butt narrows toward the front and
+    # toward the top (a taper linear in y and z keeps every face planar, so low and high still agree
+    # for the bake): 39 mm at the toe, about 32 at the top front, into the 25 mm web under the tube.
+    butt = prism("butt", fillet([(-272.1, 10.0), (-268.0, 20.6), (-250.0, 20.6), (-246.0, 17.0),
+                                 (-246.0, -95.0), (-236.0, -101.8), (-232.0, -106.5), (-252.0, -111.5), (-264.0, -111.5),
+                                 (-269.5, -106.0), (-270.89, -44.0)],
+                                {0: 4, 1: 8, 3: 2, 5: 2, 6: 2, 7: 4, 8: 3, 9: 4}, 3 if hi else 2),
+                 -19.5, 19.5, "x", taper=lambda y, z: 1.0 - 0.0040 * (y + 272.0) - 0.0006 * (z + 111.5))
+    # Body under the tube: its lower edge one straight slope from the toe up to the front of the
+    # housing (the 6-position stock's side silhouette), no step down at the butt.
     web = prism("web", fillet([(-247.0, -4.0), (-140.0, -4.0), (-134.0, -26.5), (-134.0, -46.7), (-137.7, -51.4),
-                               (-176.0, -51.4), (-213.0, -57.0), (-218.0, -61.0), (-244.0, -95.0), (-247.0, -95.0)],
-                              {1: 3, 2: 2, 3: 2, 4: 2, 5: 3, 6: 3, 7: 3}, 3 if hi else 2), -12.5, 12.5, "x")
+                               (-150.0, -53.0), (-238.0, -103.0), (-247.0, -103.0)],
+                              {1: 3, 2: 2, 3: 2, 4: 2, 5: 3}, 3 if hi else 2), -12.5, 12.5, "x")
     lug = prism("lug", fillet([(-136.0, -8.0), (-104.0, -8.0), (-104.0, -24.0), (-110.0, -27.0), (-136.0, -27.0)],
                               {1: 2, 2: 2, 3: 2}, 2), -9.0, 9.0, "x")
     o = union("Stock", [housing, butt, web, lug])
     cuts = [prism("window", rrect(-255.5, -222.0, -31.6, -25.3, 3.1, 3), -30, 30, "x"),
-            box("tube_hole", -15.2, 15.2, -230, -100, -15.2, 15.2) if False else None]
+            prism("sling", rrect(-262.0, -249.0, -106.0, -100.5, 2.7, 3 if hi else 2), -30, 30, "x")]
     if hi:
         for sx in (1, -1):                       # four slots per side on the housing (photo), baked only
             for k in range(4):
                 y0 = -236.0 + k * 25.0
                 cuts.append(prism("hs", stadium(y0, y0 + 20.0, 5.5, 4.2, 6), sx * 15.6, sx * 22.0, "x"))
-        for k in range(26):                      # butt-plate serrations
-            z = -106.0 + 4.6 * k
-            cuts.append(box("ser", -21, 21, -273.0, -271.4, z, z + 1.6))
+        for k in range(22):                      # butt-plate serrations, 2 mm (smaller does not bake)
+            z = -100.0 + 5.0 * k
+            yf = -272.1 + 2.6 * (10.0 - z) / 116.0 if z < 10.0 else -272.1
+            cuts.append(box("ser", -21, 21, yf - 1.0, yf + 0.8, z, z + 2.0))
     boolean(o, cuts)
-    lever = prism("lever", fillet([(-215.5, -55.0), (-210.0, -76.0), (-204.0, -76.5), (-178.0, -56.0), (-176.0, -51.0)],
+    # Lock lever under the front of the body, hanging below the slope.
+    lever = prism("lever", fillet([(-176.0, -62.0), (-171.0, -76.0), (-165.0, -76.5), (-150.0, -58.0), (-152.0, -50.0)],
                                   {1: 2, 2: 2, 3: 3}, 2), -4.0, 4.0, "x")
     return [o, lever]
 
@@ -598,10 +622,6 @@ def part_buffer(hi):
     tube = lathe("tube", [(-150.0, 0), (-150.0, 14.6), (-104.0, 14.6), (-104.0, 0)], S(hi, 28), "y", (0, 0))
     strip = box("strip", -4.2, 4.2, -148.0, -110.0, -16.8, -12.0)
     o = union("BufferTube", [tube, strip])
-    cuts = []
-    for k in range(6):
-        cuts.append(cyl("hole", 2.0, -20.0, -12.5, S(hi, 10, 40), "z", (0.0, -213.0 + 16.5 * k)) if hi and k >= 4 else None)
-    boolean(o, cuts)
     nut = lathe("nut", [(-104.6, 0), (-104.6, 16.6), (-103.6, 17.8), (-97.8, 17.8), (-97.8, 0)], S(hi, 24), "y", (0, 0))
     notches = [box("n", -2.6, 2.6, -105.5, -101.0, 15.0, 20.0)]
     for a in (120, 240):
@@ -611,7 +631,10 @@ def part_buffer(hi):
         notches.append(n_)
     boolean(nut, notches)
     plate = lathe("plate", [(-97.8, 0), (-97.8, 18.4), (-96.6, 18.4), (-96.6, 0)], S(hi, 24), "y", (0, 0))
-    tab = box("tab", -5.0, 5.0, -97.9, -96.5, -26.0, -15.0)
+    # End plate with its sling loop under the tube.
+    tab = prism("tab", fillet([(-6.0, -15.0), (6.0, -15.0), (6.0, -27.0), (3.0, -31.0), (-3.0, -31.0), (-6.0, -27.0)],
+                              {2: 2, 3: 2, 4: 2, 5: 2}, 2), -97.9, -96.5, "y")
+    boolean(tab, [prism("loop", rrect(-3.2, 3.2, -27.6, -21.0, 2.2, 3 if hi else 2), -99.0, -95.0, "y")])
     plate = union("plate", [plate, tab])
     # One shell: tube, nut and plate touch face to face, which the bake cannot tell apart.
     return [union("BufferTube", [o, nut, plate])]
@@ -625,13 +648,21 @@ def part_handguard(hi):
            RAIL_PROFILE[2:4] + RAIL_PROFILE[4:6] + RAIL_PROFILE[6:8] + [(-10.6, 22.0), (-15.0, 20.5), (-19.6, 15.5), (-19.6, -11.4)]
     o = prism("Handguard", sect, HG0, HG1, "y")
     cuts = rail_slots(HG0, HG1, -62.6, hi)
-    # Two rows of five slots per side (the common slotted accessory pattern, 32 x 7.5 mm), pockets 3 mm deep.
+    # Two rows of five slots per side (the common slotted accessory pattern, 26 x 5.8 mm), pockets 3 mm deep.
     for sx in (1, -1):
         for zc in (12.0, 1.0):
             for k in range(5):
                 y0 = 194.0 + k * 35.0
                 cuts.append(prism("ml", stadium(y0, y0 + 26.0, zc, 5.8, 4 if hi else 2), sx * 16.6, sx * 25.0, "x"))
-        # slots on the lower angled faces too, as on the reference
+        if hi:
+            # One row on each lower angled face too, as on the reference: shallow (1.2 mm), so the
+            # normal map carries them on the flat low (no triangles).
+            for k in range(5):
+                y0 = 194.0 + k * 35.0
+                c = prism("mla", stadium(y0, y0 + 26.0, 0.0, 4.6, 4), -1.2, 4.0, "x")
+                c.data.transform(Matrix.Translation(W(sx * 15.8, 0.0, -15.2)) @ Matrix.Rotation(math.radians(45.0 if sx > 0 else 135.0), 4, "Y")
+                                 @ Matrix.Translation((0, 0, -M(Z_BORE))))
+                cuts.append(c)
     # Front face: a counterbore round the barrel.
     cuts.append(cyl("cb", 13.0, HG1 - 4.0, HG1 + 1.0, S(hi, 24), "y", (0, 0)))
     boolean(o, cuts)
@@ -648,7 +679,7 @@ def part_barrel(hi):
     prof = [(HG1 - 3.0, 0), (HG1 - 3.0, 8.0), (383.0, 8.0), (384.2, 7.1), (402.8, 7.1),
             (404.0, 7.9), (FH0 - 1.8, 7.9), (FH0 - 1.8, 9.6), (FH0, 9.6), (FH0 + 8.0, 10.6),
             (MUZZLE - 0.8, 10.6), (MUZZLE, 10.0), (MUZZLE, 6.6), (MUZZLE - 12.0, 6.6), (MUZZLE - 12.0, 0)]
-    barrel = lathe("Barrel", prof, S(hi, 28), "y", (0, 0))
+    barrel = lathe("Barrel", prof, S(hi, 24), "y", (0, 0))
     cuts = []
     for a in (90, 30, 150, -30, 210):          # 90 = top; the bottom (270) stays closed
         c = box("fhs", -1.7, 1.7, MUZZLE - 18.0, MUZZLE + 2.0, 5.0, 14.0)
@@ -757,7 +788,9 @@ def part_charging_handle(hi):
                                   {1: 2, 2: 2, 3: 1}, 2), 20.6, RT - 1.2, "z")
     o = union("ChargingHandle", [shaft, tee, latch])
     if hi:
-        boolean(o, [box("gs", 16.0 + 1.8 * k, 16.9 + 1.8 * k, UR - 8, UR + 5, RT - 2.0, RT + 1) for k in range(4)])
+        # Three grip grooves across the latch wing, 2.2 mm wide: narrower ones (0.9 mm) baked into
+        # black specks right under the eye.
+        boolean(o, [box("gs", 15.4 + 3.4 * k, 17.6 + 3.4 * k, UR - 8, UR + 6, RT - 2.1, RT + 1) for k in range(3)])
     return [o]
 
 
@@ -766,8 +799,6 @@ def part_trigger(hi):
              (5.0, -67.6), (7.0, -67.0), (6.5, -62.5), (5.6, -57.0), (5.2, -50.0), (6.0, -44.0)]
     blade = fillet(blade, {3: 2, 4: 3, 5: 3, 6: 3, 7: 1.2, 8: 1.0, 9: 3, 10: 3, 11: 3}, 3 if hi else 2)
     o = prism("Trigger", blade, -3.2, 3.2, "x")
-    if hi:
-        boolean(o, [box("tg", -5, 5, -8.0, 9.0, -70.0 + 2.0 * k, -69.2 + 2.0 * k) for k in range(0)])
     return [o]
 
 
@@ -802,33 +833,35 @@ def part_mag_release(hi):
     return [o]
 
 
-# name, builder, finish, density class (2 = hot: receiver and sights, 1 = elsewhere), bevel mm (hi, lo),
+# name, builder, finish, density class (linear texel density relative to the 50 px/cm class: 2 = hot,
+# receiver, sights and the charging handle under the eye; below 1 for parts away from the eye, which
+# pays for 50 px/cm on what the moving parts uncover), bevel mm (hi, lo),
 # wear boost, how it moves (item 9): (kind, pivot mm (x, y, z from bore), axis (working), travel).
 PARTS = [
     ("receiver_upper", part_upper, "anod", 2, (0.8, 0.7), 1.0, None),
     ("receiver_lower", part_lower, "anod", 2, (0.8, 0.7), 1.0, None),
-    ("grip", part_grip, "polymer", 1, (3.5, 2.6), 0.9, None),
+    ("grip", part_grip, "polymer", 1, (6.0, 6.0), 0.9, None),
     ("stock", part_stock, "polymer", 1, (1.6, 1.2), 0.8, None),
     ("buffer_tube", part_buffer, "anod", 1, (0.6, 0.5), 1.0, None),
     ("handguard", part_handguard, "anod_dark", 1, (0.8, 0.7), 0.8, None),
-    ("barrel", part_barrel, "steel", 1, (0.5, 0.4), 1.0, None),
-    ("sight_rear", part_rear_sight, "steel", 2, (0.5, 0.4), 0.5, None),
-    ("sight_front", part_front_sight, "steel", 2, (0.4, 0.3), 0.5, None),
-    ("magazine", part_magazine, "mag", 1, (1.0, 0.8), 0.8,
+    ("barrel", part_barrel, "blued", 0.85, (0.5, 0.4), 1.0, None),
+    ("sight_rear", part_rear_sight, "anod", 2, (0.5, 0.4), 0.5, None),
+    ("sight_front", part_front_sight, "anod", 2, (0.4, 0.3), 0.5, None),
+    ("magazine", part_magazine, "mag", 1, (1.0, 0.8), 0.45,
      ("slide", (0.0, 65.0, -40.0), (0.0, 0.0, -1.0), 0.15)),
-    ("bolt_carrier", part_bolt_carrier, "steel", 1, (0.5, 0.4), 1.2,
+    ("bolt_carrier", part_bolt_carrier, "bare", 1, (0.5, 0.4), 1.2,
      ("slide", (0.0, 0.0, 0.0), (0.0, -1.0, 0.0), 0.082)),
-    ("charging_handle", part_charging_handle, "anod", 1.5, (0.6, 0.5), 1.5,
+    ("charging_handle", part_charging_handle, "anod", 2, (0.6, 0.5), 1.5,
      ("slide", (0.0, UR, 25.0), (0.0, -1.0, 0.0), 0.080)),
-    ("trigger", part_trigger, "steel", 1, (0.4, 0.3), 1.5,
+    ("trigger", part_trigger, "steel", 0.85, (0.4, 0.3), 1.5,
      ("rotate", (0.0, TRIG_PIN[0], TRIG_PIN[1]), (1.0, 0.0, 0.0), 12.0)),
-    ("selector", part_selector, "steel", 1, (0.4, 0.3), 1.5,
+    ("selector", part_selector, "steel", 0.85, (0.4, 0.3), 1.5,
      ("rotate", (14.0, SEL[0], SEL[1]), (1.0, 0.0, 0.0), 90.0)),
     ("dust_cover", part_dust_cover, "steel", 1, (0.4, 0.3), 1.3,
      ("rotate", (RIGHT * 14.0, PORT_Y0, PORT_Z0 - 3.4), (0.0, 1.0, 0.0), 110.0)),
-    ("bolt_catch", part_bolt_catch, "steel", 1, (0.4, 0.3), 1.5,
+    ("bolt_catch", part_bolt_catch, "steel", 0.85, (0.4, 0.3), 1.5,
      ("rotate", (15.0, 23.0, -14.0), (1.0, 0.0, 0.0), 8.0)),
-    ("mag_release", part_mag_release, "steel", 1, (0.4, 0.3), 1.6,
+    ("mag_release", part_mag_release, "steel", 0.85, (0.4, 0.3), 1.6,
      ("slide", (RIGHT * 14.0, MAG_REL[0], MAG_REL[1]), (1.0, 0.0, 0.0), 0.003)),
 ]
 NODE = {"receiver_upper": NAME + "_LOD0"}
@@ -841,13 +874,20 @@ MOTION_CHECK = {"trigger": ((0.0, 3.0, -66.0), (0.0, -1.0, 0.0)),        # the b
                 "bolt_catch": ((15.0, 22.0, -13.0), (0.0, 0.0, 1.0))}               # the top lifts
 
 
+# Bevel segments (high, low) and angle limit where the defaults (3, 1; 30 degrees) do not fit: the
+# grip's 6 mm rounds go only on the long edges between the sides and the strap (the outline's own
+# turns are left to the smooth normals; a 6 mm bevel there folded over at the narrow tangs).
+BEVEL_OPTS = {"grip": ((6, 2), 80.0)}
+
+
 def build(hi):
     out = []
     for name, fn, finish, dens, bev, wear, motion in PARTS:
         shells = fn(hi)
+        segs, angle = BEVEL_OPTS.get(name, ((3, 1), 30.0))
         for s in shells:
             clean(s)
-            bevel(s, M(bev[0] if hi else bev[1]), 3 if hi else 1, harden=True, angle=30.0, convex_only=not hi)
+            bevel(s, M(bev[0] if hi else bev[1]), segs[0] if hi else segs[1], harden=True, angle=angle, convex_only=not hi)
             if not hi:
                 triangulate(s)
         o = join(shells, ("%s_high" if hi else "%s_low") % name)
@@ -962,41 +1002,62 @@ def islands(o):
 
 
 # Faces nobody can see (inside the magazine well, the buffer tube inside the stock, the upper's floor on
-# the lower, the carrier's far side) get a fifth of the linear density: rays from each face over its
-# hemisphere, against every part at rest except the dust cover (it opens, and the carrier then shows).
+# the lower, the carrier's far side) get a quarter of the linear density: rays from each face over its
+# hemisphere, against every part except the dust cover (it opens, and the carrier then shows). The
+# test runs over the moving parts' travel (rig "parts"), not only the rest pose: with the magazine
+# out (reload) and with the carrier and charging handle back (cycling), so what backlog item 9 shows
+# (the magazine's body and lips, the carrier through the port, the handle's shaft, the well) keeps
+# 50 px/cm. A face seen only in a moved state gets that 50 px/cm class even on a receiver part.
+MOTION_STATES = [{}, {"magazine": 1.0}, {"bolt_carrier": 1.0, "charging_handle": 1.0}]
+
+
+def state_offsets(state):
+    out = {}
+    for name, fn, finish, dens, bev, wear, motion in PARTS:
+        if name in state and motion and motion[0] == "slide":
+            out[name] = Vector(motion[2]) * motion[3] * state[name]
+    return out
+
+
 def hidden_faces():
-    occ = [o for o in LOWS if o["part"] != "dust_cover"]
-    verts, polys, owner = [], [], []
-    for o in occ:
-        base = len(verts)
-        verts += [v.co.copy() for v in o.data.vertices]
-        polys += [[base + i for i in p.vertices] for p in o.data.polygons]
-    tree = BVHTree.FromPolygons(verts, polys)
     n = 48
     g = math.pi * (3 - math.sqrt(5))
     dirs = [Vector((math.cos(g * i) * math.sqrt(1 - (1 - 2 * (i + 0.5) / n) ** 2),
                     math.sin(g * i) * math.sqrt(1 - (1 - 2 * (i + 0.5) / n) ** 2), 1 - 2 * (i + 0.5) / n)) for i in range(n)]
-    out = {}
-    for o in LOWS:
-        hid = np.zeros(len(o.data.polygons), dtype=bool)
-        for p in o.data.polygons:
-            c, nn = p.center, p.normal
-            seen = False
-            for d in dirs:
-                if d.dot(nn) < 0.05:
-                    continue
-                if tree.ray_cast(c + nn * 2e-4 + d * 1e-4, d, 3.0)[0] is None:
-                    seen = True
-                    break
-            hid[p.index] = not seen
-        out[o.name] = hid
-    return out
+    seen = {o.name: [] for o in LOWS}
+    for state in MOTION_STATES:
+        off = state_offsets(state)
+        occ = [o for o in LOWS if o["part"] != "dust_cover"]
+        verts, polys = [], []
+        for o in occ:
+            base = len(verts)
+            d = off.get(o["part"], Vector())
+            verts += [v.co + d for v in o.data.vertices]
+            polys += [[base + i for i in p.vertices] for p in o.data.polygons]
+        tree = BVHTree.FromPolygons(verts, polys)
+        for o in LOWS:
+            d = off.get(o["part"], Vector())
+            vis = np.zeros(len(o.data.polygons), dtype=bool)
+            for p in o.data.polygons:
+                c, nn = p.center + d, p.normal
+                for dd in dirs:
+                    if dd.dot(nn) < 0.05:
+                        continue
+                    if tree.ray_cast(c + nn * 2e-4 + dd * 1e-4, dd, 3.0)[0] is None:
+                        vis[p.index] = True
+                        break
+            seen[o.name].append(vis)
+    # (hidden at rest, hidden in every state)
+    return {k: (~v[0], ~np.any(v, axis=0)) for k, v in seen.items()}
 
 
 HIDDEN_SCALE = 0.25
-HID = hidden_faces()
+REVEALED_STATIC = 0.35
+MOVES = {p[0]: p[6] is not None for p in PARTS}
+HID_ALL = hidden_faces()
+HID = {k: v[0] for k, v in HID_ALL.items()}
 for o in LOWS:
-    hid = HID[o.name]
+    hid_rest, hid_all = HID_ALL[o.name]
     ar = np.empty(len(o.data.polygons))
     o.data.polygons.foreach_get("area", ar)
     uv = o.data.uv_layers.active.data
@@ -1005,17 +1066,34 @@ for o in LOWS:
     a = a.reshape(-1, 2)
     loop_start = np.empty(len(o.data.polygons), dtype=np.int64)
     o.data.polygons.foreach_get("loop_start", loop_start)
-    shrunk = 0.0
+    shrunk, revealed, under = 0.0, 0.0, 0.0
+    nz = np.empty(len(o.data.polygons) * 3)
+    o.data.polygons.foreach_get("normal", nz)
+    nz = nz.reshape(-1, 3)[:, 2]
     for isl in islands(o):
         isl = np.array(isl)
-        if ar[isl][hid[isl]].sum() >= 0.9 * ar[isl].sum():
-            lo = np.concatenate([np.arange(loop_start[f], loop_start[f] + 3) for f in isl])
-            c = a[lo].mean(axis=0)
-            a[lo] = c + (a[lo] - c) * HIDDEN_SCALE
+        if ar[isl][hid_all[isl]].sum() >= 0.9 * ar[isl].sum():
+            k = HIDDEN_SCALE
             shrunk += ar[isl].sum()
+        elif ar[isl][hid_rest[isl]].sum() >= 0.9 * ar[isl].sum() and DENS[o["part"]] > 1:
+            # a moving part's faces that its own travel shows: 50 px/cm; a receiver's faces that only
+            # a moved part uncovers (the magazine well, seen into during a reload): about 35.
+            k = 1.0 / DENS[o["part"]] if MOVES[o["part"]] else REVEALED_STATIC
+            revealed += ar[isl].sum()
+        elif DENS[o["part"]] > 1 and not MOVES[o["part"]] and float((nz[isl] * ar[isl]).sum() / ar[isl].sum()) < -0.4:
+            # a receiver or sight face turned down (the well's flared lip, the guard's underside): the
+            # view model never shows it from below, so it is in the 50 px/cm class
+            k = 1.0 / DENS[o["part"]]
+            under += ar[isl].sum()
+        else:
+            continue
+        lo = np.concatenate([np.arange(loop_start[f], loop_start[f] + 3) for f in isl])
+        c = a[lo].mean(axis=0)
+        a[lo] = c + (a[lo] - c) * k
     uv.foreach_set("uv", a.ravel())
     o["hidden_cm2"] = shrunk * 1e4
-    log("%-16s hidden %.1f%% of %.1f cm2" % (o["part"], 100 * shrunk / ar.sum(), ar.sum() * 1e4))
+    log("%-16s hidden %.1f%%, seen only in motion %.1f%%, underside %.1f%% of %.1f cm2"
+        % (o["part"], 100 * shrunk / ar.sum(), 100 * revealed / ar.sum(), 100 * under / ar.sum(), ar.sum() * 1e4))
 edit(LOWS, lambda: bpy.ops.uv.pack_islands(rotate=True, rotate_method="ANY", scale=True, merge_overlap=False,
                                            margin_method="FRACTION", margin=float(opt("--uv-margin", 0.0007)), shape_method="CONCAVE"))
 for o in LOWS:
@@ -1058,7 +1136,7 @@ log("texel density (the gate's area-weighted median, hidden faces included): hot
 
 
 def to_unity(v):
-    return [round(-v[0], 5), round(v[2], 5), round(v[1], 5)]
+    return [round(-v[0], 5) + 0.0, round(v[2], 5) + 0.0, round(v[1], 5) + 0.0]     # + 0.0: no "-0.0" in the rig
 
 
 def set_origin(o, p):
@@ -1085,9 +1163,9 @@ for o, h in zip(LOWS, HIGHS):
             moved = rot(axis, travel) @ q - q
             if float(moved @ np.array(want)) < 0:
                 axis = tuple(-a for a in axis)
-        # Unity: positions (-x, z, y); the frame change is a mirror, so a rotation's sense flips.
+        # Unity: positions and axes map as (-x, z, y).
         ua = [-axis[0], axis[2], axis[1]]
-        entry.update({"pivot": to_unity(pw), "move": kind, "axis": [round(a, 4) for a in ua],
+        entry.update({"pivot": to_unity(pw), "move": kind, "axis": [round(a, 4) + 0.0 for a in ua],
                       "travel": travel if kind == "rotate" else round(travel, 4)})
         # (-x, z, y) is a proper rotation of the frame, so Quaternion.AngleAxis(travel, axis) on the
         # Unity numbers turns the part the same way the working frame does.
@@ -1242,7 +1320,7 @@ def make_material(cat):
     boost.attribute_type = "OBJECT"
     boost.attribute_name = "wear"
     bev = n.new("ShaderNodeBevel")
-    bev.inputs["Radius"].default_value = 0.0015
+    bev.inputs["Radius"].default_value = 0.0009           # half the old 1.5 mm: a thin line read as an outline
     bev.samples = 8
     dot = n.new("ShaderNodeVectorMath")
     dot.operation = "DOT_PRODUCT"
@@ -1258,7 +1336,9 @@ def make_material(cat):
     convex = math2("MULTIPLY", edge, ramp(ao.outputs["AO"], 0.80, 0.95))
     concave = math2("MULTIPLY", edge, ramp(ao.outputs["AO"], 0.90, 0.70))
 
-    gate = ramp(noise(5.0, 2.0), 0.40, 0.62)
+    # Wear is patchy at the scale of a hand: large noise leaves most edges coated, and the parts the
+    # hands and the magazine rub (object property "wear") lift it.
+    gate = math2("MULTIPLY", ramp(noise(1.6, 2.0), 0.50, 0.66), ramp(noise(5.0, 2.0), 0.38, 0.60))
     amount = math2("MULTIPLY", math2("MULTIPLY", gate, boost.outputs["Fac"]), 1.0, clamp=True)
     line = math2("MULTIPLY", convex, ramp(noise(90.0, 6.0, 0.6), 0.42, 0.60))
     rub = math2("MULTIPLY", ramp(convex, 0.05, 0.6), ramp(noise(26.0, 5.0, 0.6), 0.35, 0.70))
@@ -1271,7 +1351,7 @@ def make_material(cat):
     wear_line = math2("MULTIPLY", line, amount, clamp=True)
     wear_rub = math2("MULTIPLY", rub, amount, clamp=True)
     wear_metal = math2("MULTIPLY", math2("MAXIMUM", wear_line, math2("MULTIPLY", scratch, amount)),
-                       wear_max * (1.0 if cat in METAL_BARE else EDGE_WEAR) * 1.6, clamp=True)
+                       wear_max * (1.0 if cat in METAL_BARE else EDGE_WEAR) * 0.8, clamp=True)
 
     cavity = math2("MAXIMUM", ramp(ao_far.outputs["AO"], 0.9, 0.45), concave)
     nsep = n.new("ShaderNodeSeparateXYZ")
@@ -1291,8 +1371,11 @@ def make_material(cat):
     c = mix_colour(math2("MULTIPLY", cavity, 0.55), col.outputs["Vector"], (0.5, 0.49, 0.47), "MULTIPLY")
     c = mix_colour(math2("MULTIPLY", dust, 0.20), c, (0.105, 0.10, 0.09))
     # Roughness varies finely (handling, machining) more than in broad patches.
-    rough_v = math2("ADD", rough, ramp(noise(18.0, 8.0, 0.65), 0.0, 1.0, -0.07, 0.05), clamp=True)
-    rough_v = math2("ADD", rough_v, ramp(noise(140.0, 4.0, 0.6), 0.2, 0.8, -0.03, 0.03), clamp=True)
+    # Anodised aluminium shows more of it (handling marks, the anodising's own sheen) than phosphate
+    # or polymer: without it, anodised, phosphate and polymer read as one grey near the camera.
+    va = 1.6 if cat.startswith("anod") else 1.0
+    rough_v = math2("ADD", rough, ramp(noise(18.0, 8.0, 0.65), 0.0, 1.0, -0.07 * va, 0.05 * va), clamp=True)
+    rough_v = math2("ADD", rough_v, ramp(noise(140.0, 4.0, 0.6), 0.2, 0.8, -0.03 * va, 0.03 * va), clamp=True)
     rough_v = math2("ADD", rough_v, ramp(mottle, 0.0, 1.0, -0.04, 0.04), clamp=True)
     rough_v = math2("SUBTRACT", rough_v, math2("MULTIPLY", wear_rub, 0.16), clamp=True)
     rough_v = math2("ADD", rough_v, math2("MULTIPLY", dust, 0.16), clamp=True)
@@ -1311,7 +1394,7 @@ def make_material(cat):
         # Polymer burnishes on its edges instead; its moulded texture is in the roughness only (a
         # stipple in the normal map reads as lumps at 6 mm, the gate's window; the shader's
         # micro-detail normal carries the fine grain on the high tier).
-        c = mix_colour(math2("MULTIPLY", wear_line, 0.5), c, tuple(min(1.0, v * 2.6 + 0.01) for v in base))
+        c = mix_colour(math2("MULTIPLY", wear_line, 0.3), c, tuple(min(1.0, v * 2.6 + 0.01) for v in base))
         metal = None
         if cat.startswith("polymer"):
             st = n.new("ShaderNodeTexVoronoi")
@@ -1606,7 +1689,7 @@ mirror_y(export_objs)
 
 
 def unity_pt(y, z, x=0.0):
-    return [round(-M(x), 4), round(M(z + Z_BORE), 4), round(M(y), 4)]
+    return [round(-M(x), 4) + 0.0, round(M(z + Z_BORE), 4) + 0.0, round(M(y), 4) + 0.0]
 
 
 def unity_rot(euler):
@@ -1627,7 +1710,7 @@ aim = np.array([0.0, 0.0, 0.26]) - unity_rot(AIM_ROT) @ rear
 port_c = ((PORT_Y0 + PORT_Y1) / 2, (PORT_Z0 + PORT_Z1) / 2)
 rig = {"name": NAME, "muzzle": [0.0, M(Z_BORE), round(float(mx[1]), 4)],
        "lengthM": round(float(mx[1] - mn[1]), 4), "triangles": lod0_tris, "hip": HIP, "hipRot": HIP_ROT,
-       "aim": [round(float(v), 4) for v in aim], "aimRot": AIM_ROT,
+       "aim": [round(float(v), 4) + 0.0 for v in aim], "aimRot": [v + 0.0 for v in AIM_ROT],
        "eject": unity_pt(port_c[0], port_c[1], RIGHT * 15.0),
        "gripHand": unity_pt(-66.0, -96.5), "supportHand": unity_pt(229.0, -23.5),
        "rearSight": unity_pt(*REAR_AP), "frontSight": unity_pt(*FRONT_TIP),
