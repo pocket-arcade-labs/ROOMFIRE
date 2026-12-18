@@ -193,7 +193,8 @@ namespace Roomfire.EditorTools
                 AssetDatabase.CreateAsset(asset, assetPath);
             }
             // Mobile budget: no HDR, 2x MSAA, soft main-light shadows over a room-sized distance
-            // (contact shadows on the AR shadow catcher), no opaque/depth copies.
+            // (for the AR shadow catcher of C1; until then the world camera renders no shadows,
+            // DECISIONS 105), no opaque/depth copies.
             asset.supportsHDR = false;
             asset.msaaSampleCount = 2;
             asset.renderScale = 1f;

@@ -107,7 +107,10 @@ namespace Roomfire.CameraRig
             var worldData = camGo.AddComponent<UniversalAdditionalCameraData>();
             worldData.renderType = CameraRenderType.Base;
             worldData.renderPostProcessing = false;
-            worldData.renderShadows = true;
+            // No main-light shadow pass until C1's shadow catcher gives shadows somewhere to land: the AR
+            // planes are not drawn after the scan and the blob quads ground the enemies, so the pass
+            // only shadowed enemies onto themselves (DECISIONS 105). The light keeps its soft shadows.
+            worldData.renderShadows = false;
 
             if (IsAr)
             {
