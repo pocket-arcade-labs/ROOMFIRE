@@ -1139,3 +1139,17 @@ Format: date — decision — why.
     8%, handguard top 0.00 / 12% (old 2.53 / 51%, 1.19 / 70%, 1.63 / 82%,
     3.94 / 42%); sight picture 0.00 px off centre (gate and fp_preview
     --pose aim). Owner approval on device is still open.
+
+75. **2026-12-18 — CI builds run Unity twice: a setup pass, then the build.**
+    The repo keeps no ProjectSettings files; ProjectSetup writes them. Unity
+    applies activeInputHandler (Input System only) after an editor restart,
+    so building in the same session as the setup compiled URP's
+    DebugActionDesc with the legacy input fields in the editor and the
+    Input System ones in the player ("script class layout is incompatible").
+    The device builds now run CiBuild.Setup in one Unity session and build in
+    a second. The Android job uploads the generated ProjectSettings so they
+    can be reviewed and committed, which would make the setup pass optional.
+    The Unity test job also gets checks: write (its result check failed with
+    "Resource not accessible by integration"), and the manifest no longer
+    lists Netcode as testable: its 5,500 package tests took 16 minutes of
+    every run and test the package, not this game.

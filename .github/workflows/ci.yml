@@ -62,6 +62,9 @@ jobs:
     needs: [license-check, rules-tests]
     if: needs.license-check.outputs.has_license == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v4
         with:

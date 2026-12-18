@@ -67,6 +67,18 @@ jobs:
           restore-keys: Library-Android-
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Project setup pass (settings need an editor restart)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          targetPlatform: Android
+          containerRegistryImageVersion: '4'
+          buildMethod: Roomfire.EditorTools.CiBuild.Setup
+          versioning: None
       - uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -90,6 +102,11 @@ jobs:
           androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
           androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
           customParameters: -metaAppId ${{ secrets.META_APP_ID }} -tiktokClientKey ${{ secrets.TIKTOK_CLIENT_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generated-project-settings-${{ github.run_number }}
+          path: ProjectSettings
+          retention-days: 7
       - name: Remove decoded keystore
         if: always()
         run: rm -f upload.keystore
@@ -124,6 +141,18 @@ jobs:
           restore-keys: Library-iOS-
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Project setup pass (settings need an editor restart)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          targetPlatform: iOS
+          containerRegistryImageVersion: '4'
+          buildMethod: Roomfire.EditorTools.CiBuild.Setup
+          versioning: None
       - uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}

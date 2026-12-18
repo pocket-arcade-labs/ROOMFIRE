@@ -16,6 +16,20 @@ namespace Roomfire.EditorTools
     /// </summary>
     public static class CiBuild
     {
+        /// <summary>
+        /// First CI pass: writes the project settings (input handling, graphics, identifiers) and quits.
+        /// The editor only applies activeInputHandler after a restart, so the build runs in a second
+        /// Unity session; building in the same session fails with "script class layout is incompatible"
+        /// (DECISIONS 75).
+        /// </summary>
+        public static void Setup()
+        {
+            ProjectSetup.Run();
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ROOMFIRE] Setup pass done; settings written for the build pass.");
+            if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
         public static void Android() => Build(BuildTarget.Android, "build/Android/ROOMFIRE.aab");
 
         public static void IOS() => Build(BuildTarget.iOS, "build/iOS/ROOMFIRE");
