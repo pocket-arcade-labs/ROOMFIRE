@@ -62,17 +62,17 @@
    "lump_band_area": 0.744
   },
   "fp_seen": {
-   "area_cm2": 402.8,
-   "texel_density_px_cm": 50.2,
-   "metallic_coverage": 0.028,
-   "rough_p50": 0.53,
-   "rough_std": 0.105,
-   "bake_error_area": 0.0399,
-   "lump_measured_share": 0.338,
-   "lump_p50_deg": 1.19,
-   "lump_p75_deg": 3.12,
-   "lumpy_area": 0.364,
-   "lump_band_area": 0.529
+   "area_cm2": 262.9,
+   "texel_density_px_cm": 50.1,
+   "metallic_coverage": 0.0197,
+   "rough_p50": 0.531,
+   "rough_std": 0.095,
+   "bake_error_area": 0.0313,
+   "lump_measured_share": 0.441,
+   "lump_p50_deg": 1.48,
+   "lump_p75_deg": 3.41,
+   "lumpy_area": 0.397,
+   "lump_band_area": 0.539
   },
   "occlusion_in_ms_green": false,
   "occlusion_map": true
@@ -367,23 +367,55 @@
   "front_type": "blade",
   "rear_landmark_px": [
    0.0,
-   2.01
+   1.53
   ],
   "front_landmark_px": [
    0.0,
-   0.59
+   0.54
   ],
   "front_tip_dy_px": -0.0,
   "front_dx_px": 0.0,
   "rear_dx_px": 0.0,
   "rear_dy_px": 0.0,
   "rear_hole_px": [
-   49.4,
-   49.4
+   37.8,
+   37.8
   ],
   "max_error_px": 0.0,
   "max_error_arcmin": 0.0
  },
+ "muzzle": {
+  "muzzle_front_mm": 0.01,
+  "eject_to_surface_mm": 7.4,
+  "eject_side_mm": 20.0,
+  "aspects": {
+   "2.17": {
+    "muzzle_screen": [
+     0.593,
+     0.668
+    ],
+    "bore_deg": 16.5,
+    "tip_px": 106,
+    "tip_px_unoccluded": 2619
+   },
+   "1.78": {
+    "muzzle_screen": [
+     0.575,
+     0.668
+    ],
+    "bore_deg": 14.6,
+    "tip_px": 93,
+    "tip_px_unoccluded": 2661
+   }
+  },
+  "hands": true,
+  "fails": [],
+  "warnings": [
+   "hip: bore 14.6 deg on 1.78:1 (target 15)"
+  ],
+  "self_test_missed": []
+ },
+ "turntable": "docs/art/quality_gate/bastion12_turntable.jpg",
  "fails": [
   "1 open edges (0.8 mm)",
   "3 non-manifold edges",
@@ -391,9 +423,11 @@
   "bake error area 1.86% > 0.50%",
   "lumpy: all median residual 1.43 deg > 0.80",
   "lumpy: all 74% of the area in the lump band [0.5, 4.0] deg > 30%",
-  "lumpy: fp_seen median residual 1.19 deg > 0.80",
-  "lumpy: fp_seen 53% of the area in the lump band [0.5, 4.0] deg > 30%"
+  "lumpy: fp_seen median residual 1.48 deg > 0.80",
+  "lumpy: fp_seen 54% of the area in the lump band [0.5, 4.0] deg > 30%"
  ],
- "warnings": [],
+ "warnings": [
+  "muzzle: hip: bore 14.6 deg on 1.78:1 (target 15)"
+ ],
  "pass": false
 }

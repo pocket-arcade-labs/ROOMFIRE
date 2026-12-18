@@ -59,17 +59,17 @@
    "lump_band_area": 0.105
   },
   "fp_seen": {
-   "area_cm2": 537.6,
-   "texel_density_px_cm": 51.8,
-   "metallic_coverage": 0.0884,
-   "rough_p50": 0.502,
+   "area_cm2": 527.9,
+   "texel_density_px_cm": 52.8,
+   "metallic_coverage": 0.0945,
+   "rough_p50": 0.497,
    "rough_std": 0.077,
    "bake_error_area": 0.0022,
-   "lump_measured_share": 0.412,
-   "lump_p50_deg": 0.13,
+   "lump_measured_share": 0.454,
+   "lump_p50_deg": 0.12,
    "lump_p75_deg": 0.38,
-   "lumpy_area": 0.124,
-   "lump_band_area": 0.113
+   "lumpy_area": 0.13,
+   "lump_band_area": 0.116
   },
   "occlusion_in_ms_green": true,
   "occlusion_map": false
@@ -372,6 +372,35 @@
   ],
   "max_error_px": 0.0,
   "max_error_arcmin": 0.0
+ },
+ "muzzle": {
+  "muzzle_front_mm": 0.03,
+  "eject_to_surface_mm": 0.3,
+  "eject_side_mm": 15.0,
+  "aspects": {
+   "2.17": {
+    "muzzle_screen": [
+     0.6,
+     0.68
+    ],
+    "bore_deg": 17.1,
+    "tip_px": 354,
+    "tip_px_unoccluded": 1368
+   },
+   "1.78": {
+    "muzzle_screen": [
+     0.583,
+     0.68
+    ],
+    "bore_deg": 15.2,
+    "tip_px": 308,
+    "tip_px_unoccluded": 1380
+   }
+  },
+  "hands": true,
+  "fails": [],
+  "warnings": [],
+  "self_test_missed": []
  },
  "turntable": "docs/art/quality_gate/corvinar7_turntable.jpg",
  "fails": [],

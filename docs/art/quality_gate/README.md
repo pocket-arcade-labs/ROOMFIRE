@@ -145,3 +145,34 @@ further out, so less of it is visible ("fp seen" area). The fail counts do not c
 | MorrowM60R | 794 / 521 | 2.48 / 50% | 2.43 / 55% | 0.16 px, 0.27' | 9 / 9 |
 | TallowDMR | 689 / 448 | 1.38 / 46% | 1.44 / 45% | 0.14 px, 0.24' | 8 / 8 |
 | WaspVK9 | 249 / 192 | 2.25 / 47% | 2.30 / 48% | 0.10 px, 0.17' | 10 / 10 |
+
+## Phase A: side-on hips and the muzzle block (DECISIONS 98)
+
+All six re-run with renders (`quality_gate.py . <names> --out <dir>`, two processes of three) after
+the side-on hip poses, the hand re-solve and the HaldenPDW4 flash hider. The new "muzzle" block
+(`muzzle_gate.py`, thresholds under "muzzle" in `quality_gate.json`) passes on all six with the
+posed hands, on both screens, and on every weapon each broken copy of its rig file (socket at the
+butt, millimetres, eject mirrored, hip off screen) fails as it should (`--self-test` adds a hood over
+the muzzle and an end-on pose on a synthetic carbine):
+
+| Weapon | socket to front mm | eject x mm | bore deg 19.5:9 / 16:9 | muzzle-end px 19.5:9 / 16:9 (with nothing in front) | muzzle on screen (x, y from top left) | fails before / now |
+|---|---|---|---|---|---|---|
+| Bastion12 | 0.01 | 20 | 16.5 / 14.6 (warns) | 106 / 93 (2619 / 2661) | 0.593, 0.668 | 8 / 8 |
+| CorvinAR7 | 0.03 | 15 | 17.1 / 15.2 | 354 / 308 (1368 / 1380) | 0.600, 0.680 | 0 / 0 |
+| HaldenPDW4 | 0.00 | 21 | 20.5 / 18.4 | 810 / 690 (4331 / 4239) | 0.607, 0.699 | 6 / 7 |
+| MorrowM60R | 0.05 | 23 | 15.9 / 14.1 (warns) | 216 / 191 (1209 / 1220) | 0.584, 0.660 | 9 / 9 |
+| TallowDMR | -0.05 | 14 | 15.2 / 13.5 (warns) | 219 / 188 (1121 / 1113) | 0.575, 0.651 | 8 / 8 |
+| WaspVK9 | 0.02 | 8 | 20.6 / 18.6 | 964 / 767 (6665 / 6623) | 0.637, 0.616 | 10 / 10 |
+
+The shipped HaldenPDW4 (before the flash hider) gave 0 / 0 muzzle-end px (1853 / 1823 with nothing
+in front): the support hand's fingers covered the barrel end. `tip_px_min` 60 sits between that and
+the lowest passing weapon (Bastion12, 93 px on 16:9). Most of a muzzle end's "nothing in front"
+pixels are its far side, hidden by the barrel's own near wall when the gun is seen from behind at
+15-20 degrees; the visible part is the crescent of the last 15 mm, so the counts are small next to
+the totals and still match the renders (`fp_preview.py`, the same hip pose and hands).
+
+The only new fail is HaldenPDW4's polymer handguard at 1.01 % metallic (limit 1 %): the metal is the
+same area as before (1.45 cm2 now, 1.46 then), but the rebuild moved 2.3 cm2 of the handguard region's faces under the
+flash hider ("muzzle_device", 115.6 cm2, 97 % metal, bake error 7.5 %), so the share rose from
+1.00 %. The other fails are as before (texel density, bake error, lumpiness, Wasp's 2048 maps,
+Tallow and Morrow metallic); "fp seen" numbers moved with the new hip view.
