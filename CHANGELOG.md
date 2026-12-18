@@ -33,6 +33,16 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   when the phone is turned over. The screen side is held while recording.
 - Clips and recaps are recorded in 16:9, 1920 x 1080, the game's own view.
   The watermark keeps its pixel size and sits inside each format's safe zone.
+- Landscape review fixes: the 9:16 version of a clip keeps sound and
+  picture in step even when the game dropped frames while recording; the
+  origin marker sits in the middle of the host's screen, so friends line up
+  the same whichever way up the host holds the phone; shots go exactly
+  through the crosshair on both landscape sides; on squarer screens (iPad,
+  foldables) the hip weapon moves in so it stays on screen; Android
+  turns off Vulkan pre-transform so recorded clips come out upright on both
+  sides; ML Kit reads how the back camera is mounted; old clips and their
+  sound files are cleared from the cache at start-up; the toast and kill
+  feed no longer overlap.
 - If Defend the Room or a multiplayer match hits an error while playing, the
   game now returns to the menu and says so, in every build, instead of
   freezing. A part that fails at start-up no longer leaves pieces of itself

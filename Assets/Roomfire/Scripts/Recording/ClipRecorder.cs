@@ -50,6 +50,28 @@ namespace Roomfire.Recording
             _audio = listenerGo.GetComponent<AudioTap>();
             if (_audio == null) _audio = listenerGo.AddComponent<AudioTap>();
             _export = VerticalExport.Create(transform);
+            PruneOldClips();
+        }
+
+        /// <summary>
+        /// Clips, their audio sidecars (about 11 MB a minute) and 9:16 cuts live in the cache only
+        /// until they are shared or saved; whatever an earlier run of the app left there is removed.
+        /// </summary>
+        private static void PruneOldClips()
+        {
+            var dir = Path.Combine(Application.temporaryCachePath, "clips");
+            if (!Directory.Exists(dir)) return;
+            var launched = DateTime.UtcNow - TimeSpan.FromSeconds(Time.realtimeSinceStartupAsDouble);
+            try
+            {
+                foreach (var file in Directory.GetFiles(dir))
+                {
+                    try { if (File.GetLastWriteTimeUtc(file) < launched) File.Delete(file); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            }
+            catch (IOException) { }
         }
 
         public void Toggle()

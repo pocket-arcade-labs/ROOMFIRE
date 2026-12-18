@@ -166,6 +166,7 @@
 .rf-menu-note { font-size: var(--rf-type-caption); color: var(--rf-ink-dim); margin-top: var(--rf-space-1); -unity-font: var(--rf-font-medium); }
 
 #brand { width: 600px; height: 420px; -unity-background-scale-mode: scale-to-fit; align-self: center; }
-/* Toast: top centre, under the top bar and the score plates, never wider than a reading line. */
-#toast { position: absolute; left: 50%; top: 232px; max-width: 1200px; translate: -50% 0; }
+/* Toast: top centre, under the top bar and the score plates; 800 wide at most, so it clears the
+   kill feed (at most 480 wide from the right edge) on 16:9 and wider screens. */
+#toast { position: absolute; left: 50%; top: 232px; max-width: 800px; translate: -50% 0; }
 #toast-text { -unity-text-align: middle-center; white-space: normal; }

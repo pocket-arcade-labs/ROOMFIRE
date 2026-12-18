@@ -18,7 +18,8 @@ in a normally lit room. Record device, OS version and build number.
       match records normally (its recap is its own, not the last match's) and
       play does not stutter from encoding.
 - [ ] Cam Mode REC while a recap is still building says so and records nothing.
-- [ ] Recap is 1080x1920, 19–34 s, intro → highlights → stats → outro.
+- [ ] Recap is 1920x1080 (16:9), 19–34 s, intro → highlights → stats → outro;
+      VERTICAL gives a 1080x1920 version with tall cards.
 - [ ] Cuts land on beats; the final kill is included; no frozen frames.
 - [ ] Stats card matches the scoreboard (kills, K/D, accuracy, MVP badge).
 - [ ] Watermark appears exactly once on every frame (not doubled in creator mode).
@@ -29,6 +30,15 @@ in a normally lit room. Record device, OS version and build number.
 - [ ] TikTok, Reels, Stories, WhatsApp each open with the video attached.
 - [ ] SAVE puts the file in Photos / Movies/ROOMFIRE; SAVE FULL MATCH in creator mode.
 - [ ] Cam Mode REC clip also opens the share screen.
+- [ ] VERTICAL on a 60 s clip recorded while the game was busy (below 30 fps):
+      sound and picture still match at the end of the 9:16 file.
+- [ ] Android, Full HUD: a clip recorded on each landscape side comes out
+      upright (Vulkan pre-transform is off, DECISIONS 89).
+- [ ] On a 19.5:9 or 20:9 phone the 16:9 file is a centre crop of the
+      screen: a little of each side is cut (expected), FIRE and RELOAD may be
+      partly out of a Full-HUD clip.
+- [ ] Old clips, their `.pcm` sound files and `_9x16` files are gone from the
+      app's cache after the app is restarted.
 
 ## Known issues
 - Pausing Defend the Room (MENU) freezes the game, but the match recording runs

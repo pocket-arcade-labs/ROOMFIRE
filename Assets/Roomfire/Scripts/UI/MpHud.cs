@@ -316,6 +316,22 @@ namespace Roomfire.UI
             _markerImage.style.height = size;
         }
 
+        /// <summary>
+        /// Where the origin marker's centre is on the glass, in metres from the screen centre (x right,
+        /// y up). The marker is centred in the safe area, so this is half the difference of the safe
+        /// insets: zero on iPhones (equal side insets), a few millimetres on an Android phone with a
+        /// one-sided cutout. It flips with the screen side, as the cutout does.
+        /// </summary>
+        public static Vector2 MarkerCentreOffsetMeters()
+        {
+            float dpi = UnityEngine.Screen.dpi > 50f ? UnityEngine.Screen.dpi : FallbackDpi;
+            var safe = UnityEngine.Screen.safeArea;
+            if (safe.width < 1f || safe.height < 1f) return Vector2.zero;
+            float dx = safe.center.x - UnityEngine.Screen.width * 0.5f;
+            float dy = safe.center.y - UnityEngine.Screen.height * 0.5f;
+            return new Vector2(dx, dy) * (0.0254f / dpi);
+        }
+
         public void ShowScan(string title, string text)
         {
             _scanTitle.text = title;

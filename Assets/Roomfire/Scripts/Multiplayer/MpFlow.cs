@@ -311,7 +311,7 @@ namespace Roomfire.Multiplayer
         private void OnShowMarker()
         {
             if (_state != State.HostLobby) return;
-            _marker.AnchorAsHostScreen(_rig.WorldCamera.transform);
+            _marker.AnchorAsHostScreen(_rig.WorldCamera.transform, MpHud.MarkerCentreOffsetMeters());
             SendOrigin(-1);
             _hud.ShowMarker(OriginMarker.Texture, OriginMarker.ScreenWidthMeters);
             _state = State.HostMarker;
@@ -557,7 +557,7 @@ namespace Roomfire.Multiplayer
             WeaponHudRequested?.Invoke(false, null);
             if (_session.IsHost)
             {
-                _marker.AnchorAsHostScreen(_rig.WorldCamera.transform);
+                _marker.AnchorAsHostScreen(_rig.WorldCamera.transform, MpHud.MarkerCentreOffsetMeters());
                 SendOrigin(-1);
                 _hud.ShowMarker(OriginMarker.Texture, OriginMarker.ScreenWidthMeters);
                 _state = State.HostMarker;

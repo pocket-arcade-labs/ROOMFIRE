@@ -1,5 +1,9 @@
 package com.pocketarcade.roomfire;
 
+import android.content.Context;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraManager;
+
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.segmentation.Segmentation;
 import com.google.mlkit.vision.segmentation.SegmentationMask;
@@ -31,6 +35,26 @@ public final class BodySegmenter {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /**
+     * How the first back camera is mounted, in degrees clockwise from the natural orientation
+     * (Camera2 SENSOR_ORIENTATION): 90 on nearly every phone, 270 on a few. 90 if it cannot be read.
+     */
+    public static int backSensorOrientation(Context context) {
+        try {
+            CameraManager cameras = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
+            for (String id : cameras.getCameraIdList()) {
+                CameraCharacteristics c = cameras.getCameraCharacteristics(id);
+                Integer facing = c.get(CameraCharacteristics.LENS_FACING);
+                Integer orientation = c.get(CameraCharacteristics.SENSOR_ORIENTATION);
+                if (facing != null && facing == CameraCharacteristics.LENS_FACING_BACK && orientation != null)
+                    return orientation;
+            }
+        } catch (Throwable t) {
+            // fall through to the common mounting
+        }
+        return 90;
     }
 
     /** Starts segmenting a frame unless one is still running. Returns false if skipped. */

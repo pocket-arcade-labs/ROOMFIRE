@@ -31,13 +31,15 @@
 }
 
 /* Marker screen is plain white so the camera sees maximum contrast. */
-.rf-mp__marker { position: absolute; left: 0; top: 0; right: 0; bottom: 0; flex-direction: row; align-items: center; justify-content: center; padding: var(--rf-space-3) var(--rf-space-6); }
-/* Landscape: the 5 cm square takes most of the phone's short side, so it stands on its own on the
-   left and the words and DONE sit beside it. */
-.rf-mp__marker-side { width: 640px; margin-left: var(--rf-space-8); }
-.rf-mp__marker-title { font-size: var(--rf-type-title); -unity-font: var(--rf-font-bold); color: rgb(14, 15, 16); margin-bottom: var(--rf-space-1); }
+.rf-mp__marker { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+/* Landscape: the 5 cm square sits in the middle of the screen, so its centre is the screen's centre
+   (the shared origin is taken there, decision 89); the words sit in a narrow strip on the left and
+   DONE on the right. Strips stay 400 wide so they clear the square on a 16:9 iPhone SE. */
+.rf-mp__marker-image { position: absolute; left: 50%; top: 50%; translate: -50% -50%; -unity-background-scale-mode: scale-to-fit; flex-shrink: 0; }
+.rf-mp__marker-side { position: absolute; left: var(--rf-space-3); top: 50%; translate: 0 -50%; width: 400px; }
+.rf-mp__marker-done { position: absolute; right: var(--rf-space-3); top: 50%; translate: 0 -50%; width: 400px; margin-top: 0; }
+.rf-mp__marker-title { font-size: var(--rf-type-title); white-space: normal; -unity-font: var(--rf-font-bold); color: rgb(14, 15, 16); margin-bottom: var(--rf-space-1); }
 .rf-mp__marker-text { font-size: var(--rf-type-caption); -unity-font: var(--rf-font-medium); color: rgb(60, 62, 64); white-space: normal; margin-bottom: var(--rf-space-3); }
-.rf-mp__marker-image { -unity-background-scale-mode: scale-to-fit; flex-shrink: 0; }
 
 .rf-mp__scan { position: absolute; left: 0; top: 0; right: 0; bottom: 0; flex-direction: row; align-items: center; justify-content: space-between; padding: var(--rf-space-3); }
 /* Landscape: what to scan on the left, the frame in the middle of the screen, CANCEL on the right. */
@@ -64,6 +66,7 @@
 .rf-mp__feed-line {
     font-size: var(--rf-type-body); -unity-font: var(--rf-font-semibold); color: var(--rf-ink); background-color: var(--rf-plate);
     padding: 6px 12px; margin-bottom: 6px; border-radius: var(--rf-radius); border-width: 2px; border-color: rgba(0, 0, 0, 0);
+    max-width: 480px; white-space: normal; -unity-text-align: middle-right;
 }
 /* A line about the local player (their kill, their death, their killstreak) is ringed in ink. */
 .rf-mp__feed-line--mine { border-color: var(--rf-ink); }
@@ -115,7 +118,7 @@
     font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-ink); letter-spacing: 1px;
     background-color: var(--rf-plate-strong); border-width: 2px; border-color: var(--rf-ink); border-radius: var(--rf-radius);
 }
-.rf-mp__overcharge { position: absolute; left: 0; right: 0; top: 70%; -unity-text-align: middle-center; color: var(--rf-accent); letter-spacing: 3px; }
+.rf-mp__overcharge { position: absolute; left: 0; right: 0; top: 72%; -unity-text-align: middle-center; color: var(--rf-accent); letter-spacing: 3px; }
 .rf-mp__xp { margin-top: var(--rf-space-1); }
 .rf-mp__xp-track { align-self: stretch; height: 6px; background-color: var(--rf-hairline); margin: var(--rf-space-1) 0 var(--rf-space-2); }
 .rf-mp__xp-fill { height: 6px; width: 0; background-color: var(--rf-ink); }

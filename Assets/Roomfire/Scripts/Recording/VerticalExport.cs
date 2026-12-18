@@ -112,7 +112,8 @@ namespace Roomfire.Recording
         private VideoPlayer _player;
         private FrameCompositor _compositor;
         private PcmSidecar.Reader _pcm;
-        private long _playerFrame = -1, _delivered, _pushed;
+        private long _playerFrame = -1, _pushed;
+        private double _frameTime, _deliveredSeconds;
         private bool _frameArrived, _encoding;
         private string _output;
         private float[] _audio;
@@ -185,7 +186,7 @@ namespace Roomfire.Recording
             _player.skipOnDrop = false;
             _player.waitForFirstFrame = true;
             _player.sendFrameReadyEvents = true;
-            _player.frameReady += (p, idx) => { _playerFrame = idx; _frameArrived = true; };
+            _player.frameReady += (p, idx) => { _playerFrame = idx; _frameTime = p.time; _frameArrived = true; };
             _player.url = source;
             _player.Prepare();
             until = Time.realtimeSinceStartup + 5f;
@@ -195,11 +196,12 @@ namespace Roomfire.Recording
             _playerFrame = -1;
 
             long frames = (long)_player.frameCount;
+            double length = _player.length > 0 ? _player.length : frames / (double)ClipRecorder.Fps;
             double rate = _player.frameRate > 1 ? _player.frameRate : ClipRecorder.Fps;
             ClipRecorder.OutputSize(ClipAspect.Vertical, out int w, out int h);
             _compositor = new FrameCompositor(w, h, RecordingSettings.Watermark) { BurnWatermark = true };
             _compositor.FrameReady += OnFrame;
-            _delivered = 0;
+            _deliveredSeconds = 0;
             _audio = new float[_pcm.SampleRate * _pcm.Channels / 10];
 
             var config = new EncoderConfig
@@ -219,26 +221,34 @@ namespace Roomfire.Recording
             if (!ClipEncoder.Begin(_output, config)) { Fail(failed, "The 9:16 cut could not be made on this phone"); yield break; }
             _encoding = true;
 
-            for (long f = 0; f < frames; f++)
+            // The clip is variable frame rate: the recorder stamps real time and skips frames when the
+            // game runs slow. So step through the decoded frames in order and stamp each with its own
+            // presentation time (not index / rate), and feed the real-time audio up to that time.
+            // The first frame is sought explicitly, so frame 0 is never skipped.
+            long lastPts = -1;
+            for (long n = 0; n <= frames + 1; n++)
             {
-                if (f != _playerFrame)
-                {
-                    _frameArrived = false;
-                    if (f == _playerFrame + 1) _player.StepForward();
-                    else _player.frame = f;
-                    float deadline = Time.realtimeSinceStartup + 2f;
-                    while (!_frameArrived && Time.realtimeSinceStartup < deadline) yield return null;
-                }
+                _frameArrived = false;
+                if (n == 0) _player.frame = 0;
+                else _player.StepForward();
+                float deadline = Time.realtimeSinceStartup + 2f;
+                while (!_frameArrived && Time.realtimeSinceStartup < deadline) yield return null;
+                if (!_frameArrived) break; // past the last frame
                 var tex = _player.texture;
-                if (tex == null) continue;
-                while (!_compositor.CanSubmit || !ClipEncoder.CanAcceptVideo)
+                long pts = (long)(_frameTime * 1_000_000.0);
+                if (tex != null && pts > lastPts)
                 {
-                    if (ClipEncoder.State == EncoderState.Failed) { Fail(failed, "The 9:16 cut could not be made on this phone"); yield break; }
-                    yield return null;
+                    while (!_compositor.CanSubmit || !ClipEncoder.CanAcceptVideo)
+                    {
+                        if (ClipEncoder.State == EncoderState.Failed) { Fail(failed, "The 9:16 cut could not be made on this phone"); yield break; }
+                        yield return null;
+                    }
+                    _compositor.Submit(tex, false, pts);
+                    lastPts = pts;
+                    PushAudioUpTo(_deliveredSeconds);
                 }
-                _compositor.Submit(tex, false, (long)(f / rate * 1_000_000.0));
-                PushAudioUpTo(_delivered / rate);
-                progress?.Invoke(0.95f * (f + 1) / Math.Max(1, frames));
+                progress?.Invoke(0.95f * Mathf.Clamp01((float)(_frameTime / Math.Max(1e-3, length))));
+                if (frames > 0 && _playerFrame >= frames - 1) break;
             }
 
             _compositor.Flush();
@@ -260,7 +270,7 @@ namespace Roomfire.Recording
         private void OnFrame(NativeArray<byte> nv12, long pts)
         {
             ClipEncoder.PushVideo(nv12, pts);
-            _delivered++;
+            _deliveredSeconds = pts / 1_000_000.0;
         }
 
         /// <summary>Feeds the sidecar's samples up to a time, in step with the delivered video.</summary>

@@ -1562,9 +1562,10 @@ Format: date — decision — why.
       to the clip (`<clip>.mp4.pcm`). The recap is re-rendered at 9:16 from
       the match recording instead, so its cards are laid out tall. Clean
       HUD's crosshair is sized from the short side.
-    - Not done: the world camera's principal point offset is still ignored;
-      the room photo behind the fp_preview renders is portrait and is
-      cover-cropped, so the room looks about 1.5x larger than on the device.
+    - Not done: the world camera's principal point offset is still ignored
+      (handled since 89); the room photo behind the fp_preview renders is
+      portrait and is cover-cropped, so the room looks about 1.5x larger than
+      on the device. Review fixes to this entry: 89.
 
 86. **2026-12-18 — First-person hands: one generated glove asset, 2K maps,
     an 18-bone chain per side.** `tools/art/blender/build_hands.py` builds
@@ -1676,3 +1677,52 @@ Format: date — decision — why.
     - Inspect has no touch button: the HUD layouts are being reworked for
       landscape in parallel, so `WeaponRig.Inspect()` is public and the
       editor's V key calls it through `PlayerInputState`.
+
+89. **2026-12-18 — Review fixes to 85 (landscape).**
+    - 9:16 clip export: the source clip is variable frame rate (the recorder
+      stamps real time and skips frames when the game is slow), so
+      `VerticalExport` steps through the decoded frames in order, stamps
+      each with its own presentation time (`VideoPlayer.time` at
+      `frameReady`) and feeds the real-time PCM sidecar up to the last
+      delivered frame's time. Counting frames at a fixed rate made a clip
+      that lost 5% of its frames 3 s out of sync by the end of a minute. The
+      first frame is sought explicitly (frame 0), here and in the recap's
+      first seek, so frame 0 is never skipped.
+    - Shared origin: the host's marker now sits in the middle of the safe
+      area (words in a 400-unit strip on the left, DONE on the right; both
+      clear the square on a 16:9 iPhone SE). In 85 it sat about 2.4 cm left
+      of centre while the lens swaps sides with the landscape side, so the
+      error was about 3.6 cm one way up and 8.4 cm the other. The anchor adds
+      the marker's offset from the screen centre that the code knows (half
+      the difference of the safe insets, from `Screen.safeArea` and dpi),
+      so it is the same either way up. The lens's own offset from the screen
+      centre (about 1 to 6 cm, per model) is still accepted; a per-model
+      table could remove it.
+    - Shots go through the screen centre (`ViewportPointToRay(0.5, 0.5)`)
+      rather than along `cam.forward`: the AR projection carries the lens's
+      principal-point offset, and the error flipped sign between the sides.
+    - Squarer screens: iPad (still a target device) and foldable inner
+      screens are not designed for. The hip pose's x is scaled by
+      min(1, aspect / (16/9)) at runtime so the weapon stays on screen. iOS
+      sets `requiresFullScreen`, which a locked orientation needs on iPad.
+      Whether iPad is supported (or the build becomes iPhone only) is the
+      owner's call and is still open.
+    - Android: `vulkanEnablePreTransform` is set off explicitly. With it on,
+      the swapchain stays in the panel's portrait orientation and Unity
+      rotates while drawing, which only happens in landscape; screen
+      captures (the Full-HUD clip) and the AR background have come out turned
+      with it. Off costs a little GPU on some phones.
+    - ML Kit: the back camera's mounting is read from Camera2
+      (`SENSOR_ORIENTATION`, 90 if it cannot be read) instead of assumed 90.
+    - Clips, their PCM sidecars and 9:16 cuts left in the cache by an earlier
+      run of the app are deleted when the recorder starts.
+    - Layout: the toast is at most 800 wide and kill-feed lines at most 480,
+      so they cannot overlap; the overcharge label moved to 72% so it clears
+      the ammo prompt on 19.5:9.
+    - `ScreenOrientationPolicy` resets its hold count at subsystem
+      registration, for play mode without a domain reload.
+    - Left as is: the Clean-HUD recording crosshair (sized from the frame's
+      short side) and the HUD crosshair (spread-driven) are drawn separately
+      and are close but not identical; the ARKit stencil turns (0 and 180)
+      were checked and are right. Recordings on 19.5:9 and 20:9 phones are a
+      centre crop to 16:9, about 9% off each side.

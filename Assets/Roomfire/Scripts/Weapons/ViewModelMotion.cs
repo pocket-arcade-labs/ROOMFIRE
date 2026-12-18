@@ -126,7 +126,11 @@ namespace Roomfire.Weapons
                 animRot = _anim.OffsetRotation;
             }
 
-            Vector3 basePos = Vector3.Lerp(def.HipPosition, def.AimPosition, aimEase);
+            // The hip pose is solved for a 16:9 screen (decisions 85, 89); on a squarer screen (iPad 4:3, a
+            // foldable's inner panel) it moves in with the narrower view so the weapon stays on screen.
+            Vector3 hip = def.HipPosition;
+            hip.x *= Mathf.Min(1f, (float)Screen.width / Mathf.Max(1, Screen.height) / (16f / 9f));
+            Vector3 basePos = Vector3.Lerp(hip, def.AimPosition, aimEase);
 
             // The hip pose leans the weapon towards the crosshair; the aim pose pitches it so the sights line up on the eye.
             Quaternion baseRot = Quaternion.Slerp(Quaternion.Euler(def.HipRotation), Quaternion.Euler(def.AimRotation), aimEase);

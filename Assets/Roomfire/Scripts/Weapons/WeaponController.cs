@@ -160,11 +160,15 @@ namespace Roomfire.Weapons
             Vector3 origin = cam.position;
             int pellets = Mathf.Max(1, s.Pellets);
             float spread = CurrentSpread;
+            // Through the screen centre, where the crosshair is: the AR camera's projection carries the
+            // lens's principal-point offset, so cam.forward is a little off the centre, and the error
+            // flips sign between the two landscape sides.
+            Vector3 aim = _camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f)).direction;
 
             var ev = new ShotEvent { WeaponId = s.Id, Origin = origin, AmmoLeft = AmmoInMag };
             for (int p = 0; p < pellets; p++)
             {
-                Vector3 dir = SpreadDirection(cam, spread);
+                Vector3 dir = SpreadDirection(cam, aim, spread);
                 if (p == 0) ev.Direction = dir;
                 if (Physics.Raycast(origin, dir, out RaycastHit hit, s.MaxRange > 0 ? s.MaxRange : 50f, _rayMask, QueryTriggerInteraction.Ignore))
                 {
@@ -201,13 +205,13 @@ namespace Roomfire.Weapons
             return false;
         }
 
-        private Vector3 SpreadDirection(Transform cam, float halfAngleDeg)
+        private Vector3 SpreadDirection(Transform cam, Vector3 aim, float halfAngleDeg)
         {
-            if (halfAngleDeg <= 0f) return cam.forward;
+            if (halfAngleDeg <= 0f) return aim;
             // Uniform within a disc, mapped to the cone: no allocations, deterministic per seed.
             double r = Math.Sqrt(_rng.NextDouble()) * Math.Tan(halfAngleDeg * Mathf.Deg2Rad);
             double a = _rng.NextDouble() * Math.PI * 2.0;
-            Vector3 d = cam.forward + cam.right * (float)(r * Math.Cos(a)) + cam.up * (float)(r * Math.Sin(a));
+            Vector3 d = aim + cam.right * (float)(r * Math.Cos(a)) + cam.up * (float)(r * Math.Sin(a));
             return d.normalized;
         }
 

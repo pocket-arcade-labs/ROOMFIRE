@@ -112,6 +112,9 @@ namespace Roomfire.EditorTools
             // bottom edge goes to the game, and the home indicator fades while it is not touched.
             PlayerSettings.iOS.deferSystemGesturesMode = UnityEngine.iOS.SystemGestureDeferMode.BottomEdge;
             PlayerSettings.iOS.hideHomeButton = true;
+            // Landscape-only on iPad (still a target device; whether iPad is supported is open, decision 89)
+            // needs full screen: no Split View or Slide Over, as App Store review asks of a locked orientation.
+            PlayerSettings.iOS.requiresFullScreen = true;
 
             // Android: ARCore needs API 24+; we use 29 for MediaStore without storage permission.
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
@@ -121,6 +124,11 @@ namespace Roomfire.EditorTools
             PlayerSettings.Android.renderOutsideSafeArea = true;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
+            // Vulkan pre-transform renders into a swapchain kept in the panel's natural (portrait)
+            // orientation and rotates while drawing. Landscape-only always takes that path, and screen
+            // captures (the Full-HUD clip) and the AR camera background have come out turned with it.
+            // Off: the compositor rotates instead, at a small GPU cost on some phones (decision 89).
+            PlayerSettings.vulkanEnablePreTransform = false;
 
             // Input System only.
             var player = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);

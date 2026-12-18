@@ -56,8 +56,8 @@
             <ui:VisualElement class="rf-mp__marker-side">
                 <ui:Label text="HOLD THIS PHONE STILL" class="rf-mp__marker-title" />
                 <ui:Label text="Friends point their camera at this square until it locks." class="rf-mp__marker-text" />
-                <ui:Button name="mp-marker-done" text="DONE" class="rf-cta" />
             </ui:VisualElement>
+            <ui:Button name="mp-marker-done" text="DONE" class="rf-cta rf-mp__marker-done" />
         </ui:VisualElement>
 
         <!-- Client: scanning the join QR or the origin marker -->

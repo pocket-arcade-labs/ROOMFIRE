@@ -13,6 +13,10 @@ namespace Roomfire
     {
         private static int _holds;
 
+        // Play mode without a domain reload keeps statics: start each run with no holds.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetHolds() => _holds = 0;
+
         public static bool IsLandscape(ScreenOrientation o) =>
             o == ScreenOrientation.LandscapeLeft || o == ScreenOrientation.LandscapeRight;
 

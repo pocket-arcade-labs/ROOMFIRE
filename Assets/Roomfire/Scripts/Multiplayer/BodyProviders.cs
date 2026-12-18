@@ -103,8 +103,8 @@ namespace Roomfire.Multiplayer
         private const float Interval = 0.2f;
         private const float MaxMaskAge = 0.5f;
         private const string JavaClass = "com.pocketarcade.roomfire.BodySegmenter";
-        /// <summary>Back camera mounting, degrees clockwise from the natural portrait (Camera2 SENSOR_ORIENTATION).</summary>
-        private const int BackSensorOrientation = 90;
+        /// <summary>Back camera mounting, degrees clockwise from the natural portrait (Camera2 SENSOR_ORIENTATION), read once; 90 until read.</summary>
+        private readonly int _backSensorOrientation = 90;
 
         private readonly ARCameraManager _camera;
         private readonly AndroidJavaClass _java;
@@ -123,6 +123,12 @@ namespace Roomfire.Multiplayer
             {
                 _java = new AndroidJavaClass(JavaClass);
                 _available = _java.CallStatic<bool>("available");
+                if (_available)
+                {
+                    using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                    using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                        _backSensorOrientation = _java.CallStatic<int>("backSensorOrientation", activity);
+                }
             }
             catch (System.Exception e)
             {
@@ -150,9 +156,9 @@ namespace Roomfire.Multiplayer
             }
             System.Buffer.BlockCopy(_luma, 0, _send, 0, _luma.Length);
             // The back camera's sensor is mounted 90 degrees from the phone's natural portrait on
-            // nearly every phone; less the display's turn that is 0 in LandscapeLeft and 180 in
+            // nearly every phone (270 on a few, read from Camera2 above); less the display's turn that is 0 in LandscapeLeft and 180 in
             // LandscapeRight, so ML Kit sees the people upright and returns an upright mask.
-            _java.CallStatic<bool>("submit", _send, w, h, BodyMaskMap.SensorRotation(BackSensorOrientation, BodyMask.Display));
+            _java.CallStatic<bool>("submit", _send, w, h, BodyMaskMap.SensorRotation(_backSensorOrientation, BodyMask.Display));
         }
 
         public bool BodyAt(Vector2 vp)

@@ -67,20 +67,25 @@ namespace Roomfire.Multiplayer
         /// Later showings keep the origin and record where the screen now is in shared space, so
         /// late joiners line up with everyone else.
         /// </summary>
-        public void AnchorAsHostScreen(Transform camera)
+        /// <param name="markerOffsetMeters">Where the marker's centre is on the glass relative to the
+        /// screen centre (x right, y up), from <c>MpHud.MarkerCentreOffsetMeters</c>. The marker is
+        /// centred on the screen in landscape, so what is left uncorrected is the lens's own offset
+        /// from the screen centre (about 1-6 cm, per model; decision 89).</param>
+        public void AnchorAsHostScreen(Transform camera, Vector2 markerOffsetMeters = default)
         {
+            var markerPosition = camera.position + camera.right * markerOffsetMeters.x + camera.up * markerOffsetMeters.y;
             var outward = -camera.forward;
             outward.y = 0f;
             var rot = outward.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(outward.normalized) : Quaternion.identity;
             if (!SharedOrigin.Anchored)
             {
-                SharedOrigin.Anchor(camera.position, rot);
+                SharedOrigin.Anchor(markerPosition, rot);
                 MarkerSharedPosition = Vector3.zero;
                 MarkerSharedYaw = 0f;
             }
             else
             {
-                MarkerSharedPosition = SharedOrigin.ToShared(camera.position);
+                MarkerSharedPosition = SharedOrigin.ToShared(markerPosition);
                 MarkerSharedYaw = SharedOrigin.SharedYaw(rot);
             }
             Anchored?.Invoke();

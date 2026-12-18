@@ -236,7 +236,7 @@ namespace Roomfire.Recording
             if (target == _playerFrame) yield break;
 
             _frameArrived = false;
-            if (target == _playerFrame + 1) _player.StepForward();
+            if (_playerFrame >= 0 && target == _playerFrame + 1) _player.StepForward(); // a fresh player seeks, so frame 0 is not skipped
             else _player.frame = target;
             float deadline = Time.realtimeSinceStartup + 2f;
             while (!_frameArrived && Time.realtimeSinceStartup < deadline) yield return null;
