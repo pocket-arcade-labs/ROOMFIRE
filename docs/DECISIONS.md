@@ -794,7 +794,7 @@ Format: date — decision — why.
     its colour already and reflectionIntensity does not scale probes. Unset,
     the global reads as white. In Roomfire/Weapon the reflection is now
     env x tint x EnvBRDFApprox(F0, p, N.V) x SO x H, where EnvBRDFApprox is
-    Karis' fit of the split-sum term (0.18 in the case above), SO =
+    Karis' fit of the split-sum term (0.12 in the case above), SO =
     saturate((N.V + AO)^(2^(-16 r - 1)) - 1 + AO) (Lagarde and de Rousiers,
     stronger at grazing and on smooth surfaces) and H = saturate(1 + 1.3 R.Ng)²
     fades reflections a normal map tilts under the geometric surface. The rim
@@ -867,3 +867,67 @@ Format: date — decision — why.
     questions for a device test, not made here. The interior's light
     positions are not the photo's, so the preview's reflections of the room
     are a stand-in, as before.
+
+70. **2026-12-18 — Coated steel and aluminium are dielectric; review fixes
+    to entries 67 to 69.** Entry 68's metal finishes made the board problem
+    worse in places. Manganese phosphate, type III hard anodising and
+    dry-film paint are non-metal coatings with F0 about 0.04, not metal with
+    F0 0.2: under the fitted environment term, F0 0.21 at perceptual
+    roughness 0.55 to 0.62 reflects 0.18 to 0.22 at N.V 0.1 to 0.3, a
+    dielectric 0.08 to 0.12, and specular occlusion cannot help on tops
+    (AO 1). The URP Lit fallback was hit hardest: its grazing term
+    saturate(smoothness + reflectivity) is about 1 for metallic 0.95, so
+    coated steel at N.V 0.1 reflected about 0.56 against 0.17 before, and the
+    MorrowM60R feed cover went back to neutral chalky grey (84, 79, 73) on
+    every device on the fallback. Entry 67's claim that the fallback is fine
+    because "its reflection is still scaled to the room" did not hold with
+    metal maps. Now in `weapon_from_mesh.py`: steel (0.033, 0.032, 0.031)
+    roughness 0.55, anod 0.039 at 0.50, anod_dark 0.027 at 0.52, mag 0.047
+    at 0.50, all metallic 0 (linear colours); they part from the polymer by
+    roughness, the polymer going to 0.70 (polymer_tan 0.72). Blued stays
+    metal at metallic 1 with F0 (0.140, 0.144, 0.155), near neutral (entry
+    68's (0.200, 0.212, 0.245) was too light and blue for nitride); bare stays
+    metal; worn edges still go to metallic 1 with the bare colour. The dust
+    film lowers metallic by at most a tenth (was a fifth), so metal stays at
+    0.9 or more: at 0.6 to 0.9 (13 to 30% of the texels in entry 68's
+    builds) URP gave the metal's 0.2 colour to the diffuse, lighter than the
+    polymer. All six are rebuilt at their normal settings: texels at
+    metallic 0.6 to 0.9 now 0.07 to 0.31%; metallic above 0.8 WaspVK9 36%
+    (blued slide), HaldenPDW4 50% (blued), Bastion12 0.9% (bare), the others
+    0; non-metal base colour 0.027 to 0.036 (TallowDMR with walnut 0.067,
+    0.038, 0.026); LOD0 unchanged (9000, 14800, Bastion12 14799); bake bad
+    area 0.64 to 1.79%. Measured with `fp_preview.py` on the board's room
+    photo (3610 K, level 0.648), aim pose, before (4c85f2d) and after, sRGB:
+    weapon shader, MorrowM60R feed cover (520, 1760) (76, 58, 38) to
+    (68, 51, 33), (300, 1900) (90, 68, 44) to (65, 48, 31), (540, 1900)
+    (65, 49, 31) to (43, 31, 19); CorvinAR7 castle nut (540, 1880)
+    (76, 59, 39) to (68, 51, 34), polymer stock top (540, 2100) (55, 42, 26)
+    to (54, 40, 26). URP Lit: feed cover (520, 1760) (84, 79, 73) to
+    (61, 53, 46), (300, 1900) (86, 78, 70) to (59, 50, 41), castle nut
+    (84, 79, 73) to (63, 54, 46). Tops are at luma 50 to 53, near the target
+    of 50 but not under it: on them the reflection of the interior (about
+    0.03 linear) still outweighs the diffuse (0.02), so darker would need the
+    interior and ambient decision below. A `--shader lit` before / after pair
+    is now a required check on the board for any change to weapon maps or
+    lighting, beside the weapon shader's.
+    Other fixes. ArLightEstimator only fades the reflection tint to white
+    when a probe with a texture contains the camera (the probe's local frame
+    and extents, both in session space; an infinite probe contains every
+    point): with ARKit's automatic placement, early in a session or after
+    walking into another room, the view model is often outside every probe
+    and URP still shows the generated interior, which then needs the tint.
+    Entry 67's and the shader comment's EnvBRDFApprox example (perceptual
+    roughness 0.55, N.V 0.05, F0 0.04) is 0.12, not 0.18. `fp_preview.py`
+    names the game's constants in one block (smoothness cap 0.7, knee 0.55,
+    rim 0.25 / 8, grain, horizon k 1.3, the c0 / c1 fit, the 0.1 / 1
+    reflection clamp, the 0.25 tint floor, ambient 0.50 / 0.20) and
+    `tools/ci/repo_checks.py` fails if any differs from the shader's
+    property defaults and code, ProjectSetup.WeaponLook or LightMath.
+    Open, to decide before device tuning: the interior is normalised to a
+    sphere mean of 0.2 L, while the ambient SH T L (0.35 + 0.15 n.y) is a
+    0.2 to 0.5 L environment, so the specular environment is about 0.4 to
+    0.6 of the diffuse one. They are left as they are: the ambient was set to
+    sit the weapon in the camera frame (entry 64) and the interior to the
+    frame's mean (entry 67); lowering the ambient to about 0.15 + 0.1 n.y
+    would make them one room and darken the guns further, which is a device
+    call.
