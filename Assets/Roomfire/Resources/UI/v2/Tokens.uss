@@ -82,6 +82,12 @@
     --rf-fs-field: 48px;
     --rf-tag-h: 60px;
     --rf-seat-h: 136px;
+    --rf-ic-32: 38px;
+    --rf-ic-40: 48px;
+    --rf-lvl-fs: 41px;
+    --rf-mode-w: 392px;
+    --rf-weapon-w: 340px;
+    --rf-stepper-value-w: 160px;
 }
 
 .rf-v2.rf-text--xl {
@@ -92,6 +98,12 @@
     --rf-fs-field: 56px;
     --rf-tag-h: 68px;
     --rf-seat-h: 152px;
+    --rf-ic-32: 45px;
+    --rf-ic-40: 56px;
+    --rf-lvl-fs: 48px;
+    --rf-mode-w: 392px;
+    --rf-weapon-w: 392px;
+    --rf-stepper-value-w: 184px;
 }
 
 /* bright room: plates rise to .92 so ink-3 and ally hold contrast over white (spec 2.2) */

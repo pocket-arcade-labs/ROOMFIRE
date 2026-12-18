@@ -5,4 +5,4 @@
 .rf-backdrop { -unity-background-scale-mode: scale-and-crop; }
 .rf-screen { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .rf-frame__topband { position: absolute; left: 152px; top: 40px; width: 1816px; }
-.rf-frame__primary { position: absolute; left: 1538px; top: 761px; width: 430px; }
+.rf-frame__primary { position: absolute; left: 1538px; bottom: 89px; width: 430px; }

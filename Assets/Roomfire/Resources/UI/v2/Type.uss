@@ -1,8 +1,13 @@
 /* ROOMFIRE UI v2 type roles (spec 2.1). One family, Saira, in four static instances, plus
    Rubik for Hebrew names. Line boxes are baked into the fonts (USS has no line-height):
-   SemiCondensed 700 1.20, SemiCondensed 800 1.10, Normal 500 1.30, SemiExpanded 800 1.00,
+   SemiCondensed 700 1.20, SemiCondensed 800 1.02, Normal 500 1.30, SemiExpanded 800 0.90,
    caps centred in the box. Digits in the SemiCondensed and SemiExpanded instances are
    tabular, and case forms are frozen in. Caps are applied in code (UiText.Caps), Latin only.
+
+   Bidi: every role that can carry a player name or a sentence with one (title, card title, name,
+   label, eyebrow, body, field) uses the advanced text generator, which runs the Unicode bidi
+   algorithm, so "מאיה joined" and FSI/PDI isolates read right. Data, units and the display sizes
+   stay on the standard generator: digits and caps only, and it is cheaper.
 
    -unity-font here always resolves. UiV2FontSetup (ROOMFIRE > UI v2 > Build Font Assets)
    adds Generated/RfFonts.uss, which sets -unity-font-definition on the same selectors to SDF
@@ -19,15 +24,15 @@
 .rf-t-title, .rf-t-ctitle {
     -unity-font: url("../../../Fonts/Saira/SairaSemiCondensed-ExtraBold.ttf");
 }
-.rf-t-title { font-size: 48px; letter-spacing: 1px; }
-.rf-t-ctitle { font-size: var(--rf-fs-ctitle); letter-spacing: 0.5px; }
+.rf-t-title { font-size: 48px; letter-spacing: 1px; -unity-text-generator: advanced; }
+.rf-t-ctitle { font-size: var(--rf-fs-ctitle); letter-spacing: 0.5px; -unity-text-generator: advanced; }
 
 .rf-t-name, .rf-t-label, .rf-t-eyebrow, .rf-t-data, .rf-t-field {
     -unity-font: url("../../../Fonts/Saira/SairaSemiCondensed-Bold.ttf");
 }
 .rf-t-name { font-size: var(--rf-fs-name); letter-spacing: 1px; white-space: nowrap; -unity-text-generator: advanced; }
-.rf-t-label { font-size: var(--rf-fs-label); letter-spacing: 2px; }
-.rf-t-eyebrow { font-size: var(--rf-fs-label); letter-spacing: 1.5px; color: var(--rf-ink-2); }
+.rf-t-label { font-size: var(--rf-fs-label); letter-spacing: 2px; -unity-text-generator: advanced; }
+.rf-t-eyebrow { font-size: var(--rf-fs-label); letter-spacing: 1.5px; color: var(--rf-ink-2); -unity-text-generator: advanced; }
 .rf-t-data { font-size: var(--rf-fs-label); }
 .rf-t-data--48 { font-size: 48px; }
 .rf-t-data--64 { font-size: 64px; }
@@ -36,6 +41,7 @@
 .rf-t-body, .rf-t-unit {
     -unity-font: url("../../../Fonts/Saira/Saira-Medium.ttf");
 }
-.rf-t-body { font-size: var(--rf-fs-body); color: var(--rf-ink-2); }
+.rf-t-body { font-size: var(--rf-fs-body); color: var(--rf-ink-2); -unity-text-generator: advanced; }
 .rf-t-body--ink { color: var(--rf-ink); }
-.rf-t-unit { font-size: var(--rf-fs-label); color: var(--rf-ink-2); margin-left: 4px; }
+.rf-t-unit { font-size: var(--rf-fs-label); color: var(--rf-ink-2); margin-left: var(--rf-sp-4); }
+.rtl .rf-t-unit { margin-left: 0; margin-right: var(--rf-sp-4); }
