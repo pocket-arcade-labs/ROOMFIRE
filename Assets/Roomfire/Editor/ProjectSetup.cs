@@ -354,7 +354,7 @@ namespace Roomfire.EditorTools
                 var metallicSmoothness = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_MetallicSmoothness.png");
                 mat.SetTexture("_MetallicGlossMap", metallicSmoothness);
                 // Occlusion is read from green (Roomfire/Weapon and URP Lit alike), so a weapon that packs
-                // it into the metallic-smoothness green (CorvinAR7, DECISIONS 73) points the occlusion
+                // it into the metallic-smoothness green (CorvinAR7, DECISIONS 75) points the occlusion
                 // slot at that texture and ships no _Occlusion.png.
                 var occlusion = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_Occlusion.png");
                 mat.SetTexture("_OcclusionMap", occlusion != null ? occlusion : metallicSmoothness);

@@ -202,7 +202,7 @@ base = tex(image("_BaseColor.png", "sRGB"))
 ms = tex(image("_MetallicSmoothness.png", "Non-Color"))
 ms.image.alpha_mode = "CHANNEL_PACKED"                       # alpha is smoothness, not coverage
 nrm = tex(image("_Normal.png", "Non-Color"))
-# Occlusion: its own map, or packed into the metallic-smoothness green (DECISIONS 73). Either way
+# Occlusion: its own map, or packed into the metallic-smoothness green (DECISIONS 75). Either way
 # the green channel is read.
 occ_file = "_Occlusion.png" if os.path.isfile(os.path.join(ART, NAME + "_Occlusion.png")) else "_MetallicSmoothness.png"
 occ = tex(image(occ_file, "Non-Color"))

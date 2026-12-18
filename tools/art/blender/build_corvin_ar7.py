@@ -561,7 +561,7 @@ def part_grip(hi):
     g = [(y, max(z, -151.4)) for y, z in g]
 
     # Constant width: a taper bent the flat sides between the low and high poly's different vertex
-    # sets by more than the bake cage (DECISIONS 73).
+    # sets by more than the bake cage (DECISIONS 75).
     return [prism("Grip", g, -13.0, 13.0, "x")]
 
 

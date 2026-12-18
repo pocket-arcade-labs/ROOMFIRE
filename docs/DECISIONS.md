@@ -1069,3 +1069,66 @@ Format: date — decision — why.
     manual runs with upload keep androidAppBundle for Play. CiBuild picks
     buildAppBundle from the output extension unity-builder passes. Without an
     upload keystore the APK is debug-signed, which installs fine on a phone.
+
+75. **2026-12-18 — CorvinAR7 is modelled in parts, the gold-standard weapon
+    (backlog item 8).** The generated rifle's near-camera surfaces read as
+    clay (quality gate baseline: lump median 2.70 deg, 55% of the area in the
+    0.5 to 4 deg band; receiver rear 3.12 / 47%, buffer tube 1.55 / 73%,
+    stock 1.73 / 76%, handguard top 4.62 / 44%). `build_corvin_ar7.py` now
+    builds it from code in Blender as 17 hard-surface parts at the real
+    type's dimensions (M4-pattern carbine; silhouettes from the traced
+    public-domain photo, widths and rounds from published dimensions; no
+    names or markings, entry 41): upper and lower receiver, grip, stock,
+    buffer tube with castle nut and end plate, free-float handguard,
+    barrel with flash hider, rear and front flip-up sights, magazine, bolt
+    carrier, charging handle, trigger, selector, dust cover, bolt catch and
+    magazine release. Each part is built twice from the same code: a high
+    poly with 3-segment round bevels on every edge and 96-sided rounds, and a
+    low with a one-segment chamfer on convex edges over 30 deg, inside
+    corners split, 12 to 32-sided rounds and weighted normals by face
+    strength (flats flat up to the bevel, rounds round; bevel hardening
+    flattened every facet of a round next to a bevelled end). Each part is
+    one closed shell or shells that never touch face to face (two coplanar
+    faces inside a part bake at random), and low and high enclose the same
+    volume to 1% (a failed boolean showed as 3x). Maps at 4096 baked from
+    the exploded high (cage 0.6 mm): normal, roughness, colour and metal
+    from the PALETTE finish model of weapon_from_mesh (read from that file;
+    lighter dust film and finer roughness variation on open tops so a
+    machined top does not blotch), occlusion from the assembled low, packed
+    into MetallicSmoothness green (R metallic, A smoothness); no
+    _Occlusion.png. UVs per part, smart-projected, receiver and sights at
+    twice the density of the rest, islands at least 90% hidden by the other
+    parts (buffer tube inside the stock, magazine top in the well, bolt
+    carrier) packed at a quarter scale.
+    Export and rig, additive only: the same frame, axes, scale and
+    LOD0/1/2 names as the other weapons (entry 43). LOD0 is the upper
+    receiver named CorvinAR7_LOD0 with the other 16 parts as children whose
+    origins are their pivots; LOD1 and LOD2 are merged decimations. rig.json
+    keeps every key (muzzle, aim, aimRot 0, hip, eject, hands; aim unchanged
+    at [0, -0.1015, 0.29]) and adds `rearSight`, `frontSight` and `parts`
+    (name, node, finish, triangles and, for the moving parts, pivot, move
+    slide or rotate, axis in Unity model space, travel in metres or degrees,
+    positive is the working direction: magazine out 150 mm, bolt carrier
+    back 82, charging handle back 80, trigger 12 deg, selector 90, dust
+    cover open 110, bolt catch 8, magazine release 3 mm). The FBX mirror
+    for Unity keeps the custom normals: Mesh.transform with a negative scale
+    and flip_normals drops them (measured up to 28 deg off, mean 5), so the
+    builder mirrors corner normals itself; weapon_from_mesh.turn_for_unity
+    still has that loss for the other five weapons.
+    Unity: ProjectSetup.WeaponArt points _OcclusionMap at the
+    MetallicSmoothness texture when a weapon has no _Occlusion.png
+    (Roomfire/Weapon and URP Lit both read occlusion from G, and the Lit
+    fallback copies the slot), so nothing else changes. The view model
+    takes every child renderer already (WeaponRig).
+    Gate (additive): LOD0 is measured with its child parts, regions,
+    finishes and sight points come from rig.json when it has parts; zones
+    can be limited to parts (CorvinAR7's buffer tube and stock) and the
+    receiver-rear and handguard-top boxes moved with the new measure frame
+    (butt 18.9 mm nearer, lowest point 1.0 mm lower); occlusion in
+    MetallicSmoothness green is required for CorvinAR7. The lumpiness
+    residual now fits the normal as an affine function of the 3D surface
+    position instead of the texel coordinates: a flat's and a cylinder's or
+    sphere's normal are exactly affine in position, while against the
+    unwrap a perfect 15 mm tube already sat at 0.4 to 0.6 deg, on the band's
+    edge (the rebuilt buffer tube measured 0.55 deg / 63% that way, 0.14 /
+    1% now). The old asset fails the new fit as before.
