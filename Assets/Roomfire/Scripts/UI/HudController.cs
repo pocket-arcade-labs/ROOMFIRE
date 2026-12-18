@@ -41,6 +41,8 @@ namespace Roomfire.UI
         private int _firePointer = -1;
 
         public bool FireHeld => _firePointer >= 0;
+        /// <summary>Root of the HUD document (the boot overlay watches it lay out), or null before Init.</summary>
+        public VisualElement Root => _doc != null ? _doc.rootVisualElement : null;
         public event Action<UiScreen> ScreenShown;
         public event Action CamModeRequested;
         public event Action PveRequested;

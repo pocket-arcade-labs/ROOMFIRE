@@ -1238,3 +1238,54 @@ Format: date — decision — why.
     DEVELOPMENT_TEAM from PlayerSettings when set; the ios-xcode job passes
     `-iosTeamId` from the IOS_TEAM_ID secret (nothing in the repo), so the
     downloaded project opens ready to sign.
+
+80. **2026-12-18 — A failed start is never a silent black screen; the AR
+    session starts with the first camera mode.** Build 6 opened to a black
+    screen on an iPhone 13 Pro and on Android with no logs yet. Reading the
+    start-up end to end and the build reports of run 50295569405 ruled out
+    what the editor can see: both players contain the AR loader
+    (`Assets/XR/Loaders/ARKitLoader.asset`, `ARCoreLoader.asset`) and the
+    per-target XR settings, Initialize on Startup defaults on, the URP asset,
+    renderer (with the AR Background feature), Boot scene, GameConfig,
+    PanelSettings, the resolved theme (660 KB) and the Inter fonts are all in
+    the build, and managed stripping is Low. What was wrong in the code:
+    GameRoot built every subsystem in one Awake and showed the safety notice
+    on its last line, while every screen in Hud.uxml starts hidden, so any
+    exception in any of a dozen subsystems left only the dark clear colour;
+    and ArRig ran the AR session at launch, so iOS asked for the camera over
+    a blank screen before the safety notice (CameraPermission says "not at
+    launch"). Changes:
+    - GameRoot boots in stages (config, AR rig, UI, safety notice, body
+      check, weapon, recorder, share, decals, scanner, Defend the Room,
+      multiplayer, pause sheet). A stage that throws is logged and reported
+      and the rest still start; the safety notice shows right after the UI
+      exists. A mode whose stage failed says so in a toast instead of
+      throwing on tap.
+    - BootDiagnostics (installed before the first scene, log hook at
+      SubsystemRegistration) draws an IMGUI panel with the built-in font: the
+      stage reached, failed stages, the first error with three stack frames,
+      AR state and camera permission. Nothing from UI Toolkit, Resources or AR
+      is needed to show it. It hides once the HUD document has a laid-out
+      size, unless an error came before that; three fingers held for two
+      seconds hide or show it; the scripting define ROOMFIRE_BOOT_OVERLAY pins
+      it. When AR cannot show the room (unsupported, needs Google Play
+      Services for AR, camera denied, or no frames 8 s after the session
+      started) a message card says so until tapped away. The logic is
+      engine-free (Core `BootReport`, unit tested); the text is rebuilt only
+      on change, so nothing allocates per frame once booted.
+    - The AR session object is built inactive and started after camera
+      access is granted on entering Cam Mode, Defend the Room or multiplayer.
+      At boot only `ARSession.CheckAvailability()` runs (no camera, no
+      prompt), so an unsupported phone is told at once. Denied camera now
+      opens Settings on the next tap in all three modes.
+    - `BootBuildCheck` fails an iOS or Android build without the platform's
+      AR loader, without a URP asset whose renderer has an active AR
+      Background feature, with a PanelSettings without theme, or with a first
+      scene other than Boot, and switches XR Initialize on Startup back on if
+      it was off. `Assets/Roomfire/link.xml` keeps Roomfire.Runtime and
+      Roomfire.Core whole under IL2CPP (UxmlElement controls are made from
+      UXML by name).
+    - `docs/playtest/device-logs.md`: how the owner gets logs (Xcode console,
+      `adb logcat -s Unity`).
+    The cause of build 6's black screen itself is not confirmed: the next
+    device run shows it on the panel, or comes up.

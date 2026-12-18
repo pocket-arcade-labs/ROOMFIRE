@@ -27,6 +27,19 @@ namespace Roomfire.CameraRig
         /// <summary>Field of view of the view model camera. Fixed so weapons never distort with the device lens.</summary>
         public const float ViewModelFov = 52f;
 
+        private GameObject _sessionGo;
+
+        /// <summary>The AR session runs (camera mode entered with camera access).</summary>
+        public bool SessionStarted => _sessionGo != null && _sessionGo.activeSelf;
+
+        /// <summary>Starts the AR session; call after camera access is granted. Idempotent.</summary>
+        public void StartSession()
+        {
+            if (_sessionGo == null || _sessionGo.activeSelf) return;
+            _sessionGo.SetActive(true);
+            Roomfire.BootDiagnostics.SessionRequested();
+        }
+
         public static ArRig Create(Transform parent)
         {
             var go = new GameObject("ArRig");
@@ -49,10 +62,14 @@ namespace Roomfire.CameraRig
 
             if (IsAr)
             {
-                var sessionGo = new GameObject("ARSession");
-                sessionGo.transform.SetParent(transform, false);
-                Session = sessionGo.AddComponent<ARSession>();
-                sessionGo.AddComponent<ARInputManager>();
+                // Built inactive: a running session makes iOS ask for the camera at launch, over a
+                // blank screen and before the safety notice. StartSession runs it once the player
+                // has entered a camera mode and granted access.
+                _sessionGo = new GameObject("ARSession");
+                _sessionGo.SetActive(false);
+                _sessionGo.transform.SetParent(transform, false);
+                Session = _sessionGo.AddComponent<ARSession>();
+                _sessionGo.AddComponent<ARInputManager>();
             }
 
             var originGo = new GameObject("XROrigin");

@@ -6,6 +6,11 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Changed
+- The camera is asked for when you first enter Cam Mode, Defend the Room or
+  Play with friends, after the safety notice, not at launch. Turning it down
+  and tapping again opens Settings in every mode. A part of the game that
+  fails to start no longer stops the rest: the menu still comes up and that
+  mode says it is unavailable.
 - The rifle is rebuilt as a machined weapon: receiver halves, bolt carrier,
   charging handle, magazine, trigger, selector, dust cover, buffer tube and
   stock, handguard, barrel, sights and grip are modelled as separate
@@ -34,6 +39,13 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   outro adds the slogan "YOUR ROOM · YOUR BATTLEFIELD" and the publisher line.
 
 ### Added
+- A start-up that goes wrong now shows what happened instead of a black
+  screen: a plain panel with the boot step reached, AR and camera status and
+  the first error, which hides itself once the game is up (hold three fingers
+  for two seconds to see it again). When AR cannot show your room (phone not
+  supported, Google Play Services for AR missing, camera access off, or the
+  camera not starting) a message says so. How to get logs from a phone:
+  `docs/playtest/device-logs.md`.
 - ROOMFIRE app icon: the logo's bracketed reticle with its orange core on flat
   charcoal, for iOS (all sizes) and Android (adaptive layers, round and
   legacy), replacing the Unity default. Generated from the logo master by

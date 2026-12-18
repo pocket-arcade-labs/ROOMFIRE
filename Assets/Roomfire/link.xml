@@ -1,0 +1,10 @@
+<!--
+  Keeps the game's own assemblies whole in IL2CPP player builds (DECISIONS 80). The app is built
+  from code and UXML: custom UI Toolkit elements ([UxmlElement]) are created from UXML by type
+  name, and boot code runs from [RuntimeInitializeOnLoadMethod]. Managed stripping is Low, which
+  should already keep them; this makes a stripped type impossible as a cause of a blank start.
+-->
+<linker>
+  <assembly fullname="Roomfire.Runtime" preserve="all" />
+  <assembly fullname="Roomfire.Core" preserve="all" />
+</linker>
