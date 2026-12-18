@@ -81,11 +81,14 @@ namespace Roomfire.EditorTools
         {
             PlayerSettings.companyName = "Pocket Arcade Labs";
             PlayerSettings.productName = "ROOMFIRE";
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
-            PlayerSettings.allowedAutorotateToPortrait = true;
+            // Landscape only, either way up (DECISIONS 85): the player turns the phone to whichever
+            // side is comfortable and the game follows; portrait is never offered.
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
-            PlayerSettings.allowedAutorotateToLandscapeLeft = false;
-            PlayerSettings.allowedAutorotateToLandscapeRight = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.useAnimatedAutorotation = true;
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = false;
 
@@ -105,11 +108,17 @@ namespace Roomfire.EditorTools
             // ARKit's build processor (live once its loader define is set, DECISIONS 82) refuses any
             // iOS architecture but ARM64 (1) while ARKit is Required.
             PlayerSettings.SetArchitecture(NamedBuildTarget.iOS, IosArm64);
+            // FIRE and RELOAD sit near the bottom corners in landscape: the first swipe from the
+            // bottom edge goes to the game, and the home indicator fades while it is not touched.
+            PlayerSettings.iOS.deferSystemGesturesMode = UnityEngine.iOS.SystemGestureDeferMode.BottomEdge;
+            PlayerSettings.iOS.hideHomeButton = true;
 
             // Android: ARCore needs API 24+; we use 29 for MediaStore without storage permission.
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel35;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            // Draw under a side camera cutout too; SafeArea.cs keeps every control out of it.
+            PlayerSettings.Android.renderOutsideSafeArea = true;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
 
@@ -261,7 +270,9 @@ namespace Roomfire.EditorTools
                 AssetDatabase.CreateAsset(panel, panelPath);
             }
             panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
-            panel.referenceResolution = new Vector2Int(1080, 1920);
+            // Landscape design size. With match 0.5 the scale is the geometric mean of the two ratios,
+            // so it is the same as the portrait 1080x1920 it replaced: type and touch sizes keep their size.
+            panel.referenceResolution = new Vector2Int(1920, 1080);
             panel.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
             panel.match = 0.5f;
             panel.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(Root + "/Resources/UI/RoomfireTheme.tss");

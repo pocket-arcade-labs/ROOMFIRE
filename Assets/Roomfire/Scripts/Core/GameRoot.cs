@@ -62,7 +62,7 @@ namespace Roomfire
                 Application.targetFrameRate = Config.TargetFrameRate;
                 QualitySettings.vSyncCount = 0;
                 UnityEngine.Screen.sleepTimeout = SleepTimeout.NeverSleep;
-                UnityEngine.Screen.orientation = ScreenOrientation.Portrait;
+                ScreenOrientationPolicy.ApplyLandscape();
             });
             if (Config == null) return;
 

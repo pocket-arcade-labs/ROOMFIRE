@@ -19,6 +19,9 @@ Checks:
   9. Every element a UI view looks up by name (root.Q<T>("name")) exists in its UXML with that
      type, and every UXML a view loads is in Resources (DECISIONS 83): a missing element is a
      NullReferenceException in the view's Init on the phone, which loses the whole boot stage.
+ 10. The game is landscape only (DECISIONS 85): ProjectSetup allows landscape left and right and no
+     portrait, the PanelSettings reference resolution is landscape in ProjectSetup and GameConfig,
+     and the art tools' view-model camera (tools/art/blender/fp_camera.py) has ArRig.ViewModelFov.
 
 Exit code 1 on any failure.
 """
@@ -191,6 +194,39 @@ def weapon_rig_errors():
     return errors
 
 
+FP_CAMERA = "tools/art/blender/fp_camera.py"
+AR_RIG_CS = "Assets/Roomfire/Scripts/Camera/ArRig.cs"
+GAME_CONFIG_CS = "Assets/Roomfire/Scripts/Core/GameConfig.cs"
+LANDSCAPE_SETTINGS = {"allowedAutorotateToPortrait": "false", "allowedAutorotateToPortraitUpsideDown": "false",
+                      "allowedAutorotateToLandscapeLeft": "true", "allowedAutorotateToLandscapeRight": "true"}
+
+
+def landscape_errors():
+    """Landscape only, a landscape panel, and one view-model field of view for the game and the art tools."""
+    errors = []
+    setup, rig, config, camera = (read_text(p) for p in (PROJECT_SETUP_CS, AR_RIG_CS, GAME_CONFIG_CS, FP_CAMERA))
+    if None in (setup, rig, config, camera):
+        return [f"missing one of {PROJECT_SETUP_CS}, {AR_RIG_CS}, {GAME_CONFIG_CS}, {FP_CAMERA}"]
+    for key, want in LANDSCAPE_SETTINGS.items():
+        m = re.search(r"PlayerSettings\." + key + r"\s*=\s*(\w+)\s*;", setup)
+        if m is None or m.group(1) != want:
+            errors.append(f"{PROJECT_SETUP_CS}: PlayerSettings.{key} must be {want} (landscape only)")
+    m = re.search(r"defaultInterfaceOrientation\s*=\s*UIOrientation\.(\w+)", setup)
+    if m is None or m.group(1) not in ("AutoRotation", "LandscapeLeft", "LandscapeRight"):
+        errors.append(f"{PROJECT_SETUP_CS}: defaultInterfaceOrientation must be AutoRotation or a landscape side")
+    for path, text in ((PROJECT_SETUP_CS, setup), (GAME_CONFIG_CS, config)):
+        for w, h in re.findall(r"referenceResolution\s*=\s*new Vector2Int\((\d+),\s*(\d+)\)", text):
+            if int(w) < int(h):
+                errors.append(f"{path}: PanelSettings reference resolution {w}x{h} is portrait")
+    game = re.search(r"const float ViewModelFov\s*=\s*" + NUM + r"f\s*;", rig)
+    tools = re.search(r"^VIEW_MODEL_FOV\s*=\s*" + NUM, camera, re.M)
+    if game is None or tools is None:
+        errors.append(f"no ViewModelFov in {AR_RIG_CS} or VIEW_MODEL_FOV in {FP_CAMERA}")
+    elif abs(float(game.group(1)) - float(tools.group(1))) > 1e-6:
+        errors.append(f"ArRig.ViewModelFov {game.group(1)} but {FP_CAMERA} VIEW_MODEL_FOV {tools.group(1)}: art review would not match the game")
+    return errors
+
+
 UI_SCRIPTS = "Assets/Roomfire/Scripts/UI"
 UI_RESOURCES = "Assets/Roomfire/Resources/UI"
 # View script -> the UXML it builds from (HudController takes Hud.uxml through GameConfig).
@@ -280,6 +316,7 @@ def main():
     errors.extend(preview_constant_errors())
     errors.extend(weapon_rig_errors())
     errors.extend(ui_query_errors())
+    errors.extend(landscape_errors())
 
     if args.release:
         for f in files:

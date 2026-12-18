@@ -85,7 +85,7 @@ namespace Roomfire
             {
                 PanelSettings = CreateInstance<PanelSettings>();
                 PanelSettings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
-                PanelSettings.referenceResolution = new Vector2Int(1080, 1920);
+                PanelSettings.referenceResolution = new Vector2Int(1920, 1080); // as ProjectSetup
                 PanelSettings.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
                 PanelSettings.match = 0.5f;
                 PanelSettings.themeStyleSheet = Resources.Load<ThemeStyleSheet>("UI/RoomfireTheme");

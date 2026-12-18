@@ -23,7 +23,8 @@ namespace Roomfire.EditorTools
     /// On iOS it also refuses a build whose player would not register the ARKit session
     /// (DECISIONS 82): the ARKit loader define missing from the iOS settings or from this editor
     /// session's compile, the device ARKit plug-in missing or not enabled for iOS, or the
-    /// simulator SDK selected (or a non-ARM64 iOS architecture, DECISIONS 84). After the build,
+    /// simulator SDK selected (or a non-ARM64 iOS architecture, DECISIONS 84). It also refuses a
+    /// player that could turn to portrait or not to both landscape sides (DECISIONS 85). After the build,
     /// BootOutputCheck (below, run last) reads the output (the Xcode project, or the APK /
     /// AAB) and fails the build when the AR runtime plug-in did not make it in; the facts it finds
     /// go into the build log either way.
@@ -105,6 +106,23 @@ namespace Roomfire.EditorTools
 
             if (problems.Length > 0)
                 throw new BuildFailedException("[ROOMFIRE] This build would start to a black screen:\n" + problems);
+
+            string orientation = OrientationProblems();
+            if (orientation != null)
+                throw new BuildFailedException("[ROOMFIRE] The game runs in landscape only (DECISIONS 85): " + orientation + " Run ROOMFIRE > Setup Project.");
+        }
+
+        /// <summary>Null when the player settings allow landscape left and right and nothing else.</summary>
+        public static string OrientationProblems()
+        {
+            if (PlayerSettings.allowedAutorotateToPortrait || PlayerSettings.allowedAutorotateToPortraitUpsideDown)
+                return "the player settings allow portrait.";
+            if (!PlayerSettings.allowedAutorotateToLandscapeLeft || !PlayerSettings.allowedAutorotateToLandscapeRight)
+                return "the player settings do not allow both landscape sides.";
+            var start = PlayerSettings.defaultInterfaceOrientation;
+            if (start == UIOrientation.Portrait || start == UIOrientation.PortraitUpsideDown)
+                return "the player starts in " + start + ".";
+            return null;
         }
 
         /// <summary>
