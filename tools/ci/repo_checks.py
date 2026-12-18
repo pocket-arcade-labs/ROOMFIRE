@@ -108,7 +108,8 @@ PREVIEW_PROPERTIES = {"SMOOTHNESS_MAX": "_SmoothnessMax", "HIGHLIGHT_KNEE": "_Hi
 PREVIEW_LIGHT_MATH = {"MIN_REFLECTION": "MinReflection", "MAX_REFLECTION": "MaxReflection",
                       "MIN_TINT_LUMINANCE": "MinTintLuminance", "AMBIENT_UP": "AmbientUp",
                       "REFLECTION_TINT_SATURATION": "ReflectionTintSaturation",
-                      "AMBIENT_DOWN": "AmbientDown"}
+                      "AMBIENT_DOWN": "AmbientDown", "MIN_LEVEL": "MinLevel", "MAX_LEVEL": "MaxLevel",
+                      "NOMINAL_LUMENS": "NominalLumens"}
 NUM = r"(-?[0-9]*\.?[0-9]+)"
 
 

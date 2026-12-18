@@ -3,11 +3,11 @@ First-person preview of a built weapon, framed and lit the way the game frames a
 
     python -I fp_preview.py <root> <Name> <out.jpg> [--pose hip|aim] [--pos x,y,z] [--rot pitch,yaw,roll]
         [--fov 30] [--size 2340x1080] [--samples 32 (48 for hdri)] [--backdrop room.jpg] [--lod 0]
-        [--model game|hdri] [--shader weapon|lit] [--estimate photo|none]
+        [--model game|hdri] [--shader weapon|lit] [--estimate photo|ios|none] [--lumens 1000]
         [--brightness 0.5] [--cct 4000] [--interior file.hdr] [--reflection interior|photo] [--grain 1]
         [--probe x,y;x,y] [--hands | --no-hands] [--hand-poses grip_R,support_L] [--hand-file HandPoses.json]
         [--anim fire|reload|reload-empty|inspect --anim-t 0.35] [--anim-no-offset] [--stats out.json]
-        [--smoothness-max 0.7] [--reflection-scale 1]
+        [--smoothness-max 0.7] [--reflection-scale 1] [--mask out.png]
         (--model hdri only:) [--light interior] [--level 0.14] [--tint r,g,b] [--exposure 0]
 
 <root> holds Assets/Roomfire/Art/Weapons/<Name>/ (the repository, or a build's --out-root). The
@@ -35,12 +35,16 @@ the Roomfire/Weapon shader's formulas (Assets/Roomfire/Shaders/RoomfireWeapon.sh
 63 to 65) on those values in numpy, with the inputs ArLightEstimator would hand it for the
 backdrop photo, and composites the result over the photo in linear light as the phone does
 (DECISIONS 66, with the reflection and specular occlusion of entry 67):
-  * Estimate (--estimate photo): the brightness-and-colour branch, which is what an iPhone (ARKit
-    ambient intensity and colour temperature) and ARCore's ambient-intensity mode produce.
-    Brightness = mean sRGB-encoded luma of the visible camera frame (ARCore's pixel intensity),
-    level L = clamp(brightness / 0.5, 0.05, 2). Colour temperature = McCamy's estimate from the
-    frame's mean linear colour (grey world); tint T = the Planckian locus colour at that
+  * Estimate (--estimate photo): the level-and-colour branch, which is what ARCore's
+    ambient-intensity mode produces (DECISIONS 99). Brightness = mean sRGB-encoded luma of the
+    visible camera frame (ARCore's pixel intensity), level L = clamp(brightness / 0.5, 0.5, 2)
+    (LightMath.MinLevel / MaxLevel: one stop each way). Colour temperature = McCamy's estimate from
+    the frame's mean linear colour (grey world); tint T = the Planckian locus colour at that
     temperature in linear sRGB, largest channel 1. --brightness and --cct override either.
+    --estimate ios is the iPhone's path: ARKit reports the ambient intensity in lumens and the
+    colour temperature, L = clamp(lumens / 1000, 0.5, 2); --lumens sets it (default: the photo's
+    brightness x 2000, the lumens AR Foundation would derive from it, so the same level as photo).
+    The grain darkness is 1 - L before the clamp, as the game sets it.
     --estimate none is the state before any estimate: ArRig's light (Euler 50, -30, 0; 1.1;
     colour (1, 0.97, 0.92) as sRGB, so T = its linear value), neutral ambient at level 1.
   * Main light: from Euler(70, -30, 0) (down from above), shader colour = T x min(0.6 L, 1.2)
@@ -141,7 +145,9 @@ SAMPLES = int(opt("--samples", 48 if MODEL == "hdri" else 32))
 SHADER = opt("--shader", "weapon")
 assert SHADER in ("weapon", "lit"), "--shader is weapon or lit"
 ESTIMATE = opt("--estimate", "photo")
-assert ESTIMATE in ("photo", "none"), "--estimate is photo or none"
+assert ESTIMATE in ("photo", "ios", "none"), "--estimate is photo, ios or none"
+LUMENS = opt("--lumens", None)
+MASK = opt("--mask", None)                    # PNG: weapon coverage in red, hands in green (HUD overlap checks)
 BRIGHTNESS = opt("--brightness", None)
 CCT = opt("--cct", None)
 INTERIOR = opt("--interior", os.path.join(REPO, "Assets", "Roomfire", "Resources", "Lighting", "RoomfireInterior.hdr"))
@@ -167,6 +173,9 @@ GRAIN_DARK = 0.035                            # _GrainDark
 HORIZON_FADE = 1.3                            # HorizonFade's k
 ENV_C0 = (-1.0, -0.0275, -0.572, 0.022)       # EnvironmentBRDFApprox's c0
 ENV_C1 = (1.0, 0.0425, 1.04, -0.04)           # and c1
+MIN_LEVEL = 0.5                               # LightMath.MinLevel: one stop under a normal room
+MAX_LEVEL = 2.0                               # LightMath.MaxLevel
+NOMINAL_LUMENS = 1000.0                       # LightMath.NominalLumens: ARKit's ambient intensity at level 1
 MIN_REFLECTION = 0.1                          # LightMath.MinReflection
 MAX_REFLECTION = 1.0                          # LightMath.MaxReflection
 MIN_TINT_LUMINANCE = 0.25                     # LightMath.MinTintLuminance
@@ -742,20 +751,27 @@ def render_game():
         back = np.full((H, W, 3), 0.115, dtype=np.float32)
 
     # The estimate ArLightEstimator would settle on, and what it hands the shader.
-    if ESTIMATE == "photo":
+    if ESTIMATE in ("photo", "ios"):
         brightness, kelvin = estimate_from_photo(back)
-        level = float(np.clip(brightness / 0.5, 0.05, 2.0))
+        if ESTIMATE == "ios":
+            lumens = float(LUMENS) if LUMENS is not None else brightness * 2000.0
+            raw = lumens / NOMINAL_LUMENS
+            source = "lumens %.0f" % lumens
+        else:
+            raw = brightness / 0.5
+            source = "brightness %.3f" % brightness
+        level = float(np.clip(raw, MIN_LEVEL, MAX_LEVEL))
         tint = planck_tint(kelvin)
         light_rot, light_color = (70.0, -30.0, 0.0), tint * min(0.6 * level, 1.2)
-        sh_tint, darkness = tint, float(np.clip(1.0 - level, 0.0, 1.0))
-        note = "brightness %.3f level %.3f, %d K tint %s" % (brightness, level, kelvin, np.round(tint, 3))
+        sh_tint, darkness = tint, float(np.clip(1.0 - raw, 0.0, 1.0))
+        note = "%s level %.3f (raw %.3f), %d K tint %s" % (source, level, raw, kelvin, np.round(tint, 3))
     else:
         level, darkness = 1.0, 0.0
         light_rot = (50.0, -30.0, 0.0)
         light_color = to_linear(np.array([1.0, 0.97, 0.92])) * 1.1
         sh_tint = np.ones(3)
         note = "no estimate yet: ArRig defaults"
-    if ESTIMATE == "photo":
+    if ESTIMATE in ("photo", "ios"):
         refl_tint = reflection_tint(tint)
     else:
         refl_tint = reflection_tint(to_linear(np.array([1.0, 0.97, 0.92])))
@@ -901,6 +917,17 @@ def render_game():
             break
     if index is not None:
         tone_stats(out, to_linear(back), np.clip(alpha, 0, 1), index, note)
+        if MASK:
+            m = np.zeros((H, W, 4), dtype=np.float32)
+            solid = np.clip(alpha, 0, 1)
+            m[..., 0] = np.where(index == 1, solid, 0)
+            m[..., 1] = np.where(index == 2, solid, 0)
+            m[..., 3] = 1
+            img = bpy.data.images.new("mask", W, H, alpha=False)
+            img.pixels.foreach_set(m.ravel())
+            img.file_format = "PNG"
+            img.filepath_raw = MASK
+            img.save()
     else:
         print("[fp_preview] no object index pass, no stats (channels %s)" % sorted(ch)[:12])
     if PROBES:
