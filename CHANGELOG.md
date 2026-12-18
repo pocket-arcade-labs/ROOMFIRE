@@ -6,6 +6,12 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Changed
+- Dark guns read dark and steel reads as steel in your room: the fallback
+  reflection takes the room's light level and colour, dark rough parts no
+  longer go chalky grey at grazing angles (fitted environment term, specular
+  occlusion, horizon fade, thinner rim), and all six weapons are rebuilt with
+  metallic steel and aluminium parts next to non-metal polymer and wood. The
+  first-person preview renders the same model.
 - New ROOMFIRE logo after the owner's reference (Higgsfield-made master with
   alpha), used in the menu, the recap outro card and the export watermark. The
   outro adds the slogan "YOUR ROOM · YOUR BATTLEFIELD" and the publisher line.

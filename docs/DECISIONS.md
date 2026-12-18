@@ -807,3 +807,63 @@ Format: date — decision — why.
     changes the MorrowM60R feed cover goes from (86, 75, 63) to (68, 51, 33)
     in the preview: the room's colour, no longer chalky, but the steel still
     looks like the polymer beside it (entry 68).
+
+68. **2026-12-18 — Steel and aluminium parts are metallic.** All six
+    MetallicSmoothness maps were almost entirely metallic 0 (WaspVK9 99.3% of
+    its texels under 0.1, TallowDMR 99.9%), so steel and polymer differed only
+    in colour (0.012 to 0.04 against 0.02 linear) and smoothness, and under
+    entry 67's reflection both showed the same white Fresnel sheen. The finish
+    was already decided per part: every region in `tools/art/weapons/*.json`
+    and every sight part names a palette finish (sights default to steel), but
+    in `weapon_from_mesh.py` only "bare" was metallic and coated finishes
+    became metal only where wear cut through to bare metal. Each finish now
+    carries its own metallic: steel (parkerised) 0.95 at (0.210, 0.208, 0.200),
+    blued 1.0 at (0.200, 0.212, 0.245) (a dark steel leaning blue), anod 0.95
+    at 0.22, anod_dark 0.95 at 0.20, mag 0.95 at 0.28, bare 1.0 at 0.45 (all
+    linear; on a metal the base colour is F0, so 0.2 is dark gunmetal that
+    mirrors the room in its own colour); polymer, polymer_tan, rubber, wood
+    and the sight dots stay 0 with their colours unchanged. Coated finishes
+    are 0.95 rather than 0.85 because URP gives the non-metal share the same
+    0.2 colour as diffuse: at 0.85 a steel part's diffuse (0.029) came out
+    brighter than the polymer beside it (0.019). Worn edges still rise to
+    metallic 1 with the bare colour, and the dust film lowers metallic by up
+    to a fifth. The base colour is now baked from an emission node, like the
+    metallic: Cycles' diffuse colour pass is base x (1 - metallic) and baked
+    every metallic texel near black. No config changed. All six are rebuilt
+    at their normal settings (4K, WaspVK9 2K by its config), which also gives
+    WaspVK9, HaldenPDW4, TallowDMR and Bastion12 the sight-hole closing of
+    entry 63 (the second one). Texels at metallic above 0.8: WaspVK9 83%,
+    CorvinAR7 62%, HaldenPDW4 64%, MorrowM60R 63%, TallowDMR 47%, Bastion12
+    44%; their mean base colour 0.19 to 0.22, and the non-metal texels' 0.02
+    to 0.03 (TallowDMR's walnut 0.10, 0.04, 0.01). LOD0: WaspVK9 9000, the
+    others 14800 (Bastion12 14799).
+
+69. **2026-12-18 — The first-person preview follows entries 67 and 68; what
+    the board shows now.** `fp_preview.py --model game` scales the interior
+    by clamp(L, 0.1, 1) and multiplies it by T / max(luminance(T), 0.25) as
+    ArLightEstimator writes it (white with `--reflection photo`, which stands
+    in for a probe of the room; `--shader lit` reads no tint), and runs the
+    weapon shader's EnvBRDFApprox, specular occlusion, horizon fade and the
+    0.25 / 8 rim. `--reflection-tint` (entry 66's proposal) is gone, since
+    the game now does it. `--probe x,y;...` prints the output sRGB of a
+    9 x 9 patch at image points with the shader's terms there (diffuse,
+    reflection, rim, metallic, smoothness, AO, N.V). Measured on the board's
+    room photo (3610 K, level 0.648) at the aim pose, before (entry 66's
+    script, the old interior and maps) and after (this script, the rebuilt
+    maps), sRGB: MorrowM60R feed cover (520, 1760) (86, 75, 63) to
+    (76, 58, 38), and (300, 1900) (70, 61, 52) to (90, 68, 44); CorvinAR7
+    receiver rear and castle nut (540, 1880) (86, 76, 64) to (76, 59, 39),
+    its polymer stock top (540, 2100) (71, 62, 53) to (55, 42, 26), the
+    upper receiver's rear face (660, 1640) (30, 21, 14) to (35, 25, 15). The
+    chalky neutral grey is gone: tops take the room's warm colour, polymer
+    at a grazing angle is about a fifth darker, and steel now mirrors the
+    room (reflection 0.05 to 0.08 linear against a diffuse of 0.007) instead
+    of showing polymer's white sheen. Steel tops seen at a grazing angle are
+    not darker than before in value: F0 0.2 at N.V 0.27 to 0.47 reflects the
+    ceiling of a room at its own level, which is what dark steel does, and
+    the board photo's room has a lit ceiling too. Darker still would need a
+    lower F0 for the coated finishes (phosphate and anodising are partly
+    dielectric) or an interior with a dimmer upper half; both are tuning
+    questions for a device test, not made here. The interior's light
+    positions are not the photo's, so the preview's reflections of the room
+    are a stand-in, as before.
