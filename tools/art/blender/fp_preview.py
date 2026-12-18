@@ -44,9 +44,10 @@ backdrop photo, and composites the result over the photo in linear light as the 
     (Light.color is T.gamma, URP linearises it); soft shadow at strength 0.55.
   * Ambient: SH(n) = T x L x (0.35 + 0.15 n.y) on the normal-mapped normal.
   * Reflection: the generated interior (Resources/Lighting/RoomfireInterior.hdr, mean luminance
-    0.2), GGX-prefiltered here into the mip chain Unity's specular convolution makes
-    (mip = 6p(1.7 - 0.7p)), times the reflection intensity clamp(L, 0.1, 1) and the reflection tint
-    T / luminance(T) (luminance at least 0.25), as ArLightEstimator writes them.
+    0.113 with its upper hemisphere dimmed, DECISIONS 71), GGX-prefiltered here into the mip chain
+    Unity's specular convolution makes (mip = 6p(1.7 - 0.7p)), times the reflection intensity
+    clamp(L, 0.1, 1) and the reflection tint lerp(1, T / luminance(T), 0.3) (luminance at least
+    0.25; LightMath.ReflectionTint), as ArLightEstimator writes them.
     --reflection photo stands in for an AR environment probe of the real room (ARKit environment
     texturing; ArRig asks for automatic probes): the backdrop wrapped round the sphere through the
     camera's projection, edges extended, the back mirrored from the front, at its own linear values
