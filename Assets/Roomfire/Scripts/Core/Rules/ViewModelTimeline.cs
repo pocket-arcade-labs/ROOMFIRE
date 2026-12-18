@@ -1,0 +1,177 @@
+using System;
+
+namespace Roomfire.Core
+{
+    /// <summary>
+    /// The channels of a reload at one instant, each 0..1 unless noted. The weapon's view model reads
+    /// them (Roomfire.Weapons.WeaponAnimator) and turns them into offsets, part motion and hand blends.
+    /// </summary>
+    public struct ReloadPose
+    {
+        /// <summary>How far the weapon is into its reload hold (dip and roll).</summary>
+        public float Weapon;
+        /// <summary>Signed jolt, about -1..1: the magazine leaving (negative) and seating (positive).</summary>
+        public float Kick;
+        /// <summary>Support hand from its handguard pose to its magazine pose.</summary>
+        public float HandToMagazine;
+        /// <summary>Support hand on to its charging-handle pose (applied after <see cref="HandToMagazine"/>).</summary>
+        public float HandToCharge;
+        /// <summary>Support hand down out of view (weapons without moving parts: fetching the new magazine).</summary>
+        public float HandAway;
+        /// <summary>Magazine along its slide axis, 0 seated, 1 at the end of its travel.</summary>
+        public float MagazineSlide;
+        /// <summary>Magazine (and the hand holding it) carried away out of view and back with the new one.</summary>
+        public float MagazineAway;
+        /// <summary>Magazine release button pressed.</summary>
+        public float MagRelease;
+        /// <summary>Charging handle pulled back.</summary>
+        public float Charge;
+        /// <summary>Bolt carrier back: held open by the bolt catch or pulled by the charging handle.</summary>
+        public float BoltOpen;
+        /// <summary>Bolt catch up (holding the bolt open).</summary>
+        public float BoltCatch;
+    }
+
+    /// <summary>The weapon's inspect turn at one instant.</summary>
+    public struct InspectPose
+    {
+        /// <summary>0..1 into the turn that shows the weapon's side.</summary>
+        public float Turn;
+        /// <summary>Small signed hand wobble while the weapon is held turned, about -1..1.</summary>
+        public float Wobble;
+    }
+
+    /// <summary>
+    /// Engine-free timelines for the procedural first-person animation (DECISIONS 96): reload, fire
+    /// cycle, trigger, inspect, breathing and the aim transition. Pure functions of time, no state and
+    /// no allocations, so they are unit tested here and mirrored by tools/art/blender/fp_preview.py
+    /// (--anim) for review renders. Times are fractions of the reload (0..1) or seconds.
+    /// </summary>
+    public static class ViewModelTimeline
+    {
+        /// <summary>Fraction of the bolt cycle spent travelling back; the rest is the return stroke.</summary>
+        public const float BoltBackShare = 0.35f;
+        /// <summary>Longest bolt cycle in seconds; faster weapons use 80% of their shot interval.</summary>
+        public const float MaxBoltCycle = 0.075f;
+        /// <summary>Seconds the trigger stays fully squeezed after a shot, then the seconds it takes to come back.</summary>
+        public const float TriggerHold = 0.05f, TriggerRelease = 0.09f;
+
+        // Reload phases with moving parts (fractions of the reload). Empty: drop, new magazine, charge.
+        public const float MagReleaseAt = 0.15f;
+        public const float MagOutStart = 0.18f, MagOutEnd = 0.27f;
+        public const float AwayStart = 0.26f, AwayOut = 0.36f, AwayBack = 0.40f, AwayEnd = 0.50f;
+        public const float MagInStart = 0.50f, MagSeated = 0.58f;
+        public const float ChargeHandStart = 0.62f, ChargeHandOn = 0.70f;
+        public const float ChargePullStart = 0.71f, ChargePulled = 0.76f, ChargeRelease = 0.78f, ChargeHome = 0.80f;
+        public const float ChargeHandOff = 0.84f, ChargeHandHome = 0.94f;
+
+        /// <summary>0 below 0, 1 above 1, smoothstep between.</summary>
+        public static float Smooth01(float x)
+        {
+            if (x <= 0f) return 0f;
+            if (x >= 1f) return 1f;
+            return x * x * (3f - 2f * x);
+        }
+
+        /// <summary>Eases from 0 at <paramref name="a"/> to 1 at <paramref name="b"/>.</summary>
+        public static float Ramp(float t, float a, float b) => b <= a ? (t >= b ? 1f : 0f) : Smooth01((t - a) / (b - a));
+
+        /// <summary>Up from a to b, held, down from c to d.</summary>
+        public static float Window(float t, float a, float b, float c, float d) => Ramp(t, a, b) * (1f - Ramp(t, c, d));
+
+        /// <summary>A short bump centred on c, 1 at c and 0 beyond ±width.</summary>
+        public static float Spike(float t, float c, float width)
+        {
+            float x = 1f - Math.Abs(t - c) / width;
+            return x <= 0f ? 0f : x * x;
+        }
+
+        /// <summary>
+        /// Reload channels at fraction <paramref name="t"/> (0..1) of the reload. <paramref name="parts"/>:
+        /// the weapon has a moving magazine, bolt and charging handle (CorvinAR7) and the hand changes the
+        /// magazine on screen; otherwise the weapon dips and the support hand leaves the view to fetch it.
+        /// <paramref name="empty"/>: the magazine was empty, so the bolt is locked back and is released
+        /// with the charging handle. Outside 0..1 every channel is 0 (the weapon at rest).
+        /// </summary>
+        public static ReloadPose Reload(float t, bool parts, bool empty)
+        {
+            var p = new ReloadPose();
+            if (t <= 0f || t >= 1f) return p;
+            if (!parts)
+            {
+                p.Weapon = Ramp(t, 0f, 0.18f) * (1f - Ramp(t, 0.82f, 1f));
+                p.HandAway = Window(t, 0.10f, 0.28f, 0.62f, 0.82f);
+                p.Kick = Spike(t, 0.30f, 0.06f) * -0.5f + Spike(t, 0.64f, 0.06f);
+                return p;
+            }
+
+            p.Weapon = Ramp(t, 0f, 0.14f) * (1f - Ramp(t, 0.86f, 1f));
+            p.MagRelease = Window(t, MagReleaseAt, MagReleaseAt + 0.03f, MagOutStart + 0.04f, MagOutStart + 0.07f);
+            p.MagazineSlide = Ramp(t, MagOutStart, MagOutEnd) * (1f - Ramp(t, MagInStart, MagSeated));
+            p.MagazineAway = Window(t, AwayStart, AwayOut, AwayBack, AwayEnd);
+            p.Kick = Spike(t, MagOutStart + 0.02f, 0.05f) * -0.5f + Spike(t, MagSeated, 0.05f);
+            if (empty)
+            {
+                p.HandToMagazine = Ramp(t, 0.02f, 0.15f) * (1f - Ramp(t, ChargeHandOn, ChargeHandOff));
+                p.HandToCharge = Window(t, ChargeHandStart, ChargeHandOn, ChargeHandOff, ChargeHandHome);
+                p.Charge = Window(t, ChargePullStart, ChargePulled, ChargeRelease, ChargeHome);
+                p.BoltCatch = 1f - Ramp(t, ChargePulled, ChargeRelease);
+                // Locked back until the handle is let go; the handle drags it the last bit back.
+                float held = 1f - Ramp(t, ChargeRelease, ChargeHome);
+                p.BoltOpen = Math.Max(held, p.Charge);
+                p.Kick += Spike(t, ChargeHome, 0.04f) * 0.6f;
+            }
+            else
+            {
+                p.HandToMagazine = Ramp(t, 0.02f, 0.15f) * (1f - Ramp(t, 0.64f, 0.80f));
+            }
+            return p;
+        }
+
+        /// <summary>
+        /// Bolt carrier travel (0 forward, 1 fully back) <paramref name="sinceShot"/> seconds after a shot,
+        /// for a cycle of <paramref name="cycle"/> seconds: a fast stroke back, then the return.
+        /// </summary>
+        public static float BoltCycle(float sinceShot, float cycle)
+        {
+            if (cycle <= 0f || sinceShot < 0f || sinceShot >= cycle) return 0f;
+            float x = sinceShot / cycle;
+            return x < BoltBackShare ? Smooth01(x / BoltBackShare) : 1f - Smooth01((x - BoltBackShare) / (1f - BoltBackShare));
+        }
+
+        /// <summary>The bolt cycle length for a weapon that fires every <paramref name="secondsBetweenShots"/>.</summary>
+        public static float BoltCycleSeconds(float secondsBetweenShots) => Math.Min(MaxBoltCycle, Math.Max(0.02f, secondsBetweenShots * 0.8f));
+
+        /// <summary>Trigger squeeze (0 rest, 1 pulled) <paramref name="sinceShot"/> seconds after a shot.</summary>
+        public static float TriggerSqueeze(float sinceShot)
+        {
+            if (sinceShot < 0f) return 0f;
+            if (sinceShot <= TriggerHold) return 1f;
+            return 1f - Smooth01((sinceShot - TriggerHold) / TriggerRelease);
+        }
+
+        /// <summary>Inspect at fraction <paramref name="t"/> (0..1): turn out, hold with a little wobble, turn back.</summary>
+        public static InspectPose Inspect(float t)
+        {
+            var p = new InspectPose();
+            if (t <= 0f || t >= 1f) return p;
+            p.Turn = Ramp(t, 0f, 0.28f) * (1f - Ramp(t, 0.72f, 1f));
+            p.Wobble = (float)Math.Sin(t * Math.PI * 3.0) * Window(t, 0.2f, 0.35f, 0.6f, 0.75f);
+            return p;
+        }
+
+        /// <summary>Breathing, -1..1, a slow uneven rhythm (about 15 breaths a minute).</summary>
+        public static float Breath(float time)
+        {
+            double a = time * 1.6;
+            return (float)(Math.Sin(a) * 0.8 + Math.Sin(a * 0.5 + 1.3) * 0.2);
+        }
+
+        /// <summary>Bump that peaks half way through the aim transition (0 at hip and at full aim).</summary>
+        public static float AimTransition(float aimBlend)
+        {
+            if (aimBlend <= 0f || aimBlend >= 1f) return 0f;
+            return (float)Math.Sin(aimBlend * Math.PI);
+        }
+    }
+}
