@@ -1,0 +1,427 @@
+/* ROOMFIRE UI v2 components (spec 2.5). Built by the controls in Scripts/UI/V2; the class
+   names are the contract with tools/ui/uxml_preview.py. Spacing scale 4 8 12 16 24 32 48 64.
+   USS has no gap, box-shadow or pseudo-elements: gaps are margins, insets are borders (UI
+   Toolkit boxes are border-box) and rails/underlines are child elements. */
+
+/* ---- layout helpers ---- */
+.rf-row { flex-direction: row; align-items: center; }
+.rf-col { flex-direction: column; }
+.rf-grow { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.rf-none { flex-shrink: 0; }
+.rf-hidden { display: none; }
+.rf-hit { position: absolute; left: -16px; top: -16px; width: 128px; height: 128px; }
+
+/* ---- surfaces ---- */
+.rf-plate {
+    background-color: var(--rf-s1);
+    border-width: var(--rf-hair); border-color: var(--rf-line);
+    border-radius: var(--rf-r);
+}
+.rf-plate--s2 { background-color: var(--rf-s2); border-color: rgba(0, 0, 0, 0); }
+.rf-plate--solid { background-color: var(--rf-solid); }
+.rf-stage { background-color: var(--rf-stage); }
+.rf-rule { height: var(--rf-hair); background-color: var(--rf-line); flex-shrink: 0; }
+
+/* current choice in a set: 6u ink rail (tabs, mode, equipped weapon) */
+.rf-rail {
+    position: absolute; left: 0; top: 16px; bottom: 16px; width: var(--rf-rail);
+    background-color: var(--rf-ink);
+}
+/* ---- icons ---- */
+.rf-icon { flex-shrink: 0; }
+.rf-mark { width: var(--rf-mark); height: var(--rf-mark); }
+.rf-mark--ally { color: var(--rf-ally); }
+.rf-mark--enemy { color: var(--rf-enemy); }
+.rf-recdot { color: var(--rf-danger); width: 24px; height: 24px; }
+
+/* ---- brackets: "you" only, ink, 4 thick, 28 long, inset 8 ---- */
+.rf-br { position: absolute; left: 8px; top: 8px; right: 8px; bottom: 8px; }
+.rf-br--tight { left: 4px; top: 4px; right: 4px; bottom: 4px; }
+.rf-br--out { left: -10px; top: -10px; right: -10px; bottom: -10px; }
+.rf-br__c {
+    position: absolute; width: 28px; height: 28px; border-color: var(--rf-ink);
+    transition-property: translate; transition-duration: 160ms; transition-timing-function: ease-out-back;
+}
+.rf-br--tight .rf-br__c { width: 24px; height: 24px; }
+.rf-br__c--tl { left: 0; top: 0; border-left-width: var(--rf-bracket); border-top-width: var(--rf-bracket); }
+.rf-br__c--tr { right: 0; top: 0; border-right-width: var(--rf-bracket); border-top-width: var(--rf-bracket); }
+.rf-br__c--bl { left: 0; bottom: 0; border-left-width: var(--rf-bracket); border-bottom-width: var(--rf-bracket); }
+.rf-br__c--br { right: 0; bottom: 0; border-right-width: var(--rf-bracket); border-bottom-width: var(--rf-bracket); }
+.rf-br--from .rf-br__c { transition-duration: 0ms; }
+.rf-br--from .rf-br__c--tl { translate: -24px -24px; }
+.rf-br--from .rf-br__c--tr { translate: 24px -24px; }
+.rf-br--from .rf-br__c--bl { translate: -24px 24px; }
+.rf-br--from .rf-br__c--br { translate: 24px 24px; }
+
+/* ---- buttons: 128 tall in bars, 96 inline ---- */
+.rf-btn {
+    height: 128px; flex-shrink: 0;
+    flex-direction: column; align-items: center; justify-content: center;
+    padding: 0 36px; border-radius: var(--rf-r);
+    border-color: rgba(0, 0, 0, 0);
+    transition-property: scale, background-color, opacity;
+    transition-duration: 120ms; transition-timing-function: ease-out;
+}
+.rf-btn:active, .rf-btn.rf-is-pressed { transition-duration: 70ms; }
+.rf-btn.rf-press-scale:active, .rf-btn.rf-press-scale.rf-is-pressed { scale: 0.97 0.97; }
+.rf-btn__row { flex-direction: row; align-items: center; justify-content: center; }
+.rf-btn__icon { margin-right: 16px; }
+.rf-btn__label { white-space: nowrap; -unity-text-align: middle-center; }
+.rf-btn__sub { white-space: nowrap; letter-spacing: 1px; margin-top: 6px; -unity-text-align: middle-center; }
+.rf-btn--start { align-items: flex-start; }
+.rf-btn--start .rf-btn__row { justify-content: flex-start; }
+
+.rf-btn--primary { background-color: var(--rf-accent); color: var(--rf-on-accent); }
+.rf-btn--primary:active, .rf-btn--primary.rf-is-pressed { background-color: var(--rf-accent-press); }
+.rf-btn--secondary {
+    background-color: var(--rf-s1); color: var(--rf-ink);
+    border-width: var(--rf-stroke); border-color: var(--rf-line-2);
+}
+.rf-btn--secondary:active, .rf-btn--secondary.rf-is-pressed { background-color: var(--rf-s2); }
+.rf-btn--secondary .rf-btn__sub { color: var(--rf-ink-2); }
+.rf-btn--tertiary { background-color: rgba(0, 0, 0, 0); color: var(--rf-ink); padding: 0 8px; }
+.rf-btn--tertiary:active, .rf-btn--tertiary.rf-is-pressed { background-color: var(--rf-wash); }
+.rf-btn--paper {
+    background-color: var(--rf-paper); color: var(--rf-paper-ink);
+    border-width: var(--rf-stroke); border-color: var(--rf-paper-ink);
+}
+.rf-btn--inline { height: 96px; }
+.rf-btn--inline.rf-btn--secondary { padding: 0 28px; }
+
+/* disabled always says why: 8% ink fill, ink-3 label, the reason in ink-2 */
+.rf-btn.rf-btn--disabled {
+    background-color: var(--rf-fill-off); color: var(--rf-ink-3);
+    border-width: var(--rf-stroke); border-color: var(--rf-line);
+    scale: 1 1;
+}
+.rf-btn.rf-btn--disabled .rf-btn__sub { color: var(--rf-ink-2); }
+
+/* loading: an inline 3-segment meter, width held */
+.rf-btn__meter { position: absolute; left: 0; right: 0; top: 0; bottom: 0; align-items: center; justify-content: center; }
+.rf-btn__meter .rf-meter { width: 96px; }
+.rf-btn--loading .rf-btn__row, .rf-btn--loading .rf-btn__sub { opacity: 0; }
+.rf-btn--primary .rf-meter__seg { background-color: rgba(14, 15, 16, 0.25); }
+.rf-btn--primary .rf-meter__seg--on { background-color: var(--rf-on-accent); }
+
+/* progress variant: a 6u accent underline inside a secondary */
+.rf-btn--progress { overflow: hidden; }
+.rf-btn__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; }
+.rf-btn__bar-fill {
+    position: absolute; left: 0; top: 0; bottom: 0; right: 0;
+    background-color: var(--rf-accent); transform-origin: left;
+    transition-property: scale; transition-duration: 240ms; transition-timing-function: ease-out-cubic;
+}
+
+/* destructive: only inside a confirm dialog, a secondary with the warn icon */
+.rf-btn--destructive .rf-btn__icon { color: var(--rf-ink); }
+
+/* ---- icon button: 96 visual in a 128 hit area ---- */
+.rf-ibtn {
+    width: 96px; height: 96px; flex-shrink: 0; border-radius: var(--rf-r);
+    align-items: center; justify-content: center; color: var(--rf-ink);
+    border-color: rgba(0, 0, 0, 0);
+    transition-property: background-color, scale; transition-duration: 120ms;
+}
+.rf-ibtn:active, .rf-ibtn.rf-is-pressed { background-color: var(--rf-wash); transition-duration: 70ms; }
+.rf-ibtn--sec { background-color: var(--rf-s1); border-width: var(--rf-stroke); border-color: var(--rf-line-2); }
+.rf-ibtn--sec:active, .rf-ibtn--sec.rf-is-pressed { background-color: var(--rf-s2); }
+.rf-ibtn.rf-ibtn--disabled { color: var(--rf-ink-4); border-color: var(--rf-line); background-color: rgba(0, 0, 0, 0); }
+
+/* ---- top band: one s1 plate, always ---- */
+.rf-topband {
+    height: 96px; flex-direction: row; align-items: center; flex-shrink: 0;
+    padding: 0 16px 0 0;
+    background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
+}
+.rf-topband__titles { justify-content: center; margin-left: 24px; flex-shrink: 1; min-width: 0; }
+.rf-topband--no-nav .rf-topband__titles { margin-left: 32px; }
+.rf-topband__eyebrow { white-space: nowrap; }
+.rf-topband__title { white-space: nowrap; font-size: 40px; letter-spacing: 1px; }
+.rf-topband__utils { flex-grow: 1; flex-direction: row; align-items: center; justify-content: flex-end; }
+.rf-topband__utils > * { margin-left: 16px; flex-shrink: 0; }
+.rf-topband__utils .rf-btn__hit { top: -30px; bottom: -30px; }
+.rf-topband__utils .rf-btn--secondary.rf-btn--inline { height: 72px; }
+
+/* ---- tags: 52 tall, 32/700 ---- */
+.rf-tag {
+    height: var(--rf-tag-h); flex-direction: row; align-items: center; flex-shrink: 0;
+    padding: 0 14px; border-radius: var(--rf-r-s); border-color: rgba(0, 0, 0, 0);
+}
+.rf-tag__icon { margin-right: 8px; }
+.rf-tag__text { letter-spacing: 1.5px; white-space: nowrap; }
+.rf-tag--line { border-width: var(--rf-stroke); border-color: var(--rf-line-2); color: var(--rf-ink); }
+.rf-tag--ok { color: var(--rf-ok); padding-left: 4px; }
+.rf-tag--ink { background-color: var(--rf-ink); color: var(--rf-bg); }
+.rf-tag--warn { color: var(--rf-ink); padding-left: 4px; }
+
+/* ---- level badge: s3, no stroke; 64 and 256 ---- */
+.rf-lvl {
+    min-width: 64px; height: 64px; padding: 0 8px; flex-shrink: 0;
+    align-items: center; justify-content: center;
+    background-color: var(--rf-s3); border-radius: var(--rf-r-s);
+}
+.rf-lvl__text { font-size: 34px; -unity-text-align: middle-center; }
+.rf-lvl--256 { width: 256px; height: 256px; }
+.rf-lvl--256 .rf-lvl__text { font-size: 128px; }
+
+/* ---- team header (lobby column head) ---- */
+.rf-thd {
+    min-height: 48px; flex-direction: row; align-items: center; padding: 0 16px; margin-bottom: 8px;
+    background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
+}
+.rf-thd__name { margin-left: 12px; }
+.rf-thd__count { margin-left: auto; color: var(--rf-ink-2); }
+.rf-thd__u { position: absolute; left: 0; right: 0; bottom: -1px; height: var(--rf-team-rail); border-radius: 0 0 6px 6px; }
+.rf-thd--ally .rf-thd__u { background-color: var(--rf-ally); }
+.rf-thd--enemy .rf-thd__u {
+    border-color: var(--rf-enemy); border-left-width: var(--rf-team-outline);
+    border-right-width: var(--rf-team-outline); border-bottom-width: var(--rf-team-outline);
+}
+
+/* ---- seat: 120 tall, 8 gap, pitch 128; fixed slots ---- */
+.rf-seat {
+    min-height: var(--rf-seat-h); margin-bottom: 8px; padding: 14px 20px 0 28px; flex-shrink: 0;
+    background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
+}
+.rf-seat__l1 { flex-direction: row; align-items: center; min-height: 40px; }
+.rf-seat__name { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+.rf-seat__marks { flex-direction: row; align-items: center; margin-left: auto; padding-left: 12px; }
+.rf-seat__face { color: var(--rf-ink-2); }
+.rf-seat__marks > .rf-recdot { margin-left: 10px; }
+.rf-seat__l2 { flex-direction: row; align-items: center; justify-content: space-between; min-height: var(--rf-tag-h); margin-top: 4px; }
+.rf-seat__kit { max-width: 96px; height: 20px; opacity: 0.55; -unity-background-scale-mode: scale-to-fit; }
+.rf-seat__meter { width: 96px; }
+.rf-seat--open {
+    background-color: var(--rf-s1-open); padding: 0;
+    flex-direction: row; align-items: center; justify-content: center; color: var(--rf-ink-2);
+}
+.rf-seat--open .rf-icon { margin-right: 12px; }
+
+/* ---- AR status plate (lobby) and AR MVP plate ---- */
+.rf-arplate { align-items: center; }
+.rf-arplate__plate {
+    height: 68px; flex-direction: row; align-items: center; padding: 0 18px 0 16px;
+    background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
+}
+.rf-arplate__name { margin-left: 14px; margin-right: 14px; }
+.rf-arplate__stem { width: 2px; height: 48px; background-color: var(--rf-ink-2); }
+.rf-arplate__crown { margin-bottom: 8px; }
+
+/* ---- mode card: 288x272 ---- */
+.rf-mode {
+    width: 288px; height: 272px; padding: 24px 24px 20px 24px; flex-shrink: 0;
+    background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
+}
+.rf-mode__name { margin-top: 18px; height: 88px; }
+.rf-mode__foot { margin-top: auto; height: 52px; flex-direction: row; align-items: center; }
+.rf-mode__rule { white-space: nowrap; }
+.rf-mode__best { color: var(--rf-ok); flex-direction: row; align-items: center; }
+.rf-mode__best .rf-icon { margin-right: 8px; }
+.rf-mode--unavailable .rf-mode__icon, .rf-mode--unavailable .rf-mode__name { color: var(--rf-ink-3); }
+.rf-mode--unavailable .rf-mode__rule { color: var(--rf-ink-2); }
+.rf-mode .rf-rail { top: 16px; bottom: 16px; }
+
+/* ---- weapon card: class eyebrow, render, name ---- */
+.rf-weapon {
+    width: 281px; height: 224px; padding: 16px 14px 14px 18px; flex-shrink: 0;
+    background-color: var(--rf-stage); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
+}
+.rf-weapon__class { white-space: nowrap; letter-spacing: 1.5px; }
+.rf-weapon__img { flex-grow: 1; -unity-background-scale-mode: scale-to-fit; margin: 8px 0; }
+.rf-weapon__name { white-space: nowrap; letter-spacing: 1px; }
+.rf-weapon .rf-rail { top: 16px; bottom: 16px; }
+
+/* ---- value stepper: 96 squares in a 128 row ---- */
+.rf-stepper {
+    height: var(--rf-row-h); flex-direction: row; align-items: center;
+    border-bottom-width: var(--rf-hair); border-color: var(--rf-line);
+}
+.rf-stepper__name { flex-grow: 1; flex-shrink: 1; }
+.rf-stepper__value { width: 132px; -unity-text-align: middle-center; }
+.rf-stepper > .rf-ibtn { margin-left: 16px; }
+.rf-stepper > .rf-stepper__value { margin-left: 16px; }
+.rf-stepper--auto .rf-stepper__value { color: var(--rf-ink-2); }
+
+/* ---- progress stepper (join): FOUND - JOINED - SYNCING (12-segment meter) - READY ---- */
+.rf-pstep {
+    height: 128px; flex-direction: row; align-items: center; padding: 0 32px; flex-shrink: 0;
+    background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
+}
+.rf-pstep__step { flex-direction: row; align-items: center; }
+.rf-pstep__step .rf-icon { margin-right: 10px; color: var(--rf-ok); }
+.rf-pstep__text { letter-spacing: 1.5px; white-space: nowrap; }
+.rf-pstep__step--done { color: var(--rf-ink-2); }
+.rf-pstep__step--todo { color: var(--rf-ink-3); }
+.rf-pstep__step--now { color: var(--rf-ink); }
+.rf-pstep__sep { width: 32px; height: 2px; background-color: var(--rf-line-2); margin: 0 20px; }
+.rf-pstep__meter { width: 216px; margin-left: 20px; }
+
+/* ---- 12-segment meter: the ONLY sync-progress form ---- */
+.rf-meter { flex-direction: row; height: 12px; flex-shrink: 0; }
+.rf-meter__seg { flex-grow: 1; flex-basis: 0; background-color: var(--rf-track); margin-left: 4px; }
+.rf-meter__seg--first { margin-left: 0; }
+.rf-meter__seg--on { background-color: var(--rf-accent); }
+.rf-meter--compact { width: 96px; height: 8px; }
+.rf-meter--compact .rf-meter__seg { margin-left: 2px; }
+.rf-meter--compact .rf-meter__seg--first { margin-left: 0; }
+
+/* ---- bar: 8 tall; accent for progress, ink for stats; animate scale-x, never width ---- */
+.rf-bar { height: 8px; background-color: var(--rf-track); flex-shrink: 0; }
+.rf-bar__fill {
+    position: absolute; left: 0; top: 0; bottom: 0; right: 0;
+    background-color: var(--rf-accent); transform-origin: left;
+    transition-property: scale; transition-duration: 240ms; transition-timing-function: ease-out-cubic;
+}
+.rf-bar--stat .rf-bar__fill { background-color: var(--rf-ink); }
+.rf-bar__tick { position: absolute; top: -8px; width: 4px; height: 24px; margin-left: -2px; background-color: var(--rf-ink-2); }
+.rf-stat { margin-bottom: 30px; }
+.rf-stat__hd { flex-direction: row; align-items: center; margin-bottom: 12px; }
+.rf-stat__name { letter-spacing: 1px; }
+.rf-stat__value { margin-left: 12px; flex-direction: row; align-items: center; }
+.rf-stat__delta { margin-left: auto; flex-direction: row; align-items: center; color: var(--rf-ink-2); }
+.rf-stat__delta .rf-icon { margin-right: 6px; }
+
+/* ---- toggle: 96x52; on = ink track, dark knob; the whole row toggles ---- */
+.rf-toggle {
+    width: 96px; height: 52px; border-radius: 26px; flex-shrink: 0;
+    background-color: var(--rf-track);
+    transition-property: background-color; transition-duration: 120ms;
+}
+.rf-toggle__knob {
+    position: absolute; top: 6px; left: 6px; width: 40px; height: 40px; border-radius: 20px;
+    background-color: var(--rf-ink-2);
+    transition-property: translate, background-color; transition-duration: 120ms; transition-timing-function: ease-out-cubic;
+}
+.rf-toggle--on { background-color: var(--rf-ink); }
+.rf-toggle--on .rf-toggle__knob { translate: 44px 0; background-color: var(--rf-bg); }
+
+/* ---- segmented: 96 tall; on = s3 + 4u ink underline ---- */
+.rf-seg {
+    height: 96px; flex-direction: row; padding: 6px; flex-shrink: 0;
+    border-radius: var(--rf-r); background-color: var(--rf-wash);
+    border-width: var(--rf-hair); border-color: var(--rf-line);
+}
+.rf-seg__item {
+    flex-grow: 1; flex-basis: 0; align-items: center; justify-content: center; margin-left: 6px;
+    border-radius: 4px; color: var(--rf-ink-2);
+    transition-property: background-color; transition-duration: 140ms;
+}
+.rf-seg__item--first { margin-left: 0; }
+.rf-seg__text { letter-spacing: 1.5px; white-space: nowrap; -unity-text-align: middle-center; }
+.rf-seg__under {
+    position: absolute; left: 12px; right: 12px; bottom: 8px; height: var(--rf-bracket);
+    background-color: var(--rf-ink); opacity: 0;
+    transition-property: opacity, scale; transition-duration: 140ms; scale: 0.6 1;
+}
+.rf-seg__item--on { background-color: var(--rf-s3); color: var(--rf-ink); }
+.rf-seg__item--on .rf-seg__under { opacity: 1; scale: 1 1; }
+
+/* ---- vertical tabs: 128 rows; current = s3 + 6u ink rail ---- */
+.rf-tabs { flex-shrink: 0; }
+.rf-tab {
+    height: var(--rf-row-h); flex-direction: row; align-items: center; padding: 0 24px;
+    border-radius: var(--rf-r); color: var(--rf-ink-2);
+}
+.rf-tab__text { letter-spacing: 1.5px; white-space: nowrap; margin-left: 20px; }
+.rf-tab--on { background-color: var(--rf-s3); color: var(--rf-ink); }
+.rf-tab .rf-rail { top: 20px; bottom: 20px; }
+
+/* ---- slider: 96 tall, 6u track, ink fill, 24x48 ink thumb, ticks ---- */
+.rf-slider { height: 96px; flex-grow: 1; }
+.rf-slider__track { position: absolute; left: 0; right: 0; top: 45px; height: 6px; background-color: var(--rf-track); }
+.rf-slider__fill {
+    position: absolute; left: 0; right: 0; top: 45px; height: 6px; background-color: var(--rf-ink);
+    transform-origin: left;
+}
+.rf-slider__tick { position: absolute; top: 60px; width: 2px; height: 12px; margin-left: -1px; background-color: var(--rf-line-2); }
+.rf-slider__thumb {
+    position: absolute; top: 24px; width: 24px; height: 48px; margin-left: -12px;
+    border-radius: 4px; background-color: var(--rf-ink);
+}
+
+/* ---- field: 96 tall, 40/700 ---- */
+.rf-field {
+    height: 96px; flex-direction: row; align-items: center; padding: 0 24px; flex-shrink: 0;
+    border-radius: var(--rf-r); background-color: var(--rf-wash);
+    border-width: var(--rf-stroke); border-color: var(--rf-line-2);
+}
+.rf-field--focus { border-color: var(--rf-ink); }
+.rf-field__input { flex-grow: 1; }
+.rf-field__hint { color: var(--rf-ink-3); }
+
+/* ---- list row: at least 128, label 32 caps + 32 description ---- */
+.rf-lrow {
+    min-height: var(--rf-row-h); flex-direction: row; align-items: center; padding: 16px 0;
+    border-bottom-width: var(--rf-hair); border-color: var(--rf-line);
+}
+.rf-lrow__text { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.rf-lrow__name { letter-spacing: 2px; }
+.rf-lrow__desc { margin-top: 6px; white-space: normal; }
+.rf-lrow__ctl { flex-direction: row; align-items: center; justify-content: flex-end; margin-left: 32px; flex-shrink: 0; }
+.rf-lrow__ctl > .rf-seg { width: 340px; flex-grow: 1; }
+
+/* ---- notice plate (action bar) ---- */
+.rf-notice {
+    height: 128px; flex-direction: row; align-items: center; padding: 0 32px; flex-shrink: 0;
+    background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
+}
+.rf-notice__text { margin-left: 16px; color: var(--rf-ink); flex-shrink: 1; }
+
+/* ---- toast: 96-tall plate, top centre under the top band ---- */
+.rf-toasts { position: absolute; left: 0; right: 0; top: 160px; align-items: center; }
+.rf-toast {
+    min-height: 96px; flex-direction: row; align-items: center; padding: 0 32px 0 24px;
+    background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
+    max-width: 1200px;
+    transition-property: opacity, translate; transition-duration: 160ms; transition-timing-function: ease-out-cubic;
+}
+.rf-toast__text { margin-left: 16px; justify-content: center; }
+.rf-toast__title { letter-spacing: 1.5px; white-space: nowrap; }
+.rf-toast__detail { color: var(--rf-ink-2); }
+.rf-toast--from { opacity: 0; translate: 0 -16px; }
+.rf-toast--warn .rf-toast__icon { color: var(--rf-ink); }
+
+/* ---- dialog: 760 wide on the focus scrim ---- */
+.rf-dialog-layer {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    align-items: center; justify-content: center; background-color: var(--rf-scrim-focus);
+}
+.rf-dialog {
+    width: 760px; padding: 40px 40px 32px 40px;
+    background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
+}
+.rf-dialog__body { margin-top: 16px; white-space: normal; }
+.rf-dialog__actions { flex-direction: row; align-items: center; margin-top: 40px; }
+.rf-dialog__actions .rf-btn--tertiary { margin-left: -8px; }
+.rf-dialog__spacer { flex-grow: 1; }
+
+/* ---- error card: icon 48 + kind, title 40, body 32, one action ---- */
+.rf-ecard {
+    width: 430px; height: 388px; padding: 26px 28px 24px 28px; flex-shrink: 0; overflow: hidden;
+    background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
+}
+.rf-ecard__hd { height: 48px; flex-direction: row; align-items: center; justify-content: space-between; }
+.rf-ecard__kind { color: var(--rf-ink-3); white-space: nowrap; }
+.rf-ecard__title { margin-top: 16px; }
+.rf-ecard__body { margin-top: 10px; white-space: normal; }
+.rf-ecard__actions { margin-top: auto; flex-direction: row; }
+.rf-ecard__actions .rf-btn { height: 96px; flex-grow: 1; padding: 0 20px; }
+.rf-ecard__progress {
+    position: absolute; left: 0; top: 0; right: 0; height: 6px;
+    background-color: var(--rf-accent); transform-origin: left;
+}
+
+/* ---- paper (host Join & Sync page) ---- */
+.rf-paper { background-color: var(--rf-paper); color: var(--rf-paper-ink); }
+
+/* inline buttons keep a 128 hit area around a 96 visual */
+.rf-btn__hit { position: absolute; left: 0; right: 0; top: -18px; bottom: -18px; }
+.rf-seat__open { flex-grow: 1; align-self: stretch; justify-content: center; }
+.rf-slider__ticks { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+
+/* viewing in a gallery: s2 + 2u ink inset (never brackets). Last, and two classes, so it wins over
+   the card's own surface. */
+.rf-mode.rf-picked, .rf-weapon.rf-picked, .rf-plate.rf-picked {
+    background-color: var(--rf-s2);
+    border-width: var(--rf-stroke); border-color: var(--rf-ink);
+}

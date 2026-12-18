@@ -1,0 +1,41 @@
+/* ROOMFIRE UI v2 type roles (spec 2.1). One family, Saira, in four static instances, plus
+   Rubik for Hebrew names. Line boxes are baked into the fonts (USS has no line-height):
+   SemiCondensed 700 1.20, SemiCondensed 800 1.10, Normal 500 1.30, SemiExpanded 800 1.00,
+   caps centred in the box. Digits in the SemiCondensed and SemiExpanded instances are
+   tabular, and case forms are frozen in. Caps are applied in code (UiText.Caps), Latin only.
+
+   -unity-font here always resolves. UiV2FontSetup (Roomfire > UI v2 > Build Font Assets)
+   adds Generated/RfFonts.uss, which sets -unity-font-definition to the prewarmed static
+   atlases and the dynamic name assets with the Rubik fallback; it takes precedence. */
+
+.rf-t-hero, .rf-t-display, .rf-t-headline {
+    -unity-font: url("../../../Fonts/Saira/SairaSemiExpanded-ExtraBold.ttf");
+    white-space: nowrap;
+}
+.rf-t-hero { font-size: 128px; }
+.rf-t-display { font-size: 96px; }
+.rf-t-headline { font-size: 64px; }
+
+.rf-t-title, .rf-t-ctitle {
+    -unity-font: url("../../../Fonts/Saira/SairaSemiCondensed-ExtraBold.ttf");
+}
+.rf-t-title { font-size: 48px; letter-spacing: 1px; }
+.rf-t-ctitle { font-size: var(--rf-fs-ctitle); letter-spacing: 0.5px; }
+
+.rf-t-name, .rf-t-label, .rf-t-eyebrow, .rf-t-data, .rf-t-field {
+    -unity-font: url("../../../Fonts/Saira/SairaSemiCondensed-Bold.ttf");
+}
+.rf-t-name { font-size: var(--rf-fs-name); letter-spacing: 1px; white-space: nowrap; -unity-text-generator: advanced; }
+.rf-t-label { font-size: var(--rf-fs-label); letter-spacing: 2px; }
+.rf-t-eyebrow { font-size: var(--rf-fs-label); letter-spacing: 1.5px; color: var(--rf-ink-2); }
+.rf-t-data { font-size: var(--rf-fs-label); }
+.rf-t-data--48 { font-size: 48px; }
+.rf-t-data--64 { font-size: 64px; }
+.rf-t-field { font-size: var(--rf-fs-field); letter-spacing: 1px; -unity-text-generator: advanced; }
+
+.rf-t-body, .rf-t-unit {
+    -unity-font: url("../../../Fonts/Saira/Saira-Medium.ttf");
+}
+.rf-t-body { font-size: var(--rf-fs-body); color: var(--rf-ink-2); }
+.rf-t-body--ink { color: var(--rf-ink); }
+.rf-t-unit { font-size: var(--rf-fs-label); color: var(--rf-ink-2); margin-left: 4px; }
