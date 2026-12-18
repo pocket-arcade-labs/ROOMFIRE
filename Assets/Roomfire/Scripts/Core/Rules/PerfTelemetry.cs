@@ -37,6 +37,11 @@ namespace Roomfire.Core
         /// <summary>The camera's frame rate (AR session) and Application.targetFrameRate.</summary>
         public float CameraFps, TargetFps;
 
+        /// <summary>The camera's exposure time (ms) and exposure offset as reported with the frame (ARKit), to see how the estimate and the exposure move together.</summary>
+        public float ExposureMs, ExposureOffset;
+        /// <summary>The level before the one-stop clamp (LightMath.PickLevel).</summary>
+        public float LevelRaw;
+
         /// <summary>Every field NaN (nothing reported) and the enums at None.</summary>
         public static TelemetrySample Empty
         {
@@ -112,7 +117,7 @@ namespace Roomfire.Core
             "lumens", "brightness", "mainBrightness", "mainLumens", "cct",
             "corrR", "corrG", "corrB", "mainR", "mainG", "mainB", "dirX", "dirY", "dirZ", "shR", "shG", "shB", "noise",
             "source", "kind", "levelTarget", "level", "light", "lightR", "lightG", "lightB", "darkness", "reflection", "probeShare",
-            "cameraFps", "targetFps",
+            "cameraFps", "targetFps", "exposureMs", "exposureOffset", "levelRaw",
         };
 
         private readonly TelemetrySample[] _ring;
@@ -191,6 +196,9 @@ namespace Roomfire.Core
                 case 35: return s.ProbeShare;
                 case 36: return s.CameraFps;
                 case 37: return s.TargetFps;
+                case 38: return s.ExposureMs;
+                case 39: return s.ExposureOffset;
+                case 40: return s.LevelRaw;
                 default: throw new ArgumentOutOfRangeException(nameof(column));
             }
         }
@@ -238,6 +246,9 @@ namespace Roomfire.Core
                 case 35: s.ProbeShare = v; break;
                 case 36: s.CameraFps = v; break;
                 case 37: s.TargetFps = v; break;
+                case 38: s.ExposureMs = v; break;
+                case 39: s.ExposureOffset = v; break;
+                case 40: s.LevelRaw = v; break;
                 default: throw new ArgumentOutOfRangeException(nameof(column));
             }
         }
@@ -317,7 +328,8 @@ namespace Roomfire.Core
               .Append(" gpu=").Append(F(s.GpuMs, "0.0")).Append(" cam=").Append(F(s.CameraFps, "0"))
               .Append(" lm=").Append(F(s.Lumens, "0")).Append(" br=").Append(F(s.Brightness, "0.000"))
               .Append(" mainBr=").Append(F(s.MainLightBrightness, "0.000")).Append(" cct=").Append(F(s.ColorTemperature, "0"))
-              .Append(" src=").Append(SourceName(s.Source)).Append(" level=").Append(F(s.Level, "0.00"))
+              .Append(" exp=").Append(F(s.ExposureMs, "0.0")).Append("ms/").Append(F(s.ExposureOffset, "0.00"))
+              .Append(" src=").Append(SourceName(s.Source)).Append(" raw=").Append(F(s.LevelRaw, "0.00")).Append(" level=").Append(F(s.Level, "0.00"))
               .Append("/").Append(F(s.LevelTarget, "0.00")).Append(" light=").Append(F(s.LightIntensity, "0.00"))
               .Append(" dark=").Append(F(s.Darkness, "0.00")).Append(" refl=").Append(F(s.Reflection, "0.00"));
         }

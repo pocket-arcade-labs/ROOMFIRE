@@ -1,27 +1,33 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.XR.ARFoundation;
+using Roomfire.Core;
 
 namespace Roomfire.CameraRig
 {
     /// <summary>
     /// Matches virtual lighting to the camera feed, branching on which estimates the platform
-    /// actually reports (each one is checked with HasValue):
+    /// actually reports (each one is checked with HasValue; DECISIONS 64, 99):
     /// <list type="bullet">
-    /// <item>Full estimate (ARCore Environmental HDR): main light direction, intensity and colour,
-    /// and ambient spherical harmonics are used as reported.</item>
-    /// <item>Brightness and colour only (the iPhone rear camera: ambient intensity and colour
-    /// temperature; ARCore ambient-intensity mode: pixel intensity and colour correction): the
-    /// ambient becomes an interior gradient (ceiling brighter than floor) scaled by the brightness
-    /// and tinted by the colour, and the main light turns into a weakened light pointing down from
-    /// above, in the same tint.</item>
+    /// <item>The light level comes from whatever the platform reports (<see cref="LightMath.PickLevel(in LightReading, out float, out float)"/>):
+    /// the iPhone's ambient intensity in lumens / 1000, ARCore's pixel intensity / 0.5, or, in ARCore's
+    /// Environmental HDR mode, which reports no pixel intensity, the main light's brightness / 0.5. It is
+    /// held within one stop of a normal room (0.5 to 2).</item>
+    /// <item>Reported main light direction, intensity and colour, and ambient spherical harmonics
+    /// (ARCore Environmental HDR), are used as reported, the intensity and the ambient held in the
+    /// same one-stop range.</item>
+    /// <item>Whatever is not reported is guessed once a level is known: the ambient becomes an interior
+    /// gradient (ceiling brighter than floor) scaled by the level and tinted by the reported colour,
+    /// and the main light a weakened light pointing down from above, in the same tint.</item>
     /// <item>Nothing: the neutral defaults from <see cref="ArRig"/> stay.</item>
     /// </list>
-    /// Every value is smoothed so a flickering estimate never pulses the weapon's shading. The
-    /// brightness also sets the reflection intensity of the generated interior cubemap and the
-    /// weapon shader's grain (<see cref="RuntimeMaterials.DarknessId"/>), and the tint colours that
-    /// cubemap (<see cref="RuntimeMaterials.ReflectionTintId"/>, DECISIONS 67) until AR environment
-    /// probes of the real room, which carry its colour already, take over. Nothing here allocates per frame.
+    /// Every value is smoothed (a 0.35 s time constant) so a flickering estimate never pulses the
+    /// weapon's shading. The level also sets the reflection intensity of the generated interior
+    /// cubemap, the unclamped level the weapon shader's grain (<see cref="RuntimeMaterials.DarknessId"/>),
+    /// and the tint colours that cubemap (<see cref="RuntimeMaterials.ReflectionTintId"/>, DECISIONS 67)
+    /// until AR environment probes of the real room, which carry its colour already, take over. The raw
+    /// fields of the last frame and the applied values are kept for the telemetry log
+    /// (<see cref="FillSample"/>). Nothing here allocates per frame.
     /// <para>Colour spaces (DECISIONS 65): every tint is kept and smoothed in linear space, which is
     /// what the reported colours are and what the ambient harmonics need. Light.color is an sRGB
     /// value that URP converts to linear itself (lightsUseLinearIntensity), so the light gets the
@@ -31,9 +37,7 @@ namespace Roomfire.CameraRig
     /// </summary>
     public sealed class ArLightEstimator : MonoBehaviour
     {
-        private const float Smoothing = 6f;
-
-        /// <summary>averageBrightness of a normally lit room (ARKit 1000 lm; ARCore pixel intensity about 0.5). Light level 1.</summary>
+        /// <summary>averageBrightness of a normally lit room (ARCore pixel intensity about 0.5). Light level 1.</summary>
         public const float NominalBrightness = Roomfire.Core.LightMath.NominalBrightness;
         public const float MinLevel = Roomfire.Core.LightMath.MinLevel;
         public const float MaxLevel = Roomfire.Core.LightMath.MaxLevel;
@@ -79,17 +83,31 @@ namespace Roomfire.CameraRig
         private float _level = 1f;
         private float _targetDarkness;
         private float _darkness;
+        private float _targetLevelRaw = 1f;
 
-        /// <summary>Average scene brightness 0..1 as AR Foundation reports it (0.5 is a normal room).</summary>
-        public float Brightness { get; private set; } = NominalBrightness;
+        /// <summary>Null until the first frame: whether the provider reports lumens itself (ARKit) rather than AR Foundation deriving them.</summary>
+        private bool? _lumensNative;
 
-        /// <summary>Smoothed light level: 1 in a normally lit room, lower when darker.</summary>
+        // The last frame's estimate as reported, NaN where it was not (for the telemetry log).
+        private LightReading _reading = LightReading.None;
+        private float _rawMainLumens = float.NaN, _rawCct = float.NaN, _rawNoise = float.NaN;
+        private float _rawExposureMs = float.NaN, _rawExposureOffset = float.NaN;
+        private Color _rawCorrection = new Color(float.NaN, float.NaN, float.NaN, float.NaN);
+        private Color _rawMainColor = new Color(float.NaN, float.NaN, float.NaN, float.NaN);
+        private Vector3 _rawDirection = new Vector3(float.NaN, float.NaN, float.NaN);
+        private Vector3 _rawShDc = new Vector3(float.NaN, float.NaN, float.NaN);
+
+        /// <summary>Smoothed light level: 1 in a normally lit room, 0.5 to 2.</summary>
         public float LightLevel => _level;
 
-        /// <summary>Which branch the last frame took, for the debug overlay and device notes.</summary>
+        /// <summary>Where the last frame's level came from.</summary>
+        public LevelSource Source { get; private set; }
+
+        /// <summary>Which branch the last frame took, for the telemetry log and device notes.</summary>
         public EstimateKind LastEstimate { get; private set; }
 
-        public enum EstimateKind { None, BrightnessOnly, Full }
+        /// <summary>None: nothing reported. Level: a level (and maybe a colour), the rest guessed. Full: direction and harmonics reported too.</summary>
+        public enum EstimateKind : byte { None, Level, Full }
 
         public void Init(ARCameraManager cameraManager, Light mainLight)
         {
@@ -150,6 +168,8 @@ namespace Roomfire.CameraRig
         /// <summary>Light level from AR Foundation's averageBrightness: 1 at <see cref="NominalBrightness"/>.</summary>
         public static float LevelFromBrightness(float brightness) => Roomfire.Core.LightMath.LevelFromBrightness(brightness);
 
+        private static float Nan(float? v) => v.HasValue ? v.Value : float.NaN;
+
         /// <summary>
         /// Ambient probe for a room lit from above: irradiance tint x level x (AmbientUp facing up,
         /// AmbientDown facing down, linear in the normal's y between). Unity stores ambient SH
@@ -203,13 +223,31 @@ namespace Roomfire.CameraRig
         private void OnFrame(ARCameraFrameEventArgs args)
         {
             var le = args.lightEstimation;
+            if (!_lumensNative.HasValue && _cameraManager.descriptor != null)
+                _lumensNative = _cameraManager.descriptor.supportsAverageIntensityInLumens;
 
-            bool hasBrightness = le.averageBrightness.HasValue;
-            if (hasBrightness)
+            // The level, from whatever this platform reports (DECISIONS 99).
+            _reading.Lumens = Nan(le.averageIntensityInLumens);
+            _reading.Brightness = Nan(le.averageBrightness);
+            _reading.MainLightBrightness = Nan(le.averageMainLightBrightness);
+            _reading.LumensNative = _lumensNative == true;
+            LevelSource source = LightMath.PickLevel(_reading, out float level, out float rawLevel);
+            bool hasLevel = source != LevelSource.None;
+            Source = source;
+            if (hasLevel)
             {
-                Brightness = le.averageBrightness.Value;
-                _targetLevel = LevelFromBrightness(Brightness);
+                _targetLevel = level;
+                _targetLevelRaw = rawLevel;
             }
+
+            _rawMainLumens = Nan(le.mainLightIntensityLumens);
+            _rawCct = Nan(le.averageColorTemperature);
+            _rawCorrection = le.colorCorrection.HasValue ? le.colorCorrection.Value : new Color(float.NaN, float.NaN, float.NaN, float.NaN);
+            _rawMainColor = le.mainLightColor.HasValue ? le.mainLightColor.Value : new Color(float.NaN, float.NaN, float.NaN, float.NaN);
+            _rawDirection = le.mainLightDirection.HasValue ? le.mainLightDirection.Value : new Vector3(float.NaN, float.NaN, float.NaN);
+            _rawExposureMs = args.exposureDuration.HasValue ? (float)(args.exposureDuration.Value * 1000.0) : float.NaN;
+            _rawExposureOffset = Nan(args.exposureOffset);
+            _rawNoise = args.cameraGrainTexture != null ? args.noiseIntensity : float.NaN;
 
             // Tint of the room light, when the platform reports one.
             bool hasTint = true;
@@ -222,46 +260,85 @@ namespace Roomfire.CameraRig
             if (hasTint) _targetColor = tint;
 
             bool full = le.mainLightDirection.HasValue && le.ambientSphericalHarmonics.HasValue;
-            LastEstimate = full ? EstimateKind.Full : hasBrightness ? EstimateKind.BrightnessOnly : EstimateKind.None;
+            LastEstimate = full ? EstimateKind.Full : hasLevel ? EstimateKind.Level : EstimateKind.None;
 
             // Reported direction and harmonics are in session space.
             bool rotated = _sessionSpace != null && Quaternion.Angle(_sessionSpace.rotation, Quaternion.identity) > 0.01f;
             Quaternion sessionToWorld = rotated ? _sessionSpace.rotation : Quaternion.identity;
 
-            // Direction: reported, else a guessed light from above once we know anything about the room.
+            // Direction: reported, else a guessed light from above once there is a level.
             if (le.mainLightDirection.HasValue)
                 _targetRotation = Quaternion.LookRotation(sessionToWorld * le.mainLightDirection.Value);
-            else if (hasBrightness)
+            else if (hasLevel)
                 _targetRotation = FallbackLightRotation;
 
-            // Intensity: reported main light, else weakened from the average brightness.
-            if (le.mainLightIntensityLumens.HasValue)
-                _targetIntensity = Mathf.Clamp(le.mainLightIntensityLumens.Value / 1000f, 0.15f, 2.5f);
-            else if (hasBrightness)
+            // Intensity: the reported main light's own level, else weakened from the level.
+            if (le.averageMainLightBrightness.HasValue)
+                _targetIntensity = LightMath.ReportedLightIntensity(le.averageMainLightBrightness.Value);
+            else if (hasLevel)
                 _targetIntensity = Mathf.Min(FallbackLightPerLevel * _targetLevel, FallbackLightMax);
 
-            // Ambient: reported harmonics, else the interior gradient from brightness and tint.
+            // Ambient: reported harmonics held within a stop of the gradient's, else the interior gradient.
+            bool reportedSh = false;
             if (le.ambientSphericalHarmonics.HasValue)
             {
-                _targetSh = rotated ? ToWorld(le.ambientSphericalHarmonics.Value, sessionToWorld) : le.ambientSphericalHarmonics.Value;
-                _hasSh = true;
+                var sh = le.ambientSphericalHarmonics.Value;
+                _rawShDc = new Vector3(sh[0, 0], sh[1, 0], sh[2, 0]);
+                float scale = LightMath.AmbientStopScale(0.2126f * sh[0, 0] + 0.7152f * sh[1, 0] + 0.0722f * sh[2, 0]);
+                if (scale > 0f)
+                {
+                    if (rotated) sh = ToWorld(sh, sessionToWorld);
+                    _targetSh = scale == 1f ? sh : sh * scale;
+                    _hasSh = reportedSh = true;
+                }
             }
-            else if (hasBrightness)
+            else _rawShDc = new Vector3(float.NaN, float.NaN, float.NaN);
+            if (!reportedSh && hasLevel)
             {
                 _targetSh = InteriorAmbient(_targetColor, _targetLevel);
                 _hasSh = true;
             }
 
-            // Grain: darker room, more grain. On iOS ARKit also reports its own sensor noise level.
-            float darkness = hasBrightness ? Mathf.Clamp01(1f - _targetLevel) : _targetDarkness;
+            // Grain: darker room, more grain, from the level before the clamp. ARKit also reports its own sensor noise level.
+            float darkness = hasLevel ? LightMath.DarknessFromLevel(_targetLevelRaw) : _targetDarkness;
             if (args.cameraGrainTexture != null) darkness = Mathf.Max(darkness, Mathf.Clamp01(args.noiseIntensity));
             _targetDarkness = darkness;
+        }
+
+        /// <summary>The last frame's estimate as reported and what is applied now, into a telemetry sample.</summary>
+        public void FillSample(ref TelemetrySample s)
+        {
+            s.Lumens = _reading.Lumens;
+            s.Brightness = _reading.Brightness;
+            s.MainLightBrightness = _reading.MainLightBrightness;
+            s.MainLightLumens = _rawMainLumens;
+            s.ColorTemperature = _rawCct;
+            s.CorrectionR = _rawCorrection.r; s.CorrectionG = _rawCorrection.g; s.CorrectionB = _rawCorrection.b;
+            s.MainColorR = _rawMainColor.r; s.MainColorG = _rawMainColor.g; s.MainColorB = _rawMainColor.b;
+            s.DirectionX = _rawDirection.x; s.DirectionY = _rawDirection.y; s.DirectionZ = _rawDirection.z;
+            s.ShR = _rawShDc.x; s.ShG = _rawShDc.y; s.ShB = _rawShDc.z;
+            s.Noise = _rawNoise;
+            s.ExposureMs = _rawExposureMs;
+            s.ExposureOffset = _rawExposureOffset;
+            s.Source = Source;
+            s.Kind = (byte)LastEstimate;
+            s.LevelRaw = _targetLevelRaw;
+            s.LevelTarget = _targetLevel;
+            s.Level = _level;
+            s.Darkness = _darkness;
+            s.Reflection = float.IsNaN(_writtenReflection) ? RenderSettings.reflectionIntensity : _writtenReflection;
+            s.ProbeShare = _probeShare;
+            if (_light != null)
+            {
+                s.LightIntensity = _light.intensity;
+                s.LightR = _colorLinear.r; s.LightG = _colorLinear.g; s.LightB = _colorLinear.b;
+            }
         }
 
         private void Update()
         {
             if (_light == null) return;
-            float t = 1f - Mathf.Exp(-Smoothing * Time.deltaTime);
+            float t = LightMath.SmoothingFactor(Time.deltaTime);
             _light.transform.rotation = Quaternion.Slerp(_light.transform.rotation, _targetRotation, t);
             _light.intensity = Mathf.Lerp(_light.intensity, _targetIntensity, t);
             _colorLinear = Color.Lerp(_colorLinear, _targetColor, t);
