@@ -1,0 +1,16 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:rf="Roomfire.UI.V2">
+    <!-- The v2 shell (RfShell binds these by name). Back, close and the primary are persistent
+         chrome and never travel; screens push and pop inside rf-screens. -->
+    <Style src="Shell.uss" />
+    <ui:VisualElement name="rf-frame" class="rf-frame" picking-mode="Ignore">
+        <rf:RfBackdrop name="rf-backdrop" class="rf-frame__fill" />
+        <ui:VisualElement name="rf-veil" class="rf-veil rf-frame__fill" picking-mode="Ignore" />
+        <ui:VisualElement name="rf-screens" class="rf-frame__fill" picking-mode="Ignore" />
+        <ui:VisualElement name="rf-chrome" class="rf-frame__fill" picking-mode="Ignore">
+            <rf:RfTopBand name="rf-topband" class="rf-frame__topband" />
+            <rf:RfButton name="rf-primary" class="rf-frame__primary" variant="Primary" />
+        </ui:VisualElement>
+        <rf:RfToastHost name="rf-toasts" />
+        <ui:VisualElement name="rf-overlays" class="rf-frame__fill" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

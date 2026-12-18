@@ -1,0 +1,8 @@
+/* ROOMFIRE UI v2 shell layers (ScreenFrame.uxml). RfShell places the top band and the primary on
+   the fluid grid at runtime; the values here are the 2340x1080 iPhone defaults (spec 2.3). */
+.rf-frame { flex-grow: 1; }
+.rf-frame__fill { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.rf-backdrop { -unity-background-scale-mode: scale-and-crop; }
+.rf-screen { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.rf-frame__topband { position: absolute; left: 152px; top: 40px; width: 1816px; }
+.rf-frame__primary { position: absolute; left: 1538px; top: 761px; width: 430px; }
