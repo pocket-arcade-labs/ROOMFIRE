@@ -38,7 +38,7 @@ namespace Roomfire.Weapons
             _model = SpawnModel(def);
 
             ViewAnim = gameObject.AddComponent<WeaponAnimator>();
-            ViewAnim.Init(Controller, _modelRoot);
+            ViewAnim.Init(Controller);
             Hands = gameObject.AddComponent<ViewModelHands>();
             Hands.Init(_modelRoot);
             Bind(def);
@@ -71,8 +71,8 @@ namespace Roomfire.Weapons
         }
 
         /// <summary>
-        /// Turns the weapon to show its side and back (DECISIONS 96). Ignored while reloading or aiming.
-        /// The editor's V key calls it; the touch HUD has no button for it yet.
+        /// Turns the weapon to show its side and back (DECISIONS 88). Ignored while reloading or aiming.
+        /// The HUD's RELOAD with a full magazine and the editor's V key call it.
         /// </summary>
         public bool Inspect() => ViewAnim != null && ViewAnim.StartInspect();
 
@@ -84,7 +84,7 @@ namespace Roomfire.Weapons
         private void Bind(WeaponDefinition def)
         {
             ViewAnim.Bind(def, _model);
-            Hands.Bind(def);
+            Hands.Bind(def, _model);
         }
 
         private GameObject SpawnModel(WeaponDefinition def)

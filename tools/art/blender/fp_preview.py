@@ -84,7 +84,7 @@ reload_charge_L), in the weapon's model space, then placed with the weapon's own
 hands get the same treatment as the weapon (their maps through the same G-buffer and shader), and
 the hands look up their files in <root> first, then in the repository (hands_rig.py, DECISIONS 87).
 
-Animation (--anim, DECISIONS 96): the frame the game's procedural animation shows at --anim-t
+Animation (--anim, DECISIONS 88): the frame the game's procedural animation shows at --anim-t
 (fire: seconds after the shot, the bolt carrier back, trigger and trigger finger pulled; reload,
 reload-empty and inspect: the fraction 0..1 of the reload or inspect). fp_anim.py mirrors the game's
 timeline, sizes, weapon offset, moving parts (a weapon built in parts, CorvinAR7) and hand blends.

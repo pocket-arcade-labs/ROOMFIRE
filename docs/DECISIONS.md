@@ -1622,7 +1622,7 @@ Format: date — decision — why.
     - Not done here: the runtime component that applies the poses and the
       idle, fire, reload and inspect animations (part B of the item).
 
-96. **2026-12-18 — Hands and first-person animation are code-driven: the
+88. **2026-12-18 — Hands and first-person animation are code-driven: the
     solved poses as data, procedural timelines, no Animator clips.**
     `ViewModelHands` puts one FPHands instance under the view-model root,
     beside the weapon model, so it rides every recoil, sway, aim, reload and

@@ -528,7 +528,7 @@ namespace Roomfire.EditorTools
         }
 
         /// <summary>
-        /// Data/HandRig.asset from Art/Hands (DECISIONS 87, 96): the FPHands prefab with its material, the
+        /// Data/HandRig.asset from Art/Hands (DECISIONS 87, 88): the FPHands prefab with its material, the
         /// bone list with parents, and every weapon's solved poses from HandPoses.json, so the game never
         /// parses JSON. Null when the hands are not built.
         /// </summary>

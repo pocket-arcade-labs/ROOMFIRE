@@ -23,6 +23,10 @@ Checks:
      portrait, the PanelSettings reference resolution is landscape in ProjectSetup and GameConfig,
      and the art tools' view-model camera (tools/art/blender/fp_camera.py) has ArRig.ViewModelFov.
 
+ 11. The preview's animation mirror (tools/art/blender/fp_anim.py, DECISIONS 88) has the game's
+     numbers: ViewModelTimeline's constants and the literals of its Reload and Inspect timelines,
+     WeaponAnimator.ChargeLower, and WeaponAnimProfile.For per weapon class.
+
 Exit code 1 on any failure.
 """
 import argparse
@@ -235,6 +239,154 @@ UI_QUERY = re.compile(r'root\.Q(?:<(\w+)>)?\("([^"]+)"\)')
 UXML_NAMED = re.compile(r'<([\w.:]+)\b[^>]*?\bname="([^"]+)"')
 
 
+VIEW_MODEL_TIMELINE_CS = "Assets/Roomfire/Scripts/Core/Rules/ViewModelTimeline.cs"
+WEAPON_ANIMATOR_CS = "Assets/Roomfire/Scripts/Weapons/WeaponAnimator.cs"
+WEAPON_DEFINITION_CS = "Assets/Roomfire/Scripts/Weapons/WeaponDefinition.cs"
+FP_ANIM = "tools/art/blender/fp_anim.py"
+# WeaponAnimProfile field -> fp_anim.profile() key (BreathPitch is not previewed).
+ANIM_PROFILE_KEYS = {"ReloadOffset": "reload_offset", "ReloadEuler": "reload_euler", "KickEuler": "kick_euler",
+                     "HandAwayOffset": "hand_away", "MagazineAwayOffset": "mag_away", "HandArc": "hand_arc",
+                     "InspectOffset": "inspect_offset", "InspectEuler": "inspect_euler",
+                     "InspectSeconds": "inspect_seconds", "TriggerCurl": "trigger_curl"}
+WEAPON_CLASSES = ["Sidearm", "Smg", "AssaultRifle", "Shotgun", "Marksman", "Lmg"]
+CS_NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)[fd]?(?![\w.])")
+
+
+def _snake(name):
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", name).upper()
+
+
+def _cs_body(text, signature):
+    """The text between the braces of the member that starts with signature (comments removed)."""
+    i = text.find(signature)
+    if i < 0:
+        return None
+    i = text.index("{", i)
+    depth, j = 0, i
+    while j < len(text):
+        depth += {"{": 1, "}": -1}.get(text[j], 0)
+        if depth == 0:
+            break
+        j += 1
+    return re.sub(r"//[^\n]*", "", text[i:j + 1])
+
+
+def _cs_value(expr):
+    vals = [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?", expr.replace("Vector3", ""))]
+    return vals if len(vals) > 1 else vals[0]
+
+
+def _cs_profiles(text):
+    """WeaponAnimProfile.For resolved per weapon class: {class: {field: float or [x, y, z]}}."""
+    body = _cs_body(text, "public static WeaponAnimProfile For(")
+    if body is None:
+        return None
+    init = body[body.index("new WeaponAnimProfile"):body.index("switch")]
+    base = {m.group(1): _cs_value(m.group(2)) for m in re.finditer(r"(\w+)\s*=\s*(new Vector3\([^)]*\)|-?[\d.]+f?)", init)}
+    out = {c: dict(base) for c in WEAPON_CLASSES}
+    for block in re.split(r"\bbreak\s*;", body[body.index("switch"):]):
+        classes = re.findall(r"case\s+WeaponClass\.(\w+)\s*:", block)
+        for m in re.finditer(r"\bp\.(\w+)\s*=\s*(new Vector3\([^)]*\)|-?[\d.]+f?)\s*;", block):
+            for c in classes:
+                out[c][m.group(1)] = _cs_value(m.group(2))
+    return out
+
+
+def _py_literals(node):
+    import ast
+    return sorted(abs(float(n.value)) for n in ast.walk(node)
+                  if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool)
+                  and float(n.value) not in (0.0, 1.0))
+
+
+def anim_mirror_errors():
+    """fp_anim.py copies the game's animation numbers by hand; a copy that drifts makes reviews lie."""
+    import ast
+    timeline, animator, definition, mirror = (read_text(p) for p in (VIEW_MODEL_TIMELINE_CS, WEAPON_ANIMATOR_CS,
+                                                                     WEAPON_DEFINITION_CS, FP_ANIM))
+    if None in (timeline, animator, definition, mirror):
+        return [f"missing one of {VIEW_MODEL_TIMELINE_CS}, {WEAPON_ANIMATOR_CS}, {WEAPON_DEFINITION_CS}, {FP_ANIM}"]
+    errors = []
+    tree = ast.parse(mirror)
+    consts, funcs = {}, {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for tgt in node.targets:
+                names = [tgt] if isinstance(tgt, ast.Name) else list(getattr(tgt, "elts", []))
+                vals = [node.value] if isinstance(tgt, ast.Name) else list(getattr(node.value, "elts", []))
+                for n, v in zip(names, vals):
+                    try:
+                        consts[n.id] = float(ast.literal_eval(v))
+                    except (ValueError, TypeError, SyntaxError):
+                        pass
+        elif isinstance(node, ast.FunctionDef):
+            funcs[node.name] = node
+
+    cs_consts = {}
+    for m in re.finditer(r"public const float ([^;]+);", timeline):
+        for part in m.group(1).split(","):
+            name, val = part.split("=")
+            cs_consts[name.strip()] = float(val.strip().rstrip("f"))
+    m = re.search(r"public const float ChargeLower\s*=\s*([\d.]+)f", animator)
+    if m:
+        cs_consts["ChargeLower"] = float(m.group(1))
+    else:
+        errors.append(f"{WEAPON_ANIMATOR_CS}: no const ChargeLower")
+    for name, val in cs_consts.items():
+        py = _snake(name)
+        if py not in consts:
+            errors.append(f"{FP_ANIM}: no constant {py} (ViewModelTimeline/WeaponAnimator {name})")
+        elif abs(consts[py] - val) > 1e-6:
+            errors.append(f"{name} {val} in the game but {FP_ANIM} {py} {consts[py]}")
+
+    for cs_sig, py_name in (("public static ReloadPose Reload(", "reload"), ("public static InspectPose Inspect(", "inspect")):
+        body = _cs_body(timeline, cs_sig)
+        if body is None or py_name not in funcs:
+            errors.append(f"no {cs_sig.split()[-1]} in {VIEW_MODEL_TIMELINE_CS} or {py_name}() in {FP_ANIM}")
+            continue
+        cs_lits = sorted(float(v) for v in CS_NUMBER.findall(body) if float(v) not in (0.0, 1.0))
+        if cs_lits != _py_literals(funcs[py_name]):
+            errors.append(f"ViewModelTimeline.{py_name.capitalize()} and {FP_ANIM} {py_name}() have different numbers: "
+                          f"{cs_lits} vs {_py_literals(funcs[py_name])}")
+
+    cs_prof = _cs_profiles(definition)
+    if cs_prof is None or "profile" not in funcs:
+        errors.append(f"no WeaponAnimProfile.For in {WEAPON_DEFINITION_CS} or profile() in {FP_ANIM}")
+        return errors
+    fn = funcs["profile"]
+    py_base, branches = None, []
+    for st in fn.body:
+        if isinstance(st, ast.Assign) and isinstance(st.value, ast.Call) and getattr(st.value.func, "id", "") == "dict":
+            py_base = {k.arg: ast.literal_eval(k.value) for k in st.value.keywords}
+        node = st if isinstance(st, ast.If) else None
+        while node is not None:
+            test = node.test
+            if isinstance(test, ast.Compare) and getattr(test.left, "id", "") == "cls":
+                classes = ast.literal_eval(test.comparators[0])
+                classes = [classes] if isinstance(classes, str) else list(classes)
+                upd = {}
+                for b in node.body:
+                    if isinstance(b, ast.Expr) and isinstance(b.value, ast.Call):
+                        upd.update({k.arg: ast.literal_eval(k.value) for k in b.value.keywords})
+                branches.append((classes, upd))
+            node = node.orelse[0] if node.orelse and isinstance(node.orelse[0], ast.If) else None
+    if py_base is None:
+        errors.append(f"{FP_ANIM}: profile() has no base dict(...)")
+        return errors
+    for c in WEAPON_CLASSES:
+        py = dict(py_base)
+        for classes, upd in branches:
+            if c in classes:
+                py.update(upd)
+        for cs_key, py_key in ANIM_PROFILE_KEYS.items():
+            a, b = cs_prof[c].get(cs_key), py.get(py_key)
+            a_l = a if isinstance(a, list) else [a]
+            b_l = list(b) if isinstance(b, (list, tuple)) else [b]
+            if a is None or b is None or len(a_l) != len(b_l) or any(abs(float(x) - float(y)) > 1e-6 for x, y in zip(a_l, b_l)):
+                errors.append(f"WeaponAnimProfile.For({c}).{cs_key} {a} but {FP_ANIM} profile {py_key} {b}")
+    return errors
+
+
 def ui_query_errors():
     """Static names queried by each view exist in its UXML, with the queried type."""
     errors = []
@@ -317,6 +469,7 @@ def main():
     errors.extend(weapon_rig_errors())
     errors.extend(ui_query_errors())
     errors.extend(landscape_errors())
+    errors.extend(anim_mirror_errors())
 
     if args.release:
         for f in files:

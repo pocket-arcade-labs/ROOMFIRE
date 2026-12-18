@@ -4,7 +4,8 @@ namespace Roomfire.Weapons
 {
     /// <summary>
     /// Shared control state. The touch HUD writes it; in the editor the mouse and keyboard also
-    /// drive it (left mouse = FIRE, right-click hold looks, F = AIM, R = RELOAD, V = inspect).
+    /// drive it (left mouse = FIRE, right-click hold looks, F = AIM, R = RELOAD, V = inspect; on the phone RELOAD
+    /// with a full magazine inspects).
     /// </summary>
     public sealed class PlayerInputState
     {

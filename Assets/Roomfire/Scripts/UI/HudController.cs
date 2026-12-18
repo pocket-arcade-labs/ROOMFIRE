@@ -135,7 +135,13 @@ namespace Roomfire.UI
             _btnFire.RegisterCallback<PointerCaptureOutEvent>(_ => ReleaseFire(_firePointer));
 
             Tap(_btnAim, () => _input.ToggleAim());
-            Tap(_btnReload, () => _input.QueueReload());
+            // RELOAD with a full magazine (when a reload would do nothing) inspects the weapon instead,
+            // the usual touch-shooter gesture; the weapon ignores it while aiming (DECISIONS 88).
+            Tap(_btnReload, () =>
+            {
+                if (_weapon != null && !_weapon.IsReloading && _weapon.AmmoInMag >= _weapon.Stats.MagazineSize) _input.QueueInspect();
+                else _input.QueueReload();
+            });
             Tap(_btnMenu, () => MenuRequested?.Invoke());
             Tap(_recordRoot, () => RecordToggled?.Invoke());
         }

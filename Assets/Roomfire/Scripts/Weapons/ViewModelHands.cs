@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Roomfire.Weapons
 {
     /// <summary>
-    /// The first-person hands (Art/Hands/FPHands) on the weapon's solved grip poses (DECISIONS 87, 96).
+    /// The first-person hands (Art/Hands/FPHands) on the weapon's solved grip poses (DECISIONS 87, 88).
     /// One instance under the view-model root, beside the weapon model, so it rides every recoil, sway,
     /// aim and reload offset the weapon gets. Each frame the gun hand takes its grip pose with the
     /// trigger finger squeezing, and the support hand blends between its handguard, magazine and
@@ -40,8 +40,10 @@ namespace Roomfire.Weapons
         /// <summary>
         /// Shows the hands on <paramref name="def"/>'s poses, or hides them when the weapon has no hand rig,
         /// no art (placeholder view model) or no grip pose. Instantiates FPHands the first time only.
+        /// The poses are in the weapon's model space, so the hands' root takes the spawned model's root
+        /// transform (identity for an FBX imported with the axis conversion baked in).
         /// </summary>
-        public void Bind(WeaponDefinition def)
+        public void Bind(WeaponDefinition def, GameObject model)
         {
             var rig = def != null && def.ViewModelPrefab != null ? def.Hands : null;
             int grip = rig != null ? rig.FindPose(def.Id, HandRig.GripRight) : -1;
@@ -56,6 +58,17 @@ namespace Roomfire.Weapons
             _support = FindPose(rig, def.Id, HandRig.SupportLeft);
             _magazine = FindPose(rig, def.Id, HandRig.ReloadMagazine);
             _charge = FindPose(rig, def.Id, HandRig.ReloadCharge);
+            if (model != null)
+            {
+                var m = model.transform;
+                _root.localPosition = m.localPosition;
+                _root.localRotation = m.localRotation;
+                _root.localScale = m.localScale;
+                if (m.localPosition.sqrMagnitude > 1e-8f || Quaternion.Angle(m.localRotation, Quaternion.identity) > 0.01f
+                    || (m.localScale - Vector3.one).sqrMagnitude > 1e-6f)
+                    Debug.LogWarning("[ROOMFIRE] " + def.name + " view model root is not identity (" + m.localPosition + ", "
+                                     + m.localRotation.eulerAngles + ", " + m.localScale + "); hands follow it.");
+            }
             _instance.SetActive(true);
             // Without a support pose the left hand would hang in its bind pose in front of the camera.
             if (_leftMesh != null) _leftMesh.enabled = _support != null;
@@ -107,12 +120,16 @@ namespace Roomfire.Weapons
 
             // Bind-pose rotations from the skins (bindpose = bone.worldToLocal * renderer.localToWorld at
             // bind), so they are right whatever pose the imported transforms happen to be in.
+            int fromBindposes = 0;
             foreach (var smr in _instance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 smr.receiveShadows = false;
-                // Poses move the forearms far from the bind pose: bounds follow the bones, not the bind pose.
-                smr.updateWhenOffscreen = true;
+                // Poses move the forearms far from the bind pose. Rather than recomputing bounds on the CPU
+                // every frame (updateWhenOffscreen), a fixed box: 1.6 m across about the root bone (or the
+                // renderer) holds both arms in any pose, and the view model is always on screen anyway.
+                smr.updateWhenOffscreen = false;
+                smr.localBounds = new Bounds(Vector3.zero, Vector3.one * 1.6f);
                 if (smr.name == "Hand_L") _leftMesh = smr;
                 RuntimeMaterials.PrepareWeaponRenderer(smr);
                 var mesh = smr.sharedMesh;
@@ -127,10 +144,14 @@ namespace Roomfire.Weapons
                     Matrix4x4 m = rootFromRenderer * bindposes[k].inverse;
                     _rest[i] = Quaternion.LookRotation(m.GetColumn(2), m.GetColumn(1));
                     restKnown[i] = true;
+                    fromBindposes++;
                 }
             }
             for (int i = 0; i < n; i++)
                 if (!restKnown[i]) _rest[i] = Quaternion.Inverse(_root.rotation) * _bones[i].rotation;
+            // One line per build, so a wrong pose on a device or in CI can be traced to its rest rotations.
+            Debug.Log("[ROOMFIRE] FPHands: " + fromBindposes + " of " + n + " bone rests from bind poses, "
+                      + (n - fromBindposes) + " from the imported transforms.");
 
             for (int j = 0; j < TriggerBones.Length; j++)
             {
@@ -185,7 +206,9 @@ namespace Roomfire.Weapons
                 _final[i] = p >= 0 ? _final[p] * (Quaternion.Inverse(_blend[p]) * d) : d;
                 if (_curl[i] > 0f && curl != 0f)
                 {
-                    // Flex about the bone's rest +x: in the bind pose the fingers lie along +z, palm down.
+                    // Flex about the hands root's +x as it lies in the bind pose (final * curl * rest: the curl
+                    // turns the bind-pose bone before the pose's delta). In the bind pose the fingers lie along
+                    // +z, palm down, so a positive turn about +x takes +z towards -y: the finger closes.
                     _final[i] = _final[i] * Quaternion.AngleAxis(curl * _curl[i], Vector3.right);
                 }
                 _bones[i].rotation = rootRot * _final[i] * _rest[i];

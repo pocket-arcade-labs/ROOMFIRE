@@ -50,7 +50,7 @@ namespace Roomfire.Weapons
     }
 
     /// <summary>
-    /// Procedural first-person animation amounts for one weapon (DECISIONS 96). The timing is
+    /// Procedural first-person animation amounts for one weapon (DECISIONS 88). The timing is
     /// Roomfire.Core.ViewModelTimeline's; these are the sizes. Offsets are camera space (metres,
     /// euler degrees) applied over the hip/aim pose; hand offsets are the weapon's model space.
     /// </summary>

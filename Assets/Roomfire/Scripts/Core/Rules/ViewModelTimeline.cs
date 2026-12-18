@@ -42,7 +42,7 @@ namespace Roomfire.Core
     }
 
     /// <summary>
-    /// Engine-free timelines for the procedural first-person animation (DECISIONS 96): reload, fire
+    /// Engine-free timelines for the procedural first-person animation (DECISIONS 88): reload, fire
     /// cycle, trigger, inspect, breathing and the aim transition. Pure functions of time, no state and
     /// no allocations, so they are unit tested here and mirrored by tools/art/blender/fp_preview.py
     /// (--anim) for review renders. Times are fractions of the reload (0..1) or seconds.

@@ -1,5 +1,5 @@
 """
-The game's procedural first-person animation (DECISIONS 96) in numpy, for fp_preview.py --anim:
+The game's procedural first-person animation (DECISIONS 88) in numpy, for fp_preview.py --anim:
 a mirror of Roomfire.Core.ViewModelTimeline (timing), WeaponAnimProfile.For (sizes),
 WeaponAnimator (weapon offset, moving parts) and ViewModelHands (hand blends and the trigger
 finger), so a review render shows the frame the phone shows at that instant. Keep the numbers in

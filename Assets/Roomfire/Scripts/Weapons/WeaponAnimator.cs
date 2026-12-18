@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Roomfire.Weapons
 {
     /// <summary>
-    /// Procedural first-person animation, no Animator and no clips (DECISIONS 96): idle breathing,
+    /// Procedural first-person animation, no Animator and no clips (DECISIONS 88): idle breathing,
     /// fire (bolt carrier cycle, trigger, trigger finger), reload (magazine, charging handle, bolt catch
     /// and hands on a weapon built in parts; a dip with the support hand away on the others), inspect
     /// and the aim transition. Timing comes from <see cref="ViewModelTimeline"/>, sizes from the
@@ -37,7 +37,7 @@ namespace Roomfire.Weapons
         }
 
         private WeaponController _weapon;
-        private Transform _modelRoot;
+        private static readonly WeaponPart[] NoParts = new WeaponPart[0];
         private Part[] _parts = new Part[0];
         private int _magazine = -1, _bolt = -1, _charge = -1, _trigger = -1, _catch = -1, _release = -1, _dust = -1;
 
@@ -64,10 +64,9 @@ namespace Roomfire.Weapons
         public bool Inspecting => _inspectStart > -50f;
         public WeaponAnimProfile Profile => _weapon != null && _weapon.Definition != null ? _weapon.Definition.Anim : default;
 
-        public void Init(WeaponController weapon, Transform modelRoot)
+        public void Init(WeaponController weapon)
         {
             _weapon = weapon;
-            _modelRoot = modelRoot;
             weapon.Fired += OnFired;
             weapon.ReloadStarted += OnReloadStarted;
             weapon.ReloadFinished += OnReloadFinished;
@@ -93,14 +92,15 @@ namespace Roomfire.Weapons
             _boltLocked = false;
             _dustOpen = 0f;
             _dustOpening = false;
-            var src = def != null && def.Parts != null && model != null && def.ViewModelPrefab != null ? def.Parts : new WeaponPart[0];
+            var src = def != null && def.Parts != null && model != null && def.ViewModelPrefab != null ? def.Parts : NoParts;
             var parts = new Part[src.Length];
             int n = 0;
             foreach (var p in src)
             {
                 var t = string.IsNullOrEmpty(p.Path) ? null : model.transform.Find(p.Path);
                 if (t == null || t.parent == null) continue;
-                Matrix4x4 m = t.parent.worldToLocalMatrix * _modelRoot.localToWorldMatrix;
+                // Rig-file pivots and axes are the model's space: its root (identity for a baked-axis FBX).
+                Matrix4x4 m = t.parent.worldToLocalMatrix * model.transform.localToWorldMatrix;
                 Vector3 axis = p.Axis.sqrMagnitude > 1e-8f ? p.Axis.normalized : Vector3.forward;
                 var part = new Part
                 {
@@ -183,6 +183,8 @@ namespace Roomfire.Weapons
             }
 
             float aimT = ViewModelTimeline.AimTransition(aimBlend);
+            // One breath, two halves: ViewModelMotion lifts the weapon (BreathAmplitude) on the same 1.6 rad/s
+            // rhythm and this pitches it; both are intended (a chest rising tips the weapon too).
             float breath = ViewModelTimeline.Breath(now) * (1f - 0.7f * aimBlend);
             float hold = r.Weapon * (1f - ChargeLower * r.HandToCharge);
             Vector3 pos = a.ReloadOffset * hold + a.InspectOffset * ip.Turn + new Vector3(0f, -0.004f * aimT, 0f);
