@@ -11,6 +11,7 @@
  "roughness": {"std_min": 0.04, "within_region_std_min": 0.02},
  "lumpiness": {"window_mm": 6.0, "lumpy_deg": 2.0, "band_deg": [0.5, 4.0], "p50_deg_max": 0.8, "band_area_max": 0.3},
  "sight_max_error_arcmin": 2.15,
+ "muzzle": {"_doc": "muzzle_gate.py, all hard but bore_target_deg: socket_front_mm (rig muzzle to the mesh's frontmost vertex), eject_surface_mm (eject socket to the mesh; it must also be on the right, x >= 0), screen_margin (share of the half screen kept clear round the muzzle at hip, on 19.5:9 and 16:9), bore_min_deg (bore to the eye's ray to the muzzle at hip; bore_target_deg warns), tip_mm and tip_px_min (pixels of the muzzle end visible past the weapon and the posed hands at 2340 x 1080 and 1920 x 1080). tip_px_min is calibrated on the side-on hip poses so the HaldenPDW4 before its muzzle device fails and every weapon after passes.", "socket_front_mm": 2.0, "eject_surface_mm": 15.0, "screen_margin": 0.05, "bore_min_deg": 13.0, "bore_target_deg": 15.0, "tip_mm": 15.0, "tip_px_min": 60},
  "occlusion_packed_required": ["CorvinAR7"],
  "zones": {
   "CorvinAR7": [

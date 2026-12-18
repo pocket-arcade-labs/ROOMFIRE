@@ -4,7 +4,7 @@ its four PNG maps, and fails the weapon on numbers rather than on a look at a re
 
     python -I quality_gate.py <repo root> <Name ...|all> [--asset-root <dir>] [--out <dir>]
         [--thresholds quality_gate.json] [--no-render] [--samples 24] [--frames 8] [--res 2048]
-        [--window-mm 6] [--no-config]
+        [--window-mm 6] [--no-config] [--hand-file HandPoses.json] [--no-hands]
 
 Run with Blender's Python (bpy as a module), e.g. from the repo root:
     <blender python> -I tools/art/blender/quality_gate.py . all
@@ -54,6 +54,17 @@ Metrics, all on LOD0 and the shipped maps (thresholds in quality_gate.json next 
                       (sight_max_error_arcmin), so it means the same at any render size; the
                       reports give pixels of this render too. This is the check of DECISIONS 62
                       (bdf220d), done on geometry.
+  muzzle              muzzle_gate.py (numpy): the rig's muzzle socket on the mesh's front face (2 mm),
+                      the eject socket on the right side of the receiver, and at the hip pose on the
+                      19.5:9 reference and the 16:9 phone (2340 x 1080 and 1920 x 1080, hip x scaled
+                      in as ViewModelMotion does): the muzzle at least 5 % inside the screen, the bore
+                      at least bore_min_deg off the eye's ray to the muzzle (warning under
+                      bore_target_deg), and at least tip_px_min pixels of the muzzle end (front 15 mm)
+                      the nearest surface in a z-buffer of the weapon with the posed first-person
+                      hands (grip_R and support_L from HandPoses.json; --no-hands leaves them out).
+                      Every run also feeds the check broken copies of the weapon's rig file (socket
+                      at the butt, millimetres, eject mirrored, hip off screen): any it passes fails
+                      the weapon ("muzzle self-test").
   turntable           studio-rig renders (the builder's review light rig and studio HDRI) at --frames
                       angles plus the hip view, as a contact sheet for the human review against the
                       reference images: numbers catch regressions, eyes still approve (owner on device).
@@ -127,6 +138,7 @@ os.makedirs(OUT, exist_ok=True)
 # Unity's view-model camera (ArRig, fp_camera.py): a landscape phone, 30 degrees top to bottom.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fp_camera  # noqa: E402
+import muzzle_gate  # noqa: E402
 CAM_W, CAM_H = fp_camera.REVIEW_SIZE
 CAM_FOV = fp_camera.VIEW_MODEL_FOV
 TAN_V = fp_camera.half_v()
@@ -959,10 +971,73 @@ def verdict(rep):
         fails.append("sights: " + sa["error"])
     else:
         chk(sa["max_error_arcmin"] <= T["sight_max_error_arcmin"], "sight picture %.2f arcmin (%.2f px) off the screen centre > %.2f arcmin" % (sa["max_error_arcmin"], sa["max_error_px"], T["sight_max_error_arcmin"]))
+    mz = rep.get("muzzle")
+    if mz is None:
+        fails.append("muzzle: no rig file with a muzzle socket")
+    else:
+        fails.extend("muzzle: " + f_ for f_ in mz["fails"])
+        warns.extend("muzzle: " + w_ for w_ in mz["warnings"])
+        if mz.get("self_test_missed"):
+            fails.append("muzzle self-test: the check passed broken rigs (%s)" % ", ".join(mz["self_test_missed"]))
     req = T.get("occlusion_packed_required", False)          # true, or a list of weapon names
     req = req is True or (isinstance(req, list) and rep["name"] in req)
     chk(w["occlusion_in_ms_green"] or not req, "occlusion is not packed into the metallic-smoothness green channel")
     return fails, warns
+
+
+# ============================================================================= muzzle framing
+
+
+def posed_hands(name):
+    """The posed first-person hands (grip_R, support_L) in the weapon's Unity model space, as one
+    (vertices, triangles) occluder, or None (no poses for the weapon, or --no-hands)."""
+    if "--no-hands" in args:
+        return None
+    hands_art = os.path.join(ASSET_ROOT, "Assets", "Roomfire", "Art", "Hands")
+    if not os.path.isfile(os.path.join(hands_art, "FPHands.fbx")):
+        hands_art = os.path.join(REPO, "Assets", "Roomfire", "Art", "Hands")
+    pose_file = opt("--hand-file", os.path.join(hands_art, "HandPoses.json"))
+    if not os.path.isfile(pose_file):
+        return None
+    poses = json.load(open(pose_file)).get("weapons", {}).get(name, {}).get("poses", {})
+    if not poses:
+        return None
+    import hands_rig as hr
+    before = set(bpy.data.objects)
+    hands, _, _ = hr.load(os.path.join(hands_art, "FPHands.fbx"), os.path.join(hands_art, "FPHands.rig.json"))
+    for o in [o for o in bpy.data.objects if o not in before]:
+        bpy.data.objects.remove(o, do_unlink=True)
+    V, F, base = [], [], 0
+    for key in ("grip_R", "support_L"):
+        if key not in poses:
+            continue
+        pz = poses[key]
+        h = hands[pz["hand"]]
+        D = {b: hr.quat_matrix(v["delta"]) for b, v in pz["bones"].items()}
+        P = {b: np.array(v["position"]) for b, v in pz["bones"].items()}
+        co = h.skin(D, P)
+        V.append(co)
+        F.append(np.asarray(h.faces) + base)
+        base += len(co)
+    return (np.concatenate(V), np.concatenate(F).astype(np.int64)) if V else None
+
+
+def muzzle_framing(d, name):
+    """muzzle_gate.check on LOD0 and the rig file with the posed hands, plus its mutation self-test."""
+    rig = d["rig"]
+    if not rig or "muzzle" not in rig:
+        return None
+    T = dict(TH.get("muzzle", {}))
+    th = {k: v for k, v in T.items() if k in muzzle_gate.TH}
+    th.update(fov=CAM_FOV, reference_aspect=fp_camera.REFERENCE_ASPECT,
+              sizes=[list(fp_camera.REVIEW_SIZE), list(fp_camera.NARROW_SIZE)])
+    occ = posed_hands(name)
+    tri = d["tri"].astype(np.int64)
+    fails, warns, rep = muzzle_gate.check(d["co"], tri, rig, th, occ)
+    rep["hands"] = occ is not None
+    rep["fails"], rep["warnings"] = fails, warns
+    rep["self_test_missed"] = muzzle_gate.self_test_mutations(d["co"], tri, rig, th, occ)
+    return rep
 
 
 # ============================================================================= main
@@ -988,6 +1063,7 @@ for name in NAMES:
         rep["region_finish"] = {p["name"]: p["finish"] for p in d["rig"]["parts"]}
     rep["whole"], rep["regions"], rep["zones"] = whole, regions, zones
     rep["sight"] = sight_alignment(d)
+    rep["muzzle"] = muzzle_framing(d, name)
     if RENDER:
         rep["turntable"] = turntable(d, name)
     fails, warns = verdict(rep)
@@ -1005,7 +1081,7 @@ summary = {}
 for fn_ in sorted(os.listdir(OUT)):
     if fn_.endswith("_gate.json"):
         rep_ = json.load(open(os.path.join(OUT, fn_)))
-        summary[rep_["name"]] = {k: rep_.get(k) for k in ("lod0_tris", "texture_size", "mesh", "whole", "zones", "sight", "pass", "fails")}
+        summary[rep_["name"]] = {k: rep_.get(k) for k in ("lod0_tris", "texture_size", "mesh", "whole", "zones", "sight", "muzzle", "pass", "fails")}
 with open(os.path.join(OUT, "gate_summary.json"), "w") as f:
     json.dump(summary, f, indent=1)
 sys.exit(1 if any_fail else 0)
