@@ -925,20 +925,21 @@ os.makedirs(REVIEW_DIR, exist_ok=True)
 PALETTE = {
     # base colour (linear), roughness, bare-metal colour on worn edges (None: no metal under it),
     # how far wear can go (0..1), metallic of the finish itself.
-    # Metal finishes are metallic with a dark steel or aluminium colour (DECISIONS 68): on a metal
-    # the base colour is the reflectance F0, so 0.2 reads as dark gunmetal that mirrors the room in
-    # its own colour, where the old dielectric 0.012 to 0.04 only showed a white Fresnel sheen and
-    # steel looked like the polymer next to it. Blued steel leans blue. Coated finishes stay at 0.95,
-    # not lower: URP gives the non-metal share the same 0.2 colour as diffuse, so at 0.85 a steel
-    # part's diffuse (0.029) came out brighter than the polymer's (0.019).
-    "anod": ((0.220, 0.225, 0.230), 0.46, (0.36, 0.37, 0.38), 0.75, 0.95),   # type III hard-coat anodised aluminium
-    "anod_dark": ((0.200, 0.203, 0.208), 0.50, (0.34, 0.35, 0.36), 0.65, 0.95),
-    "steel": ((0.210, 0.208, 0.200), 0.62, (0.40, 0.40, 0.40), 0.70, 0.95),  # manganese phosphate (parkerised) steel
-    "blued": ((0.200, 0.212, 0.245), 0.53, (0.34, 0.34, 0.35), 0.60, 1.0),   # blued, nitrided or Bruniton: satin
+    # Coated metal is dielectric (DECISIONS 70): manganese phosphate, type III hard anodising and
+    # dry-film paint are coatings with F0 about 0.04, so they are metallic 0 with a dark base colour
+    # and part from the polymer by roughness instead (coated 0.50 to 0.55, polymer 0.70). At metallic
+    # 0.95 and F0 0.2 (entry 68) tops reflected about twice what they should at grazing angles, and
+    # URP Lit's grazing term (smoothness + reflectivity, about 1 for a metal) made the fallback chalky.
+    # Blued steel and bare steel stay metal: blued at metallic 1 with F0 about 0.14, near neutral.
+    # Worn edges still go to bare metal (metallic 1) where the coating is worn through.
+    "anod": ((0.038, 0.039, 0.040), 0.50, (0.36, 0.37, 0.38), 0.75, 0.0),    # type III hard-coat anodised aluminium
+    "anod_dark": ((0.026, 0.027, 0.028), 0.52, (0.34, 0.35, 0.36), 0.65, 0.0),
+    "steel": ((0.033, 0.032, 0.031), 0.55, (0.40, 0.40, 0.40), 0.70, 0.0),   # manganese phosphate (parkerised) steel
+    "blued": ((0.140, 0.144, 0.155), 0.53, (0.34, 0.34, 0.35), 0.60, 1.0),   # blued, nitrided or Bruniton: satin
     "bare": ((0.45, 0.45, 0.46), 0.32, (0.52, 0.52, 0.53), 0.30, 1.0),       # bolt carrier, chromed or polished steel
-    "mag": ((0.280, 0.290, 0.285), 0.48, (0.34, 0.35, 0.36), 0.85, 0.95),    # aluminium magazine, dry-film grey
-    "polymer": ((0.020, 0.020, 0.021), 0.58, None, 0.0, 0.0),                # glass-filled nylon furniture
-    "polymer_tan": ((0.23, 0.17, 0.10), 0.60, None, 0.0, 0.0),
+    "mag": ((0.045, 0.048, 0.047), 0.50, (0.34, 0.35, 0.36), 0.85, 0.0),     # aluminium magazine, dry-film grey
+    "polymer": ((0.020, 0.020, 0.021), 0.70, None, 0.0, 0.0),                # glass-filled nylon furniture
+    "polymer_tan": ((0.23, 0.17, 0.10), 0.72, None, 0.0, 0.0),
     "rubber": ((0.026, 0.026, 0.026), 0.88, None, 0.0, 0.0),
     "wood": ((0.120, 0.048, 0.018), 0.64, None, 0.0, 0.0),                   # oiled walnut
     "dot": ((0.80, 0.80, 0.76), 0.70, None, 0.0, 0.0),                       # sight dots: matte off-white paint
@@ -1228,9 +1229,11 @@ def make_material(cat):
             metal = None
         else:
             # The finish's own metallic, rising to bare metal where it is worn through, and a little
-            # less under the dust film (dust is mixed into the colour at 0.2 x dust above).
+            # less under the dust film (dust is mixed into the colour at 0.2 x dust above). At most a
+            # tenth less, so a metal stays at 0.9 or more: in between, URP gives the metal's light base
+            # colour to the diffuse and dusty metal came out lighter than the polymer.
             metal = math2("MAXIMUM", ramp(wear_metal, 0.45 * EDGE_WEAR, 0.9 * EDGE_WEAR), finish_metal)
-            metal = math2("MULTIPLY", metal, math2("SUBTRACT", 1.0, math2("MULTIPLY", dust, 0.20)), clamp=True)
+            metal = math2("MULTIPLY", metal, math2("SUBTRACT", 1.0, math2("MULTIPLY", dust, 0.10)), clamp=True)
         rough_v = mix_value(wear_metal, rough_v, 0.40)
     else:
         # Polymer and rubber burnish instead: a little lighter on the edges.
