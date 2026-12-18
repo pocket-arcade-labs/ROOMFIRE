@@ -35,13 +35,18 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   fallback, coalescing toasts, and sound and haptic hooks; keyed English
   strings with right-to-left rules; TEXT SIZE, bright-room plates and TEAM
   MARKERS BOLD as root classes. See `docs/design/README.md`.
-- A UI v2 component gallery in eight pages with two renderers: a quick HTML
+- A UI v2 component gallery in twelve pages with two renderers: a quick HTML
   preview (`tools/ui/uxml_preview.py`, which also enforces the 32-unit text
-  and 128-unit touch floors) and a PlayMode test that renders it with UI
-  Toolkit in CI and prints the images to the log for
-  `tools/ui/fetch_snapshots.py`; `ROOMFIRE > UI v2 > Open Component Gallery`
-  shows it in the editor or on a device. Tests cover the back stack, toast
-  coalescing and timing, legibility, grid, motion timings and strings.
+  and 128-unit touch floors and fails on text or components that overflow
+  or overlap, in LARGE, LARGEST, bright-room, right-to-left and REDUCE
+  MOTION variants) and a PlayMode test that renders it with UI Toolkit in CI
+  and prints the images to the log for `tools/ui/fetch_snapshots.py`;
+  `ROOMFIRE > UI v2 > Open Component Gallery` shows it in the editor or on a
+  device, where a tap on the eyebrow cycles the variants and the motion page
+  plays every transition through the real shell. `tools/ui/filmstrip.py`
+  renders each transition as a filmstrip at fixed times. Tests cover the back
+  stack, toast coalescing and timing, legibility, grid, motion timings,
+  fade staggers and easing, the cue sheet and strings.
 - A performance and light log on the phone, in every build: hold four
   fingers on the screen for 1.5 s (F10 in the editor) to see the frame
   rate, CPU and GPU time and every value the AR light estimate reports,

@@ -15,5 +15,7 @@ Unity packages are used under the Unity Companion License / Unity terms.
 The Saira and Rubik files are Modified Versions under the OFL, built by `tools/ui/make_fonts.py`
 from the pinned google/fonts sources: static instances of the variable fonts, OpenType `tnum`/`case`
 frozen into the character map, vertical metrics set for UI line boxes, and Rubik subset to Hebrew
-and scaled by 1.06. Neither font declares a Reserved Font Name; the originals' copyright and licence
-notices are kept in each file's name table and in the `OFL.txt` beside it.
+and scaled by 1.06, the bidi controls and zero-width joiners mapped to an empty glyph, and the
+families renamed "RF Saira ..." and "RF Rubik Hebrew". Neither font declares a Reserved Font Name;
+the originals' copyright and licence notices are kept in each file's name table and in the `OFL.txt`
+beside it, and copies of both licences ship in the player from `Assets/Roomfire/Resources/UI/v2/Legal/`.
