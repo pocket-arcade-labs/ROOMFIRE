@@ -108,13 +108,74 @@ namespace Roomfire.Tests
         }
 
         [Test]
-        public void TheSameSubjectTwiceDoesNotCount()
+        public void TheSameSubjectTwiceDoesNotCountButKeepsItUp()
         {
             var q = new UiToastQueue();
+            var changes = new List<UiToastChange>();
+            q.Changed += (c, _) => changes.Add(c);
             var t = q.Post(Joined, 0, "DANA");
-            q.Post(Joined, 1, "DANA");
+            Assert.That(q.Post(Joined, 1, "DANA"), Is.SameAs(t));
             Assert.That(t.Text, Is.EqualTo("DANA joined"));
-            Assert.That(t.ShownAt, Is.EqualTo(0));
+            Assert.That(t.ShownAt, Is.EqualTo(1), "a repeat restarts the time");
+            Assert.That(changes, Is.EqualTo(new[] { UiToastChange.Shown }), "nothing to redraw");
+        }
+
+        private static readonly UiToastKind Reason = new UiToastKind("toast.reason", "{0}");
+
+        [Test]
+        public void ARepeatedReasonRefreshesTheToastOnScreenWithinTheTotalCap()
+        {
+            var q = new UiToastQueue();
+            var t = q.Post(Reason, 0, "Needs 4 players");
+            for (double now = 0.5; now < 20; now += 0.5)
+                Assert.That(q.Post(Reason, now, "Needs 4 players"), Is.SameAs(t));
+            Assert.That(q.WaitingCount, Is.EqualTo(0), "a tap burst queues nothing");
+            Assert.That(t.EndsAt, Is.EqualTo(UiToastQueue.MaxTotalSeconds).Within(1e-9), "repeats never pin it past the cap");
+            Assert.That(q.Tick(UiToastQueue.MaxTotalSeconds), Is.EqualTo(UiToastChange.Hidden));
+        }
+
+        [Test]
+        public void ARepeatOfAWaitingToastIsIgnored()
+        {
+            var q = new UiToastQueue();
+            q.Post(Joined, 0, "DANA");
+            var w = q.Post(Reason, 0.1, "Only the host can start");
+            Assert.That(q.Post(Reason, 0.2, "Only the host can start"), Is.SameAs(w));
+            Assert.That(q.Post(Reason, 0.3, "Needs 4 players"), Is.Not.SameAs(w), "different words are a different toast");
+            Assert.That(q.WaitingCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void AWarningCutsThePlainToastOnScreenAfterItsMinimum()
+        {
+            var q = new UiToastQueue();
+            var plain = q.Post(Joined, 0, "DANA");
+            var warn = q.Post(Hot, 0.2);
+            Assert.That(q.Current, Is.SameAs(plain), "the plain toast stays readable for its minimum");
+            Assert.That(q.Tick(UiToastQueue.PreemptAfterSeconds - 0.01), Is.EqualTo(UiToastChange.None));
+            Assert.That(q.Tick(UiToastQueue.PreemptAfterSeconds), Is.EqualTo(UiToastChange.Shown));
+            Assert.That(q.Current, Is.SameAs(warn));
+            Assert.That(warn.EndsAt, Is.EqualTo(UiToastQueue.PreemptAfterSeconds + warn.Duration).Within(1e-9), "the warning gets its full time");
+        }
+
+        [Test]
+        public void AWarningAfterTheMinimumShowsAtOnce()
+        {
+            var q = new UiToastQueue();
+            q.Post(Joined, 0, "DANA");
+            var warn = q.Post(Hot, 2.0);
+            Assert.That(q.Current, Is.SameAs(warn));
+            Assert.That(warn.ShownAt, Is.EqualTo(2.0));
+        }
+
+        [Test]
+        public void AWarningNeverCutsAWarning()
+        {
+            var q = new UiToastQueue();
+            var hot = q.Post(Hot, 0);
+            q.Post(new UiToastKind("net", "CONNECTION LOST", isWarning: true), 3.0);
+            Assert.That(q.Current, Is.SameAs(hot));
+            Assert.That(hot.EndsAt, Is.EqualTo(hot.Duration).Within(1e-9));
         }
 
         [Test]
@@ -122,7 +183,7 @@ namespace Roomfire.Tests
         {
             var q = new UiToastQueue();
             var a = q.Post(Joined, 0, "DANA");
-            var b = q.Post(Hot, 0.5);
+            var b = q.Post(Undo, 0.5);
             Assert.That(q.Current, Is.SameAs(a));
             Assert.That(q.WaitingCount, Is.EqualTo(1));
             Assert.That(b.IsShowing, Is.False);
@@ -146,8 +207,9 @@ namespace Roomfire.Tests
         public void KindsWithoutPluralWordingNeverMerge()
         {
             var q = new UiToastQueue();
-            q.Post(Hot, 0);
-            q.Post(Hot, 0.1);
+            var left = new UiToastKind("left", "{0} left");
+            q.Post(left, 0, "DANA");
+            q.Post(left, 0.1, "NOA");
             Assert.That(q.WaitingCount, Is.EqualTo(1));
         }
 

@@ -74,11 +74,23 @@ namespace Roomfire.Core
         public bool IsShowing => !double.IsNaN(ShownAt);
         public bool IsWarning => Kind.IsWarning;
 
+        /// <summary>When a warning posted behind this plain toast cuts it short; +inf otherwise.</summary>
+        public double CutAt { get; internal set; } = double.PositiveInfinity;
+
         /// <summary>
-        /// When it leaves: its time from the last merge, but never later than
-        /// <see cref="UiToastQueue.MaxTotalSeconds"/> after it first showed, so a join burst cannot pin it.
+        /// When it leaves: its time from the last merge or repeat, but never later than
+        /// <see cref="UiToastQueue.MaxTotalSeconds"/> after it first showed, so a join burst cannot pin it,
+        /// and never later than <see cref="CutAt"/>.
         /// </summary>
-        public double EndsAt => Math.Min(ShownAt + Duration, FirstShownAt + UiToastQueue.MaxTotalSeconds);
+        public double EndsAt => Math.Min(Math.Min(ShownAt + Duration, FirstShownAt + UiToastQueue.MaxTotalSeconds), CutAt);
+
+        /// <summary>True if posting (kind, subject, detail) would say exactly what this toast says.</summary>
+        internal bool Says(UiToastKind kind, string subject, string detail)
+        {
+            if (kind.Key != Kind.Key || detail != Detail) return false;
+            if (string.IsNullOrEmpty(subject)) return _subjects.Count == 0;
+            return Kind.Coalesces ? _subjects.Contains(subject) : _subjects.Count == 1 && _subjects[0] == subject;
+        }
 
         internal bool Merge(string subject)
         {
@@ -111,9 +123,12 @@ namespace Roomfire.Core
     /// Toasts one at a time, top centre under the top band (UI v2 spec 2.5). Duration is
     /// 2.5 s + 60 ms per character, capped at 6 s. A toast of the same kind as one on screen or
     /// waiting merges into it ("DANA and 2 others joined") instead of queueing, and a merge into the
-    /// toast on screen restarts its time, up to 8 s in all from when it first showed. Warnings wait
-    /// ahead of plain toasts and are the last to be dropped when a burst overflows the queue. Time is
-    /// passed in (seconds on any monotonic clock), so the rules are tested without a frame loop.
+    /// toast on screen restarts its time, up to 8 s in all from when it first showed. A repeat of the
+    /// toast on screen (the same reason tapped again) only restarts its time, within the same 8 s; a
+    /// repeat of a waiting toast is ignored, so repeated taps never build a backlog. Warnings wait
+    /// ahead of plain toasts and are the last to be dropped when a burst overflows the queue, and a
+    /// warning cuts the plain toast on screen short once it has been up <see cref="PreemptAfterSeconds"/>.
+    /// Time is passed in (seconds on any monotonic clock), so the rules are tested without a frame loop.
     /// </summary>
     public sealed class UiToastQueue
     {
@@ -124,6 +139,8 @@ namespace Roomfire.Core
         public const double MaxTotalSeconds = 8.0;
         /// <summary>Waiting toasts beyond this drop the oldest waiting one, so a burst never builds a backlog.</summary>
         public const int MaxWaiting = 4;
+        /// <summary>A warning replaces the plain toast on screen once that has been readable this long.</summary>
+        public const double PreemptAfterSeconds = 1.0;
 
         private readonly List<UiToast> _waiting = new List<UiToast>();
         private int _nextId = 1;
@@ -146,6 +163,14 @@ namespace Roomfire.Core
         public UiToast Post(UiToastKind kind, double now, string subject = null, string detail = null)
         {
             if (kind == null) throw new ArgumentNullException(nameof(kind));
+            if (Current != null && Current.Says(kind, subject, detail))
+            {
+                // A repeat: the same words stay up a little longer (EndsAt still caps it); no redraw.
+                Current.ShownAt = now;
+                return Current;
+            }
+            foreach (var w in _waiting)
+                if (w.Says(kind, subject, detail)) return w;
             if (kind.Coalesces)
             {
                 if (Current != null && Current.Kind.Key == kind.Key && detail == Current.Detail)
@@ -174,6 +199,11 @@ namespace Roomfire.Core
             else
             {
                 Enqueue(toast);
+                if (toast.IsWarning && !Current.IsWarning)
+                {
+                    Current.CutAt = Math.Max(now, Current.FirstShownAt + PreemptAfterSeconds);
+                    if (now >= Current.EndsAt) Advance(now);
+                }
             }
             return toast;
         }
