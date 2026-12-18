@@ -44,6 +44,7 @@ namespace Roomfire.EditorTools
             var rp = RenderPipeline();
             Xr();
             ConfigAssets();
+            UiV2Assets();
             WeaponArt();
             AlwaysIncludedShaders();
             Scenes();
@@ -56,6 +57,14 @@ namespace Roomfire.EditorTools
         {
             Run();
             AssetDatabase.Refresh();
+        }
+
+        /// <summary>UI v2 font assets, RfFonts.uss and the v2 panel (only what is missing). The shipped UI
+        /// does not use them yet, so a failure here warns instead of stopping the build.</summary>
+        private static void UiV2Assets()
+        {
+            try { UiV2FontSetup.Build(false); }
+            catch (System.Exception e) { Debug.LogWarning("[ROOMFIRE] UI v2 font assets not built: " + e.Message); }
         }
 
         private static void Folders()
