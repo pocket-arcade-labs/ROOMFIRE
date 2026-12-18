@@ -11,9 +11,19 @@ The ground truth is the PlayMode snapshot test (UiV2SnapshotTests), which render
 Gallery.uxml with UI Toolkit in CI; tools/ui/fetch_snapshots.py pulls its PNGs from the job log.
 Compare --dump-tree output with the snapshot job's tree dump to check the expansions still match.
 
+Text follows UI Toolkit's two generators: roles on the Advanced Text Generator get the bidi
+algorithm and ligatures (--ut-bidi: plaintext), every other label is drawn in logical order with no
+ligatures (unicode-bidi: bidi-override), exactly as the Standard generator draws a Hebrew name.
+
+Variants render the same pages with a root class (TEXT SIZE, bright plates, RTL, reduce motion) or
+over a room photo kept outside the repo (--backdrop; never commit one: real homes and people):
+  default  l  xl  bright  rtl  room  reduce
+tools/ui/filmstrip.py plays the Motion.uss transitions on these pages and captures frames.
+
 Usage:
   python3 tools/ui/uxml_preview.py [--uxml Gallery.uxml] [--out DIR] [--sizes 2340x1080,1334x750]
-                                   [--pages lobby,modes] [--html-only] [--dump-tree FILE]
+                                   [--pages lobby,modes] [--variants default,l,xl,bright,rtl]
+                                   [--backdrop room.jpg] [--html-only] [--dump-tree FILE]
 """
 import argparse
 import html
@@ -65,13 +75,32 @@ def S(key, *args):
     return v.format(*args) if args else v
 
 
+UNITS = ("s", "ms", "min", "h", "m", "cm", "mm", "km", "x", "dB", "Hz", "kHz", "fps", "px", "pt", "dp")
+
+
+def _ascii_letter(c):
+    return ("a" <= c <= "z") or ("A" <= c <= "Z")
+
+
 def caps(s):
+    """UiText.Caps: Latin capitals, except a unit right after a digit ("6 s", "220 rpm" stays as is)."""
     if not s:
         return s or ""
-    out = []
-    for c in s:
+    out, keep_until = [], -1
+    for k, c in enumerate(s):
+        if k > keep_until and _ascii_letter(c) and (k == 0 or not _ascii_letter(s[k - 1])):
+            end = k
+            while end < len(s) and _ascii_letter(s[end]):
+                end += 1
+            p = k - 1
+            if p >= 0 and s[p] == " ":
+                p -= 1
+            if p >= 0 and "0" <= s[p] <= "9" and s[k:end] in UNITS:
+                keep_until = end - 1
         o = ord(c)
-        if 0x61 <= o <= 0x7A or (0xE0 <= o <= 0xFE and o != 0xF7):
+        if k <= keep_until:
+            out.append(c)
+        elif 0x61 <= o <= 0x7A or (0xE0 <= o <= 0xFE and o != 0xF7):
             out.append(chr(o - 32))
         elif 0x100 <= o <= 0x17F:
             out.append(c.upper())
@@ -87,8 +116,11 @@ def panel_size(w, h):
 
 
 def hairline_class(scale):
-    if scale < 0.85:
+    """RfTheme.HairlineClass."""
+    if scale < 0.8:
         return "rf-dpr--s"
+    if scale < 0.95:
+        return "rf-dpr--sm"
     if scale < 1.25:
         return "rf-dpr--m"
     return "rf-dpr--l"
@@ -205,41 +237,52 @@ def x_RfButton(a):
     text, sub, ic = a.get("text", ""), a.get("sub", ""), a.get("icon")
     inline, disabled, loading = b(a, "inline"), b(a, "disabled"), b(a, "loading")
     destructive, progress = b(a, "destructive"), f(a, "progress", -1.0)
+    reason = a.get("disabled-reason", "")
+    shown_sub = reason if disabled and reason else sub
     n = Node("RfButton", "rf-btn")
+    row = el(n, "rf-btn__row")
+    icon(row, "warn" if destructive else ic, 0, "rf-btn__icon rf-ic-40")
+    label(row, caps(text), "rf-btn__label rf-t-label")
+    label(n, caps(shown_sub), "rf-btn__sub rf-t-label").hide(not shown_sub)
     for v in ("Primary", "Secondary", "Tertiary", "Paper"):
         n.cls("rf-btn--" + v.lower(), v == variant)
     n.cls("rf-btn--inline", inline).cls("rf-btn--disabled", disabled).cls("rf-btn--loading", loading)
     n.cls("rf-btn--destructive", destructive).cls("rf-btn--start", b(a, "align-start"))
-    n.cls("rf-is-pressed", b(a, "pressed")).cls("rf-btn--two", bool(sub)).cls("rf-btn--progress", progress >= 0)
-    row = el(n, "rf-btn__row")
-    icon(row, "warn" if destructive else ic, 40, "rf-btn__icon")
-    label(row, caps(text), "rf-btn__label rf-t-label")
-    label(n, caps(sub), "rf-btn__sub rf-t-label").hide(not sub)
+    n.cls("rf-pin-pressed", b(a, "pressed")).cls("rf-btn--two", bool(shown_sub))
+    # Children in the order the UXML attribute setters create them (inline, loading, progress).
     if inline:
         el(n, "rf-btn__hit")
+    if loading:
+        # Without a panel (the gallery) the wait ladder shows the meter at once.
+        n.cls("rf-btn--metering")
+        m = el(n, "rf-btn__meter")
+        m.add(x_RfMeter({"segments": "3", "value": "1"}))
+    n.cls("rf-btn--progress", progress >= 0)
     if progress >= 0:
         bar = el(n, "rf-btn__bar")
         el(bar, "rf-btn__bar-fill").style["scale"] = f"{min(1, max(0, progress)):g} 1"
-    if loading:
-        m = el(n, "rf-btn__meter")
-        m.add(x_RfMeter({"segments": "3", "value": "1"}))
     return n
+
+
+DIRECTIONAL = ("back", "next", "arrowr", "exit", "external")
 
 
 def x_RfIconButton(a):
     n = Node("RfIconButton", "rf-ibtn")
     hit(n, 96)
-    icon(n, a.get("icon"), 40)
-    n.cls("rf-ibtn--sec", b(a, "secondary")).cls("rf-ibtn--disabled", b(a, "disabled")).cls("rf-is-pressed", b(a, "pressed"))
+    ic = a.get("icon")
+    icon(n, ic, 0, "rf-ic-40").cls("rf-ic--dir", ic in DIRECTIONAL)
+    n.cls("rf-ibtn--sec", b(a, "secondary")).cls("rf-ibtn--disabled", b(a, "disabled")).cls("rf-pin-pressed", b(a, "pressed"))
     return n
 
 
 def x_RfTag(a):
     variant = a.get("variant", "Line")
-    n = Node("RfTag", "rf-tag rf-tag--" + variant.lower())
+    n = Node("RfTag", "rf-tag")
     ic = a.get("icon") or ("check" if variant == "Ok" else "warn" if variant == "Warn" else None)
-    icon(n, ic, 32, "rf-tag__icon")
+    icon(n, ic, 0, "rf-tag__icon rf-ic-32")
     label(n, caps(a.get("text", "")), "rf-tag__text rf-t-label")
+    n.cls("rf-tag--" + variant.lower())
     return n
 
 
@@ -272,9 +315,13 @@ def x_RfStatBar(a):
     label(v, a.get("unit", ""), "rf-t-unit").hide(not a.get("unit"))
     d = el(hd, "rf-stat__delta")
     direction = a.get("delta-dir", "None")
-    icon(d, {"Up": "up", "Down": "down"}.get(direction), 32)
+    fill, tick = f(a, "fill", 0), f(a, "tick", -1)
+    if direction == "None" and tick >= 0 and abs(fill - tick) >= 0.005:
+        direction = "Up" if fill > tick else "Down"  # derived: longer is better
+    icon(d, {"Up": "up", "Down": "down"}.get(direction), 0, "rf-ic-32")
     label(d, a.get("delta", ""), "rf-t-data")
     d.hide(direction == "None")
+    n.cls("rf-stat--better", direction == "Up").cls("rf-stat--worse", direction == "Down")
     n.add(x_RfBar({"stat": "true", "value": a.get("fill", "0"), "tick": a.get("tick", "-1")}))
     return n
 
@@ -310,35 +357,45 @@ def x_RfTeamHeader(a):
 
 
 STATUS = {
-    "NeedsSync": ("Line", "seat.status.needs_sync"), "Synced": ("Ok", "seat.status.synced"),
-    "AtBase": ("Ok", "seat.status.at_base"), "Reconnecting": ("Warn", "seat.status.rejoining"),
-    "Host": ("Line", "seat.status.host"),
+    "NeedsSync": ("Line", "seat.status.needs_sync"), "Syncing": ("Line", "seat.status.syncing"),
+    "Synced": ("Ok", "seat.status.synced"), "AtBase": ("Ok", "seat.status.at_base"),
+    "Reconnecting": ("Warn", "seat.status.offline"), "Host": ("Line", "seat.status.host"),
 }
 
 
-def status_tag(status):
+def status_tag(status, sync=0):
+    """RfStatus.Apply: the same tag on seat and AR plate; Syncing says how far (SYNCING 7/12)."""
     v, key = STATUS.get(status, ("Line", None))
-    return x_RfTag({"variant": v, "text": S(key) if key else ""}).hide(status in ("None", "Syncing"))
+    text = (S(key, min(12, max(0, sync))) if status == "Syncing" else S(key)) if key else ""
+    return x_RfTag({"variant": v, "text": text}).hide(status == "None")
 
 
 def x_RfSeat(a):
     status, face, you, is_open = a.get("status", "None"), a.get("face", "Shown"), b(a, "you"), b(a, "open")
+    locked, kit, sync = b(a, "locked"), a.get("kit", ""), i(a, "sync", 0)
     n = Node("RfSeat", "rf-seat")
-    n.cls("rf-seat--open", is_open)
     body = el(n, "rf-seat__body").hide(is_open)
     l1 = el(body, "rf-seat__l1")
     label(l1, caps(a.get("player", "")), "rf-seat__name rf-t-name")
     marks = el(l1, "rf-seat__marks")
-    icon(marks, "faceblur" if face == "Blurred" else "face", 32, "rf-seat__face").hide(face == "None")
+    icon(marks, "faceblur" if face == "Blurred" else "face", 0, "rf-seat__face rf-ic-32").hide(face == "None")
     icon(marks, "rec", 24, "rf-recdot").hide(not b(a, "rec"))
     l2 = el(body, "rf-seat__l2")
-    l2.add(status_tag(status))
-    meter = l2.add(x_RfMeter({"compact": "true", "value": a.get("sync", "0")}))
-    meter.cls("rf-seat__meter").hide(status != "Syncing")
-    el(l2, "rf-seat__kit").hide()
+    syncing = status == "Syncing"
+    l2.add(status_tag("None" if syncing else status, sync))
+    meter = l2.add(x_RfMeter({"compact": "true", "value": str(sync)}))
+    meter.cls("rf-seat__meter").hide(not syncing)
+    label(l2, S("seat.sync_count", min(12, max(0, sync))), "rf-seat__count rf-t-data").hide(not syncing)
+    k = el(l2, "rf-seat__kit").hide(not kit)
+    if kit:
+        k.cls(kit)
     op = el(n, "rf-seat__open rf-row").hide(not is_open)
-    icon(op, "plus", 32)
-    label(op, caps(S("seat.open")), "rf-t-label")
+    icon(op, "lock" if locked else "plus", 0, "rf-ic-32")
+    label(op, caps(S("seat.locked" if locked else "seat.open")), "rf-t-label")
+    el(n, "rf-hitband rf-seat__hit")
+    n.cls("rf-seat--open", is_open).cls("rf-seat--locked", is_open and locked)
+    n.cls("rf-seat--no-kit", status in ("Syncing", "NeedsSync", "Reconnecting"))
+    n.cls("rf-seat--warn", status == "Reconnecting").cls("rf-seat--syncing", status == "Syncing")
     if you:
         n.add(x_RfBrackets({}, "Tight")).hide(is_open)
     return n
@@ -347,17 +404,19 @@ def x_RfSeat(a):
 def x_RfArPlate(a):
     team, status, mvp = a.get("team", "Ally"), a.get("status", "None"), b(a, "mvp")
     n = Node("RfArPlate", "rf-arplate")
-    icon(n, "crown", 48, "rf-arplate__crown", keyline=2.4 * 48 / 24 / 2).hide(not mvp)
     p = el(n, "rf-arplate__plate")
     mark(p, team)
     label(p, caps(a.get("player", "")), "rf-arplate__name rf-t-name")
-    p.add(status_tag("None" if mvp else status))
+    p.add(status_tag("None" if mvp else status, i(a, "sync", 0)))
     p.add(x_RfTag({"variant": "Ink", "text": S("plate.mvp")})).hide(not mvp)
     stem = el(n, "rf-arplate__stem")
     if "stem" in a:
         s = f(a, "stem", 48)
         stem.style["height"] = f"{s:g}px"
         stem.hide(s <= 0)
+    if mvp:
+        stem.hide()
+    icon(n, "crown", 112, "rf-arplate__crown", keyline=3.5).hide(not mvp)
     n.cls("rf-arplate--mvp", mvp)
     return n
 
@@ -370,7 +429,7 @@ def x_RfProgressStepper(a):
             el(n, "rf-pstep__sep")
         s = el(n, "rf-pstep__step")
         s.cls("rf-pstep__step--done", k < step).cls("rf-pstep__step--now", k == step).cls("rf-pstep__step--todo", k > step)
-        icon(s, "check", 32).hide(not k < step)
+        icon(s, "check", 0, "rf-ic-32").hide(not k < step)
         label(s, caps(name), "rf-pstep__text rf-t-label")
         if k == 2:
             m = n.add(x_RfMeter({"value": a.get("sync", "0")}))
@@ -383,25 +442,29 @@ def x_RfModeCard(a):
     off = bool(unavailable)
     best = not off and best_for > 0
     n = Node("RfModeCard", "rf-mode")
-    n.cls("rf-mode--unavailable", off).cls("rf-picked", b(a, "picked") and not off)
     el(n, "rf-rail").hide(not b(a, "current"))
     icon(n, a.get("icon"), 64, "rf-mode__icon")
     label(n, caps(a.get("mode", "")), "rf-mode__name rf-t-ctitle")
     foot = el(n, "rf-mode__foot")
     label(foot, unavailable if off else a.get("rule", ""), "rf-mode__rule rf-t-body").hide(best)
     bb = el(foot, "rf-mode__best").hide(not best)
-    icon(bb, "check", 32)
+    icon(bb, "check", 0, "rf-ic-32")
     label(bb, caps(S("mode.best_for", best_for)), "rf-t-label")
+    n.cls("rf-mode--unavailable", off).cls("rf-picked", b(a, "picked") and not off)
     return n
 
 
 def x_RfWeaponCard(a):
     n = Node("RfWeaponCard", "rf-weapon")
-    n.cls("rf-picked", b(a, "picked"))
     el(n, "rf-rail").hide(not b(a, "equipped"))
     label(n, caps(a.get("weapon-class", "")), "rf-weapon__class rf-t-eyebrow")
-    el(n, "rf-weapon__img")
+    img = el(n, "rf-weapon__img")
+    if a.get("image"):
+        png = os.path.join(REPO, "Assets", "Roomfire", "Resources", a["image"] + ".png")
+        img.style.update({"background-image": f'url("file://{png}")', "background-size": "contain",
+                          "background-repeat": "no-repeat", "background-position": "center"})
     label(n, caps(a.get("weapon", "")), "rf-weapon__name rf-t-label")
+    n.cls("rf-picked", b(a, "picked"))
     return n
 
 
@@ -410,12 +473,13 @@ def x_RfValueStepper(a):
     hi = max(lo, hi)
     v = min(hi, max(lo, raw))
     n = Node("RfValueStepper", "rf-stepper")
-    n.cls("rf-stepper--auto", b(a, "auto"))
     label(n, caps(a.get("label", "")), "rf-stepper__name rf-t-label")
-    n.add(x_RfIconButton({"icon": "minus", "secondary": "true", "disabled": str(not v > lo).lower()}))
+    ctl = el(n, "rf-stepper__ctl")
+    ctl.add(x_RfIconButton({"icon": "minus", "secondary": "true", "disabled": str(not v > lo).lower()}))
     txt = f"{v // 60}:{v % 60:02d}" if a.get("format") == "MinutesSeconds" else str(v)
-    label(n, txt, "rf-stepper__value rf-t-data rf-t-data--48")
-    n.add(x_RfIconButton({"icon": "plus", "secondary": "true", "disabled": str(not v < hi).lower()}))
+    label(ctl, txt, "rf-stepper__value rf-t-data rf-t-data--48")
+    ctl.add(x_RfIconButton({"icon": "plus", "secondary": "true", "disabled": str(not v < hi).lower()}))
+    n.cls("rf-stepper--auto", b(a, "auto"))
     return n
 
 
@@ -429,11 +493,12 @@ def x_RfToggle(a):
 
 def x_RfSegmented(a):
     n = Node("RfSegmented", "rf-seg")
-    sel = i(a, "selected", 0)
+    sel = i(a, "selected", -1)  # nothing preselected unless asked (consent is a forced choice)
     for k, opt in enumerate(a.get("options", "").split("|")):
         it = el(n, "rf-seg__item" + (" rf-seg__item--first" if k == 0 else ""))
         label(it, caps(opt), "rf-seg__text rf-t-label")
         el(it, "rf-seg__under")
+        el(it, "rf-hitband rf-seg__hit")
         it.cls("rf-seg__item--on", k == sel)
     return n
 
@@ -445,33 +510,60 @@ def x_RfTabList(a):
         bits = spec.split(":")
         t = el(n, "rf-tab")
         el(t, "rf-rail").hide(k != sel)
-        icon(t, bits[1] if len(bits) > 1 else None, 40)
+        icon(t, bits[1] if len(bits) > 1 else None, 0, "rf-ic-40")
         label(t, caps(bits[0]), "rf-tab__text rf-t-label")
         t.cls("rf-tab--on", k == sel)
     return n
 
 
+def x_RfBandTabs(a):
+    n = Node("RfBandTabs", "rf-btabs")
+    sel = i(a, "selected", 0)
+    for k, name in enumerate(a.get("tabs", "").split("|")):
+        t = el(n, "rf-btab")
+        label(t, caps(name), "rf-btab__text rf-t-label")
+        el(t, "rf-btab__under")
+        el(t, "rf-hitband rf-btab__hit")
+        t.cls("rf-btab--on", k == sel)
+    return n
+
+
 def x_RfSlider(a):
     v = min(1, max(0, f(a, "value", 0)))
+    steps = max(0, i(a, "steps", 0))
+    if steps > 0:
+        v = round(v * steps) / steps
     n = Node("RfSlider", "rf-slider")
-    el(n, "rf-slider__track")
-    el(n, "rf-slider__fill").style["scale"] = f"{v:g} 1"
-    ticks = el(n, "rf-slider__ticks")
+    area = el(n, "rf-slider__area")
+    el(area, "rf-slider__track")
+    el(area, "rf-slider__fill").style["scale"] = f"{v:g} 1"
+    ticks = el(area, "rf-slider__ticks")
     count = i(a, "ticks", 0)
     for k in range(count):
         el(ticks, "rf-slider__tick").style["left"] = f"{50 if count == 1 else 100 * k / (count - 1):g}%"
-    el(n, "rf-slider__thumb").style["left"] = f"{v * 100:g}%"
+    el(area, "rf-slider__thumb").style["left"] = f"{v * 100:g}%"
+    el(n, "rf-hitband rf-slider__hit")
+    readout = b(a, "readout")
+    label(n, f"{round(v * 100)}%" if readout else "", "rf-slider__readout rf-t-data").hide(not readout)
     return n
 
 
 def x_RfField(a):
-    n = Node("RfField", "rf-field")
-    tf = n.add(Node("TextField", "unity-base-field unity-base-text-field unity-text-field rf-field__input rf-t-field"))
+    value, err, counter, mx = a.get("value", ""), a.get("error", ""), b(a, "counter"), i(a, "max-length", -1)
+    n = Node("RfField", "rf-fieldc")
+    box = el(n, "rf-field")
+    tf = box.add(Node("TextField", "unity-base-field unity-base-text-field unity-text-field rf-field__input rf-t-field"))
     inp = el(tf, "unity-base-text-field__input unity-text-field__input")
-    label(inp, a.get("value", ""), "")
-    h = label(n, a.get("hint", ""), "rf-field__hint rf-t-field")
-    h.style.update({"position": "absolute", "left": "24px"})
-    h.hide(bool(a.get("value")))
+    label(inp, value, "")
+    label(box, a.get("hint", ""), "rf-field__hint rf-t-field").hide(bool(value))
+    el(box, "rf-hitband rf-field__hit")
+    msg = el(n, "rf-field__msg")
+    count = counter and mx > 0
+    icon(msg, "warn", 0, "rf-ic-32").hide(not err)
+    label(msg, err, "rf-field__error rf-t-label").hide(not err)
+    label(msg, f"{len(value)}/{mx}" if count else "", "rf-field__count rf-t-data").hide(not count)
+    msg.hide(not (err or count))
+    box.cls("rf-field--error", bool(err)).cls("rf-field--focus", b(a, "focused"))
     return n
 
 
@@ -481,26 +573,30 @@ def x_RfListRow(a):
     label(t, caps(a.get("label", "")), "rf-lrow__name rf-t-label")
     label(t, a.get("desc", ""), "rf-lrow__desc rf-t-body").hide(not a.get("desc"))
     n.content = el(n, "rf-lrow__ctl")
-    cw = f(a, "control-width", 0)
-    if cw > 0:
-        n.content.style["width"] = f"{cw:g}px"
+    n.cls("rf-lrow--wide", b(a, "wide"))
     return n
 
 
 def x_RfNoticePlate(a):
+    compact = b(a, "compact")
     n = Node("RfNoticePlate", "rf-notice")
-    icon(n, a.get("icon", "info"), 40)
-    label(n, a.get("text", ""), "rf-notice__text rf-t-body rf-t-body--ink")
+    icon(n, a.get("icon", "info"), 0, "rf-notice__icon " + ("rf-ic-32" if compact else "rf-ic-40"))
+    col = el(n, "rf-notice__col")
+    label(col, caps(a.get("label", "")), "rf-notice__label rf-t-label").hide(not a.get("label"))
+    label(col, a.get("text", ""), "rf-notice__text rf-t-body rf-t-body--ink").hide(not a.get("text"))
+    n.cls("rf-notice--compact", compact)
     return n
 
 
 def x_RfToastHost(a):
+    warn = b(a, "preview-warn")
     n = Node("RfToastHost", "rf-toasts")
     t = el(n, "rf-toast").hide(not a.get("preview-text"))
-    icon(t, "info", 40, "rf-toast__icon")
+    icon(t, "warn" if warn else "info", 0, "rf-toast__icon rf-ic-40")
     tx = el(t, "rf-toast__text")
     label(tx, caps(a.get("preview-text", "")), "rf-toast__title rf-t-label")
     label(tx, a.get("preview-detail", ""), "rf-toast__detail rf-t-body").hide(not a.get("preview-detail"))
+    t.cls("rf-toast--warn", warn)
     return n
 
 
@@ -522,13 +618,13 @@ def x_RfErrorCard(a):
     kind = a.get("action-kind", "Primary")
     n = Node("RfErrorCard", "rf-ecard")
     hd = el(n, "rf-ecard__hd")
-    icon(hd, a.get("icon"), 48)
+    icon(hd, a.get("icon"), 48, "rf-ecard__icon")
     label(hd, caps(a.get("kind", "")), "rf-ecard__kind rf-t-eyebrow")
     label(n, caps(a.get("title", "")), "rf-ecard__title rf-t-ctitle")
     label(n, a.get("body", ""), "rf-ecard__body rf-t-body")
     acts = el(n, "rf-ecard__actions")
     variant = {"Primary": "Primary", "Tertiary": "Tertiary"}.get(kind, "Secondary")
-    acts.add(x_RfButton({"text": a.get("action", "OK"), "variant": variant, "inline": "true",
+    acts.add(x_RfButton({"text": a.get("action", S("common.try_again")), "variant": variant, "inline": "true",
                          "align-start": str(kind == "Tertiary").lower()}))
     p = f(a, "progress", -1)
     pr = el(n, "rf-ecard__progress").hide(p < 0)
@@ -538,6 +634,14 @@ def x_RfErrorCard(a):
 
 def x_RfBackdrop(a):
     return Node("RfBackdrop", "rf-backdrop")
+
+
+def attach_fixups(n):
+    """What the C# controls do on AttachToPanel: a list row holding a toggle toggles as a whole."""
+    if n.type == "RfListRow" and any(c.type == "RfToggle" for c in n.content.children):
+        n.cls("rf-lrow--toggle")
+    for c in n.children:
+        attach_fixups(c)
 
 
 EXPANDERS = {k[2:]: v for k, v in globals().items() if k.startswith("x_")}
@@ -570,6 +674,14 @@ def build(xml_el, styles):
         n = label(None, a.get("text", ""))
     elif tag in ("VisualElement", "Template", "Instance", "TemplateContainer"):
         n = Node("VisualElement")
+    elif tag == "ScrollView":
+        # Vertical ScrollView: children go in the content container; the viewport clips.
+        n = Node("ScrollView", "unity-scroll-view unity-scroll-view--vertical")
+        n.style["overflow"] = "hidden"
+        vp = el(n, "unity-scroll-view__content-viewport")
+        vp.style.update({"flex-grow": "1", "overflow": "hidden"})
+        n.content = el(vp, "unity-scroll-view__content-container")
+        n.content.style["flex-shrink"] = "0"
     else:
         raise SystemExit(f"uxml_preview: no expansion for <{tag}>: add one mirroring its C# build")
     for c in a.get("class", "").split():
@@ -587,6 +699,8 @@ def load_uxml(path):
     root = ET.parse(path).getroot()
     styles = []
     kids = [c for c in (build(x, styles) for x in root) if c is not None]
+    for k in kids:
+        attach_fixups(k)
     return kids, [os.path.normpath(os.path.join(os.path.dirname(path), s)) for s in styles]
 
 
@@ -614,12 +728,28 @@ def font_family(path):
 
 
 ALIGN_V = {"upper": "flex-start", "middle": "center", "lower": "flex-end"}
-DROP = ("-unity-text-generator", "-unity-overflow-clip-box", "-unity-paragraph-spacing", "-unity-font-style",
+DROP = ("-unity-overflow-clip-box", "-unity-paragraph-spacing", "-unity-font-style",
         "-unity-text-overflow-position", "-unity-slice", "-unity-background-image-tint-color", "cursor",
         "-unity-editor-text-rendering-mode", "-unity-text-outline", "-unity-text-auto-size")
 
 
+# UI Toolkit EasingMode keywords that CSS lacks, as the usual cubic-bezier fits (Penner curves;
+# back uses the 1.70158 overshoot UI Toolkit uses). Only the filmstrip sees them move.
+EASING = {
+    "ease-in-sine": "cubic-bezier(0.12, 0, 0.39, 0)", "ease-out-sine": "cubic-bezier(0.61, 1, 0.88, 1)",
+    "ease-in-out-sine": "cubic-bezier(0.37, 0, 0.63, 1)",
+    "ease-in-cubic": "cubic-bezier(0.32, 0, 0.67, 0)", "ease-out-cubic": "cubic-bezier(0.33, 1, 0.68, 1)",
+    "ease-in-out-cubic": "cubic-bezier(0.65, 0, 0.35, 1)",
+    "ease-in-circ": "cubic-bezier(0.55, 0, 1, 0.45)", "ease-out-circ": "cubic-bezier(0, 0.55, 0.45, 1)",
+    "ease-in-out-circ": "cubic-bezier(0.85, 0, 0.15, 1)",
+    "ease-in-back": "cubic-bezier(0.36, 0, 0.66, -0.56)", "ease-out-back": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+    "ease-in-out-back": "cubic-bezier(0.68, -0.6, 0.32, 1.6)",
+}
+
+
 def convert_decl(prop, value, uss_path):
+    if prop == "transition-timing-function":
+        return [(prop, ", ".join(EASING.get(v.strip(), v.strip()) for v in value.split(",")))]
     if prop in ("-unity-font", "-unity-font-definition"):
         m = re.search(r'url\(\s*["\']?([^"\')]+)["\']?\s*\)', value)
         if not m:
@@ -632,9 +762,19 @@ def convert_decl(prop, value, uss_path):
     if prop == "-unity-text-align":
         v, h = value.split("-")
         return [("text-align", h), ("--ut-valign", ALIGN_V[v])]
+    if prop == "background-image":
+        m = re.search(r'url\(\s*["\']?([^"\')]+)["\']?\s*\)', value)
+        if m and not m.group(1).startswith(("file:", "project:", "resource(")):
+            p = os.path.normpath(os.path.join(os.path.dirname(uss_path), m.group(1)))
+            return [(prop, f'url("file://{p}")')]
     if prop == "-unity-background-scale-mode":
         return [("background-size", {"scale-to-fit": "contain", "scale-and-crop": "cover"}.get(value, "100% 100%")),
                 ("background-repeat", "no-repeat"), ("background-position", "center")]
+    if prop == "-unity-text-generator":
+        # Standard: no bidi, no ligatures; Advanced (ICU + HarfBuzz): both.
+        if value == "advanced":
+            return [("--ut-bidi", "plaintext"), ("--ut-liga", "common-ligatures")]
+        return [("--ut-bidi", "bidi-override"), ("--ut-liga", "none")]
     if prop == "white-space":
         return [("white-space", "pre" if value == "nowrap" else "pre-wrap")]
     if prop.startswith(DROP):
@@ -679,8 +819,11 @@ html, body { margin: 0; padding: 0; background: #000; }
       border: 0 solid #000; align-items: stretch; justify-content: flex-start; align-content: flex-start;
       }
 #rf-panel { font-size: 12px; white-space: pre-wrap; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
-      font-kerning: normal; font-variant-ligatures: common-ligatures; color: #000; }
-:where(ut-label) { justify-content: var(--ut-valign, flex-start); }
+      font-kerning: normal; font-variant-ligatures: none; color: #000; }
+:where(ut-label) { justify-content: var(--ut-valign, flex-start); direction: ltr;
+      unicode-bidi: var(--ut-bidi, bidi-override); font-variant-ligatures: var(--ut-liga, none); }
+ut-run { display: block; }
+ut-label b { font-family: "RF-SairaSemiCondensed-Bold", "RF-RubikHebrew-Bold", sans-serif; font-weight: normal; }
 :where(ut-rficon) > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
 """
 
@@ -729,7 +872,12 @@ def to_html(n, depth=0):
     if n.type == "RfIcon":
         inner = svg_for(*n.svg)
     elif n.text is not None:
-        inner = html.escape(n.text)
+        # Rich text: <b> in body copy is the data weight (the font asset's weight table maps it to
+        # SemiCondensed Bold, as in "Holding the room for <b>0:38</b>"). The text sits in one block so
+        # inline runs stay in the line (a label is a flex box).
+        inner = html.escape(n.text).replace("&lt;b&gt;", "<b>").replace("&lt;/b&gt;", "</b>")
+        if "<b>" in inner:
+            inner = f"<ut-run>{inner}</ut-run>"
     inner += "".join(to_html(c, depth + 1) for c in n.children)
     tag = "ut-" + n.type.lower()
     return f"<{tag}{attrs}>{inner}</{tag}>"
@@ -762,14 +910,35 @@ def find_pages(nodes):
     return pages
 
 
-def page_html(nodes, css, panel_w, panel_h, hair):
+# Root classes per variant (RfTheme.SetTextSize / SetBright / SetRtl), and the page ground they need.
+VARIANTS = {
+    "default": ((), ""),
+    "l": (("rf-text--l",), ""),
+    "xl": (("rf-text--xl",), ""),
+    "bright": (("rf-bright",), ""),  # Gallery.uss sets the bright ground, as on a device
+    "rtl": (("rtl",), ""),
+    "room": ((), ".rf-gal-page { background-color: rgba(0, 0, 0, 0); }"),
+    "reduce": (("rf-reduce-motion",), ""),
+}
+VARIANT_CLASSES = sorted({c for classes, _ in VARIANTS.values() for c in classes})
+
+
+def page_html(nodes, css, panel_w, panel_h, hair, variant="default", backdrop=None):
+    classes, extra = VARIANTS[variant]
     for n in nodes:
         if "rf-v2" in n.classes:
-            for c in ("rf-dpr--s", "rf-dpr--m", "rf-dpr--l"):
+            for c in ("rf-dpr--s", "rf-dpr--sm", "rf-dpr--m", "rf-dpr--l"):
                 n.cls(c, c == hair)
+            for c in VARIANT_CLASSES:
+                n.cls(c, c in classes)
     body = "".join(to_html(n) for n in nodes)
-    return (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{BASE_CSS}\n{font_faces()}\n{css}</style></head>'
-            f'<body><ut-panel id="rf-panel" class="ut" style="width:{panel_w}px;height:{panel_h}px">{body}</ut-panel></body></html>')
+    ground = ""
+    if variant == "room" and backdrop:
+        # The room behind the shell's veil at the Room scrim (.42).
+        ground = (f"background: linear-gradient(rgba(14,15,16,.42), rgba(14,15,16,.42)), "
+                  f"url('file://{html.escape(os.path.abspath(backdrop))}') center / cover no-repeat;")
+    return (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{BASE_CSS}\n{font_faces()}\n{css}\n{extra}</style></head>'
+            f'<body><ut-panel id="rf-panel" class="ut" style="width:{panel_w}px;height:{panel_h}px;{ground}">{body}</ut-panel></body></html>')
 
 
 def main():
@@ -778,6 +947,8 @@ def main():
     ap.add_argument("--out", default=os.path.join(REPO, "Temp", "uxml_preview"))
     ap.add_argument("--sizes", default="2340x1080,1334x750")
     ap.add_argument("--pages", default="")
+    ap.add_argument("--variants", default="default", help="comma list of " + ",".join(VARIANTS))
+    ap.add_argument("--backdrop", help="a room photo for the room variant (local only, never committed)")
     ap.add_argument("--html-only", action="store_true")
     ap.add_argument("--dump-tree")
     a = ap.parse_args()
@@ -796,22 +967,29 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     jobs = []
     stem = os.path.splitext(os.path.basename(a.uxml))[0].lower()
+    variants = [v for v in a.variants.split(",") if v]
+    for v in variants:
+        if v not in VARIANTS:
+            raise SystemExit(f"uxml_preview: unknown variant {v}; known: {', '.join(VARIANTS)}")
+        if v == "room" and not a.backdrop:
+            raise SystemExit("uxml_preview: the room variant needs --backdrop PHOTO")
     for size in a.sizes.split(","):
         w, h = (int(v) for v in size.split("x"))
         pw, ph, scale = panel_size(w, h)
         targets = pages or [None]
-        for pg in targets:
-            pname = (pg.name or "page").replace("page-", "") if pg else stem
-            if wanted and pname not in wanted:
-                continue
-            for other in pages:
-                other.cls("rf-gal-page--hidden", other is not pg)
-            doc = page_html(nodes, css, pw, ph, hairline_class(scale))
-            base = f"{stem}_{pname}_{w}x{h}"
-            hp = os.path.join(a.out, base + ".html")
-            with open(hp, "w", encoding="utf-8") as fh:
-                fh.write(doc)
-            jobs.append({"html": hp, "png": os.path.join(a.out, base + ".png"), "width": pw, "height": ph, "scale": scale})
+        for variant in variants:
+            for pg in targets:
+                pname = (pg.name or "page").replace("page-", "") if pg else stem
+                if wanted and pname not in wanted:
+                    continue
+                for other in pages:
+                    other.cls("rf-gal-page--hidden", other is not pg)
+                doc = page_html(nodes, css, pw, ph, hairline_class(scale), variant, a.backdrop)
+                base = f"{stem}_{pname}_{w}x{h}" + ("" if variant == "default" else "_" + variant)
+                hp = os.path.join(a.out, base + ".html")
+                with open(hp, "w", encoding="utf-8") as fh:
+                    fh.write(doc)
+                jobs.append({"html": hp, "png": os.path.join(a.out, base + ".png"), "width": pw, "height": ph, "scale": scale})
     if a.html_only:
         print(f"{len(jobs)} html files in {a.out}")
         return 0

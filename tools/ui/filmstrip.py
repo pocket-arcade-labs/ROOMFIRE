@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Filmstrips of the UI v2 transitions, rendered from the real Gallery.uxml + USS.
+
+uxml_preview.py turns the gallery into HTML (Motion.uss transitions included, UI Toolkit easing
+keywords mapped to their cubic-bezier fits); filmstrip.js then does what RfMotion does on a page
+(the away state lands at once, then .rf-m--off drops and the transition runs), pauses every transition and
+seeks it to each time, so every frame is exact. This script lays the frames out as one strip per
+scenario with the time under each frame.
+
+Scenarios: push, pop (the lobby body leaves while the armoury body arrives in its place), dialog,
+sheet (the pause sheet in the motion stage), toast, snap (your seat's brackets), join (a seat).
+Each also renders under REDUCE MOTION (opacity only, 120 ms) with --reduce.
+
+  python3 tools/ui/filmstrip.py [--out DIR] [--size 2340x1080] [--times 0,40,80,120,160,240]
+                                [--scenarios push,pop,dialog,sheet,toast,snap,join] [--reduce]
+
+The ground truth is still the device: RfGalleryHost's motion page runs the same moves through
+RfShell, and its eyebrow toggles REDUCE MOTION.
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import uxml_preview as up  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PAGE_OF = {"push": "lobby", "pop": "lobby", "snap": "lobby", "join": "lobby", "dialog": "contrast", "toast": "tags", "sheet": "motion"}
+LABEL_FONT = os.path.join(up.REPO, "Assets", "Roomfire", "Fonts", "Saira", "SairaSemiCondensed-Bold.ttf")
+
+
+def compose(frames, times, title, out, frame_w=760):
+    from PIL import Image, ImageDraw, ImageFont
+    ims = [Image.open(f).convert("RGB") for f in frames]
+    scale = frame_w / ims[0].width
+    fh = max(1, round(ims[0].height * scale))
+    cols = 3 if ims[0].width > 1.6 * ims[0].height else len(ims)
+    rows = (len(ims) + cols - 1) // cols
+    cap, head, gap = 44, 64, 16
+    sheet = Image.new("RGB", (cols * frame_w + (cols + 1) * gap, head + rows * (fh + cap + gap) + gap), (12, 12, 13))
+    draw = ImageDraw.Draw(sheet)
+    try:
+        font = ImageFont.truetype(LABEL_FONT, 30)
+        small = ImageFont.truetype(LABEL_FONT, 26)
+    except OSError:
+        font = small = ImageFont.load_default()
+    draw.text((gap, 16), title, fill=(242, 241, 236), font=font)
+    for k, (im, t) in enumerate(zip(ims, times)):
+        x = gap + (k % cols) * (frame_w + gap)
+        y = head + (k // cols) * (fh + cap + gap)
+        sheet.paste(im.resize((frame_w, fh)), (x, y))
+        draw.text((x, y + fh + 8), f"{t} ms", fill=(170, 170, 165), font=small)
+    sheet.save(out)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--uxml", default=up.DEFAULT_UXML)
+    ap.add_argument("--out", default=os.path.join(up.REPO, "Temp", "filmstrip"))
+    ap.add_argument("--size", default="2340x1080")
+    ap.add_argument("--times", default="0,40,80,120,160,240")
+    ap.add_argument("--scenarios", default="push,pop,dialog,sheet,toast,snap,join")
+    ap.add_argument("--reduce", action="store_true", help="also render every scenario under REDUCE MOTION")
+    a = ap.parse_args()
+
+    times = [int(t) for t in a.times.split(",")]
+    scenarios = [s for s in a.scenarios.split(",") if s]
+    for s in scenarios:
+        if s not in PAGE_OF:
+            raise SystemExit(f"filmstrip: unknown scenario {s}; known: {', '.join(PAGE_OF)}")
+    variants = ["default"] + (["reduce"] if a.reduce else [])
+    w, h = (int(v) for v in a.size.split("x"))
+    pw, ph, scale = up.panel_size(w, h)
+    nodes, sheets = up.load_uxml(a.uxml)
+    css = "\n".join(up.uss_to_css(s) for s in sheets)
+    pages = {(p.name or "").replace("page-", ""): p for p in up.find_pages(nodes)}
+    frames_dir = os.path.join(a.out, "frames")
+    os.makedirs(frames_dir, exist_ok=True)
+    jobs = []
+    for variant in variants:
+        for s in scenarios:
+            want = pages[PAGE_OF[s]]
+            for p in pages.values():
+                p.cls("rf-gal-page--hidden", p is not want)
+            doc = up.page_html(nodes, css, pw, ph, up.hairline_class(scale), variant)
+            suffix = "" if variant == "default" else "_" + variant
+            hp = os.path.join(frames_dir, f"{s}{suffix}.html")
+            with open(hp, "w", encoding="utf-8") as fh:
+                fh.write(doc)
+            jobs.append({"html": hp, "width": pw, "height": ph, "scale": scale, "scenario": s, "variant": variant,
+                         "times": times, "prefix": os.path.join(frames_dir, f"{s}{suffix}")})
+    node = shutil.which("node")
+    if not node:
+        raise SystemExit("filmstrip: node is required (with the playwright module)")
+    job_file = os.path.join(frames_dir, "jobs.json")
+    with open(job_file, "w") as fh:
+        json.dump(jobs, fh)
+    r = subprocess.run([node, os.path.join(HERE, "filmstrip.js"), job_file], capture_output=True, text=True)
+    sys.stdout.write(r.stdout)
+    if r.returncode != 0:
+        sys.stderr.write(r.stderr)
+        return r.returncode
+    for j in jobs:
+        name = os.path.basename(j["prefix"])
+        title = f"{j['scenario'].upper()}" + (" · REDUCE MOTION" if j["variant"] == "reduce" else "") + f" · {a.size}"
+        out = os.path.join(a.out, name + ".png")
+        compose([f"{j['prefix']}_{t}.png" for t in times], times, title, out)
+        print("wrote", out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
