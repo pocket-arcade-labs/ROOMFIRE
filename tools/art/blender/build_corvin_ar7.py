@@ -180,7 +180,7 @@ def dedupe(pts, eps=0.02):
 
 def prism(name, pts, a0, a1, axis="x", taper=None):
     """Polygon pts extruded along an axis. axis x: pts are (y, z); y: (x, z); z: (x, y).
-    taper(p, a) -> scale of the cross-axis... (optional, x-prisms only: half width as a function of (y, z))."""
+    taper(y, z) -> scale of the half width (optional, x-prisms only; must be linear in y and z)."""
     pts = ccw(dedupe(pts))
     bm = bmesh.new()
 
@@ -200,10 +200,9 @@ def prism(name, pts, a0, a1, axis="x", taper=None):
         j = (i + 1) % n
         bm.faces.new((r0[i], r0[j], r1[j], r1[i]))
     if taper is not None:
-        # Triangulate the caps while they are flat: a concave ngon bent by the taper triangulates
-        # across its own outline (a hole in the grip).
-        caps = [f for f in bm.faces if len(f.verts) > 4]
-        bmesh.ops.triangulate(bm, faces=caps, quad_method="BEAUTY", ngon_method="BEAUTY")
+        # The taper must be linear in (y, z): the caps then stay planar ngons and every side quad a
+        # symmetric trapezoid. (Triangulating the concave caps first folded triangles over the
+        # outline: inward-facing faces on the grip and stock that the bake could not hit.)
         for vv in bm.verts:
             y, z = vv.co.y * 1000.0, vv.co.z * 1000.0 - Z_BORE
             vv.co.x *= taper(y, z)
@@ -571,7 +570,7 @@ def part_grip(hi):
          (-59.3, -147.9), (-60.4, -142.0), (-49.0, -115.5), (-44.3, -109.2),
          (-41.1, -107.6), (-34.8, -107.6), (-34.0, -105.2), (-36.4, -102.1), (-38.0, -97.3), (-31.6, -85.4),
          (-28.5, -82.3), (-25.0, -82.3), (-25.0, -78.3), (-30.9, -78.3)]
-    g = chaikin(g, 2 if hi else 1)
+    g = chaikin(g, 1)          # one outline for low and high: two passes on the high moved its strap edges off the low's by more than the bake cage
     g = [(y, max(z, -151.4)) for y, z in g]
 
     # A2-type section: 30 mm wide at the back strap narrowing to about 25 at the front strap (a taper
@@ -595,13 +594,12 @@ def part_stock(hi):
     # Body under the tube: its lower edge one straight slope from the toe up to the front of the
     # housing (the 6-position stock's side silhouette), no step down at the butt.
     web = prism("web", fillet([(-247.0, -4.0), (-140.0, -4.0), (-134.0, -26.5), (-134.0, -46.7), (-137.7, -51.4),
-                               (-150.0, -53.0), (-238.0, -103.0), (-247.0, -103.0)],
+                               (-150.0, -53.0), (-240.0, -97.0), (-247.0, -97.0)],
                               {1: 3, 2: 2, 3: 2, 4: 2, 5: 3}, 3 if hi else 2), -12.5, 12.5, "x")
     lug = prism("lug", fillet([(-136.0, -8.0), (-104.0, -8.0), (-104.0, -24.0), (-110.0, -27.0), (-136.0, -27.0)],
                               {1: 2, 2: 2, 3: 2}, 2), -9.0, 9.0, "x")
     o = union("Stock", [housing, butt, web, lug])
-    cuts = [prism("window", rrect(-255.5, -222.0, -31.6, -25.3, 3.1, 3), -30, 30, "x"),
-            prism("sling", rrect(-262.0, -249.0, -106.0, -100.5, 2.7, 3 if hi else 2), -30, 30, "x")]
+    cuts = [prism("sling", rrect(-262.0, -249.0, -106.0, -100.5, 2.7, 3 if hi else 2), -30, 30, "x")]
     if hi:
         for sx in (1, -1):                       # four slots per side on the housing (photo), baked only
             for k in range(4):
