@@ -35,6 +35,9 @@ namespace Roomfire
         /// <summary>The fallback switch. False: every weapon material is drawn with URP Lit.</summary>
         public static bool CustomWeaponShader { get; private set; } = true;
         public static bool HighTier { get; private set; }
+        /// <summary>The tier setting the game asked for, and, for Auto, what the rule went by (DECISIONS 100; in the telemetry export).</summary>
+        public static ShadingTier RequestedTier { get; private set; }
+        public static Roomfire.Core.TierBasis HighTierBasis { get; private set; }
 
         private static readonly Dictionary<Material, Material> LitFallbacks = new Dictionary<Material, Material>();
         private static readonly List<Material> MaterialScratch = new List<Material>(4);
@@ -84,13 +87,18 @@ namespace Roomfire
 
         /// <summary>
         /// Applies the config's weapon shading choices: the custom-shader switch and the quality tier
-        /// (a global keyword, so it costs nothing per material). Call once at start, before weapons spawn.
+        /// (a global keyword, so it costs nothing per material). Auto goes by the GPU family, then the
+        /// model, then memory (<see cref="Roomfire.Core.ShadingTierRules"/>, DECISIONS 100). Call once at
+        /// start, before weapons spawn.
         /// </summary>
         public static void ConfigureWeaponShading(bool customShader, ShadingTier tier)
         {
             CustomWeaponShader = customShader;
-            HighTier = tier == ShadingTier.High ||
-                       (tier == ShadingTier.Auto && Roomfire.Core.LightMath.AutoPicksHighTier(SystemInfo.systemMemorySize));
+            RequestedTier = tier;
+            bool autoHigh = Roomfire.Core.ShadingTierRules.PicksHigh(SystemInfo.graphicsDeviceName, SystemInfo.deviceModel,
+                                                                     SystemInfo.systemMemorySize, out var basis);
+            HighTierBasis = basis;
+            HighTier = tier == ShadingTier.High || (tier == ShadingTier.Auto && autoHigh);
             if (HighTier) Shader.EnableKeyword(HighTierKeyword);
             else Shader.DisableKeyword(HighTierKeyword);
         }
