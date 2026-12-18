@@ -1,0 +1,97 @@
+using NUnit.Framework;
+using Roomfire.Core;
+
+namespace Roomfire.Tests
+{
+    public class UiLayoutRulesTests
+    {
+        [Test]
+        public void GridOnA2340PhoneMatchesTheSpec()
+        {
+            // 2340x1080 phone: 2120x978 panel, 120-unit side insets.
+            var g = new UiGrid(2120, 978, 120, 120, 0);
+            Assert.That(g.Left, Is.EqualTo(152f).Within(1e-3));
+            Assert.That(g.Column, Is.EqualTo(122f).Within(1e-3));
+            Assert.That(g.Right, Is.EqualTo(1968f).Within(1e-3));
+            Assert.That(g.ColumnStart(10), Is.EqualTo(152 + 9 * 154).Within(1e-3));
+            Assert.That(g.SpanWidth(3), Is.EqualTo(154 * 3 - 32).Within(1e-3));
+            Assert.That(g.ActionBarTop, Is.EqualTo(978 - 64 - 128).Within(1e-3));
+        }
+
+        [Test]
+        public void GridClampsColumnsAndCentresTheSlack()
+        {
+            var wide = new UiGrid(2600, 1080, 0, 0);
+            Assert.That(wide.Column, Is.EqualTo(UiGrid.MaxColumn));
+            Assert.That(wide.Left + wide.ContentWidth / 2, Is.EqualTo(1300f).Within(1e-3));
+            var narrow = new UiGrid(1500, 1080, 0, 0);
+            Assert.That(narrow.Column, Is.EqualTo(UiGrid.MinColumn));
+        }
+
+        [Test]
+        public void GridReadsEachSideAndTheBottomInset()
+        {
+            var g = new UiGrid(2147, 966, 0, 140, 48);
+            Assert.That(g.Left, Is.GreaterThanOrEqualTo(32f));
+            Assert.That(g.Right, Is.LessThanOrEqualTo(2147f - 172f + 1e-3f));
+            Assert.That(g.ActionBarTop, Is.EqualTo(966 - (48 + 32) - 128).Within(1e-3));
+        }
+
+        [Test]
+        public void ScrimsFollowTheLightAndContrastSetting()
+        {
+            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Room, 1f), Is.EqualTo(0.42f).Within(1e-6));
+            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Room, 0.2f), Is.EqualTo(0.42f).Within(1e-6));
+            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Room, 2f), Is.EqualTo(0.65f).Within(1e-6));
+            float mid = UiLegibility.ScrimAlpha(UiScrim.Room, 1.3f);
+            Assert.That(mid, Is.GreaterThan(0.42f).And.LessThan(0.65f));
+            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Room, 0.5f, increaseContrast: true), Is.EqualTo(0.65f));
+            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Focus, 2f), Is.EqualTo(0.72f));
+            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Solid, 0f), Is.EqualTo(0.93f));
+            Assert.That(UiLegibility.ScrimAlpha(UiScrim.None, 1f), Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void BrightPlatesHaveHysteresis()
+        {
+            bool b = false;
+            b = UiLegibility.BrightPlates(b, 1.25f);
+            Assert.That(b, Is.False);
+            b = UiLegibility.BrightPlates(b, 1.3f);
+            Assert.That(b, Is.True);
+            b = UiLegibility.BrightPlates(b, 1.2f);
+            Assert.That(b, Is.True, "stays bright between the two thresholds");
+            b = UiLegibility.BrightPlates(b, 1.1f);
+            Assert.That(b, Is.False);
+            Assert.That(UiLegibility.BrightPlates(false, 0.1f, increaseContrast: true), Is.True);
+            Assert.That(UiLegibility.BrightPlates(true, float.NaN), Is.True, "no estimate keeps the state");
+            Assert.That(UiLegibility.PlateAlpha(true), Is.EqualTo(0.92f));
+            Assert.That(UiLegibility.PlateAlpha(false), Is.EqualTo(0.86f));
+        }
+
+        [Test]
+        public void StaggerIsCappedAndOffWithReducedMotion()
+        {
+            Assert.That(UiMotionSpec.StaggerDelay(0), Is.EqualTo(0));
+            Assert.That(UiMotionSpec.StaggerDelay(3), Is.EqualTo(105));
+            Assert.That(UiMotionSpec.StaggerDelay(7), Is.EqualTo(245));
+            Assert.That(UiMotionSpec.StaggerDelay(20), Is.EqualTo(245));
+            Assert.That(UiMotionSpec.StaggerDelay(5, reducedMotion: true), Is.EqualTo(0));
+            Assert.That(UiMotionSpec.Duration(UiMotionSpec.PushIn, true), Is.EqualTo(120));
+            Assert.That(UiMotionSpec.FallbackAfter(240), Is.EqualTo(290));
+        }
+
+        [Test]
+        public void WaitLadderSteps()
+        {
+            Assert.That(UiWaitLadder.Stage(50), Is.EqualTo(UiWaitStage.Pressed));
+            Assert.That(UiWaitLadder.Stage(300), Is.EqualTo(UiWaitStage.Held));
+            Assert.That(UiWaitLadder.Stage(401), Is.EqualTo(UiWaitStage.Meter));
+            Assert.That(UiWaitLadder.Stage(3001), Is.EqualTo(UiWaitStage.Explain));
+            Assert.That(UiWaitLadder.Stage(10001), Is.EqualTo(UiWaitStage.Failed));
+            Assert.That(UiWaitLadder.MeterSegment(0), Is.EqualTo(0));
+            Assert.That(UiWaitLadder.MeterSegment(330), Is.EqualTo(2));
+            Assert.That(UiWaitLadder.MeterSegment(480), Is.EqualTo(0));
+        }
+    }
+}

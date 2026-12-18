@@ -1,0 +1,116 @@
+using System;
+
+namespace Roomfire.Core
+{
+    /// <summary>
+    /// Scrim and plate alpha (UI v2 spec 1 and 2.2). No information text sits on the camera: it sits on
+    /// plates, s1 at .86, raised to .92 when the room is bright (a .86 plate over white gives ink-3 4.1:1
+    /// and ally 3.9:1; .92 gives 4.5 and 4.7). The room scrim is .42 and rises to .65 with the light
+    /// estimate. Light level is LightMath's (1 = a normally lit room). Increase Contrast forces both.
+    /// </summary>
+    public static class UiLegibility
+    {
+        public const float RoomScrim = 0.42f;
+        public const float RoomScrimBright = 0.65f;
+        public const float FocusScrim = 0.72f;
+        public const float SolidScrim = 0.93f;
+        public const float Plate = 0.86f;
+        public const float PlateBright = 0.92f;
+
+        /// <summary>The room scrim starts rising at this light level and is at its maximum at the next.</summary>
+        public const float ScrimRiseFrom = 1.0f;
+        public const float ScrimRiseTo = 1.6f;
+        /// <summary>Bright plates switch on at or above this level and off only below the second (hysteresis).</summary>
+        public const float BrightOn = 1.3f;
+        public const float BrightOff = 1.15f;
+
+        /// <summary>Alpha of the veil for a scrim kind at a light level.</summary>
+        public static float ScrimAlpha(UiScrim scrim, float lightLevel, bool increaseContrast = false)
+        {
+            switch (scrim)
+            {
+                case UiScrim.Room:
+                    if (increaseContrast) return RoomScrimBright;
+                    float t = Smooth01((lightLevel - ScrimRiseFrom) / (ScrimRiseTo - ScrimRiseFrom));
+                    return RoomScrim + (RoomScrimBright - RoomScrim) * t;
+                case UiScrim.Focus: return FocusScrim;
+                case UiScrim.Solid: return SolidScrim;
+                default: return 0f;
+            }
+        }
+
+        /// <summary>Whether plates are in their bright (.92) state, given the state they are in now.</summary>
+        public static bool BrightPlates(bool brightNow, float lightLevel, bool increaseContrast = false)
+        {
+            if (increaseContrast) return true;
+            if (float.IsNaN(lightLevel)) return brightNow;
+            return brightNow ? lightLevel >= BrightOff : lightLevel >= BrightOn;
+        }
+
+        public static float PlateAlpha(bool bright) => bright ? PlateBright : Plate;
+
+        private static float Smooth01(float x)
+        {
+            if (float.IsNaN(x) || x <= 0f) return 0f;
+            if (x >= 1f) return 1f;
+            return x * x * (3f - 2f * x);
+        }
+    }
+
+    /// <summary>
+    /// The fluid 12-column grid (UI v2 spec 2.3), in panel units. Side margin = safe inset on that side
+    /// + 32; gutter 32; column = (W - 2M - 352) / 12 clamped to 108..140; content is centred when the
+    /// clamp leaves room. On a 2340x1080 iPhone (panel 2120 wide, 120 inset) the grid is x 152..1968
+    /// with 122-unit columns: column n starts at 152 + (n - 1) * 154 and k columns span 154k - 32.
+    /// </summary>
+    public readonly struct UiGrid
+    {
+        public const int Columns = 12;
+        public const float Gutter = 32f;
+        public const float EdgeMargin = 32f;
+        public const float MinColumn = 108f;
+        public const float MaxColumn = 140f;
+
+        /// <summary>Top band y 40..136; content from 168; action bar 128 tall.</summary>
+        public const float TopBandTop = 40f;
+        public const float TopBandHeight = 96f;
+        public const float ContentTop = 168f;
+        public const float ActionBarHeight = 128f;
+        /// <summary>The action bar's bottom sits max(safe bottom + 32, 64) above the panel's bottom.</summary>
+        public const float ActionBarMinGap = 64f;
+
+        public readonly float Width;
+        public readonly float Height;
+        public readonly float Left;
+        public readonly float Column;
+        public readonly float BottomInset;
+
+        public UiGrid(float panelWidth, float panelHeight, float safeLeft, float safeRight, float safeBottom = 0f)
+        {
+            Width = panelWidth;
+            Height = panelHeight;
+            BottomInset = Math.Max(0f, safeBottom);
+            float ml = Math.Max(0f, safeLeft) + EdgeMargin;
+            float mr = Math.Max(0f, safeRight) + EdgeMargin;
+            float free = panelWidth - ml - mr - Gutter * (Columns - 1);
+            float col = free / Columns;
+            Column = Math.Min(MaxColumn, Math.Max(MinColumn, col));
+            float used = Column * Columns + Gutter * (Columns - 1);
+            // Centre the grid in the space between the margins when the clamp leaves slack.
+            Left = ml + Math.Max(0f, (panelWidth - ml - mr - used) * 0.5f);
+        }
+
+        public float Pitch => Column + Gutter;
+        public float ContentWidth => Column * Columns + Gutter * (Columns - 1);
+        public float Right => Left + ContentWidth;
+
+        /// <summary>x of column <paramref name="n"/> (1-based).</summary>
+        public float ColumnStart(int n) => Left + (n - 1) * Pitch;
+
+        /// <summary>Width of <paramref name="k"/> columns and the gutters between them.</summary>
+        public float SpanWidth(int k) => k * Pitch - Gutter;
+
+        /// <summary>y of the action bar's top edge.</summary>
+        public float ActionBarTop => Height - Math.Max(BottomInset + EdgeMargin, ActionBarMinGap) - ActionBarHeight;
+    }
+}

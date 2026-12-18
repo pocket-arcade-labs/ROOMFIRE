@@ -1,0 +1,93 @@
+using System;
+
+namespace Roomfire.Core
+{
+    /// <summary>
+    /// Motion timings of the UI v2 shell (spec 4), in milliseconds, in one place for the C# motion code and
+    /// its tests (Motion.uss repeats the CSS-side numbers; UiMotionSpecTests keeps the two in step).
+    /// Only opacity, translate and scale move; bars move by scale-x, never width.
+    /// </summary>
+    public static class UiMotionSpec
+    {
+        public const int Press = 70;
+        public const int Release = 120;
+        public const float PressScale = 0.97f;
+        /// <summary>Only elements up to this wide scale on press; rows take the s2 fill instead.</summary>
+        public const float PressScaleMaxWidth = 480f;
+        /// <summary>Inside a ScrollView the pressed state waits this long, so a scroll is not a press.</summary>
+        public const int ScrollPressDelay = 80;
+        public const int ToggleKnob = 120;
+        public const int SegmentUnderline = 140;
+        public const int PushIn = 240;
+        public const float PushInFrom = 32f;
+        public const float PushOutTo = -16f;
+        public const int Pop = 140;
+        public const int LabelCrossfade = 120;
+        public const int Veil = 200;
+        public const int SheetIn = 220;
+        public const float SheetFrom = 48f;
+        public const int DialogIn = 200;
+        public const float DialogFrom = 24f;
+        public const float DialogScaleFrom = 0.98f;
+        public const int Stagger = 35;
+        public const int StaggerMaxItems = 8;
+        public const int BracketSnap = 160;
+        public const float BracketSnapFrom = 24f;
+        public const int BracketTravel = 180;
+        public const int LobbyJoin = 160;
+        public const int StatusCrossfade = 120;
+        public const int ReducedMotion = 120;
+        /// <summary>Every transition has a fallback timer this much longer than its duration (TransitionEnd is not guaranteed).</summary>
+        public const int FallbackSlack = 50;
+        /// <summary>Animated text updates at most this often (30 Hz).</summary>
+        public const int TextUpdateInterval = 33;
+
+        /// <summary>Delay of the i-th item of a staggered list; items past the cap arrive with the last.</summary>
+        public static int StaggerDelay(int index, bool reducedMotion = false)
+        {
+            if (reducedMotion || index <= 0) return 0;
+            return Math.Min(index, StaggerMaxItems - 1) * Stagger;
+        }
+
+        /// <summary>Duration a transition runs for: reduced motion turns every one into a 120 ms fade.</summary>
+        public static int Duration(int normal, bool reducedMotion) => reducedMotion ? ReducedMotion : normal;
+
+        /// <summary>When to finish a transition whose end event never came.</summary>
+        public static int FallbackAfter(int duration) => duration + FallbackSlack;
+    }
+
+    /// <summary>Where an async action is on the wait ladder (spec 3R).</summary>
+    public enum UiWaitStage
+    {
+        /// <summary>0-100 ms: the pressed state only.</summary>
+        Pressed,
+        /// <summary>Up to 400 ms: the label holds.</summary>
+        Held,
+        /// <summary>Over 400 ms: an inline 3-segment meter, width held.</summary>
+        Meter,
+        /// <summary>Over 3 s: a line says what is happening.</summary>
+        Explain,
+        /// <summary>Over 10 s: an error card with the fix and TRY AGAIN.</summary>
+        Failed,
+    }
+
+    public static class UiWaitLadder
+    {
+        public const int PressedUntil = 100;
+        public const int HeldUntil = 400;
+        public const int ExplainAfter = 3000;
+        public const int FailAfter = 10000;
+
+        public static UiWaitStage Stage(double elapsedMs)
+        {
+            if (elapsedMs < PressedUntil) return UiWaitStage.Pressed;
+            if (elapsedMs <= HeldUntil) return UiWaitStage.Held;
+            if (elapsedMs <= ExplainAfter) return UiWaitStage.Meter;
+            if (elapsedMs <= FailAfter) return UiWaitStage.Explain;
+            return UiWaitStage.Failed;
+        }
+
+        /// <summary>Which of the loading meter's 3 segments is lit at a time (one step every 160 ms).</summary>
+        public static int MeterSegment(double elapsedMs) => (int)(Math.Max(0.0, elapsedMs) / 160.0) % 3;
+    }
+}
