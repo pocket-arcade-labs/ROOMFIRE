@@ -42,10 +42,7 @@ namespace Roomfire.UI
 
         public void Init(GameConfig config)
         {
-            _doc = gameObject.AddComponent<UIDocument>();
-            _doc.panelSettings = config.PanelSettings;
-            _doc.sortingOrder = 8; // above the PvE (5) and multiplayer (6) overlays, under the share screen (10)
-            _doc.visualTreeAsset = Resources.Load<VisualTreeAsset>("UI/PauseSheet");
+            _doc = UiDocuments.Add(this, config.PanelSettings, 8, "UI/PauseSheet"); // above the PvE (5) and multiplayer (6) overlays, under the share screen (10)
             var root = _doc.rootVisualElement;
             foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
             var own = Resources.Load<StyleSheet>("UI/PauseSheet");

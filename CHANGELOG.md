@@ -6,6 +6,16 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Changed
+- Defend the Room, Play with friends and the pause menu start again. On
+  build 9 all three failed at launch (each screen tried to share one UI
+  object, which Unity refuses) and two of them then logged an error every
+  frame, over 3000 in half a minute. Each screen now has its own object; a
+  part that fails to start leaves nothing half-built running, and anything
+  that fails every frame stops after the first time and says so.
+- The start-up panel lists every part that failed with its own error and
+  where it happened, the error logged just before it, the errors that
+  repeat with how often, and which AR loader is running with its camera
+  and session parts. The AR camera parts now start with the AR session.
 - iPhone: the camera image now shows. Builds made on CI left Apple's ARKit
   runtime out of the app, so AR reported "unsupported" and the room stayed
   dark grey behind the HUD. A build that would leave it out now fails, and

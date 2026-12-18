@@ -33,10 +33,7 @@ namespace Roomfire.UI
 
         public void Init(GameConfig config)
         {
-            _doc = gameObject.AddComponent<UIDocument>();
-            _doc.panelSettings = config.PanelSettings;
-            _doc.sortingOrder = 10; // above the HUD document
-            _doc.visualTreeAsset = Resources.Load<VisualTreeAsset>("UI/ShareScreen");
+            _doc = UiDocuments.Add(this, config.PanelSettings, 10, "UI/ShareScreen"); // above the HUD document
             var root = _doc.rootVisualElement;
             foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
             var own = Resources.Load<StyleSheet>("UI/ShareScreen");

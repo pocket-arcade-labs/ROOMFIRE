@@ -112,8 +112,9 @@ namespace Roomfire
             });
             Stage("share and post-match", () =>
             {
-                Share = gameObject.AddComponent<ShareScreen>();
-                Share.Init(Config);
+                var share = View<ShareScreen>("ShareScreen");
+                share.Init(Config);
+                Share = share;
                 if (Recorder != null) Recorder.ShareScreen = Share;
                 PostMatch = gameObject.AddComponent<PostMatchFlow>();
                 PostMatch.Init(Rig, Share);
@@ -129,34 +130,42 @@ namespace Roomfire
                 Scanner = Rig.gameObject.AddComponent<RoomScanner>();
                 Scanner.Init(Rig);
             });
+            // Nothing here needs a running AR session: plane and image tracking attach when a mode
+            // starts them (RoomScanner.BeginScan, OriginMarker.BeginScan), after the session runs.
             Stage("defend the room", () =>
             {
                 NeedWeapon();
-                var pveHud = _uiGo.AddComponent<PveHud>();
+                NeedPart(Scanner, "the room scanner");
+                NeedPart(PostMatch, "the post-match flow");
+                var pveHud = View<PveHud>("PveHud");
                 pveHud.Init(Config);
-                Pve = gameObject.AddComponent<PveDirector>();
-                Pve.Init(Config, Rig, Weapon, pveHud, Scanner, PostMatch);
-                Pve.ExitRequested += ShowMenu;
+                var pve = Part<PveDirector>("DefendTheRoom");
+                pve.Init(Config, Rig, Weapon, pveHud, Scanner, PostMatch);
+                pve.ExitRequested += ShowMenu;
+                Pve = pve; // only once it is whole: a mode that half-started is reported as missing
             });
             Stage("multiplayer", () =>
             {
                 NeedWeapon();
-                var mpHud = _uiGo.AddComponent<MpHud>();
+                NeedPart(PostMatch, "the post-match flow");
+                var mpHud = View<MpHud>("MpHud");
                 mpHud.Init(Config);
-                Mp = gameObject.AddComponent<MpFlow>();
-                Mp.Init(Config, Rig, Weapon, mpHud, PostMatch);
-                Mp.ExitRequested += ShowMenu;
-                Mp.WeaponHudRequested += OnMpWeaponHud;
+                var mp = Part<MpFlow>("Multiplayer");
+                mp.Init(Config, Rig, Weapon, mpHud, PostMatch);
+                mp.ExitRequested += ShowMenu;
+                mp.WeaponHudRequested += OnMpWeaponHud;
+                Mp = mp;
             });
             Stage("pause sheet", () =>
             {
-                Pause = _uiGo.AddComponent<PauseSheet>();
-                Pause.Init(Config);
-                Pause.Closed += () => Time.timeScale = 1f;
-                Pause.ReanchorRequested += () => { if (Mp != null) Mp.Reanchor(); };
-                Pause.LeaveConfirmed += LeaveFromPause;
+                var pause = View<PauseSheet>("PauseSheet");
+                pause.Init(Config);
+                pause.Closed += () => Time.timeScale = 1f;
+                pause.ReanchorRequested += () => { if (Mp != null) Mp.Reanchor(); };
+                pause.LeaveConfirmed += LeaveFromPause;
+                Pause = pause;
                 // The sheet belongs to the weapon HUD: anything that takes the HUD away (results, menu) closes it.
-                Hud.ScreenShown += s => { if (s != UiScreen.Hud) Pause.Close(); };
+                Hud.ScreenShown += s => { if (s != UiScreen.Hud && Pause != null) Pause.Close(); };
             });
             if (!_uiUp) BootDiagnostics.Stage("waiting for the UI to lay out");
         }
@@ -169,9 +178,40 @@ namespace Roomfire
             if (Weapon == null) throw new System.InvalidOperationException("needs the weapon, which did not start");
         }
 
+        private static void NeedPart(Object part, string what)
+        {
+            if (part == null) throw new System.InvalidOperationException("needs " + what + ", which did not start");
+        }
+
+        // GameObjects made by the stage that is running; destroyed if it throws, so nothing it half
+        // built runs Update on missing parts (build #9 logged 3106 errors that way, DECISIONS 83).
+        private readonly System.Collections.Generic.List<GameObject> _stageObjects = new System.Collections.Generic.List<GameObject>(4);
+
+        /// <summary>
+        /// A UI view on its own GameObject under the UI root: each view adds a UIDocument, and Unity
+        /// allows one per GameObject (a second is refused and the view breaks).
+        /// </summary>
+        private T View<T>(string name) where T : Component
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(_uiGo != null ? _uiGo.transform : transform, false);
+            _stageObjects.Add(go);
+            return go.AddComponent<T>();
+        }
+
+        /// <summary>A game mode on its own GameObject under the root, holding everything its Init builds.</summary>
+        private T Part<T>(string name) where T : Component
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            _stageObjects.Add(go);
+            return go.AddComponent<T>();
+        }
+
         private void Stage(string name, System.Action build)
         {
             BootDiagnostics.Stage(name);
+            _stageObjects.Clear();
             try
             {
                 build();
@@ -179,7 +219,15 @@ namespace Roomfire
             catch (System.Exception e)
             {
                 BootDiagnostics.Fail(name, e);
+                // Inactive at once (Destroy waits for the end of the frame), then gone.
+                foreach (var go in _stageObjects)
+                {
+                    if (go == null) continue;
+                    go.SetActive(false);
+                    Destroy(go);
+                }
             }
+            _stageObjects.Clear();
         }
 
         /// <summary>The boot overlay hides once the HUD document has a real size and has then been drawn for a few frames.</summary>

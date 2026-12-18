@@ -28,6 +28,9 @@ namespace Roomfire.CameraRig
         public const float ViewModelFov = 52f;
 
         private GameObject _sessionGo;
+        // AR components that need a running session; built disabled and enabled by StartSession, so
+        // each fetches its subsystem from the loader that is up then, not from whatever existed at boot.
+        private Behaviour[] _sessionParts = new Behaviour[0];
 
         /// <summary>The AR session runs (camera mode entered with camera access).</summary>
         public bool SessionStarted => _sessionGo != null && _sessionGo.activeSelf;
@@ -37,6 +40,8 @@ namespace Roomfire.CameraRig
         {
             if (_sessionGo == null || _sessionGo.activeSelf) return;
             _sessionGo.SetActive(true);
+            foreach (var part in _sessionParts)
+                if (part != null) part.enabled = true;
             Roomfire.BootDiagnostics.SessionRequested(CameraManager);
         }
 
@@ -103,7 +108,11 @@ namespace Roomfire.CameraRig
                     LightEstimation.AmbientIntensity | LightEstimation.AmbientColor |
                     LightEstimation.AmbientSphericalHarmonics | LightEstimation.MainLightDirection |
                     LightEstimation.MainLightIntensity;
-                camGo.AddComponent<ARCameraBackground>();
+                var background = camGo.AddComponent<ARCameraBackground>();
+                // camGo is under the inactive origin: disabled here, they do not start at boot.
+                CameraManager.enabled = false;
+                background.enabled = false;
+                _sessionParts = new Behaviour[] { CameraManager, background, null };
                 AddTrackedPoseDriver(camGo);
                 estimator = camGo.AddComponent<ArLightEstimator>();
                 estimator.Init(CameraManager, MainLight);
@@ -124,6 +133,8 @@ namespace Roomfire.CameraRig
                 var probes = originGo.AddComponent<AREnvironmentProbeManager>();
                 probes.automaticPlacementRequested = true;
                 probes.environmentTextureHDRRequested = true;
+                probes.enabled = false;
+                _sessionParts[2] = probes;
                 if (estimator != null) estimator.SetEnvironmentProbes(probes);
             }
 

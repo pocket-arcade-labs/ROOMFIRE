@@ -16,6 +16,9 @@ Checks:
   8. Weapon rig files keep the keys Unity reads and stay within the quality gate's LOD0 budget
      (tools/art/blender/quality_gate.json). The full gate needs Blender and runs by hand:
      tools/art/blender/quality_gate.py.
+  9. Every element a UI view looks up by name (root.Q<T>("name")) exists in its UXML with that
+     type, and every UXML a view loads is in Resources (DECISIONS 83): a missing element is a
+     NullReferenceException in the view's Init on the phone, which loses the whole boot stage.
 
 Exit code 1 on any failure.
 """
@@ -188,6 +191,42 @@ def weapon_rig_errors():
     return errors
 
 
+UI_SCRIPTS = "Assets/Roomfire/Scripts/UI"
+UI_RESOURCES = "Assets/Roomfire/Resources/UI"
+# View script -> the UXML it builds from (HudController takes Hud.uxml through GameConfig).
+UI_VIEWS = {"HudController": "Hud", "PveHud": "PveHud", "MpHud": "MpHud", "PauseSheet": "PauseSheet", "ShareScreen": "ShareScreen"}
+UI_QUERY = re.compile(r'root\.Q(?:<(\w+)>)?\("([^"]+)"\)')
+UXML_NAMED = re.compile(r'<([\w.:]+)\b[^>]*?\bname="([^"]+)"')
+
+
+def ui_query_errors():
+    """Static names queried by each view exist in its UXML, with the queried type."""
+    errors = []
+    for view, tree in sorted(UI_VIEWS.items()):
+        src_path = os.path.join(UI_SCRIPTS, view + ".cs")
+        uxml_path = os.path.join(UI_RESOURCES, tree + ".uxml")
+        src = read_text(src_path)
+        uxml = read_text(uxml_path)
+        if src is None:
+            errors.append(f"{src_path}: missing (listed in repo_checks UI_VIEWS)")
+            continue
+        if uxml is None:
+            errors.append(f"{uxml_path}: missing, {view} builds from it")
+            continue
+        named = {name: tag.split(":")[-1].split(".")[-1] for tag, name in UXML_NAMED.findall(uxml)}
+        for wanted, name in UI_QUERY.findall(src):
+            if name not in named:
+                errors.append(f"{src_path}: element '{name}' is not in {uxml_path}")
+            elif wanted and wanted != "VisualElement" and named[name] != wanted:
+                errors.append(f"{src_path}: '{name}' is queried as {wanted} but is a {named[name]} in {uxml_path}")
+    for f in sorted(os.listdir(UI_SCRIPTS)) if os.path.isdir(UI_SCRIPTS) else []:
+        text = read_text(os.path.join(UI_SCRIPTS, f)) if f.endswith(".cs") else None
+        for res in re.findall(r'UiDocuments\.Add\([^;]*?"(UI/[\w/]+)"', text or ""):
+            if not os.path.isfile(os.path.join("Assets/Roomfire/Resources", res + ".uxml")):
+                errors.append(f"{UI_SCRIPTS}/{f}: loads Resources/{res}.uxml, which is missing")
+    return errors
+
+
 def tracked_files():
     out = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True).stdout
     return [f for f in out.splitlines() if f]
@@ -240,6 +279,7 @@ def main():
     errors.extend(palette_errors())
     errors.extend(preview_constant_errors())
     errors.extend(weapon_rig_errors())
+    errors.extend(ui_query_errors())
 
     if args.release:
         for f in files:

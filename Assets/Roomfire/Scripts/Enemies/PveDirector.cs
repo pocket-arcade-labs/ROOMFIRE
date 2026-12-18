@@ -136,7 +136,14 @@ namespace Roomfire.Enemies
             _ctx.Projectiles.Clear();
         }
 
+        // An exception here would repeat every frame: it switches this off once and is listed on the boot overlay.
         private void Update()
+        {
+            try { UpdateFrame(); }
+            catch (System.Exception e) { BootDiagnostics.FrameFault(this, "PveDirector.Update", e); }
+        }
+
+        private void UpdateFrame()
         {
             if (!_active) return;
 

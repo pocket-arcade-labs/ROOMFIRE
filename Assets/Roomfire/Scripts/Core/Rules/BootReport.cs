@@ -25,8 +25,11 @@ namespace Roomfire.Core
     }
 
     /// <summary>
-    /// What the boot overlay knows and says (DECISIONS 80, 81): the boot stage reached, which stages
-    /// failed, the first error, the AR session state, camera permission and camera frames, and a
+    /// What the boot overlay knows and says (DECISIONS 80, 81, 83): the boot stage reached, each
+    /// failed stage with its own exception (type, message, top frames) and the error logged in that
+    /// stage before it threw, the first error overall, the errors that repeat (an error every frame
+    /// shows as one line with its count, not as thousands), per-frame updates stopped after an
+    /// error, the XR loader, the AR session state, camera permission and camera frames, and a
     /// plain message when AR cannot show the room. Engine-free so it is unit tested; BootDiagnostics
     /// feeds it from the engine and draws <see cref="Text"/>, <see cref="Banner"/> and
     /// <see cref="Notice"/>, each rebuilt only when what it shows changed, never per frame.
@@ -48,11 +51,32 @@ namespace Roomfire.Core
         public const int UiReadyFrames = 10;
         /// <summary>Frames rendered after layout during which any exception is a boot error (about 3 s at 60 fps).</summary>
         public const int SettleFrames = 180;
+        /// <summary>Longest stored error of one failed stage (message and top frames).</summary>
+        public const int MaxStageErrorLength = 420;
+        /// <summary>Distinct error messages counted one by one; later new ones only add to <see cref="OtherErrors"/>.</summary>
+        public const int MaxDistinctErrors = 8;
+        /// <summary>Failed stages shown with their error; any further ones are listed by name.</summary>
+        public const int MaxDetailedStages = 4;
+        /// <summary>Per-frame updates the panel names as stopped after an error.</summary>
+        public const int MaxFrameFaults = 8;
         private const int MaxStages = 32;
+        private const int StageLogLength = 200;
 
         private readonly string[] _stages = new string[MaxStages];
         private readonly bool[] _failed = new bool[MaxStages];
+        private readonly string[] _stageError = new string[MaxStages];
+        private readonly string[] _stageLog = new string[MaxStages];
         private int _stageCount;
+        private int _current = -1;
+        // Distinct errors: message, the first line of the stack trace (the same message from two
+        // places is two errors), count and a trimmed copy kept from the first time.
+        private readonly string[] _errMessage = new string[MaxDistinctErrors];
+        private readonly string[] _errWhere = new string[MaxDistinctErrors];
+        private readonly int[] _errCount = new int[MaxDistinctErrors];
+        private readonly string[] _errDetail = new string[MaxDistinctErrors];
+        private int _errKinds;
+        private readonly string[] _frameFaults = new string[MaxFrameFaults];
+        private int _frameFaultCount;
         private readonly StringBuilder _sb = new StringBuilder(1024);
         private string _text = "";
         private int _textVersion = -1;
@@ -98,6 +122,12 @@ namespace Roomfire.Core
         public float SecondsWithoutFrames { get; private set; }
         /// <summary>Free text the host adds (build and device), shown in the header.</summary>
         public string Header { get; private set; } = "";
+        /// <summary>The XR loader and its subsystems as the host found them, or null before it looked.</summary>
+        public string Xr { get; private set; }
+        /// <summary>Errors whose message was new after <see cref="MaxDistinctErrors"/> distinct ones were counted.</summary>
+        public int OtherErrors { get; private set; }
+        /// <summary>Per-frame updates stopped after they threw (see <see cref="RecordFrameFault"/>).</summary>
+        public int FrameFaults => _frameFaultCount;
 
         private bool Broken => BootError || FailedStages > 0;
 
@@ -130,13 +160,19 @@ namespace Roomfire.Core
 
         public void SetVerbose(bool verbose) { if (verbose != Verbose) { Verbose = verbose; Version++; } }
 
+        public void SetXr(string xr) { if (xr != Xr) { Xr = xr; Version++; } }
+
         public void BeginStage(string name)
         {
             Stage = name;
+            _current = -1;
             if (_stageCount < MaxStages)
             {
                 _stages[_stageCount] = name;
                 _failed[_stageCount] = false;
+                _stageError[_stageCount] = null;
+                _stageLog[_stageCount] = null;
+                _current = _stageCount;
                 _stageCount++;
             }
             Version++;
@@ -144,27 +180,113 @@ namespace Roomfire.Core
 
         /// <summary>
         /// The stage threw. Counted as a failed stage, not as a logged error: the host also logs the
-        /// exception, and that log line arrives through <see cref="RecordError"/>.
+        /// exception, and that log line arrives through <see cref="RecordError"/>. Each failed stage
+        /// keeps its own error (<paramref name="message"/> is "ExceptionType: message").
         /// </summary>
         public void FailStage(string name, string message, string stackTrace = null)
         {
             for (int i = _stageCount - 1; i >= 0; i--)
-                if (_stages[i] == name && !_failed[i]) { _failed[i] = true; break; }
+                if (_stages[i] == name && !_failed[i])
+                {
+                    _failed[i] = true;
+                    _stageError[i] = Trim(message, stackTrace, 3, MaxStageErrorLength);
+                    break;
+                }
             FailedStages++;
             BootError = true;
             if (FirstError == null) FirstError = Trim(name + ": " + message, stackTrace);
             Version++;
         }
 
+        /// <summary>The error a failed stage threw (message and top frames), or null if it did not fail.</summary>
+        public string StageError(string name)
+        {
+            for (int i = _stageCount - 1; i >= 0; i--)
+                if (_stages[i] == name && _failed[i]) return _stageError[i];
+            return null;
+        }
+
+        /// <summary>The first error logged while the stage ran, before it threw (often the real cause), or null.</summary>
+        public string StageLog(string name)
+        {
+            for (int i = _stageCount - 1; i >= 0; i--)
+                if (_stages[i] == name) return _stageLog[i];
+            return null;
+        }
+
         /// <summary>
         /// An error or exception from the log. Exceptions count against the boot until the settle
         /// window after layout is over; other errors only in a verbose report, until the UI is up.
+        /// The same error again (same message from the same place) only raises its count: an error
+        /// thrown every frame allocates nothing here after its first time.
         /// </summary>
         public void RecordError(string message, string stackTrace, bool exception = false)
         {
             ErrorCount++;
             if (exception ? !Settled : Verbose && !UiReady) BootError = true;
             if (FirstError == null) FirstError = Trim(message, stackTrace);
+            // The running stage's first error: logged before the stage threw, it is often the cause.
+            if (_current >= 0 && !_failed[_current] && _stageLog[_current] == null)
+                _stageLog[_current] = OneLine(message, StageLogLength);
+            CountDistinct(message ?? "", stackTrace);
+            Version++;
+        }
+
+        private void CountDistinct(string message, string stackTrace)
+        {
+            int whereLength = FirstLineLength(stackTrace);
+            for (int i = 0; i < _errKinds; i++)
+            {
+                if (!string.Equals(_errMessage[i], message)) continue;
+                string w = _errWhere[i];
+                if (w.Length != whereLength || (whereLength > 0 && string.CompareOrdinal(w, 0, stackTrace, 0, whereLength) != 0)) continue;
+                _errCount[i]++;
+                return;
+            }
+            if (_errKinds == MaxDistinctErrors)
+            {
+                OtherErrors++;
+                return;
+            }
+            _errMessage[_errKinds] = message;
+            _errWhere[_errKinds] = whereLength > 0 ? stackTrace.Substring(0, whereLength) : "";
+            _errCount[_errKinds] = 1;
+            _errDetail[_errKinds] = Trim(message, stackTrace, 2, MaxStageErrorLength);
+            _errKinds++;
+        }
+
+        /// <summary>How many times this error (message, and the first stack line when given) was logged.</summary>
+        public int CountOf(string message, string firstStackLine = null)
+        {
+            for (int i = 0; i < _errKinds; i++)
+                if (_errMessage[i] == message && (firstStackLine == null || _errWhere[i] == firstStackLine)) return _errCount[i];
+            return 0;
+        }
+
+        /// <summary>
+        /// The error logged most often (two times or more) and its count, or null. A per-frame error
+        /// is this, whatever was logged first.
+        /// </summary>
+        public string MostRepeated(out int count)
+        {
+            int best = -1;
+            count = 0;
+            for (int i = 0; i < _errKinds; i++)
+                if (_errCount[i] > count) { count = _errCount[i]; best = i; }
+            if (count < 2) { count = 0; return null; }
+            return _errDetail[best];
+        }
+
+        /// <summary>
+        /// A per-frame update threw and was switched off so it does not throw again every frame
+        /// (<paramref name="where"/> names it, e.g. "PveHud.Update"). The exception itself arrives
+        /// through <see cref="RecordError"/>.
+        /// </summary>
+        public void RecordFrameFault(string where)
+        {
+            if (_frameFaultCount < MaxFrameFaults) _frameFaults[_frameFaultCount] = where;
+            _frameFaultCount++;
+            if (!Settled) BootError = true;
             Version++;
         }
 
@@ -257,7 +379,7 @@ namespace Roomfire.Core
                 if (!Broken) return null;
                 if (_bannerVersion == Version) return _banner;
                 _bannerVersion = Version;
-                string what = FirstError ?? "a start-up step failed";
+                string what = FirstStageError() ?? FirstError ?? "a start-up step failed";
                 int nl = what.IndexOf('\n');
                 if (nl >= 0) what = what.Substring(0, nl);
                 if (what.Length > 120) what = what.Substring(0, 120) + "...";
@@ -281,21 +403,57 @@ namespace Roomfire.Core
                 _sb.Append("AR: ").Append(Name(Ar)).Append(!SessionRequested ? " (session not started)" : FramesArrived ? " (session started, camera frames arriving)" : " (session started, no camera frame yet)").Append('\n');
                 _sb.Append("Camera permission: ").Append(Camera == CameraAccess.Granted ? "granted" : Camera == CameraAccess.Denied ? "denied" : "not asked yet").Append('\n');
                 _sb.Append("UI: ").Append(UiReady ? "up" : _laidOut ? "laid out, not drawn yet" : "not up yet").Append('\n');
+                if (Xr != null) _sb.Append("XR: ").Append(Xr).Append('\n');
                 if (Verbose) _sb.Append("Build: development or playtest (all errors shown)\n");
-                if (FailedStages > 0)
+                if (FailedStages > 0) AppendFailedStages();
+                if (_frameFaultCount > 0)
                 {
-                    _sb.Append("Failed stages:");
-                    for (int i = 0; i < _stageCount; i++) if (_failed[i]) _sb.Append(' ').Append(_stages[i]);
+                    _sb.Append("Stopped after an error (so it does not repeat every frame):");
+                    for (int i = 0; i < _frameFaultCount && i < MaxFrameFaults; i++) _sb.Append(i == 0 ? " " : ", ").Append(_frameFaults[i]);
+                    if (_frameFaultCount > MaxFrameFaults) _sb.Append(", ...");
                     _sb.Append('\n');
                 }
                 if (FirstError != null)
                 {
                     _sb.Append("Errors logged: ").Append(ErrorCount).Append(". First:\n").Append(FirstError).Append('\n');
+                    string repeated = MostRepeated(out int count);
+                    if (repeated != null) _sb.Append("Most repeated (").Append(count).Append(" times):\n").Append(repeated).Append('\n');
+                    if (_errKinds > 1 || OtherErrors > 0)
+                        _sb.Append("Different errors: ").Append(_errKinds + (OtherErrors > 0 ? 1 : 0)).Append(OtherErrors > 0 ? " or more" : "").Append('\n');
                 }
                 _sb.Append("Hold three fingers for two seconds to hide or show this.");
                 _text = _sb.ToString();
                 return _text;
             }
+        }
+
+        private void AppendFailedStages()
+        {
+            _sb.Append("Failed stages (").Append(FailedStages).Append("):");
+            bool first = true;
+            for (int i = 0; i < _stageCount; i++)
+            {
+                if (!_failed[i]) continue;
+                _sb.Append(first ? " " : ", ").Append(_stages[i]);
+                first = false;
+            }
+            _sb.Append('\n');
+            int shown = 0;
+            for (int i = 0; i < _stageCount; i++)
+            {
+                if (!_failed[i]) continue;
+                if (shown == MaxDetailedStages) { _sb.Append("(more failed stages: errors in the device log)\n"); break; }
+                shown++;
+                _sb.Append("[").Append(_stages[i]).Append("] ").Append(_stageError[i] ?? "failed").Append('\n');
+                if (_stageLog[i] != null) _sb.Append("  logged before: ").Append(_stageLog[i]).Append('\n');
+            }
+        }
+
+        private string FirstStageError()
+        {
+            for (int i = 0; i < _stageCount; i++)
+                if (_failed[i] && _stageError[i] != null) return _stages[i] + ": " + _stageError[i];
+            return null;
         }
 
         public static string Name(ArStatus s)
@@ -313,14 +471,29 @@ namespace Roomfire.Core
             }
         }
 
-        private static string Trim(string message, string stackTrace)
+        private static int FirstLineLength(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return 0;
+            int nl = s.IndexOf('\n');
+            return nl < 0 ? s.Length : nl;
+        }
+
+        private static string OneLine(string message, int max)
+        {
+            string s = message ?? "";
+            int nl = s.IndexOf('\n');
+            if (nl >= 0) s = s.Substring(0, nl);
+            return s.Length > max ? s.Substring(0, max) + "..." : s;
+        }
+
+        private static string Trim(string message, string stackTrace, int frames = 3, int max = MaxErrorLength)
         {
             string s = message ?? "";
             if (!string.IsNullOrEmpty(stackTrace))
             {
-                // The first three frames say where it happened; the rest is engine plumbing.
+                // The first frames say where it happened; the rest is engine plumbing.
                 int end = -1;
-                for (int line = 0; line < 3; line++)
+                for (int line = 0; line < frames; line++)
                 {
                     int next = stackTrace.IndexOf('\n', end + 1);
                     if (next < 0) { end = stackTrace.Length; break; }
@@ -328,7 +501,7 @@ namespace Roomfire.Core
                 }
                 s += "\n" + stackTrace.Substring(0, end).TrimEnd();
             }
-            return s.Length > MaxErrorLength ? s.Substring(0, MaxErrorLength) + "..." : s;
+            return s.Length > max ? s.Substring(0, max) + "..." : s;
         }
     }
 }

@@ -7,6 +7,8 @@ using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.XR.ARFoundation;
+using UnityEngine.XR.ARSubsystems;
+using UnityEngine.XR.Management;
 
 namespace Roomfire
 {
@@ -100,6 +102,7 @@ namespace Roomfire
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            ReportXr();
             if (GameRoot.Instance == null && scene.name != GameRoot.BootSceneName)
                 Pending.RecordError("Scene '" + scene.name + "' loaded, but the game only starts from a scene named '" +
                                     GameRoot.BootSceneName + "'. Check the scene list of the build.", null);
@@ -124,6 +127,53 @@ namespace Roomfire
         }
 
         /// <summary>
+        /// A per-frame update threw: it is switched off (so it cannot log the same exception every
+        /// frame, DECISIONS 83), the exception is logged once with where it came from, and the
+        /// overlay lists it. <paramref name="where"/> is a literal such as "PveHud.Update".
+        /// </summary>
+        public static void FrameFault(Behaviour owner, string where, Exception e)
+        {
+            if (owner != null) owner.enabled = false;
+            Pending.RecordFrameFault(where);
+            Debug.LogError("[ROOMFIRE] " + where + " threw and was switched off so it does not repeat every frame. " + e);
+        }
+
+        /// <summary>
+        /// The XR loader as XR Management left it: which loader is active and whether the session
+        /// and camera subsystems exist (the AR camera image needs both). Read at scene load and
+        /// when the AR session starts, not per frame.
+        /// </summary>
+        public static void ReportXr()
+        {
+            string xr;
+            try
+            {
+                xr = XrSummary();
+            }
+            catch (Exception e)
+            {
+                xr = "could not be read (" + e.GetType().Name + ")";
+            }
+            Pending.SetXr(xr);
+        }
+
+        private static string XrSummary()
+        {
+            var settings = XRGeneralSettings.Instance;
+            if (settings == null) return "no XR settings in this build (no loader can start)";
+            var manager = settings.Manager;
+            if (manager == null) return "XR settings without a loader manager";
+            var loader = manager.activeLoader;
+            if (loader == null)
+                return "no active loader (" + manager.activeLoaders.Count + " assigned, init " +
+                       (settings.InitManagerOnStart ? "on start" : "manual") +
+                       (manager.isInitializationComplete ? ", initialisation complete" : ", not initialised") + ")";
+            return loader.name +
+                   ", session subsystem " + (loader.GetLoadedSubsystem<XRSessionSubsystem>() != null ? "yes" : "NO") +
+                   ", camera subsystem " + (loader.GetLoadedSubsystem<XRCameraSubsystem>() != null ? "yes" : "NO");
+        }
+
+        /// <summary>
         /// The game's own UI got a laid-out size. It counts as on screen only after a few frames
         /// have rendered on top of that (counted at the end of each URP render).
         /// </summary>
@@ -145,7 +195,13 @@ namespace Roomfire
             if (frame == _lastCountedFrame) return;
             _lastCountedFrame = frame;
             Pending.FrameRendered();
-            if (Pending.Settled) StopCountingFrames();
+            if (Pending.Settled)
+            {
+                StopCountingFrames();
+                // Once, at the end of the settle window: the whole report in the device log (Xcode
+                // console, adb logcat) for anyone reading logs instead of the screen.
+                Debug.Log("[ROOMFIRE] Boot report after start-up:\n" + Pending.Text);
+            }
         }
 
         private static void StopCountingFrames()
@@ -166,6 +222,7 @@ namespace Roomfire
         public static void SessionRequested(ARCameraManager cameraManager)
         {
             Pending.RequestSession();
+            ReportXr();
             if (_instance != null) _instance._sessionRequestedAt = Time.realtimeSinceStartup;
             if (cameraManager != null && _cameraManager == null && !Pending.FramesArrived)
             {

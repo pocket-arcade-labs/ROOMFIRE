@@ -49,10 +49,8 @@ namespace Roomfire.UI
 
         public void Init(GameConfig config)
         {
-            _doc = gameObject.AddComponent<UIDocument>();
-            _doc.panelSettings = config.PanelSettings;
-            _doc.sortingOrder = 5;
-            _doc.visualTreeAsset = Resources.Load<VisualTreeAsset>("UI/PveHud");
+            enabled = false; // no Update until Init has finished: a half-built view would throw every frame
+            _doc = UiDocuments.Add(this, config.PanelSettings, 5, "UI/PveHud");
             var root = _doc.rootVisualElement;
             foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
             var own = Resources.Load<StyleSheet>("UI/PveHud");
@@ -90,6 +88,7 @@ namespace Roomfire.UI
             _waveText = new string[100];
             for (int i = 0; i < _waveText.Length; i++) _waveText[i] = "WAVE " + i;
             Hide();
+            enabled = true;
         }
 
         public void Hide()
@@ -206,7 +205,14 @@ namespace Roomfire.UI
             _record.EnableInClassList("rf-hidden", !newBest);
         }
 
+        // An exception here would repeat every frame: it switches this off once and is listed on the boot overlay.
         private void Update()
+        {
+            try { UpdateFrame(); }
+            catch (System.Exception e) { BootDiagnostics.FrameFault(this, "PveHud.Update", e); }
+        }
+
+        private void UpdateFrame()
         {
             _damage.Tick(_view, Time.unscaledTime);
             if (_bannerUntil > 0f && Time.unscaledTime >= _bannerUntil)

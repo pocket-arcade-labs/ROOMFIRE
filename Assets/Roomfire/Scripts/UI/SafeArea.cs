@@ -66,7 +66,14 @@ namespace Roomfire.UI
             _root.pickingMode = _backdrop != null ? PickingMode.Position : PickingMode.Ignore;
         }
 
+        // An exception here would repeat every frame: it switches this off once and is listed on the boot overlay.
         private void Update()
+        {
+            try { UpdateFrame(); }
+            catch (System.Exception e) { BootDiagnostics.FrameFault(this, "SafeArea.Update", e); }
+        }
+
+        private void UpdateFrame()
         {
             if (Screen.safeArea != _shownArea || Screen.width != _shownScreen.x || Screen.height != _shownScreen.y) Apply();
         }

@@ -55,8 +55,8 @@ namespace Roomfire.UI
         {
             _input = input;
             _worldCamera = worldCamera;
-            _doc = gameObject.AddComponent<UIDocument>();
-            _doc.panelSettings = config.PanelSettings;
+            _doc = UiDocuments.Add(this, config.PanelSettings, 0, null);
+            if (config.HudLayout == null) throw new InvalidOperationException("GameConfig has no HUD layout (Hud.uxml).");
             _doc.visualTreeAsset = config.HudLayout;
             var root = _doc.rootVisualElement;
             foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
@@ -238,7 +238,14 @@ namespace Roomfire.UI
 
         private void OnAimChanged(bool aiming) => _btnAim.EnableInClassList("rf-button--active", aiming);
 
+        // An exception here would repeat every frame: it switches this off once and is listed on the boot overlay.
         private void Update()
+        {
+            try { UpdateFrame(); }
+            catch (System.Exception e) { BootDiagnostics.FrameFault(this, "HudController.Update", e); }
+        }
+
+        private void UpdateFrame()
         {
             if (_toast != null && _toastUntil > 0f && Time.unscaledTime > _toastUntil)
             {

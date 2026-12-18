@@ -56,8 +56,9 @@ namespace Roomfire.Multiplayer
             origin.SetActive(false);
             _images = origin.AddComponent<ARTrackedImageManager>();
             _images.requestedMaxNumberOfMovingImages = 1;
-            origin.SetActive(wasActive);
+            // Disabled before the origin wakes: image tracking starts only in a client's scan.
             _images.enabled = false;
+            origin.SetActive(wasActive);
             _images.trackablesChanged.AddListener(OnTrackablesChanged);
         }
 
@@ -109,7 +110,16 @@ namespace Roomfire.Multiplayer
         {
             try
             {
-                while (ARSession.state < ARSessionState.Ready) await Awaitable.NextFrameAsync(destroyCancellationToken);
+                while (ARSession.state < ARSessionState.Ready)
+                {
+                    // Unsupported is below Ready too: without this the scan waited forever, silently.
+                    if (ARSession.state == ARSessionState.Unsupported)
+                    {
+                        Failed?.Invoke("AR IS NOT RUNNING ON THIS PHONE, SO THE MARKER CANNOT BE SEEN");
+                        return;
+                    }
+                    await Awaitable.NextFrameAsync(destroyCancellationToken);
+                }
                 if (!(_images.referenceLibrary is MutableRuntimeReferenceImageLibrary))
                 {
                     var result = await _images.TryCreateRuntimeLibraryAsync(null);

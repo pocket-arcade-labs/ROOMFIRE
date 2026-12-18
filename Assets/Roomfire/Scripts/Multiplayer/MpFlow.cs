@@ -661,7 +661,14 @@ namespace Roomfire.Multiplayer
             _state = State.Over;
         }
 
+        // An exception here would repeat every frame: it switches this off once and is listed on the boot overlay.
         private void Update()
+        {
+            try { UpdateFrame(); }
+            catch (System.Exception e) { BootDiagnostics.FrameFault(this, "MpFlow.Update", e); }
+        }
+
+        private void UpdateFrame()
         {
             switch (_state)
             {
@@ -683,7 +690,14 @@ namespace Roomfire.Multiplayer
         /// Plates and arcs run after every Update, so they use this frame's remote poses (placed in
         /// NetMatch.Update) and this frame's camera pose, whatever order the scripts update in.
         /// </summary>
+        // An exception here would repeat every frame: it switches this off once and is listed on the boot overlay.
         private void LateUpdate()
+        {
+            try { LateUpdateFrame(); }
+            catch (System.Exception e) { BootDiagnostics.FrameFault(this, "MpFlow.LateUpdate", e); }
+        }
+
+        private void LateUpdateFrame()
         {
             if (_state != State.Match || _match == null) return;
             UpdateTags(_match.Local, RulesFor(_match.Mode));

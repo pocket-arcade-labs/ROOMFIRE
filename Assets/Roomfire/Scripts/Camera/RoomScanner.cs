@@ -72,8 +72,10 @@ namespace Roomfire.CameraRig
             _planes = origin.AddComponent<ARPlaneManager>();
             _planes.planePrefab = template;
             _planes.requestedDetectionMode = PlaneDetectionMode.Horizontal | PlaneDetectionMode.Vertical;
-            origin.SetActive(true);
+            // Disabled while the origin is inactive, so plane detection never starts at boot: it
+            // attaches in BeginScan, after the AR session runs, and takes the subsystem live then.
             _planes.enabled = false;
+            origin.SetActive(true);
         }
 
         public void BeginScan()
@@ -118,7 +120,14 @@ namespace Roomfire.CameraRig
             if (_virtualRoom != null) _virtualRoom.SetActive(false);
         }
 
+        // An exception here would repeat every frame: it switches this off once and is listed on the boot overlay.
         private void Update()
+        {
+            try { UpdateFrame(); }
+            catch (System.Exception e) { BootDiagnostics.FrameFault(this, "RoomScanner.Update", e); }
+        }
+
+        private void UpdateFrame()
         {
             if (_planes == null || !_planes.enabled) return;
             if (_scanning) _scanTime += Time.deltaTime;

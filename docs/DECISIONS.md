@@ -1395,3 +1395,64 @@ Format: date — decision — why.
     (`isARCoreLoaderEnabled`) and registers descriptors at run time when
     `XRGeneralSettings` holds an `ARCoreLoader`, which the setup already
     assigns. The output check guards it anyway.
+
+83. **2026-12-18 — Every UI view on its own GameObject; a boot stage that
+    throws leaves nothing running; per-frame updates fail once; the boot
+    overlay shows each failed stage's own error.** Build 9 on the iPhone 13
+    Pro listed "Failed stages: defend the room multiplayer pause sheet" and
+    3106 logged errors, but showed only the first error overall (the XR log
+    line of DECISIONS 82). Cause, confirmed from the code and the engine
+    assembly: `UIDocument` is `[DisallowMultipleComponent]`. `HudController`
+    adds the UIDocument of the shared "UI" GameObject; `PveHud`, `MpHud` and
+    `PauseSheet` were added to that same GameObject and each called
+    `gameObject.AddComponent<UIDocument>()`, which logs "Can't add component"
+    and returns null, so `_doc.panelSettings` threw a NullReferenceException
+    in each `Init` and the three stages failed. Not AR: none of the three
+    needs a session (plane and image managers are only enabled by
+    `RoomScanner.BeginScan` / `OriginMarker.BeginScan`; NGO starts lazily in
+    `NetSession.EnsureManager`). The 3106 errors: the half-built `PveHud` and
+    `MpHud` components stayed enabled, and their `Update` dereferenced the
+    never-assigned `_damage` / `_hitmarker` every frame, two
+    NullReferenceExceptions a frame (about 26 s at 60 fps). Suspected only for
+    the count, which the next run shows directly (below). The views' UXML
+    names were checked against the queries: all exist with the queried types.
+    - `GameRoot` puts each view (`ShareScreen`, `PveHud`, `MpHud`,
+      `PauseSheet`) on its own child of "UI", and `PveDirector` / `MpFlow` on
+      their own children of the root ("DefendTheRoom", "Multiplayer"). A stage
+      that throws deactivates and destroys the GameObjects it made, and
+      `Pve`, `Mp`, `Pause` and `Share` are assigned only after their `Init`
+      returned, so a half-built mode is reported as missing, never entered.
+    - `UiDocuments.Add` replaces the views' bare `AddComponent<UIDocument>`:
+      it throws a named error when the GameObject already has a document, the
+      panel settings are missing or the UXML is not in Resources.
+    - Per-frame paths fail once: `Update`/`LateUpdate` of `HudController`,
+      `PveHud`, `MpHud`, `SafeArea`, `PveDirector`, `RoomScanner` and `MpFlow`
+      catch an exception, switch the component off, log it once with where it
+      came from and list it on the overlay (`BootDiagnostics.FrameFault`).
+      `PveHud` and `MpHud` also stay disabled until their `Init` finishes.
+      Switching `MpFlow` off mid-match stops the match flow on that phone;
+      an exception sixty times a second does not let it work either, and the
+      overlay now says which one stopped.
+    - AR parts attach when the session starts: `ARCameraManager`,
+      `ARCameraBackground` and `AREnvironmentProbeManager` are built disabled
+      and enabled by `ArRig.StartSession` (AR Foundation fetches a manager's
+      subsystem in `OnEnable`, so they now take the loader that is up when
+      the session starts, not whatever existed at boot). The plane and image
+      managers are disabled before the origin wakes, so they never start at
+      boot. `OriginMarker`'s scan waited forever when AR was unsupported
+      (`Unsupported` is below `Ready`); it now says so.
+    - The overlay (`BootReport`) lists every failed stage by name, separated,
+      each with its exception type, message and top three frames, plus the
+      first error logged in that stage before it threw (here it would have
+      been "Can't add component 'UIDocument'..."); the errors that repeat,
+      keyed by message and first stack line, with their counts (a per-frame
+      error is one line, "Most repeated (N times)", and allocates nothing
+      after its first time); the per-frame updates switched off; and an XR
+      line: the active loader and whether its session and camera subsystems
+      exist, read at scene load and at session start. The release banner
+      names the first failed stage. At the end of the settle window the
+      whole report is written once to the device log.
+    - `repo_checks.py` (check 9) verifies every element a view queries by
+      name exists in its UXML with the queried type, and that every UXML a
+      view loads is in Resources, so a renamed element fails CI instead of a
+      boot stage on the phone.

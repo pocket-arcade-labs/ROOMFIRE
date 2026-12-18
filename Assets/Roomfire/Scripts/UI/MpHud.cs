@@ -77,10 +77,8 @@ namespace Roomfire.UI
 
         public void Init(GameConfig config)
         {
-            _doc = gameObject.AddComponent<UIDocument>();
-            _doc.panelSettings = config.PanelSettings;
-            _doc.sortingOrder = 6;
-            _doc.visualTreeAsset = Resources.Load<VisualTreeAsset>("UI/MpHud");
+            enabled = false; // no Update until Init has finished: a half-built view would throw every frame
+            _doc = UiDocuments.Add(this, config.PanelSettings, 6, "UI/MpHud");
             var root = _doc.rootVisualElement;
             foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
             var own = Resources.Load<StyleSheet>("UI/MpHud");
@@ -187,6 +185,7 @@ namespace Roomfire.UI
             root.Q<Button>("mp-over-leave").clicked += () => LeaveRequested?.Invoke();
 
             Show(Screen.None);
+            enabled = true;
         }
 
         // ------------------------------------------------------------------ screens
@@ -535,7 +534,14 @@ namespace Roomfire.UI
             return l;
         }
 
+        // An exception here would repeat every frame: it switches this off once and is listed on the boot overlay.
         private void Update()
+        {
+            try { UpdateFrame(); }
+            catch (System.Exception e) { BootDiagnostics.FrameFault(this, "MpHud.Update", e); }
+        }
+
+        private void UpdateFrame()
         {
             float now = Time.unscaledTime;
             _hitmarker.Tick(now);

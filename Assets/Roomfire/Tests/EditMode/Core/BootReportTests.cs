@@ -105,8 +105,8 @@ namespace Roomfire.Tests
             UiUp(r);
             Assert.That(r.PanelVisible, Is.True);
             Assert.That(r.FailedStages, Is.EqualTo(1));
-            StringAssert.Contains("Failed stages: weapon", r.Text);
-            StringAssert.Contains("weapon: NullReferenceException", r.Text);
+            StringAssert.Contains("Failed stages (1): weapon", r.Text);
+            StringAssert.Contains("[weapon] NullReferenceException", r.Text);
         }
 
         [Test]
@@ -235,6 +235,143 @@ namespace Roomfire.Tests
             Assert.That(r.Notice, Is.Null);
             r.SetAr(ArStatus.Unsupported);
             Assert.That(r.Notice, Does.Contain("cannot run AR"));
+        }
+
+        // Build #9 on device: three stages failed and the overlay named them run together and showed
+        // only the XR log line logged before any of them (DECISIONS 83).
+        private const string Nre = "NullReferenceException: Object reference not set to an instance of an object";
+
+        [Test]
+        public void EachFailedStageShowsItsOwnError()
+        {
+            var r = new BootReport();
+            r.SetVerbose(true);
+            r.RecordError("Failed to load session subsystem.", "UnityEngine.XR.Management.XRManagerSettings:InitializeLoaderSync()");
+            r.BeginStage("weapon");
+            r.BeginStage("defend the room");
+            r.RecordError("Can't add component 'UIDocument' to UI because such a component is already added to the game object!", null);
+            r.FailStage("defend the room", Nre, "Roomfire.UI.PveHud.Init (Roomfire.GameConfig config)\nRoomfire.GameRoot.<Awake>b__1()\nRoomfire.GameRoot.Stage()\nRoomfire.GameRoot.Awake()");
+            r.RecordError("[ROOMFIRE] Boot stage 'defend the room' failed", null); // the host's own log of it
+            r.BeginStage("multiplayer");
+            r.FailStage("multiplayer", "InvalidOperationException: MpHud needs its own GameObject", "Roomfire.UI.UiDocuments.Add ()");
+            r.BeginStage("pause sheet");
+
+            string text = r.Text;
+            StringAssert.Contains("Failed stages (2): defend the room, multiplayer\n", text);
+            StringAssert.Contains("[defend the room] " + Nre + "\nRoomfire.UI.PveHud.Init (Roomfire.GameConfig config)", text);
+            StringAssert.Contains("logged before: Can't add component 'UIDocument'", text);
+            StringAssert.Contains("[multiplayer] InvalidOperationException: MpHud needs its own GameObject", text);
+            // Only the top three frames are kept.
+            Assert.That(r.StageError("defend the room"), Does.Not.Contain("GameRoot.Awake"));
+            Assert.That(r.StageError("weapon"), Is.Null);
+            Assert.That(r.StageError("pause sheet"), Is.Null);
+            // The stage's own failure log is not "logged before" it, and other stages log nothing.
+            Assert.That(r.StageLog("multiplayer"), Is.Null);
+            Assert.That(r.StageLog("weapon"), Is.Null);
+            // The first error overall is still the first one logged.
+            Assert.That(r.FirstError, Does.StartWith("Failed to load session subsystem."));
+        }
+
+        [Test]
+        public void ManyFailedStagesStayReadable()
+        {
+            var r = new BootReport();
+            for (int i = 0; i < BootReport.MaxDetailedStages + 2; i++)
+            {
+                r.BeginStage("s" + i);
+                r.FailStage("s" + i, "E" + i);
+            }
+            StringAssert.Contains("[s" + (BootReport.MaxDetailedStages - 1) + "] E", r.Text);
+            StringAssert.DoesNotContain("[s" + BootReport.MaxDetailedStages + "]", r.Text);
+            StringAssert.Contains("more failed stages", r.Text);
+        }
+
+        [Test]
+        public void AnErrorEveryFrameIsOneLineWithACount()
+        {
+            var r = new BootReport();
+            r.SetVerbose(true);
+            r.RecordError("first", null);
+            for (int i = 0; i < 1500; i++)
+            {
+                r.RecordError(Nre, "Roomfire.UI.PveHud.Update ()\nUnityEngine.Debug:LogException", exception: true);
+                r.RecordError(Nre, "Roomfire.UI.MpHud.Update ()\nUnityEngine.Debug:LogException", exception: true);
+            }
+            Assert.That(r.ErrorCount, Is.EqualTo(3001));
+            // Same message from two places: two errors.
+            Assert.That(r.CountOf(Nre, "Roomfire.UI.PveHud.Update ()"), Is.EqualTo(1500));
+            Assert.That(r.CountOf(Nre, "Roomfire.UI.MpHud.Update ()"), Is.EqualTo(1500));
+            Assert.That(r.MostRepeated(out int count), Does.Contain("PveHud.Update"));
+            Assert.That(count, Is.EqualTo(1500));
+            string text = r.Text;
+            StringAssert.Contains("Errors logged: 3001. First:\nfirst\n", text);
+            StringAssert.Contains("Most repeated (1500 times):\n" + Nre + "\nRoomfire.UI.PveHud.Update ()", text);
+            StringAssert.Contains("Different errors: 3", text);
+        }
+
+        [Test]
+        public void ARepeatedErrorReusesItsStoredText()
+        {
+            var r = new BootReport();
+            r.RecordError(Nre, "A.Update ()");
+            r.RecordError(Nre, "A.Update ()");
+            string a = r.MostRepeated(out _);
+            r.RecordError(Nre, "A.Update ()");
+            Assert.That(ReferenceEquals(a, r.MostRepeated(out int count)), Is.True);
+            Assert.That(count, Is.EqualTo(3));
+            // A single error is not "repeated".
+            var once = new BootReport();
+            once.RecordError("x", null);
+            Assert.That(once.MostRepeated(out int none), Is.Null);
+            Assert.That(none, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void DistinctErrorsBeyondTheTableAreCountedAsOthers()
+        {
+            var r = new BootReport();
+            for (int i = 0; i < BootReport.MaxDistinctErrors + 3; i++) r.RecordError("e" + i, null);
+            Assert.That(r.OtherErrors, Is.EqualTo(3));
+            Assert.That(r.ErrorCount, Is.EqualTo(BootReport.MaxDistinctErrors + 3));
+            StringAssert.Contains("Different errors: " + (BootReport.MaxDistinctErrors + 1) + " or more", r.Text);
+        }
+
+        [Test]
+        public void StoppedFrameUpdatesAreListed()
+        {
+            var r = new BootReport();
+            r.RecordFrameFault("PveHud.Update");
+            r.RecordFrameFault("MpHud.Update");
+            Assert.That(r.FrameFaults, Is.EqualTo(2));
+            Assert.That(r.BootError, Is.True);
+            StringAssert.Contains("Stopped after an error (so it does not repeat every frame): PveHud.Update, MpHud.Update", r.Text);
+
+            var late = new BootReport();
+            UiUp(late);
+            Frames(late, BootReport.SettleFrames);
+            late.RecordFrameFault("MpFlow.LateUpdate");
+            Assert.That(late.BootError, Is.False);
+            StringAssert.Contains("MpFlow.LateUpdate", late.Text);
+        }
+
+        [Test]
+        public void XrLineShowsWhenSet()
+        {
+            var r = new BootReport();
+            StringAssert.DoesNotContain("XR:", r.Text);
+            r.SetXr("ARKitLoader, session subsystem NO, camera subsystem NO");
+            StringAssert.Contains("XR: ARKitLoader, session subsystem NO", r.Text);
+        }
+
+        [Test]
+        public void TheBannerNamesTheFirstFailedStage()
+        {
+            var r = new BootReport();
+            r.RecordError("an earlier plain error", null);
+            r.BeginStage("pause sheet");
+            r.FailStage("pause sheet", Nre, "Roomfire.UI.PauseSheet.Init ()");
+            UiUp(r);
+            Assert.That(r.Banner, Does.Contain("pause sheet: NullReferenceException"));
         }
     }
 }
