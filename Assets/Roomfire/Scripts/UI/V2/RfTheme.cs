@@ -29,7 +29,12 @@ namespace Roomfire.UI.V2
             }
             var fonts = Resources.Load<StyleSheet>(GeneratedFonts);
             if (fonts != null && !root.styleSheets.Contains(fonts)) root.styleSheets.Add(fonts);
-            root.RegisterCallback<GeometryChangedEvent>(_ => UpdateHairline(root));
+            // Once per root: Apply can run again (a shell rebinding a frame) without stacking handlers.
+            if (!root.ClassListContains("rf-v2--themed"))
+            {
+                root.AddToClassList("rf-v2--themed");
+                root.RegisterCallback<GeometryChangedEvent>(_ => UpdateHairline(root));
+            }
         }
 
         public static void SetTextSize(VisualElement root, UiTextSize size)
@@ -41,7 +46,15 @@ namespace Roomfire.UI.V2
         public static void SetBright(VisualElement root, bool bright) => RfDom.SetClass(root, "rf-bright", bright);
         public static void SetReduceMotion(VisualElement root, bool on) => RfDom.SetClass(root, "rf-reduce-motion", on);
         public static void SetBoldMarkers(VisualElement root, bool on) => RfDom.SetClass(root, "rf-markers--bold", on);
+        /// <summary>Right-to-left layout (Hebrew UI, v1.1): Components.uss mirrors rows, rails, knobs and fills under .rtl.</summary>
         public static void SetRtl(VisualElement root, bool on) => RfDom.SetClass(root, "rtl", on);
+
+        public static bool Rtl(VisualElement e)
+        {
+            for (var p = e; p != null; p = p.parent)
+                if (p.ClassListContains("rtl")) return true;
+            return false;
+        }
 
         public static bool ReduceMotion(VisualElement e)
         {
@@ -50,7 +63,7 @@ namespace Roomfire.UI.V2
             return false;
         }
 
-        /// <summary>Panel units per device pixel; 1 in the editor without a panel.</summary>
+        /// <summary>Device pixels per panel unit (an SE is about 0.69, a 2340 phone about 1.1); 1 without a panel.</summary>
         public static float PanelScale(VisualElement e)
         {
             var root = e.panel?.visualTree;

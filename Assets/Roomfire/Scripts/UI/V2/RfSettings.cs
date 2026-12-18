@@ -20,12 +20,14 @@ namespace Roomfire.UI.V2
             AddToClassList("rf-toggle");
             RfDom.El(this, "rf-toggle__knob").pickingMode = PickingMode.Ignore;
             RfDom.Hit(this, 96f);
-            RfPress.Attach(this, null, Flip, () => UiCues.Select);
+            RfPress.Attach(this, null, Flip, () => null);
         }
 
+        /// <summary>Turns it over with the on or off cue (Android TOGGLE_ON / TOGGLE_OFF haptics).</summary>
         public void Flip()
         {
             On = !_on;
+            UiFeedback.Play(_on ? UiCues.ToggleOn : UiCues.ToggleOff);
             changed?.Invoke(_on);
         }
     }
@@ -56,7 +58,8 @@ namespace Roomfire.UI.V2
                     var item = RfDom.El(this, k == 0 ? "rf-seg__item rf-seg__item--first" : "rf-seg__item");
                     RfDom.Caps(item, parts[k], "rf-seg__text rf-t-label");
                     RfDom.El(item, "rf-seg__under").pickingMode = PickingMode.Ignore;
-                    RfPress.Attach(item, null, () => Select(index, true), () => UiCues.Select);
+                    RfDom.HitBand(item, "rf-seg__hit");
+                    RfPress.Attach(item, null, () => Select(index, true));
                     _items.Add(item);
                 }
                 Select(_selected, false);
@@ -67,11 +70,15 @@ namespace Roomfire.UI.V2
 
         public RfSegmented() { AddToClassList("rf-seg"); }
 
+        /// <summary>Selects an item; with notify (a tap) the select cue and changed fire only on a change.</summary>
         public void Select(int index, bool notify)
         {
+            bool moved = index != _selected;
             _selected = index;
             for (int k = 0; k < _items.Count; k++) RfDom.SetClass(_items[k], "rf-seg__item--on", k == index);
-            if (notify) changed?.Invoke(index);
+            if (!notify || !moved) return;
+            UiFeedback.Play(UiCues.Select);
+            changed?.Invoke(index);
         }
     }
 
@@ -101,9 +108,9 @@ namespace Roomfire.UI.V2
                     var bits = parts[k].Split(':');
                     var tab = RfDom.El(this, "rf-tab");
                     RfDom.El(tab, "rf-rail");
-                    RfDom.Icon(tab, bits.Length > 1 ? bits[1] : null, 40);
+                    RfDom.Icon(tab, bits.Length > 1 ? bits[1] : null, 0, "rf-ic-40");
                     RfDom.Caps(tab, bits[0], "rf-tab__text rf-t-label");
-                    RfPress.Attach(tab, null, () => Select(index, true), () => UiCues.Select);
+                    RfPress.Attach(tab, null, () => Select(index, true));
                     _tabs.Add(tab);
                 }
                 Select(_selected, false);
@@ -116,30 +123,92 @@ namespace Roomfire.UI.V2
 
         public void Select(int index, bool notify)
         {
+            bool moved = index != _selected;
             _selected = index;
             for (int k = 0; k < _tabs.Count; k++)
             {
                 RfDom.SetClass(_tabs[k], "rf-tab--on", k == index);
-                RfDom.Show(_tabs[k].Q(className: "rf-rail"), k == index);
+                RfDom.Show(_tabs[k][0], k == index);
             }
-            if (notify) changed?.Invoke(index);
+            if (!notify || !moved) return;
+            UiFeedback.Play(UiCues.Select);
+            changed?.Invoke(index);
         }
     }
 
     /// <summary>
-    /// Slider, 96 tall: 6u track, ink fill, 24x48 ink thumb, ticks. Takes hits across the whole row.
-    /// Selection haptics only at 10% steps and the ends.
+    /// Horizontal tabs in the top band (armoury: WEAPON, FINISH, STREAKS): 96 tall, 32/700 caps, the
+    /// current tab s3 with a 4u ink underline inset 20. Each tab's hit area reaches 128 tall.
+    /// </summary>
+    [UxmlElement]
+    public partial class RfBandTabs : VisualElement
+    {
+        private readonly List<VisualElement> _tabs = new List<VisualElement>();
+        private string _spec = "";
+        private int _selected;
+        public event Action<int> changed;
+
+        [UxmlAttribute("tabs")]
+        public string Tabs
+        {
+            get => _spec;
+            set
+            {
+                _spec = value ?? "";
+                Clear();
+                _tabs.Clear();
+                var parts = _spec.Split('|');
+                for (int k = 0; k < parts.Length; k++)
+                {
+                    int index = k;
+                    var tab = RfDom.El(this, "rf-btab");
+                    RfDom.Caps(tab, parts[k], "rf-btab__text rf-t-label");
+                    RfDom.El(tab, "rf-btab__under").pickingMode = PickingMode.Ignore;
+                    RfDom.HitBand(tab, "rf-btab__hit");
+                    RfPress.Attach(tab, null, () => Select(index, true));
+                    _tabs.Add(tab);
+                }
+                Select(_selected, false);
+            }
+        }
+
+        [UxmlAttribute("selected")] public int Selected { get => _selected; set => Select(value, false); }
+
+        public RfBandTabs() { AddToClassList("rf-btabs"); }
+
+        public void Select(int index, bool notify)
+        {
+            bool moved = index != _selected;
+            _selected = index;
+            for (int k = 0; k < _tabs.Count; k++) RfDom.SetClass(_tabs[k], "rf-btab--on", k == index);
+            if (!notify || !moved) return;
+            UiFeedback.Play(UiCues.Select);
+            changed?.Invoke(index);
+        }
+    }
+
+    /// <summary>
+    /// Slider, 96 tall (128 hit): 6u track, ink fill, 24x48 thumb, ticks, an optional readout. A drag
+    /// starts only once the finger has moved sideways more than it moved up or down, so a list scrolls
+    /// through it; a tap without a drag sets the value on release. With steps it snaps (10 for the
+    /// audio sliders). Haptics: Selection at each 10% tick and at the ends, with 2% hysteresis.
+    /// Under .rtl the track mirrors and the pointer is read from the right.
     /// </summary>
     [UxmlElement]
     public partial class RfSlider : VisualElement
     {
-        private readonly VisualElement _fill, _thumb, _ticks;
+        private const float DragSlop = 12f;
+        private const float TickHysteresis = 0.02f;
+        private readonly VisualElement _area, _fill, _thumb, _ticks;
+        private readonly Label _readout;
         private float _value;
-        private int _tickCount;
-        private int _lastDecile = -1;
+        private int _tickCount, _steps, _lastTick = int.MinValue;
+        private bool _showReadout, _tracking, _dragging;
+        private Vector2 _start;
+        private int _pointer = -1;
         public event Action<float> changed;
 
-        [UxmlAttribute("value")] public float Value { get => _value; set { _value = Mathf.Clamp01(value); Layout(); } }
+        [UxmlAttribute("value")] public float Value { get => _value; set { _value = Snap(Mathf.Clamp01(value)); Layout(); } }
         /// <summary>Number of ticks (0 for none), evenly spread including both ends.</summary>
         [UxmlAttribute("ticks")]
         public int Ticks
@@ -152,89 +221,192 @@ namespace Roomfire.UI.V2
                 for (int k = 0; k < value; k++)
                 {
                     var t = RfDom.El(_ticks, "rf-slider__tick");
+                    t.pickingMode = PickingMode.Ignore;
                     t.style.left = Length.Percent(value == 1 ? 50f : 100f * k / (value - 1));
                 }
             }
         }
+        /// <summary>Snap to this many equal steps (0: continuous).</summary>
+        [UxmlAttribute("steps")] public int Steps { get => _steps; set { _steps = Math.Max(0, value); Value = _value; } }
+        /// <summary>Shows the value as a percentage at the end of the row.</summary>
+        [UxmlAttribute("readout")] public bool Readout { get => _showReadout; set { _showReadout = value; RfDom.Show(_readout, value); Layout(); } }
+        /// <summary>Formats the readout; default whole percent.</summary>
+        public Func<float, string> FormatReadout { get; set; } = v => Mathf.RoundToInt(v * 100f) + "%";
 
         public RfSlider()
         {
             AddToClassList("rf-slider");
-            RfDom.El(this, "rf-slider__track");
-            _fill = RfDom.El(this, "rf-slider__fill");
-            _ticks = RfDom.El(this, "rf-slider__ticks");
-            _thumb = RfDom.El(this, "rf-slider__thumb");
-            foreach (var c in Children()) c.pickingMode = PickingMode.Ignore;
-            RegisterCallback<PointerDownEvent>(e => { this.CapturePointer(e.pointerId); Drag(e.localPosition.x); });
-            RegisterCallback<PointerMoveEvent>(e => { if (this.HasPointerCapture(e.pointerId)) Drag(e.localPosition.x); });
-            RegisterCallback<PointerUpEvent>(e => this.ReleasePointer(e.pointerId));
+            _area = RfDom.El(this, "rf-slider__area");
+            RfDom.El(_area, "rf-slider__track");
+            _fill = RfDom.El(_area, "rf-slider__fill");
+            _ticks = RfDom.El(_area, "rf-slider__ticks");
+            _thumb = RfDom.El(_area, "rf-slider__thumb");
+            foreach (var c in _area.Children()) c.pickingMode = PickingMode.Ignore;
+            _area.pickingMode = PickingMode.Ignore;
+            RfDom.HitBand(this, "rf-slider__hit");
+            _readout = RfDom.Text(this, "", "rf-slider__readout rf-t-data");
+            RfDom.Show(_readout, false);
+            focusable = true;
+            RegisterCallback<PointerDownEvent>(OnDown);
+            RegisterCallback<PointerMoveEvent>(OnMove);
+            RegisterCallback<PointerUpEvent>(OnUp);
+            RegisterCallback<PointerCaptureOutEvent>(_ => { _tracking = _dragging = false; _pointer = -1; });
             Layout();
         }
 
-        private void Drag(float x)
+        private float Snap(float v) => _steps > 0 ? Mathf.Round(v * _steps) / _steps : v;
+
+        private void OnDown(PointerDownEvent e)
         {
-            float w = contentRect.width;
-            if (w <= 0f) return;
-            Value = x / w;
-            int decile = Mathf.RoundToInt(_value * 10f);
-            if (decile != _lastDecile) { _lastDecile = decile; UiFeedback.Play(UiCues.Select); }
+            if (e.button != 0) return;
+            _tracking = true;
+            _dragging = false;
+            _pointer = e.pointerId;
+            _start = e.position;
+        }
+
+        private void OnMove(PointerMoveEvent e)
+        {
+            if (!_tracking || e.pointerId != _pointer) return;
+            Vector2 d = (Vector2)e.position - _start;
+            if (!_dragging)
+            {
+                if (d.sqrMagnitude < DragSlop * DragSlop) return;
+                if (Mathf.Abs(d.y) > Mathf.Abs(d.x)) { _tracking = false; return; } // a scroll, not a drag
+                _dragging = true;
+                this.CapturePointer(e.pointerId);
+            }
+            SetFromWorld(e.position.x);
+        }
+
+        private void OnUp(PointerUpEvent e)
+        {
+            if (!_tracking || e.pointerId != _pointer) return;
+            if (!_dragging) SetFromWorld(e.position.x);
+            _tracking = _dragging = false;
+            if (this.HasPointerCapture(e.pointerId)) this.ReleasePointer(e.pointerId);
+            _pointer = -1;
+        }
+
+        private void SetFromWorld(float worldX)
+        {
+            var r = _area.worldBound;
+            if (r.width <= 0f) return;
+            float t = (worldX - r.x) / r.width;
+            if (RfTheme.Rtl(this)) t = 1f - t;
+            float v = Snap(Mathf.Clamp01(t));
+            if (Mathf.Approximately(v, _value)) return;
+            _value = v;
+            Layout();
+            TickHaptic();
             changed?.Invoke(_value);
+        }
+
+        // Selection at 10% ticks and the ends, once per crossing: the finger must move 2% past a tick
+        // before the same tick can fire again.
+        private void TickHaptic()
+        {
+            int nearest = Mathf.RoundToInt(_value * 10f);
+            if (Mathf.Abs(_value * 10f - nearest) > TickHysteresis * 10f) return;
+            if (nearest == _lastTick) return;
+            _lastTick = nearest;
+            UiFeedback.Play(UiCues.Select);
         }
 
         private void Layout()
         {
             _fill.style.scale = new Scale(new Vector3(_value, 1f, 1f));
             _thumb.style.left = Length.Percent(_value * 100f);
+            if (_showReadout) _readout.text = FormatReadout(_value);
+            if (_lastTick != int.MinValue && Mathf.Abs(_value * 10f - _lastTick) > TickHysteresis * 10f) _lastTick = int.MinValue;
         }
     }
 
-    /// <summary>Field, 96 tall, 40/700. Wraps a TextField; the hint shows while it is empty.</summary>
+    /// <summary>
+    /// Field, 96 tall (128 hit), 40/700, with a message line under it: an error (warn icon and text,
+    /// in ink; danger is never a fill) or a character counter. The hint shows while it is empty.
+    /// Tapping anywhere on the hit area focuses the input. Names: no autocorrect, and the OS input bar
+    /// is hidden because the field itself shows the text.
+    /// </summary>
     [UxmlElement]
     public partial class RfField : VisualElement
     {
+        private readonly VisualElement _box, _msg;
         private readonly TextField _input;
-        private readonly Label _hint;
+        private readonly Label _hint, _error, _count;
+        private readonly RfIcon _errorIcon;
+        private bool _showCount;
 
-        [UxmlAttribute("value")] public string Value { get => _input.value; set { _input.SetValueWithoutNotify(value ?? ""); RefreshHint(); } }
+        [UxmlAttribute("value")] public string Value { get => _input.value; set { _input.SetValueWithoutNotify(value ?? ""); Refresh(); } }
         [UxmlAttribute("hint")] public string Hint { get => _hint.text; set => _hint.text = value ?? ""; }
-        [UxmlAttribute("max-length")] public int MaxLength { get => _input.maxLength; set => _input.maxLength = value; }
+        [UxmlAttribute("max-length")] public int MaxLength { get => _input.maxLength; set { _input.maxLength = value; Refresh(); } }
+        /// <summary>Shows "n/max" under the field (YOUR NAME: 12).</summary>
+        [UxmlAttribute("counter")] public bool Counter { get => _showCount; set { _showCount = value; Refresh(); } }
+        /// <summary>An error under the field; empty clears it.</summary>
+        [UxmlAttribute("error")] public string Error { get => _error.text; set { _error.text = value ?? ""; Refresh(); } }
+        /// <summary>Shows the focused state without a keyboard (the component gallery).</summary>
+        [UxmlAttribute("focused")] public bool Focused { set => RfDom.SetClass(_box, "rf-field--focus", value); get => _box.ClassListContains("rf-field--focus"); }
         public TextField Input => _input;
 
         public RfField()
         {
-            AddToClassList("rf-field");
+            AddToClassList("rf-fieldc");
+            _box = RfDom.El(this, "rf-field");
             _input = new TextField();
             _input.AddToClassList("rf-field__input");
             _input.AddToClassList("rf-t-field");
-            Add(_input);
-            _hint = RfDom.Text(this, "", "rf-field__hint rf-t-field");
-            _hint.style.position = Position.Absolute;
-            _hint.style.left = 24;
-            _input.RegisterValueChangedCallback(_ => RefreshHint());
-            _input.RegisterCallback<FocusInEvent>(_ => AddToClassList("rf-field--focus"));
-            _input.RegisterCallback<FocusOutEvent>(_ => RemoveFromClassList("rf-field--focus"));
-            RefreshHint();
+            _input.keyboardType = TouchScreenKeyboardType.Default;
+            _input.autoCorrection = false;
+            _input.hideMobileInput = true;
+            _box.Add(_input);
+            _hint = RfDom.Text(_box, "", "rf-field__hint rf-t-field");
+            var hit = RfDom.HitBand(_box, "rf-field__hit");
+            hit.RegisterCallback<PointerDownEvent>(_ => _input.Focus());
+            _hit = hit;
+            _msg = RfDom.El(this, "rf-field__msg");
+            _errorIcon = RfDom.Icon(_msg, "warn", 0, "rf-ic-32");
+            _error = RfDom.Text(_msg, "", "rf-field__error rf-t-label");
+            _count = RfDom.Text(_msg, "", "rf-field__count rf-t-data");
+            _input.RegisterValueChangedCallback(_ => Refresh());
+            _input.RegisterCallback<FocusInEvent>(_ => { _box.AddToClassList("rf-field--focus"); RfDom.Show(_hit, false); });
+            _input.RegisterCallback<FocusOutEvent>(_ => { _box.RemoveFromClassList("rf-field--focus"); RfDom.Show(_hit, true); });
+            Refresh();
         }
 
-        private void RefreshHint() => RfDom.Show(_hint, string.IsNullOrEmpty(_input.value));
+        private readonly VisualElement _hit;
+
+        private void Refresh()
+        {
+            RfDom.Show(_hint, string.IsNullOrEmpty(_input.value));
+            bool err = !string.IsNullOrEmpty(_error.text);
+            bool count = _showCount && _input.maxLength > 0;
+            RfDom.SetClass(_box, "rf-field--error", err);
+            RfDom.Show(_errorIcon, err);
+            RfDom.Show(_error, err);
+            RfDom.Show(_count, count);
+            if (count) _count.text = (_input.value?.Length ?? 0) + "/" + _input.maxLength;
+            RfDom.Show(_msg, err || count);
+        }
     }
 
     /// <summary>
-    /// List row: at least 128, a 32 caps label and a 32 description, the control on the right
-    /// (its children). A row holding a toggle toggles from anywhere on the row.
+    /// List row: at least 128, a 32 caps label and an optional 32 description on the left, the control
+    /// on the right. A row with a toggle toggles as a whole (with the toggle's own cue). A wide row (a
+    /// segmented control, a slider) puts its control under the text at LARGE and LARGEST text size.
     /// </summary>
     [UxmlElement]
     public partial class RfListRow : VisualElement
     {
         private readonly Label _name, _desc;
         private readonly VisualElement _ctl;
+        private bool _wide;
 
         public override VisualElement contentContainer => _ctl;
 
         [UxmlAttribute("label")] public string RowName { get => _name.text; set => _name.text = UiText.Caps(value); }
         [UxmlAttribute("desc")] public string Description { get => _desc.text; set { _desc.text = value ?? ""; RfDom.Show(_desc, !string.IsNullOrEmpty(value)); } }
-        /// <summary>Width of the control column; 0 sizes to the control.</summary>
-        [UxmlAttribute("control-width")] public float ControlWidth { get => _ctl.resolvedStyle.width; set => _ctl.style.width = value > 0f ? value : StyleKeyword.Auto; }
+        /// <summary>A wide control (segmented, slider): its column is 400 at DEFAULT and stacks under the text when text is larger.</summary>
+        [UxmlAttribute("wide")] public bool Wide { get => _wide; set { _wide = value; RfDom.SetClass(this, "rf-lrow--wide", value); } }
 
         public RfListRow()
         {
@@ -249,11 +421,18 @@ namespace Roomfire.UI.V2
             _ctl.AddToClassList("rf-lrow__ctl");
             hierarchy.Add(_ctl);
             Description = null;
-            RegisterCallback<ClickEvent>(e =>
+            // A row with a toggle is one big switch: press feedback on the row, the toggle's cue on release.
+            // Only toggle rows take presses, so a slider or segmented control in a row keeps its pointer.
+            RegisterCallback<AttachToPanelEvent>(_ =>
             {
-                if (e.target != this) return;
-                _ctl.Q<RfToggle>()?.Flip();
+                if (_pressWired || _ctl.Q<RfToggle>() == null) return;
+                _pressWired = true;
+                AddToClassList("rf-lrow--toggle");
+                RegisterCallback<PointerDownEvent>(e => _pressOnCtl = _ctl.Contains(e.target as VisualElement), TrickleDown.TrickleDown);
+                RfPress.Attach(this, null, () => { if (!_pressOnCtl) _ctl.Q<RfToggle>()?.Flip(); }, () => null);
             });
         }
+
+        private bool _pressWired, _pressOnCtl;
     }
 }

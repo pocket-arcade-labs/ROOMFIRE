@@ -5,26 +5,120 @@ using UnityEngine.UIElements;
 
 namespace Roomfire.UI.V2
 {
-    /// <summary>Press handling shared by the v2 controls: cue, press scale (only up to 480 wide), blocked taps.</summary>
-    internal static class RfPress
+    /// <summary>
+    /// Press handling shared by the v2 controls (spec 4 and 3R).
+    /// <list type="bullet">
+    /// <item>Press feedback starts on PointerDown: the rf-is-pressed class (70 ms in, 120 ms out in USS)
+    /// and the down cue. Inside a ScrollView both wait 80 ms, and a finger that moves 24 units, leaves
+    /// or loses capture cancels them, so a scroll is never a press.</item>
+    /// <item>The action runs on release inside (Clickable), with an optional long-press repeat.</item>
+    /// <item>A press that starts blocked (disabled, loading) answers once, on release, with the reject
+    /// cue (UiCueGate keeps repeats inside 1.5 s silent) and the control's reason hook. A hold that
+    /// started enabled and reaches a limit never rejects.</item>
+    /// <item>The click cue (select, back) is the control's own, played only when something changed.</item>
+    /// </list>
+    /// </summary>
+    internal sealed class RfPress
     {
-        /// <summary>With an interval, a long press repeats (value stepper: 450 ms, then every 110 ms).</summary>
-        public static void Attach(VisualElement e, Func<bool> blocked, Action onClick, Func<string> cue, long delay = 0, long interval = 0)
+        public const string PressedClass = "rf-is-pressed";
+        private const float CancelDistance = 24f;
+
+        private readonly VisualElement _e;
+        private readonly Func<bool> _blocked;
+        private readonly Action _onClick;
+        private readonly Func<string> _downCue;
+        private bool _down, _shown, _blockedAtDown, _repeated;
+        private Vector2 _start;
+        private IVisualElementScheduledItem _delayed;
+
+        /// <summary>Called when a blocked control is tapped (a disabled button's reason; see RfButton.Rejected).</summary>
+        public Action Rejected;
+
+        private RfPress(VisualElement e, Func<bool> blocked, Action onClick, Func<string> downCue)
         {
+            _e = e;
+            _blocked = blocked;
+            _onClick = onClick;
+            _downCue = downCue;
+        }
+
+        /// <summary>
+        /// Wires press feedback and the click. <paramref name="downCue"/> plays on press (null: ui.press;
+        /// return null from it for none). With an interval, a long press repeats (stepper: 450 ms, then 110 ms).
+        /// </summary>
+        public static RfPress Attach(VisualElement e, Func<bool> blocked, Action onClick, Func<string> downCue = null, long delay = 0, long interval = 0)
+        {
+            var p = new RfPress(e, blocked, onClick, downCue);
             e.focusable = true;
-            void Act()
-            {
-                if (blocked != null && blocked())
-                {
-                    UiFeedback.Play(UiCues.Reject);
-                    return;
-                }
-                UiFeedback.Play(cue != null ? cue() : UiCues.Press);
-                onClick?.Invoke();
-            }
-            e.AddManipulator(interval > 0 ? new Clickable(Act, delay, interval) : new Clickable(Act));
+            e.AddManipulator(interval > 0 ? new Clickable(p.Click, delay, interval) : new Clickable(p.Click));
+            e.RegisterCallback<PointerDownEvent>(p.OnDown, TrickleDown.TrickleDown);
+            e.RegisterCallback<PointerMoveEvent>(p.OnMove, TrickleDown.TrickleDown);
+            e.RegisterCallback<PointerUpEvent>(_ => p.End(), TrickleDown.TrickleDown);
+            e.RegisterCallback<PointerCancelEvent>(_ => p.End());
+            e.RegisterCallback<PointerLeaveEvent>(_ => p.End());
+            e.RegisterCallback<PointerCaptureOutEvent>(_ => p.End());
+            e.RegisterCallback<DetachFromPanelEvent>(_ => p.End());
             e.RegisterCallback<GeometryChangedEvent>(_ =>
                 RfDom.SetClass(e, "rf-press-scale", e.layout.width <= UiMotionSpec.PressScaleMaxWidth));
+            return p;
+        }
+
+        private void OnDown(PointerDownEvent evt)
+        {
+            if (evt.button != 0) return;
+            _down = true;
+            _repeated = false;
+            _start = evt.position;
+            _blockedAtDown = _blocked != null && _blocked();
+            if (_blockedAtDown) return;
+            bool inScroll = _e.GetFirstAncestorOfType<ScrollView>() != null;
+            if (inScroll && _e.panel != null)
+                _delayed = _e.schedule.Execute(ShowPressed).StartingIn(UiMotionSpec.ScrollPressDelay);
+            else ShowPressed();
+        }
+
+        private void ShowPressed()
+        {
+            _delayed = null;
+            if (!_down || _shown) return;
+            _shown = true;
+            _e.AddToClassList(PressedClass);
+            string cue = _downCue != null ? _downCue() : UiCues.Press;
+            if (cue != null) UiFeedback.Play(cue);
+        }
+
+        private void OnMove(PointerMoveEvent evt)
+        {
+            if (!_down) return;
+            if (((Vector2)evt.position - _start).sqrMagnitude > CancelDistance * CancelDistance) End();
+        }
+
+        private void End()
+        {
+            _down = false;
+            _delayed?.Pause();
+            _delayed = null;
+            if (!_shown) return;
+            _shown = false;
+            _e.RemoveFromClassList(PressedClass);
+        }
+
+        private void Click()
+        {
+            bool repeat = _repeated;
+            _repeated = true;
+            if (_blocked != null && _blocked())
+            {
+                // Once per press, and only when the press began blocked: a held stepper that reaches its
+                // limit just stops.
+                if (_blockedAtDown && !repeat)
+                {
+                    UiFeedback.Play(UiCues.Reject);
+                    Rejected?.Invoke();
+                }
+                return;
+            }
+            _onClick?.Invoke();
         }
     }
 
@@ -96,19 +190,29 @@ namespace Roomfire.UI.V2
         private string _text = "";
         private string _subText = "";
         private string _iconName;
+        private string _disabledReason;
         private RfButtonVariant _variant = RfButtonVariant.Secondary;
         private bool _inline, _disabled, _loading, _destructive, _alignStart, _pressed;
         private float _progress = -1f;
+        private readonly RfPress _press;
 
         public event Action clicked;
+
+        /// <summary>
+        /// Where a tap on a disabled button's reason goes (spec 3R: a blocked action explains itself).
+        /// The shell points this at its toast host; null keeps the reason on the button only.
+        /// </summary>
+        public static Action<string> ReasonToast;
 
         [UxmlAttribute("text")] public string Text { get => _text; set { _text = value ?? ""; Refresh(); } }
         [UxmlAttribute("sub")] public string Sub { get => _subText; set { _subText = value ?? ""; Refresh(); } }
         [UxmlAttribute("icon")] public string IconName { get => _iconName; set { _iconName = value; Refresh(); } }
         [UxmlAttribute("variant")] public RfButtonVariant Variant { get => _variant; set { _variant = value; Refresh(); } }
         [UxmlAttribute("inline")] public bool Inline { get => _inline; set { _inline = value; Refresh(); } }
-        /// <summary>Disabled with a reason: set Sub to the reason.</summary>
+        /// <summary>Disabled always says why: give <see cref="DisabledReason"/> (it shows as the sub-line).</summary>
         [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; Refresh(); } }
+        /// <summary>Why it is disabled ("Needs 2 more synced"); shown as the sub-line and toasted on a tap.</summary>
+        [UxmlAttribute("disabled-reason")] public string DisabledReason { get => _disabledReason; set { _disabledReason = value; Refresh(); } }
         [UxmlAttribute("loading")] public bool Loading { get => _loading; set { _loading = value; Refresh(); } }
         /// <summary>0 to 1 shows the progress underline; below 0 hides it.</summary>
         [UxmlAttribute("progress")] public float Progress { get => _progress; set { _progress = value; Refresh(); } }
@@ -122,33 +226,50 @@ namespace Roomfire.UI.V2
         public RfButton(string text, RfButtonVariant variant = RfButtonVariant.Secondary, string icon = null)
         {
             AddToClassList("rf-btn");
+            // A loading button that is attached later (or re-attached) starts its wait ladder then.
+            RegisterCallback<AttachToPanelEvent>(_ => { if (_loading && _loadingTick == null) Refresh(); });
+            RegisterCallback<DetachFromPanelEvent>(_ => { _loadingTick?.Pause(); _loadingTick = null; });
             var row = RfDom.El(this, "rf-btn__row");
             row.pickingMode = PickingMode.Ignore;
-            _icon = RfDom.Icon(row, null, 40, "rf-btn__icon");
+            _icon = RfDom.Icon(row, null, 0, "rf-btn__icon rf-ic-40");
             _label = RfDom.Text(row, "", "rf-btn__label rf-t-label");
             _sub = RfDom.Text(this, "", "rf-btn__sub rf-t-label");
             _text = text ?? "";
             _variant = variant;
             _iconName = icon;
-            RfPress.Attach(this, () => _disabled || _loading, () => clicked?.Invoke(),
+            _press = RfPress.Attach(this, () => _disabled || _loading, () => clicked?.Invoke(),
                 () => _variant == RfButtonVariant.Primary ? UiCues.PressPrimary : UiCues.Press);
+            _press.Rejected = () =>
+            {
+                string why = Reason;
+                if (_disabled && !string.IsNullOrEmpty(why)) ReasonToast?.Invoke(why);
+            };
             Refresh();
         }
 
+        private string Reason => !string.IsNullOrEmpty(_disabledReason) ? _disabledReason : (_disabled ? _subText : null);
+
+        private static readonly string[] VariantClasses = { "rf-btn--primary", "rf-btn--secondary", "rf-btn--tertiary", "rf-btn--paper" };
+
         private void Refresh()
         {
-            foreach (RfButtonVariant v in Enum.GetValues(typeof(RfButtonVariant)))
-                RfDom.SetClass(this, "rf-btn--" + v.ToString().ToLowerInvariant(), v == _variant);
+            for (int v = 0; v < VariantClasses.Length; v++)
+                RfDom.SetClass(this, VariantClasses[v], v == (int)_variant);
             RfDom.SetClass(this, "rf-btn--inline", _inline);
             RfDom.SetClass(this, "rf-btn--disabled", _disabled);
             RfDom.SetClass(this, "rf-btn--loading", _loading);
             RfDom.SetClass(this, "rf-btn--destructive", _destructive);
             RfDom.SetClass(this, "rf-btn--start", _alignStart);
-            RfDom.SetClass(this, "rf-is-pressed", _pressed);
-            RfDom.SetClass(this, "rf-btn--two", _subText.Length > 0);
+            RfDom.SetClass(this, "rf-pin-pressed", _pressed);
+            string sub = _disabled && !string.IsNullOrEmpty(_disabledReason) ? _disabledReason : _subText;
+            RfDom.SetClass(this, "rf-btn--two", sub.Length > 0);
             _label.text = UiText.Caps(_text);
-            _sub.text = UiText.Caps(_subText);
-            RfDom.Show(_sub, _subText.Length > 0);
+            _sub.text = UiText.Caps(sub);
+            RfDom.Show(_sub, sub.Length > 0);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (_disabled && sub.Length == 0 && _text.Length > 0)
+                Debug.LogWarning("RfButton \"" + _text + "\" is disabled without a reason (spec 3R: disabled always says why).");
+#endif
             string icon = _destructive ? "warn" : _iconName;
             _icon.Icon = icon;
             RfDom.Show(_icon, RfIcon.Has(icon));
@@ -181,20 +302,36 @@ namespace Roomfire.UI.V2
                 _meterBar = new RfMeter { Segments = 3, Value = 1 };
                 _meter.Add(_meterBar);
             }
-            if (_meter != null) RfDom.Show(_meter, _loading);
-            if (_loading && _loadingTick == null && panel != null)
+            // Wait ladder (spec 3R): up to 400 ms the label holds; after that the meter replaces it, width held.
+            // Without a panel (the gallery's static state) the meter shows at once.
+            if (!_loading)
             {
-                _loadingStart = Time.realtimeSinceStartup;
-                _loadingTick = schedule.Execute(() =>
-                {
-                    if (!_loading) return;
-                    _meterBar.Value = UiWaitLadder.MeterSegment((Time.realtimeSinceStartup - _loadingStart) * 1000.0) + 1;
-                }).Every(80);
-            }
-            else if (!_loading && _loadingTick != null)
-            {
-                _loadingTick.Pause();
+                RfDom.SetClass(this, "rf-btn--metering", false);
+                if (_meter != null) RfDom.Show(_meter, false);
+                _loadingTick?.Pause();
                 _loadingTick = null;
+            }
+            else if (_loadingTick == null)
+            {
+                if (panel == null)
+                {
+                    RfDom.SetClass(this, "rf-btn--metering", true);
+                    RfDom.Show(_meter, true);
+                }
+                else
+                {
+                    RfDom.Show(_meter, false);
+                    _loadingStart = Time.realtimeSinceStartup;
+                    _loadingTick = schedule.Execute(() =>
+                    {
+                        if (!_loading) return;
+                        double ms = (Time.realtimeSinceStartup - _loadingStart) * 1000.0;
+                        bool meter = UiWaitLadder.Stage(ms) >= UiWaitStage.Meter;
+                        RfDom.SetClass(this, "rf-btn--metering", meter);
+                        RfDom.Show(_meter, meter);
+                        _meterBar.Value = UiWaitLadder.MeterSegment(ms) + 1;
+                    }).Every(UiMotionSpec.TextUpdateInterval);
+                }
             }
         }
     }
@@ -207,21 +344,26 @@ namespace Roomfire.UI.V2
         private bool _secondary, _disabled, _pressed;
         public event Action clicked;
 
-        [UxmlAttribute("icon")] public string IconName { get => _icon.Icon; set => _icon.Icon = value; }
+        [UxmlAttribute("icon")] public string IconName { get => _icon.Icon; set { _icon.Icon = value; RfDom.SetClass(_icon, "rf-ic--dir", RfIcon.IsDirectional(value)); } }
         [UxmlAttribute("secondary")] public bool Secondary { get => _secondary; set { _secondary = value; RfDom.SetClass(this, "rf-ibtn--sec", value); } }
         [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; RfDom.SetClass(this, "rf-ibtn--disabled", value); } }
-        [UxmlAttribute("pressed")] public bool Pressed { get => _pressed; set { _pressed = value; RfDom.SetClass(this, "rf-is-pressed", value); } }
+        [UxmlAttribute("pressed")] public bool Pressed { get => _pressed; set { _pressed = value; RfDom.SetClass(this, "rf-pin-pressed", value); } }
 
         public RfIconButton() : this(null) { }
 
+        /// <summary>
+        /// The press plays ui.press; back and close play nothing on press, because the shell plays
+        /// ui.back once when the back actually moved something.
+        /// </summary>
         public RfIconButton(string icon, bool secondary = false, bool repeat = false)
         {
             AddToClassList("rf-ibtn");
             RfDom.Hit(this, 96f);
-            _icon = RfDom.Icon(this, icon, 40);
+            _icon = RfDom.Icon(this, icon, 0, "rf-ic-40");
+            RfDom.SetClass(_icon, "rf-ic--dir", RfIcon.IsDirectional(icon));
             Secondary = secondary;
             RfPress.Attach(this, () => _disabled, () => clicked?.Invoke(),
-                () => _icon.Icon == "back" || _icon.Icon == "close" ? UiCues.Back : UiCues.Press,
+                () => _icon.Icon == "back" || _icon.Icon == "close" ? null : UiCues.Press,
                 repeat ? UiValueStepper.RepeatDelayMs : 0, repeat ? UiValueStepper.RepeatIntervalMs : 0);
         }
     }
@@ -248,17 +390,19 @@ namespace Roomfire.UI.V2
         {
             AddToClassList("rf-tag");
             pickingMode = PickingMode.Ignore;
-            _icon = RfDom.Icon(this, null, 32, "rf-tag__icon");
+            _icon = RfDom.Icon(this, null, 0, "rf-tag__icon rf-ic-32");
             _label = RfDom.Text(this, "", "rf-tag__text rf-t-label");
             _text = text ?? "";
             _variant = variant;
             Refresh();
         }
 
+        private static readonly string[] VariantClasses = { "rf-tag--line", "rf-tag--ok", "rf-tag--ink", "rf-tag--warn" };
+
         private void Refresh()
         {
-            foreach (RfTagVariant v in Enum.GetValues(typeof(RfTagVariant)))
-                RfDom.SetClass(this, "rf-tag--" + v.ToString().ToLowerInvariant(), v == _variant);
+            for (int v = 0; v < VariantClasses.Length; v++)
+                RfDom.SetClass(this, VariantClasses[v], v == (int)_variant);
             string icon = _iconName ?? (_variant == RfTagVariant.Ok ? "check" : _variant == RfTagVariant.Warn ? "warn" : null);
             _icon.Icon = icon;
             RfDom.Show(_icon, RfIcon.Has(icon));
@@ -335,8 +479,7 @@ namespace Roomfire.UI.V2
 
         private void Paint()
         {
-            int k = 0;
-            foreach (var s in Children()) RfDom.SetClass(s, "rf-meter__seg--on", k++ < _value);
+            for (int k = 0; k < childCount; k++) RfDom.SetClass(this[k], "rf-meter__seg--on", k < _value);
         }
     }
 
@@ -385,6 +528,7 @@ namespace Roomfire.UI.V2
         private readonly RfIcon _arrow;
         private readonly VisualElement _deltaBox;
         private RfDelta _dir;
+        private bool _dirSet;
 
         public RfBar Bar { get; }
 
@@ -398,13 +542,30 @@ namespace Roomfire.UI.V2
             get => _dir;
             set
             {
-                _dir = value;
-                _arrow.Icon = value == RfDelta.Up ? "up" : value == RfDelta.Down ? "down" : null;
-                RfDom.Show(_deltaBox, value != RfDelta.None);
+                _dirSet = value != RfDelta.None;
+                SetDir(value);
             }
         }
-        [UxmlAttribute("fill")] public float Fill { get => Bar.Value; set => Bar.Value = value; }
-        [UxmlAttribute("tick")] public float Tick { get => Bar.Tick; set => Bar.Tick = value; }
+        [UxmlAttribute("fill")] public float Fill { get => Bar.Value; set { Bar.Value = value; Derive(); } }
+        [UxmlAttribute("tick")] public float Tick { get => Bar.Tick; set { Bar.Tick = value; Derive(); } }
+
+        private void SetDir(RfDelta value)
+        {
+            _dir = value;
+            _arrow.Icon = value == RfDelta.Up ? "up" : value == RfDelta.Down ? "down" : null;
+            RfDom.Show(_deltaBox, value != RfDelta.None);
+            // Longer is better on every stat bar, so up reads as better (ink) and down as worse (ink-2).
+            RfDom.SetClass(this, "rf-stat--better", value == RfDelta.Up);
+            RfDom.SetClass(this, "rf-stat--worse", value == RfDelta.Down);
+        }
+
+        // Without an explicit direction, the arrow follows the bar against the equipped weapon's tick.
+        private void Derive()
+        {
+            if (_dirSet || _arrow == null) return;
+            float t = Bar.Tick, f = Bar.Value;
+            SetDir(t < 0f || Mathf.Abs(f - t) < 0.005f ? RfDelta.None : f > t ? RfDelta.Up : RfDelta.Down);
+        }
 
         public RfStatBar()
         {
@@ -415,12 +576,12 @@ namespace Roomfire.UI.V2
             _value = RfDom.Text(v, "", "rf-t-data");
             _unit = RfDom.Text(v, "", "rf-t-unit");
             _deltaBox = RfDom.El(hd, "rf-stat__delta");
-            _arrow = RfDom.Icon(_deltaBox, null, 32);
+            _arrow = RfDom.Icon(_deltaBox, null, 0, "rf-ic-32");
             _delta = RfDom.Text(_deltaBox, "", "rf-t-data");
             Bar = new RfBar { Stat = true };
             Add(Bar);
             Unit = null;
-            DeltaDir = RfDelta.None;
+            SetDir(RfDelta.None);
         }
     }
 }

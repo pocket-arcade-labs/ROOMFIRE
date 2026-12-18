@@ -5,28 +5,52 @@ using UnityEngine.UIElements;
 
 namespace Roomfire.UI.V2
 {
-    /// <summary>Notice plate (action bar): info, base, hand, clearfloor or REC icon plus two body lines in ink.</summary>
+    /// <summary>
+    /// Notice plate (action bar): info, base, hand, clearfloor or REC icon plus two body lines in ink.
+    /// With a label it leads with a 32/700 caps line (join: "KEEP STILL" over "Hold the phone on the
+    /// marker"); compact is the 80-tall instruction plate with a 32 icon.
+    /// </summary>
     [UxmlElement]
     public partial class RfNoticePlate : VisualElement
     {
         private readonly RfIcon _icon;
-        private readonly Label _text;
+        private readonly Label _label, _text;
+        private bool _compact;
 
         [UxmlAttribute("icon")] public string IconName { get => _icon.Icon; set => _icon.Icon = value; }
-        [UxmlAttribute("text")] public string Text { get => _text.text; set => _text.text = value ?? ""; }
+        [UxmlAttribute("label")] public string Label { get => _label.text; set { _label.text = UiText.Caps(value); RfDom.Show(_label, !string.IsNullOrEmpty(value)); } }
+        [UxmlAttribute("text")] public string Text { get => _text.text; set { _text.text = value ?? ""; RfDom.Show(_text, !string.IsNullOrEmpty(value)); } }
+        [UxmlAttribute("compact")]
+        public bool Compact
+        {
+            get => _compact;
+            set
+            {
+                _compact = value;
+                RfDom.SetClass(this, "rf-notice--compact", value);
+                RfDom.SetClass(_icon, "rf-ic-40", !value);
+                RfDom.SetClass(_icon, "rf-ic-32", value);
+            }
+        }
 
         public RfNoticePlate()
         {
             AddToClassList("rf-notice");
-            _icon = RfDom.Icon(this, "info", 40);
-            _text = RfDom.Text(this, "", "rf-notice__text rf-t-body rf-t-body--ink");
+            _icon = RfDom.Icon(this, "info", 0, "rf-notice__icon rf-ic-40");
+            var col = RfDom.El(this, "rf-notice__col");
+            _label = RfDom.Text(col, "", "rf-notice__label rf-t-label");
+            _text = RfDom.Text(col, "", "rf-notice__text rf-t-body rf-t-body--ink");
+            Label = null;
         }
     }
 
     /// <summary>
     /// Toast host: a 96-tall plate at top centre under the top band, driven by Roomfire.Core.UiToastQueue
-    /// (2.5 s + 60 ms per character, at most 6 s; same-type toasts coalesce: "DANA and 2 others joined").
-    /// It never covers the primary.
+    /// (2.5 s + 60 ms per character, at most 6 s; merges at most 8 s in all; same-type toasts coalesce:
+    /// "DANA and 2 others joined"). Toasts are read, not touched: they take no presses, so a tap meant for
+    /// the screen under one is never eaten. Info toasts are silent; warnings play toast.warn once. A
+    /// toast that replaces another waits for the first to leave (exit, then enter). The clock only runs
+    /// while the queue has work.
     /// </summary>
     [UxmlElement]
     public partial class RfToastHost : VisualElement
@@ -34,31 +58,53 @@ namespace Roomfire.UI.V2
         private readonly VisualElement _toast;
         private readonly RfIcon _icon;
         private readonly Label _title, _detail;
+        private IVisualElementScheduledItem _tick;
         private int _generation;
+        private bool _leaving;
 
         public UiToastQueue Queue { get; } = new UiToastQueue();
         public Func<double> Clock { get; set; } = () => Time.realtimeSinceStartupAsDouble;
 
         /// <summary>Gallery only: shows a fixed toast with this text.</summary>
-        [UxmlAttribute("preview-text")] public string PreviewText { get => _title.text; set { if (!string.IsNullOrEmpty(value)) Fill(value, _detail.text, false, true); } }
-        [UxmlAttribute("preview-detail")] public string PreviewDetail { get => _detail.text; set { if (!string.IsNullOrEmpty(value)) Fill(_title.text, value, false, true); } }
+        [UxmlAttribute("preview-text")] public string PreviewText { get => _title.text; set { if (!string.IsNullOrEmpty(value)) Fill(value, _detail.text, _toast.ClassListContains("rf-toast--warn"), true); } }
+        [UxmlAttribute("preview-detail")] public string PreviewDetail { get => _detail.text; set { if (!string.IsNullOrEmpty(value)) Fill(_title.text, value, _toast.ClassListContains("rf-toast--warn"), true); } }
+        [UxmlAttribute("preview-warn")] public bool PreviewWarn { get => _toast.ClassListContains("rf-toast--warn"); set => Fill(_title.text, _detail.text, value, _title.text.Length > 0); }
 
         public RfToastHost()
         {
             AddToClassList("rf-toasts");
             pickingMode = PickingMode.Ignore;
             _toast = RfDom.El(this, "rf-toast");
-            _icon = RfDom.Icon(_toast, "info", 40, "rf-toast__icon");
+            _toast.pickingMode = PickingMode.Ignore;
+            _icon = RfDom.Icon(_toast, "info", 0, "rf-toast__icon rf-ic-40");
             var text = RfDom.El(_toast, "rf-toast__text");
+            text.pickingMode = PickingMode.Ignore;
             _title = RfDom.Text(text, "", "rf-toast__title rf-t-label");
             _detail = RfDom.Text(text, "", "rf-toast__detail rf-t-body");
             RfDom.Show(_toast, false);
-            _toast.RegisterCallback<ClickEvent>(_ => Queue.Dismiss(Clock()));
             Queue.Changed += OnChanged;
-            schedule.Execute(() => Queue.Tick(Clock())).Every(100);
+            RegisterCallback<DetachFromPanelEvent>(_ => { _tick?.Pause(); _tick = null; });
         }
 
-        public UiToast Post(UiToastKind kind, string subject = null, string detail = null) => Queue.Post(kind, Clock(), subject, detail);
+        public UiToast Post(UiToastKind kind, string subject = null, string detail = null)
+        {
+            var t = Queue.Post(kind, Clock(), subject, detail);
+            Run();
+            return t;
+        }
+
+        private void Run()
+        {
+            if (!Queue.IsBusy || panel == null) return;
+            if (_tick == null) _tick = schedule.Execute(Tick).Every(100);
+            else _tick.Resume();
+        }
+
+        private void Tick()
+        {
+            Queue.Tick(Clock());
+            if (!Queue.IsBusy) _tick?.Pause();
+        }
 
         private void Fill(string title, string detail, bool warn, bool show)
         {
@@ -70,26 +116,49 @@ namespace Roomfire.UI.V2
             if (show) RfDom.Show(_toast, true);
         }
 
+        private void Enter(UiToast toast, int g)
+        {
+            _leaving = false;
+            Fill(toast.Text, toast.Detail, toast.IsWarning, true);
+            _toast.RemoveFromClassList("rf-toast--leave");
+            _toast.AddToClassList("rf-toast--from");
+            // Two ticks: the from state must be resolved once before it is removed, or nothing travels.
+            _toast.schedule.Execute(() => _toast.schedule.Execute(() =>
+            {
+                if (g == _generation) _toast.RemoveFromClassList("rf-toast--from");
+            }));
+            UiFeedback.Play(toast.IsWarning ? UiCues.ToastWarn : UiCues.ToastIn);
+        }
+
         private void OnChanged(UiToastChange change, UiToast toast)
         {
             int g = ++_generation;
+            // The inline display, not resolvedStyle: two posts in one frame must see the first as shown.
+            bool visible = _toast.style.display == DisplayStyle.Flex && !_leaving;
             switch (change)
             {
                 case UiToastChange.Shown:
-                    Fill(toast.Text, toast.Detail, toast.Kind.IsWarning, true);
-                    _toast.AddToClassList("rf-toast--from");
-                    _toast.schedule.Execute(() => { if (g == _generation) _toast.RemoveFromClassList("rf-toast--from"); }).ExecuteLater(16);
-                    UiFeedback.Play(UiCues.ToastIn);
+                    if (visible && panel != null)
+                    {
+                        // Exit, then enter: the next toast never swaps text under a toast on screen.
+                        _leaving = true;
+                        _toast.AddToClassList("rf-toast--leave");
+                        _toast.schedule.Execute(() => { if (g == _generation) Enter(toast, g); })
+                            .ExecuteLater(UiMotionSpec.FallbackAfter(UiMotionSpec.DialogOut));
+                    }
+                    else Enter(toast, g);
                     break;
                 case UiToastChange.Updated:
-                    Fill(toast.Text, toast.Detail, toast.Kind.IsWarning, true);
+                    Fill(toast.Text, toast.Detail, toast.IsWarning, true);
                     break;
                 case UiToastChange.Hidden:
-                    _toast.AddToClassList("rf-toast--from");
-                    _toast.schedule.Execute(() => { if (g == _generation) RfDom.Show(_toast, false); })
-                        .ExecuteLater(UiMotionSpec.FallbackAfter(160));
+                    _leaving = true;
+                    _toast.AddToClassList("rf-toast--leave");
+                    _toast.schedule.Execute(() => { if (g == _generation) { RfDom.Show(_toast, false); _leaving = false; } })
+                        .ExecuteLater(UiMotionSpec.FallbackAfter(UiMotionSpec.DialogOut));
                     break;
             }
+            Run();
         }
     }
 
@@ -109,6 +178,14 @@ namespace Roomfire.UI.V2
         private RfActionKind _kind = RfActionKind.Destructive;
         public event Action confirmed;
         public event Action cancelled;
+        /// <summary>System back while this dialog is on top and opened with UiBackPolicy.Ask.</summary>
+        public event Action backRequested;
+
+        internal void RequestBack()
+        {
+            if (backRequested != null) backRequested();
+            else cancelled?.Invoke();
+        }
 
         [UxmlAttribute("title")] public string Title { get => _title.text; set => _title.text = UiText.Caps(value); }
         [UxmlAttribute("body")] public string Body { get => _body.text; set => _body.text = value ?? ""; }
@@ -129,7 +206,10 @@ namespace Roomfire.UI.V2
 
         public RfDialog()
         {
+            // The layer is transparent and only blocks presses: the shell's one veil goes to focus (.72)
+            // under any open overlay, so a dialog never stacks a second scrim on the first.
             AddToClassList("rf-dialog-layer");
+            focusable = true;
             _card = RfDom.El(this, "rf-dialog");
             _title = RfDom.Text(_card, "", "rf-dialog__title rf-t-title");
             _body = RfDom.Text(_card, "", "rf-dialog__body rf-t-body");
@@ -192,12 +272,12 @@ namespace Roomfire.UI.V2
         {
             AddToClassList("rf-ecard");
             var hd = RfDom.El(this, "rf-ecard__hd");
-            _icon = RfDom.Icon(hd, null, 48);
+            _icon = RfDom.Icon(hd, null, 48, "rf-ecard__icon");
             _kind = RfDom.Text(hd, "", "rf-ecard__kind rf-t-eyebrow");
             _title = RfDom.Text(this, "", "rf-ecard__title rf-t-ctitle");
             _body = RfDom.Text(this, "", "rf-ecard__body rf-t-body");
             var actions = RfDom.El(this, "rf-ecard__actions");
-            _action = new RfButton("OK", RfButtonVariant.Primary) { Inline = true };
+            _action = new RfButton(RfStrings.Get("common.try_again"), RfButtonVariant.Primary) { Inline = true };
             actions.Add(_action);
             _action.clicked += () => clicked?.Invoke();
             _progress = RfDom.El(this, "rf-ecard__progress");

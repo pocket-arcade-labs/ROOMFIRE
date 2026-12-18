@@ -72,6 +72,10 @@ namespace Roomfire.UI.V2
 
         public static bool Has(string icon) => icon != null && RfIconData.Paths.ContainsKey(icon);
 
+        /// <summary>Glyphs that point along the reading direction; .rtl mirrors them (.rf-ic--dir).</summary>
+        public static bool IsDirectional(string icon) =>
+            icon == "back" || icon == "next" || icon == "arrowr" || icon == "exit" || icon == "external";
+
         public static SvgPath Get(string icon)
         {
             if (icon == null) return null;

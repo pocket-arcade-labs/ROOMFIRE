@@ -38,9 +38,13 @@ namespace Roomfire.UI.V2
             var foot = RfDom.El(this, "rf-mode__foot");
             _rule = RfDom.Text(foot, "", "rf-mode__rule rf-t-body");
             _bestBox = RfDom.El(foot, "rf-mode__best");
-            RfDom.Icon(_bestBox, "check", 32);
+            RfDom.Icon(_bestBox, "check", 0, "rf-ic-32");
             _best = RfDom.Text(_bestBox, "", "rf-t-label");
-            RfPress.Attach(this, () => _unavailable.Length > 0, () => clicked?.Invoke(), () => UiCues.Select);
+            RfPress.Attach(this, () => _unavailable.Length > 0, () =>
+            {
+                if (!_picked) UiFeedback.Play(UiCues.Select);
+                clicked?.Invoke();
+            });
             Refresh();
         }
 
@@ -91,7 +95,11 @@ namespace Roomfire.UI.V2
             _class = RfDom.Text(this, "", "rf-weapon__class rf-t-eyebrow");
             _img = RfDom.El(this, "rf-weapon__img");
             _name = RfDom.Text(this, "", "rf-weapon__name rf-t-label");
-            RfPress.Attach(this, null, () => clicked?.Invoke(), () => UiCues.Select);
+            RfPress.Attach(this, null, () =>
+            {
+                if (!_picked) UiFeedback.Play(UiCues.Select);
+                clicked?.Invoke();
+            });
             Equipped = false;
         }
     }
@@ -129,11 +137,13 @@ namespace Roomfire.UI.V2
         {
             AddToClassList("rf-stepper");
             _name = RfDom.Text(this, "", "rf-stepper__name rf-t-label");
+            // The controls are one group, so at LARGEST text they wrap under the name together.
+            var ctl = RfDom.El(this, "rf-stepper__ctl");
             _minus = new RfIconButton("minus", true, repeat: true);
-            Add(_minus);
-            _value = RfDom.Text(this, "", "rf-stepper__value rf-t-data rf-t-data--48");
+            ctl.Add(_minus);
+            _value = RfDom.Text(ctl, "", "rf-stepper__value rf-t-data rf-t-data--48");
             _plus = new RfIconButton("plus", true, repeat: true);
-            Add(_plus);
+            ctl.Add(_plus);
             _minus.clicked += () => { if (_model.Decrement()) { _raw = _model.Value; Changed(); } };
             _plus.clicked += () => { if (_model.Increment()) { _raw = _model.Value; Changed(); } };
             Refresh();
@@ -151,6 +161,7 @@ namespace Roomfire.UI.V2
 
         private void Changed()
         {
+            UiFeedback.Play(UiCues.Select);
             Refresh();
             changed?.Invoke(_model);
         }

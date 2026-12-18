@@ -27,6 +27,8 @@ namespace Roomfire.UI.V2
 
         public static string Get(string key) => Current.Get(key);
         public static string Format(string key, params object[] args) => Current.Format(key, args);
+        /// <summary>A count with the language's plural rule: looks up key + ".one", ".two" or ".other".</summary>
+        public static string Plural(string key, int n, params object[] more) => Current.Plural(key, n, more);
 
         private static UiStringTable Load(string language, UiStringTable fallback)
         {

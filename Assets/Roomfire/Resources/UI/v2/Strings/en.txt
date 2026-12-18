@@ -5,14 +5,16 @@
 common.cancel = Cancel
 common.confirm = Confirm
 common.ok = OK
+common.try_again = Try again
 
 seat.open = Open
 seat.status.needs_sync = Needs sync
 seat.status.synced = Synced
 seat.status.at_base = At base
-# "Rejoining" fits the fixed 276-unit seat; the full-screen card says "Reconnecting".
-seat.status.rejoining = Rejoining
+seat.status.reconnecting = Reconnecting
+seat.status.syncing = Syncing {0}/12
 seat.status.host = Host
+seat.locked = Locked
 
 plate.mvp = MVP
 
@@ -29,3 +31,4 @@ toast.joined.many = {0} and {1} others joined
 toast.left = {0} left
 toast.left.two = {0} and {1} left
 toast.left.many = {0} and {1} others left
+toast.reason = {0}

@@ -66,6 +66,18 @@ namespace Roomfire.UI.V2
             return h;
         }
 
+        /// <summary>
+        /// A hit child with fixed outsets: the visual keeps its size while the pick box reaches the 128
+        /// floor (segmented items, sliders, fields, seats). Picking stays on the child; the parent's
+        /// handlers still run because pointer events bubble.
+        /// </summary>
+        public static VisualElement HitBand(VisualElement parent, string classes)
+        {
+            var h = El(parent, "rf-hitband " + classes);
+            h.pickingMode = PickingMode.Position;
+            return h;
+        }
+
         public static void Show(VisualElement e, bool on) => e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
     }
 }

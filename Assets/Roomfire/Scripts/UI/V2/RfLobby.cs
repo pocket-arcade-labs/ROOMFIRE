@@ -13,19 +13,23 @@ namespace Roomfire.UI.V2
     internal static class RfStatus
     {
         /// <summary>The status vocabulary: the same tag on seat, AR plate and roster.</summary>
-        public static void Apply(RfTag tag, RfSeatStatus s)
+        /// <summary>
+        /// The status tag of a seat or AR plate. Syncing says how far ("SYNCING 7/12") next to the meter,
+        /// so the state reads without the meter; Reconnecting is the warn tag (the seat drops its kit to
+        /// make room).
+        /// </summary>
+        public static void Apply(RfTag tag, RfSeatStatus s, int sync = 0)
         {
             switch (s)
             {
                 case RfSeatStatus.NeedsSync: tag.Variant = RfTagVariant.Line; tag.Text = RfStrings.Get("seat.status.needs_sync"); break;
+                case RfSeatStatus.Syncing: tag.Variant = RfTagVariant.Line; tag.Text = RfStrings.Format("seat.status.syncing", Mathf.Clamp(sync, 0, 12)); break;
                 case RfSeatStatus.Synced: tag.Variant = RfTagVariant.Ok; tag.Text = RfStrings.Get("seat.status.synced"); break;
                 case RfSeatStatus.AtBase: tag.Variant = RfTagVariant.Ok; tag.Text = RfStrings.Get("seat.status.at_base"); break;
-                // "Rejoining" fits the fixed 276-unit seat at 32/700 with its warn glyph; the full-screen
-                // Wi-Fi-lost state keeps "Reconnecting... 0:24".
-                case RfSeatStatus.Reconnecting: tag.Variant = RfTagVariant.Warn; tag.Text = RfStrings.Get("seat.status.rejoining"); break;
+                case RfSeatStatus.Reconnecting: tag.Variant = RfTagVariant.Warn; tag.Text = RfStrings.Get("seat.status.reconnecting"); break;
                 case RfSeatStatus.Host: tag.Variant = RfTagVariant.Line; tag.Text = RfStrings.Get("seat.status.host"); break;
             }
-            RfDom.Show(tag, s != RfSeatStatus.None && s != RfSeatStatus.Syncing);
+            RfDom.Show(tag, s != RfSeatStatus.None);
         }
 
         public static string MarkIcon(RfTeam t) => t == RfTeam.Ally ? "ally" : t == RfTeam.Enemy ? "enemy" : null;
@@ -134,8 +138,14 @@ namespace Roomfire.UI.V2
         private RfBrackets _brackets;
         private RfSeatStatus _status;
         private RfFace _faceState = RfFace.Shown;
-        private bool _you, _isOpen, _recording;
+        private bool _you, _isOpen, _recording, _locked;
+        private string _kitClass;
+        private readonly Label _openText;
+        private readonly RfIcon _openIcon;
+        /// <summary>An OPEN seat was tapped (invite).</summary>
         public event Action openClicked;
+        /// <summary>A filled seat was tapped (the host's seat sheet: move team, remove).</summary>
+        public event Action seatClicked;
 
         [UxmlAttribute("player")] public string Player { get => _name.text; set => _name.text = UiText.Caps(value); }
         [UxmlAttribute("status")] public RfSeatStatus Status { get => _status; set { _status = value; Refresh(); } }
@@ -144,7 +154,22 @@ namespace Roomfire.UI.V2
         [UxmlAttribute("you")] public bool You { get => _you; set { _you = value; Refresh(); } }
         [UxmlAttribute("open")] public bool Open { get => _isOpen; set { _isOpen = value; Refresh(); } }
         /// <summary>Sync samples, 0 to 12, while Status is Syncing.</summary>
-        [UxmlAttribute("sync")] public int Sync { get => _meter.Value; set => _meter.Value = value; }
+        [UxmlAttribute("sync")] public int Sync { get => _meter.Value; set { _meter.Value = value; Refresh(); } }
+        /// <summary>An open seat the host has closed (mode limit): no invite, lock glyph, LOCKED.</summary>
+        [UxmlAttribute("locked")] public bool Locked { get => _locked; set { _locked = value; Refresh(); } }
+        /// <summary>A USS class that sets the kit silhouette (galleries and tests; the game sets <see cref="Kit"/>).</summary>
+        [UxmlAttribute("kit")]
+        public string KitClass
+        {
+            get => _kitClass;
+            set
+            {
+                if (!string.IsNullOrEmpty(_kitClass)) _kit.RemoveFromClassList(_kitClass);
+                _kitClass = value;
+                if (!string.IsNullOrEmpty(value)) _kit.AddToClassList(value);
+                RfDom.Show(_kit, !string.IsNullOrEmpty(value));
+            }
+        }
 
         /// <summary>The kit silhouette (render alpha), at most 96 wide.</summary>
         public Texture2D Kit
@@ -165,7 +190,7 @@ namespace Roomfire.UI.V2
             var l1 = RfDom.El(_filled, "rf-seat__l1");
             _name = RfDom.Text(l1, "", "rf-seat__name rf-t-name");
             var marks = RfDom.El(l1, "rf-seat__marks");
-            _face = RfDom.Icon(marks, "face", 32, "rf-seat__face");
+            _face = RfDom.Icon(marks, "face", 0, "rf-seat__face rf-ic-32");
             _rec = RfDom.Icon(marks, "rec", 24, "rf-recdot");
             var l2 = RfDom.El(_filled, "rf-seat__l2");
             _tag = new RfTag();
@@ -177,14 +202,14 @@ namespace Roomfire.UI.V2
             RfDom.Show(_kit, false);
             _open = RfDom.El(this, "rf-seat__open rf-row");
             _open.pickingMode = PickingMode.Ignore;
-            RfDom.Icon(_open, "plus", 32);
-            RfDom.Caps(_open, RfStrings.Get("seat.open"), "rf-t-label");
-            this.AddManipulator(new Clickable(() =>
+            _openIcon = RfDom.Icon(_open, "plus", 0, "rf-ic-32");
+            _openText = RfDom.Caps(_open, RfStrings.Get("seat.open"), "rf-t-label");
+            RfDom.HitBand(this, "rf-seat__hit");
+            RfPress.Attach(this, () => _isOpen && _locked, () =>
             {
-                if (!_isOpen) return;
-                UiFeedback.Play(UiCues.Select);
-                openClicked?.Invoke();
-            }));
+                if (_isOpen) openClicked?.Invoke();
+                else seatClicked?.Invoke();
+            });
             Refresh();
         }
 
@@ -193,8 +218,13 @@ namespace Roomfire.UI.V2
             RfDom.SetClass(this, "rf-seat--open", _isOpen);
             RfDom.Show(_filled, !_isOpen);
             RfDom.Show(_open, _isOpen);
-            RfStatus.Apply(_tag, _status);
+            RfDom.SetClass(this, "rf-seat--locked", _isOpen && _locked);
+            _openIcon.Icon = _locked ? "lock" : "plus";
+            _openText.text = UiText.Caps(RfStrings.Get(_locked ? "seat.locked" : "seat.open"));
+            RfStatus.Apply(_tag, _status, _meter.Value);
             RfDom.Show(_meter, _status == RfSeatStatus.Syncing);
+            RfDom.SetClass(this, "rf-seat--warn", _status == RfSeatStatus.Reconnecting);
+            RfDom.SetClass(this, "rf-seat--syncing", _status == RfSeatStatus.Syncing);
             _face.Icon = _faceState == RfFace.Blurred ? "faceblur" : "face";
             RfDom.Show(_face, _faceState != RfFace.None);
             RfDom.Show(_rec, _recording);
@@ -217,10 +247,14 @@ namespace Roomfire.UI.V2
         private RfTeam _team = RfTeam.Ally;
         private RfSeatStatus _status;
         private bool _mvp;
+        private int _sync;
+        private readonly VisualElement _plate;
 
         [UxmlAttribute("player")] public string Player { get => _name.text; set => _name.text = UiText.Caps(value); }
         [UxmlAttribute("team")] public RfTeam Team { get => _team; set { _team = value; Refresh(); } }
         [UxmlAttribute("status")] public RfSeatStatus Status { get => _status; set { _status = value; Refresh(); } }
+        /// <summary>Sync samples (0 to 12) while Syncing: "SYNCING 7/12".</summary>
+        [UxmlAttribute("sync")] public int Sync { get => _sync; set { _sync = value; Refresh(); } }
         [UxmlAttribute("mvp")] public bool Mvp { get => _mvp; set { _mvp = value; Refresh(); } }
         [UxmlAttribute("stem")] public float Stem { get => _stem.resolvedStyle.height; set { _stem.style.height = value; RfDom.Show(_stem, value > 0f); } }
 
@@ -228,9 +262,10 @@ namespace Roomfire.UI.V2
         {
             AddToClassList("rf-arplate");
             pickingMode = PickingMode.Ignore;
-            _crown = RfDom.Icon(this, "crown", 48, "rf-arplate__crown");
-            _crown.Keyline = 2.4f * 48f / 24f / 2f;
+            // MVP (mvp_v2): the plate on top and a 112 ink crown with a dark keyline floating under it,
+            // no stem; the crown never sits between the plate and the head.
             var plate = RfDom.El(this, "rf-arplate__plate");
+            _plate = plate;
             _mark = RfDom.Icon(plate, null, 0, "rf-mark");
             _name = RfDom.Text(plate, "", "rf-arplate__name rf-t-name");
             _tag = new RfTag();
@@ -238,6 +273,8 @@ namespace Roomfire.UI.V2
             _mvpTag = new RfTag(RfStrings.Get("plate.mvp"), RfTagVariant.Ink);
             plate.Add(_mvpTag);
             _stem = RfDom.El(this, "rf-arplate__stem");
+            _crown = RfDom.Icon(this, "crown", 112, "rf-arplate__crown");
+            _crown.Keyline = 3.5f;
             Refresh();
         }
 
@@ -246,10 +283,11 @@ namespace Roomfire.UI.V2
             _mark.Icon = RfStatus.MarkIcon(_team);
             RfDom.SetClass(_mark, "rf-mark--ally", _team == RfTeam.Ally);
             RfDom.SetClass(_mark, "rf-mark--enemy", _team == RfTeam.Enemy);
-            RfStatus.Apply(_tag, _mvp ? RfSeatStatus.None : _status);
+            RfStatus.Apply(_tag, _mvp ? RfSeatStatus.None : _status, _sync);
             RfDom.Show(_mvpTag, _mvp);
             RfDom.Show(_crown, _mvp);
             RfDom.SetClass(this, "rf-arplate--mvp", _mvp);
+            if (_mvp) RfDom.Show(_stem, false);
         }
     }
 
@@ -265,7 +303,7 @@ namespace Roomfire.UI.V2
 
         /// <summary>Current step: 0 FOUND, 1 JOINED, 2 SYNCING, 3 READY; 4 means all done.</summary>
         [UxmlAttribute("step")] public int Step { get => _step; set { _step = value; Refresh(); } }
-        [UxmlAttribute("sync")] public int Sync { get => _meter.Value; set => _meter.Value = value; }
+        [UxmlAttribute("sync")] public int Sync { get => _meter.Value; set { _meter.Value = value; Refresh(); } }
 
         public RfProgressStepper()
         {
@@ -276,7 +314,7 @@ namespace Roomfire.UI.V2
             {
                 if (k > 0) RfDom.El(this, "rf-pstep__sep");
                 _steps[k] = RfDom.El(this, "rf-pstep__step");
-                _checks[k] = RfDom.Icon(_steps[k], "check", 32);
+                _checks[k] = RfDom.Icon(_steps[k], "check", 0, "rf-ic-32");
                 RfDom.Caps(_steps[k], RfStrings.Get(Keys[k]), "rf-pstep__text rf-t-label");
                 if (k == 2) Add(_meter);
             }
