@@ -6,33 +6,45 @@
     background-color: #171718; padding-top: 40px; align-items: center;
 }
 .rf-gal-page--hidden { display: none; }
+/* the bright-room variant: a white-wall ground; game text sits on plates, the gallery's own captions go dark */
+.rf-bright .rf-gal-page { background-color: #DAD7D0; }
+.rf-bright .rf-gal-st__cap { color: rgba(14, 15, 16, 0.72); }
+.rf-bright .rf-plate .rf-gal-st__cap { color: var(--rf-ink-3); }
 .rf-gal-band { width: 1816px; }
 .rf-gal-body { width: 1816px; margin-top: 32px; flex-grow: 1; }
 .rf-gal-row { flex-direction: row; align-items: center; margin-right: -32px; margin-bottom: 32px; flex-shrink: 0; }
 .rf-gal-row > * { margin-right: 32px; }
 .rf-gal-row--tight { margin-bottom: 20px; }
 .rf-gal-top { align-items: flex-start; }
+.rtl .rf-gal-row { flex-direction: row-reverse; }
 .rf-gal-wrap { flex-direction: row; flex-wrap: wrap; }
-.rf-gal-row > .rf-gal-modes { width: 1216px; margin-right: 16px; }
-.rf-gal-modes > * { margin-right: 16px; margin-bottom: 16px; }
+.rf-gal-row.rf-gal-wrap > * { margin-bottom: 16px; }
+.rf-gal-row > .rf-gal-modes { width: 1232px; margin-right: 0; } /* 4 cards a row; 3 at LARGE and LARGEST */
+.rf-gal-modes .rf-mode { margin-right: 16px; margin-bottom: 16px; }
 .rf-gal-col { flex-direction: column; }
 .rf-gal-util { margin-right: 12px; }
 .rf-gal-cap { margin-top: 24px; margin-bottom: 12px; }
 .rf-gal-ml { margin-left: 24px; }
 .rf-gal-mt { margin-top: 24px; }
 .rf-gal-inline { position: relative; top: 0; align-items: flex-start; }
+.rf-gal-on { padding: 0 20px; }
+.rf-gal-row.rf-gal-strip { align-self: flex-start; margin-right: 0; padding: 16px 0 12px 24px; }
 .rf-gal-paper { background-color: #FFFFFF; padding: 16px; border-radius: 6px; }
 
 .rf-w-1 { width: 122px; } .rf-w-2 { width: 276px; } .rf-w-3 { width: 430px; } .rf-w-4 { width: 584px; }
 .rf-w-5 { width: 738px; } .rf-w-6 { width: 892px; } .rf-w-7 { width: 1046px; } .rf-w-8 { width: 1200px; }
 .rf-w-9 { width: 1354px; } .rf-w-10 { width: 1508px; } .rf-w-11 { width: 1662px; } .rf-w-12 { width: 1816px; }
 
-/* lobby: a strip of "room" between the team columns for the AR plates */
-.rf-gal-room { height: 584px; }
+/* lobby: team columns at the seat token, a strip of "room" between them for the AR plates */
+.rf-gal-row > .rf-gal-seats { width: var(--rf-seat-w); }
+.rf-gal-row > .rf-gal-room { flex-grow: 1; flex-shrink: 1; height: 584px; }
 .rf-gal-at { position: absolute; }
 
 /* modes and armoury detail plates */
-.rf-gal-detail { padding: 28px 28px 0 28px; height: 561px; }
+.rf-gal-detail { padding: 28px 28px 0 28px; min-height: 561px; }
+.rf-gal-col.rf-gal-detail { padding-bottom: 28px; }
+.rf-gal-keep { flex-shrink: 0; } /* the weapon cards widen at LARGEST; the stat plate gives way, not this */
+.rf-gal-fit { max-height: 720px; } /* a detail plate scrolls once LARGEST text makes it taller */
 .rf-gal-para { margin-top: 14px; }
 .rf-gal-steppers { margin-top: 12px; border-top-width: var(--rf-hair); border-color: var(--rf-line); }
 .rf-gal-last { border-bottom-width: 0; }
@@ -43,15 +55,40 @@
 /* dialog sample on its focus scrim, over a mid-grey "room" so the scrim itself reads */
 .rf-gal-dialog { height: 680px; background-color: #6A6C70; border-radius: 6px; overflow: hidden; }
 .rf-gal-dialog .rf-dialog { width: 760px; }
+/* the dialog layer is transparent (the shell's one veil goes to focus); the sample paints that veil */
+.rf-gal-dialog .rf-dialog-layer { background-color: var(--rf-scrim-focus); }
 
 /* bright room: plates at .92 over white, the worst case in spec 2.2 */
 .rf-gal-bright { background-color: #FFFFFF; padding: 24px; border-radius: 6px; }
 .rf-gal-bright .rf-arplate { align-items: flex-start; margin-top: 16px; }
-.rf-gal-xl { padding-top: 24px; }
-.rf-gal-xl .rf-tag { align-self: flex-start; margin-top: 8px; }
+.rf-gal-pstep { align-self: flex-start; margin-bottom: 32px; }
 
 /* icons */
 .rf-gal-glyphs { flex-direction: row; flex-wrap: wrap; width: 1816px; }
-.rf-gal-glyph { width: 95px; height: 96px; align-items: center; justify-content: center; }
+.rf-gal-glyph { width: 106px; height: 104px; align-items: center; justify-content: center; }
+/* reference annotation, not game UI (render_pages skips rf-gal-ref for the text floor) */
+.rf-gal-glyph .rf-gal-glyph__name { font-size: 18px; letter-spacing: 0; margin-top: 6px; color: var(--rf-ink-3); }
 .rf-gal-ramps { margin-top: 24px; align-items: flex-end; }
 .rf-gal-ramp { margin-right: 32px; }
+
+/* state captions under each sample: PRESSED, LOADING, AT LIMIT ... */
+.rf-gal-st { align-items: flex-start; }
+.rf-gal-st__cap { margin-top: 8px; color: var(--rf-ink-3); }
+.rf-gal-st > .rf-btn { align-self: stretch; }
+
+/* seat kit silhouettes: dev placeholders from the weapon renders, 20 tall (RfSeat.Kit in the game) */
+.rf-gal-kit--wasp { background-image: url("Gallery/kit_wasp.png"); width: 31px; }
+.rf-gal-kit--halden { background-image: url("Gallery/kit_halden.png"); width: 50px; }
+.rf-gal-kit--corvin { background-image: url("Gallery/kit_corvin.png"); width: 63px; }
+.rf-gal-kit--bastion { background-image: url("Gallery/kit_bastion.png"); width: 96px; }
+
+/* settings: rows scroll inside the page, as they will on the real screen at LARGE and LARGEST */
+.rf-gal-scroll { height: 720px; }
+
+/* motion: a live shell runs in this stage on a device */
+.rf-gal-stage { height: 560px; background-color: #2A2B2E; border-radius: 6px; overflow: hidden; padding: 32px; }
+.rf-gal-stage__seat { width: 276px; }
+/* on a device RfGalleryHost runs a live RfShell here (the renderers show the stage at rest) */
+.rf-gal-stage__shell { position: absolute; left: 340px; top: 0; right: 0; bottom: 0; overflow: hidden; }
+.rf-gal-demo__plate { margin: 150px 32px 0 32px; padding: 24px; }
+.rf-gal-sheet { width: 560px; height: 100%; padding: 32px; justify-content: space-between; }

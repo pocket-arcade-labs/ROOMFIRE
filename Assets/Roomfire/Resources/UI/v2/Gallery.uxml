@@ -7,82 +7,90 @@
     <Style src="Gallery.uss" />
     <ui:VisualElement name="rf-gallery" class="rf-v2 rf-gal" picking-mode="Ignore">
         <ui:VisualElement name="page-actions" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 1 of 8" title="Actions"><rf:RfButton variant="Tertiary" inline="true" text="Balance" /><rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" /></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 1 of 12" title="Actions"><rf:RfButton variant="Tertiary" inline="true" text="Balance" /><rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" /></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
-                <ui:VisualElement class="rf-gal-row">
-                  <rf:RfButton class="rf-w-4" variant="Primary" icon="arrowr" text="Join Noa's room" />
-                  <rf:RfButton class="rf-w-3" variant="Primary" text="Play again" sub="Waiting for Gal, Yoav" />
-                  <rf:RfButton class="rf-w-3" variant="Primary" text="Resume" pressed="true" />
-                  <rf:RfButton class="rf-w-2" variant="Primary" text="Ready" loading="true" />
+                <ui:VisualElement class="rf-gal-row rf-gal-top">
+                  <ui:VisualElement class="rf-gal-st rf-w-3"><rf:RfButton variant="Primary" icon="arrowr" text="Join NOA&apos;s room" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PRIMARY" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st rf-w-4"><rf:RfButton variant="Primary" text="Play again" sub="Waiting for &#x2068;מאיה&#x2069;, Yoav" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SUB-LINE · HEBREW NAME" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st rf-w-3"><rf:RfButton variant="Primary" text="Resume" pressed="true" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PRESSED" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st rf-w-2"><rf:RfButton variant="Primary" text="Ready" loading="true" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="LOADING" /></ui:VisualElement>
                 </ui:VisualElement>
-                <ui:VisualElement class="rf-gal-row">
-                  <rf:RfButton class="rf-w-3" variant="Secondary" text="Host a room" />
-                  <rf:RfButton class="rf-w-2" variant="Secondary" icon="clips" text="Recap" sub="Building 64%" progress="0.64" />
-                  <rf:RfButton class="rf-w-3" variant="Primary" text="Start" sub="Needs 2 more synced" disabled="true" />
-                  <rf:RfButton class="rf-w-2" variant="Tertiary" icon="exit" text="Leave room" align-start="true" />
-                  <rf:RfButton class="rf-w-2" variant="Secondary" icon="save" text="Save" pressed="true" />
+                <ui:VisualElement class="rf-gal-row rf-gal-top">
+                  <ui:VisualElement class="rf-gal-st rf-w-3"><rf:RfButton variant="Secondary" text="Host a room" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SECONDARY" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st rf-w-3"><rf:RfButton variant="Secondary" icon="clips" text="Recap" sub="Building 64%" progress="0.64" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PROGRESS" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st rf-w-3"><rf:RfButton variant="Primary" text="Start match" disabled="true" disabled-reason="Need 1 more player" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="DISABLED · REASON" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st rf-w-2"><ui:VisualElement class="rf-plate rf-gal-on"><rf:RfButton variant="Tertiary" icon="exit" text="Leave room" align-start="true" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="TERTIARY" /></ui:VisualElement>
                 </ui:VisualElement>
-                <ui:VisualElement class="rf-gal-row">
-                  <rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" />
-                  <rf:RfButton variant="Tertiary" inline="true" icon="edit" text="Trim" />
-                  <rf:RfButton variant="Tertiary" inline="true" text="Balance" />
-                  <rf:RfIconButton icon="back" />
-                  <rf:RfIconButton icon="close" pressed="true" />
-                  <rf:RfIconButton icon="minus" secondary="true" />
-                  <rf:RfIconButton icon="plus" secondary="true" disabled="true" />
-                  <rf:RfIconButton icon="settings" />
-                  <ui:VisualElement class="rf-gal-paper">
-                    <rf:RfButton variant="Paper" inline="true" text="Done" />
-                  </ui:VisualElement>
+                <ui:VisualElement class="rf-gal-row rf-gal-top rf-plate rf-gal-strip">
+                  <ui:VisualElement class="rf-gal-st "><rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="INLINE" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st "><rf:RfButton variant="Tertiary" inline="true" icon="edit" text="Trim" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="INLINE TERTIARY" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st "><rf:RfIconButton icon="back" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="BACK" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st "><rf:RfIconButton icon="close" pressed="true" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PRESSED" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st "><rf:RfIconButton icon="minus" secondary="true" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SECONDARY" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st "><rf:RfIconButton icon="plus" secondary="true" disabled="true" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="AT LIMIT" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st "><ui:VisualElement class="rf-gal-paper"><rf:RfButton variant="Paper" inline="true" text="Done" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PAPER" /></ui:VisualElement>
                 </ui:VisualElement>
-                <ui:VisualElement class="rf-gal-row">
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="page-tags" class="rf-gal-page ">
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 2 of 12" title="Tags, notices, toasts"></rf:RfTopBand>
+            <ui:VisualElement class="rf-gal-body">
+                <ui:VisualElement class="rf-gal-row rf-gal-wrap">
                   <rf:RfTag variant="Line" text="Host" />
+                  <rf:RfTag variant="Line" text="Needs sync" />
+                  <rf:RfTag variant="Line" text="Syncing 7/12" />
                   <rf:RfTag variant="Ok" text="Synced" />
                   <rf:RfTag variant="Ok" text="At base" />
                   <rf:RfTag variant="Ink" text="MVP" />
-                  <rf:RfTag variant="Warn" text="Reconnecting" />
-                  <rf:RfTag variant="Line" text="Needs sync" />
+                  <rf:RfTag variant="Warn" text="Offline" />
                   <rf:RfLevelBadge level="7" />
                   <rf:RfLevelBadge level="23" />
                 </ui:VisualElement>
-                <ui:VisualElement class="rf-gal-row">
-                  <rf:RfNoticePlate class="rf-w-8" icon="base" text="Flags sit on your two base rings, 4.2 m apart.&#10;Kits carry over. Gun Game uses its own ladder." />
-                  <rf:RfToastHost class="rf-w-4 rf-gal-inline" preview-text="Dana and 2 others joined" />
+                <ui:VisualElement class="rf-gal-row rf-gal-top">
+                  <ui:VisualElement class="rf-w-6">
+                    <rf:RfNoticePlate icon="base" text="Flags sit on your two base rings, 4.2&#160;m apart.&#10;Kits carry over. Gun Game uses its own ladder." />
+                    <rf:RfNoticePlate class="rf-gal-mt" icon="hand" label="Keep still" text="Hold the phone steady while it syncs." />
+                  </ui:VisualElement>
+                  <ui:VisualElement class="rf-w-6">
+                    <rf:RfToastHost class="rf-gal-inline" preview-text="Dana and 2 others joined" />
+                    <rf:RfToastHost class="rf-gal-inline rf-gal-mt" preview-text="Phone is hot" preview-detail="Effects lowered. Take a break soon." preview-warn="true" />
+                    <rf:RfToastHost class="rf-gal-inline rf-gal-mt" preview-text="&#x2068;מאיה&#x2069; joined" />
+                  </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-lobby" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 2 of 8" title="Lobby"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 3 of 12" title="Lobby"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
-                  <ui:VisualElement class="rf-w-2">
+                  <ui:VisualElement class="rf-gal-seats">
                     <rf:RfTeamHeader team="Ally" team-name="Alpha" count="3/4" />
-                    <rf:RfSeat player="Noa" status="Host" rec="true" you="true" />
-                    <rf:RfSeat player="Itai" status="NeedsSync" rec="true" />
+                    <rf:RfSeat player="Noa" status="Host" rec="true" you="true" kit="rf-gal-kit--corvin" />
+                    <rf:RfSeat player="Itai" status="NeedsSync" rec="true" kit="rf-gal-kit--wasp" />
                     <rf:RfSeat player="Yoav" status="Syncing" sync="7" rec="true" />
                     <rf:RfSeat open="true" />
                   </ui:VisualElement>
-                  <ui:VisualElement class="rf-w-8 rf-gal-room">
-                    <rf:RfArPlate class="rf-gal-at" style="left: 120px; top: 40px;" player="Yoav" team="Ally" status="Synced" stem="64" />
-                    <rf:RfArPlate class="rf-gal-at" style="left: 640px; top: 96px;" player="Dana" team="Enemy" status="AtBase" stem="96" />
-                    <rf:RfArPlate class="rf-gal-at" style="left: 330px; top: 300px;" player="Gal" team="Enemy" mvp="true" stem="48" />
-                    <rf:RfProgressStepper class="rf-gal-at" style="left: 0; top: 465px;" step="2" sync="8" />
+                  <ui:VisualElement class="rf-gal-room">
+                    <rf:RfArPlate class="rf-gal-at" style="left: 10%; top: 40px;" player="Yoav" team="Ally" status="Syncing" sync="7" stem="64" />
+                    <rf:RfArPlate class="rf-gal-at" style="right: 4%; top: 150px;" player="Dana" team="Enemy" status="AtBase" stem="96" />
+                    <rf:RfArPlate class="rf-gal-at" style="left: 27%; top: 250px;" player="Gal" team="Enemy" mvp="true" />
                   </ui:VisualElement>
-                  <ui:VisualElement class="rf-w-2">
+                  <ui:VisualElement class="rf-gal-seats">
                     <rf:RfTeamHeader team="Enemy" team-name="Bravo" count="3/4" />
-                    <rf:RfSeat player="Dana" status="Synced" rec="true" />
-                    <rf:RfSeat player="מאיה" status="AtBase" face="Blurred" rec="true" />
-                    <rf:RfSeat player="Gal" status="Reconnecting" />
-                    <rf:RfSeat open="true" />
+                    <rf:RfSeat player="Dana" status="Synced" rec="true" kit="rf-gal-kit--halden" />
+                    <rf:RfSeat player="מאיה" status="AtBase" face="Blurred" rec="true" kit="rf-gal-kit--bastion" />
+                    <rf:RfSeat player="Gal" status="Reconnecting" kit="rf-gal-kit--corvin" />
+                    <rf:RfSeat open="true" locked="true" />
                   </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-modes" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 3 of 8" title="Mode"><ui:Label class="rf-t-eyebrow rf-gal-util" text="ONLY THE HOST CHANGES THIS" /></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 4 of 12" title="Mode"><ui:Label class="rf-t-eyebrow rf-gal-util" text="ONLY THE HOST CHANGES THIS" /></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
-                  <ui:VisualElement class="rf-gal-wrap rf-gal-modes">
+                  <ui:ScrollView class="rf-gal-modes rf-gal-scroll" vertical-scroller-visibility="Hidden">
+                  <ui:VisualElement class="rf-gal-wrap">
                     <rf:RfModeCard icon="tdm" mode="Team&#10;deathmatch" rule="First to 30" current="true" />
                     <rf:RfModeCard icon="ffa" mode="Free&#10;for all" rule="First to 10" />
                     <rf:RfModeCard icon="dom" mode="Domination" best-for="6" />
@@ -92,37 +100,41 @@
                     <rf:RfModeCard icon="gun" mode="Gun game" rule="Climb 6 guns" />
                     <rf:RfModeCard icon="refresh" mode="Party mix" rule="Rotates modes" />
                   </ui:VisualElement>
-                  <ui:VisualElement class="rf-w-4 rf-plate rf-gal-detail">
+                  </ui:ScrollView>
+                  <ui:ScrollView class="rf-w-4 rf-plate rf-gal-detail rf-gal-fit">
                     <ui:Label class="rf-t-title" text="CAPTURE THE FLAG" />
                     <ui:Label class="rf-t-body rf-t-body--ink rf-gal-para" text="Bring their flag to your base. Yours must be home to score." />
                     <ui:VisualElement class="rf-gal-steppers">
-                      <rf:RfValueStepper label="Captures" min="1" max="10" value="3" />
+                      <rf:RfValueStepper label="Captures" min="1" max="10" value="10" />
                       <rf:RfValueStepper label="Time cap" min="120" max="900" step="60" value="480" format="MinutesSeconds" />
                       <rf:RfListRow label="Auto" desc="Set by player count" class="rf-gal-last">
                         <rf:RfToggle on="true" />
                       </rf:RfListRow>
                     </ui:VisualElement>
-                  </ui:VisualElement>
+                  </ui:ScrollView>
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-armoury" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 4 of 8" title="Armoury"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 5 of 12" title="Armoury"><rf:RfBandTabs tabs="Weapon|Finish|Streaks" selected="0" /></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
-                  <ui:VisualElement class="rf-gal-wrap rf-gal-weapons">
-                    <rf:RfWeaponCard weapon-class="Sidearm" weapon="VK-9 Wasp" picked="true" />
-                    <rf:RfWeaponCard weapon-class="SMG" weapon="Halden PDW-4" />
-                    <rf:RfWeaponCard weapon-class="Assault rifle" weapon="Corvin LQ-37" equipped="true" />
-                    <rf:RfWeaponCard weapon-class="Shotgun" weapon="Bastion 12" />
+                  <ui:VisualElement class="rf-gal-col">
+                    <ui:VisualElement class="rf-gal-wrap rf-gal-weapons">
+                      <rf:RfWeaponCard weapon-class="Sidearm" weapon="VK-9 Wasp" image="UI/v2/Gallery/weapon_wasp" picked="true" />
+                      <rf:RfWeaponCard weapon-class="SMG" weapon="Halden PDW-4" image="UI/v2/Gallery/weapon_halden" />
+                      <rf:RfWeaponCard weapon-class="Assault rifle" weapon="Corvin LQ-37" image="UI/v2/Gallery/weapon_corvin" equipped="true" />
+                      <rf:RfWeaponCard weapon-class="Shotgun" weapon="Bastion 12" image="UI/v2/Gallery/weapon_bastion" />
+                    </ui:VisualElement>
+                    <ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="DEV PLACEHOLDER RENDERS, NOT FINAL ART" />
                   </ui:VisualElement>
                   <ui:VisualElement class="rf-w-5 rf-plate rf-gal-detail">
-                    <rf:RfStatBar stat="Damage" value="70" delta="+40" delta-dir="Up" fill="0.67" tick="0.29" />
-                    <rf:RfStatBar stat="Fire rate" value="220" unit="rpm" delta="−480" delta-dir="Down" fill="0.26" tick="0.82" />
-                    <rf:RfStatBar stat="Magazine" value="10" delta="−20" delta-dir="Down" fill="0.13" tick="0.4" />
-                    <rf:RfStatBar stat="Reload speed" value="2.6" unit="s" delta="+0.4" delta-dir="Down" fill="0.54" tick="0.64" />
+                    <rf:RfStatBar stat="Damage" value="70" delta="+40" fill="0.67" tick="0.29" />
+                    <rf:RfStatBar stat="Fire rate" value="220" unit="rpm" delta="−480" fill="0.26" tick="0.82" />
+                    <rf:RfStatBar stat="Magazine" value="10" delta="−20" fill="0.13" tick="0.4" />
+                    <rf:RfStatBar stat="Reload speed" value="2.6" unit="s" delta="−0.4" fill="0.54" tick="0.64" />
                   </ui:VisualElement>
-                  <ui:VisualElement class="rf-w-3 rf-gal-col">
+                  <ui:VisualElement class="rf-w-3 rf-gal-col rf-plate rf-gal-detail rf-gal-keep">
                     <ui:VisualElement class="rf-gal-badge">
                       <rf:RfLevelBadge level="24" large="true" />
                     </ui:VisualElement>
@@ -139,161 +151,193 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-settings" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 5 of 8" title="Settings"><rf:RfButton variant="Tertiary" inline="true" text="Reset tab" /></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 6 of 12" title="Settings"><rf:RfButton variant="Tertiary" inline="true" text="Reset tab" /></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <rf:RfTabList class="rf-w-3" tabs="Controls:aim|Audio:volume|Accessibility:access|Privacy:privacy|About:info" selected="0" />
-                  <ui:VisualElement class="rf-w-9">
+                  <ui:ScrollView class="rf-w-9 rf-gal-scroll">
                     <rf:RfListRow label="Fire hand" desc="The fire button sits under this thumb.">
                       <rf:RfSegmented options="Left|Right" selected="1" />
                     </rf:RfListRow>
-                    <rf:RfListRow label="Aim smoothing" desc="Steadies small hand shake." control-width="520">
-                      <rf:RfSlider value="0.4" ticks="11" />
+                    <rf:RfListRow label="Aim smoothing" desc="Steadies small hand shake." wide="true">
+                      <rf:RfSlider value="0.4" ticks="11" steps="10" readout="true" />
                     </rf:RfListRow>
-                    <rf:RfListRow label="Haptics" desc="Fire, hits and taps.">
-                      <rf:RfToggle on="true" />
+                    <rf:RfListRow label="Vibration" desc="Off, menus only, or menus and the match." wide="true">
+                      <rf:RfSegmented options="Off|UI|All" selected="2" />
                     </rf:RfListRow>
                     <rf:RfListRow label="Reduce motion" desc="Fades instead of slides. No count-ups.">
-                      <rf:RfToggle />
+                      <rf:RfToggle a11y-label="Reduce motion" />
                     </rf:RfListRow>
-                    <rf:RfListRow label="Player name" desc="Shown on your seat and plate." control-width="520">
-                      <rf:RfField class="rf-grow" value="NOA" hint="Your name" />
+                    <rf:RfListRow label="Your name" desc="Shown on your seat and plate." wide="true">
+                      <rf:RfField class="rf-grow" value="NOA" hint="Your name" max-length="12" counter="true" focused="true" />
                     </rf:RfListRow>
-                    <rf:RfListRow label="Text size" desc="Follows your phone; Largest is 1.4x." control-width="460">
+                    <rf:RfListRow label="Your name" desc="Latin or Hebrew letters only." wide="true">
+                      <rf:RfField class="rf-grow" value="Иван" hint="Your name" error="Use Latin or Hebrew letters" />
+                    </rf:RfListRow>
+                    <rf:RfListRow label="Text size" desc="Follows your phone. Largest is 1.4×." wide="true">
                       <rf:RfSegmented options="Default|Large|Largest" selected="0" />
                     </rf:RfListRow>
-                  </ui:VisualElement>
+                    <rf:RfListRow label="Show your face" desc="Nothing is chosen until you choose." wide="true">
+                      <rf:RfSegmented options="Show|Blur" />
+                    </rf:RfListRow>
+                  </ui:ScrollView>
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
-        <ui:VisualElement name="page-states" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 6 of 8" title="When something goes wrong"></rf:RfTopBand>
+        <ui:VisualElement name="page-errors" class="rf-gal-page ">
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 7 of 12" title="When something goes wrong"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
-                <ui:VisualElement class="rf-gal-row rf-gal-row--tight">
+                <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <rf:RfErrorCard icon="camera" kind="Full screen" title="Camera is off" body="ROOMFIRE can't see your room. Allow the camera in Settings." action="Open settings" />
-                  <rf:RfErrorCard icon="host" kind="Sheet" title="Noa's phone left" body="Holding the room for 0:38. Stay in place." action="Leave room" action-kind="Secondary" progress="0.84" />
+                  <rf:RfErrorCard icon="host" kind="Sheet" title="&#x2068;מאיה&#x2069;'s phone left" body="Holding the room for &lt;b&gt;0:38&lt;/b&gt;. Stay in place." action="Leave room" action-kind="Secondary" progress="0.84" />
                   <rf:RfErrorCard icon="scanret" kind="Banner · in match" title="Sync slipped" body="Shots may miss. Aim at a synced phone." action="Resync" />
-                  <rf:RfErrorCard icon="clips" kind="Empty" title="No clips yet" body="Turn on Record your view, then play a match." action="Privacy" action-kind="Secondary" />
+                  <rf:RfErrorCard icon="clips" kind="Empty" title="No clips yet" body="Turn on RECORD YOUR VIEW, then play a match." action="Privacy" action-kind="Secondary" />
                 </ui:VisualElement>
-                <ui:VisualElement class="rf-gal-row">
-                  <rf:RfErrorCard icon="thermal" kind="Toast · 6 s" title="Phone is hot" body="Effects lowered. Take a break soon." action="OK" action-kind="Tertiary" />
-                  <rf:RfErrorCard icon="battery" kind="Toast · 6 s" title="Battery 12%" body="About 10 min of play left." action="OK" action-kind="Tertiary" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="page-errors-2" class="rf-gal-page ">
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 8 of 12" title="When something goes wrong"></rf:RfTopBand>
+            <ui:VisualElement class="rf-gal-body">
+                <ui:VisualElement class="rf-gal-row rf-gal-top">
+                  <rf:RfErrorCard icon="thermal" kind="Toast · up to 6 s" title="Phone is hot" body="Effects lowered. Take a break soon." action="OK" action-kind="Tertiary" />
+                  <rf:RfErrorCard icon="battery" kind="Toast · up to 6 s" title="Battery 12%" body="About 10 min of play left." action="OK" action-kind="Tertiary" />
                   <rf:RfErrorCard icon="wifi" kind="Full screen" title="No local network" body="Phones can't find each other. Allow it in Settings." action="Open settings" />
-                  <rf:RfErrorCard icon="qr" kind="Sheet" title="Can't find the room" body="Join Noa's Wi-Fi, or type the room code." action="Type code" action-kind="Secondary" />
+                  <rf:RfErrorCard icon="qr" kind="Sheet" title="Can't find the room" body="Join NOA's Wi-Fi, or type the room code." action="Type code" action-kind="Secondary" />
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-contrast" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 7 of 8" title="Dialog, bright room, largest text"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 9 of 12" title="Dialog, bright room"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <ui:VisualElement class="rf-w-6 rf-gal-dialog">
                     <rf:RfDialog title="Delete this clip?" body="It is only on this phone. You can't get it back." action="Delete clip" />
                   </ui:VisualElement>
-                  <ui:VisualElement class="rf-w-3 rf-gal-bright rf-v2 rf-bright">
+                  <ui:VisualElement class="rf-w-4 rf-gal-bright rf-bright">
                     <rf:RfSeat player="Dana" status="Synced" rec="true" />
                     <rf:RfArPlate player="Yoav" team="Ally" status="Synced" stem="0" />
-                    <rf:RfNoticePlate class="rf-gal-mt" icon="info" text="Plates rise to .92&#10;in a bright room." />
-                  </ui:VisualElement>
-                  <ui:VisualElement class="rf-w-3 rf-v2 rf-text--xl rf-gal-xl">
-                    <rf:RfSeat player="Yoav" status="Synced" you="true" />
-                    <rf:RfTag variant="Ok" text="Synced" />
-                    <rf:RfButton class="rf-gal-mt" variant="Secondary" text="Change kit" />
+                    <rf:RfButton class="rf-gal-mt" variant="Primary" text="Start match" disabled="true" disabled-reason="Need 1 more player" />
                   </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:VisualElement name="page-join" class="rf-gal-page ">
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 10 of 12" title="Join steps"></rf:RfTopBand>
+            <ui:VisualElement class="rf-gal-body">
+                <rf:RfProgressStepper class="rf-gal-pstep" step="0" />
+                <rf:RfProgressStepper class="rf-gal-pstep" step="1" />
+                <rf:RfProgressStepper class="rf-gal-pstep" step="2" sync="8" />
+                <rf:RfProgressStepper class="rf-gal-pstep" step="3" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="page-motion" class="rf-gal-page ">
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 11 of 12" title="Motion"></rf:RfTopBand>
+            <ui:VisualElement class="rf-gal-body">
+                <ui:VisualElement class="rf-gal-row rf-gal-wrap" name="motion-controls">
+                  <rf:RfButton name="motion-push" variant="Secondary" inline="true" text="Push" />
+                  <rf:RfButton name="motion-pop" variant="Secondary" inline="true" text="Pop" />
+                  <rf:RfButton name="motion-dialog" variant="Secondary" inline="true" text="Dialog" />
+                  <rf:RfButton name="motion-sheet" variant="Secondary" inline="true" text="Sheet" />
+                  <rf:RfButton name="motion-toast" variant="Secondary" inline="true" text="Toast" />
+                  <rf:RfButton name="motion-snap" variant="Secondary" inline="true" text="Snap" />
+                  <rf:RfButton name="motion-join" variant="Secondary" inline="true" text="Join" />
+                </ui:VisualElement>
+                <ui:VisualElement name="motion-stage" class="rf-gal-stage">
+                  <rf:RfSeat name="motion-seat" class="rf-gal-stage__seat" player="Noa" status="Synced" you="true" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
         <ui:VisualElement name="page-icons" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 8 of 8" title="RF Line v2 · 87 glyphs"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 12 of 12" title="RF Line v2 · 87 glyphs"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-glyphs">
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="access" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="aim" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="ally" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="arrowr" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="back" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="base" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="battery" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="blur" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="bolt" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="camera" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="check" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="clearfloor" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="clips" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="clock" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="close" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="crown" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="ctf" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="defend" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="doc" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="dom" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="down" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="edit" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="enemy" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="exit" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="external" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="eye" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="face" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="faceblur" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="ffa" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="friends" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="gun" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="hand" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="haptics" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="home" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="host" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="info" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="inroom" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="kc" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="layout" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="levelup" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="lock" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="mail" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="medal" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="mic" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="minus" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="more" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="motion" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="next" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="nostranger" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="ondevice" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="palette" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="pausebars" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="phone" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="play" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="plus" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="privacy" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="pve" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="qr" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="rankup" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="ready" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="rec" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="rec2" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="refresh" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="ribbon" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="save" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="scan" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="scanret" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="sentry" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="series" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="settings" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="share" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="shield" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="snd" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="sofa" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="swap" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="sync" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="target" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="tdm" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="textsize" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="thermal" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="undo" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="unlock" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="up" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="user" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="volume" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="warn" size="48" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="wifi" size="48" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="access" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="access" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="aim" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="aim" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="ally" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="ally" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="arrowr" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="arrowr" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="back" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="back" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="base" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="base" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="battery" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="battery" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="blur" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="blur" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="bolt" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="bolt" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="camera" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="camera" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="check" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="check" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="clearfloor" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="clearfloor" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="clips" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="clips" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="clock" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="clock" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="close" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="close" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="crown" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="crown" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="ctf" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="ctf" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="defend" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="defend" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="doc" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="doc" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="dom" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="dom" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="down" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="down" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="edit" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="edit" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="enemy" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="enemy" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="exit" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="exit" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="external" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="external" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="eye" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="eye" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="face" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="face" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="faceblur" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="faceblur" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="ffa" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="ffa" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="friends" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="friends" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="gun" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="gun" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="hand" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="hand" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="haptics" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="haptics" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="home" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="home" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="host" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="host" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="info" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="info" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="inroom" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="inroom" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="kc" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="kc" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="layout" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="layout" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="levelup" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="levelup" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="lock" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="lock" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="mail" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="mail" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="medal" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="medal" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="mic" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="mic" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="minus" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="minus" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="more" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="more" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="motion" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="motion" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="next" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="next" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="nostranger" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="nostranger" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="ondevice" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="ondevice" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="palette" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="palette" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="pausebars" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="pausebars" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="phone" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="phone" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="play" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="play" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="plus" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="plus" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="privacy" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="privacy" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="pve" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="pve" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="qr" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="qr" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="rankup" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="rankup" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="ready" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="ready" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="rec" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="rec" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="rec2" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="rec2" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="refresh" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="refresh" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="ribbon" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="ribbon" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="save" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="save" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="scan" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="scan" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="scanret" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="scanret" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="sentry" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="sentry" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="series" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="series" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="settings" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="settings" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="share" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="share" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="shield" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="shield" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="snd" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="snd" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="sofa" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="sofa" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="swap" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="swap" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="sync" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="sync" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="target" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="target" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="tdm" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="tdm" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="textsize" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="textsize" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="thermal" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="thermal" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="undo" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="undo" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="unlock" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="unlock" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="up" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="up" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="user" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="user" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="volume" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="volume" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="warn" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="warn" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="wifi" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="wifi" /></ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement class="rf-gal-row rf-gal-ramps">
                   <rf:RfIcon class="rf-gal-ramp" icon="settings" size="32" />
@@ -308,7 +352,7 @@
                     <rf:RfIcon class="rf-gal-ramp rf-mark rf-mark--enemy" icon="enemy" size="0" />
                   </ui:VisualElement>
                   <rf:RfIcon class="rf-gal-ramp rf-recdot" icon="rec" size="0" />
-                  <rf:RfIcon class="rf-gal-ramp rf-c-accent" icon="crown" size="64" keyline="2.4" />
+                  <rf:RfIcon class="rf-gal-ramp" icon="crown" size="64" keyline="2.4" />
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
