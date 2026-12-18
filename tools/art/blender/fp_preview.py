@@ -6,7 +6,8 @@ First-person preview of a built weapon, framed and lit the way the game frames a
         [--model game|hdri] [--shader weapon|lit] [--estimate photo|none]
         [--brightness 0.5] [--cct 4000] [--interior file.hdr] [--reflection interior|photo] [--grain 1]
         [--probe x,y;x,y] [--hands | --no-hands] [--hand-poses grip_R,support_L] [--hand-file HandPoses.json]
-        [--anim fire|reload|reload-empty|inspect --anim-t 0.35] [--anim-no-offset]
+        [--anim fire|reload|reload-empty|inspect --anim-t 0.35] [--anim-no-offset] [--stats out.json]
+        [--smoothness-max 0.7] [--reflection-scale 1]
         (--model hdri only:) [--light interior] [--level 0.14] [--tint r,g,b] [--exposure 0]
 
 <root> holds Assets/Roomfire/Art/Weapons/<Name>/ (the repository, or a build's --out-root). The
@@ -77,6 +78,17 @@ importer (taken as the generator's: u = 0.5 looks down +z); the high tier's micr
 vertex-interpolated SH; 2x MSAA (Cycles' pixel filter stands in) and the shadow map's bias and
 cascades (Cycles traces the shadow); the camera feed's own white balance and exposure response.
 
+Screen aspect. The rig's hip pose is framed for the 19.5:9 reference (fp_camera.REFERENCE_ASPECT);
+on a narrower --size the hip x is scaled by min(1, aspect / reference), as ViewModelMotion does, so a
+16:9 render (--size 1920x1080) shows what a 16:9 phone shows. --pos is taken as given.
+
+Stats (--model game): the weapon's and the hands' pixels (an object index pass, coverage over 0.5)
+are measured on the final image: CIE L* of their luminance (p10, mean, p50, p90), their share of
+the frame, and the L* of the camera feed in a 15 px ring round them and over the whole frame. One
+"[fp_preview] stats {...}" line, and --stats writes the same JSON to a file. The look-development
+switches --smoothness-max (the shader's cap, 0.7) and --reflection-scale (multiplies the fallback
+interior reflection) are for experiments; the defaults are the game's.
+
 Hands (--hands, on by default when Assets/Roomfire/Art/Hands/HandPoses.json has poses for the
 weapon; --no-hands turns them off): FPHands.fbx is imported and skinned in numpy from the poses
 named by --hand-poses (grip_R and support_L by default; CorvinAR7 also has reload_magazine_L and
@@ -144,6 +156,9 @@ assert REFLECTION in ("interior", "photo"), "--reflection is interior or photo"
 # tools/ci/repo_checks.py fails if any of these no longer matches the game's value.
 LUMA = np.array([0.2126, 0.7152, 0.0722])
 SMOOTHNESS_MAX = 0.7                          # _SmoothnessMax (the Lit copy scales smoothness by it)
+SMOOTHNESS_CAP = float(opt("--smoothness-max", SMOOTHNESS_MAX))   # look-development experiments only
+REFLECTION_SCALE = float(opt("--reflection-scale", 1.0))          # x the fallback interior reflection
+STATS = opt("--stats", None)
 HIGHLIGHT_KNEE = 0.55                         # _HighlightKnee
 RIM_STRENGTH = 0.25                           # _RimStrength
 RIM_POWER = 8.0                               # _RimPower
@@ -168,6 +183,8 @@ EXPOSURE = float(opt("--exposure", 0.0))
 
 rig = json.load(open(os.path.join(ART, NAME + ".rig.json")))
 pos = floats(opt("--pos", ",".join(str(v) for v in rig.get(POSE, [0.0, 0.0, 0.4]))))
+if POSE == "hip" and "--pos" not in sys.argv:
+    pos = [round(v, 5) for v in fp_camera.hip_on_screen(pos, W / H)]     # ViewModelMotion's narrow-screen scale
 rot = floats(opt("--rot", ",".join(str(v) for v in rig.get(POSE + "Rot", [0.0, 0.0, 0.0]))))
 ANIM = None
 if "--anim" in sys.argv:
@@ -291,6 +308,7 @@ def make_material(art, prefix):
 mat = make_material(ART, NAME)
 weapon.data.materials.clear()
 weapon.data.materials.append(mat)
+weapon.pass_index = 1                                          # stats: weapon 1, hands 2
 
 # ----------------------------------------------------------------------------- pose, as Unity applies it
 
@@ -349,6 +367,7 @@ def add_hands():
         ob.data.update()
         ob.data.materials.clear()
         ob.data.materials.append(hmat)
+        ob.pass_index = 2
         used.add(ob)
     for o in new:
         if o not in used:
@@ -676,6 +695,47 @@ def norm(v):
     return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-8)
 
 
+def lstar(y):
+    """CIE L* of relative luminance."""
+    y = np.asarray(y, dtype=np.float64)
+    return np.where(y > 216 / 24389, 116 * np.cbrt(y) - 16, y * 24389 / 27)
+
+
+def tone_stats(out, back_lin, cov, index, note):
+    """L* of the weapon's and the hands' pixels on the final image against the feed round them."""
+    Y = out @ LUMA
+    feed = back_lin @ LUMA
+    solid = cov > 0.5
+    res = {"name": NAME, "pose": POSE, "size": [W, H], "pos": pos, "rot": rot, "estimate": note,
+           "smoothness_max": SMOOTHNESS_CAP, "reflection_scale": REFLECTION_SCALE,
+           "anim": opt("--anim", None), "anim_t": float(opt("--anim-t", 0)) if ANIM is not None else None}
+    for key, ids in (("weapon", (1,)), ("hands", (2,)), ("both", (1, 2))):
+        m = solid & np.isin(index, ids)
+        if m.sum() < 20:
+            continue
+        L = lstar(Y[m])
+        res[key] = {"cover_pct": round(100.0 * float(m.mean()), 2),
+                    "L_p10": round(float(np.percentile(L, 10)), 1), "L_mean": round(float(L.mean()), 1),
+                    "L_p50": round(float(np.percentile(L, 50)), 1), "L_p90": round(float(np.percentile(L, 90)), 1),
+                    "dark_pct": round(100.0 * float((Y[m] < 0.01).mean()), 1)}
+    any_ = cov > 0.02
+    if any_.any():
+        # a 15 px ring of feed round the silhouette (a box dilation, separable)
+        d = any_.astype(np.float32)
+        k = 15
+        for ax in (0, 1):
+            c = np.cumsum(np.pad(d, [(k + 1, k) if a == ax else (0, 0) for a in (0, 1)]), axis=ax)
+            d = (np.take(c, range(2 * k + 1, c.shape[ax]), axis=ax) - np.take(c, range(0, c.shape[ax] - 2 * k - 1), axis=ax)) > 0
+            d = d.astype(np.float32)
+        ring = (d > 0) & ~any_
+        res["feed_ring_L"] = round(float(lstar(feed[ring].mean())), 1)
+    res["feed_L"] = round(float(lstar(feed.mean())), 1)
+    print("[fp_preview] stats " + json.dumps(res))
+    if STATS:
+        with open(STATS, "w") as f:
+            json.dump(res, f, indent=1)
+
+
 def render_game():
     back = load_backdrop()
     if back is None:
@@ -715,6 +775,7 @@ def render_game():
     world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.0
     scene.world = world
     scene.render.use_compositing = False
+    scene.view_layers[0].use_pass_object_index = True
     s = scene.render.image_settings
     if hasattr(s, "media_type"):                               # Blender 5: multilayer is a media type
         s.media_type = "MULTI_LAYER_IMAGE"
@@ -747,7 +808,7 @@ def render_game():
     metallic = np.clip(msa[:, 0], 0, 1)
     smooth = np.clip(msa[:, 1], 0, 1)
     occlusion = np.clip(msa[:, 2], 0, 1)[:, None]
-    smooth = np.minimum(smooth, SMOOTHNESS_MAX) if SHADER == "weapon" else smooth * SMOOTHNESS_MAX
+    smooth = np.minimum(smooth, SMOOTHNESS_CAP) if SHADER == "weapon" else smooth * SMOOTHNESS_CAP
 
     # Shadow: Cycles' white diffuse under a strength-1 sun is N.L / pi times the light that gets there.
     ngl = Ng @ to_light
@@ -799,7 +860,7 @@ def render_game():
         wgt = np.where(lo[sel] == m, 1 - t[sel, 0], 0) + np.where(hi[sel] == m, t[sel, 0], 0)
         env[sel] += val * wgt[:, None]
     if REFLECTION == "interior":
-        env *= reflection                                      # reflectionIntensity: the custom cubemap only
+        env *= reflection * REFLECTION_SCALE                   # reflectionIntensity: the custom cubemap only
         if SHADER == "weapon":
             env *= refl_tint[None, :]                          # Lit does not read the tint
     else:
@@ -833,6 +894,15 @@ def render_game():
     cov = np.clip(alpha, 0, 1)[..., None]
     out = fg * cov + to_linear(back) * (1 - cov)
     save(to_srgb(out))
+    index = None
+    for k in ch:
+        if ".IndexOB." in k or ".Object Index." in k:
+            index = np.round(ch[k][::-1]).astype(int)          # bottom row first, as the arrays above
+            break
+    if index is not None:
+        tone_stats(out, to_linear(back), np.clip(alpha, 0, 1), index, note)
+    else:
+        print("[fp_preview] no object index pass, no stats (channels %s)" % sorted(ch)[:12])
     if PROBES:
         terms = {"diffuse": diffuse, "reflection": env_term, "rim": rim[:, None] * sh * occlusion if SHADER == "weapon"
                  else np.zeros_like(diffuse), "metallic": metallic[:, None], "smooth": smooth[:, None],
