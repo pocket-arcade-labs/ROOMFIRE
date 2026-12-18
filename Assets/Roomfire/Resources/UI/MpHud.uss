@@ -10,8 +10,9 @@
     border-radius: var(--rf-radius); padding: 12px 16px; min-height: 80px;
 }
 
-.rf-mp__lobby { justify-content: flex-start; }
 .rf-mp__qr { width: 480px; height: 480px; align-self: center; margin: var(--rf-space-2) 0; -unity-background-scale-mode: scale-to-fit; }
+/* The lobby's left column is the join code: caption, QR and room code, centred. */
+.rf-mp__join { align-items: center; }
 .rf-mp__code { -unity-text-align: middle-center; letter-spacing: 6px; margin-bottom: var(--rf-space-2); }
 .rf-mp__players { flex-direction: row; flex-wrap: wrap; justify-content: center; margin-bottom: var(--rf-space-2); }
 .rf-mp__player {
@@ -30,20 +31,28 @@
 }
 
 /* Marker screen is plain white so the camera sees maximum contrast. */
-.rf-mp__marker { position: absolute; left: 0; top: 0; right: 0; bottom: 0; align-items: center; justify-content: center; padding: var(--rf-space-6); }
+.rf-mp__marker { position: absolute; left: 0; top: 0; right: 0; bottom: 0; flex-direction: row; align-items: center; justify-content: center; padding: var(--rf-space-3) var(--rf-space-6); }
+/* Landscape: the 5 cm square takes most of the phone's short side, so it stands on its own on the
+   left and the words and DONE sit beside it. */
+.rf-mp__marker-side { width: 640px; margin-left: var(--rf-space-8); }
 .rf-mp__marker-title { font-size: var(--rf-type-title); -unity-font: var(--rf-font-bold); color: rgb(14, 15, 16); margin-bottom: var(--rf-space-1); }
-.rf-mp__marker-text { font-size: var(--rf-type-caption); -unity-font: var(--rf-font-medium); color: rgb(60, 62, 64); white-space: normal; -unity-text-align: middle-center; margin-bottom: var(--rf-space-6); }
-.rf-mp__marker-image { -unity-background-scale-mode: scale-to-fit; margin-bottom: var(--rf-space-6); }
+.rf-mp__marker-text { font-size: var(--rf-type-caption); -unity-font: var(--rf-font-medium); color: rgb(60, 62, 64); white-space: normal; margin-bottom: var(--rf-space-3); }
+.rf-mp__marker-image { -unity-background-scale-mode: scale-to-fit; flex-shrink: 0; }
 
-.rf-mp__scan { position: absolute; left: 0; top: 0; right: 0; bottom: 0; align-items: center; justify-content: space-between; padding: var(--rf-space-8) var(--rf-space-3); }
-.rf-mp__scan-top { align-self: stretch; padding: var(--rf-space-2) var(--rf-space-3); }
-.rf-mp__frame { width: 560px; height: 560px; border-width: 4px; border-color: var(--rf-ink); border-radius: var(--rf-radius); }
-.rf-mp__scan-cancel { align-self: stretch; }
+.rf-mp__scan { position: absolute; left: 0; top: 0; right: 0; bottom: 0; flex-direction: row; align-items: center; justify-content: space-between; padding: var(--rf-space-3); }
+/* Landscape: what to scan on the left, the frame in the middle of the screen, CANCEL on the right. */
+.rf-mp__scan-top { width: 520px; padding: var(--rf-space-2) var(--rf-space-3); }
+.rf-mp__frame { position: absolute; left: 50%; top: 50%; width: 560px; height: 560px; translate: -50% -50%; border-width: 4px; border-color: var(--rf-ink); border-radius: var(--rf-radius); }
+.rf-mp__scan-cancel { width: 400px; margin-top: 0; }
 
 .rf-mp__match { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 /* In-match labels read at a glance over live video: body size, not the caption floor. */
 .rf-mp__match .rf-caption { font-size: var(--rf-type-body); }
-.rf-mp__top { position: absolute; top: 192px; left: var(--rf-space-3); right: var(--rf-space-3); flex-direction: row; justify-content: space-between; }
+/* In-match layout for landscape (Hud.uss has the weapon controls): scores and clock top centre
+   between the mode plate and REC / MENU, the kill feed under MENU, health beside RELOAD, streaks at
+   the middle of the left edge, and the press-and-hold plate bottom centre between the thumbs. */
+.rf-mp__top { position: absolute; top: var(--rf-space-3); left: 50%; translate: -50% 0; flex-direction: row; align-items: flex-start; }
+.rf-mp__top > .rf-plate { margin: 0 var(--rf-space-1); }
 .rf-mp__score { min-width: 180px; align-items: center; border-top-width: 6px; }
 /* The viewer's own side is always the first (left) plate, so place says ally without colour. */
 .rf-mp__score--ally { border-top-color: var(--rf-ally); }
@@ -51,7 +60,7 @@
 .rf-mp__score-value { font-size: var(--rf-type-title); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
 .rf-mp__clock { min-width: 200px; align-items: center; }
 .rf-mp__clock-value { font-size: var(--rf-type-title); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
-.rf-mp__feed { position: absolute; top: 376px; right: var(--rf-space-3); align-items: flex-end; }
+.rf-mp__feed { position: absolute; top: 200px; right: var(--rf-space-3); align-items: flex-end; }
 .rf-mp__feed-line {
     font-size: var(--rf-type-body); -unity-font: var(--rf-font-semibold); color: var(--rf-ink); background-color: var(--rf-plate);
     padding: 6px 12px; margin-bottom: 6px; border-radius: var(--rf-radius); border-width: 2px; border-color: rgba(0, 0, 0, 0);
@@ -59,14 +68,14 @@
 /* A line about the local player (their kill, their death, their killstreak) is ringed in ink. */
 .rf-mp__feed-line--mine { border-color: var(--rf-ink); }
 .rf-mp__feed-line--empty { display: none; }
-.rf-mp__health { position: absolute; left: var(--rf-space-3); bottom: 420px; width: 232px; }
+.rf-mp__health { position: absolute; left: 222px; bottom: var(--rf-space-4); width: 232px; }
 .rf-mp__health-value { font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
 .rf-mp__health-track { height: 6px; background-color: var(--rf-hairline); margin-top: 6px; }
 .rf-mp__health-fill { height: 6px; width: 100%; background-color: var(--rf-ink); }
 .rf-mp--hurt .rf-mp__health-fill { background-color: var(--rf-danger); }
 /* Above the crosshair, clear of its widest spread (gap 120 + 14 tick), so it never meets the ammo
    prompt below it; MpHud moves it with the crosshair onto the screen centre. */
-.rf-mp__protected { position: absolute; left: 0; right: 0; top: 50%; margin-top: -224px; -unity-text-align: middle-center; color: var(--rf-ink); }
+.rf-mp__protected { position: absolute; left: 0; right: 0; top: 50%; margin-top: -200px; -unity-text-align: middle-center; color: var(--rf-ink); }
 
 /* Hit marker: drawn by HitMarker (hit, blocked, elimination), centred on the crosshair; room for the 1.5x elimination. */
 .rf-mp__hitmarker {
@@ -80,7 +89,7 @@
 .rf-mp__hold-track { width: 480px; height: 8px; background-color: var(--rf-hairline); margin-top: var(--rf-space-3); }
 .rf-mp__hold-fill { height: 8px; width: 0; background-color: var(--rf-ok); }
 
-.rf-mp__board { align-self: stretch; margin: var(--rf-space-3) 0; }
+.rf-mp__board { align-self: stretch; }
 .rf-mp__row { flex-direction: row; justify-content: space-between; padding: 10px 16px; border-bottom-width: 1px; border-bottom-color: var(--rf-hairline); }
 .rf-mp__row--me { background-color: var(--rf-plate); }
 /* Ally rows carry their bar on the left, enemy rows on the right, so the side reads without colour. */
@@ -90,8 +99,8 @@
 .rf-mp__cell--name { min-width: 320px; -unity-text-align: middle-left; }
 
 
-.rf-mp__objective { position: absolute; top: 324px; left: var(--rf-space-3); right: var(--rf-space-3); -unity-text-align: middle-center; white-space: normal; color: var(--rf-ink); padding: 8px 16px; }
-.rf-mp__interact { position: absolute; left: 50%; bottom: 620px; width: 480px; margin-left: -240px; min-height: var(--rf-touch-min); align-items: center; justify-content: center; border-width: 2px; border-color: var(--rf-ink); }
+.rf-mp__objective { position: absolute; top: 152px; left: 50%; max-width: 960px; translate: -50% 0; -unity-text-align: middle-center; white-space: normal; color: var(--rf-ink); padding: 8px 16px; }
+.rf-mp__interact { position: absolute; left: 50%; bottom: var(--rf-space-8); width: 480px; margin-left: -240px; min-height: var(--rf-touch-min); align-items: center; justify-content: center; border-width: 2px; border-color: var(--rf-ink); }
 .rf-mp__interact--pressed { background-color: var(--rf-plate-strong); }
 .rf-mp__interact-label { margin-bottom: 8px; }
 .rf-mp__interact-track { width: 400px; height: 6px; background-color: var(--rf-hairline); }
@@ -100,13 +109,13 @@
 .rf-mp__level { color: var(--rf-ink-dim); margin-bottom: var(--rf-space-2); letter-spacing: 2px; }
 .rf-mp__loadout { align-items: center; min-width: 520px; }
 .rf-mp__loadout-class { color: var(--rf-ink-dim); letter-spacing: 2px; }
-.rf-mp__streaks { position: absolute; right: var(--rf-space-3); top: 616px; align-items: flex-end; }
+.rf-mp__streaks { position: absolute; left: var(--rf-space-3); top: 50%; translate: 0 -50%; align-items: flex-start; }
 .rf-mp__streak {
     min-width: 260px; min-height: var(--rf-touch-min); margin-bottom: var(--rf-space-1);
     font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-ink); letter-spacing: 1px;
     background-color: var(--rf-plate-strong); border-width: 2px; border-color: var(--rf-ink); border-radius: var(--rf-radius);
 }
-.rf-mp__overcharge { position: absolute; left: 0; right: 0; top: 62%; -unity-text-align: middle-center; color: var(--rf-accent); letter-spacing: 3px; }
+.rf-mp__overcharge { position: absolute; left: 0; right: 0; top: 70%; -unity-text-align: middle-center; color: var(--rf-accent); letter-spacing: 3px; }
 .rf-mp__xp { margin-top: var(--rf-space-1); }
 .rf-mp__xp-track { align-self: stretch; height: 6px; background-color: var(--rf-hairline); margin: var(--rf-space-1) 0 var(--rf-space-2); }
 .rf-mp__xp-fill { height: 6px; width: 0; background-color: var(--rf-ink); }

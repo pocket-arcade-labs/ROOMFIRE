@@ -54,24 +54,31 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <ui:VisualElement name="menu" class="rf-overlay rf-hidden">
-            <ui:VisualElement name="brand" />
-            <ui:Button name="menu-cam" text="CAM MODE" class="rf-cta" />
-            <ui:Button name="menu-pve" text="DEFEND THE ROOM" class="rf-cta rf-cta--secondary" />
-            <ui:Button name="menu-mp" text="PLAY WITH FRIENDS" class="rf-cta rf-cta--secondary" />
-            <ui:Label name="menu-note" text="" class="rf-menu-note" />
+        <!-- Landscape: the brand on the left, the choices on the right. -->
+        <ui:VisualElement name="menu" class="rf-overlay rf-columns rf-hidden">
+            <ui:VisualElement class="rf-col rf-col--lead">
+                <ui:VisualElement name="brand" />
+            </ui:VisualElement>
+            <ui:VisualElement class="rf-col">
+                <ui:Button name="menu-cam" text="CAM MODE" class="rf-cta" />
+                <ui:Button name="menu-pve" text="DEFEND THE ROOM" class="rf-cta rf-cta--secondary" />
+                <ui:Button name="menu-mp" text="PLAY WITH FRIENDS" class="rf-cta rf-cta--secondary" />
+                <ui:Label name="menu-note" text="" class="rf-menu-note" />
+            </ui:VisualElement>
         </ui:VisualElement>
 
         <ui:VisualElement name="safety" class="rf-overlay rf-hidden">
-            <ui:Label text="Before you play" class="rf-title" />
-            <ui:Label text="Play indoors, with friends who agreed to play." class="rf-label" />
-            <ui:Label text="Clear the space. Mind furniture, stairs, windows and pets." class="rf-label" />
-            <ui:Label text="Never point your phone at people who are not playing." class="rf-label" />
-            <ui:Label text="The camera is processed on this phone only. Nothing is uploaded." class="rf-label" />
-            <ui:Button name="safety-ok" text="I UNDERSTAND" class="rf-cta" />
+            <ui:VisualElement class="rf-measure">
+                <ui:Label text="Before you play" class="rf-title" />
+                <ui:Label text="Play indoors, with friends who agreed to play." class="rf-label" />
+                <ui:Label text="Clear the space. Mind furniture, stairs, windows and pets." class="rf-label" />
+                <ui:Label text="Never point your phone at people who are not playing." class="rf-label" />
+                <ui:Label text="The camera is processed on this phone only. Nothing is uploaded." class="rf-label" />
+                <ui:Button name="safety-ok" text="I UNDERSTAND" class="rf-cta" />
+            </ui:VisualElement>
         </ui:VisualElement>
 
-        <ui:VisualElement name="toast" class="rf-plate rf-hidden" style="position: absolute; left: 24px; right: 24px; top: 192px;">
+        <ui:VisualElement name="toast" class="rf-plate rf-hidden">
             <ui:Label name="toast-text" text="" class="rf-label" />
         </ui:VisualElement>
     </ui:VisualElement>

@@ -1,6 +1,7 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <!-- In-match pause sheet (spec §5.1): resume, re-anchor, colour preset, and leave behind a
-         confirmation. Tapping the dimmed space above the sheet resumes. -->
+         confirmation. Landscape: a sheet down the right side, under the right thumb; tapping the
+         dimmed space beside it resumes. -->
     <ui:VisualElement name="pause" class="rf-pause rf-hidden">
         <ui:VisualElement name="pause-sheet" class="rf-pause__sheet">
             <ui:VisualElement name="pause-main" class="rf-pause__page">

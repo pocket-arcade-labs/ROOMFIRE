@@ -24,28 +24,35 @@
         <ui:Label name="pve-banner" text="" class="rf-pve__banner rf-glyph rf-hidden" picking-mode="Ignore" />
 
         <ui:VisualElement name="pve-scan" class="rf-overlay rf-pve__scan rf-hidden">
-            <ui:Label text="SCAN THE ROOM" class="rf-title" />
-            <ui:Label text="Point the camera at the floor, then slowly at two walls. Keep walking space clear." class="rf-label" />
-            <ui:VisualElement class="rf-pve__checks">
-                <ui:Label name="pve-scan-floor" text="FLOOR 0 / 1" class="rf-pve__check" />
-                <ui:Label name="pve-scan-walls" text="WALLS 0 / 2" class="rf-pve__check" />
+            <ui:VisualElement class="rf-measure">
+                <ui:Label text="SCAN THE ROOM" class="rf-title" />
+                <ui:Label text="Point the camera at the floor, then slowly at two walls. Keep walking space clear." class="rf-label" />
+                <ui:VisualElement class="rf-pve__checks">
+                    <ui:Label name="pve-scan-floor" text="FLOOR 0 / 1" class="rf-pve__check" />
+                    <ui:Label name="pve-scan-walls" text="WALLS 0 / 2" class="rf-pve__check" />
+                </ui:VisualElement>
+                <ui:VisualElement class="rf-pve__progress"><ui:VisualElement name="pve-scan-fill" class="rf-pve__progress-fill" /></ui:VisualElement>
+                <ui:Button name="pve-scan-start" text="START NOW" class="rf-cta rf-cta--secondary" />
             </ui:VisualElement>
-            <ui:VisualElement class="rf-pve__progress"><ui:VisualElement name="pve-scan-fill" class="rf-pve__progress-fill" /></ui:VisualElement>
-            <ui:Button name="pve-scan-start" text="START NOW" class="rf-cta rf-cta--secondary" />
         </ui:VisualElement>
 
-        <ui:VisualElement name="pve-over" class="rf-overlay rf-hidden">
-            <ui:Label text="RUN OVER" class="rf-title" />
-            <ui:VisualElement class="rf-pve__stats">
-                <ui:VisualElement class="rf-pve__stat"><ui:Label name="pve-over-wave" text="0" class="rf-pve__stat-value" /><ui:Label text="WAVE" class="rf-caption" /></ui:VisualElement>
-                <ui:VisualElement class="rf-pve__stat"><ui:Label name="pve-over-best" text="0" class="rf-pve__stat-value" /><ui:Label text="BEST" class="rf-caption" /></ui:VisualElement>
-                <ui:VisualElement class="rf-pve__stat"><ui:Label name="pve-over-kills" text="0" class="rf-pve__stat-value" /><ui:Label text="KILLS" class="rf-caption" /></ui:VisualElement>
-                <ui:VisualElement class="rf-pve__stat"><ui:Label name="pve-over-score" text="0" class="rf-pve__stat-value" /><ui:Label text="SCORE" class="rf-caption" /></ui:VisualElement>
+        <!-- Landscape: the result on the left, the actions on the right. -->
+        <ui:VisualElement name="pve-over" class="rf-overlay rf-columns rf-hidden">
+            <ui:VisualElement class="rf-col rf-col--lead">
+                <ui:Label text="RUN OVER" class="rf-title" />
+                <ui:VisualElement class="rf-pve__stats">
+                    <ui:VisualElement class="rf-pve__stat"><ui:Label name="pve-over-wave" text="0" class="rf-pve__stat-value" /><ui:Label text="WAVE" class="rf-caption" /></ui:VisualElement>
+                    <ui:VisualElement class="rf-pve__stat"><ui:Label name="pve-over-best" text="0" class="rf-pve__stat-value" /><ui:Label text="BEST" class="rf-caption" /></ui:VisualElement>
+                    <ui:VisualElement class="rf-pve__stat"><ui:Label name="pve-over-kills" text="0" class="rf-pve__stat-value" /><ui:Label text="KILLS" class="rf-caption" /></ui:VisualElement>
+                    <ui:VisualElement class="rf-pve__stat"><ui:Label name="pve-over-score" text="0" class="rf-pve__stat-value" /><ui:Label text="SCORE" class="rf-caption" /></ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Label name="pve-over-record" text="NEW BEST" class="rf-pve__record rf-hidden" />
             </ui:VisualElement>
-            <ui:Label name="pve-over-record" text="NEW BEST" class="rf-pve__record rf-hidden" />
-            <ui:Button name="pve-again" text="PLAY AGAIN" class="rf-cta" />
-            <ui:Button name="pve-recap" text="WATCH RECAP" class="rf-cta rf-cta--secondary" />
-            <ui:Button name="pve-menu" text="MENU" class="rf-cta rf-cta--secondary" />
+            <ui:VisualElement class="rf-col">
+                <ui:Button name="pve-again" text="PLAY AGAIN" class="rf-cta" />
+                <ui:Button name="pve-recap" text="WATCH RECAP" class="rf-cta rf-cta--secondary" />
+                <ui:Button name="pve-menu" text="MENU" class="rf-cta rf-cta--secondary" />
+            </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

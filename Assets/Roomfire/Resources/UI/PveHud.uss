@@ -1,10 +1,12 @@
 /* Defend the Room overlay. Tokens from Tokens.uss; flat plates and hairlines, no glow. */
 .rf-pve { flex-grow: 1; }
 .rf-pve__top {
-    position: absolute; top: 192px; left: var(--rf-space-3); right: var(--rf-space-3);
-    flex-direction: row; justify-content: space-between; align-items: flex-start;
+    /* Landscape: top centre, between the mode plate and REC / MENU. */
+    position: absolute; top: var(--rf-space-3); left: 50%; translate: -50% 0;
+    flex-direction: row; align-items: flex-start;
 }
 .rf-pve__health { width: 232px; }
+.rf-pve__top > .rf-plate { margin: 0 var(--rf-space-1); }
 .rf-pve__health-value { font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
 .rf-pve__health-track { height: 6px; background-color: var(--rf-hairline); margin-top: 6px; }
 .rf-pve__health-fill { height: 6px; width: 100%; background-color: var(--rf-ink); }
@@ -25,6 +27,7 @@
 .rf-pve__banner--out { opacity: 0; translate: 0 -24px; }
 
 .rf-pve__scan { justify-content: flex-end; padding-bottom: var(--rf-space-8); }
+.rf-pve__scan > .rf-measure { max-width: 1280px; }
 .rf-pve__checks { flex-direction: row; margin-bottom: var(--rf-space-2); }
 .rf-pve__check {
     font-size: var(--rf-type-caption); -unity-font: var(--rf-font-semibold); color: var(--rf-ink-dim);

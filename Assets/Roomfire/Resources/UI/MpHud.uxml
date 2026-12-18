@@ -4,48 +4,60 @@
     <ui:VisualElement name="mp" class="rf-mp" picking-mode="Ignore">
 
         <!-- Home: host or join -->
-        <ui:VisualElement name="mp-home" class="rf-overlay rf-hidden">
-            <ui:Label text="PLAY WITH FRIENDS" class="rf-title" />
-            <ui:Label text="Everyone on the same Wi-Fi or one phone's hotspot. Up to 8 players." class="rf-label" />
-            <ui:Label name="mp-level" text="LEVEL 1" class="rf-caption rf-mp__level" />
-            <ui:TextField name="mp-name" label="YOUR NAME" max-length="16" class="rf-mp__name" />
-            <ui:Button name="mp-host" text="HOST A ROOM" class="rf-cta" />
-            <ui:Button name="mp-join" text="JOIN WITH QR CODE" class="rf-cta rf-cta--secondary" />
-            <ui:Button name="mp-home-back" text="BACK" class="rf-cta rf-cta--secondary" />
-            <ui:Label name="mp-home-note" text="" class="rf-menu-note" />
+        <ui:VisualElement name="mp-home" class="rf-overlay rf-columns rf-hidden">
+            <ui:VisualElement class="rf-col rf-col--lead">
+                <ui:Label text="PLAY WITH FRIENDS" class="rf-title" />
+                <ui:Label text="Everyone on the same Wi-Fi or one phone's hotspot. Up to 8 players." class="rf-label" />
+                <ui:Label name="mp-level" text="LEVEL 1" class="rf-caption rf-mp__level" />
+            </ui:VisualElement>
+            <ui:VisualElement class="rf-col">
+                <ui:TextField name="mp-name" label="YOUR NAME" max-length="16" class="rf-mp__name" />
+                <ui:Button name="mp-host" text="HOST A ROOM" class="rf-cta" />
+                <ui:Button name="mp-join" text="JOIN WITH QR CODE" class="rf-cta rf-cta--secondary" />
+                <ui:Button name="mp-home-back" text="BACK" class="rf-cta rf-cta--secondary" />
+                <ui:Label name="mp-home-note" text="" class="rf-menu-note" />
+            </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- Host lobby -->
-        <ui:VisualElement name="mp-lobby" class="rf-overlay rf-mp__lobby rf-hidden">
-            <ui:Label text="SCAN TO JOIN" class="rf-caption" />
-            <ui:VisualElement name="mp-qr" class="rf-mp__qr" />
-            <ui:Label name="mp-code" text="ROOM ------" class="rf-label rf-mp__code" />
-            <ui:VisualElement name="mp-players" class="rf-mp__players" />
-            <ui:VisualElement class="rf-mp__mode-row">
-                <ui:Button name="mp-mode-prev" text="&lt;" class="rf-mp__arrow" />
-                <ui:Label name="mp-mode" text="TEAM DEATHMATCH" class="rf-label rf-mp__mode" />
-                <ui:Button name="mp-mode-next" text="&gt;" class="rf-mp__arrow" />
+        <!-- Host lobby. Landscape: the join code on the left, players, mode, loadout and the actions on the right. -->
+        <ui:VisualElement name="mp-lobby" class="rf-overlay rf-columns rf-mp__lobby rf-hidden">
+            <ui:VisualElement class="rf-col rf-col--lead rf-mp__join">
+                <ui:Label text="SCAN TO JOIN" class="rf-caption" />
+                <ui:VisualElement name="mp-qr" class="rf-mp__qr" />
+                <ui:Label name="mp-code" text="ROOM ------" class="rf-label rf-mp__code" />
             </ui:VisualElement>
-            <ui:VisualElement class="rf-mp__mode-row">
-                <ui:Button name="mp-lobby-weapon-prev" text="&lt;" class="rf-mp__arrow" />
-                <ui:VisualElement class="rf-mp__loadout">
-                    <ui:Label name="mp-lobby-weapon" text="CORVIN LQ-37" class="rf-label rf-mp__mode" />
-                    <ui:Label name="mp-lobby-weapon-class" text="ASSAULT RIFLE" class="rf-caption rf-mp__loadout-class" />
+            <ui:VisualElement class="rf-col">
+                <ui:VisualElement name="mp-players" class="rf-mp__players" />
+                <ui:VisualElement class="rf-mp__mode-row">
+                    <ui:Button name="mp-mode-prev" text="&lt;" class="rf-mp__arrow" />
+                    <ui:Label name="mp-mode" text="TEAM DEATHMATCH" class="rf-label rf-mp__mode" />
+                    <ui:Button name="mp-mode-next" text="&gt;" class="rf-mp__arrow" />
                 </ui:VisualElement>
-                <ui:Button name="mp-lobby-weapon-next" text="&gt;" class="rf-mp__arrow" />
+                <ui:VisualElement class="rf-mp__mode-row">
+                    <ui:Button name="mp-lobby-weapon-prev" text="&lt;" class="rf-mp__arrow" />
+                    <ui:VisualElement class="rf-mp__loadout">
+                        <ui:Label name="mp-lobby-weapon" text="CORVIN LQ-37" class="rf-label rf-mp__mode" />
+                        <ui:Label name="mp-lobby-weapon-class" text="ASSAULT RIFLE" class="rf-caption rf-mp__loadout-class" />
+                    </ui:VisualElement>
+                    <ui:Button name="mp-lobby-weapon-next" text="&gt;" class="rf-mp__arrow" />
+                </ui:VisualElement>
+                <ui:Button name="mp-start" text="START MATCH" class="rf-cta" />
+                <ui:VisualElement class="rf-cta-row">
+                    <ui:Button name="mp-show-marker" text="SHOW ORIGIN MARKER" class="rf-cta rf-cta--secondary" />
+                    <ui:Button name="mp-close" text="CLOSE ROOM" class="rf-cta rf-cta--secondary" />
+                </ui:VisualElement>
+                <ui:Label name="mp-lobby-note" text="" class="rf-menu-note" />
             </ui:VisualElement>
-            <ui:Button name="mp-show-marker" text="SHOW ORIGIN MARKER" class="rf-cta rf-cta--secondary" />
-            <ui:Button name="mp-start" text="START MATCH" class="rf-cta" />
-            <ui:Button name="mp-close" text="CLOSE ROOM" class="rf-cta rf-cta--secondary" />
-            <ui:Label name="mp-lobby-note" text="" class="rf-menu-note" />
         </ui:VisualElement>
 
         <!-- Host: marker on screen at a fixed physical size -->
         <ui:VisualElement name="mp-marker" class="rf-mp__marker rf-hidden">
-            <ui:Label text="HOLD THIS PHONE STILL" class="rf-mp__marker-title" />
-            <ui:Label text="Friends point their camera at this square until it locks." class="rf-mp__marker-text" />
             <ui:VisualElement name="mp-marker-image" class="rf-mp__marker-image" />
-            <ui:Button name="mp-marker-done" text="DONE" class="rf-cta" />
+            <ui:VisualElement class="rf-mp__marker-side">
+                <ui:Label text="HOLD THIS PHONE STILL" class="rf-mp__marker-title" />
+                <ui:Label text="Friends point their camera at this square until it locks." class="rf-mp__marker-text" />
+                <ui:Button name="mp-marker-done" text="DONE" class="rf-cta" />
+            </ui:VisualElement>
         </ui:VisualElement>
 
         <!-- Client: scanning the join QR or the origin marker -->
@@ -59,20 +71,24 @@
         </ui:VisualElement>
 
         <!-- Client: in the room, waiting for the host -->
-        <ui:VisualElement name="mp-wait" class="rf-overlay rf-hidden">
-            <ui:Label text="IN THE ROOM" class="rf-title" />
-            <ui:Label name="mp-wait-text" text="Waiting for the host to start." class="rf-label" />
-            <ui:VisualElement name="mp-wait-players" class="rf-mp__players" />
-            <ui:VisualElement class="rf-mp__mode-row">
-                <ui:Button name="mp-wait-weapon-prev" text="&lt;" class="rf-mp__arrow" />
-                <ui:VisualElement class="rf-mp__loadout">
-                    <ui:Label name="mp-wait-weapon" text="CORVIN LQ-37" class="rf-label rf-mp__mode" />
-                    <ui:Label name="mp-wait-weapon-class" text="ASSAULT RIFLE" class="rf-caption rf-mp__loadout-class" />
-                </ui:VisualElement>
-                <ui:Button name="mp-wait-weapon-next" text="&gt;" class="rf-mp__arrow" />
+        <ui:VisualElement name="mp-wait" class="rf-overlay rf-columns rf-hidden">
+            <ui:VisualElement class="rf-col rf-col--lead">
+                <ui:Label text="IN THE ROOM" class="rf-title" />
+                <ui:Label name="mp-wait-text" text="Waiting for the host to start." class="rf-label" />
+                <ui:VisualElement name="mp-wait-players" class="rf-mp__players" />
             </ui:VisualElement>
-            <ui:Button name="mp-rescan" text="RE-SCAN ORIGIN MARKER" class="rf-cta rf-cta--secondary" />
-            <ui:Button name="mp-leave" text="LEAVE" class="rf-cta rf-cta--secondary" />
+            <ui:VisualElement class="rf-col">
+                <ui:VisualElement class="rf-mp__mode-row">
+                    <ui:Button name="mp-wait-weapon-prev" text="&lt;" class="rf-mp__arrow" />
+                    <ui:VisualElement class="rf-mp__loadout">
+                        <ui:Label name="mp-wait-weapon" text="CORVIN LQ-37" class="rf-label rf-mp__mode" />
+                        <ui:Label name="mp-wait-weapon-class" text="ASSAULT RIFLE" class="rf-caption rf-mp__loadout-class" />
+                    </ui:VisualElement>
+                    <ui:Button name="mp-wait-weapon-next" text="&gt;" class="rf-mp__arrow" />
+                </ui:VisualElement>
+                <ui:Button name="mp-rescan" text="RE-SCAN ORIGIN MARKER" class="rf-cta rf-cta--secondary" />
+                <ui:Button name="mp-leave" text="LEAVE" class="rf-cta rf-cta--secondary" />
+            </ui:VisualElement>
         </ui:VisualElement>
 
         <!-- Match HUD -->
@@ -133,17 +149,22 @@
         </ui:VisualElement>
 
         <!-- Results -->
-        <ui:VisualElement name="mp-over" class="rf-overlay rf-hidden">
-            <ui:Label name="mp-over-title" text="VICTORY" class="rf-display" />
-            <ui:Label name="mp-over-mvp" text="" class="rf-label" />
-            <ui:Label name="mp-over-xp" text="" class="rf-label rf-mp__xp" />
-            <ui:VisualElement class="rf-mp__xp-track">
-                <ui:VisualElement name="mp-over-xp-fill" class="rf-mp__xp-fill" />
+        <!-- Landscape: the scoreboard on the left, the result and the actions on the right. -->
+        <ui:VisualElement name="mp-over" class="rf-overlay rf-columns rf-hidden">
+            <ui:VisualElement class="rf-col rf-col--lead">
+                <ui:VisualElement name="mp-board" class="rf-mp__board" />
             </ui:VisualElement>
-            <ui:VisualElement name="mp-board" class="rf-mp__board" />
-            <ui:Button name="mp-over-lobby" text="BACK TO ROOM" class="rf-cta" />
-            <ui:Button name="mp-over-recap" text="WATCH RECAP" class="rf-cta rf-cta--secondary" />
-            <ui:Button name="mp-over-leave" text="LEAVE" class="rf-cta rf-cta--secondary" />
+            <ui:VisualElement class="rf-col">
+                <ui:Label name="mp-over-title" text="VICTORY" class="rf-display" />
+                <ui:Label name="mp-over-mvp" text="" class="rf-label" />
+                <ui:Label name="mp-over-xp" text="" class="rf-label rf-mp__xp" />
+                <ui:VisualElement class="rf-mp__xp-track">
+                    <ui:VisualElement name="mp-over-xp-fill" class="rf-mp__xp-fill" />
+                </ui:VisualElement>
+                <ui:Button name="mp-over-lobby" text="BACK TO ROOM" class="rf-cta" />
+                <ui:Button name="mp-over-recap" text="WATCH RECAP" class="rf-cta rf-cta--secondary" />
+                <ui:Button name="mp-over-leave" text="LEAVE" class="rf-cta rf-cta--secondary" />
+            </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

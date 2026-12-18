@@ -77,7 +77,7 @@ namespace Roomfire.UI
                 Close();
                 LeaveConfirmed?.Invoke();
             };
-            // A tap on the dimmed space above the sheet resumes, like RESUME.
+            // A tap on the dimmed space beside the sheet resumes, like RESUME.
             root.RegisterCallback<ClickEvent>(e => { if (e.target == _pause || e.target == root) Close(); });
         }
 

@@ -1,13 +1,17 @@
 /* Pause sheet. Tokens from Tokens.uss; flat plate, hairline, no glow. The dim backdrop behind it
    is the document root's (SafeArea.cs), so it reaches the screen edges. */
-.rf-pause { flex-grow: 1; justify-content: flex-end; }
+/* Landscape: a full-height sheet on the right, where the right thumb already is; the live view
+   stays visible on the left. */
+.rf-pause { flex-grow: 1; flex-direction: row; justify-content: flex-end; }
 .rf-pause__sheet {
+    width: 760px;
+    justify-content: center;
     background-color: var(--rf-plate-strong);
     border-width: var(--rf-hairline-width);
     border-color: var(--rf-hairline);
     border-radius: var(--rf-radius);
-    padding: var(--rf-space-4) var(--rf-space-4) var(--rf-space-3);
-    margin: 0 var(--rf-space-2) var(--rf-space-2);
+    padding: var(--rf-space-3) var(--rf-space-4);
+    margin: var(--rf-space-2);
 }
 .rf-pause__page { align-items: stretch; }
 .rf-pause__note {
