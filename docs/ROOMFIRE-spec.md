@@ -20,6 +20,7 @@ No servers, no accounts: one phone hosts over local Wi-Fi or a hotspot.
 | Engine | Unity 6.3 LTS (6000.3.x), URP |
 | AR | AR Foundation 6 (ARKit on iOS, ARCore on Android) |
 | Minimum devices | iPhone 12 (A14), Pixel 6 (Tensor G1) |
+| Orientation | Landscape only, either way up (autorotates between landscape left and right; DECISIONS 85) |
 | Frame rate | 60 fps target, 30 fps floor |
 | Thermal | Stable for a 10-minute match at 60 fps (no throttle to < 30 fps) |
 | LAN hit latency | < 80 ms from trigger press on shooter to hit confirm on shooter |
@@ -62,8 +63,9 @@ hands in the lower right of the frame.
   record button. See §9 for UI rules.
 - **Aim:** AIM toggles a 1.5× digital zoom on the overlay camera, tighter spread,
   weapon moves to centre sight line.
-- **Clip recording:** 9:16 vertical capture of camera feed + weapon + HUD-free
-  composite, last 15 s ring buffer or manual start/stop, max 60 s, H.264 MP4,
+- **Clip recording:** 16:9 landscape capture (the game's own view) of camera
+  feed + weapon + HUD-free composite, with an optional 9:16 centre-crop export
+  on the share screen (DECISIONS 85), last 15 s ring buffer or manual start/stop, max 60 s, H.264 MP4,
   share via native share sheet. Recording consent: see §8.
 
 ## 4. Milestone 2 — PvE "Defend the Room"
@@ -197,7 +199,9 @@ contact shadows on detected planes.
 ## 9. UI rules
 
 - One type family (Inter, SIL OFL), weights 500/600/700 only.
-- 8 pt grid, safe-area aware, thumb zones for the controls.
+- 8 pt grid, safe-area aware, thumb zones for the controls. Landscape layout:
+  FIRE in the bottom-right corner with AIM above-left of it, RELOAD bottom-left,
+  no move stick (you walk the real room). Menus use two columns.
 - Line icons on a 24 px grid, 2 px stroke, square caps.
 - No glow, no gradients, no emoji. Flat fills, 1 px hairlines, high contrast
   over a live camera feed (dark translucent plates at 60% opacity).
@@ -213,7 +217,9 @@ contact shadows on detected planes.
 Builds on the Milestone 1 clip pipeline (§3). One capture path, three outputs.
 
 ### 11.1 Auto recap video (end of every match, per player)
-- 9:16, 1080×1920, 30 or 60 fps, H.264; HEVC when the device encoder supports it.
+- 16:9, 1920×1080, 30 or 60 fps, H.264; HEVC when the device encoder supports it.
+  A 9:16, 1080×1920 version is rendered on request from the share screen
+  (TikTok and Reels/Stories always get it; DECISIONS 85).
 - Structure:
   1. 0.5 s intro card: player name, mode, result.
   2. 15–30 s best moments: streaks, kills, flag captures, final kill. Cuts land
@@ -232,8 +238,8 @@ Builds on the Milestone 1 clip pipeline (§3). One capture path, three outputs.
   track) and to a JSON sidecar, for fast editing.
 
 ### 11.3 Watermark (all exported video, recap and raw)
-- ROOMFIRE logo, ~8% of frame width, 70% opacity, inside TikTok/Instagram
-  safe zones; default top-left.
+- ROOMFIRE logo, ~8% of the frame's short side, 70% opacity, inside the safe
+  zones of the frame's shape (TikTok/Instagram zones for 9:16); default top-left.
 - Pro users may move and resize it within the safe zones. Nobody can remove it.
 
 ### 11.4 Quality rules

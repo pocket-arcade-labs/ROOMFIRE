@@ -13,7 +13,12 @@ each line (pass / fail + note). Attach clips to the milestone PR.
 - [ ] First launch shows the safety notice before anything else; OK dismisses it.
 - [ ] Camera permission prompt shows the spec text exactly; denying it shows a
       way back to Settings and does not crash.
-- [ ] App stays portrait; status bar and notch do not cover HUD controls.
+- [ ] App runs in landscape only: it never turns to portrait, and turning the
+      phone over flips it between landscape left and right (DECISIONS 85).
+- [ ] On both landscape sides the notch / Dynamic Island / punch-hole camera
+      and the home indicator do not cover any control or readout.
+- [ ] A swipe up from the bottom edge near FIRE or RELOAD goes to the game
+      first (iOS shows the home indicator, a second swipe leaves).
 
 ## Camera and tracking
 - [ ] Back camera feed fills the screen with no stretching.
@@ -45,14 +50,32 @@ each line (pass / fail + note). Attach clips to the milestone PR.
 - [ ] REC starts recording: indicator turns on, seconds count up.
 - [ ] Recording stops automatically at 60 s.
 - [ ] On stop the share sheet opens; the clip plays in Photos / Gallery.
-- [ ] Clip is 9:16, 1080×1920 (720×1280 on low-memory devices), 30 fps, with
+- [ ] Clip is 16:9, 1920×1080 (1280×720 on low-memory devices), 30 fps, with
       game audio in sync (fire a burst and check the flashes against the sound).
-- [ ] Watermark is top-left, about 8% of the width, inside the safe zone,
-      readable on a white wall and on a dark floor.
+- [ ] Watermark is top-left, about 8% of the frame's height, inside the safe
+      zone, readable on a white wall and on a dark floor.
 - [ ] Colours match the screen (no green/purple tint, no washed-out blacks).
 - [ ] Clip is upright (not mirrored or upside down).
 - [ ] Sharing to TikTok, Instagram and WhatsApp accepts the file.
 - [ ] Backgrounding the app while recording saves what was recorded.
+- [ ] Turning the phone over while recording does not flip the screen or the
+      clip (the side is held until REC stops); it flips again after.
+- [ ] Share screen, VERTICAL 9:16: the 9:16 version is made with a progress
+      line, plays upright, keeps the audio in sync and has its own watermark
+      top-left inside the TikTok safe zone. TikTok and Reels always get it.
+- [ ] Recap: VERTICAL 9:16 re-renders the recap with tall cards; LANDSCAPE
+      16:9 goes back to the first file without rendering again.
+
+## Landscape (DECISIONS 85), on one iPhone and one Android phone
+- [ ] Both landscape sides: HUD, menus, lobby, origin marker, scan, pause sheet,
+      results and share screen fit the screen with nothing cut off or covered.
+- [ ] Hip pose: weapon lower right, muzzle towards the centre, not covering the
+      crosshair; with hands (item 9) the forearm leaves the frame at the edge.
+- [ ] AIM: the sights sit exactly on the crosshair for all six weapons.
+- [ ] Gyro sway: tilt and pan the phone on both sides; the weapon lags the
+      same way on both, and flipping sides causes no jump or spin.
+- [ ] Multiplayer: shots on a player hit on both landscape sides (body mask
+      upright on ARKit and on ML Kit), and the shared origin lines up.
 
 ## Performance
 - [ ] 60 fps while idle and while firing full-auto (frame-time overlay or

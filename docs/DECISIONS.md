@@ -278,6 +278,7 @@ Format: date — decision — why.
     mirror or pose shows before a build.
 
 44. **2026-12-17 — First-person framing is designed for the portrait screen.**
+    *Superseded by 85 (landscape).*
     The view-model camera is 52 degrees top to bottom, which is only about 25
     across on a phone held upright. The old hip offset (11 cm right) left a
     sliver of the handguard at the screen edge, and the rear sight 8 cm from
@@ -1501,6 +1502,69 @@ Format: date — decision — why.
     processor now also runs: on Linux it logs a warning about `xcrun`, and
     it adds an "ARReferenceImages" asset catalog built from the package's
     test library to the Xcode project. Both are harmless.
+
+85. **2026-12-18 — The game runs in landscape only; video is 16:9 with a 9:16
+    export; the first-person view is framed for the wide screen.** The owner
+    chose landscape. Supersedes 44 (portrait framing) and the 9:16 crop in
+    14; adds to 48.
+    - Orientation: landscape left and right, autorotating between the two,
+      never portrait (`ProjectSetup` writes it, `ScreenOrientationPolicy`
+      applies it at boot, `BootBuildCheck` refuses a player that could turn
+      to portrait, `repo_checks.py` check 10 guards the setup lines). While a
+      clip or a whole match is recording, the current side is held
+      (`ScreenOrientationPolicy.Hold/Release`, counted), so a flip cannot
+      turn the video. iOS defers the bottom-edge system swipe (FIRE and
+      RELOAD sit near the bottom corners) and fades the home indicator;
+      Android draws under a side cutout and `SafeArea` keeps controls out.
+    - UI: every document is laid out for landscape on the 8 pt grid. The
+      PanelSettings reference is 1920 x 1080 with match 0.5; the scale is
+      the geometric mean of the two ratios, so it is the same as before and
+      only the layout changes. HUD: FIRE in the bottom-right corner, AIM
+      above and left of it, ammo and weapon name above FIRE, RELOAD
+      bottom-left with health beside it, scores top centre, kill feed under
+      MENU, streaks at the left middle, no move stick (you walk the room).
+      Menus, lobby, origin marker, scan, results and share screen are two
+      columns; the pause sheet is a full-height sheet on the right, under the
+      right thumb, with the live view left of it. The landscape safe area
+      on an iPhone is about 128 units each side and 57 at the bottom.
+    - First-person framing: the view-model camera is 30 degrees top to
+      bottom (60 across at 19.5:9, 51 at 16:9), chosen from fp_preview
+      renders at 26, 30 and 34 degrees. `tools/art/blender/fp_camera.py`
+      holds it with the review frame (2340 x 1080) and solves the hip pose
+      from a screen target, so the builders, fp_preview and the quality
+      gate cannot drift from the game (repo check 10 compares it with
+      `ArRig.ViewModelFov`). Long weapons: 0.80 of the 16:9 half-width
+      right, 1.50 of the half-height down, 32 cm out, turned -2/-5/5
+      degrees; pistols 0.60, 1.05, 36 cm, -3/-6/3; MorrowM60R 0.85, 1.70,
+      36 cm. The hip pose is solved for the narrowest phone (16:9), so it
+      stays in frame on every screen. The aim pose does not depend on the
+      field of view and still puts the sight line on the screen centre; the
+      gate measures the sight error in arcminutes (limit 2.15', the old 1.5
+      px), and all six weapons are within 0.27'.
+    - Gyro sway: the AR camera pose follows the screen, so a flip between
+      landscape sides rolls it 180 degrees in one frame. `ViewModelMotion`
+      re-seeds its sway when the orientation changes or the camera turns
+      more than 45 degrees in a frame, instead of swinging the weapon.
+    - Body check (multiplayer): the person mask is mapped from viewport to
+      mask pixels by `BodyMaskMap` (Core, tested): the ARKit stencil is
+      turned by the screen's turn (0 for landscape left, 180 for right) and
+      ML Kit is given the sensor-to-display rotation, so both come back
+      upright on both sides.
+    - Video: clips and the recap are 16:9, 1920 x 1080 (1280 x 720 on small
+      devices), the game's own view; bitrate is chosen by pixel count
+      (`RecordingFormat`). The watermark is 8% of the frame's short side, so
+      it is the same size in pixels in both shapes, inside that shape's safe
+      zone (TikTok's for 9:16). The share screen offers LANDSCAPE 16:9 and
+      VERTICAL 9:16; TikTok and Reels/Stories always get the 9:16 file.
+      A clip's 9:16 version is a centre crop: the 16:9 file is decoded frame
+      by frame, cropped and watermarked again by `FrameCompositor`, and
+      re-encoded with the audio from a PCM sidecar the recorder writes next
+      to the clip (`<clip>.mp4.pcm`). The recap is re-rendered at 9:16 from
+      the match recording instead, so its cards are laid out tall. Clean
+      HUD's crosshair is sized from the short side.
+    - Not done: the world camera's principal point offset is still ignored;
+      the room photo behind the fp_preview renders is portrait and is
+      cover-cropped, so the room looks about 1.5x larger than on the device.
 
 86. **2026-12-18 — First-person hands: one generated glove asset, 2K maps,
     an 18-bone chain per side.** `tools/art/blender/build_hands.py` builds

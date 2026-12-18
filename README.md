@@ -11,7 +11,7 @@ over local Wi-Fi.
 
 | Milestone | Scope | State |
 |---|---|---|
-| 1 Cam Mode | camera, FP weapon, recoil/flash/shells, haptics, audio, HUD, 9:16 clips | in progress |
+| 1 Cam Mode | camera, FP weapon, recoil/flash/shells, haptics, audio, HUD, 16:9 clips with a 9:16 export | in progress |
 | 2 Defend the Room | planes, wall portals, 3 enemies, waves, decals | planned |
 | 3 Same-room multiplayer | QR join, image-tracked origin, 8 players, 7 modes | planned |
 | 4 Progression | 6 weapon classes, XP, scoring, killstreaks, scoreboard | planned |
@@ -51,7 +51,7 @@ Assets/Roomfire/
     Enemies/      PvE enemies, portals, waves
     Multiplayer/  NGO host/client, QR join, shared origin, pose sync, hit claims
     UI/           HUD and menus (UI Toolkit)
-    Recording/    9:16 clip capture and share
+    Recording/    16:9 clip capture, 9:16 export and share
   Data/           ScriptableObject configs (weapons, modes, enemies)
   UI/             UXML, USS (design tokens), fonts, icons
   Tests/          EditMode and PlayMode tests

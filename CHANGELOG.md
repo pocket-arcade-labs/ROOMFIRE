@@ -12,8 +12,19 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   support hand on the handguard, pump or gun hand) and CorvinAR7 reload
   hand positions on the magazine and the charging handle
   (Art/Hands/HandPoses.json). The first-person preview tool shows them.
+- Vertical 9:16 export on the share screen: a centre crop of a clip, or the
+  recap rendered again with tall cards. TikTok and Reels/Stories always get
+  the 9:16 file.
 
 ### Changed
+- The game now runs in landscape, either way up, on iPhone and Android.
+  The HUD and every menu are laid out for the wide screen (FIRE bottom-right
+  with AIM beside it, RELOAD bottom-left, menus in two columns), the weapon
+  is framed for it (a wider 30 degree view, a lower hip pose, the sights
+  still exactly on the crosshair when aiming) and the gyro sway stays steady
+  when the phone is turned over. The screen side is held while recording.
+- Clips and recaps are recorded in 16:9, 1920 x 1080, the game's own view.
+  The watermark keeps its pixel size and sits inside each format's safe zone.
 - If Defend the Room or a multiplayer match hits an error while playing, the
   game now returns to the menu and says so, in every build, instead of
   freezing. A part that fails at start-up no longer leaves pieces of itself
