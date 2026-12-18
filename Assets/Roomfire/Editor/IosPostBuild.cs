@@ -9,7 +9,7 @@ namespace Roomfire.EditorTools
     /// <summary>
     /// Adds what the native plugins need to the generated Xcode project: frameworks for haptics,
     /// video encoding and Photos, the Photos add-only usage text, and local-network usage text for
-    /// same-room multiplayer.
+    /// same-room multiplayer; sets automatic signing (and the team when known) on the app targets.
     /// </summary>
     public static class IosPostBuild
     {
@@ -31,6 +31,7 @@ namespace Roomfire.EditorTools
             proj.AddFrameworkToProject(framework, "Photos.framework", false);
             proj.AddFrameworkToProject(framework, "CoreMedia.framework", false);
             proj.AddFrameworkToProject(framework, "CoreVideo.framework", false);
+            Signing(proj, framework);
             proj.WriteToFile(projPath);
 
             string plistPath = Path.Combine(path, "Info.plist");
@@ -47,6 +48,23 @@ namespace Roomfire.EditorTools
             var services = root["NSBonjourServices"] as PlistElementArray ?? root.CreateArray("NSBonjourServices");
             if (services.values.Count == 0) services.AddString("_roomfire._udp");
             plist.WriteToFile(plistPath);
+        }
+
+        /// <summary>
+        /// Automatic signing on the app and framework targets, so the exported project opens in Xcode
+        /// ready to sign with the owner's account (Unity leaves CODE_SIGN_STYLE unset with manual
+        /// signing off). The team comes from PlayerSettings (CiBuild sets it from -iosTeamId, filled
+        /// from a GitHub Secret); without one Xcode asks for the team once. The CI compile check
+        /// passes CODE_SIGNING_ALLOWED=NO and the TestFlight job its own team on the command line.
+        /// </summary>
+        private static void Signing(PBXProject proj, string framework)
+        {
+            string team = PlayerSettings.iOS.appleDeveloperTeamID;
+            foreach (var target in new[] { proj.GetUnityMainTargetGuid(), framework })
+            {
+                proj.SetBuildProperty(target, "CODE_SIGN_STYLE", "Automatic");
+                if (!string.IsNullOrEmpty(team)) proj.SetBuildProperty(target, "DEVELOPMENT_TEAM", team);
+            }
         }
     }
 }

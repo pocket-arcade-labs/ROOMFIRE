@@ -34,6 +34,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   outro adds the slogan "YOUR ROOM · YOUR BATTLEFIELD" and the publisher line.
 
 ### Added
+- ROOMFIRE app icon: the logo's bracketed reticle with its orange core on flat
+  charcoal, for iOS (all sizes) and Android (adaptive layers, round and
+  legacy), replacing the Unity default. Generated from the logo master by
+  `tools/art/icon/make_app_icon.py` and assigned by ROOMFIRE > Setup Project.
+- CI compiles the exported Xcode project on a Mac (unsigned) on every device
+  build, so native iOS compile and link errors fail the build instead of
+  showing up in Xcode later. The exported project now uses automatic signing
+  and carries the team id when CI has it.
 - Weapons read as metal lit by your room: a weapon shader on the URP Lit inputs
   (soft highlight roll-off, smoothness cap 0.7, thin rim in the room's ambient
   colour, grain that grows as the room darkens, detail normal on 6 GB phones),

@@ -40,6 +40,7 @@ namespace Roomfire.EditorTools
             Folders();
             Layers();
             Player();
+            AppIcons.Apply();
             var rp = RenderPipeline();
             Xr();
             ConfigAssets();

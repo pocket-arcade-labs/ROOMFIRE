@@ -1201,3 +1201,40 @@ Format: date — decision — why.
     charging-handle T face is still split over UV islands; the magazine
     stays a plain extrusion; the eye relief in the aim pose (26 cm behind
     the aperture) belongs to item 10. Owner approval on device is open.
+
+78. **2026-12-18 — App icon is the logo's reticle emblem on flat charcoal.**
+    Build 6 showed Unity's default icon. The icon is the bracketed reticle of
+    the chosen logo (entries 30 and 49), without the wordmark (unreadable at
+    launcher size), resampled from the same master the game uses
+    (`Resources/Branding/RoomfireLogo.bytes`, a raster PNG, not vector data)
+    by `tools/art/icon/make_app_icon.py` in premultiplied alpha, centred on
+    the bracket square, over one flat charcoal (20, 20, 23), the background
+    the owner chose the logo on. No added glow, gradient or text; the core's
+    own small orange glow is part of the approved logo. Sizes: iOS 1024
+    opaque with square corners, bracket square 64% of the canvas (inside the
+    iOS mask, core still a sharp orange point at 60 px); Android adaptive
+    432 px layers, flat background plus emblem foreground with the bracket
+    square 44 of 108 dp (corners 31.1 dp from the centre, inside the 66 dp
+    safe zone); a 512 legacy square and a round variant. `AppIcons.Apply()`
+    (called from ProjectSetup.Run) assigns the default icon and every slot
+    of every iOS and Android icon kind found by GetSupportedIconKinds
+    (adaptive: layer 0 background, layer 1 foreground), and an import rule
+    after ArtImportRules keeps the icon PNGs uncompressed, unmipped and with
+    alpha where the layer is transparent. The script is deterministic (same
+    master, byte-identical PNGs); `--preview` renders iOS and Android masks
+    on light and dark wallpapers. Owner review on the home screen is open.
+
+79. **2026-12-18 — CI compiles the exported Xcode project; the export signs
+    automatically.** The Device builds workflow exported the Xcode project on
+    Linux only, so two Objective-C errors (fixed in 1ef44ad) were first seen
+    on the owner's Mac. A new `ios-compile` job (macos-15) downloads the
+    ios-xcode artifact on every run that builds it (including
+    `[device-build]` pushes), restores the executable bits the artifact
+    drops, and runs `xcodebuild build` for `generic/platform=iOS`, scheme
+    Unity-iPhone, Release, with CODE_SIGNING_ALLOWED=NO, so compile and link
+    errors fail CI; the log is uploaded on failure. The TestFlight job and
+    the store upload conditions are unchanged. IosPostBuild now sets
+    CODE_SIGN_STYLE = Automatic on the app and UnityFramework targets and
+    DEVELOPMENT_TEAM from PlayerSettings when set; the ios-xcode job passes
+    `-iosTeamId` from the IOS_TEAM_ID secret (nothing in the repo), so the
+    downloaded project opens ready to sign.
