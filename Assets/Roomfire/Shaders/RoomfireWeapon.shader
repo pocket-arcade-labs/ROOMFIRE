@@ -6,8 +6,8 @@
 // switch is the fallback: RuntimeMaterials swaps to Lit when the custom shader is turned off in
 // GameConfig or is not supported on the device, and FallBack below does the same if no SubShader runs.
 //
-// On top of URP's own BRDF (GGX direct specular, split-sum environment term, the same reflection probe
-// blending) it adds four things, all on the virtual object only, never on the camera frame:
+// On top of URP's own BRDF (GGX direct specular, the same reflection probe blending) it adds these,
+// all on the virtual object only, never on the camera frame:
 //   1. Smoothness cap (_SmoothnessMax, 0.7): no mirror patches on a satin weapon finish.
 //   2. Soft highlight shoulder on the specular sum: identity up to _HighlightKnee, then an exponential
 //      roll-off towards 1.0, so hot spots roll off instead of clipping (HDR and tone mapping are off).
@@ -15,10 +15,16 @@
 //      so the silhouette separates from the camera feed in the room's own light colour.
 //   4. Grain that strengthens as the room darkens (_RoomfireDarkness, written by ArLightEstimator),
 //      added in an approximate gamma-2 space so it reads like the camera's own sensor noise.
+//   5. Environment reflection that keeps dark rough parts dark at grazing angles (DECISIONS 67):
+//      Karis' fitted environment BRDF in place of URP's lerp(F0, grazing, (1 - N.V)^4), which
+//      doubles a rough surface's reflectance near the edge; Lagarde's specular occlusion from the
+//      occlusion map, N.V and roughness; a horizon fade for reflections that a normal map tilts under
+//      the geometric surface; and the light estimate's colour on the generated fallback interior
+//      (_RoomfireReflectionTint, written by ArLightEstimator; white once AR probes of the room exist).
 // The detail normal (_DetailNormalMap) is only sampled on the high quality tier (ROOMFIRE_TIER_HIGH,
 // a global keyword set by RuntimeMaterials) and only when the material has one (_ROOMFIRE_DETAIL).
 //
-// docs/DECISIONS.md entry 63 writes the full model out as formulas.
+// docs/DECISIONS.md entries 63 and 67 write the full model out as formulas.
 Shader "Roomfire/Weapon"
 {
     Properties
@@ -46,8 +52,8 @@ Shader "Roomfire/Weapon"
         _SmoothnessMax("Smoothness Cap", Range(0.0, 1.0)) = 0.7
         _HighlightKnee("Highlight Shoulder Knee", Range(0.2, 0.95)) = 0.55
         _RimColor("Rim Colour", Color) = (1,1,1,1)
-        _RimStrength("Rim Strength", Range(0.0, 2.0)) = 0.5
-        _RimPower("Rim Power (higher is thinner)", Range(1.0, 10.0)) = 5.0
+        _RimStrength("Rim Strength", Range(0.0, 2.0)) = 0.25
+        _RimPower("Rim Power (higher is thinner)", Range(1.0, 10.0)) = 8.0
         _GrainBright("Grain in a bright room", Range(0.0, 0.1)) = 0.008
         _GrainDark("Grain in a dark room", Range(0.0, 0.1)) = 0.035
 
@@ -141,6 +147,9 @@ Shader "Roomfire/Weapon"
 
             // 0 in a well-lit room, 1 in a dark one. Global, written by ArLightEstimator; 0 when unset.
             half _RoomfireDarkness;
+            // Colour of the fallback reflection (rgb) and whether it was written (w = 1). Global,
+            // written by ArLightEstimator; unset (all 0) means white, so the shader never goes black.
+            half4 _RoomfireReflectionTint;
 
             struct Attributes
             {
@@ -205,6 +214,35 @@ Shader "Roomfire/Weapon"
                 half range = max(half(1.0) - k, half(0.01));
                 half3 over = max(x - k, half3(0.0, 0.0, 0.0));
                 return min(x, k) + range * (half3(1.0, 1.0, 1.0) - exp(-over / range));
+            }
+
+            // Karis' analytic fit of the split-sum environment BRDF (Unreal's EnvBRDFApprox, "Physically
+            // Based Shading on Mobile", 2014). Unlike URP's lerp(F0, grazing, (1 - N.V)^4) / (r2 + 1) it
+            // keeps a rough surface's grazing reflectance low (perceptual roughness 0.55, N.V 0.05: 0.18
+            // against URP's 0.37 for F0 0.04), which is what kept dark tops from going chalky.
+            half3 EnvironmentBRDFApprox(half3 f0, half perceptualRoughness, half NoV)
+            {
+                const half4 c0 = half4(-1.0, -0.0275, -0.572, 0.022);
+                const half4 c1 = half4(1.0, 0.0425, 1.04, -0.04);
+                half4 r = perceptualRoughness * c0 + c1;
+                half a004 = min(r.x * r.x, exp2(half(-9.28) * NoV)) * r.x + r.y;
+                half2 ab = half2(-1.04, 1.04) * a004 + r.zw;
+                return f0 * ab.x + ab.y;
+            }
+
+            // Lagarde and de Rousiers ("Moving Frostbite to PBR", 2014): occlusion of the reflection from
+            // the ambient occlusion, stronger at grazing angles and on smooth surfaces. roughness = r (alpha).
+            half SpecularOcclusion(half NoV, half ao, half roughness)
+            {
+                return saturate(PositivePow(NoV + ao, exp2(half(-16.0) * roughness - half(1.0))) - half(1.0) + ao);
+            }
+
+            // Reflections the normal map tilts under the geometric surface see the inside of the gun:
+            // fade them out (horizon occlusion, Jimenez et al. 2016 / Marmoset, k = 1.3).
+            half HorizonFade(half3 R, half3 geometricNormal)
+            {
+                half h = saturate(half(1.0) + half(1.3) * dot(R, geometricNormal));
+                return h * h;
             }
 
             void InitializeWeaponSurface(float2 uv, out SurfaceData s)
@@ -325,16 +363,18 @@ Shader "Roomfire/Weapon"
                 diffuse += inputData.vertexLighting * brdfData.diffuse;
             #endif
 
-                // Indirect: ambient probe for diffuse, reflection probes (blended down to the custom
-                // interior cubemap) for specular, both through URP's own split-sum terms.
+                // Indirect: ambient probe for diffuse; reflection probes (blended down to the custom
+                // interior cubemap, which carries the light estimate's colour) for specular, through the
+                // fitted environment BRDF, specular occlusion and the horizon fade.
                 half occlusion = surfaceData.occlusion * aoFactor.indirectAmbientOcclusion;
                 half3 R = reflect(-V, N);
                 half NoV = saturate(dot(N, V));
-                half fresnelTerm = Pow4(half(1.0) - NoV);
                 half3 envSpecular = GlossyEnvironmentReflection(R, inputData.positionWS, brdfData.perceptualRoughness,
                                                                 half(1.0), inputData.normalizedScreenSpaceUV);
+                envSpecular *= lerp(half3(1.0, 1.0, 1.0), _RoomfireReflectionTint.rgb, _RoomfireReflectionTint.w);
+                half specularOcclusion = SpecularOcclusion(NoV, occlusion, brdfData.roughness) * HorizonFade(R, geometricNormalWS);
                 diffuse += inputData.bakedGI * brdfData.diffuse * occlusion;
-                specular += envSpecular * EnvironmentBRDFSpecular(brdfData, fresnelTerm) * occlusion;
+                specular += envSpecular * EnvironmentBRDFApprox(brdfData.specular, brdfData.perceptualRoughness, NoV) * specularOcclusion;
 
                 half3 color = diffuse + HighlightShoulder(specular, _HighlightKnee);
 
