@@ -18,7 +18,8 @@ import java.io.OutputStream;
 
 /**
  * Publishes a clip to Movies/ROOMFIRE through MediaStore (no storage permission needed on API 29+)
- * and shares that content:// URI, so no FileProvider is required.
+ * and shares that content:// URI, so no FileProvider is required. Documents (the telemetry export)
+ * go to Download/ROOMFIRE the same way.
  */
 public final class RoomfireShare {
     private static final String TAG = "ROOMFIRE";
@@ -37,6 +38,53 @@ public final class RoomfireShare {
                 activity.startActivity(Intent.createChooser(send, null));
             });
         }, "RoomfireShare").start();
+    }
+
+    /**
+     * Saves a document (the telemetry JSON) to Download/ROOMFIRE and opens the system chooser for it,
+     * so it can be mailed or sent to a computer from the phone (DECISIONS 99).
+     */
+    public static void shareDocument(final Activity activity, final String path, final String mime) {
+        new Thread(() -> {
+            final Uri uri = publishDocument(activity, path, mime);
+            if (uri == null) return;
+            activity.runOnUiThread(() -> {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType(mime);
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try {
+                    activity.startActivity(Intent.createChooser(send, null));
+                } catch (ActivityNotFoundException e) {
+                    Log.w(TAG, "no app to share the document with; it is in Download/ROOMFIRE", e);
+                }
+            });
+        }, "RoomfireShareDocument").start();
+    }
+
+    private static Uri publishDocument(Activity activity, String path, String mime) {
+        File file = new File(path);
+        ContentResolver resolver = activity.getContentResolver();
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Downloads.DISPLAY_NAME, file.getName());
+        values.put(MediaStore.Downloads.MIME_TYPE, mime);
+        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ROOMFIRE");
+        values.put(MediaStore.Downloads.IS_PENDING, 1);
+        Uri uri = resolver.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+        if (uri == null) return null;
+        try (InputStream in = new FileInputStream(file); OutputStream out = resolver.openOutputStream(uri)) {
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        } catch (Exception e) {
+            Log.e(TAG, "publishing document failed", e);
+            resolver.delete(uri, null, null);
+            return null;
+        }
+        values.clear();
+        values.put(MediaStore.Downloads.IS_PENDING, 0);
+        resolver.update(uri, values, null, null);
+        return uri;
     }
 
     /** Package names for the direct share targets. TikTok ships under two ids depending on region. */

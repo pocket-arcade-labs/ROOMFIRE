@@ -100,6 +100,9 @@ namespace Roomfire.EditorTools
             PlayerSettings.useAnimatedAutorotation = true;
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = false;
+            // CPU and GPU frame times for the telemetry overlay in release and TestFlight builds too
+            // (FrameTimingManager; development builds have them anyway; DECISIONS 99).
+            PlayerSettings.enableFrameTimingStats = true;
 
             foreach (var target in new[] { NamedBuildTarget.iOS, NamedBuildTarget.Android })
             {

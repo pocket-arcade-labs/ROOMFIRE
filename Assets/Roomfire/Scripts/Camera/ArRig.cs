@@ -23,6 +23,10 @@ namespace Roomfire.CameraRig
         public XROrigin Origin { get; private set; }
         public Light MainLight { get; private set; }
         public bool IsAr { get; private set; }
+        /// <summary>The device telemetry log and overlay (DECISIONS 99); also on a desktop.</summary>
+        public ArTelemetry Telemetry { get; private set; }
+        /// <summary>Camera configuration and frame-rate matching (DECISIONS 101); null without AR.</summary>
+        public ArFrameRate FrameRate { get; private set; }
 
         /// <summary>
         /// Vertical field of view of the view model camera, fixed so weapons never distort with the
@@ -122,6 +126,9 @@ namespace Roomfire.CameraRig
                 AddTrackedPoseDriver(camGo);
                 estimator = camGo.AddComponent<ArLightEstimator>();
                 estimator.Init(CameraManager, MainLight);
+                // Matching off before the session starts; ArFrameRate decides once the camera reports its configurations.
+                FrameRate = camGo.AddComponent<ArFrameRate>();
+                FrameRate.Init(Session, CameraManager, Application.targetFrameRate > 0 ? Application.targetFrameRate : 60);
             }
             else
             {
@@ -145,6 +152,8 @@ namespace Roomfire.CameraRig
             }
 
             ViewModelCamera = CreateViewModelCamera(camGo.transform, worldData);
+            Telemetry = gameObject.AddComponent<ArTelemetry>();
+            Telemetry.Init(estimator, FrameRate, CameraManager);
             originGo.SetActive(true);
             // TrackablesParent exists once the origin has woken up.
             if (estimator != null) estimator.SetSessionSpace(Origin.TrackablesParent);

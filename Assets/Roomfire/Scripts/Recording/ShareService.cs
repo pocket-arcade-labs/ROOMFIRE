@@ -109,6 +109,24 @@ namespace Roomfire.Recording
 #endif
         }
 
+        /// <summary>
+        /// Shares a document such as the telemetry JSON (DECISIONS 99). iOS: the share sheet with the file
+        /// (Mail, Files, AirDrop). Android: saved to Download/ROOMFIRE, then the system chooser.
+        /// </summary>
+        public static void ShareDocument(string path, string mime)
+        {
+#if UNITY_IOS && !UNITY_EDITOR
+            RoomfireShare_Present(path);
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            using var unity = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity = unity.GetStatic<AndroidJavaObject>("currentActivity");
+            using var cls = new AndroidJavaClass("com.pocketarcade.roomfire.RoomfireShare");
+            cls.CallStatic("shareDocument", activity, path, mime);
+#else
+            Debug.Log("[ROOMFIRE] Share document (" + mime + "): " + path);
+#endif
+        }
+
         public static void SaveToGallery(string path)
         {
 #if UNITY_IOS && !UNITY_EDITOR

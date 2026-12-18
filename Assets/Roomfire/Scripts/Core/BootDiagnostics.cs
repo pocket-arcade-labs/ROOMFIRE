@@ -297,7 +297,8 @@ namespace Roomfire
             // In the game HUD three fingers are fire, aim and a move: the gesture only works
             // there while the panel or banner is up (and covers the game anyway).
             bool gestureAllowed = !_gameHudShowing || _overlay.ShowPanel || _overlay.ShowBanner;
-            if (down >= LongPressFingers && gestureAllowed)
+            // Exactly three: four fingers held are the telemetry overlay's gesture (ArTelemetry).
+            if (down == LongPressFingers && gestureAllowed)
             {
                 _pressHeld += Time.unscaledDeltaTime;
                 if (!_pressLatched && _pressHeld >= LongPressSeconds)
