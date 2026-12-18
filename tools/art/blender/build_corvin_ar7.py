@@ -473,7 +473,7 @@ def part_upper(hi):
     body = prism("upper", sect, UR, UF, "y")
     # Forward assist: a boss on the right rear, angled out and back, faired into the side.
     fa = lathe("fa_housing", [(UR + 0.5, 0), (UR + 0.5, 6.8), (UR + 16, 6.8), (UR + 26, 6.2), (UR + 36, 4.6),
-                              (UR + 46, 2.4), (UR + 50, 0)], S(hi, 20), "y", (RIGHT * 11.4, 4.0))
+                              (UR + 46, 2.4), (UR + 50, 0)], S(hi, 20), "y", (RIGHT * 9.8, 4.0))
     # Brass deflector behind the port, rising from the side, front face square to the port.
     defl = prism("deflector", [(PORT_Y0 - 24, -1.0), (PORT_Y0 - 1.5, -1.0), (PORT_Y0 - 1.5, 17.5), (PORT_Y0 - 9.0, 17.5)],
                  RIGHT * 17.6, RIGHT * 11.0, "x")
@@ -490,7 +490,7 @@ def part_upper(hi):
         cuts.append(prism("flute", stadium(UR + 30, UF - 26, -9.0, 3.4, 8), 12.2, 14.0, "x"))
     boolean(o, cuts)
     plunger = lathe("fa_plunger", [(UR - 2.6, 0), (UR - 2.6, 5.0), (UR - 1.8, 5.8), (UR + 2.0, 5.8), (UR + 2.0, 0)],
-                    S(hi, 20), "y", (RIGHT * 11.4, 4.0))
+                    S(hi, 20), "y", (RIGHT * 9.8, 4.0))
     return [o, plunger]
 
 

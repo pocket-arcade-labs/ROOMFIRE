@@ -1,5 +1,5 @@
 {
- "_doc": "Thresholds for tools/art/blender/quality_gate.py (backlog item 8). Lengths in mm, densities in px/cm at the map's own size, areas as shares of the surface. zones: extra named boxes per weapon in the config's measure frame (mm: x right, y from the butt, z from the lowest point), with optional x limits, up (minimum normal y) and side (minimum |normal x|).",
+ "_doc": "Thresholds for tools/art/blender/quality_gate.py (backlog item 8). Lengths in mm, densities in px/cm at the map's own size, areas as shares of the surface. zones: extra named boxes per weapon in the config's measure frame (mm: x right, y from the butt, z from the lowest point), with optional x limits, up (minimum normal y), side (minimum |normal x|) and parts (rig.json part names, weapons built in parts). CorvinAR7's boxes moved with its rebuild (butt 18.9 mm nearer the trigger, lowest point 1.0 mm lower) so they cover the same surfaces as the baseline's; buffer tube and stock are its parts. occlusion_packed_required: true or a list of weapon names.",
  "lod0_tris_max": 15000,
  "texture_size_min": 4096,
  "mesh": {"open_edges_max": 0, "nonmanifold_edges_max": 0},
@@ -11,13 +11,13 @@
  "roughness": {"std_min": 0.04, "within_region_std_min": 0.02},
  "lumpiness": {"window_mm": 6.0, "lumpy_deg": 2.0, "band_deg": [0.5, 4.0], "p50_deg_max": 0.8, "band_area_max": 0.3},
  "sight_max_error_px": 1.5,
- "occlusion_packed_required": false,
+ "occlusion_packed_required": ["CorvinAR7"],
  "zones": {
   "CorvinAR7": [
-   {"name": "receiver_rear", "box": [222, 300, 140, 224]},
-   {"name": "buffer_tube", "box": [163, 206, 163, 203]},
-   {"name": "stock", "box": [-2, 163, 55, 206]},
-   {"name": "handguard_top", "box": [393, 663, 170, 214], "side": 0.5}
+   {"name": "receiver_rear", "box": [203.1, 281.1, 141.0, 225.0]},
+   {"name": "buffer_tube", "parts": ["buffer_tube"]},
+   {"name": "stock", "parts": ["stock"]},
+   {"name": "handguard_top", "box": [374.1, 644.1, 171.0, 215.0], "parts": ["handguard"], "side": 0.5}
   ]
  }
 }

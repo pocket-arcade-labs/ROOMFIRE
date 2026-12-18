@@ -1,5 +1,7 @@
 {
   "name": "CorvinAR7",
+  "builder": "tools/art/blender/build_corvin_ar7.py",
+  "_note": "Since DECISIONS 73 the shipped CorvinAR7 is modelled in parts by build_corvin_ar7.py, not converted from the source mesh below: the quality gate takes its regions, finishes and sight points from CorvinAR7.rig.json (parts, rearSight, frontSight). The regions and sights here describe the earlier converted asset (measure frame of the source mesh) and stay for weapon_from_mesh.",
   "real_type": "M4-pattern 5.56 mm carbine, free-float rail, 6-position stock",
   "source": "ArtSource/Weapons/CorvinAR7/CorvinAR7_high.glb",
   "axes": {"forward": "+x", "up": "+z", "right": "-y"},
