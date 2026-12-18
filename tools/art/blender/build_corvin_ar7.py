@@ -45,6 +45,8 @@ occlusion from G; R metallic, A smoothness), so there is no separate occlusion m
 UVs. Smart-projected per part, islands averaged to one world scale, then the receiver and sight
 parts (and the charging handle, which sits under the eye) scaled to twice the linear density of the
 rest and everything packed together: about 100 px/cm on receiver and sights and 50 elsewhere at 4K.
+Faces hidden at rest and in the moved states (magazine out, carrier and handle back) get a quarter;
+faces only a moved part uncovers, and receiver faces turned down, get the 50 px/cm class.
 
 Finishes come from weapon_from_mesh.PALETTE (read from that file, so the six weapons stay on one
 palette, DECISIONS 68 to 72): coated metal dielectric, polymer matte, worn edges to bare metal on the

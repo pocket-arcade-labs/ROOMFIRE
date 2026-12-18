@@ -6,7 +6,7 @@
     0.5024
   ],
   "lengthM": 0.7745,
-  "triangles": 14646,
+  "triangles": 14690,
   "hip": [
     0.065,
     -0.125,
@@ -33,22 +33,22 @@
     0.0616
   ],
   "gripHand": [
-    -0.0,
+    0.0,
     -0.0615,
     -0.066
   ],
   "supportHand": [
-    -0.0,
+    0.0,
     0.0115,
     0.229
   ],
   "rearSight": [
-    -0.0,
+    0.0,
     0.1015,
     -0.03
   ],
   "frontSight": [
-    -0.0,
+    0.0,
     0.1015,
     0.338
   ],
@@ -57,7 +57,7 @@
       "name": "receiver_upper",
       "node": "CorvinAR7_LOD0",
       "finish": "anod",
-      "triangles": 1320
+      "triangles": 1274
     },
     {
       "name": "receiver_lower",
@@ -69,19 +69,19 @@
       "name": "grip",
       "node": "Grip",
       "finish": "polymer",
-      "triangles": 480
+      "triangles": 608
     },
     {
       "name": "stock",
       "node": "Stock",
       "finish": "polymer",
-      "triangles": 1100
+      "triangles": 988
     },
     {
       "name": "buffer_tube",
       "node": "BufferTube",
       "finish": "anod",
-      "triangles": 822
+      "triangles": 1004
     },
     {
       "name": "handguard",
@@ -92,19 +92,19 @@
     {
       "name": "barrel",
       "node": "Barrel",
-      "finish": "steel",
-      "triangles": 1334
+      "finish": "blued",
+      "triangles": 1226
     },
     {
       "name": "sight_rear",
       "node": "SightRear",
-      "finish": "steel",
+      "finish": "anod",
       "triangles": 912
     },
     {
       "name": "sight_front",
       "node": "SightFront",
-      "finish": "steel",
+      "finish": "anod",
       "triangles": 672
     },
     {
@@ -112,13 +112,13 @@
       "node": "Magazine",
       "finish": "mag",
       "pivot": [
-        -0.0,
+        0.0,
         -0.005,
         0.065
       ],
       "move": "slide",
       "axis": [
-        -0.0,
+        0.0,
         -1.0,
         0.0
       ],
@@ -129,15 +129,15 @@
     {
       "name": "bolt_carrier",
       "node": "BoltCarrier",
-      "finish": "steel",
+      "finish": "bare",
       "pivot": [
-        -0.0,
+        0.0,
         0.035,
         0.0
       ],
       "move": "slide",
       "axis": [
-        -0.0,
+        0.0,
         0.0,
         -1.0
       ],
@@ -150,13 +150,13 @@
       "node": "ChargingHandle",
       "finish": "anod",
       "pivot": [
-        -0.0,
+        0.0,
         0.06,
         -0.08544
       ],
       "move": "slide",
       "axis": [
-        -0.0,
+        0.0,
         0.0,
         -1.0
       ],
@@ -169,15 +169,15 @@
       "node": "Trigger",
       "finish": "steel",
       "pivot": [
-        -0.0,
+        0.0,
         0.004,
         0.012
       ],
       "move": "rotate",
       "axis": [
         1.0,
-        -0.0,
-        -0.0
+        0.0,
+        0.0
       ],
       "travel": 12.0,
       "units": "degrees",
@@ -214,7 +214,7 @@
       "move": "rotate",
       "axis": [
         0.0,
-        -0.0,
+        0.0,
         -1.0
       ],
       "travel": 110.0,
@@ -233,8 +233,8 @@
       "move": "rotate",
       "axis": [
         1.0,
-        -0.0,
-        -0.0
+        0.0,
+        0.0
       ],
       "travel": 8.0,
       "units": "degrees",
