@@ -999,3 +999,57 @@ Format: date — decision — why.
     takes down-facing faces under 12. Not changed here: the rim (0.25 / 8,
     up to 0.005 linear on grazing tops; power 12 lowers the CorvinAR7 tops
     from 40.5 to 37.7 but its down faces to 11.9).
+
+72. **2026-12-18 — The held weapon has sky occlusion; the world keeps the
+    global lighting.** Owner decision, made on entry 71's finding: the
+    up-facing coated tops (MorrowM60R feed cover, WaspVK9, CorvinAR7,
+    Bastion12) read at sRGB luma 38 to 46 and B/R about 0.55, while the real
+    black binders in the board's room photo read about 22 and 0.44, and about
+    70% of those tops is the up-facing diffuse (ambient 0.5 L plus the
+    brightness-only main light 0.6 L at pitch 70, about 1.06 L). The fix is
+    for the first-person weapon only and physically motivated: a held weapon
+    sits under the player's head, arms and body, which hide much of the upper
+    hemisphere and the overhead lamp. Roomfire/Weapon gains two material
+    properties (UnityPerMaterial, half, written by ProjectSetup.WeaponLook):
+    the ambient diffuse is SH(N) x lerp(1, `_SkyOcclusion` 0.4, saturate(N.y))
+    and the main light is scaled by lerp(1, `_OverheadOcclusion` 0.25,
+    saturate(L.y)) for L the direction towards it (0.30 for the
+    brightness-only light at pitch 70, 0.42 for ArRig's default at pitch 50;
+    a reported ARCore direction near the horizon is barely touched). Side and
+    down faces keep the room's light, the reflection, rim and grain are
+    unchanged, and additional lights (the muzzle flash) are not occluded.
+    Enemies, decals and the world keep the global lighting. `fp_preview.py
+    --model game --shader weapon` runs the same term and repo_checks guards
+    both constants. Every variant compiles in the DXC harness.
+    Tuning, on the board photo (3610 K, level 0.648), aim pose, grain off;
+    "tops" as entry 71 (normal-mapped normal within 53 degrees of up, rows
+    below 1450), "down" the normal within 66 degrees of down, sRGB luma / B/R
+    of the mean colour. MorrowM60R tops by (k sky, k overhead): (1, 1) 45.6,
+    (0.5, 0.6) 38.5, (0.4, 0.5) 36.7, (0.35, 0.35) 34.5, (0.5, 0.3) 35.1,
+    (0.4, 0.3) 34.3, (0.4, 0.25) 33.7, (0.5, 0.2) 33.9, (0.3, 0.25) 32.9.
+    The four coated guns keep a spread of about 8.5 luma between MorrowM60R
+    and Bastion12 at every setting, so the 28 to 34 window cannot hold all
+    four; 0.4 / 0.25 puts MorrowM60R just under the top and lets Bastion12
+    fall to 25, nearer the binders' 22. A sky factor of 0.4 keeps the
+    up-facing ambient (0.20 L) level with the down-facing one; lower would
+    light tops less than bottoms. Weapon shader, before (b9128de) and after:
+    MorrowM60R 45.6 / 0.56 to 33.7 / 0.58, WaspVK9 42.4 / 0.55 to 29.4 /
+    0.56, CorvinAR7 41.1 / 0.55 to 31.2 / 0.56, Bastion12 38.4 / 0.54 to
+    25.1 / 0.55, HaldenPDW4 (blued) 32.1 / 0.68 to 29.0 / 0.70, TallowDMR
+    51.7 / 0.32 to 33.2 / 0.33; down faces unchanged (MorrowM60R 10.7,
+    WaspVK9 17.9, CorvinAR7 11.4, Bastion12 9.9 as before, HaldenPDW4 15.7,
+    TallowDMR 10.3). Side faces lose 1 to 4 and stay darker than tops
+    (MorrowM60R 25.5 to 21.0), so the top light still reads. Points:
+    MorrowM60R feed cover (520, 1760) (56, 44, 33) to (44, 35, 27), CorvinAR7
+    castle nut (540, 1880) (58, 46, 34) to (43, 35, 27); the TallowDMR
+    walnut stays wood, mean (78, 44, 23) to (52, 29, 16).
+    URP Lit fallback: not mirrored, a known limitation. Lit has no
+    direction-dependent term to set on the copy; the only setting that comes
+    near is a uniform base colour scale, and at 0.75 it lowers the Lit tops by
+    only 2.5 to 3.6 luma (the reflection dominates there) while taking the
+    down faces under 10 (MorrowM60R 10.2 to 9.2, Bastion12 10.6 to 8.9), so
+    the copy keeps entry 71's look: tops MorrowM60R 43.4 / 0.61, WaspVK9
+    41.4 / 0.59, CorvinAR7 38.0 / 0.62, Bastion12 37.3 / 0.57, HaldenPDW4
+    41.7 / 0.86. Devices on the fallback see the brighter tops until a
+    per-renderer custom SH (LightProbeUsage.CustomProvided) or similar is
+    worth its cost.
