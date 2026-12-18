@@ -93,6 +93,22 @@ namespace Roomfire.Tests
             return verts;
         }
 
+        /// <summary>
+        /// WeaponRig instantiates the prefab with Instantiate(prefab, root, false), which keeps the prefab
+        /// root's own transform, and every other test here measures in that root's space. A root that took
+        /// the axis conversion or the file's units as a rotation or scale (an importer setting changed)
+        /// would pass them all and still be wrong in the game: the root must be identity.
+        /// </summary>
+        [Test]
+        public void ImportedModelRootIsIdentity([ValueSource(nameof(Weapons))] string name)
+        {
+            if (!Load(name, out var model, out _)) Assert.Ignore(name + " is not built");
+            var t = model.transform;
+            Assert.That(t.localPosition.magnitude, Is.LessThan(1e-4f), $"{name}: root at {t.localPosition}");
+            Assert.That(Quaternion.Angle(t.localRotation, Quaternion.identity), Is.LessThan(0.01f), $"{name}: root turned {t.localEulerAngles}");
+            Assert.That((t.localScale - Vector3.one).magnitude, Is.LessThan(1e-4f), $"{name}: root scaled {t.localScale}");
+        }
+
         [Test]
         public void MuzzleSocketIsOnTheFrontOfTheImportedMesh([ValueSource(nameof(Weapons))] string name)
         {
