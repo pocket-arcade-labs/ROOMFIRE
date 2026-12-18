@@ -12,10 +12,32 @@ namespace Roomfire.Core
     /// </summary>
     public static class LightMath
     {
-        /// <summary>averageBrightness of a normally lit room (ARKit 1000 lm; ARCore pixel intensity about 0.5). Light level 1.</summary>
+        /// <summary>averageBrightness of a normally lit room (ARCore pixel intensity about 0.5). Light level 1.</summary>
         public const float NominalBrightness = 0.5f;
-        public const float MinLevel = 0.05f;
+        /// <summary>ARKit's ambient intensity of a neutrally lit room, in lumens (1000 is neutral). Light level 1.</summary>
+        public const float NominalLumens = 1000f;
+
+        /// <summary>
+        /// The light level stays within one stop of a normally lit room (DECISIONS 99). The camera's auto
+        /// exposure keeps the feed near its normal brightness in a dim or a bright room, so a level far from
+        /// 1 leaves the weapon black, or blown out, against the feed. The range holds until device
+        /// telemetry shows how the estimate and the exposure move together.
+        /// </summary>
+        public const float MinLevel = 0.5f;
         public const float MaxLevel = 2f;
+
+        /// <summary>
+        /// Time constant of the estimate's smoothing in seconds (DECISIONS 99): a step in the room light
+        /// is 63% through in this time and 94% through in a second, and a flickering estimate does not
+        /// pulse the shading.
+        /// </summary>
+        public const float SmoothingSeconds = 0.35f;
+
+        /// <summary>
+        /// Main light intensity per unit of the reported main light's level (ARCore Environmental HDR:
+        /// averageMainLightBrightness / NominalBrightness), so it shares the level's one-stop range.
+        /// </summary>
+        public const float ReportedLightPerLevel = 1f;
 
         /// <summary>Ambient irradiance at light level 1, neutral tint: facing the ceiling and facing the floor. Horizon is their mean.</summary>
         public const float AmbientUp = 0.50f;
@@ -40,14 +62,94 @@ namespace Roomfire.Core
         /// </summary>
         public const float ReflectionTintSaturation = 0.3f;
 
-        /// <summary>Memory from which the Auto shading tier picks high (MB; a "6 GB" phone reports a little under 6144).</summary>
+        /// <summary>
+        /// Memory from which the Auto shading tier picks high when the GPU is not one
+        /// <see cref="ShadingTierRules"/> knows (MB; a "6 GB" phone reports a little under 6144).
+        /// </summary>
         public const int HighTierMinMemoryMb = 5500;
 
-        /// <summary>Light level from AR Foundation's averageBrightness: 1 at <see cref="NominalBrightness"/>.</summary>
-        public static float LevelFromBrightness(float brightness)
+        /// <summary>Light level from AR Foundation's averageBrightness: 1 at <see cref="NominalBrightness"/>, within <see cref="MinLevel"/>..<see cref="MaxLevel"/>.</summary>
+        public static float LevelFromBrightness(float brightness) => ClampLevel(brightness / NominalBrightness);
+
+        /// <summary>Light level from ARKit's ambient intensity in lumens: 1 at <see cref="NominalLumens"/>, within <see cref="MinLevel"/>..<see cref="MaxLevel"/>.</summary>
+        public static float LevelFromLumens(float lumens) => ClampLevel(lumens / NominalLumens);
+
+        /// <summary>A level held within <see cref="MinLevel"/>..<see cref="MaxLevel"/>; NaN reads as 1.</summary>
+        public static float ClampLevel(float level) =>
+            float.IsNaN(level) ? 1f : level < MinLevel ? MinLevel : level > MaxLevel ? MaxLevel : level;
+
+        /// <summary>
+        /// Where the light level comes from, per platform: ARKit reports the ambient intensity in lumens
+        /// (iPhone), ARCore's ambient-intensity mode a pixel brightness, ARCore's Environmental HDR mode
+        /// only the main light. AR Foundation fills averageBrightness and averageIntensityInLumens from
+        /// each other (lumens = brightness x 2000), so which one the provider reported itself is told
+        /// by its descriptor (<see cref="LightReading.LumensNative"/>).
+        /// </summary>
+        public static LevelSource PickLevel(in LightReading r, out float level) => PickLevel(r, out level, out _);
+
+        /// <summary>
+        /// <see cref="PickLevel(in LightReading, out float)"/>, also giving the level before the one-stop
+        /// clamp (<paramref name="rawLevel"/>; 1 when nothing is reported), which sets the grain: the feed's
+        /// sensor noise follows the real room, not the clamped shading.
+        /// </summary>
+        public static LevelSource PickLevel(in LightReading r, out float level, out float rawLevel)
         {
-            float l = brightness / NominalBrightness;
-            return l < MinLevel ? MinLevel : l > MaxLevel ? MaxLevel : l;
+            bool lumens = !float.IsNaN(r.Lumens), brightness = !float.IsNaN(r.Brightness);
+            LevelSource source;
+            if (lumens && (r.LumensNative || !brightness))
+            {
+                rawLevel = r.Lumens / NominalLumens;
+                source = LevelSource.Lumens;
+            }
+            else if (brightness)
+            {
+                rawLevel = r.Brightness / NominalBrightness;
+                source = LevelSource.Brightness;
+            }
+            else if (!float.IsNaN(r.MainLightBrightness))
+            {
+                rawLevel = r.MainLightBrightness / NominalBrightness;
+                source = LevelSource.MainLight;
+            }
+            else
+            {
+                rawLevel = 1f;
+                source = LevelSource.None;
+            }
+            if (float.IsNaN(rawLevel) || float.IsInfinity(rawLevel)) rawLevel = 1f;
+            level = ClampLevel(rawLevel);
+            return source;
+        }
+
+        /// <summary>The weapon grain's darkness from the unclamped level: 0 in a normally lit room or brighter, towards 1 in the dark.</summary>
+        public static float DarknessFromLevel(float rawLevel) =>
+            rawLevel >= 1f ? 0f : rawLevel <= 0f ? 1f : 1f - rawLevel;
+
+        /// <summary>
+        /// Main light intensity from the reported main light (ARCore Environmental HDR):
+        /// <see cref="ReportedLightPerLevel"/> x its level, so within one stop of 1.
+        /// </summary>
+        public static float ReportedLightIntensity(float mainLightBrightness) =>
+            ReportedLightPerLevel * LevelFromBrightness(mainLightBrightness);
+
+        /// <summary>Share of the way to the target the smoothed estimate moves in <paramref name="dt"/> seconds.</summary>
+        public static float SmoothingFactor(float dt) =>
+            dt <= 0f ? 0f : 1f - (float)Math.Exp(-dt / SmoothingSeconds);
+
+        /// <summary>Mean irradiance of the interior gradient at level 1 (its coefficient 0): the neutral ambient.</summary>
+        public const float NeutralAmbient = 0.5f * (AmbientUp + AmbientDown);
+
+        /// <summary>
+        /// Scale for reported ambient harmonics whose band-0 luminance is <paramref name="dcLuminance"/>,
+        /// so that it lands within one stop of <see cref="NeutralAmbient"/> (the same range as the
+        /// level); 1 inside that range. Zero when the value is not positive: such harmonics are not
+        /// used, the interior gradient stands in.
+        /// </summary>
+        public static float AmbientStopScale(float dcLuminance)
+        {
+            if (!(dcLuminance > 1e-5f)) return 0f;
+            float lo = NeutralAmbient * MinLevel, hi = NeutralAmbient * MaxLevel;
+            return dcLuminance < lo ? lo / dcLuminance : dcLuminance > hi ? hi / dcLuminance : 1f;
         }
 
         /// <summary>
@@ -88,7 +190,7 @@ namespace Roomfire.Core
             r = 1f + s * (r / y - 1f); g = 1f + s * (g / y - 1f); b = 1f + s * (b / y - 1f);
         }
 
-        /// <summary>The Auto tier rule: high tier from <see cref="HighTierMinMemoryMb"/> of memory.</summary>
+        /// <summary>The memory fallback of the Auto tier: high from <see cref="HighTierMinMemoryMb"/> of memory.</summary>
         public static bool AutoPicksHighTier(int systemMemoryMb) => systemMemoryMb >= HighTierMinMemoryMb;
 
         /// <summary>Evaluates nine coefficients (one channel) in direction (x, y, z), which should be unit length.</summary>
@@ -143,5 +245,26 @@ namespace Roomfire.Core
 
         /// <summary>True when <paramref name="a"/> and <paramref name="b"/> differ by more than <paramref name="epsilon"/>.</summary>
         public static bool Changed(float a, float b, float epsilon) => Math.Abs(a - b) > epsilon;
+    }
+
+    /// <summary>Which reported value the light level was taken from (<see cref="LightMath.PickLevel(in LightReading, out float)"/>).</summary>
+    public enum LevelSource : byte { None = 0, Lumens = 1, Brightness = 2, MainLight = 3 }
+
+    /// <summary>
+    /// The level inputs of one camera frame's light estimate, as AR Foundation hands them over; NaN where
+    /// the platform reported nothing.
+    /// </summary>
+    public struct LightReading
+    {
+        /// <summary>averageIntensityInLumens.</summary>
+        public float Lumens;
+        /// <summary>averageBrightness.</summary>
+        public float Brightness;
+        /// <summary>averageMainLightBrightness (AR Foundation derives it from the main light's lumens / 2000).</summary>
+        public float MainLightBrightness;
+        /// <summary>The provider reports lumens itself (ARKit); otherwise AR Foundation derived them from the brightness.</summary>
+        public bool LumensNative;
+
+        public static LightReading None => new LightReading { Lumens = float.NaN, Brightness = float.NaN, MainLightBrightness = float.NaN };
     }
 }
