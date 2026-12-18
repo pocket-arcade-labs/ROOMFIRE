@@ -1,5 +1,5 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
-    <!-- Recap cards, rendered off-screen at 1080x1920 (spec §11.1). One visible at a time. -->
+    <!-- Recap cards, rendered off-screen at 1920x1080 (16:9 recap) or 1080x1920 (its 9:16 version), spec §11.1. One visible at a time. -->
     <ui:VisualElement name="cards" class="rc-root">
         <ui:VisualElement name="intro" class="rc-card">
             <ui:Label name="intro-result" class="rc-kicker" text="VICTORY" />

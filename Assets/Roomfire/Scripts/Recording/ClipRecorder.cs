@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using Roomfire.CameraRig;
+using Roomfire.Core;
 using Roomfire.UI;
 using Unity.Collections;
 using UnityEngine;
@@ -9,9 +10,11 @@ using UnityEngine;
 namespace Roomfire.Recording
 {
     /// <summary>
-    /// Cam Mode clip recorder: the REC button starts a 9:16 recording of what the player sees
+    /// Cam Mode clip recorder: the REC button starts a 16:9 recording of what the player sees
     /// (max 60 s), stop opens the share sheet. Video is captured at end of frame at 30 fps,
-    /// watermarked on the GPU and encoded natively; game audio comes from the AudioTap.
+    /// watermarked on the GPU and encoded natively; game audio comes from the AudioTap and is also
+    /// kept beside the clip (<see cref="VerticalExport.AudioPath"/>) for the 9:16 export. The
+    /// screen holds its landscape side while recording, so a clip never turns over.
     /// </summary>
     public sealed class ClipRecorder : MonoBehaviour
     {
@@ -22,6 +25,8 @@ namespace Roomfire.Recording
         private HudController _hud;
         private AudioTap _audio;
         private FrameCompositor _compositor;
+        private VerticalExport _export;
+        private PcmSidecar.Writer _sidecar;
         private float[] _audioChunk;
         private readonly WaitForEndOfFrame _endOfFrame = new WaitForEndOfFrame();
         private Coroutine _loop;
@@ -44,6 +49,7 @@ namespace Roomfire.Recording
             if (listenerGo.GetComponent<AudioListener>() == null) listenerGo.AddComponent<AudioListener>();
             _audio = listenerGo.GetComponent<AudioTap>();
             if (_audio == null) _audio = listenerGo.AddComponent<AudioTap>();
+            _export = VerticalExport.Create(transform);
         }
 
         public void Toggle()
@@ -52,13 +58,14 @@ namespace Roomfire.Recording
             else StartRecording();
         }
 
-        public static void OutputSize(out int width, out int height)
-        {
-            // 1080x1920 on capable devices; drop to 720x1280 when the GPU memory is small.
-            bool big = SystemInfo.graphicsMemorySize >= 2048 || SystemInfo.systemMemorySize >= 4096;
-            width = big ? 1080 : 720;
-            height = big ? 1920 : 1280;
-        }
+        /// <summary>Phones with room for full HD frames; the rest record 720p.</summary>
+        public static bool BigFrames => SystemInfo.graphicsMemorySize >= 2048 || SystemInfo.systemMemorySize >= 4096;
+
+        /// <summary>Recording size: 1920x1080 on capable phones, 1280x720 when memory is small (16:9, the landscape screen).</summary>
+        public static void OutputSize(out int width, out int height) => OutputSize(ClipAspect.Landscape, out width, out height);
+
+        public static void OutputSize(ClipAspect aspect, out int width, out int height) =>
+            RecordingFormat.OutputSize(aspect, BigFrames, out width, out height);
 
         private void StartRecording()
         {
@@ -91,7 +98,7 @@ namespace Roomfire.Recording
                 Width = w,
                 Height = h,
                 Fps = Fps,
-                VideoBitrate = w >= 1080 ? 10_000_000 : 6_000_000,
+                VideoBitrate = RecordingFormat.VideoBitrate(w, h),
                 PreferHevc = false, // H.264 for share-target compatibility (decision 13)
                 AudioSampleRate = _audio.SampleRate,
                 AudioChannels = _audio.Channels,
@@ -104,7 +111,10 @@ namespace Roomfire.Recording
                 _hud.ShowToast("Recording is not available on this device");
                 return;
             }
+            try { _sidecar = new PcmSidecar.Writer(_path, _audio.SampleRate, _audio.Channels); }
+            catch (IOException e) { Debug.LogWarning("[ROOMFIRE] No audio sidecar, so no 9:16 cut: " + e.Message); _sidecar = null; }
             _audio.Arm();
+            ScreenOrientationPolicy.Hold();
             _startTime = Time.realtimeSinceStartupAsDouble;
             _nextFrameTime = _startTime;
             IsRecording = true;
@@ -134,8 +144,7 @@ namespace Roomfire.Recording
         {
             if (IsRecording)
             {
-                int n;
-                while ((n = _audio.Drain(_audioChunk)) > 0) ClipEncoder.PushAudio(0, _audioChunk, n);
+                DrainAudio();
                 float elapsed = (float)(Time.realtimeSinceStartupAsDouble - _startTime);
                 _hud.SetRecording(true, elapsed);
                 if (elapsed >= MaxSeconds) Stop();
@@ -156,10 +165,22 @@ namespace Roomfire.Recording
             if (_loop != null) StopCoroutine(_loop);
             _compositor.Flush(); // deliver frames still in flight before closing the file
             _audio.Disarm();
-            int n;
-            while ((n = _audio.Drain(_audioChunk)) > 0) ClipEncoder.PushAudio(0, _audioChunk, n);
+            DrainAudio();
+            _sidecar?.Dispose();
+            _sidecar = null;
+            ScreenOrientationPolicy.Release();
             ClipEncoder.End();
             _hud.SetRecording(false, 0f);
+        }
+
+        private void DrainAudio()
+        {
+            int n;
+            while ((n = _audio.Drain(_audioChunk)) > 0)
+            {
+                ClipEncoder.PushAudio(0, _audioChunk, n);
+                _sidecar?.Write(_audioChunk, n);
+            }
         }
 
         private void Finish(bool ok)
@@ -172,7 +193,7 @@ namespace Roomfire.Recording
             }
             LastClipPath = _path;
             ClipSaved?.Invoke(_path);
-            if (ShareScreen != null) ShareScreen.ShowVideo(_path);
+            if (ShareScreen != null) ShareScreen.ShowVideo(_path, null, _export.For(_path));
             else ShareService.Share(_path);
         }
 

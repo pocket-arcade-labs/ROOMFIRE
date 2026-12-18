@@ -1,3 +1,4 @@
+using Roomfire.Core;
 using UnityEngine;
 
 namespace Roomfire.Recording
@@ -55,7 +56,8 @@ namespace Roomfire.Recording
             var tex = new Texture2D(width, height, TextureFormat.RGBA32, false) { name = "CleanCrosshair", wrapMode = TextureWrapMode.Clamp };
             var px = new Color32[width * height];
             int cx = width / 2, cy = height / 2;
-            int gap = Mathf.RoundToInt(width * 0.012f), len = Mathf.RoundToInt(width * 0.022f), thick = Mathf.Max(2, width / 400);
+            // Sized from the shorter side, so the crosshair in a 16:9 file matches the HUD's.
+            RecordingFormat.Crosshair(width, height, out int gap, out int len, out int thick);
             var white = new Color32(255, 255, 255, 230);
             var shade = new Color32(0, 0, 0, 90);
             void Rect(int x0, int y0, int x1, int y1, Color32 c)

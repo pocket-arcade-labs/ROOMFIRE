@@ -53,9 +53,11 @@ namespace Roomfire.Recording
     }
 
     /// <summary>
-    /// Renders the intro, stats and outro cards with UI Toolkit into a 1080x1920 texture, so the cards
-    /// use the same fonts, tokens and vector shapes as the HUD. Motion is driven per output frame by
-    /// SetTime, which keeps offline rendering deterministic.
+    /// Renders the intro, stats and outro cards with UI Toolkit into the recap's frame (1920x1080 for
+    /// the 16:9 recap, 1080x1920 for its 9:16 version), so the cards use the same fonts, tokens and
+    /// vector shapes as the HUD. The panel is 1080 units on the frame's shorter side, so type keeps
+    /// its size in either shape; the root carries rc-root--wide or rc-root--tall for the layout.
+    /// Motion is driven per output frame by SetTime, which keeps offline rendering deterministic.
     /// </summary>
     public sealed class RecapCards : MonoBehaviour
     {
@@ -86,7 +88,8 @@ namespace Roomfire.Recording
             var settings = ScriptableObject.CreateInstance<PanelSettings>();
             settings.targetTexture = _target;
             settings.scaleMode = PanelScaleMode.ConstantPixelSize;
-            settings.scale = width / 1080f;
+            float scale = Mathf.Min(width, height) / 1080f;
+            settings.scale = scale;
             settings.clearColor = true;
             settings.colorClearValue = new Color(14 / 255f, 15 / 255f, 16 / 255f, 1f);
             settings.themeStyleSheet = Resources.Load<ThemeStyleSheet>("UI/RoomfireTheme");
@@ -98,6 +101,7 @@ namespace Roomfire.Recording
             var root = _doc.rootVisualElement;
             root.styleSheets.Add(Resources.Load<StyleSheet>("UI/Tokens"));
             root.styleSheets.Add(Resources.Load<StyleSheet>("UI/RecapCards"));
+            root.Q("cards").AddToClassList(width >= height ? "rc-root--wide" : "rc-root--tall");
 
             _intro = root.Q("intro");
             _stats = root.Q("stats");
@@ -113,9 +117,9 @@ namespace Roomfire.Recording
             _slogan = root.Q<Label>("outro-slogan");
             _cta = root.Q<Label>("outro-cta");
 
-            _logo = LogoRasterizer.Render(Mathf.RoundToInt(540 * width / 1080f));
+            _logo = LogoRasterizer.Render(Mathf.RoundToInt(540 * scale));
             _mark.style.backgroundImage = new StyleBackground(_logo);
-            _mark.style.height = 540f * _logo.height / _logo.width; // panel units: card is 1080 wide
+            _mark.style.height = 540f * _logo.height / _logo.width; // panel units: 1080 on the short side
         }
 
         public void SetData(in RecapData d)

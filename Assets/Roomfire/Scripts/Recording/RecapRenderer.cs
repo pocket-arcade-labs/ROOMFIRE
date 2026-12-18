@@ -14,6 +14,9 @@ namespace Roomfire.Recording
     /// stats card, outro, mixed with the music bed. Runs offline (the match is over), one output
     /// frame per Unity frame with encoder backpressure, and reports progress for the progress bar.
     /// Every frame goes through the FrameCompositor, so the watermark is always burned in.
+    /// The recap is 16:9 like the game; a 9:16 version is rendered again on request (the share
+    /// screen's vertical targets): the same plan and mix, the footage centre-cropped and the cards
+    /// laid out for the tall frame.
     /// </summary>
     public sealed class RecapRenderer : MonoBehaviour
     {
@@ -49,6 +52,8 @@ namespace Roomfire.Recording
         public bool IsRendering { get; private set; }
         public float Progress { get; private set; }
         public string OutputPath { get; private set; }
+        /// <summary>Shape of the render in progress or last finished.</summary>
+        public ClipAspect Aspect { get; private set; }
         public event Action<float> ProgressChanged;
         public event Action<string> Completed;
         public event Action Failed;
@@ -60,11 +65,16 @@ namespace Roomfire.Recording
             return go.AddComponent<RecapRenderer>();
         }
 
-        public void Render(MatchRecording rec, RecapData data, MusicTrack music)
+        public void Render(MatchRecording rec, RecapData data, MusicTrack music, ClipAspect aspect = ClipAspect.Landscape)
         {
             if (IsRendering) Cancel();
+            Aspect = aspect;
             _routine = StartCoroutine(RenderRoutine(rec, data, music ?? MusicTrack.Default()));
         }
+
+        /// <summary>Where a render of this shape is written.</summary>
+        public static string OutputPathFor(MatchRecording rec, ClipAspect aspect) =>
+            Path.Combine(rec.Directory, aspect == ClipAspect.Vertical ? "ROOMFIRE_recap_9x16.mp4" : "ROOMFIRE_recap.mp4");
 
         /// <summary>
         /// Abandons a render in progress without raising Completed or Failed: a new match is starting
@@ -88,7 +98,7 @@ namespace Roomfire.Recording
             BuildSections(plan);
             double total = plan.TotalSeconds;
 
-            ClipRecorder.OutputSize(out int w, out int h);
+            ClipRecorder.OutputSize(Aspect, out int w, out int h);
             _compositor = new FrameCompositor(w, h, RecordingSettings.Watermark);
             _compositor.FrameReady += OnFrame;
             _cards = RecapCards.Create(transform, w, h);
@@ -102,13 +112,13 @@ namespace Roomfire.Recording
             _audioPushed = 0;
             _framesDelivered = 0;
 
-            OutputPath = Path.Combine(rec.Directory, "ROOMFIRE_recap.mp4");
+            OutputPath = OutputPathFor(rec, Aspect);
             var config = new EncoderConfig
             {
                 Width = w,
                 Height = h,
                 Fps = Fps,
-                VideoBitrate = w >= 1080 ? 10_000_000 : 6_000_000,
+                VideoBitrate = RecordingFormat.VideoBitrate(w, h),
                 PreferHevc = false, // share targets: H.264 (decision 13)
                 AudioSampleRate = _sampleRate,
                 AudioChannels = _channels,

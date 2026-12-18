@@ -1,10 +1,14 @@
-/* Share screen. Uses the tokens from Tokens.uss: 8 pt grid, Inter, flat plates, hairlines. */
+/* Share screen. Uses the tokens from Tokens.uss: 8 pt grid, Inter, flat plates, hairlines.
+   Landscape: the video fills the left, a 640-unit column on the right holds the title, the format
+   switch and the share buttons, so nothing stacks taller than the phone's short side. */
 .rf-share {
     flex-grow: 1;
-    padding: var(--rf-space-4) var(--rf-space-4) var(--rf-space-6) var(--rf-space-4);
-    flex-direction: column;
+    padding: var(--rf-space-3) var(--rf-space-4);
+    flex-direction: row;
 }
-.rf-share__header { flex-direction: row; justify-content: space-between; align-items: center; height: var(--rf-touch-min); }
+.rf-share__media { flex-grow: 1; flex-shrink: 1; margin-right: var(--rf-space-4); justify-content: center; }
+.rf-share__side { width: 640px; flex-shrink: 0; justify-content: center; }
+.rf-share__header { flex-direction: row; justify-content: space-between; align-items: center; height: var(--rf-touch-min); margin-bottom: var(--rf-space-2); }
 .rf-share__title { -unity-font: var(--rf-font-bold); font-size: var(--rf-type-title); color: var(--rf-ink); letter-spacing: 2px; }
 .rf-share__close {
     -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-body); color: var(--rf-ink);
@@ -16,9 +20,18 @@
 .rf-share__progress { height: 8px; background-color: var(--rf-hairline); border-radius: 4px; overflow: hidden; }
 .rf-share__progress-fill { height: 100%; width: 0%; background-color: var(--rf-accent); }
 .rf-share__percent { -unity-font: var(--rf-font-medium); font-size: var(--rf-type-caption); color: var(--rf-ink-dim); -unity-text-align: middle-center; margin-top: var(--rf-space-2); }
-.rf-share__preview { flex-grow: 1; align-items: center; justify-content: center; margin: var(--rf-space-3) 0; }
-/* 9:16 preview: ShareScreen.cs sets the width from the laid-out height. */
-.rf-share__video { height: 100%; border-radius: var(--rf-radius); border-width: var(--rf-hairline-width); border-color: var(--rf-hairline); }
+.rf-share__preview { flex-grow: 1; align-items: center; justify-content: center; }
+/* 16:9 or 9:16 preview: ShareScreen.cs fits its shape into the space the layout gives it. */
+.rf-share__video { border-radius: var(--rf-radius); border-width: var(--rf-hairline-width); border-color: var(--rf-hairline); }
+/* Format switch: two halves of one control; the chosen one is filled in ink. */
+.rf-share__format { flex-direction: row; margin-bottom: var(--rf-space-2); }
+.rf-share__format-option {
+    flex-grow: 1; flex-basis: 0; min-height: var(--rf-touch-min); margin: 0;
+    -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-caption); color: var(--rf-ink); letter-spacing: 1px;
+    background-color: rgba(0, 0, 0, 0); border-width: var(--rf-hairline-width); border-color: var(--rf-hairline); border-radius: var(--rf-radius);
+}
+.rf-share__format-option:first-child { margin-right: var(--rf-space-2); }
+.rf-share__format-option--on { background-color: var(--rf-ink); border-color: var(--rf-ink); color: var(--rf-on-accent); }
 .rf-share__targets { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
 .rf-share__target {
     width: 32%; min-height: var(--rf-touch-min); margin: 0 0 var(--rf-space-2) 0;

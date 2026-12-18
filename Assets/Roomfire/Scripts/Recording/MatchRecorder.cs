@@ -183,7 +183,7 @@ namespace Roomfire.Recording
                 Width = w,
                 Height = h,
                 Fps = Fps,
-                VideoBitrate = w >= 1080 ? 10_000_000 : 6_000_000,
+                VideoBitrate = RecordingFormat.VideoBitrate(w, h),
                 PreferHevc = options.CreatorMode, // creator files stay on device; share clips stay H.264
                 AudioSampleRate = _audio.SampleRate,
                 AudioChannels = _audio.Channels,
@@ -201,6 +201,7 @@ namespace Roomfire.Recording
             _audio.Arm();
             _startTime = _nextFrameTime = Time.realtimeSinceStartupAsDouble;
             IsRecording = true;
+            ScreenOrientationPolicy.Hold(); // the match is one file: the screen keeps its side until it ends
             StartCoroutine(CaptureLoop());
         }
 
@@ -326,6 +327,7 @@ namespace Roomfire.Recording
             if (!IsRecording) return;
             IsRecording = false;
             IsFinishing = true;
+            ScreenOrientationPolicy.Release();
             _compositor.Flush();
             _audio.Disarm();
             DrainAudio();

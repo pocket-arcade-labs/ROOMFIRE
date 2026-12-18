@@ -6,7 +6,9 @@ using UnityEngine.Rendering;
 namespace Roomfire.Recording
 {
     /// <summary>
-    /// GPU half of the recorder: grabs the finished frame, crops it to 9:16, burns in the watermark
+    /// GPU half of the recorder: grabs the finished frame, centre-crops it to the output's shape
+    /// (16:9 for recordings, which is the landscape screen give or take a few pixels; 9:16 for the
+    /// vertical export of a 16:9 file), burns in the watermark
     /// (the only path to an exported frame, so it cannot be skipped), converts to NV12 and reads it back
     /// asynchronously into a small pool of persistent buffers. Nothing here allocates per frame.
     /// </summary>
@@ -76,15 +78,14 @@ namespace Roomfire.Recording
         public void SetWatermark(WatermarkLayout layout)
         {
             _layout = WatermarkLayout.Resolve(layout, Entitlements.IsPro);
-            float frameAspect = (float)Height / Width;
-            int px = Mathf.RoundToInt(_layout.Width * Width);
+            int px = _layout.PixelWidth(Width, Height);
             if (_watermark == null || _watermark.width != px)
             {
                 if (_watermark != null) UnityEngine.Object.Destroy(_watermark);
                 _watermark = LogoRasterizer.Render(px);
             }
             // The rasterised texture includes padding for the keyline, so lay out with its real aspect.
-            var rect = _layout.Rect((float)_watermark.height / _watermark.width, frameAspect);
+            var rect = _layout.Rect((float)_watermark.height / _watermark.width, Width, Height);
             _material.SetTexture(WatermarkId, _watermark);
             _material.SetVector(WatermarkRectId, rect);
             _material.SetFloat(WatermarkAlphaId, _burn ? WatermarkLayout.Opacity : 0f);

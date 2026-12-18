@@ -15,6 +15,8 @@ namespace Roomfire.Recording
     /// WATCH RECAP (<see cref="OpenRecap"/>), showing progress, the video or the failure.
     /// Starting the next match abandons a recap that is still building: the match recorder, the
     /// renderer and Cam Mode share one native encoder, and the recap must not encode during play.
+    /// The recap is 16:9; the share screen's vertical targets ask for a 9:16 version, which is the
+    /// same recap rendered again for the tall frame (<see cref="RecapCut"/>).
     /// </summary>
     public sealed class PostMatchFlow : MonoBehaviour
     {
@@ -23,6 +25,8 @@ namespace Roomfire.Recording
         private ShareScreen _share;
         private Func<RecapData> _data;
         private MatchRecording _recording;
+        private RecapData _recapData;
+        private RecapCut _cut;
         private Coroutine _beginning;
 
         public MatchRecorder Recorder => _recorder;
@@ -34,10 +38,20 @@ namespace Roomfire.Recording
             _recorder.Init(rig);
             _renderer = RecapRenderer.Create(transform);
             _recorder.Finished += OnRecordingFinished;
-            _renderer.ProgressChanged += p => _share.SetProgress(p);
-            _renderer.Completed += path => _share.SetVideo(path, _recording != null ? _recording.CreatorVideoPath : null);
+            _renderer.ProgressChanged += p =>
+            {
+                if (_renderer.Aspect == ClipAspect.Vertical) _cut?.Progress(p);
+                else _share.SetProgress(p);
+            };
+            _renderer.Completed += path =>
+            {
+                if (_renderer.Aspect == ClipAspect.Vertical) { _cut?.Done(path); return; }
+                _cut = new RecapCut(this);
+                _share.SetVideo(path, _recording != null ? _recording.CreatorVideoPath : null, _cut);
+            };
             _renderer.Failed += () =>
             {
+                if (_renderer.Aspect == ClipAspect.Vertical) { _cut?.Fail("The 9:16 recap could not be made on this phone"); return; }
                 // A creator-mode recording is still worth keeping even when the recap fails.
                 if (_recording != null && !string.IsNullOrEmpty(_recording.CreatorVideoPath))
                     _share.SetVideo(_recording.CreatorVideoPath, null);
@@ -55,6 +69,7 @@ namespace Roomfire.Recording
         {
             _share.Close();
             _data = null; // a recording still finishing must not start a recap mid-match
+            _cut = null;
             _renderer.Cancel();
             if (_beginning != null) StopCoroutine(_beginning);
             _beginning = StartCoroutine(BeginWhenFree(options));
@@ -104,7 +119,53 @@ namespace Roomfire.Recording
             var data = _data;
             _data = null;
             if (data == null) return;
-            _renderer.Render(rec, data(), MusicTrack.Default());
+            _recapData = data();
+            _renderer.Render(rec, _recapData, MusicTrack.Default());
+        }
+
+        /// <summary>The 9:16 recap: rendered once on request, then kept beside the 16:9 one.</summary>
+        private sealed class RecapCut : IVerticalCut
+        {
+            private readonly PostMatchFlow _flow;
+            private Action<float> _progress;
+            private Action<string> _done;
+            private Action<string> _failed;
+
+            public RecapCut(PostMatchFlow flow) { _flow = flow; }
+
+            public void Make(Action<float> progress, Action<string> done, Action<string> failed)
+            {
+                var rec = _flow._recording;
+                if (rec == null || _flow._cut != this) { failed?.Invoke("This recap is gone"); return; }
+                string path = RecapRenderer.OutputPathFor(rec, ClipAspect.Vertical);
+                if (System.IO.File.Exists(path)) { done?.Invoke(path); return; }
+                if (_flow._renderer.IsRendering || ClipEncoder.IsBusy) { failed?.Invoke("The recorder is busy; try again in a moment"); return; }
+                _progress = progress; _done = done; _failed = failed;
+                _flow._renderer.Render(rec, _flow._recapData, MusicTrack.Default(), ClipAspect.Vertical);
+            }
+
+            public void Cancel()
+            {
+                if (_done == null) return;
+                _progress = null; _done = null; _failed = null;
+                if (_flow._renderer.Aspect == ClipAspect.Vertical) _flow._renderer.Cancel();
+            }
+
+            public void Progress(float p) => _progress?.Invoke(p);
+
+            public void Done(string path)
+            {
+                var done = _done;
+                _progress = null; _done = null; _failed = null;
+                done?.Invoke(path);
+            }
+
+            public void Fail(string message)
+            {
+                var failed = _failed;
+                _progress = null; _done = null; _failed = null;
+                failed?.Invoke(message);
+            }
         }
     }
 }
