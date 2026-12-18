@@ -4,7 +4,7 @@ its four PNG maps, and fails the weapon on numbers rather than on a look at a re
 
     python -I quality_gate.py <repo root> <Name ...|all> [--asset-root <dir>] [--out <dir>]
         [--thresholds quality_gate.json] [--no-render] [--samples 24] [--frames 8] [--res 2048]
-        [--window-mm 6] [--no-config] [--hand-file HandPoses.json] [--no-hands]
+        [--window-mm 6] [--no-config] [--hand-file HandPoses.json] [--no-hands] [--muzzle-only]
 
 Run with Blender's Python (bpy as a module), e.g. from the repo root:
     <blender python> -I tools/art/blender/quality_gate.py . all
@@ -15,7 +15,9 @@ weapon built without a tools/art/weapons config (e.g. the old procedural build) 
 supplies regions, sights and landmarks when it exists (a weapon without a config is measured as one
 "body" region with no sight check). Results go to <out> (default docs/art/quality_gate):
 <name>_gate.json per weapon, <name>_turntable.jpg (contact sheet) unless --no-render, and
-gate_summary.json rebuilt from every report in <out>. Exit code 1 when any weapon fails a hard check.
+gate_summary.json rebuilt from every report in <out>. Exit code 1 when any weapon fails a hard check;
+with --muzzle-only, when any weapon fails the muzzle block or its self-test (the Phase A bar, DECISIONS
+105: the other metrics are the Phase B weapon art's and still run, print and go in the reports).
 
 Metrics, all on LOD0 and the shipped maps (thresholds in quality_gate.json next to this file):
   lod0_tris           triangle count of the _LOD0 mesh (budget 15000).
@@ -114,7 +116,7 @@ def positional():
             skip = False
             continue
         if a.startswith("--"):
-            skip = a not in ("--no-render", "--no-config")
+            skip = a not in ("--no-render", "--no-config", "--no-hands", "--muzzle-only")
             continue
         out.append(a)
     return out
@@ -127,6 +129,7 @@ ASSET_ROOT = os.path.abspath(opt("--asset-root", REPO))
 OUT = os.path.abspath(opt("--out", os.path.join(REPO, "docs", "art", "quality_gate")))
 TH = json.load(open(opt("--thresholds", os.path.join(HERE, "quality_gate.json"))))
 RENDER = "--no-render" not in args
+MUZZLE_ONLY = "--muzzle-only" in args             # exit status from the muzzle block alone
 SAMPLES = int(opt("--samples", 24))
 FRAMES = int(opt("--frames", 8))
 RES = int(opt("--res", 2048))                      # texel grid of the gate (the maps are read at full size)
@@ -1079,11 +1082,13 @@ for name in NAMES:
         rep["turntable"] = turntable(d, name)
     fails, warns = verdict(rep)
     rep["fails"], rep["warnings"], rep["pass"] = fails, warns, not fails
-    any_fail |= bool(fails)
+    rep["muzzle_pass"] = not any(f_.startswith("muzzle") for f_ in fails)
+    any_fail |= (not rep["muzzle_pass"]) if MUZZLE_ONLY else bool(fails)
     with open(os.path.join(OUT, "%s_gate.json" % name.lower()), "w") as f:
         json.dump(rep, f, indent=1)
     summary[name] = rep
-    print("[gate] %s %s in %.0f s: %s" % (name, "PASS" if not fails else "FAIL", time.time() - t0, "; ".join(fails) or "ok"))
+    print("[gate] %s %s in %.0f s (muzzle block %s): %s" % (name, "PASS" if not fails else "FAIL", time.time() - t0,
+                                                             "pass" if rep["muzzle_pass"] else "FAIL", "; ".join(fails) or "ok"))
     for wmsg in warns:
         print("[gate]   warning:", wmsg)
 
@@ -1092,7 +1097,8 @@ summary = {}
 for fn_ in sorted(os.listdir(OUT)):
     if fn_.endswith("_gate.json"):
         rep_ = json.load(open(os.path.join(OUT, fn_)))
-        summary[rep_["name"]] = {k: rep_.get(k) for k in ("lod0_tris", "texture_size", "mesh", "whole", "zones", "sight", "muzzle", "pass", "fails")}
+        summary[rep_["name"]] = {k: rep_.get(k) for k in ("lod0_tris", "texture_size", "mesh", "whole", "zones", "sight", "muzzle", "pass",
+                                                          "muzzle_pass", "fails")}
 with open(os.path.join(OUT, "gate_summary.json"), "w") as f:
     json.dump(summary, f, indent=1)
 sys.exit(1 if any_fail else 0)
