@@ -4,12 +4,18 @@ its four PNG maps, and fails the weapon on numbers rather than on a look at a re
 
     python -I quality_gate.py <repo root> <Name ...|all> [--asset-root <dir>] [--out <dir>]
         [--thresholds quality_gate.json] [--no-render] [--samples 24] [--frames 8] [--res 2048]
+        [--window-mm 6] [--no-config]
+
+Run with Blender's Python (bpy as a module), e.g. from the repo root:
+    <blender python> -I tools/art/blender/quality_gate.py . all
+About two minutes a weapon with renders, 35 s with --no-render (4 cores). --no-config measures a
+weapon built without a tools/art/weapons config (e.g. the old procedural build) as one region.
 
 <asset-root> (default: the repo) holds Assets/Roomfire/Art/Weapons/<Name>/; tools/art/weapons/<Name>.json
 supplies regions, sights and landmarks when it exists (a weapon without a config is measured as one
 "body" region with no sight check). Results go to <out> (default docs/art/quality_gate):
 <name>_gate.json per weapon, <name>_turntable.jpg (contact sheet) unless --no-render, and
-gate_summary.json for all weapons run. Exit code 1 when any weapon fails a hard check.
+gate_summary.json rebuilt from every report in <out>. Exit code 1 when any weapon fails a hard check.
 
 Metrics, all on LOD0 and the shipped maps (thresholds in quality_gate.json next to this file):
   lod0_tris           triangle count of the _LOD0 mesh (budget 15000).
@@ -21,7 +27,9 @@ Metrics, all on LOD0 and the shipped maps (thresholds in quality_gate.json next 
   bake error area     share of the surface whose tangent-space normal points sideways or inwards
                       (encoded blue < 0.63, the builder's own bake-health test), sampled at full size.
   metallic coverage   share of the surface with metallic > 0.5. Coated steel and aluminium are
-                      dielectric (DECISIONS 70), so metal is the worn edges and the bare or blued parts.
+                      dielectric (DECISIONS 70), so metal is the worn edges and the bare or blued parts
+                      (a blued pistol is mostly metal). Regions whose PALETTE finish is polymer,
+                      rubber, wood or paint must carry next to no metal.
   roughness spread    area-weighted p5 / p50 / p95 and standard deviation of roughness (1 - smoothness),
                       and the median within-region standard deviation: a finish with no variation
                       reads as plastic, one with too much as dirt.
@@ -623,8 +631,8 @@ def sight_alignment(d):
         elif prev_front is not None and k == 0:
             tip = edge(prev_front, py, lambda k: k == 2, True, cx)
             break
-        elif prev_front is not None and k == 1:
-            break                               # the rear sight covers the tip
+        elif k == 1:
+            prev_front = None                   # the rear sight in front: the tip, if any, is higher up
     if tip is None:
         out["error"] = "front tip not found on the centre column (hidden or off screen)"
         return out
@@ -826,6 +834,10 @@ def turntable(d, name):
         sheet[y0:y0 + 540, cc * 960:(cc + 1) * 960] = px.reshape(540, 960, 4)
         bpy.data.images.remove(img)
         os.remove(p)
+    try:
+        os.rmdir(tmp)
+    except OSError:
+        pass
     out = bpy.data.images.new("sheet", cols * 960, rows * 540, alpha=False)
     out.pixels.foreach_set(sheet.ravel())
     out.file_format = "JPEG"
@@ -849,7 +861,7 @@ def verdict(rep):
     chk(rep["lod0_tris"] <= T["lod0_tris_max"], "LOD0 %d triangles > %d" % (rep["lod0_tris"], T["lod0_tris_max"]))
     chk(rep["texture_size"] >= T["texture_size_min"], "maps %d px < %d" % (rep["texture_size"], T["texture_size_min"]))
     m = rep["mesh"]
-    chk(m["open_edge_length_mm"] <= T["mesh"]["open_edge_length_mm_max"], "open edges %.0f mm > %s" % (m["open_edge_length_mm"], T["mesh"]["open_edge_length_mm_max"]))
+    chk(m["open_edges"] <= T["mesh"]["open_edges_max"], "%d open edges (%.1f mm)" % (m["open_edges"], m["open_edge_length_mm"]))
     chk(m["nonmanifold_edges"] <= T["mesh"]["nonmanifold_edges_max"], "%d non-manifold edges" % m["nonmanifold_edges"])
     w = rep["whole"]
     td = T["texel_density"]
@@ -860,6 +872,10 @@ def verdict(rep):
     chk(w["bake_error_area"] <= T["bake_error_area_max"], "bake error area %.2f%% > %.2f%%" % (100 * w["bake_error_area"], 100 * T["bake_error_area_max"]))
     mc = T["metallic_coverage"]
     chk(mc[0] <= w["metallic_coverage"] <= mc[1], "metallic coverage %.1f%% outside %.1f-%.1f%%" % (100 * w["metallic_coverage"], 100 * mc[0], 100 * mc[1]))
+    for reg, mat in rep.get("region_finish", {}).items():
+        s_ = rep["regions"].get(reg)
+        if s_ and mat in T["dielectric_finishes"]:
+            chk(s_["metallic_coverage"] <= T["dielectric_metallic_max"], "metal under %s %s: %.1f%% metallic" % (mat, reg, 100 * s_["metallic_coverage"]))
     rs = T["roughness"]
     chk(w["rough_std"] >= rs["std_min"], "roughness spread %.3f < %.3f" % (w["rough_std"], rs["std_min"]))
     chk(w["rough_within_region_std_median"] >= rs["within_region_std_min"],
@@ -899,6 +915,7 @@ for name in NAMES:
     rep = {"name": name, "lod0_tris": int(len(d["tri"])), "texture_size": int(d["size"]),
            "window_mm": WINDOW_MM, "grid": RES, "mesh": mesh_health(d)}
     whole, regions, zones, _ = texel_metrics(d, names, zm)
+    rep["region_finish"] = {g["name"]: g["material"] for g in (d["cfg"] or {}).get("regions", [])}
     rep["whole"], rep["regions"], rep["zones"] = whole, regions, zones
     rep["sight"] = sight_alignment(d)
     if RENDER:
@@ -913,10 +930,12 @@ for name in NAMES:
     for wmsg in warns:
         print("[gate]   warning:", wmsg)
 
-if len(NAMES) > 1:
-    path = os.path.join(OUT, "gate_summary.json")
-    old = json.load(open(path)) if os.path.isfile(path) else {}
-    old.update({k: {kk: v[kk] for kk in ("lod0_tris", "texture_size", "mesh", "whole", "zones", "sight", "pass", "fails")} for k, v in summary.items()})
-    with open(path, "w") as f:
-        json.dump(old, f, indent=1)
+# The summary is rebuilt from every weapon report in <out>, so separate runs add up.
+summary = {}
+for fn_ in sorted(os.listdir(OUT)):
+    if fn_.endswith("_gate.json"):
+        rep_ = json.load(open(os.path.join(OUT, fn_)))
+        summary[rep_["name"]] = {k: rep_.get(k) for k in ("lod0_tris", "texture_size", "mesh", "whole", "zones", "sight", "pass", "fails")}
+with open(os.path.join(OUT, "gate_summary.json"), "w") as f:
+    json.dump(summary, f, indent=1)
 sys.exit(1 if any_fail else 0)

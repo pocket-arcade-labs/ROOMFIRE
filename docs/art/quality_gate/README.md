@@ -1,0 +1,53 @@
+# Weapon quality gate (backlog item 8, step 1)
+
+`tools/art/blender/quality_gate.py` measures what ships (the exported FBX's `_LOD0` and the four
+PNG maps) and fails a weapon on numbers. Thresholds: `tools/art/blender/quality_gate.json`. The
+metrics are described in the script's docstring. It needs Blender's Python (bpy), so CI does not
+run it: `tools/ci/repo_checks.py` only checks the rig keys and the LOD0 budget from the rig files.
+
+Run from the repo root (about 2 minutes a weapon with renders, 35 s with `--no-render`):
+
+    <blender python> -I tools/art/blender/quality_gate.py . all
+    <blender python> -I tools/art/blender/quality_gate.py . CorvinAR7 --asset-root <build out-root> --out <dir>
+
+Output here: `<name>_gate.json` (every number, per region and per zone), `<name>_turntable.jpg`
+(eight studio-rig angles plus a close look at the receiver from the eye's side, for the review
+against the reference images) and `gate_summary.json`. Numbers catch regressions; the owner still
+approves on device in room light.
+
+## Lumpiness calibration
+
+The shading normal (vertex normal bent by the normal map) is rebuilt over the UV atlas and a plane
+is fitted to it in a 6 mm window; the residual is what a machined flat, a tube or a bevel's middle
+does not have. Control: the old procedural build (`build_corvin_ar7.py`, CAD-like bevelled parts,
+run into a scratch root with `--no-config`): median residual 0.00 deg, 21% of the area in the 0.5 to
+4 deg lump band (edges and detail). The generated CorvinAR7: median 2.70 deg, 55%. Gate: median at
+most 0.8 deg and lump band at most 30%, on the whole weapon, on the surfaces the player sees, and on
+each zone.
+
+## Baseline (2026-12-18, all six current builds)
+
+| Weapon | LOD0 tris | open / non-manifold edges | px/cm hot / other | bake error | metallic | roughness p5/p50/p95, std, within-region std | lump p50 deg / band (all) | lump p50 / band (fp seen) | sight px | fails |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Bastion12 | 14799 | 1 (0.8 mm) / 3 | 50 / 50 | 1.86% | 0.78% | 0.47/0.63/0.81, 0.106, 0.057 | 1.49 / 77% | 1.58 / 61% | 0.00 | 8 |
+| CorvinAR7 | 14800 | 0 / 0 | 48 / 48 | 1.49% | 0.05% | 0.44/0.57/0.77, 0.105, 0.059 | 2.70 / 55% | 3.11 / 49% | 0.43 | 15 |
+| HaldenPDW4 | 14800 | 0 / 0 | 58 / 58 | 1.34% | 45.45% | 0.47/0.57/0.72, 0.088, 0.054 | 2.54 / 59% | 3.10 / 54% | 0.00 | 6 |
+| MorrowM60R | 14800 | 0 / 2 | 41 / 41 | 1.17% | 0.01% | 0.48/0.59/0.73, 0.087, 0.056 | 2.95 / 49% | 2.90 / 46% | 0.19 | 9 |
+| TallowDMR | 14799 | 3 (4.4 mm) / 6 | 54 / 54 | 0.82% | 0.00% | 0.48/0.59/0.66, 0.059, 0.043 | 0.80 / 45% | 1.59 / 45% | 0.17 | 8 |
+| WaspVK9 | 9000 | 2 (0.4 mm) / 4 | 46 / 46 | 2.07% | 36.88% | 0.46/0.53/0.70, 0.076, 0.050 | 3.39 / 41% | 2.70 / 46% | 0.12 | 10 |
+
+CorvinAR7 zones (the owner's near-camera surfaces):
+
+| Zone | lump p50 deg | lump band | over 2 deg | px/cm |
+|---|---|---|---|---|
+| receiver_rear | 3.12 | 47% | 63% | 48 |
+| buffer_tube | 1.55 | 73% | 42% | 48 |
+| stock | 1.73 | 76% | 42% | 48 |
+| handguard_top | 4.62 | 44% | 63% | 48 |
+
+All six fail. Common to all: texel density about half the 100 px/cm item 8 asks of the receiver and
+sights (xatlas spreads it evenly), bake error 0.8 to 2.1% (limit 0.5%), and lumpy shading
+everywhere (the generated meshes). Sight alignment passes on all six (at most 0.43 px). TallowDMR
+and MorrowM60R show no bare metal at all (no worn edge reaches metal). HaldenPDW4 and WaspVK9 are
+blued, so mostly metallic by design. Occlusion is still a separate map on every weapon (item 8
+packs it into the metallic-smoothness green channel; the gate reports `occlusion_in_ms_green`).

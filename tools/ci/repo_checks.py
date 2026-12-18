@@ -13,6 +13,9 @@ Checks:
      the property defaults and EnvBRDFApprox / horizon constants in RoomfireWeapon.shader, the
      values ProjectSetup.WeaponLook writes to the materials, and LightMath's reflection clamp,
      tint floor and ambient (DECISIONS 70).
+  8. Weapon rig files keep the keys Unity reads and stay within the quality gate's LOD0 budget
+     (tools/art/blender/quality_gate.json). The full gate needs Blender and runs by hand:
+     tools/art/blender/quality_gate.py.
 
 Exit code 1 on any failure.
 """
@@ -155,6 +158,36 @@ def preview_constant_errors():
     return errors
 
 
+QUALITY_GATE_JSON = "tools/art/blender/quality_gate.json"
+WEAPON_ART = "Assets/Roomfire/Art/Weapons"
+RIG_KEYS = ("name", "muzzle", "lengthM", "triangles", "hip", "hipRot")
+
+
+def weapon_rig_errors():
+    """The cheap part of the weapon quality gate: rig keys and the LOD0 triangle budget."""
+    import json
+    errors = []
+    try:
+        gate = json.load(open(QUALITY_GATE_JSON))
+    except (OSError, ValueError) as e:
+        return [f"{QUALITY_GATE_JSON}: {e}"]
+    if not os.path.isdir(WEAPON_ART):
+        return errors
+    for name in sorted(os.listdir(WEAPON_ART)):
+        rig_path = os.path.join(WEAPON_ART, name, name + ".rig.json")
+        if not os.path.isfile(rig_path):
+            continue
+        rig = json.load(open(rig_path))
+        for key in RIG_KEYS:
+            if key not in rig:
+                errors.append(f"{rig_path}: no {key}")
+        if "aim" in rig and "aimRot" not in rig:
+            errors.append(f"{rig_path}: aim without aimRot")
+        if rig.get("triangles", 0) > gate["lod0_tris_max"]:
+            errors.append(f"{rig_path}: LOD0 {rig['triangles']} triangles over {gate['lod0_tris_max']}")
+    return errors
+
+
 def tracked_files():
     out = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True).stdout
     return [f for f in out.splitlines() if f]
@@ -206,6 +239,7 @@ def main():
 
     errors.extend(palette_errors())
     errors.extend(preview_constant_errors())
+    errors.extend(weapon_rig_errors())
 
     if args.release:
         for f in files:
