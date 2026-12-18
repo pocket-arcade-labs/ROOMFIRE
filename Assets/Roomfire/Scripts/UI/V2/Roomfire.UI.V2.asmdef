@@ -2,7 +2,8 @@
     "name": "Roomfire.UI.V2",
     "rootNamespace": "Roomfire.UI.V2",
     "references": [
-        "Roomfire.Core"
+        "Roomfire.Core",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -44,6 +44,11 @@ namespace Roomfire.UI.V2
         public virtual string Title => null;
         /// <summary>Null hides the primary.</summary>
         public virtual RfPrimary Primary => null;
+        /// <summary>
+        /// A match screen: iOS defers the bottom-edge gesture and hides the home indicator only while an
+        /// immersive screen is on top (HIG); menus leave both to the system.
+        /// </summary>
+        public virtual bool Immersive => false;
 
         public RfShell Shell { get; internal set; }
 
@@ -88,6 +93,8 @@ namespace Roomfire.UI.V2
         private int _nav;
         private Rect _lastSafe;
         private Vector2 _lastPanel, _lastScreen;
+        private float _veilAlpha = -1f;
+        private float _lift;
 
         private sealed class OverlayView
         {
@@ -113,6 +120,12 @@ namespace Roomfire.UI.V2
         public UiGrid Grid { get; private set; }
         /// <summary>Fires when the panel size or safe area changed the grid.</summary>
         public event Action<UiGrid> GridChanged;
+        /// <summary>
+        /// Escape and the Android back button call <see cref="HandleBack"/>; when it hands back to the
+        /// system at the root, Android sends the app to the background (never Application.Quit).
+        /// Turn off when something else owns back (the match HUD).
+        /// </summary>
+        public bool RouteSystemBack { get; set; } = true;
 
         /// <summary>Binds to a cloned ScreenFrame.uxml (by element names) and applies the v2 theme to <paramref name="root"/>.</summary>
         public RfShell(VisualElement root)
@@ -139,7 +152,9 @@ namespace Roomfire.UI.V2
             Stack.OverlaysChanged += SyncOverlays;
             Overlays.pickingMode = PickingMode.Ignore;
             root.RegisterCallback<GeometryChangedEvent>(_ => LayoutChrome(false));
-            root.schedule.Execute(() => LayoutChrome(false)).Every(100);
+            // Polled, not only on geometry: a 180° flip swaps the safe insets without resizing the panel.
+            root.schedule.Execute(() => { LayoutChrome(false); AvoidKeyboard(); }).Every(100);
+            root.schedule.Execute(PollBack).Every(0);
             // Deferred moment haptics (UiCueGate) go out as soon as the rate limit allows.
             root.schedule.Execute(UiFeedback.Pump).Every(16);
             SetScrim(UiScrim.None);
@@ -408,6 +423,7 @@ namespace Roomfire.UI.V2
             if (to.parent != Screens) Screens.Add(to);
             to.BringToFront();
             RfMotion.Show(to, from == null ? RfMove.Fade : back ? RfMove.PopIn : RfMove.PushIn, Release, inertUntilDone: true);
+            ApplySystemGestures(to.Immersive);
             to.OnEnter();
             SetScrim(Stack.Scrim);
             RefreshChrome(to);
@@ -440,7 +456,55 @@ namespace Roomfire.UI.V2
         private void SetScrim(UiScrim scrim)
         {
             float a = UiLegibility.ScrimAlpha(scrim, _light, _increaseContrast);
+            // A deadband: SetLight runs every AR frame, and each new value would restart the 200 ms tween.
+            if (Mathf.Abs(a - _veilAlpha) < 0.005f) return;
+            _veilAlpha = a;
             Veil.style.backgroundColor = new Color(14f / 255f, 15f / 255f, 16f / 255f, a);
+        }
+
+        private void PollBack()
+        {
+            if (!RouteSystemBack) return;
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb == null || !kb.escapeKey.wasPressedThisFrame) return;
+            if (HandleBack()) return;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                activity.Call<bool>("moveTaskToBack", true);
+#endif
+        }
+
+        /// <summary>iOS system gestures follow the top screen (see <see cref="RfScreen.Immersive"/>).</summary>
+        public static void ApplySystemGestures(bool immersive)
+        {
+#if UNITY_IOS && !UNITY_EDITOR
+            UnityEngine.iOS.Device.deferSystemGesturesMode = immersive
+                ? UnityEngine.iOS.SystemGestureDeferMode.BottomEdge
+                : UnityEngine.iOS.SystemGestureDeferMode.None;
+            UnityEngine.iOS.Device.hideHomeButton = immersive;
+#endif
+        }
+
+        // The landscape keyboard covers over half the screen: lift the screen (or the overlay) holding
+        // the focused field so the field sits 24 above the keyboard, and drop it when the keyboard goes.
+        private void AvoidKeyboard()
+        {
+            float lift = 0f;
+            VisualElement layer = null;
+            var focused = Root.panel?.focusController?.focusedElement as VisualElement;
+            var field = focused?.GetFirstOfType<TextField>();
+            if (field != null && TouchScreenKeyboard.visible && Screen.height > 0)
+            {
+                layer = Overlays.Contains(field) ? Overlays : Screens.Contains(field) ? Screens : null;
+                float keyTop = Root.layout.height - TouchScreenKeyboard.area.height * (Root.layout.height / Screen.height);
+                float bottom = field.worldBound.yMax + _lift - Root.worldBound.yMin;
+                lift = Mathf.Max(0f, bottom + 24f - keyTop);
+            }
+            if (Mathf.Abs(lift - _lift) < 1f) return;
+            _lift = lift;
+            foreach (var l in new[] { Screens, Overlays })
+                l.style.translate = new Translate(0, l == layer ? -lift : 0f);
         }
 
         /// <summary>Places the persistent chrome on the fluid 12-column grid (spec 2.3) from the safe area.</summary>
@@ -458,11 +522,12 @@ namespace Roomfire.UI.V2
             float sx = Screen.width > 0 ? r.width / Screen.width : 1f;
             float sy = Screen.height > 0 ? r.height / Screen.height : 1f;
             float left = safe.xMin * sx, right = (Screen.width - safe.xMax) * sx, bottom = safe.yMin * sy;
+            float top = Mathf.Max(0f, (Screen.height - safe.yMax) * sy);
             var g = new UiGrid(r.width, r.height, left, right, bottom);
             Grid = g;
             TopBand.style.left = g.Left;
             TopBand.style.width = g.ContentWidth;
-            TopBand.style.top = UiGrid.TopBandTop;
+            TopBand.style.top = UiGrid.TopBandTop + top;
             PrimaryButton.style.left = g.ColumnStart(10);
             PrimaryButton.style.width = g.SpanWidth(3);
             // Anchored by its bottom edge: a primary that wraps at LARGEST text grows up, never off screen.
