@@ -931,3 +931,71 @@ Format: date — decision — why.
     frame's mean (entry 67); lowering the ambient to about 0.15 + 0.1 n.y
     would make them one room and darken the guns further, which is a device
     call.
+
+71. **2026-12-18 — The fallback reflection keeps 0.3 of the light's colour,
+    the interior's upper half is dimmed, blued steel is F0 0.09; the warm
+    diffuse is what is left.** On entry 70's board the large up-facing tops
+    near the camera (MorrowM60R feed cover, CorvinAR7 castle nut, Bastion12
+    receiver, HaldenPDW4 receiver) read as painted brown plastic, sRGB luma
+    44 to 52 and B/R about 0.48 averaged over each top, because the interior
+    reflection outweighed the diffuse at grazing angles and its tint
+    T / luminance(T) is (1.53, 0.90, 0.43) at 3610 K. Changes: (1)
+    `LightMath.ReflectionTint` is now lerp(white, T / max(luminance(T),
+    0.25), s) with `ReflectionTintSaturation` s = 0.3, (1.16, 0.97, 0.83) at
+    3610 K, still unit luminance: a phone's white balance pulls a warm room
+    towards neutral, and the board photo's brightest near-whites (a cream
+    blanket, the top 2% by luma) have sRGB B/R 0.60 to 0.65 against the
+    estimate's 0.57. Measured s 0 / 0.3 / 0.35 / 0.4: the MorrowM60R tops'
+    B/R moves by only 0.03 between 0 and 0.4, so 0.3 keeps a trace of the
+    room's colour at little cost. (2) `RoomfireInterior.hdr` keeps entry
+    67's normalisation and then fades its upper hemisphere to 0.35 of
+    itself (smoothstep from the horizon to 30 degrees up; sphere mean 0.20
+    to 0.113, upper hemisphere 0.32 to 0.146, lower 0.080 unchanged). The
+    frame-matched level belongs to what a camera frame shows (floor,
+    furniture, walls); the ceiling and its lamp are a guess, and they were
+    what grazing tops mirrored. A uniform cut (reflection x 0.35 to 0.6)
+    was measured first: it darkened down-facing faces as much (MorrowM60R
+    13.6 to 12.4 at 0.5), the upper-half fade leaves them (13.3). Real room
+    probes are untouched; reflectionIntensity stays clamp(L, 0.1, 1). (3)
+    Blued steel stays metal with base colour (0.088, 0.090, 0.097), F0
+    luminance 0.09 (was 0.14); WaspVK9 (LOD0 9000, bake 1.79% bad) and
+    HaldenPDW4 (14800, 0.77%) are rebuilt at their normal settings, sights
+    intact, no other weapon uses it. A dielectric blued coat (0.026,
+    0.027, 0.030) was measured too: luma 38 and B/R 0.59, warm like the
+    others, so metal at 0.09 is kept (luma 31, B/R 0.68: the only finish
+    that reads as dark gunmetal, since a metal has no warm diffuse).
+    Measured with `fp_preview.py` on the board photo (3610 K, level 0.648),
+    aim pose, grain off; "tops" is the mean over pixels whose geometric
+    normal is within 53 degrees of up in the lower image (rows below 1450),
+    before (6e8536c) and after, sRGB luma and B/R:
+    weapon shader: MorrowM60R 51.7 / 0.48 to 44.9 / 0.55, CorvinAR7 44.4 /
+    0.48 to 40.5 / 0.55, Bastion12 44.4 / 0.48 to 38.4 / 0.54, HaldenPDW4
+    (blued) 48.7 / 0.50 to 31.6 / 0.68; URP Lit: MorrowM60R 50.7 / 0.69 to
+    42.8 / 0.61, CorvinAR7 43.5 / 0.70 to 37.6 / 0.62, Bastion12 43.7 /
+    0.66 to 37.3 / 0.57, HaldenPDW4 64.1 / 0.90 to 41.4 / 0.86. Points:
+    MorrowM60R feed cover (520, 1760) (68, 51, 33) to (56, 44, 33), Lit
+    (61, 53, 46) to (52, 43, 34); CorvinAR7 castle nut (540, 1880) (68, 51,
+    34) to (58, 46, 34). Down-facing faces (normal within 66 degrees of
+    down) keep luma 12.3 to 13.3 (HaldenPDW4 18.0), was 12.5 to 13.6; the
+    TallowDMR walnut stays wood, (83, 48, 24) to (78, 44, 23).
+    Not met: tops at luma 38 or less with B/R 0.65 or more, except the
+    blued HaldenPDW4. What is left is the diffuse, not the reflection. With
+    no reflection at all the MorrowM60R tops are luma 37.9 at B/R 0.46: a
+    coated albedo of 0.03 under the up-facing light (ambient 0.5 L plus the
+    main light 0.6 L at pitch 70, in the estimate's colour) is a warm dark
+    brown in sRGB, whose toe makes dark warm colours more saturated than
+    bright ones (linear B/R 0.28 encodes to 0.46 at this level and to 0.59
+    near white). The photo's own dark pixels agree (luma 25 to 45: median
+    B/R 0.2, 90th percentile 0.44), so a B/R of 0.65 at luma 38 needs a
+    near-neutral reflection about as strong as the diffuse, and the luma
+    cap then needs the up-facing diffuse about a third lower. That is a
+    global lighting decision, not a reflection one: the interior's own
+    irradiance is 0.42 L facing up and 0.05 L facing down, while ambient
+    plus main light give about 1.06 L up, so the lamp is counted twice on
+    tops (once in the ambient, once as the main light). Options, for a
+    device test: a weaker brightness-only main light (0.6 L to about 0.35 L)
+    or ambient (entry 70's 0.15 + 0.1 n.y), both of which darken every lit
+    object, or darker coated albedos (0.02), which needs all six rebuilt and
+    takes down-facing faces under 12. Not changed here: the rim (0.25 / 8,
+    up to 0.005 linear on grazing tops; power 12 lowers the CorvinAR7 tops
+    from 40.5 to 37.7 but its down faces to 11.9).
