@@ -23,11 +23,12 @@ namespace Roomfire.EditorTools
     /// On iOS it also refuses a build whose player would not register the ARKit session
     /// (DECISIONS 82): the ARKit loader define missing from the iOS settings or from this editor
     /// session's compile, the device ARKit plug-in missing or not enabled for iOS, or the
-    /// simulator SDK selected. After the build it reads the output (the Xcode project, or the APK /
+    /// simulator SDK selected (or a non-ARM64 iOS architecture, DECISIONS 84). After the build,
+    /// BootOutputCheck (below, run last) reads the output (the Xcode project, or the APK /
     /// AAB) and fails the build when the AR runtime plug-in did not make it in; the facts it finds
     /// go into the build log either way.
     /// </summary>
-    public sealed class BootBuildCheck : IPreprocessBuildWithReport, IPostprocessBuildWithReport
+    public sealed class BootBuildCheck : IPreprocessBuildWithReport
     {
         public int callbackOrder => -50;
 
@@ -138,11 +139,24 @@ namespace Roomfire.EditorTools
                 problems.AppendLine("No device libUnityARKit.a plug-in enabled for iOS in the ARKit package.");
             if (PlayerSettings.iOS.sdkVersion != iOSSdkVersion.DeviceSDK)
                 problems.AppendLine("The iOS target SDK is not the device SDK: the phone build would take the simulator ARKit plug-in.");
+            // ARKit's own preprocessor throws on anything but ARM64 while ARKit is Required; say it here first.
+            if (PlayerSettings.GetArchitecture(NamedBuildTarget.iOS) != ProjectSetup.IosArm64)
+                problems.AppendLine("The iOS architecture is not ARM64: ARKit's build processor would refuse the build. Run ROOMFIRE > Setup Project.");
         }
+    }
+
+    /// <summary>
+    /// The after-build half of <see cref="BootBuildCheck"/>. It runs after every other post-build
+    /// step (ARKit's own adds "arkit" to UIRequiredDeviceCapabilities at order 1), so the facts it
+    /// logs describe the finished output and a failure here does not skip those steps.
+    /// </summary>
+    public sealed class BootOutputCheck : IPostprocessBuildWithReport
+    {
+        public int callbackOrder => 1000;
 
         public void OnPostprocessBuild(BuildReport report)
         {
-            OutputProblems = null;
+            BootBuildCheck.OutputProblems = null;
             var target = report.summary.platform;
             if (target != BuildTarget.iOS && target != BuildTarget.Android) return;
             var facts = new StringBuilder();
@@ -151,7 +165,7 @@ namespace Roomfire.EditorTools
             else VerifyAndroidPackage(report.summary.outputPath, facts, problems);
             Debug.Log("[ROOMFIRE] Player output check (" + target + "):\n" + facts);
             if (problems.Length == 0) return;
-            OutputProblems = problems.ToString();
+            BootBuildCheck.OutputProblems = problems.ToString();
             throw new BuildFailedException("[ROOMFIRE] The built player lacks the AR runtime (the camera would never start):\n" + problems);
         }
 
@@ -164,7 +178,12 @@ namespace Roomfire.EditorTools
             string pbx = File.Exists(pbxPath) ? File.ReadAllText(pbxPath) : "";
             string plistPath = Path.Combine(root, "Info.plist");
             string plist = File.Exists(plistPath) ? File.ReadAllText(plistPath) : "";
-            bool manifest = File.Exists(Path.Combine(root, "Data", "UnitySubsystems", "UnityARKit", "UnitySubsystemsManifest.json"));
+            // Report-only, and listed rather than looked up by a guessed folder name.
+            string subsystems = Path.Combine(root, "Data", "UnitySubsystems");
+            var manifests = new StringBuilder();
+            if (Directory.Exists(subsystems))
+                foreach (var f in Directory.GetFiles(subsystems, "*", SearchOption.AllDirectories))
+                    manifests.Append(manifests.Length > 0 ? ", " : "").Append(f.Substring(subsystems.Length).TrimStart('/', '\\'));
 
             facts.AppendLine("  libUnityARKit.a in Libraries: " + (lib.Length > 0 ? lib[0].Substring(root.Length).TrimStart('/', '\\') : "MISSING"));
             facts.AppendLine("  UnityARKit.m in Libraries: " + (glue.Length > 0 ? "yes" : "MISSING"));
@@ -172,7 +191,7 @@ namespace Roomfire.EditorTools
             facts.AppendLine("  project.pbxproj references ARKit.framework: " + Yes(pbx.Contains("ARKit.framework")));
             facts.AppendLine("  Info.plist NSCameraUsageDescription: " + Yes(plist.Contains("NSCameraUsageDescription")));
             facts.AppendLine("  Info.plist requires arkit: " + Yes(plist.Contains("<string>arkit</string>")));
-            facts.AppendLine("  Data/UnitySubsystems/UnityARKit manifest: " + Yes(manifest));
+            facts.AppendLine("  Data/UnitySubsystems: " + (manifests.Length > 0 ? manifests.ToString() : "none"));
 
             if (lib.Length == 0) problems.AppendLine("libUnityARKit.a is not in the Xcode project's Libraries.");
             if (glue.Length == 0) problems.AppendLine("UnityARKit.m is not in the Xcode project's Libraries.");

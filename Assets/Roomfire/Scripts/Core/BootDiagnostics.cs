@@ -324,6 +324,8 @@ namespace Roomfire
         private GUIStyle _text, _notice;
         private Texture2D _shade;
         private readonly GUIContent _content = new GUIContent();
+        private string _bannerMeasured;
+        private float _bannerWidth, _bannerHeight;
         private int _fontFor = -1;
         private string _panelText = "";
         private float _nextTextAt;
@@ -398,7 +400,14 @@ namespace Roomfire
                 {
                     float w = area.width - 2 * pad;
                     _content.text = banner;
-                    float h = _text.CalcHeight(_content, w - pad);
+                    // The banner string changes only with a new failure: lay it out once per string and width.
+                    if (!ReferenceEquals(banner, _bannerMeasured) || w != _bannerWidth)
+                    {
+                        _bannerMeasured = banner;
+                        _bannerWidth = w;
+                        _bannerHeight = _text.CalcHeight(_content, w - pad);
+                    }
+                    float h = _bannerHeight;
                     var r = new Rect(area.x + pad, area.y + pad * 0.5f, w, h + pad * 0.5f);
                     GUI.DrawTexture(r, _shade);
                     GUI.Label(new Rect(r.x + pad * 0.5f, r.y + pad * 0.25f, w - pad, h), _content, _text);

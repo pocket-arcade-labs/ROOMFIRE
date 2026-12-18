@@ -102,6 +102,9 @@ namespace Roomfire.EditorTools
             PlayerSettings.iOS.targetOSVersionString = "15.0";
             PlayerSettings.iOS.requiresPersistentWiFi = true;
             PlayerSettings.iOS.appleEnableAutomaticSigning = true; // matches IosPostBuild and the TestFlight job (DECISIONS 81)
+            // ARKit's build processor (live once its loader define is set, DECISIONS 82) refuses any
+            // iOS architecture but ARM64 (1) while ARKit is Required.
+            PlayerSettings.SetArchitecture(NamedBuildTarget.iOS, IosArm64);
 
             // Android: ARCore needs API 24+; we use 29 for MediaStore without storage permission.
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
@@ -213,6 +216,9 @@ namespace Roomfire.EditorTools
         /// with it from the start.
         /// </summary>
         public const string ArKitLoaderDefine = "UNITY_XR_ARKIT_LOADER_ENABLED";
+
+        /// <summary>PlayerSettings iOS architecture value for ARM64, the only one ARKit accepts.</summary>
+        public const int IosArm64 = 1;
 
         private static void AddDefine(NamedBuildTarget target, string define)
         {

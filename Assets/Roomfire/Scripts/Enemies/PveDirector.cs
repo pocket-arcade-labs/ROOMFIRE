@@ -87,6 +87,7 @@ namespace Roomfire.Enemies
         /// <summary>Starts a session: scan first, then the run begins by itself.</summary>
         public void Enter()
         {
+            enabled = true; // back on after a fault switched it off; a repeat fault exits again
             _active = true;
             _over = false;
             _run.Reset();
@@ -140,8 +141,18 @@ namespace Roomfire.Enemies
         private void Update()
         {
             try { UpdateFrame(); }
-            catch (System.Exception e) { BootDiagnostics.FrameFault(this, "PveDirector.Update", e); }
+            catch (System.Exception e)
+            {
+                BootDiagnostics.FrameFault(this, "PveDirector.Update", e);
+                Faulted?.Invoke();
+            }
         }
+
+        /// <summary>
+        /// Raised after a per-frame exception switched this mode off: the root takes the player
+        /// back to the menu with a notice, so a broken run never just freezes (DECISIONS 84).
+        /// </summary>
+        public event System.Action Faulted;
 
         private void UpdateFrame()
         {

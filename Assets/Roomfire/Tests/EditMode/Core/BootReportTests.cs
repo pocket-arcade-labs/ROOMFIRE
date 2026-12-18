@@ -373,5 +373,22 @@ namespace Roomfire.Tests
             UiUp(r);
             Assert.That(r.Banner, Does.Contain("pause sheet: NullReferenceException"));
         }
+
+        [Test]
+        public void AnErrorRepeatingEveryFrameDoesNotRebuildTheBanner()
+        {
+            var r = new BootReport();
+            r.BeginStage("pause sheet");
+            r.FailStage("pause sheet", Nre, "Roomfire.UI.PauseSheet.Init ()");
+            UiUp(r);
+            string first = r.Banner;
+            for (int i = 0; i < 5; i++) r.RecordError(Nre, "Some.Update ()", exception: true);
+            Assert.That(ReferenceEquals(first, r.Banner), Is.True);
+            // A new failed stage is news: the banner is rebuilt (it still names the first one).
+            r.BeginStage("multiplayer");
+            r.FailStage("multiplayer", Nre, "Roomfire.Multiplayer.MpFlow.Init ()");
+            Assert.That(ReferenceEquals(first, r.Banner), Is.False);
+            Assert.That(r.Banner, Does.Contain("pause sheet"));
+        }
     }
 }

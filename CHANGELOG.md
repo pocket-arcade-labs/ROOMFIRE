@@ -6,6 +6,12 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Changed
+- If Defend the Room or a multiplayer match hits an error while playing, the
+  game now returns to the menu and says so, in every build, instead of
+  freezing. A part that fails at start-up no longer leaves pieces of itself
+  behind for other modes to pick up. iPhone builds now set the ARM64
+  architecture ARKit requires, and the build log reports the finished Xcode
+  project's settings, including the ones ARKit adds last.
 - Defend the Room, Play with friends and the pause menu start again. On
   build 9 all three failed at launch (each screen tried to share one UI
   object, which Unity refuses) and two of them then logged an error every

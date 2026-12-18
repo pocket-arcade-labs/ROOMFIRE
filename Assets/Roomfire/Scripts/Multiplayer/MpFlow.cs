@@ -114,7 +114,11 @@ namespace Roomfire.Multiplayer
             _session.Ended += OnSessionEnded;
             _session.Received += OnMessage;
 
-            _marker = rig.gameObject.AddComponent<OriginMarker>();
+            // On a child of this mode's GameObject, not the rig: if this Init throws, the boot stage
+            // destroys that GameObject and the marker with it.
+            var markerGo = new GameObject("OriginMarker");
+            markerGo.transform.SetParent(transform, false);
+            _marker = markerGo.AddComponent<OriginMarker>();
             _marker.Init(rig);
             _marker.Anchored += OnAnchored;
             _marker.Failed += msg => { if (_state == State.ScanOrigin) _hud.SetScanText(msg); };
@@ -171,6 +175,7 @@ namespace Roomfire.Multiplayer
 
         public void Enter()
         {
+            enabled = true; // back on after a fault switched it off; a repeat fault exits again
             BodyCheckSetup.SetActive(true);
             _state = State.Home;
             _hud.SetLevel("LEVEL " + Progression.LevelForXp(LoadXp()));
@@ -665,7 +670,7 @@ namespace Roomfire.Multiplayer
         private void Update()
         {
             try { UpdateFrame(); }
-            catch (System.Exception e) { BootDiagnostics.FrameFault(this, "MpFlow.Update", e); }
+            catch (System.Exception e) { Fault("MpFlow.Update", e); }
         }
 
         private void UpdateFrame()
@@ -694,7 +699,19 @@ namespace Roomfire.Multiplayer
         private void LateUpdate()
         {
             try { LateUpdateFrame(); }
-            catch (System.Exception e) { BootDiagnostics.FrameFault(this, "MpFlow.LateUpdate", e); }
+            catch (System.Exception e) { Fault("MpFlow.LateUpdate", e); }
+        }
+
+        /// <summary>
+        /// Raised after a per-frame exception switched this mode off: the root takes the player
+        /// back to the menu with a notice, so a broken match never just freezes (DECISIONS 84).
+        /// </summary>
+        public event System.Action Faulted;
+
+        private void Fault(string where, System.Exception e)
+        {
+            BootDiagnostics.FrameFault(this, where, e);
+            Faulted?.Invoke();
         }
 
         private void LateUpdateFrame()

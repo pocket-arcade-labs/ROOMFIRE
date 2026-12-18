@@ -82,6 +82,9 @@ namespace Roomfire.Core
         private int _textVersion = -1;
         private string _banner;
         private int _bannerVersion = -1;
+        // Bumped only when what the banner says can change (a failed stage, the first error), not
+        // on every logged error: an error repeating every frame does not rebuild it each frame.
+        private int _bannerSource;
         private string _dismissedNotice;
         private bool _dismissed;
         private string _notice;
@@ -195,6 +198,7 @@ namespace Roomfire.Core
             FailedStages++;
             BootError = true;
             if (FirstError == null) FirstError = Trim(name + ": " + message, stackTrace);
+            _bannerSource++;
             Version++;
         }
 
@@ -224,7 +228,11 @@ namespace Roomfire.Core
         {
             ErrorCount++;
             if (exception ? !Settled : Verbose && !UiReady) BootError = true;
-            if (FirstError == null) FirstError = Trim(message, stackTrace);
+            if (FirstError == null)
+            {
+                FirstError = Trim(message, stackTrace);
+                _bannerSource++;
+            }
             // The running stage's first error: logged before the stage threw, it is often the cause.
             if (_current >= 0 && !_failed[_current] && _stageLog[_current] == null)
                 _stageLog[_current] = OneLine(message, StageLogLength);
@@ -371,14 +379,17 @@ namespace Roomfire.Core
             return null;
         }
 
-        /// <summary>The release-build banner text, or null when there is nothing to say; rebuilt only on change.</summary>
+        /// <summary>
+        /// The release-build banner text, or null when there is nothing to say; rebuilt only when a
+        /// stage fails or the first error arrives (the same string otherwise, so the host can cache its layout).
+        /// </summary>
         public string Banner
         {
             get
             {
                 if (!Broken) return null;
-                if (_bannerVersion == Version) return _banner;
-                _bannerVersion = Version;
+                if (_bannerVersion == _bannerSource) return _banner;
+                _bannerVersion = _bannerSource;
                 string what = FirstStageError() ?? FirstError ?? "a start-up step failed";
                 int nl = what.IndexOf('\n');
                 if (nl >= 0) what = what.Substring(0, nl);

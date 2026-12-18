@@ -1456,3 +1456,48 @@ Format: date — decision — why.
       name exists in its UXML with the queried type, and that every UXML a
       view loads is in Resources, so a renamed element fails CI instead of a
       boot stage on the phone.
+84. **2026-12-18 — Review fixes to 82 and 83: the output check runs last,
+    the iOS architecture is set, a failed stage leaves no component behind,
+    and a mode that faults returns to the menu.** A review of 82 and 83
+    confirmed both causes and found four gaps, now closed:
+    - The after-build output check (`BootOutputCheck`, split out of
+      `BootBuildCheck`) runs at `callbackOrder` 1000. At -50 it ran before
+      ARKit's own post-processor (order 1), which adds `arkit` to
+      `UIRequiredDeviceCapabilities`, so its "requires arkit" fact read NO on
+      a good build, and a throw there skipped ARKit's later steps.
+    - `ProjectSetup` sets the iOS architecture to ARM64 (1). With the loader
+      define on, ARKit's build preprocessor runs on CI for the first time;
+      with ARKit Required it throws on any other architecture, and the
+      generated ProjectSettings never set it. `BootBuildCheck` refuses the
+      build first with our own message.
+    - Boot stages no longer add components to GameObjects another stage owns.
+      `ClipRecorder`, `PostMatchFlow` and `RoomScanner` sit on their own
+      GameObjects (RoomScanner's under the rig) and are assigned only after
+      `Init` returns; `MpFlow` puts `OriginMarker` on a child of its own
+      GameObject instead of the rig. A throwing stage's GameObjects are
+      destroyed with everything on them, so `NeedPart` can no longer accept a
+      half-built scanner or post-match flow. "share and post-match" is two
+      stages. The AR plane and image managers those parts add to the AR
+      origin can still outlive a failed stage; they are added disabled and
+      only a working mode enables them.
+    - After start-up a per-frame fault was silent in a release build: the
+      mode driver switched off and the match froze. `PveDirector` and
+      `MpFlow` now raise `Faulted` after `BootDiagnostics.FrameFault`;
+      `GameRoot` leaves the mode for the menu (falling back to showing the
+      menu if the mode's exit throws too), restores the time scale and shows
+      "<mode> stopped after an error. Hold three fingers on the screen for
+      details." in every build. Entering the mode again switches it back on;
+      a fault that repeats sends the player back again.
+    - The release banner is rebuilt only when a stage fails or the first
+      error arrives (its own counter, not the report's `Version`, which every
+      logged error bumps), and the overlay measures it once per string and
+      width, so an error repeating every frame from code we do not wrap no
+      longer rebuilds it each frame.
+    - The output check lists the files under `Data/UnitySubsystems` instead
+      of testing one guessed folder name.
+    Not changed: `preserve="all"` on the AR assemblies in `link.xml` stays
+    (it is safe; every `__Internal` import resolves) and can be narrowed to
+    the descriptor and provider types later. ARKit's reference-image build
+    processor now also runs: on Linux it logs a warning about `xcrun`, and
+    it adds an "ARReferenceImages" asset catalog built from the package's
+    test library to the Xcode project. Both are harmless.

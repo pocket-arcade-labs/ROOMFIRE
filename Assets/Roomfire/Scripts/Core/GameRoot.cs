@@ -106,18 +106,26 @@ namespace Roomfire
 
             Stage("recorder", () =>
             {
-                Recorder = gameObject.AddComponent<ClipRecorder>();
-                Recorder.Init(Rig, Hud);
-                Hud.RecordToggled += Recorder.Toggle;
+                // Parts that are assigned only after Init returns sit on their own GameObject, so a
+                // throwing Init leaves nothing half-built that a later stage could pick up.
+                var recorder = Part<ClipRecorder>("ClipRecorder");
+                recorder.Init(Rig, Hud);
+                Hud.RecordToggled += recorder.Toggle;
+                Recorder = recorder;
             });
-            Stage("share and post-match", () =>
+            Stage("share screen", () =>
             {
                 var share = View<ShareScreen>("ShareScreen");
                 share.Init(Config);
                 Share = share;
                 if (Recorder != null) Recorder.ShareScreen = Share;
-                PostMatch = gameObject.AddComponent<PostMatchFlow>();
-                PostMatch.Init(Rig, Share);
+            });
+            Stage("post-match", () =>
+            {
+                NeedPart(Share, "the share screen");
+                var postMatch = Part<PostMatchFlow>("PostMatch");
+                postMatch.Init(Rig, Share);
+                PostMatch = postMatch;
             });
             Stage("impact decals", () =>
             {
@@ -127,8 +135,9 @@ namespace Roomfire
             });
             Stage("room scanner", () =>
             {
-                Scanner = Rig.gameObject.AddComponent<RoomScanner>();
-                Scanner.Init(Rig);
+                var scanner = Part<RoomScanner>("RoomScanner", Rig.transform);
+                scanner.Init(Rig);
+                Scanner = scanner;
             });
             // Nothing here needs a running AR session: plane and image tracking attach when a mode
             // starts them (RoomScanner.BeginScan, OriginMarker.BeginScan), after the session runs.
@@ -142,6 +151,7 @@ namespace Roomfire
                 var pve = Part<PveDirector>("DefendTheRoom");
                 pve.Init(Config, Rig, Weapon, pveHud, Scanner, PostMatch);
                 pve.ExitRequested += ShowMenu;
+                pve.Faulted += () => ModeFaulted("Defend the Room");
                 Pve = pve; // only once it is whole: a mode that half-started is reported as missing
             });
             Stage("multiplayer", () =>
@@ -153,6 +163,7 @@ namespace Roomfire
                 var mp = Part<MpFlow>("Multiplayer");
                 mp.Init(Config, Rig, Weapon, mpHud, PostMatch);
                 mp.ExitRequested += ShowMenu;
+                mp.Faulted += () => ModeFaulted("The match");
                 mp.WeaponHudRequested += OnMpWeaponHud;
                 Mp = mp;
             });
@@ -199,11 +210,15 @@ namespace Roomfire
             return go.AddComponent<T>();
         }
 
-        /// <summary>A game mode on its own GameObject under the root, holding everything its Init builds.</summary>
-        private T Part<T>(string name) where T : Component
+        /// <summary>
+        /// A part on its own GameObject (under the root unless a parent is given), holding everything
+        /// its Init builds: never added to a GameObject another stage owns, where a failed stage's
+        /// half-built component would outlive the cleanup below.
+        /// </summary>
+        private T Part<T>(string name, Transform parent = null) where T : Component
         {
             var go = new GameObject(name);
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(parent != null ? parent : transform, false);
             _stageObjects.Add(go);
             return go.AddComponent<T>();
         }
@@ -403,6 +418,28 @@ namespace Roomfire
         {
             if (Mp != null && Mp.IsActive) Mp.LeaveMatch();
             else ShowMenu();
+        }
+
+        /// <summary>
+        /// A mode's per-frame code threw and was switched off (BootDiagnostics.FrameFault): leave it
+        /// for the menu and say so, in every build, instead of leaving a frozen match on screen.
+        /// </summary>
+        private void ModeFaulted(string what)
+        {
+            if (Hud == null) return;
+            try
+            {
+                ShowMenu();
+            }
+            catch (System.Exception e)
+            {
+                // The mode is already broken; its own exit may be too. The menu still has to show.
+                Debug.LogError("[ROOMFIRE] Leaving a faulted mode threw as well. " + e);
+                if (Weapon != null) Weapon.gameObject.SetActive(false);
+                Hud.Show(UiScreen.Menu);
+            }
+            Time.timeScale = 1f;
+            Hud.ShowToast(what + " stopped after an error. Hold three fingers on the screen for details.", 6f);
         }
 
         private void ShowMenu()
