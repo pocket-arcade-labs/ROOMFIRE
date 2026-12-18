@@ -6,6 +6,10 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Changed
+- iPhone: the camera image now shows. Builds made on CI left Apple's ARKit
+  runtime out of the app, so AR reported "unsupported" and the room stayed
+  dark grey behind the HUD. A build that would leave it out now fails, and
+  the build log lists what the Xcode project links.
 - Android: the camera image now draws on phones that render with Vulkan
   (most of them); before, the room stayed black while AR tracked. A build
   that would repeat this now fails.

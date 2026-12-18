@@ -1338,3 +1338,60 @@ Format: date — decision — why.
     Still unconfirmed and left for the next device run: whether IMGUI draws
     over or under UI Toolkit runtime panels in Unity 6, and Unity's adaptive
     icon layer order (check `res/mipmap-anydpi-v26/app_icon.xml` in the APK).
+
+82. **2026-12-18 — ARKit's loader define is written by the setup pass; the
+    build fails when the player would lack the ARKit runtime.** Build 9 on
+    an iPhone 13 Pro (iOS 27.3) came up with the HUD over a dark grey screen
+    and the boot overlay's first error "Failed to load session subsystem."
+    from `XRManagerSettings.InitializeLoaderSync`: `ARKitLoader.Initialize`
+    found no `ARKit-Session` descriptor. Cause, confirmed from the ARKit
+    6.7.1 source and the export log of run 50317238482: the package compiles
+    its native bindings, its iOS version checks and its build processor only
+    under `UNITY_XR_ARKIT_LOADER_ENABLED`. Its `LoaderEnabledCheck` adds that
+    define in an interactive editor but returns early in batch mode, and the
+    batch-mode fallback (`UpdateARKitDefines` inside `PreprocessBuild`) is
+    itself inside `#if UNITY_IOS && UNITY_XR_ARKIT_LOADER_ENABLED`, so on CI
+    nothing ever added it. Without it the player compiled the stub
+    `Api.AtLeast11_0() => false`, `ARKitSessionSubsystem.RegisterDescriptor`
+    returned before registering, and the plug-in copy delegate
+    (`ShouldIncludeRuntimePluginsInBuild`, false while `loaderEnabled` is
+    false) left `libUnityARKit.a` and `UnityARKit.m` out of the Xcode project.
+    The export log shows exactly that: the only file copied from
+    `com.unity.xr.arkit` into `Libraries/` is `RoomCaptureSessionWrapper.swift`
+    (not on the package's plug-in list); no ARKit library, and no link error
+    because the stubs import nothing. Ruled out: the iOS version (the only
+    runtime check is native `@available`-style `UnityARKit_Version_AtLeast*`,
+    no string parsing; `OSVersion.Parse` runs only in the editor), XR
+    settings in preloaded assets (the loader itself ran and logged), and
+    stripping (descriptor registration runs from `RuntimeInitializeOnLoad`
+    and providers are `typeof` references, which the linker keeps).
+    - `ProjectSetup.Xr()` adds `UNITY_XR_ARKIT_LOADER_ENABLED` to the iOS
+      scripting defines. CI's setup pass writes it, so the build session
+      compiles editor and player code with it from the start; ARKit's
+      preprocessor then runs, marks the loader enabled and lets the plug-in
+      into the build.
+    - `BootBuildCheck` (iOS) fails the build when the define is missing from
+      the iOS settings, when this editor session was compiled without
+      `UNITY_IOS` and the define (ARKit's build processor compiled out), when
+      the device `libUnityARKit.a` is not enabled for iOS, or when the
+      simulator SDK is selected. After the build it reads the output and
+      fails the build (and `CiBuild` exits 1) when the Xcode project lacks
+      `libUnityARKit.a` or `UnityARKit.m` under `Libraries/`, a
+      `project.pbxproj` reference to `libUnityARKit.a` or `ARKit.framework`,
+      or `NSCameraUsageDescription`; on Android when the APK/AAB lacks
+      `arm64-v8a/libUnityARCore.so` (read from the zip central directory).
+      The facts are logged either way.
+    - CI prints the facts: the ios-xcode job lists the iOS defines, the ARKit
+      files and pbxproj references, the Info.plist keys and the
+      UnitySubsystems manifests; the macOS compile job checks the linked
+      `UnityFramework` with `otool -L` and `nm` and fails if it defines no
+      `UnityARKit_` symbols.
+    - `link.xml` also keeps Unity.XR.Management, ARSubsystems, ARFoundation,
+      CoreUtils, ARKit and ARCore whole (the last two `ignoreIfMissing`, as
+      each exists only in its own player). Not the cause; it takes stripping
+      off the list for any later subsystem failure.
+    Android does not share the cause: ARCore 6.7.1 has no compile-time
+    define; it decides at build time from the XR settings
+    (`isARCoreLoaderEnabled`) and registers descriptors at run time when
+    `XRGeneralSettings` holds an `ARCoreLoader`, which the setup already
+    assigns. The output check guards it anyway.

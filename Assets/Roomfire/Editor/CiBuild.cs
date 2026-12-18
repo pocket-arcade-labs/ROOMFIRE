@@ -87,8 +87,13 @@ namespace Roomfire.EditorTools
                 extraScriptingDefines = Arg("bootDiagnostics", "").Length > 0 ? new[] { "ROOMFIRE_BOOT_DIAGNOSTICS" } : null,
             });
             Debug.Log($"[ROOMFIRE] Build {report.summary.result}: {output}, {report.summary.totalSize} bytes, {report.summary.totalErrors} errors");
+            // The post-build output check (BootBuildCheck, DECISIONS 82) fails the run even if Unity
+            // reports success for an exception thrown after the player was written.
+            bool ok = report.summary.result == BuildResult.Succeeded && BootBuildCheck.OutputProblems == null;
+            if (BootBuildCheck.OutputProblems != null)
+                Debug.LogError("[ROOMFIRE] Player output check failed:\n" + BootBuildCheck.OutputProblems);
             if (Application.isBatchMode)
-                EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+                EditorApplication.Exit(ok ? 0 : 1);
         }
 
         /// <summary>

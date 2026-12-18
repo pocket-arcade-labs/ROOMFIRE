@@ -198,6 +198,29 @@ namespace Roomfire.EditorTools
             }
             Assign(perTarget, BuildTargetGroup.iOS, "UnityEngine.XR.ARKit.ARKitLoader");
             Assign(perTarget, BuildTargetGroup.Android, "UnityEngine.XR.ARCore.ARCoreLoader");
+            AddDefine(NamedBuildTarget.iOS, ArKitLoaderDefine);
+        }
+
+        /// <summary>
+        /// The ARKit package compiles its native bindings, its iOS version checks and its build
+        /// processor only under this define, and its runtime plug-in (libUnityARKit.a, UnityARKit.m)
+        /// goes into the Xcode project only when that build processor ran. The package adds the
+        /// define itself in an interactive editor, but in batch mode it never does: its editor hook
+        /// returns early, and the code that would add it during the build is itself compiled out
+        /// without the define. Without it the player compiles stubs whose iOS check returns false,
+        /// ARKit-Session is never registered and the loader logs "Failed to load session
+        /// subsystem." (DECISIONS 82). Written in the CI setup pass so the build session compiles
+        /// with it from the start.
+        /// </summary>
+        public const string ArKitLoaderDefine = "UNITY_XR_ARKIT_LOADER_ENABLED";
+
+        private static void AddDefine(NamedBuildTarget target, string define)
+        {
+            string current = PlayerSettings.GetScriptingDefineSymbols(target);
+            foreach (var d in current.Split(';'))
+                if (d.Trim() == define) return;
+            PlayerSettings.SetScriptingDefineSymbols(target, current.Length == 0 ? define : current + ";" + define);
+            Debug.Log("[ROOMFIRE] Added scripting define " + define + " for " + target.TargetName + ".");
         }
 
         private static void Assign(XRGeneralSettingsPerBuildTarget perTarget, BuildTargetGroup group, string loader)

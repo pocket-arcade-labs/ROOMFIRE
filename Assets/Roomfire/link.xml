@@ -3,8 +3,21 @@
   from code and UXML: custom UI Toolkit elements ([UxmlElement]) are created from UXML by type
   name, and boot code runs from [RuntimeInitializeOnLoadMethod]. Managed stripping is Low, which
   should already keep them; this makes a stripped type impossible as a cause of a blank start.
+
+  The AR stack is kept whole too (DECISIONS 82): AR subsystem descriptors register from
+  [RuntimeInitializeOnLoadMethod] methods and create their providers by reflection
+  (providerType / subsystemTypeOverride), and XR Management finds loaders through serialized
+  references. Unity's linker already keeps those; this rules stripping out when a session or
+  camera subsystem fails to load. The ARKit and ARCore assemblies exist only in their own
+  platform's player, hence ignoreIfMissing.
 -->
 <linker>
   <assembly fullname="Roomfire.Runtime" preserve="all" />
   <assembly fullname="Roomfire.Core" preserve="all" />
+  <assembly fullname="Unity.XR.Management" preserve="all" />
+  <assembly fullname="Unity.XR.ARSubsystems" preserve="all" />
+  <assembly fullname="Unity.XR.ARFoundation" preserve="all" />
+  <assembly fullname="Unity.XR.CoreUtils" preserve="all" />
+  <assembly fullname="Unity.XR.ARKit" preserve="all" ignoreIfMissing="1" />
+  <assembly fullname="Unity.XR.ARCore" preserve="all" ignoreIfMissing="1" />
 </linker>

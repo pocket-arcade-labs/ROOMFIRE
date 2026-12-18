@@ -170,6 +170,28 @@ jobs:
           version: ${{ env.APP_VERSION }}
           # Test runs (not store runs) get the full boot diagnostics panel (DECISIONS 81).
           customParameters: ${{ !(startsWith(github.ref, 'refs/tags/') || inputs.upload) && '-bootDiagnostics on' || '' }} -buildNumber ${{ github.run_number }} -iosTeamId ${{ secrets.IOS_TEAM_ID }} -metaAppId ${{ secrets.META_APP_ID }} -tiktokClientKey ${{ secrets.TIKTOK_CLIENT_KEY }}
+      # Prints the facts that decide whether ARKit can start on the phone (DECISIONS 82): the
+      # ARKit loader define the player compiled with, the ARKit runtime plug-in in the exported
+      # project and its link into UnityFramework, the frameworks and the Info.plist keys.
+      - name: ARKit facts in the exported Xcode project
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          X=build/iOS/ROOMFIRE
+          echo "== iOS scripting defines (ProjectSettings)"
+          grep -n -A12 "scriptingDefineSymbols" ProjectSettings/ProjectSettings.asset | grep -E "iPhone|iOS|Android|Standalone|UNITY_XR" | head -20
+          echo "== ARKit files under Libraries"
+          find "$X/Libraries" \( -name "libUnityARKit*.a" -o -name "UnityARKit.m" -o -name "*.swift" \) 2>/dev/null
+          echo "== Libraries (top level)"
+          ls "$X/Libraries" 2>/dev/null
+          echo "== project.pbxproj: ARKit lib and framework references"
+          grep -n -E "libUnityARKit|ARKit\.framework|UnityARKit\.m" "$X/Unity-iPhone.xcodeproj/project.pbxproj" | head -30
+          echo "== Info.plist keys"
+          grep -n -A1 -E "NSCameraUsageDescription|UIRequiredDeviceCapabilities|MinimumOSVersion" "$X/Info.plist"
+          grep -n -A4 "UIRequiredDeviceCapabilities" "$X/Info.plist"
+          echo "== Data/UnitySubsystems"
+          find "$X/Data/UnitySubsystems" -type f 2>/dev/null
       - uses: actions/upload-artifact@v4
         with:
           name: ROOMFIRE-ios-xcode-${{ github.run_number }}
@@ -205,6 +227,22 @@ jobs:
             -destination "generic/platform=iOS" -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | xcbeautify
+      # Proves the ARKit runtime is linked into the built UnityFramework (DECISIONS 82): without
+      # these symbols ARKit-Session is never registered and the camera never starts.
+      - name: ARKit symbols in the linked UnityFramework
+        shell: bash
+        run: |
+          set +e
+          FW=$(find "$RUNNER_TEMP/dd/Build/Products" -path "*UnityFramework.framework/UnityFramework" -type f | head -1)
+          echo "UnityFramework: $FW"
+          [ -n "$FW" ] || { echo "::error::UnityFramework binary not found"; exit 1; }
+          echo "== linked frameworks (ARKit)"
+          otool -L "$FW" | grep -E "ARKit|Metal\b" 
+          echo "== UnityARKit symbols"
+          COUNT=$(nm -U "$FW" | grep -c "UnityARKit_")
+          nm -U "$FW" | grep -E "UnityARKit_Version_AtLeast11_0|UnityARKit_Session_IsSupported|UnityARKit_EnsureRootViewIsSetup"
+          echo "UnityARKit_ symbols defined: $COUNT"
+          [ "$COUNT" -gt 0 ] || { echo "::error::UnityFramework has no UnityARKit_ symbols: libUnityARKit.a was not linked, ARKit-Session cannot register"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
