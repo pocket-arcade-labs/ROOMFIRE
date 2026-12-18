@@ -4,7 +4,7 @@ namespace Roomfire.Weapons
 {
     /// <summary>
     /// Shared control state. The touch HUD writes it; in the editor the mouse and keyboard also
-    /// drive it (left mouse = FIRE, right-click hold looks, F = AIM, R = RELOAD).
+    /// drive it (left mouse = FIRE, right-click hold looks, F = AIM, R = RELOAD, V = inspect).
     /// </summary>
     public sealed class PlayerInputState
     {
@@ -12,9 +12,18 @@ namespace Roomfire.Weapons
         public bool Aiming;
         private bool _reloadQueued;
         private bool _aimToggleQueued;
+        private bool _inspectQueued;
 
         public void QueueReload() => _reloadQueued = true;
         public void ToggleAim() => _aimToggleQueued = true;
+        public void QueueInspect() => _inspectQueued = true;
+
+        public bool ConsumeInspect()
+        {
+            bool r = _inspectQueued;
+            _inspectQueued = false;
+            return r;
+        }
 
         public bool ConsumeReload()
         {
@@ -35,6 +44,7 @@ namespace Roomfire.Weapons
             {
                 if (kb.rKey.wasPressedThisFrame) _reloadQueued = true;
                 if (kb.fKey.wasPressedThisFrame) _aimToggleQueued = true;
+                if (kb.vKey.wasPressedThisFrame) _inspectQueued = true;
             }
 #endif
             FireHeld = fire;

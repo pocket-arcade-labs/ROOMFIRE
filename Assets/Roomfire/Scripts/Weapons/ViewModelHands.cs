@@ -1,0 +1,204 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Roomfire.Weapons
+{
+    /// <summary>
+    /// The first-person hands (Art/Hands/FPHands) on the weapon's solved grip poses (DECISIONS 87, 96).
+    /// One instance under the view-model root, beside the weapon model, so it rides every recoil, sway,
+    /// aim and reload offset the weapon gets. Each frame the gun hand takes its grip pose with the
+    /// trigger finger squeezing, and the support hand blends between its handguard, magazine and
+    /// charging-handle poses (following the part it holds) as <see cref="WeaponAnimator"/> says.
+    /// Bone rotations relative to the hands' root are Delta * bind-pose rotation; the forearm also
+    /// takes the pose's position. No allocations per frame.
+    /// </summary>
+    public sealed class ViewModelHands : MonoBehaviour
+    {
+        // Trigger-finger curl share per joint (of WeaponAnimProfile.TriggerCurl, the middle joint).
+        private static readonly string[] TriggerBones = { "index_01_R", "index_02_R", "index_03_R" };
+        private static readonly float[] TriggerShare = { 0.45f, 1f, 0.7f };
+
+        private Transform _modelRoot;
+        private HandRig _rig;
+        private GameObject _instance;
+        private Transform _root;
+        private Transform[] _bones = new Transform[0];
+        private Quaternion[] _rest = new Quaternion[0];
+        private Quaternion[] _blend = new Quaternion[0];
+        private Quaternion[] _final = new Quaternion[0];
+        private float[] _curl = new float[0];
+        private bool _ready;
+        private Renderer _leftMesh;
+
+        private HandPose _grip, _support, _magazine, _charge;
+
+        /// <summary>True while hands are shown for the equipped weapon.</summary>
+        public bool Active => _ready && _instance != null && _instance.activeSelf;
+
+        public void Init(Transform modelRoot) => _modelRoot = modelRoot;
+
+        /// <summary>
+        /// Shows the hands on <paramref name="def"/>'s poses, or hides them when the weapon has no hand rig,
+        /// no art (placeholder view model) or no grip pose. Instantiates FPHands the first time only.
+        /// </summary>
+        public void Bind(WeaponDefinition def)
+        {
+            var rig = def != null && def.ViewModelPrefab != null ? def.Hands : null;
+            int grip = rig != null ? rig.FindPose(def.Id, HandRig.GripRight) : -1;
+            if (rig == null || rig.Prefab == null || grip < 0)
+            {
+                if (_instance != null) _instance.SetActive(false);
+                return;
+            }
+            if (rig != _rig) Build(rig);
+            if (!_ready) return;
+            _grip = rig.Poses[grip];
+            _support = FindPose(rig, def.Id, HandRig.SupportLeft);
+            _magazine = FindPose(rig, def.Id, HandRig.ReloadMagazine);
+            _charge = FindPose(rig, def.Id, HandRig.ReloadCharge);
+            _instance.SetActive(true);
+            // Without a support pose the left hand would hang in its bind pose in front of the camera.
+            if (_leftMesh != null) _leftMesh.enabled = _support != null;
+        }
+
+        private static HandPose FindPose(HandRig rig, int weaponId, string key)
+        {
+            int i = rig.FindPose(weaponId, key);
+            return i >= 0 ? rig.Poses[i] : null;
+        }
+
+        private void Build(HandRig rig)
+        {
+            if (_instance != null) Destroy(_instance);
+            _rig = rig;
+            _leftMesh = null;
+            _ready = false;
+            _instance = Instantiate(rig.Prefab, _modelRoot, false);
+            _instance.name = "FPHands";
+            _root = _instance.transform;
+            _root.localPosition = Vector3.zero;
+            _root.localRotation = Quaternion.identity;
+            _root.localScale = Vector3.one;
+            PlaceholderViewModel.SetLayerRecursive(_instance, Layers.ViewModel);
+            // The generic-rig import adds an Animator; it has no controller and must never write the bones.
+            var animator = _instance.GetComponent<Animator>();
+            if (animator != null) animator.enabled = false;
+
+            int n = rig.Bones.Length;
+            _bones = new Transform[n];
+            _rest = new Quaternion[n];
+            _blend = new Quaternion[n];
+            _final = new Quaternion[n];
+            _curl = new float[n];
+            var byName = new Dictionary<string, Transform>();
+            foreach (var t in _instance.GetComponentsInChildren<Transform>(true))
+                if (!byName.ContainsKey(t.name)) byName.Add(t.name, t);
+            var restKnown = new bool[n];
+            Matrix4x4 rootFromWorld = _root.worldToLocalMatrix;
+            for (int i = 0; i < n; i++)
+            {
+                if (!byName.TryGetValue(rig.Bones[i], out _bones[i]))
+                {
+                    Debug.LogWarning("[ROOMFIRE] FPHands has no bone " + rig.Bones[i] + "; hands hidden.");
+                    _instance.SetActive(false);
+                    return;
+                }
+            }
+
+            // Bind-pose rotations from the skins (bindpose = bone.worldToLocal * renderer.localToWorld at
+            // bind), so they are right whatever pose the imported transforms happen to be in.
+            foreach (var smr in _instance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                smr.receiveShadows = false;
+                // Poses move the forearms far from the bind pose: bounds follow the bones, not the bind pose.
+                smr.updateWhenOffscreen = true;
+                if (smr.name == "Hand_L") _leftMesh = smr;
+                RuntimeMaterials.PrepareWeaponRenderer(smr);
+                var mesh = smr.sharedMesh;
+                if (mesh == null) continue;
+                var skinBones = smr.bones;
+                var bindposes = mesh.bindposes;
+                Matrix4x4 rootFromRenderer = rootFromWorld * smr.transform.localToWorldMatrix;
+                for (int k = 0; k < skinBones.Length && k < bindposes.Length; k++)
+                {
+                    int i = System.Array.IndexOf(_bones, skinBones[k]);
+                    if (i < 0 || restKnown[i]) continue;
+                    Matrix4x4 m = rootFromRenderer * bindposes[k].inverse;
+                    _rest[i] = Quaternion.LookRotation(m.GetColumn(2), m.GetColumn(1));
+                    restKnown[i] = true;
+                }
+            }
+            for (int i = 0; i < n; i++)
+                if (!restKnown[i]) _rest[i] = Quaternion.Inverse(_root.rotation) * _bones[i].rotation;
+
+            for (int j = 0; j < TriggerBones.Length; j++)
+            {
+                int i = rig.FindBone(TriggerBones[j]);
+                if (i >= 0) _curl[i] = TriggerShare[j];
+            }
+            _ready = true;
+        }
+
+        /// <summary>Poses both hands for this frame. Call after the view-model root has its pose.</summary>
+        public void Apply(WeaponAnimator anim)
+        {
+            if (!Active || _grip == null) return;
+            var r = anim.Reload;
+            var a = anim.Profile;
+            Quaternion rootRot = _root.rotation;
+
+            // Gun hand: grip pose, trigger finger squeezing with the trigger.
+            float curl = a.TriggerCurl * anim.Trigger;
+            PoseHand(false, _grip, null, 0f, null, 0f, Vector3.zero, curl, rootRot);
+
+            // Support hand: handguard -> magazine -> charging handle, each following the part it holds;
+            // the path between poses bows down and out so the hand passes under the weapon, not through it.
+            if (_support == null) return;
+            float toMag = _magazine != null ? r.HandToMagazine : 0f;
+            float toCharge = _charge != null ? r.HandToCharge : 0f;
+            Vector3 arc = a.HandArc * (Mathf.Sin(toMag * Mathf.PI) + Mathf.Sin(toCharge * Mathf.PI));
+            Vector3 away = (_magazine == null || !anim.PartsReload) ? a.HandAwayOffset * r.HandAway : Vector3.zero;
+            PoseHand(true, _support, _magazine, toMag, _charge, toCharge, arc + away, 0f, rootRot, anim);
+        }
+
+        private void PoseHand(bool left, HandPose a, HandPose b, float wb, HandPose c, float wc, Vector3 offset,
+                          float curl, Quaternion rootRot, WeaponAnimator anim = null)
+        {
+            Vector3 forearm = a.Forearm;
+            if (b != null && wb > 0f) forearm = Vector3.LerpUnclamped(forearm, b.Forearm + Follow(b, anim), wb);
+            if (c != null && wc > 0f) forearm = Vector3.LerpUnclamped(forearm, c.Forearm + Follow(c, anim), wc);
+            forearm += offset;
+
+            var bones = _rig.Bones;
+            var parents = _rig.Parents;
+            var sides = _rig.LeftSide;
+            for (int i = 0; i < bones.Length; i++)
+            {
+                if (sides[i] != left) continue;
+                Quaternion d = a.Delta[i];
+                if (b != null && wb > 0f) d = Quaternion.Slerp(d, b.Delta[i], wb);
+                if (c != null && wc > 0f) d = Quaternion.Slerp(d, c.Delta[i], wc);
+                _blend[i] = d;
+                int p = parents[i];
+                // Joints below a curled one stay attached: final = final_parent * local (* curl).
+                _final[i] = p >= 0 ? _final[p] * (Quaternion.Inverse(_blend[p]) * d) : d;
+                if (_curl[i] > 0f && curl != 0f)
+                {
+                    // Flex about the bone's rest +x: in the bind pose the fingers lie along +z, palm down.
+                    _final[i] = _final[i] * Quaternion.AngleAxis(curl * _curl[i], Vector3.right);
+                }
+                _bones[i].rotation = rootRot * _final[i] * _rest[i];
+                if (p < 0) _bones[i].position = _root.TransformPoint(forearm);
+            }
+        }
+
+        private static Vector3 Follow(HandPose pose, WeaponAnimator anim)
+        {
+            if (anim == null || string.IsNullOrEmpty(pose.Follows)) return Vector3.zero;
+            if (pose.Follows == "magazine") return anim.MagazineDisplacement;
+            if (pose.Follows == "charging_handle") return anim.ChargeDisplacement;
+            return Vector3.zero;
+        }
+    }
+}

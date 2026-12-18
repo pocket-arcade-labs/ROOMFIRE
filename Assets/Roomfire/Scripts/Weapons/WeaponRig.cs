@@ -12,9 +12,12 @@ namespace Roomfire.Weapons
         public ViewModelMotion Motion { get; private set; }
         public WeaponEffects Effects { get; private set; }
         public WeaponAudio Audio { get; private set; }
+        public WeaponAnimator ViewAnim { get; private set; }
+        public ViewModelHands Hands { get; private set; }
 
         private Transform _modelRoot;
         private GameObject _model;
+        private PlayerInputState _input;
 
         public static WeaponRig Create(Camera worldCamera, PlayerInputState input, WeaponDefinition def, GameConfig config)
         {
@@ -34,8 +37,16 @@ namespace Roomfire.Weapons
             Controller.Init(worldCamera, input, def);
             _model = SpawnModel(def);
 
+            ViewAnim = gameObject.AddComponent<WeaponAnimator>();
+            ViewAnim.Init(Controller, _modelRoot);
+            Hands = gameObject.AddComponent<ViewModelHands>();
+            Hands.Init(_modelRoot);
+            Bind(def);
+
             Motion = gameObject.AddComponent<ViewModelMotion>();
             Motion.Init(worldCamera.transform, Controller);
+            Motion.Attach(ViewAnim, Hands);
+            _input = input;
 
             Effects = gameObject.AddComponent<WeaponEffects>();
             Effects.Init(Controller, _modelRoot, config.ShellPoolSize);
@@ -54,8 +65,26 @@ namespace Roomfire.Weapons
             if (_model != null) Destroy(_model);
             Controller.Equip(def);
             _model = SpawnModel(def);
+            Bind(def);
             Effects.Rebind(def);
             Audio.Bind(def);
+        }
+
+        /// <summary>
+        /// Turns the weapon to show its side and back (DECISIONS 96). Ignored while reloading or aiming.
+        /// The editor's V key calls it; the touch HUD has no button for it yet.
+        /// </summary>
+        public bool Inspect() => ViewAnim != null && ViewAnim.StartInspect();
+
+        private void Update()
+        {
+            if (_input != null && _input.ConsumeInspect()) Inspect();
+        }
+
+        private void Bind(WeaponDefinition def)
+        {
+            ViewAnim.Bind(def, _model);
+            Hands.Bind(def);
         }
 
         private GameObject SpawnModel(WeaponDefinition def)

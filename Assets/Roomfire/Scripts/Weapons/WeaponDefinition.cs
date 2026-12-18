@@ -29,6 +29,90 @@ namespace Roomfire.Weapons
         }
     }
 
+    /// <summary>How a moving part of a weapon built in parts moves (its rig.json "move").</summary>
+    public enum PartMotion { Slide, Rotate }
+
+    /// <summary>
+    /// One moving part of a weapon built in parts (CorvinAR7), from the "parts" of its rig.json:
+    /// pivot and axis in the weapon's model space (Unity axes, metres), travel in metres for a slide
+    /// and degrees for a rotation. Path is the part's transform under the view-model prefab's root,
+    /// found by node name when Setup Project runs.
+    /// </summary>
+    [System.Serializable]
+    public struct WeaponPart
+    {
+        public string Name;
+        public string Path;
+        public PartMotion Motion;
+        public Vector3 Pivot;
+        public Vector3 Axis;
+        public float Travel;
+    }
+
+    /// <summary>
+    /// Procedural first-person animation amounts for one weapon (DECISIONS 96). The timing is
+    /// Roomfire.Core.ViewModelTimeline's; these are the sizes. Offsets are camera space (metres,
+    /// euler degrees) applied over the hip/aim pose; hand offsets are the weapon's model space.
+    /// </summary>
+    [System.Serializable]
+    public struct WeaponAnimProfile
+    {
+        [Tooltip("Weapon offset at the bottom of the reload dip, camera space metres.")] public Vector3 ReloadOffset;
+        [Tooltip("Weapon turn at the bottom of the reload dip (pitch, yaw, roll degrees).")] public Vector3 ReloadEuler;
+        [Tooltip("Turn per unit of reload jolt (magazine out, seated, bolt home).")] public Vector3 KickEuler;
+        [Tooltip("Support hand offset while it is away fetching the magazine, model space metres.")] public Vector3 HandAwayOffset;
+        [Tooltip("Where the magazine (and hand) go while away, model space metres from the end of the magazine's slide.")] public Vector3 MagazineAwayOffset;
+        [Tooltip("Sideways and down bow of the support hand's path between poses, model space metres.")] public Vector3 HandArc;
+        [Tooltip("Weapon offset at the height of an inspect, camera space metres.")] public Vector3 InspectOffset;
+        [Tooltip("Weapon turn at the height of an inspect (pitch, yaw, roll degrees): shows its side.")] public Vector3 InspectEuler;
+        public float InspectSeconds;
+        [Tooltip("Pitch of the breathing, degrees.")] public float BreathPitch;
+        [Tooltip("Curl of the trigger finger's middle joint at full squeeze, degrees.")] public float TriggerCurl;
+
+        public bool IsSet => InspectSeconds > 0f;
+
+        public static WeaponAnimProfile For(WeaponClass c)
+        {
+            var p = new WeaponAnimProfile
+            {
+                ReloadOffset = new Vector3(-0.02f, -0.07f, -0.03f),
+                ReloadEuler = new Vector3(18f, -8f, 28f),
+                KickEuler = new Vector3(-2.5f, 0f, 1.5f),
+                HandAwayOffset = new Vector3(-0.06f, -0.24f, -0.10f),
+                MagazineAwayOffset = new Vector3(-0.07f, -0.20f, -0.06f),
+                HandArc = new Vector3(-0.025f, -0.05f, 0f),
+                InspectOffset = new Vector3(-0.035f, 0.02f, 0.01f),
+                InspectEuler = new Vector3(-8f, 32f, -22f),
+                InspectSeconds = 2.6f,
+                BreathPitch = 0.35f,
+                TriggerCurl = 9f,
+            };
+            switch (c)
+            {
+                case WeaponClass.Sidearm:
+                    p.ReloadOffset = new Vector3(-0.01f, -0.05f, -0.04f);
+                    p.ReloadEuler = new Vector3(24f, -6f, 18f);
+                    p.InspectEuler = new Vector3(-6f, 40f, -26f);
+                    p.InspectOffset = new Vector3(-0.03f, 0.02f, 0.02f);
+                    p.InspectSeconds = 2.2f;
+                    p.TriggerCurl = 11f;
+                    break;
+                case WeaponClass.AssaultRifle:
+                    // Built in parts: the magazine change is on screen, so the rifle cants right to
+                    // show its magazine well to the support hand instead of dipping away.
+                    p.ReloadOffset = new Vector3(-0.015f, -0.035f, -0.02f);
+                    p.ReloadEuler = new Vector3(10f, -6f, -16f);
+                    break;
+                case WeaponClass.Shotgun:
+                case WeaponClass.Lmg:
+                    p.ReloadEuler = new Vector3(14f, -10f, 24f);
+                    p.InspectSeconds = 3f;
+                    break;
+            }
+            return p;
+        }
+    }
+
     /// <summary>
     /// Everything about one weapon: rules data (shared with the host) plus presentation.
     /// Missing presentation assets fall back to procedural placeholders at runtime.
@@ -43,19 +127,24 @@ namespace Roomfire.Weapons
         [Header("View model")]
         [Tooltip("Hands + weapon prefab. Null uses the procedural placeholder.")]
         public GameObject ViewModelPrefab;
-        [Tooltip("Camera space, metres. The view is a portrait phone about 25 degrees across, so the weapon sits close to the centre line.")]
-        public Vector3 HipPosition = new Vector3(0.065f, -0.125f, 0.21f);
+        [Tooltip("Camera space, metres, where the trigger sits. The view is a landscape phone, 30 degrees top to bottom: the trigger is below the bottom edge on the right, so the weapon comes up from the lower right corner (fp_camera.py solves it from a place on the screen; rig files carry each weapon's).")]
+        public Vector3 HipPosition = new Vector3(0.1219f, -0.1286f, 0.32f);
         [Tooltip("Euler degrees (pitch, yaw, roll) at the hip: turned and leaned a little towards the crosshair. Blends to AimRotation when aiming.")]
-        public Vector3 HipRotation = new Vector3(-1f, -5f, 5f);
+        public Vector3 HipRotation = new Vector3(-2f, -5f, 5f);
         public Vector3 AimPosition = new Vector3(0f, -0.065f, 0.20f);
         [Tooltip("Euler degrees when aiming: a small pitch that lines the rear and front sights up on the eye.")]
         public Vector3 AimRotation = Vector3.zero;
         public Vector3 MuzzleOffset = new Vector3(0f, 0.035f, 0.42f);
         public Vector3 EjectionPortOffset = new Vector3(0.018f, 0.03f, 0.12f);
         [Range(1f, 2.5f)] public float AimZoom = 1.5f;
-        [Tooltip("Model-space palm positions measured on the model, for the rigged hands when they ship.")]
+        [Tooltip("Model-space palm positions measured on the model.")]
         public Vector3 GripHandPosition = new Vector3(0.006f, -0.07f, -0.03f);
         public Vector3 SupportHandPosition = new Vector3(-0.012f, -0.03f, 0.25f);
+        [Tooltip("First-person hands and their solved poses (Art/Hands). Null or no pose for this weapon: no hands.")]
+        public HandRig Hands;
+        [Tooltip("Moving parts (rig.json parts), set by Setup Project. Empty: the weapon moves as one piece.")]
+        public WeaponPart[] Parts = new WeaponPart[0];
+        public WeaponAnimProfile Anim = WeaponAnimProfile.For(WeaponClass.AssaultRifle);
 
         [Header("Effects")]
         public float MuzzleFlashScale = 1f;
@@ -82,9 +171,11 @@ namespace Roomfire.Weapons
             d.DisplayName = WeaponCatalog.DisplayNames[weaponId];
             d.Stats = WeaponCatalog.Get(weaponId);
             d.Recoil = RecoilProfile.For(d.Stats.Class);
+            d.Anim = WeaponAnimProfile.For(d.Stats.Class);
             if (d.Stats.Class == WeaponClass.Sidearm)
             {
-                d.HipPosition = new Vector3(0.05f, -0.10f, 0.30f);
+                d.HipPosition = new Vector3(0.1029f, -0.1013f, 0.36f);
+                d.HipRotation = new Vector3(-3f, -6f, 3f);
                 d.MuzzleOffset = new Vector3(0f, 0.03f, 0.2f);
                 d.EjectionPortOffset = new Vector3(0.014f, 0.035f, 0.05f);
             }

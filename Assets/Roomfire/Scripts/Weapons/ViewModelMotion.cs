@@ -4,9 +4,11 @@ namespace Roomfire.Weapons
 {
     /// <summary>
     /// Procedural first-person motion: gyro sway (lags behind device rotation, max 4°),
-    /// walk bob from real device translation, idle breathing, recoil springs, aim blend and a
-    /// procedural reload dip until rigged animations replace it. Lives on the view-model root,
-    /// which is parented to the world camera.
+    /// walk bob from real device translation, idle breathing, recoil springs and aim blend, plus the
+    /// <see cref="WeaponAnimator"/>'s reload, inspect and breathing turn. Then the animator moves the
+    /// weapon's parts and <see cref="ViewModelHands"/> poses the hands on the result, in that order,
+    /// so parts and hands are never a frame behind. Lives on the view-model root, which is parented
+    /// to the world camera.
     /// </summary>
     public sealed class ViewModelMotion : MonoBehaviour
     {
@@ -14,18 +16,22 @@ namespace Roomfire.Weapons
         private const float SwayGain = 0.045f;
         private const float BobAmplitude = 0.006f;
         private const float BreathAmplitude = 0.0012f;
+        /// <summary>More turn than a hand can make in one frame: a screen flip or a tracking reset.</summary>
+        private const float MaxFrameTurnDeg = 45f;
 
         private Transform _camera;
         private WeaponController _weapon;
         private Quaternion _lastCamRot;
         private Vector3 _lastCamPos;
+        private ScreenOrientation _lastOrientation;
         private Spring3 _swaySpring;     // degrees (pitch, yaw, roll)
         private Spring3 _recoilPos;      // metres
         private Spring3 _recoilRot;      // degrees
         private float _aimBlend;
         private float _bobPhase;
         private float _speedSmoothed;
-        private float _reloadBlend;
+        private WeaponAnimator _anim;
+        private ViewModelHands _hands;
         private System.Random _rng = new System.Random(11);
 
         public float AimBlend => _aimBlend;
@@ -36,7 +42,15 @@ namespace Roomfire.Weapons
             _weapon = weapon;
             _lastCamRot = worldCamera.rotation;
             _lastCamPos = worldCamera.position;
+            _lastOrientation = Screen.orientation;
             weapon.Fired += OnFired;
+        }
+
+        /// <summary>Animation and hands driven after this component positions the view model.</summary>
+        public void Attach(WeaponAnimator anim, ViewModelHands hands)
+        {
+            _anim = anim;
+            _hands = hands;
         }
 
         private void OnDestroy()
@@ -62,6 +76,16 @@ namespace Roomfire.Weapons
             var def = _weapon.Definition;
 
             // Sway: angular velocity of the device, in camera space, pushes the weapon the other way.
+            // The camera pose is screen-oriented, so it is right in either landscape side; when the
+            // screen turns over (left to right) the pose rolls half a turn in one frame, which is
+            // not a movement of the phone: start again from there instead of kicking the weapon.
+            var orientation = Screen.orientation;
+            if (orientation != _lastOrientation || Quaternion.Angle(_lastCamRot, _camera.rotation) > MaxFrameTurnDeg)
+            {
+                _lastOrientation = orientation;
+                _lastCamRot = _camera.rotation;
+                _lastCamPos = _camera.position;
+            }
             Quaternion delta = Quaternion.Inverse(_lastCamRot) * _camera.rotation;
             _lastCamRot = _camera.rotation;
             Vector3 euler = delta.eulerAngles;
@@ -93,17 +117,25 @@ namespace Roomfire.Weapons
 
             _aimBlend = Mathf.MoveTowards(_aimBlend, _weapon.IsAiming ? 1f : 0f, dt / 0.18f);
             float aimEase = _aimBlend * _aimBlend * (3f - 2f * _aimBlend);
-            _reloadBlend = Mathf.MoveTowards(_reloadBlend, _weapon.IsReloading ? 1f : 0f, dt / 0.22f);
+            Vector3 animPos = Vector3.zero;
+            Quaternion animRot = Quaternion.identity;
+            if (_anim != null)
+            {
+                _anim.Evaluate(_aimBlend, dt);
+                animPos = _anim.OffsetPosition;
+                animRot = _anim.OffsetRotation;
+            }
 
             Vector3 basePos = Vector3.Lerp(def.HipPosition, def.AimPosition, aimEase);
-            Vector3 reloadPos = new Vector3(-0.02f, -0.07f, -0.03f) * _reloadBlend;
-            Quaternion reloadRot = Quaternion.Euler(18f * _reloadBlend, -8f * _reloadBlend, 28f * _reloadBlend);
 
             // The hip pose leans the weapon towards the crosshair; the aim pose pitches it so the sights line up on the eye.
             Quaternion baseRot = Quaternion.Slerp(Quaternion.Euler(def.HipRotation), Quaternion.Euler(def.AimRotation), aimEase);
 
-            transform.localPosition = basePos + bob + new Vector3(0f, breath, 0f) + _recoilPos.Value + reloadPos;
-            transform.localRotation = Quaternion.Euler(_swaySpring.Value + _recoilRot.Value) * reloadRot * baseRot;
+            transform.localPosition = basePos + bob + new Vector3(0f, breath, 0f) + _recoilPos.Value + animPos;
+            transform.localRotation = Quaternion.Euler(_swaySpring.Value + _recoilRot.Value) * animRot * baseRot;
+
+            if (_anim != null) _anim.ApplyParts();
+            if (_hands != null && _anim != null) _hands.Apply(_anim);
         }
     }
 }

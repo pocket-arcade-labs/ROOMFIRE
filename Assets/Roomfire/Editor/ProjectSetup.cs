@@ -330,7 +330,26 @@ namespace Roomfire.EditorTools
             public float[] aimRot;
             public float[] gripHand;
             public float[] supportHand;
+            public RigPart[] parts;
         }
+
+        /// <summary>
+        /// One entry of a rig file's "parts" (weapons built in parts, build_corvin_ar7.py): the FBX node,
+        /// and for a moving part its pivot and axis (model space) and travel (metres or degrees).
+        /// </summary>
+        [System.Serializable]
+        private sealed class RigPart
+        {
+            public string name;
+            public string node;
+            public string move;
+            public float[] pivot;
+            public float[] axis;
+            public float travel;
+        }
+
+        public const string HandsArt = Root + "/Art/Hands/";
+        public const string HandRigPath = Root + "/Data/HandRig.asset";
 
         /// <summary>Generated micro-surface normal (tools/lighting) for the weapon shader's high tier.</summary>
         public const string WeaponDetailNormal = Root + "/Art/Shared/RoomfireMicroDetail_Normal.png";
@@ -365,6 +384,7 @@ namespace Roomfire.EditorTools
             float smoothnessCap = 1f;
             foreach (var (name, value) in WeaponLook) if (name == "_SmoothnessMax") smoothnessCap = value;
             var detail = AssetDatabase.LoadAssetAtPath<Texture2D>(WeaponDetailNormal);
+            var hands = HandRigAsset(weaponShader, onLit, smoothnessCap, detail);
 
             foreach (var (id, art) in WeaponArtFolders)
             {
@@ -373,54 +393,16 @@ namespace Roomfire.EditorTools
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
                 if (model == null) continue;
 
-                string matPath = dir + art + ".mat";
-                var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
-                if (mat == null)
-                {
-                    mat = new Material(weaponShader) { name = art };
-                    AssetDatabase.CreateAsset(mat, matPath);
-                }
-                else if (mat.shader != weaponShader)
-                {
-                    mat.shader = weaponShader;
-                }
-                mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_BaseColor.png"));
-                mat.SetColor("_BaseColor", Color.white);
-                mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_Normal.png"));
-                var metallicSmoothness = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_MetallicSmoothness.png");
-                mat.SetTexture("_MetallicGlossMap", metallicSmoothness);
-                // Occlusion is read from green (Roomfire/Weapon and URP Lit alike), so a weapon that packs
-                // it into the metallic-smoothness green (CorvinAR7, DECISIONS 75) points the occlusion
-                // slot at that texture and ships no _Occlusion.png.
-                var occlusion = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_Occlusion.png");
-                mat.SetTexture("_OcclusionMap", occlusion != null ? occlusion : metallicSmoothness);
-                // Roomfire/Weapon: smoothness = min(map alpha, _SmoothnessMax). Lit has no cap, so on Lit
-                // the scale carries it (map alpha x cap), as in RuntimeMaterials.LitFallback.
-                mat.SetFloat("_Smoothness", onLit ? smoothnessCap : 1f);
-                mat.SetFloat("_SmoothnessTextureChannel", 0f);
-                mat.SetFloat("_OcclusionStrength", 1f);
-                mat.EnableKeyword("_NORMALMAP");
-                mat.EnableKeyword("_METALLICSPECGLOSSMAP");
-                mat.EnableKeyword("_OCCLUSIONMAP");
-                foreach (var (name, value) in WeaponLook) mat.SetFloat(name, value);
-                mat.SetColor("_RimColor", Color.white);
-                mat.SetTexture("_DetailNormalMap", detail);
-                if (detail != null) mat.EnableKeyword("_ROOMFIRE_DETAIL");
-                else mat.DisableKeyword("_ROOMFIRE_DETAIL");
-                EditorUtility.SetDirty(mat);
-
-                var importer = (ModelImporter)AssetImporter.GetAtPath(fbx);
-                var slot = new AssetImporter.SourceAssetIdentifier(typeof(Material), art);
-                if (!importer.GetExternalObjectMap().TryGetValue(slot, out var current) || current != mat)
-                {
-                    importer.AddRemap(slot, mat);
-                    importer.SaveAndReimport();
-                }
+                ArtMaterial(dir, art, fbx, weaponShader, onLit, smoothnessCap, detail);
 
                 string defPath = $"{Root}/Data/Weapons/{WeaponCatalog.DisplayNames[id].Replace(' ', '_')}.asset";
                 var def = AssetDatabase.LoadAssetAtPath<WeaponDefinition>(defPath);
                 if (def == null) continue;
                 def.ViewModelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+                def.Hands = hands;
+                // Animation sizes are code (WeaponAnimProfile.For), written on every run like WeaponLook.
+                def.Anim = WeaponAnimProfile.For(def.Stats.Class);
+                def.Parts = new WeaponPart[0];
 
                 string rigPath = dir + art + ".rig.json";
                 if (File.Exists(rigPath))
@@ -434,9 +416,175 @@ namespace Roomfire.EditorTools
                     def.AimRotation = Point(rig.aimRot, out p) ? p : Vector3.zero;
                     if (Point(rig.gripHand, out p)) def.GripHandPosition = p;
                     if (Point(rig.supportHand, out p)) def.SupportHandPosition = p;
+                    def.Parts = MovingParts(rig.parts, def.ViewModelPrefab, art);
                 }
                 EditorUtility.SetDirty(def);
             }
+        }
+
+        /// <summary>
+        /// The material of one exported model (a weapon or the hands): Roomfire/Weapon (URP Lit inputs;
+        /// stock Lit when <paramref name="onLit"/>) from the baked maps beside it, remapped onto the FBX
+        /// slot named <paramref name="art"/>.
+        /// </summary>
+        private static void ArtMaterial(string dir, string art, string fbx, Shader weaponShader, bool onLit, float smoothnessCap, Texture2D detail)
+        {
+            string matPath = dir + art + ".mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(weaponShader) { name = art };
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            else if (mat.shader != weaponShader)
+            {
+                mat.shader = weaponShader;
+            }
+            mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_BaseColor.png"));
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_Normal.png"));
+            var metallicSmoothness = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_MetallicSmoothness.png");
+            mat.SetTexture("_MetallicGlossMap", metallicSmoothness);
+            // Occlusion is read from green (Roomfire/Weapon and URP Lit alike), so a weapon that packs
+            // it into the metallic-smoothness green (CorvinAR7, DECISIONS 75) points the occlusion
+            // slot at that texture and ships no _Occlusion.png.
+            var occlusion = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_Occlusion.png");
+            mat.SetTexture("_OcclusionMap", occlusion != null ? occlusion : metallicSmoothness);
+            // Roomfire/Weapon: smoothness = min(map alpha, _SmoothnessMax). Lit has no cap, so on Lit
+            // the scale carries it (map alpha x cap), as in RuntimeMaterials.LitFallback.
+            mat.SetFloat("_Smoothness", onLit ? smoothnessCap : 1f);
+            mat.SetFloat("_SmoothnessTextureChannel", 0f);
+            mat.SetFloat("_OcclusionStrength", 1f);
+            mat.EnableKeyword("_NORMALMAP");
+            mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+            mat.EnableKeyword("_OCCLUSIONMAP");
+            foreach (var (name, value) in WeaponLook) mat.SetFloat(name, value);
+            mat.SetColor("_RimColor", Color.white);
+            mat.SetTexture("_DetailNormalMap", detail);
+            if (detail != null) mat.EnableKeyword("_ROOMFIRE_DETAIL");
+            else mat.DisableKeyword("_ROOMFIRE_DETAIL");
+            EditorUtility.SetDirty(mat);
+
+            var importer = (ModelImporter)AssetImporter.GetAtPath(fbx);
+            var slot = new AssetImporter.SourceAssetIdentifier(typeof(Material), art);
+            if (!importer.GetExternalObjectMap().TryGetValue(slot, out var current) || current != mat)
+            {
+                importer.AddRemap(slot, mat);
+                importer.SaveAndReimport();
+            }
+        }
+
+        /// <summary>
+        /// The rig file's moving parts (those with a move, pivot and axis) with the path of each part's
+        /// node under the model's root, for WeaponAnimator to find at spawn. A part whose node is not
+        /// in the model is left out with a warning.
+        /// </summary>
+        private static WeaponPart[] MovingParts(RigPart[] parts, GameObject model, string art)
+        {
+            var list = new System.Collections.Generic.List<WeaponPart>();
+            if (parts == null || model == null) return list.ToArray();
+            foreach (var rp in parts)
+            {
+                if (string.IsNullOrEmpty(rp.move) || !Point(rp.pivot, out var pivot) || !Point(rp.axis, out var axis)) continue;
+                var node = FindNode(model.transform, rp.node);
+                if (node == null)
+                {
+                    Debug.LogWarning($"[ROOMFIRE] {art}: rig part {rp.name} has no node {rp.node} in the model; it will not move.");
+                    continue;
+                }
+                list.Add(new WeaponPart
+                {
+                    Name = rp.name,
+                    Path = AnimationUtility.CalculateTransformPath(node, model.transform),
+                    Motion = rp.move == "rotate" ? PartMotion.Rotate : PartMotion.Slide,
+                    Pivot = pivot,
+                    Axis = axis,
+                    Travel = rp.travel,
+                });
+            }
+            return list.ToArray();
+        }
+
+        private static Transform FindNode(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            foreach (Transform c in t)
+            {
+                var hit = FindNode(c, name);
+                if (hit != null) return hit;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Data/HandRig.asset from Art/Hands (DECISIONS 87, 96): the FPHands prefab with its material, the
+        /// bone list with parents, and every weapon's solved poses from HandPoses.json, so the game never
+        /// parses JSON. Null when the hands are not built.
+        /// </summary>
+        private static HandRig HandRigAsset(Shader weaponShader, bool onLit, float smoothnessCap, Texture2D detail)
+        {
+            string fbx = HandsArt + "FPHands.fbx";
+            string posesPath = HandsArt + "HandPoses.json";
+            string rigPath = HandsArt + "FPHands.rig.json";
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+            if (prefab == null || !File.Exists(posesPath) || !File.Exists(rigPath)) return null;
+            ArtMaterial(HandsArt, "FPHands", fbx, weaponShader, onLit, smoothnessCap, detail);
+            prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+
+            var hand = AssetDatabase.LoadAssetAtPath<HandRig>(HandRigPath);
+            if (hand == null)
+            {
+                hand = ScriptableObject.CreateInstance<HandRig>();
+                AssetDatabase.CreateAsset(hand, HandRigPath);
+            }
+            hand.Prefab = prefab;
+
+            var poses = JsonLite.Parse(File.ReadAllText(posesPath));
+            var rigBones = JsonLite.Get(JsonLite.Parse(File.ReadAllText(rigPath)), "bones");
+            var names = JsonLite.AsArray(JsonLite.Get(poses, "bones"));
+            int n = names.Count;
+            hand.Bones = new string[n];
+            hand.Parents = new int[n];
+            hand.LeftSide = new bool[n];
+            for (int i = 0; i < n; i++) hand.Bones[i] = (string)names[i];
+            for (int i = 0; i < n; i++)
+            {
+                var parent = JsonLite.Get(JsonLite.Get(rigBones, hand.Bones[i]), "parent") as string;
+                hand.Parents[i] = parent == null ? -1 : System.Array.IndexOf(hand.Bones, parent);
+                if (hand.Parents[i] >= i) Debug.LogError("[ROOMFIRE] HandPoses.json bones are not parents first: " + hand.Bones[i]);
+                hand.LeftSide[i] = hand.Bones[i].EndsWith("_L");
+            }
+
+            var list = new System.Collections.Generic.List<HandPose>();
+            var weapons = JsonLite.Get(poses, "weapons");
+            foreach (var (id, art) in WeaponArtFolders)
+            {
+                var set = JsonLite.Get(JsonLite.Get(weapons, art), "poses");
+                foreach (var key in JsonLite.Keys(set))
+                {
+                    var pz = JsonLite.Get(set, key);
+                    var bones = JsonLite.Get(pz, "bones");
+                    bool left = (JsonLite.Get(pz, "hand") as string) == "L";
+                    var pose = new HandPose
+                    {
+                        WeaponId = id,
+                        Key = key,
+                        Left = left,
+                        Follows = JsonLite.Get(pz, "follows") as string ?? "",
+                        Delta = new Quaternion[n],
+                    };
+                    Point(JsonLite.Floats(JsonLite.Get(JsonLite.Get(bones, left ? "forearm_L" : "forearm_R"), "position")), out pose.Forearm);
+                    for (int i = 0; i < n; i++)
+                    {
+                        var q = JsonLite.Floats(JsonLite.Get(JsonLite.Get(bones, hand.Bones[i]), "delta"));
+                        pose.Delta[i] = q != null && q.Length == 4 ? new Quaternion(q[0], q[1], q[2], q[3]).normalized : Quaternion.identity;
+                    }
+                    list.Add(pose);
+                }
+            }
+            hand.Poses = list.ToArray();
+            EditorUtility.SetDirty(hand);
+            return hand;
         }
 
         private static bool Point(float[] xyz, out Vector3 p)
