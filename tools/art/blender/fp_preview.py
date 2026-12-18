@@ -43,6 +43,9 @@ backdrop photo, and composites the result over the photo in linear light as the 
   * Main light: from Euler(70, -30, 0) (down from above), shader colour = T x min(0.6 L, 1.2)
     (Light.color is T.gamma, URP linearises it); soft shadow at strength 0.55.
   * Ambient: SH(n) = T x L x (0.35 + 0.15 n.y) on the normal-mapped normal.
+  * Sky occlusion of the held weapon (DECISIONS 72, --shader weapon only): the ambient diffuse x
+    lerp(1, 0.4, saturate(N.y)) and the main light x lerp(1, 0.25, saturate(L.y)), for the player's
+    head and body over the gun. Lit has no such term: --shader lit keeps the global lighting.
   * Reflection: the generated interior (Resources/Lighting/RoomfireInterior.hdr, mean luminance
     0.113 with its upper hemisphere dimmed, DECISIONS 71), GGX-prefiltered here into the mip chain
     Unity's specular convolution makes (mip = 6p(1.7 - 0.7p)), times the reflection intensity
@@ -139,6 +142,8 @@ MIN_TINT_LUMINANCE = 0.25                     # LightMath.MinTintLuminance
 REFLECTION_TINT_SATURATION = 0.3              # LightMath.ReflectionTintSaturation
 AMBIENT_UP = 0.50                             # LightMath.AmbientUp: SH(n) = T L (up + down + (up - down) n.y) / 2
 AMBIENT_DOWN = 0.20                           # LightMath.AmbientDown
+SKY_OCCLUSION = 0.4                           # _SkyOcclusion: ambient x lerp(1, k, saturate(N.y)) (DECISIONS 72)
+OVERHEAD_OCCLUSION = 0.25                     # _OverheadOcclusion: main light x lerp(1, k, saturate(L.y))
 # --model hdri
 LIGHT = opt("--light", "interior")
 LEVEL = float(opt("--level", 0.14))          # mean radiance of the room light after scaling
@@ -655,12 +660,15 @@ def render_game():
     loh = np.clip(Hv @ to_light, 0, 1)
     dd = noh * noh * (rough2 - 1) + 1.00001
     spec_term = np.clip(rough2 / (dd * dd * np.maximum(0.1, loh * loh) * (rough * 4 + 2)), 0, 100)
+    if SHADER == "weapon":                                      # the player's head and body (DECISIONS 72)
+        radiance = radiance * (1.0 + (OVERHEAD_OCCLUSION - 1.0) * max(float(to_light[1]), 0.0))
     diffuse = diff_col * radiance
     specular = f0 * spec_term[:, None] * radiance
 
     # Ambient probe and the interior reflection.
     sh = sh_tint[None, :] * level * (0.5 * (AMBIENT_UP + AMBIENT_DOWN) + 0.5 * (AMBIENT_UP - AMBIENT_DOWN) * N[:, 1:2])
-    diffuse += sh * diff_col * occlusion
+    sky = 1.0 + (SKY_OCCLUSION - 1.0) * np.clip(N[:, 1:2], 0, 1) if SHADER == "weapon" else 1.0
+    diffuse += sh * sky * diff_col * occlusion
     if REFLECTION == "photo":
         mips = prefilter(photo_probe(back))
         reflection = 1.0                                       # reflectionIntensity scales only the custom cubemap

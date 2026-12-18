@@ -307,6 +307,7 @@ namespace Roomfire.EditorTools
         {
             ("_SmoothnessMax", 0.7f), ("_HighlightKnee", 0.55f), ("_RimStrength", 0.25f), ("_RimPower", 8f),
             ("_GrainBright", 0.008f), ("_GrainDark", 0.035f), ("_DetailNormalMapScale", 0.35f), ("_DetailTiling", 8f),
+            ("_SkyOcclusion", 0.4f), ("_OverheadOcclusion", 0.25f),
         };
 
         /// <summary>

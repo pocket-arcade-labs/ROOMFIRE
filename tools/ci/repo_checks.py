@@ -90,7 +90,8 @@ FP_PREVIEW = "tools/art/blender/fp_preview.py"
 # Preview constant -> (shader property default, WeaponLook entry), for the material properties.
 PREVIEW_PROPERTIES = {"SMOOTHNESS_MAX": "_SmoothnessMax", "HIGHLIGHT_KNEE": "_HighlightKnee",
                       "RIM_STRENGTH": "_RimStrength", "RIM_POWER": "_RimPower",
-                      "GRAIN_BRIGHT": "_GrainBright", "GRAIN_DARK": "_GrainDark"}
+                      "GRAIN_BRIGHT": "_GrainBright", "GRAIN_DARK": "_GrainDark",
+                      "SKY_OCCLUSION": "_SkyOcclusion", "OVERHEAD_OCCLUSION": "_OverheadOcclusion"}
 PREVIEW_LIGHT_MATH = {"MIN_REFLECTION": "MinReflection", "MAX_REFLECTION": "MaxReflection",
                       "MIN_TINT_LUMINANCE": "MinTintLuminance", "AMBIENT_UP": "AmbientUp",
                       "REFLECTION_TINT_SATURATION": "ReflectionTintSaturation",

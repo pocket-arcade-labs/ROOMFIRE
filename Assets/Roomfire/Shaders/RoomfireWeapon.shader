@@ -21,6 +21,11 @@
 //      occlusion map, N.V and roughness; a horizon fade for reflections that a normal map tilts under
 //      the geometric surface; and the light estimate's colour on the generated fallback interior
 //      (_RoomfireReflectionTint, written by ArLightEstimator; white once AR probes of the room exist).
+//   6. Sky occlusion of the held weapon (DECISIONS 72): the player's head, arms and body hang over a
+//      first-person weapon and hide much of the upper hemisphere and the overhead light. The ambient
+//      probe is scaled by lerp(1, _SkyOcclusion, saturate(N.y)) and the main light by
+//      lerp(1, _OverheadOcclusion, saturate(L.y)), so up-facing parts are lit less from above while
+//      side and down faces keep the room's light. Additional lights (the muzzle flash) are left as they are.
 // The detail normal (_DetailNormalMap) is only sampled on the high quality tier (ROOMFIRE_TIER_HIGH,
 // a global keyword set by RuntimeMaterials) and only when the material has one (_ROOMFIRE_DETAIL).
 //
@@ -56,6 +61,8 @@ Shader "Roomfire/Weapon"
         _RimPower("Rim Power (higher is thinner)", Range(1.0, 10.0)) = 8.0
         _GrainBright("Grain in a bright room", Range(0.0, 0.1)) = 0.008
         _GrainDark("Grain in a dark room", Range(0.0, 0.1)) = 0.035
+        _SkyOcclusion("Sky Occlusion (ambient facing up)", Range(0.0, 1.0)) = 0.4
+        _OverheadOcclusion("Overhead Occlusion (main light from above)", Range(0.0, 1.0)) = 0.25
 
         // Lit state the editor and the fallback expect; this shader is opaque only.
         [HideInInspector] _Surface("__surface", Float) = 0.0
@@ -96,6 +103,8 @@ Shader "Roomfire/Weapon"
             half _RimPower;
             half _GrainBright;
             half _GrainDark;
+            half _SkyOcclusion;
+            half _OverheadOcclusion;
             half _Surface;
             half _Cull;
             half _WorkflowMode;
@@ -333,7 +342,9 @@ Shader "Roomfire/Weapon"
                 Light mainLight = GetMainLight(inputData, shadowMask, aoFactor);
                 {
                     half NdotL = saturate(dot(N, mainLight.direction));
-                    half3 radiance = mainLight.color * (mainLight.distanceAttenuation * mainLight.shadowAttenuation * NdotL);
+                    // The player's head and body shadow a light from above (sky occlusion, DECISIONS 72).
+                    half overhead = lerp(half(1.0), _OverheadOcclusion, saturate(mainLight.direction.y));
+                    half3 radiance = mainLight.color * (mainLight.distanceAttenuation * mainLight.shadowAttenuation * NdotL * overhead);
                     diffuse += brdfData.diffuse * radiance;
                     specular += brdfData.specular * DirectBRDFSpecular(brdfData, N, mainLight.direction, V) * radiance;
                 }
@@ -373,7 +384,8 @@ Shader "Roomfire/Weapon"
                                                                 half(1.0), inputData.normalizedScreenSpaceUV);
                 envSpecular *= lerp(half3(1.0, 1.0, 1.0), _RoomfireReflectionTint.rgb, _RoomfireReflectionTint.w);
                 half specularOcclusion = SpecularOcclusion(NoV, occlusion, brdfData.roughness) * HorizonFade(R, geometricNormalWS);
-                diffuse += inputData.bakedGI * brdfData.diffuse * occlusion;
+                half skyOcclusion = lerp(half(1.0), _SkyOcclusion, saturate(N.y));
+                diffuse += inputData.bakedGI * skyOcclusion * brdfData.diffuse * occlusion;
                 specular += envSpecular * EnvironmentBRDFApprox(brdfData.specular, brdfData.perceptualRoughness, NoV) * specularOcclusion;
 
                 half3 color = diffuse + HighlightShoulder(specular, _HighlightKnee);
