@@ -64,14 +64,16 @@ namespace Roomfire.EditorTools
         };
 
         /// <summary>
-        /// The Latin UI set prewarmed into the Saira atlases: printable ASCII, the Latin-1 letters and
-        /// the punctuation the copy uses (curly quotes, dashes, ellipsis, middle dot, minus, times).
+        /// The Latin UI set prewarmed into the Saira atlases: printable ASCII, the Latin-1 and Latin
+        /// Extended-A letters (player names: Ł, Ş, Ő...) and the punctuation the copy uses (curly quotes,
+        /// dashes, ellipsis, middle dot, minus, times).
         /// </summary>
         public static string LatinSet()
         {
             var sb = new StringBuilder();
             for (char c = ' '; c <= '~'; c++) sb.Append(c);
             for (char c = '\u00C0'; c <= '\u00FF'; c++) if (c != '\u00D7' && c != '\u00F7') sb.Append(c);
+            for (char c = '\u0100'; c <= '\u017F'; c++) sb.Append(c);
             sb.Append("\u00A0\u00B7\u00D7\u00B0\u2018\u2019\u201C\u201D\u2013\u2014\u2026\u2022\u2212\u2032\u2033\u20AC\u00A3");
             return sb.ToString();
         }
@@ -93,6 +95,7 @@ namespace Roomfire.EditorTools
                 Asset(face.Ttf, fallback, force, assets);
             }
 
+            Weights(assets);
             WriteFontsUss(assets);
             var text = TextSettings(assets, force);
             Panel(text, force);
@@ -134,6 +137,16 @@ namespace Roomfire.EditorTools
             if (fallback != null) fa.fallbackFontAssetTable = new List<FontAsset> { fallback };
 
             AssetDatabase.CreateAsset(fa, path);
+            // Keep the prewarmed glyphs in the build: a Dynamic asset clears them on build by default,
+            // and the first frame of every screen would then rasterise its text on device.
+            var so = new SerializedObject(fa);
+            var clear = so.FindProperty("m_ClearDynamicDataOnBuild");
+            if (clear != null)
+            {
+                clear.boolValue = false;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            else Debug.LogWarning("[ROOMFIRE] " + fa.name + ": no m_ClearDynamicDataOnBuild; the prewarmed atlas may be cleared on build.");
             var textures = fa.atlasTextures;
             for (int k = 0; k < textures.Length; k++)
             {
@@ -150,6 +163,35 @@ namespace Roomfire.EditorTools
             AssetDatabase.SaveAssets();
             made[stem] = fa;
             return fa;
+        }
+
+        /// <summary>
+        /// Rich-text weights: &lt;b&gt; (and &lt;font-weight=700&gt;) inside Medium body text draws in
+        /// SemiCondensed 700, the data face, so a number inside a sentence ("6/8 synced") reads as data;
+        /// &lt;font-weight=800&gt; inside the 700 face draws the 800 title face. Set through the
+        /// serialized table, because FontAsset.fontWeightTable has no public setter.
+        /// </summary>
+        private static void Weights(Dictionary<string, FontAsset> assets)
+        {
+            void Pair(string face, int weight, string typeface)
+            {
+                if (!assets.TryGetValue(face, out var fa) || !assets.TryGetValue(typeface, out var tf)) return;
+                var so = new SerializedObject(fa);
+                var table = so.FindProperty("m_FontWeightTable");
+                int slot = weight / 100;
+                var entry = table != null && table.isArray && table.arraySize > slot
+                    ? table.GetArrayElementAtIndex(slot).FindPropertyRelative("regularTypeface") : null;
+                if (entry == null)
+                {
+                    Debug.LogWarning("[ROOMFIRE] " + fa.name + ": no font weight table; <b> falls back to faux bold.");
+                    return;
+                }
+                entry.objectReferenceValue = tf;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(fa);
+            }
+            Pair("Saira/Saira-Medium", 700, "Saira/SairaSemiCondensed-Bold");
+            Pair("Saira/SairaSemiCondensed-Bold", 800, "Saira/SairaSemiCondensed-ExtraBold");
         }
 
         private static readonly Regex Rule = new Regex(@"([^{}]+)\{([^{}]*)\}", RegexOptions.Compiled);

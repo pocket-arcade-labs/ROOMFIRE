@@ -17,9 +17,16 @@ USS has no line-height:
   * tnum (tabular digits) in both SemiCondensed instances and SemiExpanded 800, so scores, clocks
     and counters never jitter; case (cap-height ! ? and marks) in the SemiCondensed pair.
   * Vertical metrics: hhea = typo, line gap 0, with the line box centred on the capitals and
-    1.20 em (SC 700), 1.10 em (SC 800), 1.30 em (Medium, body) or 1.00 em (SemiExpanded) tall.
-    A label's box is then its role's line height, in Unity and in the HTML preview alike.
+    1.20 em (SC 700), 1.02 em (SC 800, titles), 1.30 em (Medium, body) or 0.90 em (SemiExpanded,
+    hero/display/headline; the spec's .86/.90/.95 in one file) tall. A label's box is then its
+    role's line height, in Unity and in the HTML preview alike.
   * Rubik takes its partner Saira instance's line box, so a Hebrew name never changes a row height.
+  * Empty, zero-advance glyphs for the bidi and joiner controls (LRM, RLM, LRI, RLI, FSI, PDI, ZWSP,
+    ZWNJ, ZWJ, WJ, BOM), so a name isolated with FSI/PDI never draws a missing-glyph box.
+
+Families are named "RF Saira ..." and "RF Rubik Hebrew" (the instances are modified Font Software
+under the OFL; neither licence reserves a font name, but a distinct name keeps them from clashing
+with an installed Saira or Rubik in the editor and the HTML preview).
 
 Usage:
     python3 tools/ui/make_fonts.py --download --cache <dir> --out Assets/Roomfire/Fonts
@@ -52,20 +59,22 @@ CAP_HEIGHT_EM = 0.688  # Saira capHeight 688/1000 at every width
 
 # (file stem, axes, family, subfamily, weight class, width class, frozen features, line box em)
 SAIRA = [
-    ("SairaSemiCondensed-Bold", {"wdth": 87.5, "wght": 700}, "Saira SemiCondensed", "Bold", 700, 4, ("case", "tnum"), 1.20),
-    ("SairaSemiCondensed-ExtraBold", {"wdth": 87.5, "wght": 800}, "Saira SemiCondensed", "ExtraBold", 800, 4, ("case", "tnum"), 1.10),
-    ("Saira-Medium", {"wdth": 100.0, "wght": 500}, "Saira", "Medium", 500, 5, (), 1.30),
-    ("SairaSemiExpanded-ExtraBold", {"wdth": 112.5, "wght": 800}, "Saira SemiExpanded", "ExtraBold", 800, 6, ("tnum",), 1.00),
+    ("SairaSemiCondensed-Bold", {"wdth": 87.5, "wght": 700}, "RF Saira SemiCondensed", "Bold", 700, 4, ("case", "tnum"), 1.20),
+    ("SairaSemiCondensed-ExtraBold", {"wdth": 87.5, "wght": 800}, "RF Saira SemiCondensed", "ExtraBold", 800, 4, ("case", "tnum"), 1.02),
+    ("Saira-Medium", {"wdth": 100.0, "wght": 500}, "RF Saira", "Medium", 500, 5, (), 1.30),
+    ("SairaSemiExpanded-ExtraBold", {"wdth": 112.5, "wght": 800}, "RF Saira SemiExpanded", "ExtraBold", 800, 6, ("tnum",), 0.90),
 ]
 # (file stem, weight, subfamily, partner line box em)
 RUBIK = [
     ("RubikHebrew-Medium", 500, "Medium", 1.30),
     ("RubikHebrew-Bold", 700, "Bold", 1.20),
-    ("RubikHebrew-ExtraBold", 800, "ExtraBold", 1.10),
+    ("RubikHebrew-ExtraBold", 800, "ExtraBold", 1.02),
 ]
 RUBIK_SCALE = 1.06
 # Hebrew block and presentation forms, plus the marks and spaces a name can contain.
-HEBREW_UNICODES = list(range(0x0590, 0x0600)) + list(range(0xFB1D, 0xFB50)) + [0x20, 0xA0, 0x200E, 0x200F, 0x2066, 0x2067, 0x2068, 0x2069]
+HEBREW_UNICODES = list(range(0x0590, 0x0600)) + list(range(0xFB1D, 0xFB50)) + [0x20, 0xA0]
+# Invisible controls every face maps to an empty, zero-advance glyph (none of the sources has them).
+INVISIBLES = [0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x2060, 0x2066, 0x2067, 0x2068, 0x2069, 0xFEFF]
 PINNED_TIMESTAMP = 0x00000000E2E0F400  # fixed head.modified so builds are reproducible
 
 
@@ -166,6 +175,30 @@ def set_names(font, family, subfamily, note):
         name.setName(value, nid, 1, 0, 0)
 
 
+def add_invisibles(font):
+    """Maps each INVISIBLES code point to an empty glyph with no advance (added once, shared)."""
+    from fontTools.ttLib.tables._g_l_y_f import Glyph
+    cmap = font.getBestCmap()
+    missing = [cp for cp in INVISIBLES if cp not in cmap]
+    if not missing:
+        return 0
+    name = "rf.invisible"
+    order = font.getGlyphOrder()
+    if name not in order:
+        font.setGlyphOrder(order + [name])
+        font["glyf"][name] = Glyph()
+        font["hmtx"][name] = (0, 0)
+        if "post" in font and hasattr(font["post"], "extraNames"):
+            font["post"].extraNames = getattr(font["post"], "extraNames", [])
+    for table in font["cmap"].tables:
+        if table.isUnicode():
+            for cp in missing:
+                if table.format != 4 or cp <= 0xFFFF:
+                    table.cmap[cp] = name
+    font["maxp"].numGlyphs = len(font.getGlyphOrder())
+    return len(missing)
+
+
 def finish(font, path):
     for tag in ("DSIG", "STAT"):
         if tag in font:
@@ -186,9 +219,10 @@ def build_saira(src, out_dir):
         font["OS/2"].usWidthClass = wdth_class
         note = f"wdth {axes['wdth']:g} wght {axes['wght']:g}; frozen {'+'.join(frozen) or 'none'}; line box {line:.2f} em, caps centred"
         set_names(font, family, sub, note)
+        inv = add_invisibles(font)
         path = os.path.join(out_dir, stem + ".ttf")
         finish(font, path)
-        print(f"{path}: asc {asc} desc {desc}, {len(changed)} code points remapped")
+        print(f"{path}: asc {asc} desc {desc}, {len(changed)} code points remapped, {inv} invisibles added")
 
 
 def build_rubik(src, out_dir):
@@ -211,7 +245,8 @@ def build_rubik(src, out_dir):
         font["head"].unitsPerEm = new_upem
         asc, desc = set_metrics(font, line)  # in the new em, i.e. the same pixels as the Saira partner
         font["OS/2"].usWeightClass = wght
-        set_names(font, "Rubik Hebrew", sub, f"wght {wght}; Hebrew subset; scaled {RUBIK_SCALE}; line box {line:.2f} em of Saira")
+        set_names(font, "RF Rubik Hebrew", sub, f"wght {wght}; Hebrew subset; scaled {RUBIK_SCALE}; line box {line:.2f} em of Saira")
+        add_invisibles(font)
         path = os.path.join(out_dir, stem + ".ttf")
         finish(font, path)
         print(f"{path}: upem {new_upem}, asc {asc} desc {desc}, {len(font.getBestCmap())} code points")
@@ -223,6 +258,8 @@ def main():
     ap.add_argument("--download", action="store_true", help="fetch the pinned sources into --cache first")
     ap.add_argument("--cache", default=os.path.join(os.environ.get("TMPDIR", "/tmp"), "roomfire-fontsrc"))
     ap.add_argument("--out", default="Assets/Roomfire/Fonts")
+    ap.add_argument("--legal", default="Assets/Roomfire/Resources/UI/v2/Legal",
+                    help="where the licence texts go for the player build (empty to skip)")
     a = ap.parse_args()
     src = a.src
     if a.download:
@@ -241,6 +278,11 @@ def main():
     build_rubik(src, rubik_dir)
     shutil.copyfile(os.path.join(src, "Saira-OFL.txt"), os.path.join(saira_dir, "OFL.txt"))
     shutil.copyfile(os.path.join(src, "Rubik-OFL.txt"), os.path.join(rubik_dir, "OFL.txt"))
+    # The OFL travels with the fonts into the player build: Resources text the About screen lists.
+    if a.legal:
+        os.makedirs(a.legal, exist_ok=True)
+        shutil.copyfile(os.path.join(src, "Saira-OFL.txt"), os.path.join(a.legal, "Saira-OFL.txt"))
+        shutil.copyfile(os.path.join(src, "Rubik-OFL.txt"), os.path.join(a.legal, "Rubik-OFL.txt"))
 
 
 if __name__ == "__main__":
