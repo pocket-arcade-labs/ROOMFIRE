@@ -51,6 +51,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   creases, worn leather and cleaner seams, and the rifle's magazine change
   happens on screen. Tapping RELOAD with a full magazine inspects the
   weapon.
+- The weapon fires from its muzzle: the flash is a burst just ahead of the
+  barrel with two crossed flames that show from every angle, a tracer
+  streak leaves the muzzle for the point you hit, the flash's light no
+  longer blows out the hands and the front of the gun, and recoil climbs
+  from the shoulder (the wrist for the pistol), so the muzzle rises while
+  the back of the gun stays put. Heavier weapons take a little longer to
+  aim (0.18-0.25 s). A reduce-flashing option (no muzzle light or glow) is
+  ready for the settings screen.
 - If Defend the Room or a multiplayer match hits an error while playing, the
   game now returns to the menu and says so, in every build, instead of
   freezing. A part that fails at start-up no longer leaves pieces of itself

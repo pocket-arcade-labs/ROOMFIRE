@@ -1788,3 +1788,93 @@ Format: date — decision — why.
       inside the 6821-vertex main part), so they need their builders to
       emit separate parts first; until then they keep the dip-and-roll
       reload of 88.
+
+91. **2026-12-18 — Recoil turns the weapon about the shoulder or the wrist;
+    the aim blend has a time per class.**
+    - Recoil turned the view model about its origin, the trigger, so at the
+      hip the receiver and rear sight moved further on screen than the
+      muzzle and the shot read as coming from the back of the gun. One hip
+      shot at today's hip poses (19.5:9, 2340 x 1080, view-model FOV 30)
+      moved the muzzle 18-274 px and the furthest-moving on-screen vertex
+      behind the trigger 52-381 px (muzzle/rear 0.35-0.93; CorvinAR7 39 vs
+      83 px).
+    - `RecoilProfile.Pivot` (model space): the shoulder (0, -0.03, -0.30)
+      for every long gun, the wrist (0, -0.055, -0.13) for the pistol (its
+      grip hand's wrist in `HandPoses.json`). `ViewModelMotion` turns the
+      weapon by sway and recoil and moves its origin so the pivot stays
+      where the sway alone puts it (`TurnAboutPivot`); the kick, the spring
+      return and the pose are statics shared with the EditMode test.
+    - `RecoilProfile.For`: kick back 0.4 of before (pistol 0.012, SMG
+      0.0064, rifle 0.008, shotgun 0.030, marksman 0.020, LMG 0.0088 m);
+      climb 1.5 times on the SMG, rifle and LMG (2.4, 3.6, 3.0), 1.33 on the
+      pistol (6.0), the shotgun 7.5 (0.83: at 1.5 it jumped 18 degrees) and
+      the marksman rifle 6.5 (unchanged). Springs and jitter unchanged. Peak
+      climb per shot: pistol 5.6, SMG 1.8, rifle 3.0, shotgun 10.1, marksman
+      7.3, LMG 2.6 degrees. Muzzle/rear at the hip is now 1.10-1.53 on
+      19.5:9 (pistol 74/48, SMG 52/44, rifle 93/84, shotgun 316/256,
+      marksman 228/174, LMG 81/64 px) and 1.15-1.57 on 16:9.
+      `WeaponRecoilTests` requires it to stay at least 1 on every weapon's
+      imported LOD0 at its rig hip pose.
+    - Aimed, muzzle/rear is 0.80-0.96 (pistol 1.44) and stays so: the rear
+      sight is 0.1-0.2 m from the eye and its jump is the sight picture
+      recoiling, while the muzzle is under the front sight and the flash
+      glow sits on the line of sight (92).
+    - `WeaponAnimProfile.AimSeconds`: hip to aim in 0.18 s on the pistol,
+      0.20 SMG, 0.22 rifle and shotgun, 0.24 marksman, 0.25 LMG (0.18 for
+      all before; the long guns travel 0.22-0.34 m to the eye). A
+      definition without it keeps 0.18. Setup Project writes `Recoil` from
+      code on every run, as it does `Anim`.
+    - The numbers come from a simulation of `ViewModelMotion` at 60 fps on
+      the LOD0 meshes (no hands); the feel is not yet tuned on a device.
+
+92. **2026-12-18 — Muzzle flash: from the muzzle, two frames, a class light,
+    a tracer, and a reduce-flashing setting.** Amends 64 (glow card).
+    - Construction (`WeaponEffects`): the burst, 8 cm, sits 3 cm ahead of
+      the muzzle (it was 9 cm centred on it, half inside the barrel). Two
+      side flames, 16 x 6 cm with their own texture, run from the muzzle
+      forward in the bore's vertical (Euler 0, 90, 0) and horizontal (Euler
+      90, 90, 0) planes with culling off. The old second petal (Euler 0, 90,
+      90) lay in the same plane as the first and back faces were culled: at
+      the hip, at 8 of 13 shot rolls from 0 to 180 degrees (75-180) both
+      side petals vanished. Now each flame shows at every roll, 67-267 px
+      at the least (2340 x 1080; the burst at least 4361 px). Aimed, the
+      flames are behind the gun, as the muzzle is.
+    - Glow (64's fake bloom): 1.6 times the burst at 0.25 opacity (was 3.2
+      and 0.32, a 0.29 m card on the muzzle, which aimed is behind the rear
+      sight),
+      drawn 5 cm from the eye on its line to the burst at the same apparent
+      size, so the gun's own front end does not hide it; with the aim blend
+      it moves onto the line of sight at the burst's depth, 0.6 times the
+      size, round the front sight.
+    - Light: a point light 6 cm ahead of the muzzle, range 2.5 m, at the
+      class intensity (`Roomfire.Core.MuzzleFlash`: pistol 0.55, SMG 0.6,
+      rifle 0.65, marksman and LMG 0.7, shotgun 0.75, +-6% per shot, kept
+      in 0.5-0.8), lighting the view model and the Enemy layer. At 2.5-3.5
+      on the muzzle it clipped: on a flat stand-in shading, up to 6.8% of
+      the hands' pixels and 2.7% of the weapon's front clipped on a shot;
+      now none (0.1% of the SMG's front), and the receiver behind the
+      trigger brightens by at most 13 L* on the rifle.
+    - Timing: on for the shot's frame and the next (`MuzzleFlash.Visible`
+      on `Time.frameCount`), set in `LateUpdate` with
+      `DefaultExecutionOrder(100)`, after `ViewModelMotion` has posed the
+      weapon. It was 1 or 2 frames depending on script order.
+    - Tracer: a world-layer `LineRenderer` from where the muzzle is on
+      screen (the view-model camera's viewport point, unprojected 0.5 m
+      through the world camera, on the shot's frame after the pose) to the
+      hit point (40 m on a miss), 240 m/s, 1.4 m long, 0.3 to 1 cm wide,
+      faint at the tail and brightest behind the head
+      (`MuzzleFlash.TracerSpan`). Room shots land within a frame, so it
+      stays 2 frames, the second at the end of its path. Paths under 0.3 m,
+      or going back towards the eye, draw nothing; the tracers hide with
+      the weapon.
+    - Photosensitivity: automatic fire flashes 10-13 times a second, inside
+      the 3-30 Hz band where large flashing areas are a seizure risk.
+      `AccessibilitySettings.ReduceFlashing` (PlayerPrefs, off by default;
+      on by default is the owner's call) turns the light and the glow off
+      and leaves the small burst and flames. Anything later that flashes
+      the room or the screen with the shots (a light pulse on the camera
+      feed) must read it too. The settings screen that offers it comes with
+      the UI redesign.
+    - Checked on emulated frames of all six weapons (the game's poses,
+      sockets, LOD0, hands, cameras and this construction), not on a
+      device; the light is not tuned on a device yet.
