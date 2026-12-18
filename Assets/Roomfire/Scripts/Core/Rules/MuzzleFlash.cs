@@ -11,8 +11,10 @@ namespace Roomfire.Core
     /// light on the receiver and 55-78 times on the handguard for a frame or two, which clips: the
     /// near half of the gun flashed, the back of the gun lit up with every shot.</item>
     /// <item>Reduce flashing (a player setting) turns the light and the glow off, leaving the small
-    /// burst and flames at the muzzle: automatic fire is 10-13 flashes a second, inside the 3-30 Hz band
-    /// where large flashing areas are a seizure risk.</item>
+    /// burst and flames at the muzzle: automatic fire is 10-14.2 flashes a second (600-850 rounds a
+    /// minute), inside the 3-30 Hz band where large flashing areas are a seizure risk.</item>
+    /// <item>The flash's size is per class (<see cref="Scale"/>), and while aiming a burst is drawn on
+    /// the line of sight (<see cref="SightBurstDegrees"/>), where the rear sight cannot hide it.</item>
     /// <item>A tracer streak shows the shot leaving the muzzle: on the shot's frame from the muzzle
     /// out, then at <see cref="TracerSpeed"/> to the hit. Room shots land in 2-6 m, under one frame at
     /// that speed, so it stays at least <see cref="TracerMinFrames"/> frames, the second one at the
@@ -58,6 +60,47 @@ namespace Roomfire.Core
                 case WeaponClass.Marksman: return 0.7f;
                 case WeaponClass.Lmg: return 0.7f;
                 default: return 0.65f;
+            }
+        }
+
+        /// <summary>
+        /// The flash's size by class (WeaponDefinition.MuzzleFlashScale; ProjectSetup writes it). At one
+        /// size for all, the heavy guns' flash was the smallest on screen, because their muzzles sit
+        /// furthest from the eye at the hip (1.1-1.2 m against the pistol's 0.67 m): hot area 1.1-1.7k
+        /// px against the pistol's 4.7k. These make up the depth, the pistol's stays the smallest and the
+        /// shotgun's charge and the long barrels flash most (DECISIONS 105).
+        /// </summary>
+        public static float Scale(WeaponClass c)
+        {
+            switch (c)
+            {
+                case WeaponClass.Sidearm: return 0.8f;
+                case WeaponClass.Smg: return 1.1f;
+                case WeaponClass.Shotgun: return 1.8f;
+                case WeaponClass.Marksman: return 1.9f;
+                case WeaponClass.Lmg: return 1.9f;
+                default: return 1.3f;
+            }
+        }
+
+        /// <summary>
+        /// How wide (degrees, as seen) the burst drawn on the line of sight while aiming is. Aiming, the
+        /// rear sight and the receiver hide the muzzle and most of its flash from the eye, so only a faint
+        /// glow showed in the rear sight and aimed fire read as coming from the back of the gun again
+        /// (41-148 hot pixels on the SMG, rifle and marksman rifle). A burst of this size, in front of the
+        /// sights, puts the flash where the eye is looking. The pistol's own flash shows over its slide,
+        /// so its burst is the smallest (DECISIONS 105).
+        /// </summary>
+        public static float SightBurstDegrees(WeaponClass c)
+        {
+            switch (c)
+            {
+                case WeaponClass.Sidearm: return 1.6f;
+                case WeaponClass.Smg: return 2.8f;
+                case WeaponClass.Shotgun: return 3.0f;
+                case WeaponClass.Marksman: return 3.2f;
+                case WeaponClass.Lmg: return 2.8f;
+                default: return 3.2f;
             }
         }
 

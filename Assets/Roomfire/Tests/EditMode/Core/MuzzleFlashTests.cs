@@ -43,6 +43,23 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void FlashSizeMakesUpForHowDeepTheHeavyGunsSit()
+        {
+            foreach (WeaponClass c in System.Enum.GetValues(typeof(WeaponClass)))
+            {
+                Assert.That(MuzzleFlash.Scale(c), Is.InRange(0.5f, 2.5f), c.ToString());
+                Assert.That(MuzzleFlash.SightBurstDegrees(c), Is.InRange(1f, 4f), c.ToString());
+                // The pistol's flash is the smallest, at the hip and aiming.
+                if (c == WeaponClass.Sidearm) continue;
+                Assert.That(MuzzleFlash.Scale(c), Is.GreaterThan(MuzzleFlash.Scale(WeaponClass.Sidearm)), c.ToString());
+                Assert.That(MuzzleFlash.SightBurstDegrees(c), Is.GreaterThan(MuzzleFlash.SightBurstDegrees(WeaponClass.Sidearm)), c.ToString());
+            }
+            // The guns whose muzzles sit 1.1-1.2 m from the eye at the hip get 1.6-2.2 times the flash.
+            foreach (var c in new[] { WeaponClass.Shotgun, WeaponClass.Marksman, WeaponClass.Lmg })
+                Assert.That(MuzzleFlash.Scale(c), Is.InRange(1.6f, 2.2f), c.ToString());
+        }
+
+        [Test]
         public void ReduceFlashingTurnsLightAndGlowOff()
         {
             Assert.That(MuzzleFlash.LightOn(false), Is.True);
