@@ -18,8 +18,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   is shown in full (magazine out and away, new one in, charging handle and
   bolt catch when it was empty), the other weapons tilt up while the
   support hand fetches the magazine, the weapon breathes at rest, and an
-  inspect turn shows its side (V in the editor; no touch button yet). The
-  preview tool renders any frame of it (`--anim`).
+  inspect turn shows its side (tap RELOAD with a full magazine; V in the
+  editor). The preview tool renders any frame of it (`--anim`).
 - Vertical 9:16 export on the share screen: a centre crop of a clip, or the
   recap rendered again with tall cards. TikTok and Reels/Stories always get
   the 9:16 file.
@@ -43,6 +43,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   sides; ML Kit reads how the back camera is mounted; old clips and their
   sound files are cleared from the cache at start-up; the toast and kill
   feed no longer overlap.
+- First-person hands review fixes: the hands now close on every weapon
+  (palm and fingertips on the grip or handguard, the thumb over a rifle's
+  stock wrist, no gaps over 5 mm), nothing comes near the eye when aiming
+  (the shotgun and marksman rifle sit a little further out), the pistol
+  shows its hands at the hip, the gloves are lighter with knuckles,
+  creases, worn leather and cleaner seams, and the rifle's magazine change
+  happens on screen. Tapping RELOAD with a full magazine inspects the
+  weapon.
 - If Defend the Room or a multiplayer match hits an error while playing, the
   game now returns to the menu and says so, in every build, instead of
   freezing. A part that fails at start-up no longer leaves pieces of itself

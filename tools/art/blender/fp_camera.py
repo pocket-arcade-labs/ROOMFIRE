@@ -28,7 +28,9 @@ NARROW_ASPECT = 16.0 / 9.0
 # feed cover sits lower and further out).
 HIP_TARGETS = {
     "long": ((0.80, -1.50, 0.32), (-2.0, -5.0, 5.0)),
-    "pistol": ((0.60, -1.05, 0.36), (-3.0, -6.0, 3.0)),
+    # Higher than a long gun's: the grip hand's knuckles and the support thumb must be on screen,
+    # or the pistol floats with no hand at all (item 9 review).
+    "pistol": ((0.55, -0.62, 0.36), (-3.0, -6.0, 3.0)),
 }
 
 

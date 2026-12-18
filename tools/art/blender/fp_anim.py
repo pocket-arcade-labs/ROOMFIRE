@@ -104,7 +104,7 @@ def profile(cls):
         p.update(reload_offset=(-0.02, 0.04, -0.02), reload_euler=(-8, -6, 18), inspect_euler=(-4, 55, -8),
                  inspect_offset=(-0.06, 0.07, -0.04), inspect_seconds=2.2, trigger_curl=11.0)
     elif cls == "AssaultRifle":
-        p.update(reload_offset=(-0.10, 0.065, 0.06), reload_euler=(-2, -4, -30))
+        p.update(reload_offset=(-0.10, 0.10, 0.06), reload_euler=(-2, -14, -30))
     elif cls in ("Shotgun", "Lmg"):
         p.update(reload_euler=(-6, -12, 22), inspect_seconds=3.0)
     if os.environ.get("FP_ANIM_PROFILE"):                     # tuning: {"reload_euler": [..], ...}

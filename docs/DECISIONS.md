@@ -1642,9 +1642,14 @@ Format: date — decision — why.
       Core (`JsonLite`, tested) because JsonUtility cannot read objects keyed
       by name; nothing parses JSON at runtime. The hands get a Roomfire/Weapon
       material from their maps like the weapons (`ArtMaterial`), no shadows,
-      the view-model layer; their skins update bounds off screen because the
-      poses move the forearms far from the bind pose, and the generic rig's
-      Animator is disabled.
+      the view-model layer; their skins keep fixed local bounds (a 1.6 m
+      cube about the hands' root, which takes in every pose: the poses move
+      the forearms far from the bind pose) rather than updating bounds off
+      screen every frame, and the generic rig's Animator is disabled. The
+      hands' root copies the weapon model root's local transform, so a model
+      whose root is not identity still lines up with its poses (a warning is
+      logged when it is not identity), and a log line counts the bone rests
+      read from bind poses against those from imported transforms.
     - Moving parts: the rig file's `parts` (pivot, axis in Unity model space,
       travel) become `WeaponDefinition.Parts`, each with its node's path under
       the prefab found by name at setup; `WeaponAnimator` finds them once per
@@ -1674,9 +1679,12 @@ Format: date — decision — why.
       portrait dip took it off the screen. Tuned on `fp_preview.py --anim`
       renders; `tools/art/blender/fp_anim.py` mirrors the timeline, sizes,
       part motion and hand blends in numpy and must be kept in step by hand.
-    - Inspect has no touch button: the HUD layouts are being reworked for
-      landscape in parallel, so `WeaponRig.Inspect()` is public and the
-      editor's V key calls it through `PlayerInputState`.
+    - Inspect: RELOAD with a full magazine inspects instead (the common
+      shooter convention, so no extra touch button on the landscape HUD);
+      the editor's V key also calls it through `PlayerInputState`.
+      `tools/ci/repo_checks.py` checks that `fp_anim.py` carries the same
+      timeline constants, reload and inspect numbers and per-class profile
+      sizes as the C#, so the mirror can no longer drift unseen.
 
 89. **2026-12-18 — Review fixes to 85 (landscape).**
     - 9:16 clip export: the source clip is variable frame rate (the recorder
@@ -1726,3 +1734,57 @@ Format: date — decision — why.
       and are close but not identical; the ARKit stencil turns (0 and 180)
       were checked and are right. Recordings on 19.5:9 and 20:9 phones are a
       centre crop to 16:9, about 9% off each side.
+
+90. **2026-12-18 — Review fixes to 86, 87 and 88 (hands and first-person
+    animation).**
+    - Grip solver (`hand_poses.py`): after the placement search, a contact
+      pass on the chosen placement presses the palm along its normal until
+      its centre is within 1.5 mm of the surface (sinking at most 1.2 mm,
+      trying tilts of up to 12 degrees when something else touches first),
+      seats the thumb on the nearest surface and closes every pad by a
+      coordinate descent over its finger's joints, both ways and with the
+      knuckle's spread, never deeper than before. The support hand is
+      pressed on the palm and wrist only (the thumb's root at rest stopped
+      it short) and gets this pass on its three best placements. A gap is
+      measured at each landmark (the thumb by its distal segment's nearest
+      point, the palm by the nearest point within 12 mm of its centre, as a
+      palm on a tube or on the gun hand's fingers touches on a ridge); the
+      run notes any gap over 3 mm and fails (exit 1) on a gap over 5 mm, a
+      penetration over 2 mm or anything within 0.15 m of the eye when
+      aimed. On a stock wrist the thumb goes over the top onto the far side.
+    - Forearm: chosen on a 5 degree grid of wrist flexion (+-75) and
+      deviation (+-30) by the angle to a per-class elbow direction, wrist
+      comfort, a heavy cost for anything within 0.15 m of the aim camera and
+      a cost for the forearm's share of the hip and aim views, skipping any
+      that sink into the weapon. The fixed elbow point and 60 degree limit
+      of 87 are gone.
+    - Framing: the sidearm's hip target is higher and closer in
+      (`fp_camera.py` pistol (0.55, -0.62); WaspVK9 hip
+      (0.0943, -0.0598, 0.36)), so the gun hand's knuckles and the support
+      thumb are on screen; before, the pistol floated with no hand at all.
+      Bastion12 and TallowDMR aim further from the eye (eye relief 340 and
+      300 mm; aim z 0.304 and 0.2839): on these stock-wrist guns the gun
+      hand's wrist and cuff, not the forearm's angle, were 0.07 and 0.09 m
+      from the eye, and no wrist angle clears 0.15 m at the old depth. The
+      view-model near clip is already 0.01 m (`ArRig`), under the 0.03
+      asked for.
+    - CorvinAR7 reload: the rifle comes up 0.10 (was 0.065) and turns 14
+      degrees left (was 4) as well as canting, so the magazine well and the
+      hand on the magazine are in the lower left third instead of under the
+      screen's edge (`WeaponAnimProfile.For`, mirrored in `fp_anim.py`).
+    - Hands asset (86): knuckle and joint condyles, a waist between joints,
+      another loop at each middle joint and two at each fingertip (3946
+      triangles a hand, 7892 for both, under the 8000 budget); per-finger
+      crowned pads split by a groove; uneven knuckle folds and two palm-side
+      creases per joint. Albedo raised to about 0.21 for the fabric and 0.19
+      to 0.23 for the leather (pads 0.25, thread 0.30, scuffs 0.31; mean
+      0.20, was 0.14), smoothness varies with wear (polished leather towards
+      0.42, grime towards 0.20). Bake texels with a broken normal or a
+      speckle are inpainted from their neighbours in every map (0.5% of
+      covered texels; the thumb crotch was the worst of them).
+    - Not done: moving parts for the other five weapons (WaspVK9 slide,
+      Bastion12 pump and the rest). Their LOD0 meshes are single fused
+      parts (WaspVK9 is one 4316-vertex piece, the Bastion12 fore-end is
+      inside the 6821-vertex main part), so they need their builders to
+      emit separate parts first; until then they keep the dip-and-roll
+      reload of 88.

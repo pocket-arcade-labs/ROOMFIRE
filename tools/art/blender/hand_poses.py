@@ -20,8 +20,15 @@ Per pose:
   3. The trigger finger and the thumb are steered instead: coordinate descent on their joint
      angles towards a target (the trigger blade's face; a thumb rest on the frame's left side),
      with the same no-sink rule.
-  4. The forearm turns towards an elbow point (camera space, carried into weapon space through the
-     rig's aim pose), at most MAX_WRIST degrees off the hand's own axis.
+  4. Contact closure: the palm is pressed along its normal until its centre is within PALM_WANT of
+     the surface (tilting a few degrees about the contact if a knuckle or the wrist stops it first),
+     the pads of the fingers and the thumb are closed onto the surface, and a glove may give SOFT
+     doing it. Afterwards no contact landmark may be more than GAP_FAIL off the weapon: the run
+     fails (exit 1) when one is, and lists any over GAP_WANT.
+  5. The forearm turns within the wrist's range (flexion WRIST_FLEX, deviation WRIST_DEV) towards
+     a direction given in camera space (FOREARM_DIR: down and out, 35-50 degrees below the bore),
+     never closer to the eye than EYE_CLEAR in the aim pose and as little on screen as it can be in
+     the hip and aim poses (the rig file's hip/hipRot and aim/aimRot).
 Checks: the deepest any hand vertex sits inside the weapon (penetration) and the distance from
 each contact landmark (palm centre, finger and thumb pads) to the nearest weapon surface (gap),
 both in mm. The sign of a distance comes from the nearest face's normal, confirmed by a ray
@@ -65,7 +72,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hands_rig as hr  # noqa: E402
-from hands_rig import rot, swing  # noqa: E402
+from hands_rig import rot  # noqa: E402
 
 ROOT = os.path.abspath(sys.argv[1])
 
@@ -83,7 +90,14 @@ WEAPONS = opt("--weapons", ",".join(ALL)).split(",")
 T0 = time.time()
 
 CONTACT = 0.0004          # m: a joint stops when its segments would come closer than this
-MAX_WRIST = 60.0          # deg: forearm off the hand's own axis (wrist flexion reaches about 80, deviation 35)
+SOFT = 0.0012            # m: a palm or a pad may press this far in (the glove and the flesh under it give)
+PALM_WANT = 0.0015       # m: the palm centre is pressed until it is this close
+GAP_WANT, GAP_FAIL = 0.003, 0.005   # m: a contact further off than GAP_FAIL fails the run
+WRIST_FLEX, WRIST_DEV = (-75.0, 75.0), (-30.0, 30.0)   # deg: the forearm's turn off the hand (palmar flexion +)
+EYE_CLEAR = 0.15         # m: no hand or forearm point nearer the eye in the aim pose
+# wrist -> elbow, camera space (Unity, x right, y up, z forward): down and out, the elbows low and wide
+FOREARM_DIR = {"long": {"R": (0.55, -0.50, -0.67), "L": (-0.45, -0.72, -0.52)},
+               "pistol": {"R": (0.22, -0.78, -0.58), "L": (-0.22, -0.78, -0.58)}}
 X, Y, Z = np.eye(3)
 
 
@@ -162,9 +176,51 @@ CFG = {
     "TallowDMR": dict(tilt=55, top=0.024, yaw=-18, pitch=24, support="handguard", sp_roll=18, sp_yaw=30),
     "MorrowM60R": dict(tilt=22, top=0.016, yaw=-38, pitch=26, support="handguard", sp_roll=22, sp_yaw=28),
 }
-# elbows in camera space (Unity, m), carried into weapon space by the rig's aim position
-ELBOW = {"R": np.array([0.20, -0.40, 0.04]), "L": np.array([-0.22, -0.40, 0.14])}
-ELBOW_PISTOL = {"R": np.array([0.12, -0.30, 0.10]), "L": np.array([-0.12, -0.30, 0.10])}
+
+
+def unity_euler(e):
+    """Quaternion.Euler(pitch, yaw, roll) as a matrix: about z, then x, then y."""
+    x, y, z = (math.radians(v) for v in e)
+    rx = np.array([[1, 0, 0], [0, math.cos(x), -math.sin(x)], [0, math.sin(x), math.cos(x)]])
+    ry = np.array([[math.cos(y), 0, math.sin(y)], [0, 1, 0], [-math.sin(y), 0, math.cos(y)]])
+    rz = np.array([[math.cos(z), -math.sin(z), 0], [math.sin(z), math.cos(z), 0], [0, 0, 1]])
+    return ry @ rx @ rz
+
+
+def views(rig):
+    """The hip and aim cameras as (rotation, position): camera-space point = Rc @ weapon point + pc."""
+    return {k: (unity_euler(rig[k + "Rot"]), np.array(rig[k], float)) for k in ("aim", "hip")}
+
+
+CONE_DEG = 6.0           # deg: the sights' neighbourhood in the aim view, where no hand may show
+
+
+def view_metrics(rig, pts, sol, step=3):
+    """In the aim view: the hand's nearest point to the eye (m) and how many of its points (every step-th)
+    show inside CONE_DEG of the screen centre, not hidden behind the weapon."""
+    Rc, pc = views(rig)["aim"]
+    q = pts @ Rc.T + pc
+    eye = float(np.linalg.norm(q, axis=1).min())
+    cam = Rc.T @ (-pc)                                        # the eye in weapon space
+    sub = pts[::step]
+    qs = q[::step]
+    ang = np.degrees(np.arctan2(np.linalg.norm(qs[:, :2], axis=1), np.maximum(qs[:, 2], 1e-6)))
+    shown = 0
+    for p_, a_, z_ in zip(sub, ang, qs[:, 2]):
+        if z_ <= 0 or a_ > CONE_DEG:
+            continue
+        d = p_ - cam
+        L = float(np.linalg.norm(d))
+        hit = sol.ray(cam, d, L)
+        if hit is None or np.linalg.norm(hit - cam) > L - 0.001:
+            shown += 1
+    return round(eye, 3), shown
+
+
+def forearm_want(rig, kind, side):
+    """The wrist -> elbow direction in weapon space (FOREARM_DIR carried through the aim pose)."""
+    Rc, _ = views(rig)["aim"]
+    return Rc.T @ unit(FOREARM_DIR[kind][side])
 
 for item in [a for i, a in enumerate(sys.argv) if i > 0 and sys.argv[i - 1] == "--set"]:
     key, val = item.split("=")
@@ -368,14 +424,180 @@ def steer(ctx, R, t, ang, shorts, mark, target, limits, w_pen=4000.0, iters=80, 
     return cur, best
 
 
-def forearm_rotation(h, R, t, elbow_w):
-    d0 = R @ h.dir["forearm" + h.s]                          # forearm axis if the wrist were straight
-    want = unit(t - elbow_w)
-    ang = math.degrees(math.acos(np.clip(np.dot(d0, want), -1, 1)))
-    if ang > MAX_WRIST:
-        axis = unit(np.cross(d0, want))
-        want = rot(axis, MAX_WRIST) @ d0
-    return swing(d0, want) @ R
+def forearm_rotation(ctx, R, t, ang, want_w, rig):
+    """
+    The forearm's rotation: a turn of the hand's own (R) by flexion about the radial axis and deviation
+    about the dorsal axis within the wrist's range, closest to want_w (wrist -> elbow, weapon space),
+    kept EYE_CLEAR from the aim camera, as little on screen as it goes, and out of the weapon.
+    """
+    h = ctx.h
+    s = h.s
+    rad, dor = R @ h.radial_axis, R @ h.dorsal_axis
+    zero = np.zeros(len(h.co))
+    idx = np.where((h.w.get("forearm" + s, zero) > 0.05) | (h.w.get("wrist" + s, zero) > 0.05))[0]
+    base = min(0.0, float(ctx.sd(h.skin(*h.fk(R, t, ang), idx)).min()))   # what the hand itself already sinks
+    cams = views(rig)
+    tv = math.tan(math.radians(15.0))
+    th = tv * 16.0 / 9.0
+    e2w = -unit(want_w)                                       # dir runs elbow -> wrist
+    cands = []
+    for a in np.arange(WRIST_FLEX[0], WRIST_FLEX[1] + 0.1, 5.0):
+        for b in np.arange(WRIST_DEV[0], WRIST_DEV[1] + 0.1, 5.0):
+            Rf = rot(rad, a) @ rot(dor, b) @ R
+            d = Rf @ h.dir["forearm" + s]
+            cost = 0.5 * math.degrees(math.acos(np.clip(np.dot(d, e2w), -1, 1)))
+            cost += 15.0 * (a / WRIST_FLEX[1]) ** 2 + 15.0 * (b / WRIST_DEV[1]) ** 2   # a wrist near its limit strains
+            pts = h.skin(*h.fk(R, t, ang, Rf), idx)
+            for k, (Rc, pc) in cams.items():
+                q = pts @ Rc.T + pc
+                if k == "aim":
+                    near = np.clip(EYE_CLEAR - np.linalg.norm(q, axis=1), 0, None).max()
+                    cost += 4000.0 * near                     # 4 degrees per mm inside the clearance
+                z = np.maximum(q[:, 2], 1e-4)
+                seen = (q[:, 2] > 0.01) & (np.abs(q[:, 0] / z) < th) & (np.abs(q[:, 1] / z) < tv)
+                cost += 120.0 * float(seen.mean())
+            cands.append((cost, float(a), float(b), Rf))
+    cands.sort(key=lambda c: c[0])
+    for cost, a, b, Rf in cands:
+        if ctx.sd(h.skin(*h.fk(R, t, ang, Rf), idx)).min() > min(base, -0.0012) - 0.0003:
+            return Rf, {"flex": a, "deviation": b, "cost": round(cost, 1)}
+    c = cands[0]
+    return c[3], {"flex": c[1], "deviation": c[2], "cost": round(c[0], 1), "intoWeapon": True}
+
+
+def press(ctx, R, t, d, idx, want=PALM_WANT, soft=SOFT, tilt=6.0):
+    """
+    Presses the hand along d until the palm centre is within want of the surface, letting the core sink
+    at most soft; when something else stops it first, tries tilts of a few degrees about the palm centre.
+    Returns (R, t, palm gap).
+    """
+    h = ctx.h
+    vi = np.array([ctx.marks["palm"]])
+
+    def gap(R_, t_):
+        return float(ctx.sd(h.skin(*h.fk(R_, t_, {}), vi))[0])
+
+    def ok(R_, t_):
+        return ctx.sd(h.skin(*h.fk(R_, t_, {}), idx)).min() >= -soft
+
+    def push(R_, t_):
+        for _ in range(14):
+            g = gap(R_, t_)
+            if g <= want:
+                break
+            step = min(g - 0.5 * want, 0.004)
+            if ok(R_, t_ + d * step):
+                t_ = t_ + d * step
+                continue
+            lo, hi = 0.0, step
+            for _ in range(8):
+                mid = 0.5 * (lo + hi)
+                if ok(R_, t_ + d * mid):
+                    lo = mid
+                else:
+                    hi = mid
+            t_ = t_ + d * lo
+            break
+        return t_, gap(R_, t_)
+
+    best = (R, t) + (None,)
+    t0, g0 = push(R, t)
+    best = (R, t0, g0)
+    if g0 <= want or tilt <= 0:
+        return best
+    pivot = h.skin(*h.fk(R, t0, {}), vi)[0]
+    rad, fin = R @ h.radial_axis, R @ h.finger_axis
+    for a in (-tilt, 0.0, tilt):
+        for b in (-tilt, 0.0, tilt):
+            if a == 0 and b == 0:
+                continue
+            Q = rot(rad, a) @ rot(fin, b)
+            R2 = Q @ R
+            t2 = pivot + Q @ (t0 - pivot)
+            if not ok(R2, t2):
+                continue
+            t2, g2 = push(R2, t2)
+            if g2 < best[2] - 1e-4:
+                best = (R2, t2, g2)
+    return best
+
+
+def seat_thumb(ctx, R, t, ang, rounds=3):
+    """Brings the thumb's pad onto the nearest weapon surface (local descent, no random restarts)."""
+    h = ctx.h
+    for _ in range(rounds):
+        p = h.skin(*h.fk(R, t, ang), np.array([ctx.marks["thumb"]]))[0]
+        best = None
+        for so in ctx.solids:
+            loc, nrm, _, d = so.bvh.find_nearest(Vector(p), 0.06)
+            if loc is not None and (best is None or d < best[0]):
+                best = (d, np.array(loc), np.array(nrm))
+        if best is None or best[0] < PALM_WANT:
+            break
+        target = best[1] + unit(best[2]) * 0.0004
+        ang, _ = steer(ctx, R, t, ang, ["thumb_01", "thumb_02", "thumb_03"], "thumb", target, THUMB_LIMITS,
+                       w_pen=20000.0, iters=60, step0=4.0, n_rand=0)
+    return ang
+
+
+def close_pads(ctx, R, t, ang, fingers, contact=-0.5 * SOFT, step=1.5):
+    """
+    Seats each finger's (and the thumb's) pad: a coordinate descent on the pad's gap over the finger's
+    joints, both ways (a finger curled past the surface opens again) and the knuckle's spread, never
+    letting a segment sink deeper than contact.
+    """
+    h = ctx.h
+    for f in fingers:
+        chain = hr.CHAINS[f]
+        vi = np.array([ctx.marks[f]])
+
+        pv = np.array([ctx.marks["palm"]])
+        palm0 = float(ctx.sd(h.skin(*h.fk(R, t, ang), pv))[0])
+
+        def gap(a_):
+            D_, P_ = h.fk(R, t, a_)
+            v = float(ctx.sd(h.skin(D_, P_, vi))[0])
+            if f == "thumb":                                  # the thumb's root carries the thenar: keep the palm down
+                v += 2.0 * max(0.0, float(ctx.sd(h.skin(D_, P_, pv))[0]) - palm0)
+            return v
+
+        axes = []                                             # (bone, axis, limits), distal first
+        for short in reversed(chain):
+            k = chain.index(short)
+            if f == "thumb":
+                lims = THUMB_LIMITS[short]
+            else:
+                lims = [LIMITS[k + 1]] + ([(-15, 15)] if k == 0 else [])
+            for ax, lim in enumerate(lims):
+                axes.append((short, ax, lim))
+        zero = np.zeros(len(h.co))
+        moves = {}                                            # every vertex a joint moves, weighted or not dominant
+        for k, short in enumerate(chain):
+            wsum = sum(h.w.get(b + h.s, zero) for b in chain[k:])
+            moves[short] = np.where(wsum > 0.02)[0]
+        best = gap(ang)
+        st = 3.0
+        while best > PALM_WANT and st >= step * 0.5:
+            moved = False
+            for short, ax, lim in axes:
+                cur = list(ang.get(short, (0.0,) * len(THUMB_LIMITS[short] if f == "thumb" else (0.0, 0.0))))
+                while len(cur) <= ax:
+                    cur.append(0.0)
+                floor = min(contact, min_dist(ctx, R, t, ang, moves[short]))   # never deeper than now
+                for sgn in (1.0, -1.0):
+                    v = min(max(cur[ax] + sgn * st, lim[0]), lim[1])
+                    if v == cur[ax]:
+                        continue
+                    trial = list(cur)
+                    trial[ax] = v
+                    tr = {**ang, short: tuple(trial)}
+                    gv = gap(tr)
+                    if gv < best - 1e-5 and min_dist(ctx, R, t, tr, moves[short]) >= floor:
+                        ang, best, cur, moved = tr, gv, trial, True
+                        break
+            if not moved:
+                st *= 0.5
+    return ang
 
 
 def metrics(ctx, R, t, ang, Rf, contacts):
@@ -384,10 +606,27 @@ def metrics(ctx, R, t, ang, Rf, contacts):
     pts = h.skin(D, P)
     d = ctx.sd(pts)                     # the weapon, and for the pistol's support hand the gun hand too
     pen = float(max(0.0, -d.min())) * 1000
+    deep = str(h.dominant[int(np.argmin(d))])
     gaps = {}
     for c in contacts:
         gaps[c] = round(float(max(0.0, d[ctx.marks[c]])) * 1000, 2)
-    return {"maxPenetrationMm": round(pen, 2), "maxGapMm": max(gaps.values()) if gaps else 0.0, "gapsMm": gaps}, D, P, pts
+    if "thumb" in gaps:
+        # a thumb holds with its pad or its side (thumb over a stock wrist, along a handguard): the
+        # distal segment's nearest point counts; the pad's own gap is kept for the record
+        tip = np.where(h.dominant == "thumb_03" + h.s)[0]
+        pad = gaps["thumb"]
+        gaps["thumb"] = round(float(max(0.0, d[tip].min())) * 1000, 2)
+        extra = {"thumbPadMm": pad}
+    else:
+        extra = {}
+    if "palm" in gaps:
+        # a palm on a ridged or round surface (the gun hand's fingers, a tube) touches on its ridges, not
+        # always at its centre: the nearest point within 12 mm of the centre counts; the centre is kept
+        pal = np.where((h.dominant == "palm" + h.s) & (np.linalg.norm(h.co - h.co[ctx.marks["palm"]], axis=1) < 0.012))[0]
+        extra["palmCentreMm"] = gaps["palm"]
+        gaps["palm"] = round(float(max(0.0, d[pal].min())) * 1000, 2)
+    return dict({"maxPenetrationMm": round(pen, 2), "penetrationAt": deep, "maxGapMm": max(gaps.values()) if gaps else 0.0, "gapsMm": gaps},
+                **extra), D, P, pts
 
 
 # ----------------------------------------------------------------------------- weapon features
@@ -429,12 +668,14 @@ def support_frame(sol, rig):
     under = top if top is not None else s
     cx = 0.0
     half = 0.5 * (rgt[0] - lft[0]) if lft is not None and rgt is not None else 0.02
-    return dict(s=s, under=under, half=half, cx=cx)
+    roof = sol.ray(under + Y * 0.15, -Y, 0.3)                    # the handguard's top (rail) over it
+    height = float(roof[1] - under[1]) if roof is not None and roof[1] > under[1] else 0.04
+    return dict(s=s, under=under, half=half, cx=cx, height=min(height, 0.07))
 
 
 # ----------------------------------------------------------------------------- poses
 
-def grip_attempt(h, ctx, sol, gf, trig, cfg, yaw, pitch, top):
+def grip_attempt(h, ctx, sol, gf, trig, cfg, yaw, pitch, top, final=False, tilt=6.0):
     """One rigid placement on the grip plus the finger closing; returns (score, R, t, ang, metrics)."""
     g, k = gf["g"], gf["k"]
     # palm on the grip's right side, turned by yaw about the grip axis; the web at the back strap's top
@@ -453,6 +694,8 @@ def grip_attempt(h, ctx, sol, gf, trig, cfg, yaw, pitch, top):
     # the back strap deep in the web, then the palm flat on the panel
     for _ in range(2):
         t = snug(ctx, R, t, [unit(radial * 0.25 + finger), -dorsal], reach=0.03)
+    R, t, _ = press(ctx, R, t, -(R @ h.dorsal_axis), ctx.core, tilt=tilt if final else 0.0)
+    dorsal, radial, finger = R @ h.dorsal_axis, R @ h.radial_axis, R @ h.finger_axis
     # middle, ring and pinky close on the grip from a light pre-curl
     ang = {"index_01": (35.0, 0.0), "index_02": (45.0, 0.0), "index_03": (15.0, 0.0)}
     for f in ("middle", "ring", "pinky"):
@@ -460,12 +703,19 @@ def grip_attempt(h, ctx, sol, gf, trig, cfg, yaw, pitch, top):
     # trigger finger: the distal pad on the blade's face
     lim = {"index_01": [(-10, 80), (-20, 20)], "index_02": [(0, 100)], "index_03": [(-5, 70)]}
     ang, _ = steer(ctx, R, t, ang, ["index_01", "index_02", "index_03"], "index", trig, lim, n_rand=150)
-    # thumb: round the back strap onto the frame's left side, pointing forward
-    thumb_t = gf["c"] + g * (top - 0.006) + k * (0.5 * gf["depth"] + 0.006) - X * (gf["half_w"] + 0.008)
+    if cfg["tilt"] > 40:
+        # stock wrist: the thumb over the top of the wrist onto its left (far) side, not up on the comb
+        thumb_t = gf["c"] + g * (top - 0.004) - k * (0.15 * gf["depth"]) - X * (gf["half_w"] + 0.003)
+    else:
+        # pistol grip: round the back strap onto the frame's left side, pointing forward
+        thumb_t = gf["c"] + g * (top - 0.006) + k * (0.5 * gf["depth"] + 0.006) - X * (gf["half_w"] + 0.008)
     ang, _ = steer(ctx, R, t, ang, ["thumb_01", "thumb_02", "thumb_03"], "thumb", thumb_t, THUMB_LIMITS, n_rand=150)
+    if final:
+        ang = seat_thumb(ctx, R, t, ang)
+        ang = close_pads(ctx, R, t, ang, ["index", "middle", "ring", "pinky", "thumb"])
     D, P = h.fk(R, t, ang)
     th_err = float(np.linalg.norm(h.skin(D, P, np.array([ctx.marks["thumb"]]))[0] - thumb_t)) * 1000
-    contacts = ["palm", "middle", "ring", "index"] + (["pinky"] if cfg["support"] != "pistol" else [])
+    contacts = ["palm", "middle", "ring", "index", "thumb"] + (["pinky"] if cfg["support"] != "pistol" else [])
     m, _, _, _ = metrics(ctx, R, t, ang, None, contacts)
     gaps = list(m["gapsMm"].values())
     score = (m["maxGapMm"] + 0.5 * float(np.mean(gaps)) + 1.5 * m["gapsMm"]["index"] + 6.0 * m["maxPenetrationMm"] + 0.08 * th_err
@@ -488,10 +738,15 @@ def solve_grip(H, sol, rig, cfg, name):
                 r = grip_attempt(h, ctx, sol, gf, trig, cfg, float(yaw), float(pitch), float(top))
                 if best is None or r[0] < best[0]:
                     best = r + ((float(yaw), float(pitch), float(top)),)
-    score, R, t, ang, m0, chosen = best
-    elbow = (ELBOW_PISTOL if cfg["support"] == "pistol" else ELBOW)["R"] - np.array(rig["aim"])
-    Rf = forearm_rotation(h, R, t, elbow)
+    chosen = best[-1]
+    # the final closure, with and without a tilt about the palm (a tilt can close the palm and open the pinky)
+    score, R, t, ang, m0 = min((grip_attempt(h, ctx, sol, gf, trig, cfg, *chosen, final=True, tilt=tl) for tl in (6.0, 0.0)),
+                               key=lambda r: r[4]["maxGapMm"] + 6.0 * r[4]["maxPenetrationMm"])
+    kind = "pistol" if cfg["support"] == "pistol" else "long"
+    Rf, wrist = forearm_rotation(ctx, R, t, ang, forearm_want(rig, kind, "R"), rig)
     m, D, P, pts = metrics(ctx, R, t, ang, Rf, list(m0["gapsMm"]))
+    m["wrist"] = wrist
+    m["aimEyeM"], m["aimConePoints"] = view_metrics(rig, pts, sol)
     m["trigger"] = [round(v, 4) for v in trig.tolist()]
     m["thumbOffTargetMm"] = m0["thumbOffTargetMm"]
     m["placement"] = {"yaw": chosen[0], "pitch": chosen[1], "top": round(chosen[2], 4)}
@@ -499,7 +754,7 @@ def solve_grip(H, sol, rig, cfg, name):
     return dict(hand="R", D=D, P=P, pts=pts, metrics=m, follows=None)
 
 
-def support_attempt(h, ctx, sol, rig, cfg, gf, sf, q):
+def support_attempt(h, ctx, sol, rig, cfg, gf, sf, q, final=False, tilt=6.0):
     """One placement of the support hand; q holds the varied settings. Returns (score, R, t, ang, contacts, thumb error)."""
     if cfg["support"] == "pistol":
         g, k = gf["g"], gf["k"]
@@ -511,7 +766,7 @@ def support_attempt(h, ctx, sol, rig, cfg, gf, sf, q):
         finger = unit(finger - dorsal * np.dot(finger, dorsal))
         radial = np.cross(dorsal, finger)
         R = frame_rotation(h, radial, finger, dorsal)
-        target = gf["c"] - X * (gf["half_w"] + 0.020) + g * q["dy"] + k * q["dz"]
+        target = gf["c"] - X * (gf["half_w"] + q.get("dx", 0.020)) + g * q["dy"] + k * q["dz"]
         thumb_t = gf["c"] + g * (cfg["top"] - 0.030) + k * (0.5 * gf["depth"] + 0.028) - X * (gf["half_w"] + 0.010)
         pre, contacts = (10, 20, 10), ["palm", "index", "middle", "thumb"]
     else:
@@ -526,20 +781,34 @@ def support_attempt(h, ctx, sol, rig, cfg, gf, sf, q):
             finger = rot(dorsal, -q["yaw"]) @ across
             radial = np.cross(dorsal, finger)
         R = frame_rotation(h, radial, finger, dorsal)
-        target = sf["under"] - X * 0.012 + Z * q["dz"]
-        thumb_t = sf["under"] + Y * 0.022 - X * (sf["half"] + 0.008) + Z * (0.045 + q["dz"])
-        pre, contacts = (5, 15, 10), ["palm", "index", "middle", "ring"]
+        target = sf["under"] - X * q.get("dx", 0.012) + Z * q["dz"]
+        # the thumb along the left side at mid height, the fingers' tips no higher than that on the right
+        thumb_t = sf["under"] + Y * (0.45 * sf["height"]) - X * (sf["half"] + 0.004) + Z * (0.045 + q["dz"])
+        pre, contacts = (q.get("pre", 5), 30, 20), ["palm", "index", "middle", "ring", "thumb"]
     t = target - R @ (h.co[ctx.marks["palm"]] - h.head["wrist_L"])
     t = place_out(ctx, R, t, dorsal, idx=ctx.core_thumb)
     t = snug(ctx, R, t, [-dorsal], idx=ctx.core_thumb, reach=0.02)
+    # pressed on the palm and wrist alone: the thumb's root (the thenar) at its rest pose is what stopped the
+    # palm short of the surface; the thumb is steered clear and onto its own contact afterwards
+    R, t, _ = press(ctx, R, t, -(R @ h.dorsal_axis), ctx.core, tilt=tilt if final else 0.0)
     ang = {}
     for f in ("index", "middle", "ring", "pinky"):
         ang = close_finger(ctx, R, t, ang, f, pre=pre)
-    ang, _ = steer(ctx, R, t, ang, ["thumb_01", "thumb_02", "thumb_03"], "thumb", thumb_t, THUMB_LIMITS, n_rand=150)
+    ang, _ = steer(ctx, R, t, ang, ["thumb_01", "thumb_02", "thumb_03"], "thumb", thumb_t, THUMB_LIMITS, n_rand=150 if final else 60)
+    if final:
+        ang = seat_thumb(ctx, R, t, ang)
+        ang = close_pads(ctx, R, t, ang, ["index", "middle", "ring", "pinky", "thumb"])
     D, P = h.fk(R, t, ang)
     th_err = float(np.linalg.norm(h.skin(D, P, np.array([ctx.marks["thumb"]]))[0] - thumb_t)) * 1000
     m, _, _, _ = metrics(ctx, R, t, ang, None, contacts)
     score = m["maxGapMm"] + 0.5 * float(np.mean(list(m["gapsMm"].values()))) + 6.0 * m["maxPenetrationMm"] + 0.05 * th_err
+    if cfg["support"] != "pistol":
+        # fingertips that stand up past the handguard's middle read as stiff claws over the rail
+        tips = h.skin(D, P, np.array([ctx.marks[f] for f in ("index", "middle", "ring")]))
+        over = np.clip(tips[:, 1] - (sf["under"][1] + 0.6 * sf["height"]), 0, None).max() * 1000
+        score += 0.6 * float(over)
+        _, shown = view_metrics(rig, h.skin(D, P), sol, step=4)
+        score += 0.2 * shown                                   # fingers showing round the sights
     return score, R, t, ang, contacts, th_err
 
 
@@ -549,22 +818,23 @@ def solve_support(H, sol, rig, cfg, name, right_pts=None):
     sf = support_frame(sol, rig)
     if cfg["support"] == "pistol":
         ctx = Ctx(h, [sol, Solid(right_pts, H["R"].faces)])     # the support hand wraps the gun hand
-        grid = [dict(drop=dr, dy=dy, dz=dz) for dr in (0.2, 0.4, 0.65) for dy in (-0.006, 0.0, 0.006)
-                for dz in (0.0, 0.01, 0.02)]
-        elbow = ELBOW_PISTOL["L"] - np.array(rig["aim"])
+        grid = [dict(drop=dr, dy=dy, dz=dz, dx=dx) for dr in (0.3, 0.55, 0.8) for dy in (-0.010, -0.004, 0.002)
+                for dz in (0.0, 0.01, 0.02) for dx in (0.012, 0.020)]
+        kind = "pistol"
     else:
         ctx = Ctx(h, [sol])
-        grid = [dict(roll=cfg["sp_roll"] + dr, yaw=cfg["sp_yaw"] + dyw, dz=dz) for dr in (-10, 0, 10)
-                for dyw in (-12, 0, 12) for dz in (-0.02, 0.0, 0.02)]
-        elbow = ELBOW["L"] - np.array(rig["aim"])
-    best = None
-    for q in grid:
-        r = support_attempt(h, ctx, sol, rig, cfg, gf, sf, q)
-        if best is None or r[0] < best[0]:
-            best = r + (q,)
-    score, R, t, ang, contacts, th_err, q = best
-    Rf = forearm_rotation(h, R, t, elbow)
+        grid = [dict(roll=cfg["sp_roll"] + dr, yaw=cfg["sp_yaw"] + dyw, dz=dz, pre=pc, dx=dx) for dr in (-10, 0, 10, 20)
+                for dyw in (-12, 0, 12) for dz in (-0.02, 0.0, 0.02) for pc in (5, 25) for dx in (0.004, 0.012, 0.020)]
+        kind = "long"
+    tried = sorted(((support_attempt(h, ctx, sol, rig, cfg, gf, sf, q)[0], i) for i, q in enumerate(grid)))
+    # the final closure (pads, thumb, palm tilts) on the three best placements: it can reorder them
+    finals = [support_attempt(h, ctx, sol, rig, cfg, gf, sf, grid[i], final=True, tilt=tl) + (grid[i],)
+              for _, i in tried[:3] for tl in (12.0, 6.0, 0.0)]
+    score, R, t, ang, contacts, th_err, q = min(finals, key=lambda r: r[0])
+    Rf, wrist = forearm_rotation(ctx, R, t, ang, forearm_want(rig, kind, "L"), rig)
     m, D, P, pts = metrics(ctx, R, t, ang, Rf, contacts)
+    m["wrist"] = wrist
+    m["aimEyeM"], m["aimConePoints"] = view_metrics(rig, pts, sol)
     m["thumbOffTargetMm"] = round(th_err, 1)
     m["placement"] = {k: round(float(v), 4) for k, v in q.items()}
     log(name, "support_L", m)
@@ -578,7 +848,7 @@ def solve_reload(H, sol, rig, name):
     parts = rig["parts"]
     if isinstance(parts, list):
         parts = {p["name"]: p for p in parts}
-    elbow = ELBOW["L"] - np.array(rig["aim"])
+    want = forearm_want(rig, "long", "L")
 
     def best_of(attempts):
         best = None
@@ -602,17 +872,21 @@ def solve_reload(H, sol, rig, name):
         t = (lf if lf is not None else centre) - R @ (h.co[ctx.marks["palm"]] - h.head["wrist_L"]) - Z * 0.01
         t = place_out(ctx, R, t, dorsal, idx=ctx.core_thumb)
         t = snug(ctx, R, t, [X], idx=ctx.core_thumb, reach=0.02)
+        R, t, _ = press(ctx, R, t, -(R @ h.dorsal_axis), ctx.core_thumb)
         ang = {}
         for f in ("index", "middle", "ring", "pinky"):
             ang = close_finger(ctx, R, t, ang, f, pre=(5, 20, 10))
         thumb_t = centre - X * 0.02 - Z * 0.022 + Y * 0.01
         ang, _ = steer(ctx, R, t, ang, ["thumb_01", "thumb_02", "thumb_03"], "thumb", thumb_t, THUMB_LIMITS, n_rand=120)
+        ang = close_pads(ctx, R, t, ang, ["index", "middle"])
         m, _, _, _ = metrics(ctx, R, t, ang, None, ["palm", "index", "middle"])
         return m["maxGapMm"] + 6 * m["maxPenetrationMm"], R, t, ang
 
     _, R, t, ang, q = best_of([(mag, (dy, dz, up)) for dy in (-0.015, 0.0, 0.015) for dz in (-0.01, 0.0, 0.01)
                                for up in (0.3, 0.55, 0.8)])
-    m, D, P, pts = metrics(ctx, R, t, ang, forearm_rotation(h, R, t, elbow), ["palm", "index", "middle"])
+    Rf, wrist = forearm_rotation(ctx, R, t, ang, want, rig)
+    m, D, P, pts = metrics(ctx, R, t, ang, Rf, ["palm", "index", "middle"])
+    m["wrist"] = wrist
     log(name, "reload_magazine_L", m)
     out["reload_magazine_L"] = dict(hand="L", D=D, P=P, pts=pts, metrics=m, follows="magazine")
 
@@ -641,7 +915,9 @@ def solve_reload(H, sol, rig, name):
 
     _, R, t, ang, q = best_of([(charge, (dx, dy, dz, up)) for dx in (-0.01, 0.0, 0.01) for dy in (-0.008, 0.0, 0.008)
                                for dz in (-0.008, 0.0, 0.008) for up in (0.1, 0.35)])
-    m, D, P, pts = metrics(ctx, R, t, ang, forearm_rotation(h, R, t, elbow), ["index", "middle"])
+    Rf, wrist = forearm_rotation(ctx, R, t, ang, want, rig)
+    m, D, P, pts = metrics(ctx, R, t, ang, Rf, ["index", "middle"])
+    m["wrist"] = wrist
     log(name, "reload_charge_L", m)
     out["reload_charge_L"] = dict(hand="L", D=D, P=P, pts=pts, metrics=m, follows="charging_handle")
     return out
@@ -757,6 +1033,28 @@ def main():
     with open(OUT, "w") as f:
         json.dump(doc, f, indent=1)
     log("wrote", OUT)
+    fails, wants = [], []
+    for wn, wd in doc["weapons"].items():
+        for pk, pz in wd["poses"].items():
+            for c, g in pz["metrics"]["gapsMm"].items():
+                if g > GAP_FAIL * 1000:
+                    fails.append("%s %s %s %.1f mm" % (wn, pk, c, g))
+                elif g > GAP_WANT * 1000:
+                    wants.append("%s %s %s %.1f mm (over %.0f)" % (wn, pk, c, g, GAP_WANT * 1000))
+            eye = pz["metrics"].get("aimEyeM")
+            if eye is not None and eye < EYE_CLEAR - 1e-3:
+                fails.append("%s %s %.3f m from the eye when aimed" % (wn, pk, eye))
+            if pz["metrics"].get("aimConePoints", 0) > 0:
+                wants.append("%s %s %d points round the sights" % (wn, pk, pz["metrics"]["aimConePoints"]))
+            if pz["metrics"]["maxPenetrationMm"] > 2.0:
+                fails.append("%s %s penetration %.1f mm at %s" % (wn, pk, pz["metrics"]["maxPenetrationMm"],
+                                                                  pz["metrics"].get("penetrationAt")))
+    for w_ in wants:
+        log("note:", w_)
+    for f_ in fails:
+        log("FAIL:", f_)
+    if fails:
+        sys.exit(1)
 
 
 main()

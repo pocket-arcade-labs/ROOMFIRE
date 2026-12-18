@@ -101,10 +101,11 @@ namespace Roomfire.Weapons
                     p.TriggerCurl = 11f;
                     break;
                 case WeaponClass.AssaultRifle:
-                    // Built in parts: the magazine change is on screen, so the rifle comes up, in and
-                    // cants right (top to the right) to show its magazine well to the support hand.
-                    p.ReloadOffset = new Vector3(-0.10f, 0.065f, 0.06f);
-                    p.ReloadEuler = new Vector3(-2f, -4f, -30f);
+                    // Built in parts: the magazine change is on screen, so the rifle comes up, in, cants
+                    // right (top to the right) and turns left, which puts its magazine well and the hand
+                    // changing the magazine in the lower third of the screen rather than under its edge.
+                    p.ReloadOffset = new Vector3(-0.10f, 0.10f, 0.06f);
+                    p.ReloadEuler = new Vector3(-2f, -14f, -30f);
                     break;
                 case WeaponClass.Shotgun:
                 case WeaponClass.Lmg:
@@ -177,7 +178,7 @@ namespace Roomfire.Weapons
             d.Anim = WeaponAnimProfile.For(d.Stats.Class);
             if (d.Stats.Class == WeaponClass.Sidearm)
             {
-                d.HipPosition = new Vector3(0.1029f, -0.1013f, 0.36f);
+                d.HipPosition = new Vector3(0.0943f, -0.0598f, 0.36f);
                 d.HipRotation = new Vector3(-3f, -6f, 3f);
                 d.MuzzleOffset = new Vector3(0f, 0.03f, 0.2f);
                 d.EjectionPortOffset = new Vector3(0.014f, 0.035f, 0.05f);

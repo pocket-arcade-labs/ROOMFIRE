@@ -11,6 +11,7 @@
   "trigger_y_mm": 356.0,
   "bore_z_mm": 170.3,
   "default_material": "steel",
+  "eye_relief_mm": 340,
   "sights": [
     {
       "type": "ghost_ring",

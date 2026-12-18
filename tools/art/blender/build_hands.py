@@ -97,6 +97,8 @@ MCP = {"index": (27.0, 95.0, 0.0), "middle": (7.0, 98.0, 0.5), "ring": (-13.0, 9
 SPLAY = {"index": 9.0, "middle": 1.5, "ring": -7.5, "pinky": -16.0}
 WIDTH = {"index": 20.5, "middle": 21.0, "ring": 19.5, "pinky": 17.5}
 LENGTHS = {"index": (41.0, 24.5, 22.0), "middle": (45.0, 28.0, 23.0), "ring": (42.0, 27.0, 22.5), "pinky": (33.0, 20.5, 20.5)}
+# knuckle size per finger: real hands are not four copies of one finger
+KNUCKLE_SCALE = {"index": 1.05, "middle": 1.1, "ring": 0.95, "pinky": 0.85}
 REST_FLEX = 4.0                         # degrees per finger joint in the bind pose (a relaxed hand is never flat)
 FLAT = 0.86                             # finger section height / width
 THUMB_CMC = np.array([19.0, 17.0, -13.0])
@@ -269,7 +271,18 @@ def sd_finger(p, f):
         pad = sd_ellipsoid(p, (a + b) / 2 - dors * 0.32 * radii[i][0] + along * (0.08 * L if i == 2 else 0.0),
                            np.array([0.80 * radii[i][0], 0.43 * L, 0.55 * radii[i][0]]), frame=(lat, along, dors))
         di = smin(di, pad, 2.0)
+        # the shaft narrows between the joints (the glove pulls in over the bone's waist)
+        mid = (a + b) / 2
+        di = di + 0.45 * np.exp(-(((p - mid) @ along) / (0.30 * L)) ** 2) * np.exp(-((p - mid) @ lat / radii[i][0]) ** 2 * 0.3)
         d = di if d is None else smin(d, di, 1.5)
+        if i < 2:
+            # the joint's condyles: a little wider than the shafts and a rounded knuckle on the back
+            j = pts[i + 1]
+            jr = radii[i][1]
+            bump = sd_ellipsoid(p, j + dors * (0.28 * jr) - along * 0.5,
+                                np.array([0.96 * jr, (4.6 if i == 0 else 3.6) * KNUCKLE_SCALE[f], 0.78 * jr]),
+                                frame=(lat, along, dors))
+            d = smin(d, bump, 1.6)
     # metacarpal head under the knuckle
     head = np.linalg.norm(p - (pts[0] + np.array([0, -3.0, 3.5])), axis=1) - 0.50 * WIDTH[f]
     return smin(d, head, 3.0)
@@ -636,10 +649,13 @@ for f, name in enumerate(FINGERS):
             + [KNUCKLE[18] if f == 3 else WEB[f]] + [KNUCKLE[35 - 4 * f - 4 + i] for i in range(5)])
     # base[7..11] must run ulnar to radial along the bottom: B(4f+4) .. B(4f) -> ring indices 35-(4f+4) .. 35-4f
     rtip = 0.40 * WIDTH[name]
-    specs = [(8.0, 22.0), (0.62 * L1, 0.64 * L1), (L1 - 5.5, L1 - 5.0), (L1, L1), (L1 + 5.0, L1 + 5.0),
-             (L1 + 0.5 * L2, L1 + 0.5 * L2), (L1 + L2 - 4.0, L1 + L2 - 4.0), (L1 + L2, L1 + L2),
+    # four loops round the middle (PIP) joint, the one that folds furthest, so a curled finger keeps a
+    # round knuckle; two before the tip so the pad's silhouette is not a box
+    specs = [(8.0, 22.0), (0.62 * L1, 0.64 * L1), (L1 - 5.5, L1 - 5.0), (L1 - 1.8, L1 - 1.8), (L1 + 1.8, L1 + 1.8),
+             (L1 + 5.0, L1 + 5.0), (L1 + 0.5 * L2, L1 + 0.5 * L2), (L1 + L2 - 4.0, L1 + L2 - 4.0), (L1 + L2, L1 + L2),
              (L1 + L2 + 4.0, L1 + L2 + 4.0), (L1 + L2 + 0.45 * L3, L1 + L2 + 0.45 * L3),
-             (L1 + L2 + L3 - 0.75 * rtip, L1 + L2 + L3 - 0.75 * rtip)]
+             (L1 + L2 + L3 - 1.25 * rtip, L1 + L2 + L3 - 1.25 * rtip),
+             (L1 + L2 + L3 - 0.55 * rtip, L1 + L2 + L3 - 0.55 * rtip)]
     tube = [base] + tube_rings(name, specs, WIDTH[name] / 2)
     for a in range(len(tube) - 1):
         for i in range(FR):
@@ -652,7 +668,8 @@ log("cage: thumb")
 Lm, Lp, Ld = THUMB_LEN
 tspecs = [(33.0, 29.0), (39.0, 38.0), (Lm, Lm), (Lm + 4.0, Lm + 4.0), (Lm + 0.5 * Lp, Lm + 0.5 * Lp),
           (Lm + Lp - 4.0, Lm + Lp - 4.0), (Lm + Lp, Lm + Lp), (Lm + Lp + 4.0, Lm + Lp + 4.0),
-          (Lm + Lp + 0.45 * Ld, Lm + Lp + 0.45 * Ld), (Lm + Lp + Ld - 0.75 * THUMB_R[2][1], Lm + Lp + Ld - 0.75 * THUMB_R[2][1])]
+          (Lm + Lp + 0.45 * Ld, Lm + Lp + 0.45 * Ld), (Lm + Lp + Ld - 1.25 * THUMB_R[2][1], Lm + Lp + Ld - 1.25 * THUMB_R[2][1]),
+          (Lm + Lp + Ld - 0.55 * THUMB_R[2][1], Lm + Lp + Ld - 0.55 * THUMB_R[2][1])]
 trings = tube_rings("thumb", tspecs, 12.0)
 # match the hole to the first thumb ring: best rotation and direction
 first = np.array([CAGE.co[i] for i in trings[0]])
@@ -1313,6 +1330,12 @@ def rect_sdf(u, v, u0, u1, v0, v1, r):
     return np.sqrt(np.maximum(qu, 0) ** 2 + np.maximum(qv, 0) ** 2) + np.minimum(np.maximum(qu, qv), 0) - r
 
 
+# finger back panels: (start, end) as fractions of the proximal phalanx, half width as a fraction of the
+# finger's radius, corner radius (mm), skew (mm across per mm along); and where the bend split sits (mm)
+PAD_CUT = {"index": (0.42, 0.84, 0.58, 4.2, 0.03), "middle": (0.38, 0.87, 0.64, 3.4, -0.02),
+           "ring": (0.41, 0.85, 0.60, 4.8, 0.04), "pinky": (0.45, 0.83, 0.55, 3.0, -0.03)}
+PAD_SPLIT = {"index": -1.5, "middle": 1.0, "ring": -0.5, "pinky": 0.8}
+
 # material ids (baked, then given their finishes per texel)
 MAT = {"fabric": 0, "leather": 1, "guard": 2, "pad": 3, "patch": 4, "cuff": 5, "strap": 6, "tab": 7, "sleeve": 8,
        "hidden": 9}
@@ -1370,8 +1393,15 @@ def detail(high):
         # padded panel on the proximal phalanx, back of the finger
         u = s
         v = rad * (th - np.pi / 2)                                      # arc from the top line
-        rs = rect_sdf(u, v, 0.40 * L1, 0.86 * L1, -0.62 * r, 0.62 * r, 3.0)
-        pad = 0.95 * sstep(0.9, -0.9, rs)
+        # each finger's panel cut to its own finger: lengths, widths, corner radii and a slight skew
+        u0, u1, wv, cr, sk = PAD_CUT[f]
+        vv = v + sk * (u - 0.63 * L1)
+        rs = rect_sdf(u, vv, u0 * L1, u1 * L1, -wv * r, wv * r, cr)
+        # a crowned foam panel, split once across where the finger bends over it
+        crown = np.clip(-rs / (wv * r), 0, 1) ** 0.6
+        pad = 0.75 * sstep(0.9, -0.9, rs) + 0.35 * crown
+        split = (u0 + u1) / 2 * L1 + PAD_SPLIT[f]
+        pad += np.where(rs < -1.0, groove(u - split - 0.08 * vv, 0.42, 0.5), 0.0)
         height[idx] += pad
         mat[idx[rs < 0]] = MAT["pad"]
         outline = np.abs(rs + 1.6)
@@ -1381,13 +1411,22 @@ def detail(high):
         seam_d[cand[closer]] = (rs + 1.6)[near][closer]
         seam_a[cand[closer]] = (s * 1.0 + v)[near][closer]
         height[idx] += groove(rs, 0.28, 0.4)
-        # flex creases: palm side at the joints, fabric bunching on the back
+        # flex creases: two on the palm side of each joint, and the fabric bunched over the back of the
+        # joint in uneven, curved folds (not evenly spaced: the glove gathers where it was pulled)
         palm_side = np.sin(th) < -0.25
-        for jl in (L1, L1 + L2):
-            height[idx] += np.where(palm_side, groove(s - jl, 0.45, 0.55), 0.0)
-            back = np.sin(th) > 0.35
-            for k, off in enumerate((-2.6, 0.0, 2.4)):
-                height[idx] += np.where(back, 0.22 * np.exp(-((s - jl - off) / 0.7) ** 2) * (1 - 0.4 * k % 2), 0.0)
+        rng = np.random.default_rng(FINGERS.index(f) + 3)
+        for jn, jl in enumerate((L1, L1 + L2)):
+            for off, dep in ((-1.4, 0.40), (1.5, 0.30)):
+                height[idx] += np.where(palm_side, groove(s - jl - off - 0.6 * np.cos(th), dep, 0.5), 0.0)
+            back = np.clip((np.sin(th) - 0.1) / 0.5, 0, 1)
+            nf = 5 if jn == 0 else 4
+            offs = np.sort(rng.uniform(-4.5, 4.0, nf))
+            for off in offs:
+                bow = 1.1 * np.cos(th) ** 2 + rng.uniform(-0.4, 0.4) * np.cos(th)   # the fold curves round the joint
+                amp = rng.uniform(0.18, 0.38) * (1.0 - 0.6 * abs(off) / 5.0)
+                w = rng.uniform(0.45, 0.8)
+                height[idx] += back * amp * (np.exp(-((s - jl - off - bow) / w) ** 2)
+                                             - 0.5 * np.exp(-((s - jl - off - bow - 1.1 * w) / w) ** 2))
         # leather tip cap: U seam over the back of the distal phalanx
         cap_s = L1 + L2 + L3 * (0.30 + 0.28 * (1 - np.clip(np.sin(th), 0, 1)))
         tip = (s - cap_s)
@@ -1706,6 +1745,45 @@ def bake_all():
     return {k: pixels(v) for k, v in imgs.items()}
 
 
+def repair(maps):
+    """
+    Fills texels where the high-to-low bake went wrong (rays that reached the next finger or missed in
+    the crotches between the fingers and at the thumb's web: tangent normals pointing into the surface)
+    from their good neighbours, in every baked map, so no torn or black speckles reach the textures.
+    """
+    nrm = maps["normal"][..., :3] * 2 - 1
+    covered = (maps["oh0"][..., :3].sum(-1) + maps["oh1"][..., :3].sum(-1) + maps["oh2"][..., :3].sum(-1)) > 0.5
+    bad = covered & (nrm[..., 2] < 0.30)
+    # a texel whose normal turns far from all four neighbours is a speckle too
+    for ax, sh in ((0, 1), (0, -1), (1, 1), (1, -1)):
+        bad |= covered & (np.sum(nrm * np.roll(nrm, sh, ax), -1) < 0.2) & (nrm[..., 2] < 0.6)
+    grow = bad.copy()
+    for ax, sh in ((0, 1), (0, -1), (1, 1), (1, -1)):
+        grow |= np.roll(bad, sh, ax)
+    bad = grow & covered
+    log("bake repair: %.3f%% of the covered texels" % (100.0 * bad.sum() / max(covered.sum(), 1)))
+    good = (~bad).astype(np.float32)
+    for k in ("normal", "seam", "geo", "pos", "oh0", "oh1", "oh2", "ao"):
+        a = maps[k].astype(np.float32).copy()
+        w = good.copy()
+        a *= w[..., None]
+        for _ in range(24):
+            acc = np.zeros_like(a)
+            wa = np.zeros_like(w)
+            for ax, sh in ((0, 1), (0, -1), (1, 1), (1, -1)):
+                acc += np.roll(a, sh, ax)
+                wa += np.roll(w, sh, ax)
+            fill = bad & (wa > 0)
+            a[fill] = acc[fill] / wa[fill][:, None]
+            w = np.where(fill, 1.0, w)
+            a *= np.where(bad & (w == 0), 0.0, 1.0)[..., None]
+        maps[k] = np.where(bad[..., None], a, maps[k])
+    n = maps["normal"][..., :3] * 2 - 1
+    n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6)
+    maps["normal"][..., :3] = n * 0.5 + 0.5
+    return maps
+
+
 # ============================================================================= texture composition (numpy, per texel)
 
 def hash3(ix, iy, iz, seed):
@@ -1750,21 +1828,24 @@ def lin_to_srgb(c):
 
 
 # finishes: base colour (sRGB), smoothness, px/cm class for the detail normal
+# A worn charcoal-grey glove reads as a glove only if it is not near black: the fabric sits at about
+# 0.22 sRGB, the leather a little warmer, pads and threads lighter (about 0.30 where worn), so the
+# construction shows under a dim room's light (item 9 review: 0.14 read as a black mitten).
 FINISH = {
-    "fabric": ((0.135, 0.140, 0.146), 0.27),      # stretch softshell, back of the hand
-    "leather": ((0.128, 0.118, 0.108), 0.40),     # synthetic leather palm and finger fronts
-    "guard": ((0.100, 0.100, 0.106), 0.34),       # moulded thermoplastic rubber knuckle guard
-    "pad": ((0.112, 0.113, 0.118), 0.30),         # foam-backed padded panels
-    "patch": ((0.112, 0.102, 0.093), 0.44),       # double-layer leather reinforcement
-    "cuff": ((0.142, 0.146, 0.152), 0.30),        # neoprene cuff
-    "strap": ((0.088, 0.089, 0.094), 0.18),       # hook-and-loop strap
-    "tab": ((0.108, 0.108, 0.114), 0.38),         # rubber pull tab
-    "sleeve": ((0.232, 0.247, 0.190), 0.22),      # ranger-green ripstop sleeve
+    "fabric": ((0.212, 0.216, 0.222), 0.24),      # stretch softshell, back of the hand
+    "leather": ((0.226, 0.206, 0.186), 0.33),     # synthetic leather palm and finger fronts
+    "guard": ((0.168, 0.170, 0.176), 0.34),       # moulded thermoplastic rubber knuckle guard
+    "pad": ((0.252, 0.254, 0.260), 0.28),         # foam-backed padded panels
+    "patch": ((0.205, 0.188, 0.170), 0.38),       # double-layer leather reinforcement
+    "cuff": ((0.236, 0.240, 0.246), 0.27),        # neoprene cuff
+    "strap": ((0.150, 0.152, 0.158), 0.16),       # hook-and-loop strap
+    "tab": ((0.190, 0.190, 0.196), 0.36),         # rubber pull tab
+    "sleeve": ((0.300, 0.318, 0.236), 0.20),      # ranger-green ripstop sleeve
 }
-THREAD = (0.205, 0.205, 0.198)
-SLEEVE_THREAD = (0.180, 0.192, 0.145)
-DUST = (0.30, 0.275, 0.235)
-ABRADED = (0.235, 0.232, 0.226)
+THREAD = (0.300, 0.298, 0.288)
+SLEEVE_THREAD = (0.235, 0.250, 0.185)
+DUST = (0.36, 0.33, 0.285)
+ABRADED = (0.31, 0.305, 0.296)
 
 
 def compose(maps):
@@ -1804,8 +1885,11 @@ def compose(maps):
     # ---------------------------------------------------------------- micro height (mm)
     hd = np.zeros((S, S), dtype=np.float32)
     # knit / twill on the softshell and neoprene: diagonal ribs about 0.9 mm apart in texture space
+    # the weave wanders: the rib phase is warped by a mid noise (the fabric stretched over the knuckles
+    # and bunched at the joints) and its strength varies, so it is never a perfect ruled pattern
     period = 0.9 * px_mm
-    hd += fab * 0.011 * np.sin(2 * np.pi * (xx + yy) / np.maximum(period, 2.5)) * (0.7 + 0.6 * n_fine)
+    warp = 2.2 * (n_mid - 0.5) + 0.8 * (n_big - 0.5)
+    hd += fab * 0.011 * np.sin(2 * np.pi * ((xx + yy) / np.maximum(period, 2.5) + warp)) * (0.45 + 0.9 * n_fine)
     hd += fab * 0.016 * (n_grain - 0.5) + fab * 0.02 * (n_mid - 0.5)
     # leather grain: pebbled cells
     hd += lea * 0.045 * (np.abs(n_grain - 0.5) * 2 - 0.5) + lea * 0.02 * (n_fine - 0.5)
@@ -1820,8 +1904,9 @@ def compose(maps):
     hd += slv * (0.03 * (np.exp(-((0.5 - gx) * g / 0.6) ** 2) + np.exp(-((0.5 - gy) * g / 0.6) ** 2)) + 0.018 * (n_fine - 0.5))
     # stitches: rows 1.3 mm either side of each seam line, 3 mm pitch with 2 mm dashes
     row = np.minimum(np.abs(seam_d - 1.3), np.abs(seam_d + 1.3))
-    phase = (seam_a / 3.0) % 1.0
-    dash = np.clip(1.0 - np.abs(phase - 0.5) / 0.33, 0, 1) ** 0.6
+    # hand-run thread: the pitch drifts a little and a stitch now and then pulls tighter
+    phase = (seam_a / (3.0 * (0.92 + 0.16 * n_mid)) + 0.25 * (n_fine - 0.5)) % 1.0
+    dash = np.clip(1.0 - np.abs(phase - 0.5) / (0.27 + 0.12 * n_grain), 0, 1) ** 0.6
     stitch_core = np.exp(-(row / 0.26) ** 2) * dash * (1 - hidden)
     hole = np.exp(-(row / 0.3) ** 2) * np.exp(-((phase - 0.08) / 0.05) ** 2)
     hd += 0.16 * stitch_core - 0.06 * hole
@@ -1870,13 +1955,17 @@ def compose(maps):
     # abrasion: fabric and rubber go grey, leather goes darker and polished
     ab = (wear * (fab + rub + stp))[..., None]
     base = base * (1 - 0.65 * ab) + srgb_to_lin(ABRADED) * 0.65 * ab
-    pol = wear * lea
-    base *= (1 - 0.18 * pol)[..., None]
-    smooth += 0.12 * pol - 0.04 * wear * fab
-    # dust and grime settle in the creases and seams
+    pol = np.clip(wear * lea + 0.5 * lea * use * n_mid, 0, 1)
+    base *= (1 - 0.16 * pol)[..., None]
+    smooth = smooth * (1 - pol) + 0.42 * pol                     # worn palm leather polishes up to about 0.4
+    smooth -= 0.04 * wear * fab
+    # pads lighten where they rub (the foam's face scuffs pale)
+    pw = (wear * m("pad"))[..., None]
+    base = base * (1 - 0.5 * pw) + srgb_to_lin((0.31, 0.31, 0.315)) * 0.5 * pw
+    # dust and grime settle in the creases and seams, and take the sheen off (towards 0.2)
     gr = (grime * 0.45)[..., None]
     base = base * (1 - gr) + srgb_to_lin(DUST) * gr
-    smooth -= 0.08 * grime
+    smooth = smooth * (1 - 0.7 * grime) + 0.20 * 0.7 * grime
     # palm oil darkening on the leather where the grip sits
     base *= (1 - 0.10 * (lea * use * n_mid))[..., None]
     smooth = np.clip(smooth + 0.03 * (n_fine - 0.5), 0.05, 0.7)
@@ -1935,7 +2024,7 @@ def mirror_mesh(o, axis):
 
 triangulate(low)
 log("low triangulated: %d triangles per hand" % tris_of(low))
-MAPS = bake_all()
+MAPS = repair(bake_all())
 BASE, NORMAL, OCCL, SMOOTH = compose(MAPS)
 paths = {k: os.path.join(OUT_DIR, NAME + "_" + k + ".png") for k in ("BaseColor", "Normal", "MetallicSmoothness")}
 img_base = save_rgba(BASE, paths["BaseColor"], "sRGB")

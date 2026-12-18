@@ -7,6 +7,7 @@
   "trigger_y_mm": 345.0,
   "bore_z_mm": 175.5,
   "default_material": "steel",
+  "eye_relief_mm": 300,
   "sights": [
     {"name": "rear_aperture", "type": "aperture", "y": 361, "z": 209.5, "outer_d": 10.5, "inner_d": 4.0, "thick": 4.5,
      "z0": 205, "base_w": 9,
