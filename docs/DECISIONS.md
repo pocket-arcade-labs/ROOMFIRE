@@ -2247,3 +2247,85 @@ Format: date — decision — why.
        the strong plate and the accent rim.
      - Left for the HUD redesign: the weapon name and ammo over the rear
        sight, icon-only buttons, recording-off as a state of the REC chip.
+
+104. **2026-12-18 — UI v2 review round 1: motion that ends on its own end,
+     a shell that owns its taps, text sizes that hold, and what was not
+     taken.**
+     - Motion finishes on the opacity TransitionEnd of its own run, or a
+       fallback at duration + 50 ms, never on TransitionCancel: Unity sends
+       a cancel whenever a running transition's property changes, so taking
+       it as the end made back during a push a hard cut. This replaces spec
+       4's "End AND Cancel".
+     - An entrance applies its away state under an inline transition
+       duration and delay of 0 and restores both as `.rf-m--off` drops. The
+       filmstrip showed why: adding the move class and `.rf-m--off`
+       together starts a transition toward the away state on an element
+       already at rest (a seat that joins, a reused card), which turns
+       round two ticks later as a dip. A delay alone also starts one.
+     - Exits ease in and are shorter. Push's leaving screen fades in 100 ms
+       and the arriving one starts 40 ms late; pop does the same at 60 and
+       30 ms (`UiMotionSpec.PopOutFade`, `PopInDelay`), so two plates never
+       sit at full strength over the camera. Travel stays 240 and 140 ms.
+       The parity tests check the staggers, the spec notes in
+       `Components.uss` and the easing direction.
+     - Shell: a nav lock owned by the newest change (generation plus a 1 s
+       watchdog) makes screens and chrome inert while they travel, so a
+       double tap moves one screen and an interrupting `ResetTo` can't leave
+       it locked. Overlays follow the stack's overlay list and close when
+       navigation drops them. Android back and Input System escape go
+       through `HandleBack` and leave the app only when nothing is left to
+       close (`RouteSystemBack`). Immersive screens defer the iOS
+       bottom-edge gesture per screen; a focused field is lifted above the
+       keyboard.
+     - Feedback: the press cue fires on pointer-down (80 ms late inside a
+       scroll, cancelled past 24 units); a blocked press rejects once and
+       `ui.reject` coalesces over 1.5 s; a held stepper that reaches its
+       limit stops there with no reject.
+       Room cues carry a host time (`UiCueContext`). The MVP sting plays in
+       the room with no buzz and only the MVP's phone gets Success
+       (`mvp.self`); a host-only `lobby.synced` coalesces chain syncs.
+     - Toast plurals are keyed by CLDR category (`toast.joined.more.one` /
+       `.other`), so a language with more forms adds keys, not code.
+       Segmented controls have no default choice (consent is a forced
+       choice).
+     - TEXT SIZE holds at LARGE and LARGEST: lobby seats take columns 1-2,
+       or 1-3 at LARGE and LARGEST (`--rf-seat-w`); stat heads wrap value
+       and delta to a second line; mode and armoury details scroll instead
+       of clipping; error-card kinds wrap; seat line 2 stays one line (the
+       kit shrinks first, the tag ellipsizes last). Hit bands start inside
+       the border, so seats, fields and segments were 124-126: their bands
+       grew to reach 128.
+     - The seat's reconnecting tag reads OFFLINE (supersedes 97's
+       REJOINING). At the 32 floor with 1.5 tracking, RECONNECTING is 223
+       units and its tag 291 with icon and box, in a seat 226 wide inside.
+       A syncing seat shows the 12-segment meter and "7/12" and hides its
+       kit; SYNCING 7/12 as a tag needed 239.
+     - Hairlines: a fourth bucket, `.rf-dpr--sm` (1.15 units for panel
+       scales 0.8-0.95), keeps borders near one device pixel on XR and 11
+       class phones. UI Toolkit can't set a custom property from C#, so
+       buckets, not a per-device value.
+     - Seeing motion: `tools/ui/filmstrip.py` renders push, pop, dialog,
+       sheet, toast, bracket snap and seat join from the real USS at 0, 40,
+       80, 120, 160 and 240 ms (and under REDUCE MOTION), with every
+       transition paused and sought, so each frame is exact. The device
+       gallery runs the same moves through a live `RfShell` on its motion
+       page and cycles the review variants from a tap on the eyebrow. The
+       gallery stays in `Resources` (about 0.4 MB with its placeholder
+       weapon renders) so a device dev build can open it.
+     - Fonts: the families are renamed "RF Saira ..." and "RF Rubik Hebrew"
+       so they never clash with an installed Saira or Rubik; every face maps
+       the bidi controls and zero-width joiners to an empty glyph; the OFL
+       texts ship in `Resources/UI/v2/Legal`. The Saira assets stay Dynamic
+       with a prewarmed Latin set and `m_ClearDynamicDataOnBuild` off,
+       since the Advanced Text Generator does not take static font assets.
+     - Not taken: keeping the button label while loading (spec 3R swaps
+       to the meter after 400 ms); a primary on the left thumb (spec keeps
+       it on the right); warning toasts that stay (spec: they time out); a
+       focus ring (touch only); the field's built-in placeholder (the hint
+       label mirrors under `.rtl`, seen in the RTL render); a solid
+       triangle for deltas (RF Line is a stroke set); a tween of the
+       bright-plate switch and the HOST versus NEEDS SYNC emphasis (nits).
+       Left for later: reading REDUCE MOTION and text size from the OS
+       (needs a native bridge), iOS `targetDevice` (store step), a PlayMode
+       test of the stepper repeat (needs pointer simulation), and the first
+       CI render of the gallery (`fetch_snapshots.py` collects it).
