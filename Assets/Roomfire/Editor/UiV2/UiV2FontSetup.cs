@@ -1,0 +1,240 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.TextCore.LowLevel;
+using UnityEngine.TextCore.Text;
+using UnityEngine.UIElements;
+using FontAsset = UnityEngine.TextCore.Text.FontAsset;
+
+namespace Roomfire.EditorTools
+{
+    /// <summary>
+    /// ROOMFIRE ▸ UI v2 ▸ Build Font Assets. Turns the static Saira instances and Rubik Hebrew in
+    /// Assets/Roomfire/Fonts into UI Toolkit font assets:
+    ///  - one SDF font asset per Saira instance, its atlas prewarmed with the Latin UI set and left
+    ///    dynamic so a player-typed name with any other letter still draws;
+    ///  - one dynamic SDF asset per Rubik weight, set as the fallback of its Saira partner
+    ///    (700 → Bold, 800 → ExtraBold, 500 → Medium), so a Hebrew name draws at the right weight;
+    ///  - Resources/UI/v2/Generated/RfFonts.uss, which repeats every v2 selector that sets
+    ///    -unity-font with -unity-font-definition pointing at the matching asset (definitions take
+    ///    precedence, and the repeat keeps each rule's specificity and order);
+    ///  - Resources/UI/v2/Generated/RfPanelText.asset (PanelTextSettings: Saira 700 default, Rubik
+    ///    fallbacks for any text that names a TTF directly) and RfPanelSettings.asset, the v2 panel
+    ///    (1920x1080 reference, match 0.5, the runtime theme).
+    /// Without these files the v2 sheets still render, from the TTFs, minus the Hebrew fallback.
+    /// Build(false) only creates what is missing (ProjectSetup and the UI snapshot test call it);
+    /// the menu rebuilds everything.
+    /// </summary>
+    public static class UiV2FontSetup
+    {
+        public const string FontRoot = "Assets/Roomfire/Fonts";
+        public const string OutDir = FontRoot + "/Generated";
+        public const string V2Dir = "Assets/Roomfire/Resources/UI/v2";
+        public const string GeneratedDir = V2Dir + "/Generated";
+        public const string FontsUss = GeneratedDir + "/RfFonts.uss";
+        public const string TextSettingsPath = GeneratedDir + "/RfPanelText.asset";
+        public const string PanelSettingsPath = GeneratedDir + "/RfPanelSettings.asset";
+        public const string ThemePath = "Assets/Roomfire/Resources/UI/RoomfireTheme.tss";
+
+        /// <summary>v2 sheets in load order (RfTheme.Sheets); their -unity-font rules are mirrored.</summary>
+        public static readonly string[] SourceSheets = { "Tokens", "Type", "Components", "Motion" };
+
+        // SDF sampling: 72 pt with a 7 px spread keeps 128 px hero text crisp and fits the Latin set
+        // in one or two 1024 pages per face.
+        private const int SamplingPointSize = 72;
+        private const int Padding = 7;
+        private const int AtlasSize = 1024;
+
+        private sealed class Face
+        {
+            public readonly string Ttf, Fallback;
+            public Face(string ttf, string fallback) { Ttf = ttf; Fallback = fallback; }
+        }
+
+        private static readonly Face[] Faces =
+        {
+            new Face("Saira/SairaSemiCondensed-Bold", "Rubik/RubikHebrew-Bold"),
+            new Face("Saira/SairaSemiCondensed-ExtraBold", "Rubik/RubikHebrew-ExtraBold"),
+            new Face("Saira/SairaSemiExpanded-ExtraBold", "Rubik/RubikHebrew-ExtraBold"),
+            new Face("Saira/Saira-Medium", "Rubik/RubikHebrew-Medium"),
+        };
+
+        /// <summary>
+        /// The Latin UI set prewarmed into the Saira atlases: printable ASCII, the Latin-1 letters and
+        /// the punctuation the copy uses (curly quotes, dashes, ellipsis, middle dot, minus, times).
+        /// </summary>
+        public static string LatinSet()
+        {
+            var sb = new StringBuilder();
+            for (char c = ' '; c <= '~'; c++) sb.Append(c);
+            for (char c = '\u00C0'; c <= '\u00FF'; c++) if (c != '\u00D7' && c != '\u00F7') sb.Append(c);
+            sb.Append("\u00A0\u00B7\u00D7\u00B0\u2018\u2019\u201C\u201D\u2013\u2014\u2026\u2022\u2212\u2032\u2033\u20AC\u00A3");
+            return sb.ToString();
+        }
+
+        [MenuItem("ROOMFIRE/UI v2/Build Font Assets", priority = 20)]
+        public static void BuildFromMenu() => Build(true);
+
+        /// <summary>Creates the font assets, RfFonts.uss and the v2 panel settings; <paramref name="force"/> rebuilds existing ones.</summary>
+        public static void Build(bool force)
+        {
+            Directory.CreateDirectory(OutDir);
+            Directory.CreateDirectory(GeneratedDir);
+            AssetDatabase.Refresh();
+
+            var assets = new Dictionary<string, FontAsset>();
+            foreach (var face in Faces)
+            {
+                var fallback = Asset(face.Fallback, null, force, assets);
+                Asset(face.Ttf, fallback, force, assets);
+            }
+
+            WriteFontsUss(assets);
+            var text = TextSettings(assets, force);
+            Panel(text, force);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[ROOMFIRE] UI v2 font assets: " + assets.Count + " faces, " + FontsUss);
+        }
+
+        /// <summary>Path of the generated font asset for a TTF stem such as "Saira/Saira-Medium".</summary>
+        public static string AssetPathFor(string ttfStem) => OutDir + "/" + Path.GetFileName(ttfStem) + " SDF.asset";
+
+        private static FontAsset Asset(string stem, FontAsset fallback, bool force, Dictionary<string, FontAsset> made)
+        {
+            if (made.TryGetValue(stem, out var done)) return done;
+            string path = AssetPathFor(stem);
+            var existing = AssetDatabase.LoadAssetAtPath<FontAsset>(path);
+            if (existing != null && !force)
+            {
+                made[stem] = existing;
+                return existing;
+            }
+            if (existing != null) AssetDatabase.DeleteAsset(path);
+
+            string ttf = FontRoot + "/" + stem + ".ttf";
+            var font = AssetDatabase.LoadAssetAtPath<Font>(ttf);
+            if (font == null) throw new InvalidOperationException("UiV2FontSetup: missing " + ttf);
+
+            var fa = FontAsset.CreateFontAsset(font, SamplingPointSize, Padding, GlyphRenderMode.SDFAA,
+                AtlasSize, AtlasSize, AtlasPopulationMode.Dynamic, true);
+            if (fa == null) throw new InvalidOperationException("UiV2FontSetup: could not load " + ttf);
+            fa.name = Path.GetFileName(stem) + " SDF";
+            bool rubik = stem.StartsWith("Rubik/", StringComparison.Ordinal);
+            if (!rubik)
+            {
+                fa.TryAddCharacters(LatinSet(), out string missing);
+                if (!string.IsNullOrEmpty(missing))
+                    Debug.Log("[ROOMFIRE] " + fa.name + " has no glyph for: " + missing);
+            }
+            if (fallback != null) fa.fallbackFontAssetTable = new List<FontAsset> { fallback };
+
+            AssetDatabase.CreateAsset(fa, path);
+            var textures = fa.atlasTextures;
+            for (int k = 0; k < textures.Length; k++)
+            {
+                if (textures[k] == null) continue;
+                textures[k].name = fa.name + " Atlas" + (k == 0 ? "" : " " + k);
+                AssetDatabase.AddObjectToAsset(textures[k], fa);
+            }
+            if (fa.material != null)
+            {
+                fa.material.name = fa.name + " Material";
+                AssetDatabase.AddObjectToAsset(fa.material, fa);
+            }
+            EditorUtility.SetDirty(fa);
+            AssetDatabase.SaveAssets();
+            made[stem] = fa;
+            return fa;
+        }
+
+        private static readonly Regex Rule = new Regex(@"([^{}]+)\{([^{}]*)\}", RegexOptions.Compiled);
+        private static readonly Regex FontUrl = new Regex(@"-unity-font\s*:\s*url\(\s*""?([^"")]+)""?\s*\)", RegexOptions.Compiled);
+        private static readonly Regex Comment = new Regex(@"/\*.*?\*/", RegexOptions.Compiled | RegexOptions.Singleline);
+
+        /// <summary>
+        /// RfFonts.uss: for every rule in the v2 sheets that sets -unity-font to a Saira or Rubik TTF,
+        /// the same selector with -unity-font-definition set to the generated asset, in sheet order.
+        /// </summary>
+        public static string FontsUssText(Func<string, string> readSheet, Func<string, string> assetUrl)
+        {
+            var sb = new StringBuilder();
+            sb.Append("/* Generated by UiV2FontSetup (ROOMFIRE > UI v2 > Build Font Assets). Do not edit.\n");
+            sb.Append("   Each rule repeats a v2 selector that sets -unity-font and points it at the font asset\n");
+            sb.Append("   built from the same TTF (prewarmed SDF atlas, Rubik Hebrew fallback). */\n");
+            foreach (var sheet in SourceSheets)
+            {
+                string text = readSheet(sheet);
+                if (text == null) continue;
+                text = Comment.Replace(text, "");
+                foreach (Match m in Rule.Matches(text))
+                {
+                    var f = FontUrl.Match(m.Groups[2].Value);
+                    if (!f.Success) continue;
+                    string stem = StemOf(f.Groups[1].Value);
+                    if (stem == null) continue;
+                    string selector = Regex.Replace(m.Groups[1].Value.Trim(), @"\s+", " ");
+                    sb.Append(selector).Append(" { -unity-font-definition: url(\"").Append(assetUrl(stem)).Append("\"); }\n");
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>"../../../Fonts/Saira/Saira-Medium.ttf" → "Saira/Saira-Medium"; null for any other file.</summary>
+        public static string StemOf(string url)
+        {
+            var m = Regex.Match(url, @"Fonts/((?:Saira|Rubik)/[^/]+)\.ttf$");
+            return m.Success ? m.Groups[1].Value : null;
+        }
+
+        private static void WriteFontsUss(Dictionary<string, FontAsset> assets)
+        {
+            string uss = FontsUssText(
+                sheet => { string p = V2Dir + "/" + sheet + ".uss"; return File.Exists(p) ? File.ReadAllText(p) : null; },
+                stem => "../../../../Fonts/Generated/" + Path.GetFileName(stem) + " SDF.asset");
+            if (File.Exists(FontsUss) && File.ReadAllText(FontsUss) == uss) return;
+            File.WriteAllText(FontsUss, uss);
+            AssetDatabase.ImportAsset(FontsUss);
+        }
+
+        private static PanelTextSettings TextSettings(Dictionary<string, FontAsset> assets, bool force)
+        {
+            var ts = AssetDatabase.LoadAssetAtPath<PanelTextSettings>(TextSettingsPath);
+            if (ts == null)
+            {
+                ts = ScriptableObject.CreateInstance<PanelTextSettings>();
+                AssetDatabase.CreateAsset(ts, TextSettingsPath);
+            }
+            else if (!force && ts.defaultFontAsset != null) return ts;
+            ts.defaultFontAsset = assets["Saira/SairaSemiCondensed-Bold"];
+            ts.fallbackFontAssets = new List<FontAsset>
+            {
+                assets["Rubik/RubikHebrew-Bold"], assets["Rubik/RubikHebrew-Medium"], assets["Rubik/RubikHebrew-ExtraBold"],
+            };
+            EditorUtility.SetDirty(ts);
+            return ts;
+        }
+
+        private static void Panel(PanelTextSettings text, bool force)
+        {
+            var panel = AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
+            if (panel == null)
+            {
+                panel = ScriptableObject.CreateInstance<PanelSettings>();
+                AssetDatabase.CreateAsset(panel, PanelSettingsPath);
+            }
+            else if (!force && panel.textSettings != null) return;
+            panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            panel.referenceResolution = new Vector2Int(1920, 1080);
+            panel.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+            panel.match = 0.5f;
+            panel.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(ThemePath);
+            panel.textSettings = text;
+            EditorUtility.SetDirty(panel);
+        }
+    }
+}
