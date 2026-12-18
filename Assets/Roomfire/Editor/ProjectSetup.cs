@@ -101,7 +101,7 @@ namespace Roomfire.EditorTools
             PlayerSettings.iOS.microphoneUsageDescription = MicrophoneUsage;
             PlayerSettings.iOS.targetOSVersionString = "15.0";
             PlayerSettings.iOS.requiresPersistentWiFi = true;
-            PlayerSettings.iOS.appleEnableAutomaticSigning = false;
+            PlayerSettings.iOS.appleEnableAutomaticSigning = true; // matches IosPostBuild and the TestFlight job (DECISIONS 81)
 
             // Android: ARCore needs API 24+; we use 29 for MediaStore without storage permission.
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
@@ -144,6 +144,7 @@ namespace Roomfire.EditorTools
                 AssetDatabase.AddObjectToAsset(feature, renderer);
                 renderer.rendererFeatures.Add(feature);
             }
+            ArRenderFeatures.Ensure(renderer); // ARCore on Vulkan draws the camera only with this (DECISIONS 81)
             if (!renderer.rendererFeatures.Exists(f => f is Roomfire.Recording.CleanCaptureFeature))
             {
                 var clean = ScriptableObject.CreateInstance<Roomfire.Recording.CleanCaptureFeature>();

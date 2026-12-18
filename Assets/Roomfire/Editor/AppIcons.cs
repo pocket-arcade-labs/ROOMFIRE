@@ -53,6 +53,7 @@ namespace Roomfire.EditorTools
             }
 
             int androidSlots = 0;
+            string adaptiveLayers = null;
             foreach (var kind in PlayerSettings.GetSupportedIconKinds(NamedBuildTarget.Android))
             {
                 var icons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kind);
@@ -64,6 +65,8 @@ namespace Roomfire.EditorTools
                         // Adaptive: layer 0 is the background, layer 1 the foreground (Player Settings order).
                         icon.SetTexture(background, 0);
                         icon.SetTexture(foreground, 1);
+                        if (adaptiveLayers == null)
+                            adaptiveLayers = $"adaptive layer 0 = {Name(icon.GetTexture(0))}, layer 1 = {Name(icon.GetTexture(1))}";
                     }
                     else
                     {
@@ -77,10 +80,12 @@ namespace Roomfire.EditorTools
             if (iosSlots == 0 || androidSlots == 0)
                 Debug.LogWarning($"[ROOMFIRE] App icons: {iosSlots} iOS and {androidSlots} Android slots found; a platform module may be missing.");
             else
-                Debug.Log($"[ROOMFIRE] App icons set: {iosSlots} iOS slots, {androidSlots} Android slots.");
+                Debug.Log($"[ROOMFIRE] App icons set: {iosSlots} iOS slots, {androidSlots} Android slots ({adaptiveLayers ?? "no adaptive slots"}).");
         }
 
         private static Texture2D Load(string path) => AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+
+        private static string Name(Texture2D t) => t != null ? t.name : "none";
     }
 
     /// <summary>
@@ -91,6 +96,9 @@ namespace Roomfire.EditorTools
     public sealed class AppIconImportRules : AssetPostprocessor
     {
         public override int GetPostprocessOrder() => 100;
+
+        /// <summary>Bump when the rule changes: CI caches Library, and only a new version reimports the icons.</summary>
+        public override uint GetVersion() => 1;
 
         private void OnPreprocessTexture()
         {

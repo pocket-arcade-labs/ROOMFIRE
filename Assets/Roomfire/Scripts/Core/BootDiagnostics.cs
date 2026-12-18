@@ -1,24 +1,29 @@
 using System;
+using System.Collections.Generic;
 using Roomfire.CameraRig;
 using Roomfire.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.XR.ARFoundation;
 
 namespace Roomfire
 {
     /// <summary>
-    /// Makes a failed start visible on the phone instead of a silent black screen. Installed before
-    /// the first scene loads, it records the boot stage GameRoot reached, stages that threw, the
-    /// first error or exception in the log, the AR session state and camera permission, and draws
-    /// them with IMGUI (built-in font, no UI Toolkit, PanelSettings, Resources or AR involved) until
-    /// the game's own UI has been laid out. It hides itself once the boot is clean; a boot error
-    /// keeps it up. Three fingers held for two seconds hide or bring it back; the scripting define
+    /// Makes a failed start visible on the phone instead of a silent black screen (DECISIONS 80, 81).
+    /// Installed before the first scene loads, it records the boot stage GameRoot reached, stages
+    /// that threw, the first error or exception in the log, the AR session state, camera permission
+    /// and camera frames, and draws them with IMGUI (built-in font, no UI Toolkit, PanelSettings,
+    /// Resources or AR involved) until the game's own UI has been laid out and then rendered for a
+    /// few frames (layout alone runs before the cameras draw, so it would hide a render failure).
+    /// Development builds and playtest builds (scripting define ROOMFIRE_BOOT_DIAGNOSTICS, set by
+    /// CiBuild for non-release runs) show the full panel for any boot error; release builds show a
+    /// one-line banner, and only for exceptions or failed stages. Three fingers held for two seconds
+    /// hide or bring the panel back (not while the in-game HUD shows, where three fingers are play);
     /// ROOMFIRE_BOOT_OVERLAY keeps it on from the start. When AR cannot show the room (unsupported,
-    /// needs install, camera denied, no frames after starting) a message card says so over the game
-    /// until tapped away. Once booted nothing here allocates per frame; the text is rebuilt only
-    /// when something changes.
+    /// needs install, camera denied, no camera frame 8 s after starting) a message card says so over
+    /// the game until tapped away. Once booted nothing here allocates per frame.
     /// </summary>
     [DefaultExecutionOrder(-200)]
     public sealed class BootDiagnostics : MonoBehaviour
@@ -38,6 +43,13 @@ namespace Roomfire
         private float _nextPermissionPoll;
         private float _sessionRequestedAt = -1f;
         private float _firstFrameAt = -1f;
+        private static bool _gameHudShowing;
+        private static bool _countingFrames;
+        private static int _lastCountedFrame = -1;
+        private static ARCameraManager _cameraManager;
+        // Cached once so subscribing and unsubscribing never allocates a delegate.
+        private static readonly Action<ScriptableRenderContext, List<Camera>> OnRenderedHandler = OnRendered;
+        private static readonly Action<ARCameraFrameEventArgs> OnCameraFrameHandler = OnCameraFrame;
 
         /// <summary>The report the overlay draws (also usable before the component exists).</summary>
         public static BootReport Report => Pending;
@@ -66,6 +78,11 @@ namespace Roomfire
             _overlay.enabled = false;
             Pending.SetHeader(Application.version + "  " + Application.platform + "  " + SystemInfo.deviceModel + "  " + SystemInfo.operatingSystem);
             Pending.BeginStage("loading the Boot scene");
+            bool verbose = Debug.isDebugBuild;
+#if ROOMFIRE_BOOT_DIAGNOSTICS || ROOMFIRE_BOOT_OVERLAY
+            verbose = true;
+#endif
+            Pending.SetVerbose(verbose);
 #if ROOMFIRE_BOOT_OVERLAY
             Pending.Pin();
 #endif
@@ -75,6 +92,9 @@ namespace Roomfire
         private void OnDestroy()
         {
             SceneManager.sceneLoaded -= OnSceneLoaded;
+            StopCountingFrames();
+            if (_cameraManager != null) _cameraManager.frameReceived -= OnCameraFrameHandler;
+            _cameraManager = null;
             if (_instance == this) _instance = null;
         }
 
@@ -88,7 +108,7 @@ namespace Roomfire
         private static void OnLog(string message, string stackTrace, LogType type)
         {
             if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert)
-                Pending.RecordError(message, stackTrace);
+                Pending.RecordError(message, stackTrace, type == LogType.Exception);
         }
 
         // ------------------------------------------------------------------ API for GameRoot / ArRig
@@ -103,14 +123,63 @@ namespace Roomfire
             Debug.LogError("[ROOMFIRE] Boot stage '" + stage + "' failed; the game starts without it. " + e);
         }
 
-        /// <summary>The game's own UI is laid out on screen.</summary>
-        public static void UiReady() => Pending.SetUiReady();
+        /// <summary>
+        /// The game's own UI got a laid-out size. It counts as on screen only after a few frames
+        /// have rendered on top of that (counted at the end of each URP render).
+        /// </summary>
+        public static void UiLaidOut()
+        {
+            if (Pending.UiLaidOut) return;
+            Pending.SetUiLaidOut();
+            if (!_countingFrames)
+            {
+                _countingFrames = true;
+                RenderPipelineManager.endContextRendering += OnRenderedHandler;
+            }
+        }
 
-        /// <summary>The AR session was started (camera mode entered with camera access).</summary>
-        public static void SessionRequested()
+        private static void OnRendered(ScriptableRenderContext context, List<Camera> cameras)
+        {
+            // Several renders can run in one frame (render textures); count frames, not renders.
+            int frame = Time.frameCount;
+            if (frame == _lastCountedFrame) return;
+            _lastCountedFrame = frame;
+            Pending.FrameRendered();
+            if (Pending.Settled) StopCountingFrames();
+        }
+
+        private static void StopCountingFrames()
+        {
+            if (!_countingFrames) return;
+            _countingFrames = false;
+            RenderPipelineManager.endContextRendering -= OnRenderedHandler;
+        }
+
+        /// <summary>The in-game HUD shows (or not): three fingers are then play, not the panel gesture.</summary>
+        public static void GameHudShowing(bool showing) => _gameHudShowing = showing;
+
+        /// <summary>
+        /// The AR session was started (camera mode entered with camera access). The first camera
+        /// frame ends the "no camera image" clock; frames, not session state, since a session can
+        /// track while the background stays black.
+        /// </summary>
+        public static void SessionRequested(ARCameraManager cameraManager)
         {
             Pending.RequestSession();
             if (_instance != null) _instance._sessionRequestedAt = Time.realtimeSinceStartup;
+            if (cameraManager != null && _cameraManager == null && !Pending.FramesArrived)
+            {
+                _cameraManager = cameraManager;
+                _cameraManager.frameReceived += OnCameraFrameHandler;
+            }
+        }
+
+        private static void OnCameraFrame(ARCameraFrameEventArgs args)
+        {
+            Pending.SetFrameArrived();
+            // One frame is all the overlay needs: stop listening so nothing runs per frame after.
+            if (_cameraManager != null) _cameraManager.frameReceived -= OnCameraFrameHandler;
+            _cameraManager = null;
         }
 
         /// <summary>The player answered the camera prompt.</summary>
@@ -124,12 +193,12 @@ namespace Roomfire
             float now = Time.realtimeSinceStartup;
             if (_firstFrameAt < 0f) _firstFrameAt = now;
 
-            if (Pending.SessionRequested && _sessionRequestedAt >= 0f)
-            {
-                bool frames = ARSession.state == ARSessionState.SessionTracking || ARSession.state == ARSessionState.SessionInitializing;
-                if (frames) _sessionRequestedAt = now; // the clock restarts whenever frames arrive
+            if (Pending.SessionRequested && !Pending.FramesArrived && _sessionRequestedAt >= 0f)
                 Pending.SetSecondsWithoutFrames(now - _sessionRequestedAt);
-            }
+
+            // Without a render pipeline nothing reports rendered frames; count Update frames instead.
+            if (Pending.UiLaidOut && !Pending.Settled && GraphicsSettings.currentRenderPipeline == null)
+                OnRendered(default, null);
 
             // Permission can change behind the app's back (Settings); poll it only while it matters.
             if (now >= _nextPermissionPoll && Pending.Camera != CameraAccess.Granted && (Pending.SessionRequested || !Pending.UiReady))
@@ -140,10 +209,13 @@ namespace Roomfire
 
             PollTouches();
 
+            // A normal boot draws its UI well inside the grace time; only a verbose boot error shows at once.
             bool panel = Pending.PanelVisible &&
-                         (Pending.UiReady || Pending.BootError || Pending.Pinned || now - _firstFrameAt > GraceSeconds);
-            bool show = panel || Pending.Notice != null;
+                         (Pending.UiReady || Pending.Pinned || (Pending.Verbose && Pending.BootError) || now - _firstFrameAt > GraceSeconds);
+            bool banner = !panel && Pending.BannerVisible;
+            bool show = panel || banner || Pending.Notice != null;
             _overlay.ShowPanel = panel;
+            _overlay.ShowBanner = banner;
             if (_overlay.enabled != show) _overlay.enabled = show;
         }
 
@@ -165,7 +237,10 @@ namespace Roomfire
             for (int i = 0; i < touches.Count; i++)
                 if (touches[i].press.isPressed) down++;
 
-            if (down >= LongPressFingers)
+            // In the game HUD three fingers are fire, aim and a move: the gesture only works
+            // there while the panel or banner is up (and covers the game anyway).
+            bool gestureAllowed = !_gameHudShowing || _overlay.ShowPanel || _overlay.ShowBanner;
+            if (down >= LongPressFingers && gestureAllowed)
             {
                 _pressHeld += Time.unscaledDeltaTime;
                 if (!_pressLatched && _pressHeld >= LongPressSeconds)
@@ -193,8 +268,13 @@ namespace Roomfire
         private Texture2D _shade;
         private readonly GUIContent _content = new GUIContent();
         private int _fontFor = -1;
+        private string _panelText = "";
+        private float _nextTextAt;
+        /// <summary>The panel text is refreshed at most this often, so an error flood cannot rebuild it every frame.</summary>
+        private const float TextRefreshSeconds = 0.25f;
 
         public bool ShowPanel { get; set; }
+        public bool ShowBanner { get; set; }
 
         public void Init(BootReport report) => _report = report;
 
@@ -239,8 +319,33 @@ namespace Roomfire
 
             if (ShowPanel)
             {
+                // OnGUI runs several times a frame; the text is fetched at most four times a second.
+                float now = Time.realtimeSinceStartup;
+                if (Event.current.type == EventType.Repaint && now >= _nextTextAt)
+                {
+                    _nextTextAt = now + TextRefreshSeconds;
+                    _panelText = _report.Text;
+                }
                 GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _shade);
-                GUI.Label(new Rect(area.x + pad, area.y + pad, area.width - 2 * pad, area.height - 2 * pad), _report.Text, _text);
+                GUI.Label(new Rect(area.x + pad, area.y + pad, area.width - 2 * pad, area.height - 2 * pad), _panelText, _text);
+            }
+            else
+            {
+                _nextTextAt = 0f; // fresh text the moment the panel comes back
+            }
+
+            if (ShowBanner)
+            {
+                string banner = _report.Banner;
+                if (banner != null)
+                {
+                    float w = area.width - 2 * pad;
+                    _content.text = banner;
+                    float h = _text.CalcHeight(_content, w - pad);
+                    var r = new Rect(area.x + pad, area.y + pad * 0.5f, w, h + pad * 0.5f);
+                    GUI.DrawTexture(r, _shade);
+                    GUI.Label(new Rect(r.x + pad * 0.5f, r.y + pad * 0.25f, w - pad, h), _content, _text);
+                }
             }
 
             string notice = _report.Notice;

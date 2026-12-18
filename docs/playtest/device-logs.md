@@ -9,9 +9,12 @@ From this build on, a start that goes wrong shows a dark panel with white text
 instead of a black screen. It lists the boot stage reached, the AR state, the
 camera permission and the first error. Take a screenshot of it and send it.
 
-- The panel hides itself once the game's own screens are up.
+- The panel hides itself once the game's own screens have been drawn.
+- Test builds (from a `[device-build]` push) show the full panel for any
+  start-up error. Store builds show a one-line banner at the top instead.
 - Hold **three fingers** on the screen for **two seconds** to bring it back
-  (or hide it again).
+  (or hide it again). This does not work during a fight, where three fingers
+  are fire, aim and move; use it from the menu.
 - If AR cannot show your room (phone not supported, Google Play Services for AR
   missing, camera access off, or the camera never starting) a message card says
   so. Tap anywhere to close it.

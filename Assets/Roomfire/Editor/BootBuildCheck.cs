@@ -15,7 +15,8 @@ namespace Roomfire.EditorTools
     /// Refuses a phone build that would start to a black screen for a reason the editor can see
     /// (DECISIONS 80): no AR loader for the target or XR not initialized on startup, no URP asset
     /// (or one whose renderer lacks the AR background feature, so the camera image never draws),
-    /// a PanelSettings without a theme (UI Toolkit draws nothing), or a scene list whose first
+    /// on Android with Vulkan, no AR command-buffer support feature (DECISIONS 81: ARCore's camera
+    /// image stays black), a PanelSettings without a theme (UI Toolkit draws nothing), or a scene list whose first
     /// scene is not Boot (GameRoot only starts from it). XR "Initialize on Startup" is switched on
     /// here if something turned it off. Runs before the XR and URP build steps.
     /// </summary>
@@ -58,14 +59,26 @@ namespace Roomfire.EditorTools
             }
             else
             {
-                bool background = false;
+                bool background = false, commandBuffer = false;
                 foreach (var data in urp.rendererDataList)
                 {
                     if (data == null) continue;
                     foreach (var f in data.rendererFeatures)
+                    {
                         if (f is ARBackgroundRendererFeature && f.isActive) background = true;
+                        if (f is ARCommandBufferSupportRendererFeature && f.isActive) commandBuffer = true;
+                    }
                 }
                 if (!background) problems.AppendLine("The URP renderer has no active AR Background renderer feature: the camera image would not draw.");
+                // ARCore with URP enables Vulkan support only through this feature (DECISIONS 81).
+                if (target == BuildTarget.Android && !commandBuffer)
+                {
+                    var apis = PlayerSettings.GetGraphicsAPIs(BuildTarget.Android);
+                    bool vulkanFirst = PlayerSettings.GetUseDefaultGraphicsAPIs(BuildTarget.Android) ||
+                                       (apis.Length > 0 && apis[0] == GraphicsDeviceType.Vulkan);
+                    if (vulkanFirst)
+                        problems.AppendLine("Android renders with Vulkan but the URP renderer has no active AR Command Buffer Support feature: ARCore's camera image would stay black. Run ROOMFIRE > Setup Project.");
+                }
             }
 
             var config = AssetDatabase.LoadAssetAtPath<GameConfig>(ProjectSetup.Root + "/Resources/" + GameConfig.ResourcePath + ".asset");

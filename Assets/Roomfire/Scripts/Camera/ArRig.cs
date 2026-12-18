@@ -37,7 +37,7 @@ namespace Roomfire.CameraRig
         {
             if (_sessionGo == null || _sessionGo.activeSelf) return;
             _sessionGo.SetActive(true);
-            Roomfire.BootDiagnostics.SessionRequested();
+            Roomfire.BootDiagnostics.SessionRequested(CameraManager);
         }
 
         public static ArRig Create(Transform parent)

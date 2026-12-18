@@ -6,6 +6,19 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Changed
+- Android: the camera image now draws on phones that render with Vulkan
+  (most of them); before, the room stayed black while AR tracked. A build
+  that would repeat this now fails.
+- The start-up panel waits until the game's screens have actually been drawn
+  before it hides, so a drawing failure shows its reason instead of a black
+  screen. Test builds show the full panel for any start-up error; store
+  builds show a one-line banner, and only for real failures. Holding three
+  fingers during a fight no longer toggles it. The "camera not starting"
+  message now waits for an actual camera image.
+- If part of the main screen fails to build, the safety notice's OK and the
+  menu buttons still work.
+- The app icon background is the logo's own charcoal. Automatic iOS signing
+  is on in the exported Xcode project's settings from the start.
 - The camera is asked for when you first enter Cam Mode, Defend the Room or
   Play with friends, after the safety notice, not at launch. Turning it down
   and tapping again opens Settings in every mode. A part of the game that

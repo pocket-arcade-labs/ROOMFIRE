@@ -78,19 +78,46 @@ namespace Roomfire.UI
             _recordTime = root.Q<Label>("record-time");
             _modeLabel = root.Q<Label>("mode-label");
             _menuNote = root.Q<Label>("menu-note");
-            // Menu brand: the logo resampled to the device's real pixel size.
-            var brand = root.Q("brand");
-            var logo = Roomfire.Recording.LogoRasterizer.Render(Mathf.RoundToInt(600f * Mathf.Max(1, UnityEngine.Screen.width) / 1080f));
-            brand.style.backgroundImage = new StyleBackground(logo);
-            brand.style.height = 600f * logo.height / logo.width;
+
+            // The way out of the safety notice and the menu first: if anything below throws, the
+            // notice that the boot shows still leads somewhere (DECISIONS 81).
+            root.Q<Button>("safety-ok").clicked += () => Show(UiScreen.Menu);
+            root.Q<Button>("menu-cam").clicked += () => CamModeRequested?.Invoke();
+            var pve = root.Q<Button>("menu-pve");
+            var mp = root.Q<Button>("menu-mp");
+            pve.clicked += () => PveRequested?.Invoke();
+            mp.clicked += () => MpRequested?.Invoke();
+            _menuNote.text = "";
+
+            // Cosmetic parts are each on their own: a failure is logged (the boot overlay shows it)
+            // and the HUD carries on without them.
+            try
+            {
+                // Menu brand: the logo resampled to the device's real pixel size.
+                var brand = root.Q("brand");
+                var logo = Roomfire.Recording.LogoRasterizer.Render(Mathf.RoundToInt(600f * Mathf.Max(1, UnityEngine.Screen.width) / 1080f));
+                brand.style.backgroundImage = new StyleBackground(logo);
+                brand.style.height = 600f * logo.height / logo.width;
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
             _crosshair = root.Q<Crosshair>("crosshair");
             _btnFire = root.Q("btn-fire");
             _btnAim = root.Q("btn-aim");
             _btnReload = root.Q("btn-reload");
             _btnMenu = root.Q("btn-menu");
             // The crosshair marks where the camera ray goes: the screen centre, not the safe area's.
-            _safe.Changed += CentreCrosshair;
-            CentreCrosshair();
+            try
+            {
+                _safe.Changed += CentreCrosshair;
+                CentreCrosshair();
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
 
             // FIRE is a hold button with multi-touch: track the pointer that pressed it.
             _btnFire.RegisterCallback<PointerDownEvent>(e =>
@@ -107,18 +134,11 @@ namespace Roomfire.UI
             Tap(_btnReload, () => _input.QueueReload());
             Tap(_btnMenu, () => MenuRequested?.Invoke());
             Tap(_recordRoot, () => RecordToggled?.Invoke());
-
-            root.Q<Button>("safety-ok").clicked += () => Show(UiScreen.Menu);
-            root.Q<Button>("menu-cam").clicked += () => CamModeRequested?.Invoke();
-            var pve = root.Q<Button>("menu-pve");
-            var mp = root.Q<Button>("menu-mp");
-            pve.clicked += () => PveRequested?.Invoke();
-            mp.clicked += () => MpRequested?.Invoke();
-            _menuNote.text = "";
         }
 
         private void CentreCrosshair()
         {
+            if (_crosshair == null) return;
             var offset = _safe.CentreOffset;
             _crosshair.style.marginLeft = offset.x;
             _crosshair.style.marginTop = offset.y;

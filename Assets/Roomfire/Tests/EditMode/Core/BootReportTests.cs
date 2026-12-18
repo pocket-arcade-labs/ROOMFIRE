@@ -5,6 +5,18 @@ namespace Roomfire.Tests
 {
     public class BootReportTests
     {
+        private static void Frames(BootReport r, int n)
+        {
+            for (int i = 0; i < n; i++) r.FrameRendered();
+        }
+
+        /// <summary>Layout plus enough rendered frames for the UI to count as on screen.</summary>
+        private static void UiUp(BootReport r)
+        {
+            r.SetUiLaidOut();
+            Frames(r, BootReport.UiReadyFrames);
+        }
+
         [Test]
         public void PanelShowsUntilTheUiIsUpThenHides()
         {
@@ -12,9 +24,75 @@ namespace Roomfire.Tests
             Assert.That(r.PanelVisible, Is.True);
             r.BeginStage("ui");
             Assert.That(r.Stage, Is.EqualTo("ui"));
-            r.SetUiReady();
+            UiUp(r);
             Assert.That(r.PanelVisible, Is.False);
             Assert.That(r.Stage, Is.EqualTo("ready"));
+        }
+
+        [Test]
+        public void LayoutAloneIsNotOnScreen()
+        {
+            var r = new BootReport();
+            Frames(r, 50); // frames before layout do not count
+            r.SetUiLaidOut();
+            Assert.That(r.UiReady, Is.False);
+            Assert.That(r.PanelVisible, Is.True);
+            Frames(r, BootReport.UiReadyFrames - 1);
+            Assert.That(r.UiReady, Is.False);
+            r.FrameRendered();
+            Assert.That(r.UiReady, Is.True);
+        }
+
+        [Test]
+        public void ARenderErrorAfterLayoutIsABootError()
+        {
+            // Release: a render exception between layout and the first drawn frames.
+            var r = new BootReport();
+            r.SetUiLaidOut();
+            r.RecordError("RenderGraph execution failed", null, exception: true);
+            Assert.That(r.BootError, Is.True);
+            Frames(r, BootReport.UiReadyFrames);
+            Assert.That(r.PanelVisible, Is.False);
+            Assert.That(r.BannerVisible, Is.True);
+            StringAssert.Contains("RenderGraph execution failed", r.Banner);
+        }
+
+        [Test]
+        public void ExceptionsCountUntilTheSettleWindowEnds()
+        {
+            var r = new BootReport();
+            UiUp(r);
+            r.RecordError("plain error", null);
+            Assert.That(r.BootError, Is.False);
+            Frames(r, BootReport.SettleFrames);
+            Assert.That(r.Settled, Is.True);
+            r.RecordError("late exception", null, exception: true);
+            Assert.That(r.BootError, Is.False);
+
+            var early = new BootReport();
+            UiUp(early);
+            early.RecordError("early exception", null, exception: true);
+            Assert.That(early.BootError, Is.True);
+        }
+
+        [Test]
+        public void ReleaseIgnoresPlainErrorsVerboseShowsThem()
+        {
+            var release = new BootReport();
+            release.RecordError("plugin warning logged as error", null);
+            UiUp(release);
+            Assert.That(release.BootError, Is.False);
+            Assert.That(release.PanelVisible, Is.False);
+            Assert.That(release.BannerVisible, Is.False);
+            Assert.That(release.Banner, Is.Null);
+
+            var dev = new BootReport();
+            dev.SetVerbose(true);
+            dev.RecordError("plugin warning logged as error", null);
+            UiUp(dev);
+            Assert.That(dev.BootError, Is.True);
+            Assert.That(dev.PanelVisible, Is.True);
+            Assert.That(dev.BannerVisible, Is.False);
         }
 
         [Test]
@@ -22,8 +100,9 @@ namespace Roomfire.Tests
         {
             var r = new BootReport();
             r.BeginStage("weapon");
+            r.SetVerbose(true);
             r.FailStage("weapon", "NullReferenceException");
-            r.SetUiReady();
+            UiUp(r);
             Assert.That(r.PanelVisible, Is.True);
             Assert.That(r.FailedStages, Is.EqualTo(1));
             StringAssert.Contains("Failed stages: weapon", r.Text);
@@ -34,7 +113,8 @@ namespace Roomfire.Tests
         public void ErrorsAfterBootAreKeptButDoNotCoverTheGame()
         {
             var r = new BootReport();
-            r.SetUiReady();
+            r.SetVerbose(true);
+            UiUp(r);
             r.RecordError("late", "at A\nat B\nat C\nat D\nat E");
             Assert.That(r.PanelVisible, Is.False);
             Assert.That(r.ErrorCount, Is.EqualTo(1));
@@ -67,6 +147,47 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void LongPressHidesTheBanner()
+        {
+            var r = new BootReport();
+            r.BeginStage("x");
+            r.FailStage("x", "boom");
+            UiUp(r);
+            Assert.That(r.BannerVisible, Is.True);
+            r.TogglePinned();
+            Assert.That(r.BannerVisible, Is.False);
+            Assert.That(r.PanelVisible, Is.False);
+            r.TogglePinned();
+            Assert.That(r.PanelVisible, Is.True);
+        }
+
+        [Test]
+        public void ErrorsDoNotRecomputeTheNotice()
+        {
+            var r = new BootReport();
+            r.RequestSession();
+            r.SetSecondsWithoutFrames(BootReport.ArStartTimeout);
+            string n = r.Notice;
+            Assert.That(n, Does.Contain("no image"));
+            r.RecordError("spam", null);
+            Assert.That(ReferenceEquals(n, r.Notice), Is.True);
+        }
+
+        [Test]
+        public void AFrameEndsTheNoFramesNotice()
+        {
+            var r = new BootReport();
+            r.SetAr(ArStatus.SessionTracking);
+            r.RequestSession();
+            r.SetSecondsWithoutFrames(BootReport.ArStartTimeout + 1f);
+            // Tracking without a camera image is still a black room.
+            Assert.That(r.Notice, Does.Contain("state: tracking"));
+            r.SetFrameArrived();
+            Assert.That(r.Notice, Is.Null);
+            StringAssert.Contains("camera frames arriving", r.Text);
+        }
+
+        [Test]
         public void TextIsRebuiltOnlyOnChange()
         {
             var r = new BootReport();
@@ -87,9 +208,9 @@ namespace Roomfire.Tests
         {
             Assert.That(BootReport.ArNotice(ArStatus.None, CameraAccess.Unknown, false, 0f), Is.Null);
             Assert.That(BootReport.ArNotice(ArStatus.Ready, CameraAccess.Granted, false, 100f), Is.Null);
-            Assert.That(BootReport.ArNotice(ArStatus.SessionTracking, CameraAccess.Granted, true, 100f), Is.Null);
-            // Initializing means frames arrive (low light, featureless wall): the camera image shows.
-            Assert.That(BootReport.ArNotice(ArStatus.SessionInitializing, CameraAccess.Granted, true, 100f), Is.Null);
+            // Frames arrived (the host passes 0): no notice, whatever the tracking state.
+            Assert.That(BootReport.ArNotice(ArStatus.SessionTracking, CameraAccess.Granted, true, 0f), Is.Null);
+            Assert.That(BootReport.ArNotice(ArStatus.SessionInitializing, CameraAccess.Granted, true, 0f), Is.Null);
         }
 
         [Test]

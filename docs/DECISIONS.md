@@ -1289,3 +1289,52 @@ Format: date — decision — why.
       `adb logcat -s Unity`).
     The cause of build 6's black screen itself is not confirmed: the next
     device run shows it on the panel, or comes up.
+81. **2026-12-18 — ARCore draws its camera on Vulkan; "UI up" means drawn,
+    not laid out; release builds show a banner, test builds the full panel.**
+    A review of the icon/iOS CI and boot diagnostics commits (checked against
+    the AR Foundation, ARCore and ARKit 6.7.1 and URP 17 sources) found:
+    - Android lists Vulkan first, and with URP ARCore turns its Vulkan
+      support on only through `ARCommandBufferSupportRendererFeature` (its
+      own Vulkan fallback in `ARCoreSessionSubsystem` is compiled only for the
+      built-in pipeline; ARCore's configuration docs and 6.6 validation rule
+      say the same). Without it the session tracks while the camera
+      background stays black, which most Android phones (Vulkan) would show.
+      `ProjectSetup` now adds the feature (new `ArRenderFeatures`, one hook
+      line), and `BootBuildCheck` fails an Android build that renders with
+      Vulkan (first in the list, or automatic) without an active one. Vulkan
+      stays first: the feature is the documented fix and GLES3 remains the
+      fallback. The feature adds no pass on iOS or GLES.
+    - The overlay counted the UI as on screen at its first layout, which runs
+      before the cameras draw, so a render failure (which in URP blanks the
+      UI too) hid the panel and stayed a black screen. Now the UI counts as up
+      after layout plus 10 frames counted at the end of each URP render
+      (`RenderPipelineManager.endContextRendering`, which URP raises even when
+      a render throws), and any exception in the first 180 frames after
+      layout is a boot error.
+    - Release builds no longer pin the 92% panel for any logged error: they
+      count only exceptions and failed stages and show a one-line banner once
+      the UI is up (the full panel still shows when the UI never comes up).
+      Development builds and test runs show the full panel for any boot
+      error: CI passes `-bootDiagnostics` on runs that are not store runs,
+      and `CiBuild` adds `ROOMFIRE_BOOT_DIAGNOSTICS` through
+      `BuildPlayerOptions.extraScriptingDefines`. The three-finger gesture is
+      ignored while the in-game HUD shows (fire + aim + move), unless the
+      panel or banner is up.
+    - The "no camera image" notice watches `ARCameraManager.frameReceived`
+      (subscribed once, dropped after the first frame) instead of session
+      state, so a session stuck initializing or tracking without frames is
+      reported. The notice is recomputed only when the AR side changes, and
+      the panel text at most four times a second, so an error flood does not
+      allocate every frame.
+    - `HudController.Init` wires the safety OK and menu buttons before the
+      logo and crosshair, each of which now fails on its own; GameRoot
+      subscribes to the HUD events before `Init`. A half-built HUD no longer
+      shows a safety notice whose OK does nothing.
+    - Smaller: automatic iOS signing is now on in `ProjectSetup` too, matching
+      `IosPostBuild` and the TestFlight job; the icon import rule has a
+      `GetVersion()` so a rule change reimports the icons despite the cached
+      Library; the icon background is the logo's own charcoal (14, 14, 16)
+      instead of (20, 20, 23); the CI log names the adaptive icon layers.
+    Still unconfirmed and left for the next device run: whether IMGUI draws
+    over or under UI Toolkit runtime panels in Unity 6, and Unity's adaptive
+    icon layer order (check `res/mipmap-anydpi-v26/app_icon.xml` in the APK).

@@ -12,7 +12,8 @@ namespace Roomfire.EditorTools
     /// unity-builder passes to custom build methods (-buildVersion, -androidVersionCode,
     /// -androidKeystoreName, -androidKeystorePass, -androidKeyaliasName, -androidKeyaliasPass,
     /// -customBuildPath); the keystore itself is decoded by unity-builder from a GitHub Secret.
-    /// The Apple team id comes in as -iosTeamId. Nothing secret is stored in the repo.
+    /// The Apple team id comes in as -iosTeamId; -bootDiagnostics (test runs) turns on the full boot
+    /// diagnostics panel. Nothing secret is stored in the repo.
     /// </summary>
     public static class CiBuild
     {
@@ -81,6 +82,9 @@ namespace Roomfire.EditorTools
                 target = target,
                 targetGroup = BuildPipeline.GetBuildTargetGroup(target),
                 options = BuildOptions.None,
+                // Test runs pass -bootDiagnostics: the boot overlay then shows its full panel for
+                // any boot error, as in a development build (DECISIONS 81). Store runs leave it out.
+                extraScriptingDefines = Arg("bootDiagnostics", "").Length > 0 ? new[] { "ROOMFIRE_BOOT_DIAGNOSTICS" } : null,
             });
             Debug.Log($"[ROOMFIRE] Build {report.summary.result}: {output}, {report.summary.totalSize} bytes, {report.summary.totalErrors} errors");
             if (Application.isBatchMode)

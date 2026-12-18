@@ -101,7 +101,8 @@ jobs:
           androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
           androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
           androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
-          customParameters: -metaAppId ${{ secrets.META_APP_ID }} -tiktokClientKey ${{ secrets.TIKTOK_CLIENT_KEY }}
+          # Test runs (not store runs) get the full boot diagnostics panel (DECISIONS 81).
+          customParameters: ${{ !(startsWith(github.ref, 'refs/tags/') || inputs.upload) && '-bootDiagnostics on' || '' }} -metaAppId ${{ secrets.META_APP_ID }} -tiktokClientKey ${{ secrets.TIKTOK_CLIENT_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: generated-project-settings-${{ github.run_number }}
@@ -167,7 +168,8 @@ jobs:
           buildName: ROOMFIRE
           versioning: Custom
           version: ${{ env.APP_VERSION }}
-          customParameters: -buildNumber ${{ github.run_number }} -iosTeamId ${{ secrets.IOS_TEAM_ID }} -metaAppId ${{ secrets.META_APP_ID }} -tiktokClientKey ${{ secrets.TIKTOK_CLIENT_KEY }}
+          # Test runs (not store runs) get the full boot diagnostics panel (DECISIONS 81).
+          customParameters: ${{ !(startsWith(github.ref, 'refs/tags/') || inputs.upload) && '-bootDiagnostics on' || '' }} -buildNumber ${{ github.run_number }} -iosTeamId ${{ secrets.IOS_TEAM_ID }} -metaAppId ${{ secrets.META_APP_ID }} -tiktokClientKey ${{ secrets.TIKTOK_CLIENT_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: ROOMFIRE-ios-xcode-${{ github.run_number }}

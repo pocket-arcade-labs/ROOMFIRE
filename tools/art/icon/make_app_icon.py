@@ -35,7 +35,7 @@ BRACKET = 656.0
 # The wordmark starts at y 903; everything from here down is dropped so no letter edge enters the crop.
 EMBLEM_BOTTOM = 860
 # The same charcoal the owner chose the logo on (.review/logo-chosen.png), flat.
-BACKGROUND = (20, 20, 23)
+BACKGROUND = (14, 14, 16)
 
 # Bracket square as a share of the canvas. iOS: 64% keeps the bracket corners inside the rounded
 # mask with a margin and the core large enough to stay a sharp orange point at 60 px.

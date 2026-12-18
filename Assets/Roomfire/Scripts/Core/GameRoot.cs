@@ -78,11 +78,13 @@ namespace Roomfire
                 uiGo.transform.SetParent(transform, false);
                 _uiGo = uiGo;
                 Hud = uiGo.AddComponent<HudController>();
-                Hud.Init(Config, Input, Rig != null ? Rig.WorldCamera : null);
+                // Subscribed before Init: if a cosmetic part of Init throws, the menu still works.
                 Hud.CamModeRequested += EnterCamMode;
                 Hud.MenuRequested += OpenPause;
                 Hud.PveRequested += EnterPve;
                 Hud.MpRequested += EnterMp;
+                Hud.ScreenShown += s => BootDiagnostics.GameHudShowing(s == UiScreen.Hud);
+                Hud.Init(Config, Input, Rig != null ? Rig.WorldCamera : null);
             });
             // Its own stage: if part of the HUD failed to build, the notice may still show.
             if (Hud != null)
@@ -180,7 +182,7 @@ namespace Roomfire
             }
         }
 
-        /// <summary>The boot overlay hides once the HUD document has a real size on screen.</summary>
+        /// <summary>The boot overlay hides once the HUD document has a real size and has then been drawn for a few frames.</summary>
         private void WatchUiLayout()
         {
             var root = Hud.Root;
@@ -194,7 +196,7 @@ namespace Roomfire
             if (_uiUp || root == null || root.panel == null || e.newRect.width < 1f || e.newRect.height < 1f) return;
             _uiUp = true;
             root.UnregisterCallback<GeometryChangedEvent>(OnUiGeometry);
-            BootDiagnostics.UiReady();
+            BootDiagnostics.UiLaidOut();
         }
 
         private bool _cameraDenied;
