@@ -27,7 +27,10 @@ namespace Roomfire.Enemies
         private State _state;
         private float _stateTime, _cooldown, _windup, _hitPunch, _orbitAngle, _orbitDir = 1f, _orbitFlipIn;
         private Vector3 _emergeFrom, _emergeTo, _knock;
+        private Vector3 _portalCenter, _portalForward;
         private bool _winding;
+        /// <summary>Contact shadow on the floor (ground kinds only; the Warden hovers at head height).</summary>
+        private BlobShadow _shadow;
 
         public EnemyDefinition Definition { get; private set; }
         public EnemyKind Kind => Definition.Kind;
@@ -65,6 +68,7 @@ namespace Roomfire.Enemies
             }
             if (_telegraph != null) _telegraphScale = _telegraph.localScale;
             RuntimeMaterials.SetLayerRecursive(gameObject, Layers.Enemy);
+            if (def.Kind != EnemyKind.Warden) _shadow = new BlobShadow(transform, Layers.Enemy, def.Radius);
 
             switch (def.Kind)
             {
@@ -103,6 +107,8 @@ namespace Roomfire.Enemies
             Health = MaxHealth;
             _emergeFrom = portalCenter - portalRot * Vector3.forward * 0.3f;
             Vector3 fwd = portalRot * Vector3.forward;
+            _portalCenter = portalCenter;
+            _portalForward = fwd;
             _emergeTo = portalCenter + fwd * (Definition.Radius + 0.35f);
             if (Kind != EnemyKind.Warden) _emergeTo.y = _ctx.FloorY + Definition.BodyHeight;
             transform.SetPositionAndRotation(_emergeFrom, Quaternion.LookRotation(Flat(fwd), Vector3.up));
@@ -187,6 +193,21 @@ namespace Roomfire.Enemies
             }
             if (_telegraph != null)
                 _telegraph.localScale = _telegraphScale * (_winding ? 1f + 0.8f * Mathf.Clamp01(_windup / Mathf.Max(0.01f, Definition.AttackWindup)) : 1f);
+        }
+
+        /// <summary>
+        /// The contact shadow follows the body after it moved this frame: gone while the body is still
+        /// behind the wall, fading in as it comes through, faded with the lift above its walking height
+        /// and with the death shrink.
+        /// </summary>
+        private void LateUpdate()
+        {
+            if (_shadow == null || _state == State.Inactive) return;
+            float fade = 1f;
+            if (_state == State.Emerging)
+                fade = Vector3.Dot(transform.position - _portalCenter, _portalForward) / (Definition.Radius + 0.35f);
+            float lift = transform.position.y - (_ctx.FloorY + Definition.BodyHeight);
+            _shadow.Place(transform, _ctx.FloorY, lift, _model.localScale.x, fade);
         }
 
         private void TickSkitter(float dt)
