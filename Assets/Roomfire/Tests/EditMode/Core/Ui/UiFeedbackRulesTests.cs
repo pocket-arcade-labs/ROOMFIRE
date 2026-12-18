@@ -234,6 +234,8 @@ namespace Roomfire.Tests
             Assert.That(en.Plural("seat.more", 3), Is.EqualTo("3 more need to sync"));
             var he = UiStringTable.Parse("he", "", en);
             Assert.That(he.Plural("seat.more", 2), Is.EqualTo("2 more need to sync"), "falls back to other");
+            var toast = UiStringTable.Parse("en", "toast.joined.more.other = {1} and {0} others joined\n");
+            Assert.That(toast.Plural("toast.joined.more", 2, "Dana"), Is.EqualTo("Dana and 2 others joined"));
         }
 
         [Test]

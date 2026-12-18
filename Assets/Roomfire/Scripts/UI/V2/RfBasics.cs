@@ -152,16 +152,18 @@ namespace Roomfire.UI.V2
             Mode = fit;
         }
 
-        /// <summary>Four corners start 24 outside rest and travel in over 160 ms, ease-out-back, by translate only.</summary>
+        /// <summary>
+        /// Four corners start 24 outside rest and travel in over 160 ms, ease-out-back, by translate only.
+        /// Under reduce motion the corners fade in over 120 ms instead.
+        /// </summary>
         public void Snap()
         {
-            if (RfTheme.ReduceMotion(this)) return;
+            UiFeedback.Play(UiCues.BracketSnap);
+            if (panel == null) return;
+            if (RfTheme.ReduceMotion(this)) { RfMotion.Show(this, RfMove.Fade); return; }
             AddToClassList("rf-br--from");
-            schedule.Execute(() =>
-            {
-                RemoveFromClassList("rf-br--from");
-                UiFeedback.Play(UiCues.BracketSnap);
-            }).ExecuteLater(16);
+            // Two ticks: the from state must be resolved once before it is removed, or nothing travels.
+            schedule.Execute(() => schedule.Execute(() => RemoveFromClassList("rf-br--from")));
         }
     }
 
@@ -348,6 +350,8 @@ namespace Roomfire.UI.V2
         [UxmlAttribute("secondary")] public bool Secondary { get => _secondary; set { _secondary = value; RfDom.SetClass(this, "rf-ibtn--sec", value); } }
         [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; RfDom.SetClass(this, "rf-ibtn--disabled", value); } }
         [UxmlAttribute("pressed")] public bool Pressed { get => _pressed; set { _pressed = value; RfDom.SetClass(this, "rf-pin-pressed", value); } }
+        /// <summary>What a screen reader says for this icon-only control ("Back", "More time"); kept for the accessibility pass (spec 7).</summary>
+        [UxmlAttribute("a11y-label")] public string AccessibleName { get; set; }
 
         public RfIconButton() : this(null) { }
 

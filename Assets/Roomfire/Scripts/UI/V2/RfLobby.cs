@@ -12,11 +12,11 @@ namespace Roomfire.UI.V2
 
     internal static class RfStatus
     {
-        /// <summary>The status vocabulary: the same tag on seat, AR plate and roster.</summary>
         /// <summary>
-        /// The status tag of a seat or AR plate. Syncing says how far ("SYNCING 7/12") next to the meter,
-        /// so the state reads without the meter; Reconnecting is the warn tag (the seat drops its kit to
-        /// make room).
+        /// The status vocabulary, the same tag on AR plate and roster. Syncing says how far
+        /// ("SYNCING 7/12"); a seat, 226 wide inside, shows the meter and "7/12" instead. Reconnecting
+        /// (the room holds the seat while the phone comes back) reads OFFLINE in the warn tag: at the
+        /// 32 floor RECONNECTING needs 291 with its icon and box, and it never fits a seat.
         /// </summary>
         public static void Apply(RfTag tag, RfSeatStatus s, int sync = 0)
         {
@@ -26,10 +26,17 @@ namespace Roomfire.UI.V2
                 case RfSeatStatus.Syncing: tag.Variant = RfTagVariant.Line; tag.Text = RfStrings.Format("seat.status.syncing", Mathf.Clamp(sync, 0, 12)); break;
                 case RfSeatStatus.Synced: tag.Variant = RfTagVariant.Ok; tag.Text = RfStrings.Get("seat.status.synced"); break;
                 case RfSeatStatus.AtBase: tag.Variant = RfTagVariant.Ok; tag.Text = RfStrings.Get("seat.status.at_base"); break;
-                case RfSeatStatus.Reconnecting: tag.Variant = RfTagVariant.Warn; tag.Text = RfStrings.Get("seat.status.reconnecting"); break;
+                case RfSeatStatus.Reconnecting: tag.Variant = RfTagVariant.Warn; tag.Text = RfStrings.Get("seat.status.offline"); break;
                 case RfSeatStatus.Host: tag.Variant = RfTagVariant.Line; tag.Text = RfStrings.Get("seat.status.host"); break;
             }
             RfDom.Show(tag, s != RfSeatStatus.None);
+        }
+
+        /// <summary>A status change on screen crossfades the tag over 120 ms (spec 4) instead of swapping.</summary>
+        public static void Change(RfTag tag, RfSeatStatus from, RfSeatStatus to, int sync)
+        {
+            Apply(tag, to, sync);
+            if (from != to && to != RfSeatStatus.None && tag.panel != null) RfMotion.Show(tag, RfMove.Fade);
         }
 
         public static string MarkIcon(RfTeam t) => t == RfTeam.Ally ? "ally" : t == RfTeam.Enemy ? "enemy" : null;
@@ -130,7 +137,7 @@ namespace Roomfire.UI.V2
     public partial class RfSeat : VisualElement
     {
         private readonly VisualElement _filled, _open;
-        private readonly Label _name;
+        private readonly Label _name, _count;
         private readonly RfIcon _face, _rec;
         private readonly RfTag _tag;
         private readonly RfMeter _meter;
@@ -140,6 +147,7 @@ namespace Roomfire.UI.V2
         private RfFace _faceState = RfFace.Shown;
         private bool _you, _isOpen, _recording, _locked;
         private string _kitClass;
+        private RfSeatStatus _shownStatus;
         private readonly Label _openText;
         private readonly RfIcon _openIcon;
         /// <summary>An OPEN seat was tapped (invite).</summary>
@@ -151,7 +159,18 @@ namespace Roomfire.UI.V2
         [UxmlAttribute("status")] public RfSeatStatus Status { get => _status; set { _status = value; Refresh(); } }
         [UxmlAttribute("face")] public RfFace Face { get => _faceState; set { _faceState = value; Refresh(); } }
         [UxmlAttribute("rec")] public bool Recording { get => _recording; set { _recording = value; Refresh(); } }
-        [UxmlAttribute("you")] public bool You { get => _you; set { _you = value; Refresh(); } }
+        [UxmlAttribute("you")]
+        public bool You
+        {
+            get => _you;
+            set
+            {
+                bool snap = value && !_you && panel != null;
+                _you = value;
+                Refresh();
+                if (snap && !_isOpen) _brackets.Snap();
+            }
+        }
         [UxmlAttribute("open")] public bool Open { get => _isOpen; set { _isOpen = value; Refresh(); } }
         /// <summary>Sync samples, 0 to 12, while Status is Syncing.</summary>
         [UxmlAttribute("sync")] public int Sync { get => _meter.Value; set { _meter.Value = value; Refresh(); } }
@@ -198,6 +217,7 @@ namespace Roomfire.UI.V2
             _meter = new RfMeter { Compact = true };
             _meter.AddToClassList("rf-seat__meter");
             l2.Add(_meter);
+            _count = RfDom.Text(l2, "", "rf-seat__count rf-t-data");
             _kit = RfDom.El(l2, "rf-seat__kit");
             RfDom.Show(_kit, false);
             _open = RfDom.El(this, "rf-seat__open rf-row");
@@ -213,6 +233,20 @@ namespace Roomfire.UI.V2
             Refresh();
         }
 
+        /// <summary>A friend joined into this seat: scale .96 to 1 with a fade over 160 ms; your own brackets snap.</summary>
+        public void Join()
+        {
+            RfMotion.Show(this, RfMove.Join);
+            if (_you && !_isOpen) _brackets?.Snap();
+        }
+
+        /// <summary>A friend left: the seat fades over 160 ms, <paramref name="done"/> runs (set it OPEN there), and the slot fades back.</summary>
+        public void Leave(Action done = null) => RfMotion.Hide(this, RfMove.Leave, () =>
+        {
+            done?.Invoke();
+            RfMotion.Show(this, RfMove.Fade);
+        });
+
         private void Refresh()
         {
             RfDom.SetClass(this, "rf-seat--open", _isOpen);
@@ -221,8 +255,16 @@ namespace Roomfire.UI.V2
             RfDom.SetClass(this, "rf-seat--locked", _isOpen && _locked);
             _openIcon.Icon = _locked ? "lock" : "plus";
             _openText.text = UiText.Caps(RfStrings.Get(_locked ? "seat.locked" : "seat.open"));
-            RfStatus.Apply(_tag, _status, _meter.Value);
-            RfDom.Show(_meter, _status == RfSeatStatus.Syncing);
+            // A syncing seat shows the meter and its count ("7/12") where the tag would be.
+            bool syncing = _status == RfSeatStatus.Syncing;
+            var tagStatus = syncing ? RfSeatStatus.None : _status;
+            RfStatus.Change(_tag, _shownStatus, tagStatus, _meter.Value);
+            _shownStatus = tagStatus;
+            RfDom.Show(_meter, syncing);
+            RfDom.Show(_count, syncing);
+            if (syncing) _count.text = RfStrings.Format("seat.sync_count", Mathf.Clamp(_meter.Value, 0, 12));
+            // The kit shows only beside the short tags (HOST, SYNCED, AT BASE), as in the lobby mock.
+            RfDom.SetClass(this, "rf-seat--no-kit", syncing || _status == RfSeatStatus.NeedsSync || _status == RfSeatStatus.Reconnecting);
             RfDom.SetClass(this, "rf-seat--warn", _status == RfSeatStatus.Reconnecting);
             RfDom.SetClass(this, "rf-seat--syncing", _status == RfSeatStatus.Syncing);
             _face.Icon = _faceState == RfFace.Blurred ? "faceblur" : "face";
@@ -248,6 +290,7 @@ namespace Roomfire.UI.V2
         private RfSeatStatus _status;
         private bool _mvp;
         private int _sync;
+        private RfSeatStatus _shownStatus;
         private readonly VisualElement _plate;
 
         [UxmlAttribute("player")] public string Player { get => _name.text; set => _name.text = UiText.Caps(value); }
@@ -283,7 +326,9 @@ namespace Roomfire.UI.V2
             _mark.Icon = RfStatus.MarkIcon(_team);
             RfDom.SetClass(_mark, "rf-mark--ally", _team == RfTeam.Ally);
             RfDom.SetClass(_mark, "rf-mark--enemy", _team == RfTeam.Enemy);
-            RfStatus.Apply(_tag, _mvp ? RfSeatStatus.None : _status, _sync);
+            var shown = _mvp ? RfSeatStatus.None : _status;
+            RfStatus.Change(_tag, _shownStatus, shown, _sync);
+            _shownStatus = shown;
             RfDom.Show(_mvpTag, _mvp);
             RfDom.Show(_crown, _mvp);
             RfDom.SetClass(this, "rf-arplate--mvp", _mvp);

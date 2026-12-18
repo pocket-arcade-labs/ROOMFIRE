@@ -14,12 +14,14 @@ namespace Roomfire.UI.V2
         public event Action<bool> changed;
 
         [UxmlAttribute("on")] public bool On { get => _on; set { _on = value; RfDom.SetClass(this, "rf-toggle--on", value); } }
+        /// <summary>What a screen reader says for it (the row's label); kept for the accessibility pass (spec 7).</summary>
+        [UxmlAttribute("a11y-label")] public string AccessibleName { get; set; }
 
         public RfToggle()
         {
             AddToClassList("rf-toggle");
             RfDom.El(this, "rf-toggle__knob").pickingMode = PickingMode.Ignore;
-            RfDom.Hit(this, 96f);
+            RfDom.Hit(this, 96f, 52f);
             RfPress.Attach(this, null, Flip, () => null);
         }
 
@@ -38,7 +40,8 @@ namespace Roomfire.UI.V2
     {
         private readonly List<VisualElement> _items = new List<VisualElement>();
         private string _options = "";
-        private int _selected;
+        // Nothing is preselected (-1) unless the caller says so: consent choices are a forced choice.
+        private int _selected = -1;
         public event Action<int> changed;
 
         /// <summary>Options separated by "|", in sentence case.</summary>

@@ -1,3 +1,4 @@
+using System;
 using Roomfire.Core;
 using UnityEngine.UIElements;
 
@@ -52,16 +53,19 @@ namespace Roomfire.UI.V2
         }
 
         /// <summary>Extends the hit area of a visual smaller than 128 to 128 (spec 2.3: hit floor).</summary>
-        public static VisualElement Hit(VisualElement parent, float visual)
+        public static VisualElement Hit(VisualElement parent, float visual) => Hit(parent, visual, visual);
+
+        /// <summary>A hit box centred on a <paramref name="width"/> x <paramref name="height"/> visual, at least 128 each way.</summary>
+        public static VisualElement Hit(VisualElement parent, float width, float height)
         {
             var h = new VisualElement { pickingMode = PickingMode.Position };
             h.AddToClassList("rf-hit");
-            float pad = (UiText.HitFloor - visual) * 0.5f;
-            if (pad < 0f) pad = 0f;
-            h.style.left = -pad;
-            h.style.top = -pad;
-            h.style.width = visual + 2f * pad;
-            h.style.height = visual + 2f * pad;
+            float padX = Math.Max(0f, (UiText.HitFloor - width) * 0.5f);
+            float padY = Math.Max(0f, (UiText.HitFloor - height) * 0.5f);
+            h.style.left = -padX;
+            h.style.top = -padY;
+            h.style.width = width + 2f * padX;
+            h.style.height = height + 2f * padY;
             parent.Add(h);
             return h;
         }
