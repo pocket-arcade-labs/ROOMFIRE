@@ -9,7 +9,7 @@ BM @ b in Unity (DECISIONS 43; the same mapping the weapons use). BM has determi
 triangles change winding: tris() returns them in Unity's winding (outward normals by the
 right-hand rule on Unity numbers).
 
-Pose form (HandPoses.json, DECISIONS 85). A pose gives, per bone b, a delta rotation D_b and a head
+Pose form (HandPoses.json, DECISIONS 87). A pose gives, per bone b, a delta rotation D_b and a head
 position P_b, both in the space the pose is expressed in (a weapon's model space). With rest head
 h_b, a rest point v skinned to b moves to D_b (v - h_b) + P_b; a bone's posed world rotation is
 D_b times its rest rotation (both relative to the FPHands root). Bones chain: a child's

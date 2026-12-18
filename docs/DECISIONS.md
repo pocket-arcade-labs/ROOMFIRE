@@ -1501,3 +1501,59 @@ Format: date — decision — why.
     processor now also runs: on Linux it logs a warning about `xcrun`, and
     it adds an "ARReferenceImages" asset catalog built from the package's
     test library to the Xcode project. Both are harmless.
+
+86. **2026-12-18 — First-person hands: one generated glove asset, 2K maps,
+    an 18-bone chain per side.** `tools/art/blender/build_hands.py` builds
+    `Assets/Roomfire/Art/Hands/FPHands.fbx` (both hands with forearm sleeves)
+    from code, the way the weapons are built: a signed-distance glove (palm
+    85 mm wide, middle finger 80 mm, knuckle guard, finger pads, a leather
+    palm with saddle and heel patches, fourchette seams, a velcro wrist strap
+    with its tab, a cuff and a ripstop sleeve to mid-forearm) is wrapped by a
+    hand-laid quad cage (the low poly, 3730 triangles a hand, 7460 for both
+    against the 8000 budget) whose subdivision, snapped back to the field
+    and displaced by the seam and panel fields, is the high poly (119k quads
+    a hand). The left hand is the right one mirrored in x.
+    - Bones per side, names stable (suffix `_R` / `_L`): `forearm`, `wrist`,
+      `palm`, `thumb_01..03`, `index_01..03`, `middle_01..03`,
+      `ring_01..03`, `pinky_01..03`; every finger and the thumb is parented
+      to `palm`, `palm` to `wrist`, `wrist` to `forearm`. Each bone's
+      head, tail, parent and up axis (Unity model space) are in
+      `FPHands.rig.json`, with the bind-pose wrist. Weights are analytic, at
+      most 3 influences a vertex; fist and pistol-grip test renders are in
+      `docs/art/turntables/hands_fist.jpg` and `hands_pistol.jpg`.
+    - Maps at 2048 (`_BaseColor`, `_Normal`, `_MetallicSmoothness` with
+      occlusion in green and smoothness in alpha, as entries 75 and 76 set for
+      the weapons). 2K, not 4K: the glove gets 61 px/cm (the sleeve, mostly
+      off screen, 31), which is about what a hand 30 to 50 cm from a phone
+      camera shows at 1080 px across; 4K would quadruple memory for detail
+      the screen cannot show. Seams, stitches, weave, leather grain, worn
+      knuckles and grime are composed per texel from baked material, seam,
+      curvature and position maps, so they line up with the geometry.
+    - Same axes and scale as the weapons (entry 43). `ArtImportRules`
+      imports `Art/Hands/` as a Generic rig with its bone transforms kept
+      (`optimizeGameObjects` off) and, like all art, no animation clips; the
+      poses come from data (entry 87).
+87. **2026-12-18 — Grip poses are solved against the weapons' meshes and
+    stored as data (`HandPoses.json`).** `tools/art/blender/hand_poses.py`
+    places the hands on each weapon's LOD0 in its model space: the gun hand
+    with the back strap in the web and the palm on the grip's right side,
+    fingers closed joint by joint until they touch, the trigger finger's pad
+    steered onto the trigger blade and the thumb round the grip's left side;
+    the support hand under and round the handguard or pump (for WaspVK9 round
+    the gun hand, which it is checked against too). Each placement is a small
+    grid search scored on contact gaps, penetration and how far the thumb
+    lands from its rest. CorvinAR7 also has the reload hand on the magazine
+    (follows the `magazine` part) and on the charging handle (follows
+    `charging_handle`). The forearm turns towards an elbow point, at most 60
+    degrees off the hand.
+    - Format: per weapon and pose, per bone a posed head position and a
+      delta rotation D (posed world rotation = weapon rotation x D x the
+      bone's bind-pose rotation), plus `local` = D_parent^-1 D, and the
+      solver's metrics (deepest penetration, gap at each contact landmark, in
+      mm). The file's own `apply` text gives the Unity formulas. Data rather
+      than clips so a weapon's pose can be re-solved when its mesh changes.
+    - `tools/art/blender/hands_rig.py` does the skinning in numpy for both
+      the solver and `fp_preview.py`, which now shows the hands by default
+      whenever the weapon has poses (`--no-hands` to hide them).
+    - Not done here: the runtime component that applies the poses and the
+      idle, fire, reload and inspect animations (part B of the item).

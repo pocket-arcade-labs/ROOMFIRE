@@ -5,6 +5,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+### Added
+- First-person hands: gloved tactical hands with forearm sleeves, rigged
+  and textured (Art/Hands/FPHands), with a solved grip for each of the six
+  weapons (gun hand on the grip with the trigger finger on the trigger,
+  support hand on the handguard, pump or gun hand) and CorvinAR7 reload
+  hand positions on the magazine and the charging handle
+  (Art/Hands/HandPoses.json). The first-person preview tool shows them.
+
 ### Changed
 - If Defend the Room or a multiplayer match hits an error while playing, the
   game now returns to the menu and says so, in every build, instead of

@@ -80,7 +80,7 @@ weapon; --no-hands turns them off): FPHands.fbx is imported and skinned in numpy
 named by --hand-poses (grip_R and support_L by default; CorvinAR7 also has reload_magazine_L and
 reload_charge_L), in the weapon's model space, then placed with the weapon's own transform. The
 hands get the same treatment as the weapon (their maps through the same G-buffer and shader), and
-the hands look up their files in <root> first, then in the repository (hands_rig.py, DECISIONS 85).
+the hands look up their files in <root> first, then in the repository (hands_rig.py, DECISIONS 87).
 
 --model hdri is the previous preview: a Principled BSDF lit by one of Blender's studio HDRIs at
 --level and --tint, with half-strength occlusion on the base colour. It ignores the game's lights.

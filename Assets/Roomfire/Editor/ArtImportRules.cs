@@ -90,7 +90,7 @@ namespace Roomfire.EditorTools
             if (assetPath.StartsWith(HandsRoot))
             {
                 // FPHands: a generic rig whose bone transforms stay in the hierarchy, so the grip
-                // poses in HandPoses.json can be written to them (DECISIONS 84, 85).
+                // poses in HandPoses.json can be written to them (DECISIONS 86, 87).
                 mi.animationType = ModelImporterAnimationType.Generic;
                 mi.optimizeGameObjects = false;
             }

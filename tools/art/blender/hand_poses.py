@@ -27,7 +27,7 @@ each contact landmark (palm centre, finger and thumb pads) to the nearest weapon
 both in mm. The sign of a distance comes from the nearest face's normal, confirmed by a ray
 through the solid (a sharp edge's wrong face normal would otherwise read as inside).
 
-HandPoses.json schema (see DECISIONS 85):
+HandPoses.json schema (see DECISIONS 87):
   {
     "space": text, "units": "metres", "quaternion": "x, y, z, w (UnityEngine.Quaternion)",
     "bones": [bone names, rig order],
@@ -83,7 +83,7 @@ WEAPONS = opt("--weapons", ",".join(ALL)).split(",")
 T0 = time.time()
 
 CONTACT = 0.0004          # m: a joint stops when its segments would come closer than this
-MAX_WRIST = 38.0          # deg: forearm off the hand's own axis
+MAX_WRIST = 60.0          # deg: forearm off the hand's own axis (wrist flexion reaches about 80, deviation 35)
 X, Y, Z = np.eye(3)
 
 
@@ -474,6 +474,7 @@ def grip_attempt(h, ctx, sol, gf, trig, cfg, yaw, pitch, top):
     return score, R, t, ang, m
 
 
+
 def solve_grip(H, sol, rig, cfg, name):
     """Searches the rigid placement (yaw, pitch, height) around the weapon's settings for the best hold."""
     h = H["R"]
@@ -742,7 +743,7 @@ def main():
                 bpy.data.objects.remove(o, do_unlink=True)
     rig_h = json.load(open(os.path.join(HANDS_DIR, "FPHands.rig.json")))
     doc = {
-        "about": "First-person hand poses per weapon, written by tools/art/blender/hand_poses.py (DECISIONS 85).",
+        "about": "First-person hand poses per weapon, written by tools/art/blender/hand_poses.py (DECISIONS 87).",
         "space": "the weapon's model space (Unity: metres, x right, y up, z forward, origin at the trigger blade)",
         "units": "metres",
         "quaternion": "x, y, z, w (UnityEngine.Quaternion)",
