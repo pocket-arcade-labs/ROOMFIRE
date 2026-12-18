@@ -2091,3 +2091,85 @@ Format: date — decision — why.
       and MorrowM60R (19.5:9), and MorrowM60R's inspect fills 36 % of the
       screen; no forearm ends inside the frame in any of them. Renders are
       from `fp_preview.py`; nothing here has been seen on a device yet.
+
+99. **2026-12-18 — The light level per platform, held within one stop, and an
+    in-app telemetry log (Phase A, AR look; amends 64).**
+    - What was wrong: not the iPhone. AR Foundation 6.7.1 fills
+      `averageBrightness` from `averageIntensityInLumens` when only lumens are
+      reported (lumens / 2000, clamped to 1; `ARLightEstimationData`), so on
+      the iPhone the level was already lumens / 1000 and followed the room.
+      The plan's reading (ARKit reports no brightness, so the iPhone sat at
+      its boot values) came from the provider descriptor alone. What was
+      broken is ARCore's Environmental HDR mode, which we ask for (main light
+      direction and intensity, harmonics): it reports the main light but no
+      pixel intensity, so the level never left 1 (reflection 1, grain
+      darkness 0) whatever the room.
+    - The level is picked from what is reported (`LightMath.PickLevel`):
+      lumens / 1000 where the provider reports lumens itself (ARKit, told by
+      `descriptor.supportsAverageIntensityInLumens`) or nothing else; else
+      ARCore's pixel intensity / 0.5; else the main light's brightness / 0.5
+      (its lumens / 1000; ARCore HDR); else 1.
+    - Held within one stop of a normal room, 0.5 to 2 (was 0.05 to 2). The
+      camera's auto exposure keeps a dim room's feed near normal brightness,
+      so a level of 0.05 put a black weapon on a normal-looking feed; until
+      telemetry from real rooms says how the estimate and the exposure move
+      together, the estimate may shade the weapon but not black it out. The
+      reference room photo (brightness 0.311, level 0.622) renders as before.
+      A reported main light's intensity is its own level, in the same range
+      (was lumens / 1000 within 0.15 to 2.5), and reported harmonics are
+      scaled so their band-0 luminance stays within one stop of the interior
+      gradient's 0.35 (harmonics with none are not used; the gradient stands
+      in). The grain's darkness comes from the level before the clamp
+      (1 - level, or ARKit's own noise level if higher): the feed's noise
+      follows the real room.
+    - The guessed direction (from above), intensity (0.6 x level, at most
+      1.2), interior ambient and darkness are used whenever a level is known
+      and nothing better is reported, so they no longer depend on brightness
+      being reported. With no level at all, the boot light and the gradient
+      at level 1 stay.
+    - Smoothing is a 0.35 s time constant, frame-rate independent (was a rate
+      of 6 per second, about 0.17 s): a lamp switched on is 94 % followed
+      after a second, and a flickering estimate does not pump the weapon.
+    - Telemetry (`ArTelemetry`): one sample a second, the last 15 minutes
+      kept: fps, the longest frame, CPU (main and render thread) and GPU ms
+      from `FrameTimingManager` (frame timing stats are switched on in the
+      player settings), every raw estimate field, the level's source, the
+      applied light, darkness and reflection, and the camera and target frame
+      rates. A four-finger hold of 1.5 s (F10 in the editor) shows it, in
+      every build including TestFlight; EXPORT writes
+      `roomfire-telemetry-<time>.json` ("roomfire-telemetry/1": device, OS,
+      GPU, shading tier, camera configuration, then column names and one row
+      a second, null where nothing was reported) and opens the share sheet,
+      so reading an iPhone's estimate no longer needs a Mac. Recording adds no
+      allocation per frame.
+
+100. **2026-12-18 — The Auto shading tier goes by GPU family, not memory
+     (Phase A; amends 63).** Memory put the iPhone 12 (A14, 4 GB) on the low
+     tier with the iPhone SE (A13, 3 GB) and Pixels with old GPUs on the high
+     one. `ShadingTierRules.PicksHigh` reads `SystemInfo.graphicsDeviceName`:
+     Apple A14 and later and any Apple M chip, Mali-G77 and G78 and the
+     Mali-G710 generation and later (G7x0, G9x0), Immortalis, Adreno 640 and
+     later, Samsung Xclipse and PowerVR D-Series are high; other known
+     families (Apple A13 and earlier, older Mali, Adreno 6x0 under 640, older
+     PowerVR) are low. When the GPU name says nothing (an Apple GPU without
+     its family), the model id decides (iPhone13 and iPad13 and later are
+     A14 or newer). Otherwise the 5.5 GB memory rule stays. Which rule
+     decided is in the telemetry export. The tier only adds the micro-detail
+     normal, so a wrong guess costs one texture sample, not the look.
+
+101. **2026-12-18 — The game sets its own frame rate; ARCore asks for a 60 fps
+     camera (Phase A).** `ARSession.matchFrameRateRequested` was left at its
+     default, true, so every frame the session set `Application.targetFrameRate`
+     to the camera's rate and blocked on the next camera frame: 30 on an
+     ARCore phone with its default 30 fps camera configuration, overriding
+     GameRoot's 60. ArRig now turns it off before the session starts, and
+     `ArFrameRate` waits for the camera's configurations: on ARCore it
+     switches to a configuration of at least 60 fps where one exists,
+     preferring the same CPU image size (QR join and the body check read it),
+     then the smallest larger one, then the largest (`ArFrameRules.PickConfig`).
+     If the camera then runs at 60 or more, matching is turned back on (frames
+     paced on the camera, no repeated or dropped camera frames); otherwise the
+     game keeps 60 and the feed and tracking update at the camera's rate under
+     it. ARKit's default is 60 already, so iPhones match as before. The
+     camera configuration, the camera rate and whether matching is on go in
+     the telemetry export.
