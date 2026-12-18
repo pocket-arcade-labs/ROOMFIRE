@@ -45,6 +45,26 @@ NS_RF = "Roomfire.UI.V2"
 
 # ---------------------------------------------------------------- text rules (mirror Roomfire.Core.UiText)
 
+STRINGS_EN = os.path.join(V2, "Strings", "en.txt")
+_STRINGS = None
+
+
+def S(key, *args):
+    """A v2 UI string from Resources/UI/v2/Strings/en.txt, as RfStrings.Get / Format read it."""
+    global _STRINGS
+    if _STRINGS is None:
+        _STRINGS = {}
+        with open(STRINGS_EN, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                _STRINGS[k.strip()] = v.strip().replace("\\n", "\n")
+    v = _STRINGS.get(key, f"[{key}]")
+    return v.format(*args) if args else v
+
+
 def caps(s):
     if not s:
         return s or ""
@@ -290,14 +310,15 @@ def x_RfTeamHeader(a):
 
 
 STATUS = {
-    "NeedsSync": ("Line", "Needs sync"), "Synced": ("Ok", "Synced"), "AtBase": ("Ok", "At base"),
-    "Reconnecting": ("Warn", "Rejoining"), "Host": ("Line", "Host"),
+    "NeedsSync": ("Line", "seat.status.needs_sync"), "Synced": ("Ok", "seat.status.synced"),
+    "AtBase": ("Ok", "seat.status.at_base"), "Reconnecting": ("Warn", "seat.status.rejoining"),
+    "Host": ("Line", "seat.status.host"),
 }
 
 
 def status_tag(status):
-    v, t = STATUS.get(status, ("Line", ""))
-    return x_RfTag({"variant": v, "text": t}).hide(status in ("None", "Syncing"))
+    v, key = STATUS.get(status, ("Line", None))
+    return x_RfTag({"variant": v, "text": S(key) if key else ""}).hide(status in ("None", "Syncing"))
 
 
 def x_RfSeat(a):
@@ -317,7 +338,7 @@ def x_RfSeat(a):
     el(l2, "rf-seat__kit").hide()
     op = el(n, "rf-seat__open rf-row").hide(not is_open)
     icon(op, "plus", 32)
-    label(op, "OPEN", "rf-t-label")
+    label(op, caps(S("seat.open")), "rf-t-label")
     if you:
         n.add(x_RfBrackets({}, "Tight")).hide(is_open)
     return n
@@ -331,7 +352,7 @@ def x_RfArPlate(a):
     mark(p, team)
     label(p, caps(a.get("player", "")), "rf-arplate__name rf-t-name")
     p.add(status_tag("None" if mvp else status))
-    p.add(x_RfTag({"variant": "Ink", "text": "MVP"})).hide(not mvp)
+    p.add(x_RfTag({"variant": "Ink", "text": S("plate.mvp")})).hide(not mvp)
     stem = el(n, "rf-arplate__stem")
     if "stem" in a:
         s = f(a, "stem", 48)
@@ -344,7 +365,7 @@ def x_RfArPlate(a):
 def x_RfProgressStepper(a):
     step = i(a, "step", 0)
     n = Node("RfProgressStepper", "rf-pstep")
-    for k, name in enumerate(("Found", "Joined", "Syncing", "Ready")):
+    for k, name in enumerate(S(f"join.step.{s}") for s in ("found", "joined", "syncing", "ready")):
         if k > 0:
             el(n, "rf-pstep__sep")
         s = el(n, "rf-pstep__step")
@@ -370,7 +391,7 @@ def x_RfModeCard(a):
     label(foot, unavailable if off else a.get("rule", ""), "rf-mode__rule rf-t-body").hide(best)
     bb = el(foot, "rf-mode__best").hide(not best)
     icon(bb, "check", 32)
-    label(bb, f"BEST FOR {best_for}", "rf-t-label")
+    label(bb, caps(S("mode.best_for", best_for)), "rf-t-label")
     return n
 
 
@@ -490,9 +511,9 @@ def x_RfDialog(a):
     label(card, caps(a.get("title", "")), "rf-dialog__title rf-t-title")
     label(card, a.get("body", ""), "rf-dialog__body rf-t-body")
     acts = el(card, "rf-dialog__actions")
-    acts.add(x_RfButton({"text": a.get("cancel", "Cancel"), "variant": "Tertiary"}))
+    acts.add(x_RfButton({"text": a.get("cancel", S("common.cancel")), "variant": "Tertiary"}))
     el(acts, "rf-dialog__spacer")
-    acts.add(x_RfButton({"text": a.get("action", "Confirm"), "variant": "Primary" if kind == "Primary" else "Secondary",
+    acts.add(x_RfButton({"text": a.get("action", S("common.confirm")), "variant": "Primary" if kind == "Primary" else "Secondary",
                          "destructive": str(kind == "Destructive").lower()}))
     return n
 

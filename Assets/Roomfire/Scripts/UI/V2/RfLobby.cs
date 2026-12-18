@@ -17,13 +17,13 @@ namespace Roomfire.UI.V2
         {
             switch (s)
             {
-                case RfSeatStatus.NeedsSync: tag.Variant = RfTagVariant.Line; tag.Text = "Needs sync"; break;
-                case RfSeatStatus.Synced: tag.Variant = RfTagVariant.Ok; tag.Text = "Synced"; break;
-                case RfSeatStatus.AtBase: tag.Variant = RfTagVariant.Ok; tag.Text = "At base"; break;
+                case RfSeatStatus.NeedsSync: tag.Variant = RfTagVariant.Line; tag.Text = RfStrings.Get("seat.status.needs_sync"); break;
+                case RfSeatStatus.Synced: tag.Variant = RfTagVariant.Ok; tag.Text = RfStrings.Get("seat.status.synced"); break;
+                case RfSeatStatus.AtBase: tag.Variant = RfTagVariant.Ok; tag.Text = RfStrings.Get("seat.status.at_base"); break;
                 // "Rejoining" fits the fixed 276-unit seat at 32/700 with its warn glyph; the full-screen
                 // Wi-Fi-lost state keeps "Reconnecting... 0:24".
-                case RfSeatStatus.Reconnecting: tag.Variant = RfTagVariant.Warn; tag.Text = "Rejoining"; break;
-                case RfSeatStatus.Host: tag.Variant = RfTagVariant.Line; tag.Text = "Host"; break;
+                case RfSeatStatus.Reconnecting: tag.Variant = RfTagVariant.Warn; tag.Text = RfStrings.Get("seat.status.rejoining"); break;
+                case RfSeatStatus.Host: tag.Variant = RfTagVariant.Line; tag.Text = RfStrings.Get("seat.status.host"); break;
             }
             RfDom.Show(tag, s != RfSeatStatus.None && s != RfSeatStatus.Syncing);
         }
@@ -178,7 +178,7 @@ namespace Roomfire.UI.V2
             _open = RfDom.El(this, "rf-seat__open rf-row");
             _open.pickingMode = PickingMode.Ignore;
             RfDom.Icon(_open, "plus", 32);
-            RfDom.Text(_open, "OPEN", "rf-t-label");
+            RfDom.Caps(_open, RfStrings.Get("seat.open"), "rf-t-label");
             this.AddManipulator(new Clickable(() =>
             {
                 if (!_isOpen) return;
@@ -235,7 +235,7 @@ namespace Roomfire.UI.V2
             _name = RfDom.Text(plate, "", "rf-arplate__name rf-t-name");
             _tag = new RfTag();
             plate.Add(_tag);
-            _mvpTag = new RfTag("MVP", RfTagVariant.Ink);
+            _mvpTag = new RfTag(RfStrings.Get("plate.mvp"), RfTagVariant.Ink);
             plate.Add(_mvpTag);
             _stem = RfDom.El(this, "rf-arplate__stem");
             Refresh();
@@ -257,7 +257,7 @@ namespace Roomfire.UI.V2
     [UxmlElement]
     public partial class RfProgressStepper : VisualElement
     {
-        private static readonly string[] Names = { "Found", "Joined", "Syncing", "Ready" };
+        private static readonly string[] Keys = { "join.step.found", "join.step.joined", "join.step.syncing", "join.step.ready" };
         private readonly VisualElement[] _steps = new VisualElement[4];
         private readonly RfIcon[] _checks = new RfIcon[4];
         private readonly RfMeter _meter;
@@ -277,7 +277,7 @@ namespace Roomfire.UI.V2
                 if (k > 0) RfDom.El(this, "rf-pstep__sep");
                 _steps[k] = RfDom.El(this, "rf-pstep__step");
                 _checks[k] = RfDom.Icon(_steps[k], "check", 32);
-                RfDom.Caps(_steps[k], Names[k], "rf-pstep__text rf-t-label");
+                RfDom.Caps(_steps[k], RfStrings.Get(Keys[k]), "rf-pstep__text rf-t-label");
                 if (k == 2) Add(_meter);
             }
             Refresh();

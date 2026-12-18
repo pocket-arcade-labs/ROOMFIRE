@@ -134,10 +134,10 @@ namespace Roomfire.UI.V2
             _title = RfDom.Text(_card, "", "rf-dialog__title rf-t-title");
             _body = RfDom.Text(_card, "", "rf-dialog__body rf-t-body");
             var actions = RfDom.El(_card, "rf-dialog__actions");
-            _cancel = new RfButton("Cancel", RfButtonVariant.Tertiary);
+            _cancel = new RfButton(RfStrings.Get("common.cancel"), RfButtonVariant.Tertiary);
             actions.Add(_cancel);
             RfDom.El(actions, "rf-dialog__spacer");
-            _action = new RfButton("Confirm", RfButtonVariant.Secondary);
+            _action = new RfButton(RfStrings.Get("common.confirm"), RfButtonVariant.Secondary);
             actions.Add(_action);
             _cancel.clicked += () => cancelled?.Invoke();
             _action.clicked += () => confirmed?.Invoke();

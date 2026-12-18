@@ -52,7 +52,7 @@ namespace Roomfire.UI.V2
             RfDom.Show(_rail, _current);
             bool best = !off && _bestFor > 0;
             _rule.text = off ? _unavailable : _ruleText;
-            _best.text = "BEST FOR " + _bestFor;
+            _best.text = UiText.Caps(RfStrings.Format("mode.best_for", _bestFor));
             RfDom.Show(_rule, !best);
             RfDom.Show(_bestBox, best);
         }

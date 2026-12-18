@@ -1,0 +1,31 @@
+# ROOMFIRE UI v2 strings: English (v1). One "key = value" per line; {0} and {1} are arguments.
+# Sentence case: the UI capitalises Latin at display. Hebrew (he.txt, v1.1) falls back to these
+# key by key. Every key the v2 controls use must be here (UiStringsTests checks it).
+
+common.cancel = Cancel
+common.confirm = Confirm
+common.ok = OK
+
+seat.open = Open
+seat.status.needs_sync = Needs sync
+seat.status.synced = Synced
+seat.status.at_base = At base
+# "Rejoining" fits the fixed 276-unit seat; the full-screen card says "Reconnecting".
+seat.status.rejoining = Rejoining
+seat.status.host = Host
+
+plate.mvp = MVP
+
+join.step.found = Found
+join.step.joined = Joined
+join.step.syncing = Syncing
+join.step.ready = Ready
+
+mode.best_for = Best for {0}
+
+toast.joined = {0} joined
+toast.joined.two = {0} and {1} joined
+toast.joined.many = {0} and {1} others joined
+toast.left = {0} left
+toast.left.two = {0} and {1} left
+toast.left.many = {0} and {1} others left
