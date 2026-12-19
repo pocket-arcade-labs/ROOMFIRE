@@ -56,7 +56,7 @@ namespace Roomfire.UI.V2
     [UxmlElement]
     public partial class RfToastHost : VisualElement
     {
-        private readonly VisualElement _toast;
+        private readonly VisualElement _toast, _text;
         private readonly RfIcon _icon;
         private readonly Label _title, _detail;
         private IVisualElementScheduledItem _tick;
@@ -80,6 +80,7 @@ namespace Roomfire.UI.V2
             _icon = RfDom.Icon(_toast, "info", 0, "rf-toast__icon rf-ic-40");
             var text = RfDom.El(_toast, "rf-toast__text");
             text.pickingMode = PickingMode.Ignore;
+            _text = text;
             _title = RfDom.Text(text, "", "rf-toast__title rf-t-label");
             _detail = RfDom.Text(text, "", "rf-toast__detail rf-t-body");
             RfDom.Show(_toast, false);
@@ -150,18 +151,21 @@ namespace Roomfire.UI.V2
                         _leaving = true;
                         _toast.AddToClassList("rf-toast--leave");
                         _toast.schedule.Execute(() => { if (g == _generation) Enter(toast, g); })
-                            .ExecuteLater(UiMotionSpec.FallbackAfter(UiMotionSpec.DialogOut));
+                            .ExecuteLater(UiMotionSpec.FallbackAfter(UiMotionSpec.ToastOut));
                     }
                     else Enter(toast, g);
                     break;
                 case UiToastChange.Updated:
-                    Fill(toast.Text, toast.Detail, toast.IsWarning, true);
+                    // A merge ("DANA and 2 others joined") crossfades the words; the plate's width follows at
+                    // once (a width tween would re-layout every frame).
+                    if (visible && panel != null) RfMotion.Crossfade(_text, () => Fill(toast.Text, toast.Detail, toast.IsWarning, true));
+                    else Fill(toast.Text, toast.Detail, toast.IsWarning, true);
                     break;
                 case UiToastChange.Hidden:
                     _leaving = true;
                     _toast.AddToClassList("rf-toast--leave");
                     _toast.schedule.Execute(() => { if (g == _generation) { RfDom.Show(_toast, false); _leaving = false; } })
-                        .ExecuteLater(UiMotionSpec.FallbackAfter(UiMotionSpec.DialogOut));
+                        .ExecuteLater(UiMotionSpec.FallbackAfter(UiMotionSpec.ToastOut));
                     break;
             }
             Run();

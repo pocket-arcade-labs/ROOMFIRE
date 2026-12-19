@@ -1,5 +1,7 @@
 /* ROOMFIRE UI v2 components (spec 2.5). Built by the controls in Scripts/UI/V2; the class
-   names are the contract with tools/ui/uxml_preview.py. Spacing scale 4 8 12 16 24 32 48 64.
+   names are the contract with tools/ui/uxml_preview.py. Spacing scale 4 8 12 16 24 32 48 64
+   (--rf-sp-*); every margin or padding off it says why on its line ("optical: ..."). Sizes
+   (widths, heights, offsets of hit boxes) are not spacing.
    USS has no gap, box-shadow or pseudo-elements: gaps are margins, insets are borders (UI
    Toolkit boxes are border-box) and rails/underlines are child elements. */
 
@@ -63,7 +65,7 @@
 .rf-btn {
     min-height: 128px; flex-shrink: 0;
     flex-direction: column; align-items: center; justify-content: center;
-    padding: var(--rf-sp-16) 36px; border-radius: var(--rf-r);
+    padding: var(--rf-sp-16) var(--rf-sp-32); border-radius: var(--rf-r);
     border-color: rgba(0, 0, 0, 0);
     transition-property: scale, background-color, opacity;
     transition-duration: 120ms; transition-timing-function: ease-out-cubic; /* spec: Release */
@@ -73,7 +75,7 @@
 .rf-btn__row { flex-direction: row; align-items: center; justify-content: center; max-width: 100%; }
 .rf-btn__icon { margin-right: var(--rf-sp-16); }
 .rf-btn__label { white-space: normal; -unity-text-align: middle-center; flex-shrink: 1; }
-.rf-btn__sub { white-space: normal; letter-spacing: 1px; margin-top: 6px; -unity-text-align: middle-center; }
+.rf-btn__sub { white-space: normal; letter-spacing: 1px; margin-top: var(--rf-sp-4); -unity-text-align: middle-center; }
 .rf-btn--start { align-items: flex-start; }
 /* LARGE and LARGEST: 24 a side, so a 3-column bar button keeps its label on one line */
 .rf-text--l .rf-btn, .rf-text--xl .rf-btn { padding-left: var(--rf-sp-24); padding-right: var(--rf-sp-24); }
@@ -94,7 +96,7 @@
     border-width: var(--rf-stroke); border-color: var(--rf-paper-ink);
 }
 .rf-btn--inline { min-height: 96px; min-width: 128px; padding-top: var(--rf-sp-8); padding-bottom: var(--rf-sp-8); }
-.rf-btn--inline.rf-btn--secondary { padding: 0 28px; }
+.rf-btn--inline.rf-btn--secondary { padding: 0 var(--rf-sp-24); }
 
 /* disabled always says why: a quiet plate (the s1 ground with the 8% ink wash over it, so it holds
    on a bright room), ink-3 label, the reason in ink-2. A disabled tertiary stays bare. */
@@ -107,9 +109,15 @@
 .rf-btn--tertiary.rf-btn--disabled { background-color: rgba(0, 0, 0, 0); border-width: 0; }
 
 /* loading: an inline 3-segment meter, width held */
-.rf-btn__meter { position: absolute; left: 0; right: 0; top: 0; bottom: 0; align-items: center; justify-content: center; }
+.rf-btn__meter {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0; align-items: center; justify-content: center; opacity: 0;
+    transition-property: opacity; transition-duration: 120ms; transition-timing-function: linear; /* spec: LabelCrossfade */
+}
 .rf-btn__meter .rf-meter { width: 96px; }
+/* the label and the meter crossfade (120 ms) as the wait ladder passes 400 ms, and back */
+.rf-btn__row, .rf-btn__sub { transition-property: opacity; transition-duration: 120ms; transition-timing-function: linear; } /* spec: LabelCrossfade */
 .rf-btn--metering .rf-btn__row, .rf-btn--metering .rf-btn__sub { opacity: 0; }
+.rf-btn--metering .rf-btn__meter { opacity: 1; }
 .rf-btn--primary .rf-meter__seg { background-color: rgba(14, 15, 16, 0.25); }
 .rf-btn--primary .rf-meter__seg--on { background-color: var(--rf-on-accent); }
 /* progress on the primary: the bar is ink on the accent (accent on accent would not show) */
@@ -121,8 +129,10 @@
 .rf-btn__bar-fill {
     position: absolute; left: 0; top: 0; bottom: 0; right: 0;
     background-color: var(--rf-accent); transform-origin: left;
-    transition-property: scale; transition-duration: 240ms; transition-timing-function: ease-out-cubic; /* spec: PushIn */
+    transition-property: scale; transition-duration: 240ms; transition-timing-function: ease-out-cubic; /* spec: BarFill */
 }
+/* time-driven progress (STARTS IN, auto-advance): the owner updates it at 30 Hz or less on a linear clock, so no easing lags behind */
+.rf-btn--live .rf-btn__bar-fill { transition-duration: 0ms; }
 
 /* destructive: only inside a confirm dialog, a secondary with the warn icon */
 .rf-btn--destructive .rf-btn__icon { color: var(--rf-ink); }
@@ -132,7 +142,7 @@
     width: 96px; height: 96px; flex-shrink: 0; border-radius: var(--rf-r);
     align-items: center; justify-content: center; color: var(--rf-ink);
     border-color: rgba(0, 0, 0, 0);
-    transition-property: background-color, scale; transition-duration: 120ms; /* spec: Release */
+    transition-property: background-color, scale; transition-duration: 120ms; transition-timing-function: ease-out-cubic; /* spec: Release */
 }
 .rf-ibtn.rf-is-pressed, .rf-ibtn.rf-pin-pressed { background-color: var(--rf-wash); transition-duration: 70ms; } /* spec: Press */
 .rf-ibtn--sec { background-color: var(--rf-s1); border-width: var(--rf-stroke); border-color: var(--rf-line-2); }
@@ -299,7 +309,10 @@
     min-height: 128px; flex-direction: row; align-items: center; padding: 0 32px; flex-shrink: 0;
     background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
 }
-.rf-pstep__step { flex-direction: row; align-items: center; }
+.rf-pstep__step {
+    flex-direction: row; align-items: center;
+    transition-property: color; transition-duration: 120ms; transition-timing-function: linear; /* spec: StatusCrossfade */
+}
 .rf-pstep__step .rf-icon { margin-right: var(--rf-sp-8); color: var(--rf-ok); } /* the check slot is held (visibility) on every step */
 .rf-pstep__text { letter-spacing: 1.5px; white-space: nowrap; }
 .rf-pstep__step--done { color: var(--rf-ink-2); }
@@ -310,11 +323,14 @@
 
 /* ---- 12-segment meter: the ONLY sync-progress form ---- */
 .rf-meter { flex-direction: row; height: 12px; flex-shrink: 0; }
-.rf-meter__seg { flex-grow: 1; flex-basis: 0; background-color: var(--rf-track); margin-left: 4px; }
+.rf-meter__seg {
+    flex-grow: 1; flex-basis: 0; background-color: var(--rf-track); margin-left: 4px;
+    transition-property: background-color; transition-duration: 80ms; transition-timing-function: ease-out-cubic; /* spec: MeterSegment */
+}
 .rf-meter__seg--first { margin-left: 0; }
 .rf-meter__seg--on { background-color: var(--rf-accent); }
 .rf-meter--compact { width: 96px; height: 8px; }
-.rf-meter--compact .rf-meter__seg { margin-left: 2px; }
+.rf-meter--compact .rf-meter__seg { margin-left: 2px; } /* 2: optical, twelve segments in 96 */
 .rf-meter--compact .rf-meter__seg--first { margin-left: 0; }
 
 /* ---- bar: 8 tall; accent for progress, ink for stats; animate scale-x, never width ---- */
@@ -322,10 +338,11 @@
 .rf-bar__fill {
     position: absolute; left: 0; top: 0; bottom: 0; right: 0;
     background-color: var(--rf-accent); transform-origin: left;
-    transition-property: scale; transition-duration: 240ms; transition-timing-function: ease-out-cubic; /* spec: PushIn */
+    transition-property: scale; transition-duration: 240ms; transition-timing-function: ease-out-cubic; /* spec: BarFill */
 }
+.rf-bar--live .rf-bar__fill { transition-duration: 0ms; } /* time-driven: updated at 30 Hz or less on a linear clock */
 .rf-bar--stat .rf-bar__fill { background-color: var(--rf-ink); }
-.rf-bar__tick { position: absolute; top: -8px; width: 4px; height: 24px; margin-left: -2px; background-color: var(--rf-ink-2); }
+.rf-bar__tick { position: absolute; top: -8px; width: 4px; height: 24px; margin-left: -2px; /* -2 centres the 4u tick on its value */ background-color: var(--rf-ink-2); }
 .rf-stat { margin-bottom: var(--rf-sp-32); }
 .rf-stat__hd { flex-direction: row; flex-wrap: wrap; align-items: center; margin-bottom: var(--rf-sp-12); }
 .rf-stat__name { letter-spacing: 1px; flex-shrink: 1; white-space: normal; }
@@ -341,7 +358,7 @@
 .rf-toggle {
     width: 96px; height: 52px; border-radius: 26px; flex-shrink: 0;
     background-color: var(--rf-track);
-    transition-property: background-color; transition-duration: 120ms; /* spec: ToggleKnob */
+    transition-property: background-color; transition-duration: 120ms; transition-timing-function: ease-out-cubic; /* spec: ToggleKnob */
 }
 .rf-toggle__knob {
     position: absolute; top: 6px; left: 6px; width: 40px; height: 40px; border-radius: 20px;
@@ -353,7 +370,7 @@
 
 /* ---- segmented: 96 tall; on = s3 + 4u ink underline ---- */
 .rf-seg {
-    min-height: 96px; flex-direction: row; padding: 6px; flex-shrink: 0;
+    min-height: 96px; flex-direction: row; padding: 6px; flex-shrink: 0; /* 6: optical, items nest inside the 6 radius */
     border-radius: var(--rf-r); background-color: var(--rf-wash);
     border-width: var(--rf-hair); border-color: var(--rf-line);
 }
@@ -373,7 +390,7 @@
 .rf-seg__under {
     position: absolute; left: 12px; right: 12px; bottom: 8px; height: var(--rf-bracket);
     background-color: var(--rf-ink); opacity: 0;
-    transition-property: opacity, scale; transition-duration: 140ms; scale: 0.6 1; /* spec: SegmentUnderline */
+    transition-property: opacity, scale; transition-duration: 140ms; transition-timing-function: ease-out-cubic; scale: 0.6 1; /* spec: SegmentUnderline */
 }
 .rf-seg__item--on { background-color: var(--rf-s3); color: var(--rf-ink); }
 .rf-seg__item--on .rf-seg__under { opacity: 1; scale: 1 1; }
@@ -410,7 +427,7 @@
     position: absolute; left: 0; right: 0; top: 45px; height: 6px; background-color: var(--rf-ink);
     transform-origin: left;
 }
-.rf-slider__tick { position: absolute; top: 60px; width: 2px; height: 12px; margin-left: -1px; background-color: var(--rf-line-2); }
+.rf-slider__tick { position: absolute; top: 60px; width: 2px; height: 12px; margin-left: -1px; /* -1 centres the 2u tick */ background-color: var(--rf-line-2); }
 .rf-slider__thumb {
     position: absolute; top: 24px; width: 24px; height: 48px; margin-left: -12px;
     border-radius: 4px; background-color: var(--rf-ink);
@@ -468,13 +485,13 @@
     min-height: 96px; flex-direction: row; align-items: center; padding: 0 32px 0 24px;
     background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
     max-width: 1200px;
-    transition-property: opacity, translate; transition-duration: 200ms; transition-timing-function: ease-out-cubic; /* spec: DialogIn */
+    transition-property: opacity, translate; transition-duration: 200ms; transition-timing-function: ease-out-cubic; /* spec: ToastIn */
 }
 .rf-toast__text { margin-left: var(--rf-sp-16); justify-content: center; flex-shrink: 1; padding: var(--rf-sp-16) 0; }
 .rf-toast__title { letter-spacing: 1.5px; white-space: normal; }
 .rf-toast__detail { color: var(--rf-ink-2); white-space: normal; }
 .rf-toast--from { opacity: 0; translate: 0 -16px; transition-duration: 0ms; } /* the from state lands at once; dropping it travels */
-.rf-toast--leave { opacity: 0; translate: 0 -16px; transition-duration: 140ms; transition-timing-function: ease-in-cubic; } /* spec: DialogOut */
+.rf-toast--leave { opacity: 0; translate: 0 -16px; transition-duration: 140ms; transition-timing-function: ease-in-cubic; } /* spec: ToastOut */
 .rf-toast--warn .rf-toast__icon { color: var(--rf-ink); }
 
 /* ---- dialog: 760 wide on the focus scrim ---- */
@@ -485,12 +502,12 @@
 }
 .rf-sheet-layer { align-items: flex-end; }
 .rf-dialog {
-    width: 760px; padding: 40px 40px 32px 40px;
+    width: 760px; padding: 40px 40px var(--rf-sp-32) 40px; /* 40: optical, the dialog card gets more air than a plate */
     background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
 }
 .rf-dialog__title { white-space: normal; }
 .rf-dialog__body { margin-top: var(--rf-sp-16); white-space: normal; }
-.rf-dialog__actions { flex-direction: row; align-items: center; margin-top: 40px; flex-wrap: wrap; }
+.rf-dialog__actions { flex-direction: row; align-items: center; margin-top: var(--rf-sp-32); flex-wrap: wrap; }
 .rf-dialog__actions .rf-btn--tertiary { margin-left: -8px; }
 /* a start-aligned tertiary hangs its label on the card's text edge (the action's padding is 24) */
 .rf-ecard__actions .rf-btn--tertiary.rf-btn--start { margin-left: -24px; }
@@ -587,13 +604,13 @@
 .rtl .rf-pstep__meter { margin-left: 0; margin-right: var(--rf-sp-24); }
 .rtl .rf-meter__seg { margin-left: 0; margin-right: 4px; }
 .rtl .rf-meter__seg--first { margin-right: 0; }
-.rtl .rf-meter--compact .rf-meter__seg { margin-left: 0; margin-right: 2px; }
+.rtl .rf-meter--compact .rf-meter__seg { margin-left: 0; margin-right: 2px; } /* optical, as above */
 .rtl .rf-meter--compact .rf-meter__seg--first { margin-right: 0; }
 .rtl .rf-stat__value { margin-left: 0; margin-right: var(--rf-sp-12); }
 .rtl.rf-text--l .rf-stat__value, .rtl.rf-text--xl .rf-stat__value { margin-right: 0; }
 .rtl .rf-stat__delta { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-12); }
 .rtl .rf-stat__delta .rf-icon { margin-right: 0; margin-left: var(--rf-sp-4); }
-.rtl .rf-seg__item { margin-left: 0; margin-right: 6px; }
+.rtl .rf-seg__item { margin-left: 0; margin-right: 6px; } /* optical, as above */
 .rtl .rf-seg__item--first { margin-right: 0; }
 .rtl .rf-tab__text { margin-left: 0; margin-right: var(--rf-sp-16); }
 .rtl .rf-field__hint { left: auto; right: var(--rf-sp-24); }

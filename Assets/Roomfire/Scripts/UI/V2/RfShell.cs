@@ -392,7 +392,7 @@ namespace Roomfire.UI.V2
             {
                 TopBand.Nav = s.Nav;
                 bool same = TopBand.Eyebrow == UiText.Caps(s.Eyebrow ?? "") && TopBand.Title == UiText.Caps(s.Title);
-                if (!same) Crossfade(bandWasShown ? TopBand.Q(className: "rf-topband__titles") : null, () =>
+                if (!same) RfMotion.Crossfade(bandWasShown ? TopBand.Q(className: "rf-topband__titles") : null, () =>
                 {
                     TopBand.Eyebrow = s.Eyebrow;
                     TopBand.Title = s.Title;
@@ -410,7 +410,7 @@ namespace Roomfire.UI.V2
                 bool same = PrimaryButton.Text == (p.Text ?? "") && PrimaryButton.IconName == p.Icon;
                 bool subOnly = same && PrimaryButton.Sub != (p.Sub ?? "");
                 if (subOnly && p.Live) PrimaryButton.Sub = p.Sub;
-                else if (!same || subOnly) Crossfade(primaryWasShown ? PrimaryButton.Q(className: "rf-btn__row") : null, () =>
+                else if (!same || subOnly) RfMotion.Crossfade(primaryWasShown ? PrimaryButton.Q(className: "rf-btn__row") : null, () =>
                 {
                     PrimaryButton.Text = p.Text;
                     PrimaryButton.Sub = p.Sub;
@@ -429,57 +429,6 @@ namespace Roomfire.UI.V2
             if (want) RfMotion.Show(e, RfMove.Fade);
             else RfMotion.Hide(e, RfMove.Fade);
             UpdateInsets();
-        }
-
-        /// <summary>
-        /// Label change on chrome that stays: a true 120 ms crossfade. A ghost copy of the old labels sits
-        /// exactly over them and fades out while the new ones fade in, so the button never goes blank.
-        /// Null applies at once.
-        /// </summary>
-        private static void Crossfade(VisualElement e, Action apply, VisualElement also = null)
-        {
-            if (e == null || e.panel == null) { apply(); return; }
-            var ghosts = new List<VisualElement>();
-            foreach (var src in also == null ? new[] { e } : new[] { e, also })
-            {
-                if (src.resolvedStyle.display == DisplayStyle.None || src.parent == null) continue;
-                var g = Ghost(src);
-                g.style.position = Position.Absolute;
-                // From world space, so a pressed (scaled) or translated button still gets its ghost exactly
-                // over the old labels; absolute offsets start inside the parent's border.
-                var at = src.parent.WorldToLocal(src.worldBound.position);
-                g.style.left = at.x - src.parent.resolvedStyle.borderLeftWidth;
-                g.style.top = at.y - src.parent.resolvedStyle.borderTopWidth;
-                g.style.width = src.layout.width;
-                g.style.height = src.layout.height;
-                g.style.marginLeft = g.style.marginTop = g.style.marginRight = g.style.marginBottom = 0;
-                g.pickingMode = PickingMode.Ignore;
-                src.parent.Add(g);
-                ghosts.Add(g);
-            }
-            apply();
-            foreach (var g in ghosts)
-            {
-                var gg = g;
-                RfMotion.Hide(gg, RfMove.Fade, () => gg.RemoveFromHierarchy());
-            }
-            RfMotion.Show(e, RfMove.Fade);
-            if (also != null) RfMotion.Show(also, RfMove.Fade);
-        }
-
-        // A static copy of a subtree's labels and icons with the same classes (no handlers).
-        private static VisualElement Ghost(VisualElement src)
-        {
-            VisualElement copy;
-            if (src is Label l) copy = new Label(l.text);
-            else if (src is RfIcon i) copy = new RfIcon(i.Icon, i.Size);
-            else copy = new VisualElement();
-            foreach (var c in src.GetClasses()) copy.AddToClassList(c);
-            copy.RemoveFromClassList("rf-m--off");
-            copy.style.display = src.resolvedStyle.display;
-            if (!(src is RfIcon))
-                foreach (var child in src.Children()) copy.Add(Ghost(child));
-            return copy;
         }
 
         private UiScreenEntry Entry(string id)

@@ -41,7 +41,7 @@ namespace Roomfire.UI.V2
         // A row tap on a disabled toggle: the same answer as a tap on the toggle.
         internal void Reject()
         {
-            UiFeedback.Play(UiCues.Reject);
+            UiFeedback.PlayFrom(UiCues.Reject, this);
             if (!string.IsNullOrEmpty(DisabledReason)) RfShell.Of(this)?.ShowReason(DisabledReason);
         }
     }
@@ -104,10 +104,11 @@ namespace Roomfire.UI.V2
         public void Select(int index, bool notify)
         {
             bool moved = index != _selected;
+            int direction = System.Math.Sign(index - _selected);
             _selected = index;
             for (int k = 0; k < _items.Count; k++) RfDom.SetClass(_items[k], "rf-seg__item--on", k == index);
             if (!notify || !moved) return;
-            UiFeedback.Play(UiCues.Select);
+            UiFeedback.PlaySelect(direction);
             changed?.Invoke(index);
         }
     }
@@ -160,6 +161,7 @@ namespace Roomfire.UI.V2
         public void Select(int index, bool notify)
         {
             bool moved = index != _selected;
+            int direction = System.Math.Sign(index - _selected);
             _selected = index;
             for (int k = 0; k < _tabs.Count; k++)
             {
@@ -167,7 +169,7 @@ namespace Roomfire.UI.V2
                 RfDom.Show(_tabs[k][0], k == index);
             }
             if (!notify || !moved) return;
-            UiFeedback.Play(UiCues.Select);
+            UiFeedback.PlaySelect(direction);
             changed?.Invoke(index);
         }
     }
@@ -221,10 +223,11 @@ namespace Roomfire.UI.V2
         public void Select(int index, bool notify)
         {
             bool moved = index != _selected;
+            int direction = System.Math.Sign(index - _selected);
             _selected = index;
             for (int k = 0; k < _tabs.Count; k++) RfDom.SetClass(_tabs[k], "rf-btab--on", k == index);
             if (!notify || !moved) return;
-            UiFeedback.Play(UiCues.Select);
+            UiFeedback.PlaySelect(direction);
             changed?.Invoke(index);
         }
     }
@@ -335,7 +338,7 @@ namespace Roomfire.UI.V2
                 _tracking = false;
                 _pointer = -1;
                 if (_dragging) return;
-                UiFeedback.Play(UiCues.Reject);
+                UiFeedback.PlayFrom(UiCues.Reject, this);
                 if (!string.IsNullOrEmpty(DisabledReason)) RfShell.Of(this)?.ShowReason(DisabledReason);
                 return;
             }
@@ -353,21 +356,22 @@ namespace Roomfire.UI.V2
             if (RfTheme.Rtl(this)) t = 1f - t;
             float v = Snap(Mathf.Clamp01(t));
             if (Mathf.Approximately(v, _value)) return;
+            int direction = v > _value ? 1 : -1;
             _value = v;
             Layout();
-            TickHaptic();
+            TickHaptic(direction);
             changed?.Invoke(_value);
         }
 
         // Selection at 10% ticks and the ends, once per crossing: the finger must move 2% past a tick
         // before the same tick can fire again.
-        private void TickHaptic()
+        private void TickHaptic(int direction)
         {
             int nearest = Mathf.RoundToInt(_value * 10f);
             if (Mathf.Abs(_value * 10f - nearest) > TickHysteresis * 10f) return;
             if (nearest == _lastTick) return;
             _lastTick = nearest;
-            UiFeedback.Play(UiCues.Select);
+            UiFeedback.PlaySelect(direction);
         }
 
         private void Layout()

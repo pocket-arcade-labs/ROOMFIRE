@@ -65,6 +65,33 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void ARejectOnAnotherControlStillAnswers()
+        {
+            var g = new UiCueGate();
+            UiCues.TryGet(UiCues.Reject, out var reject);
+            Assert.That(g.Evaluate(reject, 0, "start", out _), Is.True);
+            Assert.That(g.Evaluate(reject, 300, "start", out _), Is.False, "the same control, inside 1.5 s");
+            Assert.That(g.Evaluate(reject, 400, "lock-teams", out var h), Is.True, "a different control");
+            Assert.That(h, Is.EqualTo(UiHaptic.Warning));
+        }
+
+        [Test]
+        public void TheSelectPitchRunIsBoundedAndDirectional()
+        {
+            var run = new UiSelectRun();
+            Assert.That(run.Next(0, +1), Is.EqualTo(0), "a run starts at the root");
+            Assert.That(run.Next(100, +1), Is.EqualTo(1));
+            Assert.That(run.Next(200, -1), Is.EqualTo(0), "minus falls");
+            Assert.That(run.Next(300, -1), Is.EqualTo(-1));
+            int last = 0;
+            for (int k = 0; k < 20; k++) last = run.Next(400 + 100 * k, +1);
+            Assert.That(last, Is.EqualTo(UiSelectRun.MaxSteps), "a held plus never climbs out of the octave");
+            Assert.That(run.Next(400 + 100 * 19 + 700, +1), Is.EqualTo(0), "600 ms of quiet starts a new run");
+            Assert.That(UiSelectRun.PitchOf(UiSelectRun.MaxSteps), Is.LessThan(2f));
+            Assert.That(UiSelectRun.PitchOf(-1), Is.EqualTo(System.Math.Pow(2, -2 / 12.0)).Within(1e-5));
+        }
+
+        [Test]
         public void AMomentHapticHeldByTheRateLimitIsDeferredNotLost()
         {
             var g = new UiCueGate();

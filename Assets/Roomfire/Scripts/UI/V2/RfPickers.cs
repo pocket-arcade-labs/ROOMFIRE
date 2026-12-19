@@ -44,7 +44,7 @@ namespace Roomfire.UI.V2
             _best = RfDom.Text(_bestBox, "", "rf-t-label");
             RfPress.Attach(this, () => _unavailable.Length > 0, () =>
             {
-                if (!_picked) UiFeedback.Play(UiCues.Select);
+                if (!_picked) UiFeedback.PlaySelect(0);
                 clicked?.Invoke();
             }, () => null).ExplainWhenDisabled(() => _unavailable.Length > 0, () => _unavailable);
             Refresh();
@@ -113,7 +113,7 @@ namespace Roomfire.UI.V2
             _name = RfDom.Text(this, "", "rf-weapon__name rf-t-label");
             RfPress.Attach(this, null, () =>
             {
-                if (!_picked) UiFeedback.Play(UiCues.Select);
+                if (!_picked) UiFeedback.PlaySelect(0);
                 clicked?.Invoke();
             }, () => null);
             Equipped = false;
@@ -166,8 +166,8 @@ namespace Roomfire.UI.V2
             _value = RfDom.Text(ctl, "", "rf-stepper__value rf-t-data rf-t-data--48");
             _plus = new RfIconButton("plus", true, repeat: true);
             ctl.Add(_plus);
-            _minus.clicked += () => { if (_model.Decrement()) { _raw = _model.Value; Changed(); } };
-            _plus.clicked += () => { if (_model.Increment()) { _raw = _model.Value; Changed(); } };
+            _minus.clicked += () => { if (_model.Decrement()) { _raw = _model.Value; Changed(-1); } };
+            _plus.clicked += () => { if (_model.Increment()) { _raw = _model.Value; Changed(+1); } };
             Refresh();
         }
 
@@ -181,9 +181,10 @@ namespace Roomfire.UI.V2
             Refresh();
         }
 
-        private void Changed()
+        // ui.select climbs on plus and falls on minus, inside its run (UiSelectRun).
+        private void Changed(int direction)
         {
-            UiFeedback.Play(UiCues.Select);
+            UiFeedback.PlaySelect(direction);
             Refresh();
             changed?.Invoke(_model);
         }

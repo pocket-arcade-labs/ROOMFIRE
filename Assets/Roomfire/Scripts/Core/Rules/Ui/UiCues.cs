@@ -207,6 +207,7 @@ namespace Roomfire.Core
         private double _lastHaptic = double.NegativeInfinity;
         private double _lastWeaponPulse = double.NegativeInfinity;
         private UiHaptic _deferred = UiHaptic.None;
+        private string _deferredCue;
         private double _deferredAt;
 
         public UiVibration Vibration { get; set; } = UiVibration.Ui;
@@ -218,13 +219,21 @@ namespace Roomfire.Core
         /// Whether the cue plays at all (false inside its coalesce window), and if so which haptic fires
         /// with it (None when the gate holds it back).
         /// </summary>
-        public bool Evaluate(in UiCue cue, double nowMs, out UiHaptic haptic)
+        public bool Evaluate(in UiCue cue, double nowMs, out UiHaptic haptic) => Evaluate(cue, nowMs, null, out haptic);
+
+        /// <summary>
+        /// As <see cref="Evaluate(in UiCue, double, out UiHaptic)"/>, with the coalesce window kept per
+        /// <paramref name="source"/> (a control): ui.reject stays quiet for repeats on one control but still
+        /// answers a blocked tap on a different control within its 1.5 s.
+        /// </summary>
+        public bool Evaluate(in UiCue cue, double nowMs, string source, out UiHaptic haptic)
         {
             haptic = UiHaptic.None;
             if (!cue.IsValid) return false;
-            if (cue.CoalesceMs > 0 && _lastPlayed.TryGetValue(cue.Id, out double last) && nowMs - last < cue.CoalesceMs)
+            string key = source == null ? cue.Id : cue.Id + "#" + source;
+            if (cue.CoalesceMs > 0 && _lastPlayed.TryGetValue(key, out double last) && nowMs - last < cue.CoalesceMs)
                 return false;
-            _lastPlayed[cue.Id] = nowMs;
+            _lastPlayed[key] = nowMs;
 
             if (cue.Haptic == UiHaptic.None || Vibration == UiVibration.Off) return true;
             int n = _repeats.TryGetValue(cue.Id, out int r) ? r + 1 : 1;
@@ -235,6 +244,7 @@ namespace Roomfire.Core
                 if (IsMoment(cue.Haptic) && Rank(cue.Haptic) >= Rank(_deferred))
                 {
                     _deferred = cue.Haptic;
+                    _deferredCue = cue.Id;
                     _deferredAt = nowMs;
                 }
                 return true;
@@ -248,8 +258,12 @@ namespace Roomfire.Core
         public bool HasDeferred => _deferred != UiHaptic.None;
 
         /// <summary>The deferred haptic once the rate limit and weapon yield allow it, else None.</summary>
-        public UiHaptic TakeDeferred(double nowMs)
+        public UiHaptic TakeDeferred(double nowMs) => TakeDeferred(nowMs, out _);
+
+        /// <summary>As <see cref="TakeDeferred(double)"/>, with the id of the cue it belongs to (the haptics layer maps cue to pattern).</summary>
+        public UiHaptic TakeDeferred(double nowMs, out string cueId)
         {
+            cueId = _deferredCue;
             if (_deferred == UiHaptic.None) return UiHaptic.None;
             if (nowMs - _deferredAt > DeferMaxMs || Vibration == UiVibration.Off)
             {
@@ -269,5 +283,31 @@ namespace Roomfire.Core
 
         /// <summary>Starts a repeating cue's count again (a new sync attempt counts samples from one).</summary>
         public void ResetRepeats(string id) => _repeats.Remove(id);
+    }
+
+    /// <summary>
+    /// ui.select's pitch (cue sheet): a run of selects climbs or falls two semitones per step in the
+    /// direction of the change (+1 up a set or on a stepper's plus, -1 down or minus), at most five steps
+    /// either way; 600 ms without a select starts a new run at the root. Bounded, so a held stepper never
+    /// climbs out of the octave, and directional, so minus never sounds like plus.
+    /// </summary>
+    public sealed class UiSelectRun
+    {
+        public const int SemitonesPerStep = 2;
+        public const int MaxSteps = 5;
+        public const double ResetMs = 600;
+        private int _step;
+        private double _last = double.NegativeInfinity;
+
+        /// <summary>The step of this select in its run (-5 to 5); its pitch is 2^(2 step / 12).</summary>
+        public int Next(double nowMs, int direction)
+        {
+            if (nowMs - _last > ResetMs) _step = 0;
+            else _step = Math.Max(-MaxSteps, Math.Min(MaxSteps, _step + Math.Sign(direction)));
+            _last = nowMs;
+            return _step;
+        }
+
+        public static float PitchOf(int step) => (float)Math.Pow(2.0, step * SemitonesPerStep / 12.0);
     }
 }

@@ -206,7 +206,7 @@ namespace Roomfire.UI.V2
                 if (_blockedAtDown && !repeat)
                 {
                     string cue = RejectCue != null ? RejectCue() : UiCues.Reject;
-                    if (cue != null) UiFeedback.Play(cue);
+                    if (cue != null) UiFeedback.PlayFrom(cue, _e); // per control: a second control still answers
                     Rejected?.Invoke();
                 }
                 return;
@@ -303,8 +303,17 @@ namespace Roomfire.UI.V2
         /// <summary>Why it is disabled ("Needs 2 more synced"); shown as the sub-line and toasted on a tap.</summary>
         [UxmlAttribute("disabled-reason")] public string DisabledReason { get => _disabledReason; set { _disabledReason = value; Refresh(); } }
         [UxmlAttribute("loading")] public bool Loading { get => _loading; set { _loading = value; Refresh(); } }
-        /// <summary>0 to 1 shows the progress underline; below 0 hides it.</summary>
+        /// <summary>
+        /// 0 to 1 shows the progress underline; below 0 hides it. On a secondary it is accent (spec 2.5);
+        /// on the persistent primary (STARTS IN) it is drawn in on-accent ink, since accent on accent can't show.
+        /// </summary>
         [UxmlAttribute("progress")] public float Progress { get => _progress; set { _progress = value; Refresh(); } }
+        /// <summary>
+        /// Time-driven progress (STARTS IN, scoreboard auto-advance): the underline follows each update with no
+        /// easing, so it never lags; the owner updates it at 30 Hz or less from a linear clock.
+        /// </summary>
+        [UxmlAttribute("progress-live")] public bool ProgressLive { get => _progressLive; set { _progressLive = value; RfDom.SetClass(this, "rf-btn--live", value); } }
+        private bool _progressLive;
         [UxmlAttribute("destructive")] public bool Destructive { get => _destructive; set { _destructive = value; Refresh(); } }
         [UxmlAttribute("align-start")] public bool AlignStart { get => _alignStart; set { _alignStart = value; Refresh(); } }
         /// <summary>Shows the pressed state without a touch (the component gallery).</summary>
@@ -404,10 +413,10 @@ namespace Roomfire.UI.V2
             }
             // Wait ladder (spec 3R): up to 400 ms the label holds; after that the meter replaces it, width held.
             // Without a panel (the gallery's static state) the meter shows at once.
+            // The label and the meter crossfade (USS, 120 ms): the meter stays in the tree while it fades.
             if (!_loading)
             {
                 RfDom.SetClass(this, "rf-btn--metering", false);
-                if (_meter != null) RfDom.Show(_meter, false);
                 _loadingTick?.Pause();
                 _loadingTick = null;
             }
@@ -420,7 +429,7 @@ namespace Roomfire.UI.V2
                 }
                 else
                 {
-                    RfDom.Show(_meter, false);
+                    RfDom.Show(_meter, true);
                     _loadingStart = Time.realtimeSinceStartup;
                     _loadingTick = schedule.Execute(() =>
                     {
@@ -428,7 +437,6 @@ namespace Roomfire.UI.V2
                         double ms = (Time.realtimeSinceStartup - _loadingStart) * 1000.0;
                         bool meter = UiWaitLadder.Stage(ms) >= UiWaitStage.Meter;
                         RfDom.SetClass(this, "rf-btn--metering", meter);
-                        RfDom.Show(_meter, meter);
                         _meterBar.Value = UiWaitLadder.MeterSegment(ms) + 1;
                     }).Every(UiMotionSpec.TextUpdateInterval);
                 }
@@ -600,6 +608,9 @@ namespace Roomfire.UI.V2
 
         [UxmlAttribute("value")] public float Value { get => _value; set { _value = value; _fill.style.scale = new Scale(new Vector3(Mathf.Clamp01(value), 1f, 1f)); } }
         [UxmlAttribute("stat")] public bool Stat { get => _stat; set { _stat = value; RfDom.SetClass(this, "rf-bar--stat", value); } }
+        /// <summary>Time-driven (a countdown, auto-advance): no easing; update it at 30 Hz or less from a linear clock.</summary>
+        [UxmlAttribute("live")] public bool Live { get => _live; set { _live = value; RfDom.SetClass(this, "rf-bar--live", value); } }
+        private bool _live;
         /// <summary>The equipped weapon's value, as a tick; below 0 hides it.</summary>
         [UxmlAttribute("tick")]
         public float Tick

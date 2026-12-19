@@ -216,6 +216,59 @@ namespace Roomfire.UI.V2
             });
         }
 
+        /// <summary>
+        /// A change in place as a true 120 ms crossfade (spec 4): a ghost copy of the old labels and icons
+        /// sits exactly over them and fades out while the new ones fade in, so nothing goes blank (the
+        /// primary's label, a status tag, a merged toast). <paramref name="apply"/> makes the change; an
+        /// element it hides stays hidden. Null, or no panel, applies at once.
+        /// </summary>
+        public static void Crossfade(VisualElement e, Action apply, VisualElement also = null)
+        {
+            if (e == null || e.panel == null) { apply(); return; }
+            var ghosts = new List<VisualElement>();
+            foreach (var src in also == null ? new[] { e } : new[] { e, also })
+            {
+                if (src.resolvedStyle.display == DisplayStyle.None || src.parent == null) continue;
+                var g = Ghost(src);
+                g.style.position = Position.Absolute;
+                // From world space, so a pressed (scaled) or translated button still gets its ghost exactly
+                // over the old labels; absolute offsets start inside the parent's border.
+                var at = src.parent.WorldToLocal(src.worldBound.position);
+                g.style.left = at.x - src.parent.resolvedStyle.borderLeftWidth;
+                g.style.top = at.y - src.parent.resolvedStyle.borderTopWidth;
+                g.style.width = src.layout.width;
+                g.style.height = src.layout.height;
+                g.style.marginLeft = g.style.marginTop = g.style.marginRight = g.style.marginBottom = 0;
+                g.pickingMode = PickingMode.Ignore;
+                src.parent.Add(g);
+                ghosts.Add(g);
+            }
+            apply();
+            foreach (var g in ghosts)
+            {
+                var gg = g;
+                Hide(gg, RfMove.Fade, () => gg.RemoveFromHierarchy());
+            }
+            if (e.style.display != DisplayStyle.None) Show(e, RfMove.Fade);
+            if (also != null && also.style.display != DisplayStyle.None) Show(also, RfMove.Fade);
+        }
+
+        // A static copy of a subtree's labels and icons with the same classes (no handlers).
+        private static VisualElement Ghost(VisualElement src)
+        {
+            VisualElement copy;
+            if (src is Label l) copy = new Label(l.text);
+            else if (src is RfIcon i) copy = new RfIcon(i.Icon, i.Size);
+            else copy = new VisualElement();
+            foreach (var c in src.GetClasses()) copy.AddToClassList(c);
+            copy.RemoveFromClassList("rf-m--off");
+            copy.style.display = src.resolvedStyle.display;
+            if (!(src is RfIcon))
+                foreach (var child in src.Children()) copy.Add(Ghost(child));
+            return copy;
+        }
+
+
         /// <summary>List stagger: 35 ms per item, at most 8 items; none under reduce motion.</summary>
         public static void Stagger(IReadOnlyList<VisualElement> items, RfMove move)
         {

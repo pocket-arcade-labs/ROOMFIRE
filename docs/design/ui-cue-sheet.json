@@ -13,7 +13,8 @@
     "toasts": "2.5 s + 60 ms per character, at most 6 s; merges restart the time, at most 8 s from first shown. Info toasts are silent; warnings sound and buzz once.",
     "scrim": "room .42 to .65 by light level, focus .72 (any open overlay), solid .93; one persistent veil tweens alpha over 200 ms linear.",
     "reduce_motion": "opacity only, 120 ms, everywhere; no travel, scale, count-ups, stagger or overshoot.",
-    "banned": "glow pulses, shimmer, confetti, UI shake, number pops."
+    "banned": "glow pulses, shimmer, confetti, UI shake, number pops.",
+    "screens": "push: the leaving screen travels -16 x over 240 ms (PushIn, ease-out-cubic) and fades in 100 ms (PushOutFade, ease-in); the arriving one waits 40 ms (PushInDelay), then travels from +32 x and fades in together over 200 ms (PushInTravel, ease-out-cubic). pop mirrors it in 140 ms (ui.back). Both start on the same frame; input is held 160 ms (NavInputLock). Reduce motion: the leaving screen fades in 60 ms (ReducedOut), the arriving one fades in 120 ms after it."
   },
   "cues": [
     {
@@ -90,9 +91,9 @@
       "scope": "Personal",
       "trigger": "a selection changed: tab, segmented item, gallery pick, stepper step (never on a re-tap of the same value)",
       "motion": {
-        "property": "underline translate / bracket travel",
-        "from": "old item",
-        "to": "new item",
+        "property": "segmented underline: opacity 0 to 1 and scale .6 to 1, in place under the new item (the picked inset of a gallery swaps with it; reduce motion: opacity only)",
+        "from": "off",
+        "to": "on",
         "ms": 140,
         "easing": "ease-out-cubic",
         "spec": "SegmentUnderline"
@@ -111,7 +112,8 @@
         "every": 1
       },
       "coalesce_ms": 0,
-      "reduce_motion": "opacity only, 120 ms linear"
+      "reduce_motion": "opacity only, 120 ms linear",
+      "one_voice": "Selection controls play only this cue, on a change; no ui.press before it. Step direction: +1 up the set (or +), -1 down (or -); the pitch climbs two semitones per step in a run, at most 5 steps (10 semitones) either way, and resets after 600 ms without a select."
     },
     {
       "id": "ui.toggle.on",
@@ -177,12 +179,24 @@
       "scope": "Personal",
       "trigger": "the shell moved back (back, close, system back), played once by the shell when something moved",
       "motion": {
-        "property": "translate, opacity",
+        "property": "translate, opacity (pop: the leaving screen +32 x, the arriving one from -16 x)",
         "from": "0",
         "to": "+32 x",
         "ms": 140,
-        "easing": "ease-in-cubic",
-        "spec": "Pop"
+        "easing": "ease-out-cubic",
+        "spec": "Pop",
+        "fade": {
+          "ms": 60,
+          "easing": "ease-in",
+          "spec": "PopOutFade"
+        },
+        "arrive": {
+          "ms": 110,
+          "easing": "ease-out-cubic",
+          "spec": "PopInTravel",
+          "delay_ms": 30,
+          "delay_spec": "PopInDelay"
+        }
       },
       "sound": {
         "name": "ui_back",
@@ -342,11 +356,11 @@
         "to": "0, 1",
         "ms": 200,
         "easing": "ease-out-cubic",
-        "spec": "DialogIn",
+        "spec": "ToastIn",
         "exit": {
           "ms": 140,
           "easing": "ease-in-cubic",
-          "spec": "DialogOut"
+          "spec": "ToastOut"
         }
       },
       "sound": null,
@@ -371,11 +385,11 @@
         "to": "0, 1",
         "ms": 200,
         "easing": "ease-out-cubic",
-        "spec": "DialogIn",
+        "spec": "ToastIn",
         "exit": {
           "ms": 140,
           "easing": "ease-in-cubic",
-          "spec": "DialogOut"
+          "spec": "ToastOut"
         }
       },
       "sound": {
@@ -485,7 +499,8 @@
         "from": "n-1/12",
         "to": "n/12",
         "ms": 80,
-        "easing": "ease-out-cubic"
+        "easing": "ease-out-cubic",
+        "spec": "MeterSegment"
       },
       "sound": null,
       "haptic": {
@@ -566,7 +581,7 @@
         "from": "1",
         "to": "0",
         "ms": 160,
-        "easing": "linear",
+        "easing": "ease-in",
         "spec": "LobbyJoin"
       },
       "sound": {
@@ -703,7 +718,8 @@
         "from": "old",
         "to": "new",
         "ms": 600,
-        "easing": "ease-out-cubic"
+        "easing": "ease-out-cubic",
+        "spec": "XpCount"
       },
       "sound": {
         "name": "xp_tick",

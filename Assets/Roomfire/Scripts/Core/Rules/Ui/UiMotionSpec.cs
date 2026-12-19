@@ -59,6 +59,15 @@ namespace Roomfire.Core
         public const int BracketTravel = 180;
         public const int LobbyJoin = 160;
         public const int StatusCrossfade = 120;
+        /// <summary>Toasts enter (y -16 to 0 and a fade) and leave (back up, ease-in) on their own timings.</summary>
+        public const int ToastIn = 200;
+        public const int ToastOut = 140;
+        /// <summary>A bar or progress underline eases to a new value (a stat change, a step of a known job).</summary>
+        public const int BarFill = 240;
+        /// <summary>An XP count-up runs this long (results); reduce motion jumps to the value.</summary>
+        public const int XpCount = 600;
+        /// <summary>A meter segment lights in this long (sync samples, origin progress).</summary>
+        public const int MeterSegment = 80;
         public const int ReducedMotion = 120;
         /// <summary>Under reduce motion a leaving screen fades in this long, and the arriving one starts its 120 ms fade after it.</summary>
         public const int ReducedOut = 60;

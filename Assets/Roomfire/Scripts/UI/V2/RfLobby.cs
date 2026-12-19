@@ -33,11 +33,18 @@ namespace Roomfire.UI.V2
             RfDom.Show(tag, s != RfSeatStatus.None);
         }
 
-        /// <summary>A status change on screen crossfades the tag over 120 ms (spec 4) instead of swapping.</summary>
+        /// <summary>
+        /// A status change on screen is a true 120 ms crossfade (spec 4): the old tag fades out over the
+        /// new one, so the tag never goes blank or cuts. Off a panel, or with no change, it applies at once.
+        /// </summary>
         public static void Change(RfTag tag, RfSeatStatus from, RfSeatStatus to, int sync)
         {
-            Apply(tag, to, sync);
-            if (from != to && to != RfSeatStatus.None && tag.panel != null) RfMotion.Show(tag, RfMove.Fade);
+            if (from != to && tag.panel != null && from != RfSeatStatus.None) RfMotion.Crossfade(tag, () => Apply(tag, to, sync));
+            else
+            {
+                Apply(tag, to, sync);
+                if (from != to && to != RfSeatStatus.None && tag.panel != null) RfMotion.Show(tag, RfMove.Fade);
+            }
         }
 
         public static string MarkIcon(RfTeam t) => t == RfTeam.Ally ? "ally" : t == RfTeam.Enemy ? "enemy" : null;

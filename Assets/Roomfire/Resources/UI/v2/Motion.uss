@@ -66,7 +66,7 @@
 .rf-reduce-motion .rf-m--push-in, .rf-reduce-motion .rf-m--pop-in { transition-delay: 60ms; transition-duration: 120ms; } /* spec: ReducedMotion */
 .rf-reduce-motion .rf-veil { transition-duration: 120ms; } /* spec: ReducedMotion */
 .rf-reduce-motion .rf-seg__under { scale: 1 1; transition-property: opacity; }
-.rf-reduce-motion .rf-br__c { transition-property: opacity; transition-duration: 120ms; translate: 0 0; } /* spec: ReducedMotion */
+.rf-reduce-motion .rf-br__c { transition-property: opacity; transition-duration: 120ms; transition-timing-function: linear; translate: 0 0; } /* spec: ReducedMotion */
 .rf-reduce-motion .rf-br--travel { transition-duration: 0ms; }
 .rf-reduce-motion .rf-btn, .rf-reduce-motion .rf-ibtn { transition-property: background-color; }
 .rf-reduce-motion .rf-btn.rf-press-scale.rf-is-pressed, .rf-reduce-motion .rf-btn.rf-press-scale.rf-pin-pressed,

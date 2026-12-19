@@ -106,5 +106,51 @@ namespace Roomfire.Tests
             }
             Assert.That(n, Is.GreaterThan(15));
         }
+
+        private static readonly string[] Sheets =
+            { "Assets/Roomfire/Resources/UI/v2/Motion.uss", "Assets/Roomfire/Resources/UI/v2/Components.uss" };
+        private static readonly Regex SpecNote = new Regex(@"/\*\s*spec:\s*(\w+)\s*\*/");
+        private static readonly Regex Easing = new Regex(@"transition-timing-function:\s*([^;]+);");
+
+        /// <summary>
+        /// The easing per spec timing agrees between the sheet and the USS: every USS rule that declares a
+        /// transition with a spec note names its easing (no silent "ease" default), and every easing the
+        /// cue sheet gives a spec name is one the USS uses for it.
+        /// </summary>
+        [Test]
+        public void EveryEasingMatchesTheUss()
+        {
+            var uss = new Dictionary<string, HashSet<string>>();
+            foreach (var rel in Sheets)
+            {
+                string path = null;
+                foreach (var start in new[] { Directory.GetCurrentDirectory(), TestContext.CurrentContext.TestDirectory })
+                    for (var dir = new DirectoryInfo(start); dir != null && path == null; dir = dir.Parent)
+                        if (File.Exists(Path.Combine(dir.FullName, rel))) path = Path.Combine(dir.FullName, rel);
+                Assert.IsNotNull(path, rel + " not found");
+                int lineNo = 0;
+                foreach (string line in File.ReadAllLines(path))
+                {
+                    lineNo++;
+                    var note = SpecNote.Match(line);
+                    if (!note.Success) continue;
+                    var ease = Easing.Match(line);
+                    if (line.Contains("transition-property"))
+                        Assert.That(ease.Success, Is.True, $"{rel} line {lineNo}: a spec transition without its easing (the default ease is never meant)");
+                    if (!ease.Success) continue;
+                    if (!uss.TryGetValue(note.Groups[1].Value, out var set)) uss[note.Groups[1].Value] = set = new HashSet<string>();
+                    foreach (var e in ease.Groups[1].Value.Split(',')) set.Add(e.Trim());
+                }
+            }
+            int n = 0;
+            foreach (var kv in Rows())
+                foreach (System.Text.RegularExpressions.Match m in Timed.Matches(kv.Value))
+                {
+                    if (!uss.TryGetValue(m.Groups[3].Value, out var set)) continue;
+                    Assert.That(set, Does.Contain(m.Groups[2].Value), $"cue sheet row {kv.Key}: {m.Groups[3].Value} eases {m.Groups[2].Value}, the USS uses {string.Join(", ", set)}");
+                    n++;
+                }
+            Assert.That(n, Is.GreaterThan(10), "few sheet timings have a USS rule: did the notes go missing?");
+        }
     }
 }
