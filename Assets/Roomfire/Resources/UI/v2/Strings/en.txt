@@ -2,7 +2,9 @@
 # Sentence case: the UI capitalises Latin at display. Hebrew (he.txt, v1.1) falls back to these
 # key by key. Every key the v2 controls use must be here (UiStringsTests checks it).
 
+common.back = Back
 common.cancel = Cancel
+common.close = Close
 common.confirm = Confirm
 common.ok = OK
 common.try_again = Try again
@@ -25,6 +27,13 @@ join.step.syncing = Syncing
 join.step.ready = Ready
 
 mode.best_for = Best for {0}
+
+# Why a name can't be used (UiText.NameProblemKey); the field keeps what it can and says this.
+name.problem.empty = Type a name
+name.problem.too_long = 12 letters at most
+name.problem.controls = That character can't be used
+name.problem.script = Use Latin or Hebrew letters
+name.problem.symbol = Letters, digits and - . ' _ only
 
 # Social toasts: one name, a pair of names, or a name and a count. The count form goes through
 # RfStrings.Plural (CLDR category of the count, {0}; the first name is {1}), so Hebrew can add

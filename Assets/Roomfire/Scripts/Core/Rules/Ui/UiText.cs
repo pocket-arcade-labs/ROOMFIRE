@@ -127,10 +127,29 @@ namespace Roomfire.Core
         }
 
         /// <summary>
-        /// Why a typed name can't be used, or null when it can: Empty, TooLong (over 12), Controls
-        /// (control, bidi or zero-width characters, which could reorder or hide text on every phone in the
-        /// room), or Script (letters other than Latin and Hebrew; the fonts have no other scripts).
-        /// The word filter is separate (spec 3D).
+        /// A received name shown alone in its own label (a seat, an AR plate): cleaned
+        /// (<see cref="CleanName"/>) and capitalised, without isolates. Isolates are for a name inside a
+        /// sentence (<see cref="Name"/>); alone they would hide the name's direction from the paragraph.
+        /// </summary>
+        public static string NameAlone(string received)
+        {
+            string n = CleanName(received);
+            return string.IsNullOrEmpty(n) ? n : Caps(n);
+        }
+
+        /// <summary>
+        /// Why a typed name can't be used, or null when it can:
+        /// <list type="bullet">
+        /// <item>Empty: nothing, or no letter.</item>
+        /// <item>TooLong: over 12.</item>
+        /// <item>Controls: control, bidi or zero-width characters, which could reorder or hide text on every
+        /// phone in the room.</item>
+        /// <item>Script: a letter the name fonts can't draw (Cyrillic, Arabic, CJK...).</item>
+        /// <item>Symbol: anything else the fonts can't draw or the policy keeps out (emoji, ♥, ★).</item>
+        /// </list>
+        /// The allowed set is generated from the fonts (<see cref="UiNameCharset"/>), so an accepted name
+        /// never draws a missing-glyph box. The word filter is separate (spec 3D). Keys for the reasons:
+        /// <see cref="NameProblemKey"/>.
         /// </summary>
         public static string NameProblem(string name)
         {
@@ -140,22 +159,69 @@ namespace Roomfire.Core
             for (int i = 0; i < n.Length; i++)
             {
                 char c = n[i];
-                if (char.IsHighSurrogate(c) || char.IsLowSurrogate(c)) return "Script";
-                if (char.IsControl(c) || (c >= '\u200B' && c <= '\u200F') || (c >= '\u202A' && c <= '\u202E')
-                    || (c >= '\u2060' && c <= '\u2069') || c == '\uFEFF') return "Controls";
-                if (char.IsLetter(c))
-                {
-                    bool latin = c < '\u0250';
-                    bool hebrew = (c >= '\u05D0' && c <= '\u05EA') || (c >= '\uFB1D' && c <= '\uFB4F');
-                    if (!latin && !hebrew) return "Script";
-                    letters++;
-                }
-                else if (c >= '\u0591' && c <= '\u05C7') return "Script";
+                if (IsControlLike(c)) return "Controls";
+                if (char.IsHighSurrogate(c) || char.IsLowSurrogate(c)) return "Symbol";
+                if (!UiNameCharset.Allowed(c)) return char.IsLetter(c) ? "Script" : "Symbol";
+                if (char.IsLetter(c)) letters++;
             }
             if (n.Length > NameMaxLength) return "TooLong";
             if (letters == 0) return "Empty";
             return null;
         }
+
+        /// <summary>The string key of a <see cref="NameProblem"/> reason ("name.problem.script"), or null.</summary>
+        public static string NameProblemKey(string problem)
+        {
+            switch (problem)
+            {
+                case "Empty": return "name.problem.empty";
+                case "TooLong": return "name.problem.too_long";
+                case "Controls": return "name.problem.controls";
+                case "Script": return "name.problem.script";
+                case "Symbol": return "name.problem.symbol";
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// A name as typed, with what can't be used dropped and the 12 cap applied: the field keeps the
+        /// rest and says why (the first reason found), so typing a Cyrillic letter or an emoji never
+        /// produces a name the room can't draw. <paramref name="problem"/> is null when nothing was dropped.
+        /// </summary>
+        public static string FilterName(string typed, out string problem)
+        {
+            problem = null;
+            if (string.IsNullOrEmpty(typed)) return typed ?? "";
+            StringBuilder sb = null;
+            for (int i = 0; i < typed.Length; i++)
+            {
+                char c = typed[i];
+                string why = null;
+                if (IsControlLike(c)) why = "Controls";
+                else if (char.IsHighSurrogate(c) || char.IsLowSurrogate(c)) why = "Symbol";
+                else if (!UiNameCharset.Allowed(c)) why = char.IsLetter(c) ? "Script" : "Symbol";
+                else if ((sb?.Length ?? i) >= NameMaxLength) why = "TooLong";
+                if (why == null) { sb?.Append(c); continue; }
+                if (problem == null) problem = why;
+                if (sb == null) sb = new StringBuilder(typed, 0, i, typed.Length);
+            }
+            return sb == null ? typed : sb.ToString();
+        }
+
+        /// <summary>
+        /// A name that arrived from another phone, made safe to draw: what the fonts can't draw and any
+        /// control characters dropped, spaces trimmed, at most 12. An empty result stays empty (the caller
+        /// shows the seat's default).
+        /// </summary>
+        public static string CleanName(string received)
+        {
+            if (string.IsNullOrEmpty(received)) return received;
+            return FilterName(received.Trim(), out _).Trim();
+        }
+
+        private static bool IsControlLike(char c) =>
+            char.IsControl(c) || (c >= '\u200B' && c <= '\u200F') || (c >= '\u202A' && c <= '\u202E')
+            || (c >= '\u2060' && c <= '\u2069') || c == '\uFEFF';
 
         /// <summary>
         /// Wraps a player-typed name in first-strong isolates (FSI ... PDI) so a Hebrew name never reorders

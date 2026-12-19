@@ -218,7 +218,41 @@ namespace Roomfire.Tests
             Assert.That(UiText.NameProblem("NOA\u202E"), Is.EqualTo("Controls"));
             Assert.That(UiText.NameProblem("A\u200BB"), Is.EqualTo("Controls"));
             Assert.That(UiText.NameProblem("Иван"), Is.EqualTo("Script"));
-            Assert.That(UiText.NameProblem("NOA\uD83D\uDE00"), Is.EqualTo("Script"));
+            Assert.That(UiText.NameProblem("NOA\uD83D\uDE00"), Is.EqualTo("Symbol"), "emoji");
+        }
+
+        [Test]
+        public void TheNameCharsetIsWhatTheFontsDraw()
+        {
+            Assert.That(UiText.NameProblem("Trần Vũ"), Is.Null, "Vietnamese: Saira draws it");
+            Assert.That(UiText.NameProblem("Zoë-Ann"), Is.Null);
+            Assert.That(UiText.NameProblem("O'Neil_2"), Is.Null);
+            Assert.That(UiText.NameProblem("\u0243ob"), Is.EqualTo("Script"), "Latin Extended-B letters Saira lacks");
+            Assert.That(UiText.NameProblem("\uFB2Aלום"), Is.EqualTo("Script"), "Hebrew presentation forms Rubik lacks");
+            Assert.That(UiText.NameProblem("NOA\u2665"), Is.EqualTo("Symbol"));
+            Assert.That(UiText.NameProblem("NOA!"), Is.EqualTo("Symbol"));
+            Assert.That(UiText.NameProblemKey("Script"), Is.EqualTo("name.problem.script"));
+            Assert.That(UiText.NameProblemKey(null), Is.Null);
+            for (char c = 'a'; c <= 'z'; c++) Assert.That(UiNameCharset.Allowed(c), Is.True);
+            for (char c = '\u05D0'; c <= '\u05EA'; c++) Assert.That(UiNameCharset.Allowed(c), Is.True);
+            Assert.That(UiNameCharset.Allowed('\u0416'), Is.False);
+        }
+
+        [Test]
+        public void TypingDropsWhatCantBeDrawnAndSaysWhy()
+        {
+            Assert.That(UiText.FilterName("NoaИ", out var why), Is.EqualTo("Noa"));
+            Assert.That(why, Is.EqualTo("Script"));
+            Assert.That(UiText.FilterName("No\uD83D\uDE00a", out why), Is.EqualTo("Noa"));
+            Assert.That(why, Is.EqualTo("Symbol"));
+            Assert.That(UiText.FilterName("Konstantinoss", out why), Is.EqualTo("Konstantinos"));
+            Assert.That(why, Is.EqualTo("TooLong"));
+            Assert.That(UiText.FilterName("מאיה", out why), Is.EqualTo("מאיה"));
+            Assert.That(why, Is.Null);
+            Assert.That(UiText.CleanName("  NOA\u202E\u2665 "), Is.EqualTo("NOA"), "a received name is made safe to draw");
+            Assert.That(UiText.CleanName(null), Is.Null);
+            Assert.That(UiText.NameAlone(" noa\u2665 "), Is.EqualTo("NOA"));
+            Assert.That(UiText.NameAlone("מאיה"), Is.EqualTo("מאיה"), "alone in its label: no isolates");
         }
 
         [Test]

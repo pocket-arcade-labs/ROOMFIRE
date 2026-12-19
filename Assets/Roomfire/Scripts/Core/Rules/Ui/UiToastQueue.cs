@@ -18,8 +18,10 @@ namespace Roomfire.Core
         public readonly bool IsWarning;
         /// <summary>A fixed duration in seconds (the 5 s UNDO toast), or 0 for the length rule.</summary>
         public readonly double FixedSeconds;
+        /// <summary>The subjects are player names (joined, left): the host cleans, capitalises and isolates them. A reason toast's subject is copy.</summary>
+        public readonly bool SubjectsAreNames;
 
-        public UiToastKind(string key, string single, string pair = null, string many = null, bool isWarning = false, double fixedSeconds = 0)
+        public UiToastKind(string key, string single, string pair = null, string many = null, bool isWarning = false, double fixedSeconds = 0, bool subjectsAreNames = true)
         {
             if (string.IsNullOrEmpty(key)) throw new ArgumentException("A toast kind needs a key.", nameof(key));
             Key = key;
@@ -28,6 +30,7 @@ namespace Roomfire.Core
             Many = many;
             IsWarning = isWarning;
             FixedSeconds = fixedSeconds;
+            SubjectsAreNames = subjectsAreNames;
         }
 
         /// <summary>Same-kind toasts merge only when the wording can name more than one subject.</summary>
