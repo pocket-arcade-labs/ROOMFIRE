@@ -7,7 +7,7 @@
     <Style src="Gallery.uss" />
     <ui:VisualElement name="rf-gallery" class="rf-v2 rf-gal" picking-mode="Ignore">
         <ui:VisualElement name="page-actions" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 1 of 16" title="Actions"><rf:RfButton variant="Tertiary" inline="true" icon="swap" text="Balance" /><rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" /></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 1 of 17" title="Actions"><rf:RfButton variant="Tertiary" inline="true" icon="swap" text="Balance" /><rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" /></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-caps">
                   <ui:VisualElement class="rf-gal-st rf-w-3"><rf:RfButton variant="Primary" icon="arrowr" text="Join NOA&apos;s room" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PRIMARY" /></ui:VisualElement>
@@ -33,7 +33,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-tags" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 2 of 16" title="Tags, notices, toasts"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 2 of 17" title="Tags, notices, toasts"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-wrap">
                   <rf:RfTag variant="Line" text="Host" />
@@ -60,7 +60,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-lobby" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 3 of 16" title="Lobby"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 3 of 17" title="Lobby"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <ui:VisualElement class="rf-gal-seats">
@@ -86,7 +86,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-lobby-screen" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 4 of 16" title="Noa's room"><ui:VisualElement class="rf-row rf-gal-util"><rf:RfIcon icon="friends" size="40" /><ui:Label class="rf-t-data rf-gal-ml12" text="6/8" /></ui:VisualElement><rf:RfButton variant="Tertiary" inline="true" icon="swap" text="Balance" /><rf:RfButton variant="Tertiary" inline="true" icon="unlock" text="Lock teams" /><rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" /></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 4 of 17" title="Noa's room"><ui:VisualElement class="rf-row rf-gal-util"><rf:RfIcon icon="friends" size="40" /><ui:Label class="rf-t-data rf-gal-ml12" text="6/8" /></ui:VisualElement><rf:RfButton variant="Tertiary" inline="true" icon="swap" text="Balance" /><rf:RfButton variant="Tertiary" inline="true" icon="unlock" text="Lock teams" /><rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" /></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-screen">
                   <ui:VisualElement class="rf-gal-screen__main">
@@ -157,7 +157,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-modes" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 5 of 16" title="Mode"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 5 of 17" title="Mode"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <ui:ScrollView class="rf-gal-modes rf-gal-scroll" vertical-scroller-visibility="Hidden">
@@ -190,7 +190,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-modes-guest" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 6 of 16" title="Mode · a guest's view"><ui:Label class="rf-t-eyebrow rf-gal-util" text="ONLY THE HOST CHANGES THIS" /></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 6 of 17" title="Mode · a guest's view"><ui:Label class="rf-t-eyebrow rf-gal-util" text="ONLY THE HOST CHANGES THIS" /></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <ui:ScrollView class="rf-gal-modes rf-gal-scroll" vertical-scroller-visibility="Hidden">
@@ -223,7 +223,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-armoury" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 7 of 16" title="Armoury"><rf:RfBandTabs tabs="Weapon|Finish|Streaks" selected="0" /></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 7 of 17" title="Armoury"><rf:RfBandTabs tabs="Weapon|Finish|Streaks" selected="0" /></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <ui:VisualElement class="rf-gal-col">
@@ -264,7 +264,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-settings" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 8 of 16" title="Settings"><rf:RfButton variant="Tertiary" inline="true" icon="undo" text="Reset tab" /><rf:RfButton variant="Tertiary" inline="true" icon="info" text="About" /></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 8 of 17" title="Settings"><rf:RfButton variant="Tertiary" inline="true" icon="undo" text="Reset tab" /><rf:RfButton variant="Tertiary" inline="true" icon="info" text="About" /></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <rf:RfTabList class="rf-w-3" tabs="Controls:aim|Audio:volume|Accessibility:access|Privacy:privacy|About:info" selected="0" />
@@ -295,7 +295,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-choices" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 9 of 16" title="Fields and choices"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 9 of 17" title="Fields and choices"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <ui:VisualElement class="rf-w-8 rf-gal-scrollbox">
@@ -327,7 +327,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-errors" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 10 of 16" title="When something goes wrong"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 10 of 17" title="When something goes wrong"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-stretch">
                   <rf:RfErrorCard icon="camera" kind="Full screen" title="Camera is off" body="ROOMFIRE can't see your room. Allow the camera in Settings." action="Open settings" />
@@ -338,7 +338,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-errors-2" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 11 of 16" title="When something goes wrong"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 11 of 17" title="When something goes wrong"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-stretch">
                   <rf:RfErrorCard icon="thermal" kind="Toast" title="Phone is hot" body="Effects lowered. Take a break soon." action="OK" action-kind="Tertiary" />
@@ -349,7 +349,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-contrast" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 12 of 16" title="Dialog, bright room"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 12 of 17" title="Dialog, bright room"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <ui:VisualElement class="rf-w-6 rf-gal-dialog">
@@ -365,7 +365,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-join" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 13 of 16" title="Join steps"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 13 of 17" title="Join steps"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <rf:RfProgressStepper class="rf-gal-pstep" step="0" />
                 <rf:RfProgressStepper class="rf-gal-pstep" step="1" />
@@ -374,7 +374,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-names" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 14 of 16" title="Names at the cap"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 14 of 17" title="Names at the cap"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <ui:VisualElement class="rf-gal-seats">
@@ -400,8 +400,19 @@
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:VisualElement name="page-licences" class="rf-gal-page ">
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 15 of 17" title="Licences"></rf:RfTopBand>
+            <ui:VisualElement class="rf-gal-body">
+                <ui:VisualElement class="rf-gal-row rf-gal-top">
+                  <rf:RfTabList class="rf-w-3" tabs="Controls:aim|Audio:volume|Accessibility:access|Privacy:privacy|About:info" selected="4" />
+                  <ui:VisualElement class="rf-w-9 rf-plate rf-gal-licences">
+                    <rf:RfLicences />
+                  </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
         <ui:VisualElement name="page-motion" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 15 of 16" title="Motion"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 16 of 17" title="Motion"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-wrap" name="motion-controls">
                   <rf:RfButton name="motion-push" variant="Secondary" inline="true" text="Push" />
@@ -418,7 +429,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-icons" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 16 of 16" title="RF Line v2 · 87 glyphs"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 17 of 17" title="RF Line v2 · 87 glyphs"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-glyphs">
                   <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="access" size="48" /><ui:Label class="rf-t-eyebrow rf-gal-glyph__name rf-gal-ref" text="access" /></ui:VisualElement>

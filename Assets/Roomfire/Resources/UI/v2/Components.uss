@@ -542,6 +542,13 @@
 /* "more below": RfScrollFade draws clear to --rf-fade-color over the viewport's bottom 64 */
 .rf-scrollfade { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; --rf-fade-color: rgba(17, 18, 20, 0.86); }
 .rf-bright .rf-scrollfade { --rf-fade-color: rgba(17, 18, 20, 0.92); }
+
+/* ---- licences (Settings > About > Licences): heading in label caps, the full text as body ---- */
+.rf-licences { flex-grow: 1; flex-shrink: 1; }
+.rf-licences__scroll { flex-grow: 1; flex-shrink: 1; }
+.rf-licences__item { margin-bottom: var(--rf-sp-48); }
+.rf-licences__head { margin-bottom: var(--rf-sp-16); letter-spacing: 2px; white-space: normal; }
+.rf-licences__text { white-space: normal; }
 .rf-slider__ticks { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 
 /* viewing in a gallery: s2 + 2u ink inset (never brackets). Last, and two classes, so it wins over

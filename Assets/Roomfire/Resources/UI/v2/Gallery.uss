@@ -103,6 +103,9 @@
 .rf-gal-kit--corvin { background-image: url("Gallery/kit_corvin.png"); }
 .rf-gal-kit--bastion { background-image: url("Gallery/kit_bastion.png"); }
 
+/* licences: the text scrolls inside a plate */
+.rf-gal-licences { height: 720px; padding: 32px 32px 0 32px; flex-shrink: 0; }
+
 /* settings: rows scroll inside the page, as they will on the real screen at LARGE and LARGEST */
 .rf-gal-scroll { height: 720px; }
 

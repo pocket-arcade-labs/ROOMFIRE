@@ -666,6 +666,31 @@ def x_RfScrollFade(a):
     return n
 
 
+def x_RfLicences(a):
+    """RfLicences: Resources/UI/v2/Legal in index.txt order, a heading and the text, in a scroll view with the fade."""
+    n = Node("RfLicences", "rf-licences")
+    sv = n.add(Node("ScrollView", "unity-scroll-view unity-scroll-view--vertical rf-licences__scroll"))
+    sv.style["overflow"] = "hidden"
+    vp = el(sv, "unity-scroll-view__content-viewport")
+    vp.style.update({"flex-grow": "1", "overflow": "hidden"})
+    cc = el(vp, "unity-scroll-view__content-container")
+    cc.style["flex-shrink"] = "0"
+    legal = os.path.join(V2, "Legal")
+    for raw in open(os.path.join(legal, "index.txt"), encoding="utf-8"):
+        line = raw.strip()
+        if not line or line.startswith("#") or "|" not in line:
+            continue
+        f, head = (x.strip() for x in line.split("|", 1))
+        path = os.path.join(legal, f + ".txt")
+        if not os.path.exists(path):
+            continue
+        item = el(cc, "rf-licences__item")
+        label(item, caps(head), "rf-licences__head rf-t-label")
+        label(item, open(path, encoding="utf-8").read().strip(), "rf-licences__text rf-t-body")
+    n.add(x_RfScrollFade({}))
+    return n
+
+
 def x_RfBackdrop(a):
     return Node("RfBackdrop", "rf-backdrop")
 

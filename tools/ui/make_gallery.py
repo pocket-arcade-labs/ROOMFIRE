@@ -429,7 +429,17 @@ page("names", "Names at the cap", f"""
 </ui:VisualElement>
 """)
 
-# 15. Motion: on a device, RfGalleryHost runs a live RfShell in the stage below (push, pop, dialog,
+# 15. Settings > About > Licences: every third-party font and library's full licence, in the app.
+page("licences", "Licences", f"""
+<ui:VisualElement class="rf-gal-row rf-gal-top">
+  <rf:RfTabList class="{w(3)}" tabs="Controls:aim|Audio:volume|Accessibility:access|Privacy:privacy|About:info" selected="4" />
+  <ui:VisualElement class="{w(9)} rf-plate rf-gal-licences">
+    <rf:RfLicences />
+  </ui:VisualElement>
+</ui:VisualElement>
+""")
+
+# 16. Motion: on a device, RfGalleryHost runs a live RfShell in the stage below (push, pop, dialog,
 # sheet, toast, bracket snap, seat join); the renderers show the controls at rest.
 page("motion", "Motion", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-wrap" name="motion-controls">

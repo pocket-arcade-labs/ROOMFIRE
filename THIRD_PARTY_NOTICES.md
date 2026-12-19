@@ -19,3 +19,8 @@ and scaled by 1.06, the bidi controls and zero-width joiners mapped to an empty 
 families renamed "RF Saira ..." and "RF Rubik Hebrew". Neither font declares a Reserved Font Name;
 the originals' copyright and licence notices are kept in each file's name table and in the `OFL.txt`
 beside it, and copies of both licences ship in the player from `Assets/Roomfire/Resources/UI/v2/Legal/`.
+
+In the app: the full texts of every licence above (Saira, Rubik and Inter under the OFL 1.1, ZXing.Net
+under Apache 2.0, the Apache text as published at apache.org, SHA-256 cfc7749b...523d30) ship in
+`Assets/Roomfire/Resources/UI/v2/Legal/` and show in Settings > About > Licences (`RfLicences`, in the
+order of `Legal/index.txt`). A new third-party component adds its licence there.
