@@ -7,6 +7,9 @@
   "trigger_y_mm": 345.0,
   "bore_z_mm": 175.5,
   "default_material": "steel",
+  "_hip_note": "Turned in a degree further and nose up 6 (the long-gun target is -9 and -5.5): at the shared long-gun hip its 16:9 bore was 14.98 degrees, a hair under the gate's 15-degree target; here 15.4, and the marksman rifle no longer shares the shotgun's silhouette (DECISIONS 105).",
+  "hip_screen": [0.95, -1.40, 0.44],
+  "hip_rot": [-6, -10, 4],
   "eye_relief_mm": 300,
   "sights": [
     {"name": "rear_aperture", "type": "aperture", "y": 361, "z": 209.5, "outer_d": 10.5, "inner_d": 4.0, "thick": 4.5,
