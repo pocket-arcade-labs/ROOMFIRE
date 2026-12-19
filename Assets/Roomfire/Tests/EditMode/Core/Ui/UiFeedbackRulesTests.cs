@@ -278,6 +278,16 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void NamesComposeAndKeepTheHebrewGeresh()
+        {
+            Assert.That(UiText.FilterName("Jose\u0301", out string p1), Is.EqualTo("Jos\u00E9"), "a decomposed accent is composed, not dropped");
+            Assert.That(p1, Is.Null);
+            Assert.That(UiText.FilterName("\u05D2\u05F3\u05E0\u05D9", out string p2), Is.EqualTo("\u05D2\u05F3\u05E0\u05D9"), "geresh: a Hebrew keyboard's J sound");
+            Assert.That(p2, Is.Null);
+            Assert.That(UiText.FilterName("\u05D3\u05F4\u05E8", out _), Is.EqualTo("\u05D3\u05F4\u05E8"), "gershayim");
+        }
+
+        [Test]
         public void CapsLeavesUnitsAfterNumbersAlone()
         {
             Assert.That(UiText.Caps("Toast · 6 s"), Is.EqualTo("TOAST · 6 s"));

@@ -198,6 +198,9 @@ namespace Roomfire.Core
         {
             problem = null;
             if (string.IsNullOrEmpty(typed)) return typed ?? "";
+            // Composed first: an e and a combining acute from some keyboards or a paste is é, which the fonts
+            // draw, not an e and a dropped mark.
+            if (!typed.IsNormalized(NormalizationForm.FormC)) typed = typed.Normalize(NormalizationForm.FormC);
             StringBuilder sb = null;
             for (int i = 0; i < typed.Length; i++)
             {

@@ -3,7 +3,7 @@
 use, taken from the fonts that draw names, so a name never shows a missing-glyph box on any phone.
 
 A character is allowed when it is in the name policy (Latin letters including Vietnamese, Hebrew
-letters, digits, space and - . ' _) AND every face that can draw a name has it: the four Saira
+letters with geresh and gershayim, digits, space and - . ' _) AND every face that can draw a name has it: the four Saira
 instances for Latin, digits and punctuation, the three Rubik Hebrew weights for Hebrew. A lower-case
 Latin letter is allowed only if its capital (UiText.Caps) is in the fonts too, because names are
 shown in caps.
@@ -54,7 +54,8 @@ def allowed():
             continue
         cand.add(o)
     out = {o for o in cand if ord(upper1(chr(o))) in cand}
-    for o in range(0x05D0, 0x05EB):
+    # Hebrew letters, and geresh and gershayim (ג׳ני, ז׳אן: the Hebrew keyboard types them in names).
+    for o in list(range(0x05D0, 0x05EB)) + [0x05F3, 0x05F4]:
         if o in hebrew:
             out.add(o)
     return sorted(out)
@@ -81,7 +82,7 @@ namespace Roomfire.Core
 {{
     /// <summary>
     /// The characters a player name may use ({len(pts)}): in the name policy (Latin letters with
-    /// Vietnamese, Hebrew letters, digits, space and - . ' _) and drawn by every Saira face (Latin) or
+    /// Vietnamese, Hebrew letters with geresh and gershayim, digits, space and - . ' _) and drawn by every Saira face (Latin) or
     /// every Rubik Hebrew weight (Hebrew), capitals included.
     /// </summary>
     public static class UiNameCharset
