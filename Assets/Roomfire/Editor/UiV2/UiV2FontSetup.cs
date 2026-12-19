@@ -16,7 +16,7 @@ namespace Roomfire.EditorTools
     /// <summary>
     /// ROOMFIRE ▸ UI v2 ▸ Build Font Assets. Turns the static Saira instances and Rubik Hebrew in
     /// Assets/Roomfire/Fonts into UI Toolkit font assets:
-    ///  - one SDF font asset per Saira instance, its atlas prewarmed with the Latin UI set and left
+    ///  - one SDF font asset per Saira instance, its atlas prewarmed per role (the Latin set, caps, or digits and caps) and left
     ///    dynamic so a player-typed name with any other letter still draws;
     ///  - one dynamic SDF asset per Rubik weight, set as the fallback of its Saira partner
     ///    (700 → Bold, 800 → ExtraBold, 500 → Medium), so a Hebrew name draws at the right weight;
@@ -44,25 +44,51 @@ namespace Roomfire.EditorTools
         /// <summary>v2 sheets in load order (RfTheme.Sheets); their -unity-font rules are mirrored.</summary>
         public static readonly string[] SourceSheets = { "Tokens", "Type", "Components", "Motion" };
 
-        // SDF sampling: 72 pt with a 7 px spread keeps 128 px hero text crisp and fits the Latin set
-        // in one or two 1024 pages per face.
-        private const int SamplingPointSize = 72;
-        private const int Padding = 7;
+        // SDF sampling: 56 pt with a 6 px spread still draws 128 hero text clean (an SDF scales up well)
+        // and fits each face's prewarm set in one 1024 Alpha8 page (1 MB), about 4 MB for the four Saira
+        // faces; Rubik pages are made only when a Hebrew name first draws. Measure on the first device
+        // build (DECISIONS 106).
+        private const int SamplingPointSize = 56;
+        private const int Padding = 6;
         private const int AtlasSize = 1024;
+
+        private enum Prewarm { Latin, Caps, Display, None }
 
         private sealed class Face
         {
             public readonly string Ttf, Fallback;
-            public Face(string ttf, string fallback) { Ttf = ttf; Fallback = fallback; }
+            public readonly Prewarm Set;
+            public Face(string ttf, string fallback, Prewarm set) { Ttf = ttf; Fallback = fallback; Set = set; }
         }
 
+        // Per role: SemiCondensed 700 (names, labels, data) and Medium (body) take the whole Latin set;
+        // SemiCondensed 800 draws titles, which are always caps; SemiExpanded draws hero, display and
+        // headline: digits, caps and units. Anything else still draws, rasterised on first use.
         private static readonly Face[] Faces =
         {
-            new Face("Saira/SairaSemiCondensed-Bold", "Rubik/RubikHebrew-Bold"),
-            new Face("Saira/SairaSemiCondensed-ExtraBold", "Rubik/RubikHebrew-ExtraBold"),
-            new Face("Saira/SairaSemiExpanded-ExtraBold", "Rubik/RubikHebrew-ExtraBold"),
-            new Face("Saira/Saira-Medium", "Rubik/RubikHebrew-Medium"),
+            new Face("Saira/SairaSemiCondensed-Bold", "Rubik/RubikHebrew-Bold", Prewarm.Latin),
+            new Face("Saira/SairaSemiCondensed-ExtraBold", "Rubik/RubikHebrew-ExtraBold", Prewarm.Caps),
+            new Face("Saira/SairaSemiExpanded-ExtraBold", "Rubik/RubikHebrew-ExtraBold", Prewarm.Display),
+            new Face("Saira/Saira-Medium", "Rubik/RubikHebrew-Medium", Prewarm.Latin),
         };
+
+        /// <summary>The title set: printable ASCII without lower case, the upper-case Latin-1 and Extended-A letters, the copy's punctuation.</summary>
+        public static string CapsSet()
+        {
+            var sb = new StringBuilder();
+            foreach (char c in LatinSet())
+                if (char.ToUpperInvariant(c) == c || !char.IsLetter(c)) sb.Append(c);
+            return sb.ToString();
+        }
+
+        /// <summary>The display set (hero, display, headline): digits, caps, units and their punctuation.</summary>
+        public static string DisplaySet()
+        {
+            var sb = new StringBuilder();
+            for (char c = ' '; c <= '~'; c++) if (!char.IsLower(c) || "smxhkdBHzfpt".IndexOf(c) >= 0) sb.Append(c);
+            sb.Append("\u00A0\u00B7\u00D7\u00B0\u2212\u2013");
+            return sb.ToString();
+        }
 
         /// <summary>
         /// The Latin UI set prewarmed into the Saira atlases: printable ASCII, the Latin-1 and Latin
@@ -93,7 +119,7 @@ namespace Roomfire.EditorTools
             foreach (var face in Faces)
             {
                 var fallback = Asset(face.Fallback, null, force, assets);
-                Asset(face.Ttf, fallback, force, assets);
+                Asset(face.Ttf, fallback, force, assets, face.Set);
             }
 
             Weights(assets);
@@ -109,7 +135,7 @@ namespace Roomfire.EditorTools
         /// <summary>Path of the generated font asset for a TTF stem such as "Saira/Saira-Medium".</summary>
         public static string AssetPathFor(string ttfStem) => OutDir + "/" + Path.GetFileName(ttfStem) + " SDF.asset";
 
-        private static FontAsset Asset(string stem, FontAsset fallback, bool force, Dictionary<string, FontAsset> made)
+        private static FontAsset Asset(string stem, FontAsset fallback, bool force, Dictionary<string, FontAsset> made, Prewarm set = Prewarm.None)
         {
             if (made.TryGetValue(stem, out var done)) return done;
             string path = AssetPathFor(stem);
@@ -129,10 +155,10 @@ namespace Roomfire.EditorTools
                 AtlasSize, AtlasSize, AtlasPopulationMode.Dynamic, true);
             if (fa == null) throw new InvalidOperationException("UiV2FontSetup: could not load " + ttf);
             fa.name = Path.GetFileName(stem) + " SDF";
-            bool rubik = stem.StartsWith("Rubik/", StringComparison.Ordinal);
-            if (!rubik)
+            string prewarm = set == Prewarm.Latin ? LatinSet() : set == Prewarm.Caps ? CapsSet() : set == Prewarm.Display ? DisplaySet() : null;
+            if (prewarm != null)
             {
-                fa.TryAddCharacters(LatinSet(), out string missing);
+                fa.TryAddCharacters(prewarm, out string missing);
                 if (!string.IsNullOrEmpty(missing))
                     Debug.Log("[ROOMFIRE] " + fa.name + " has no glyph for: " + missing);
             }
@@ -188,6 +214,9 @@ namespace Roomfire.EditorTools
                     Debug.LogWarning("[ROOMFIRE] " + fa.name + ": no font weight table; <b> falls back to faux bold.");
                     return;
                 }
+                // Only a real change marks the asset dirty: an unchanged table on every ProjectSetup run
+                // would reimport the font assets each time.
+                if (entry.objectReferenceValue == tf) return;
                 entry.objectReferenceValue = tf;
                 so.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(fa);

@@ -9,7 +9,9 @@ namespace Roomfire.UI.V2
     /// screens): one frame, scaled down in two GPU steps (1/4, then 1/8), read back without stalling
     /// the frame (AsyncGPUReadback where supported), blurred once and desaturated to .6, then
     /// crossfaded in over 200 ms with the veil, so the room is still felt but nothing in it competes.
-    /// The work happens once per freeze, never per frame.
+    /// Going live again fades the frozen frame out over the same 200 ms. The work happens once per
+    /// freeze, never per frame. 1/8, not the spec's quarter: at 1/8 one box blur gives the spec's look
+    /// and the read-back is a quarter of the size.
     /// </summary>
     [UxmlElement]
     public partial class RfBackdrop : VisualElement
@@ -33,12 +35,28 @@ namespace Roomfire.UI.V2
             _request++;
             _incoming?.RemoveFromHierarchy();
             _incoming = null;
-            style.backgroundImage = StyleKeyword.Null;
-            if (_frozen != null) Object.Destroy(_frozen);
+            var frozen = _frozen;
             _frozen = null;
+            style.backgroundImage = StyleKeyword.Null;
+            if (frozen == null) return;
+            if (panel == null) { Object.Destroy(frozen); return; }
+            // The frozen frame fades out with the veil (200 ms linear), then goes.
+            var leaving = RfDom.El(this, "rf-backdrop__layer");
+            leaving.pickingMode = PickingMode.Ignore;
+            leaving.style.backgroundImage = frozen;
+            leaving.schedule.Execute(() => leaving.schedule.Execute(() => leaving.style.opacity = 0f));
+            leaving.schedule.Execute(() =>
+            {
+                leaving.RemoveFromHierarchy();
+                Object.Destroy(frozen);
+            }).ExecuteLater(UiMotionSpec.FallbackAfter(UiMotionSpec.Veil));
         }
 
-        /// <summary>Freezes <paramref name="source"/> (a camera frame): 1/8 size, a box blur, .6 saturation, a 200 ms crossfade.</summary>
+        /// <summary>
+        /// Freezes <paramref name="source"/>: 1/8 size, a box blur, .6 saturation, a 200 ms crossfade. The
+        /// source must be the composited frame (a RenderTexture of the final image, camera and AR content
+        /// together), never an ARKit Y or CbCr plane: a blit of one plane gives a grey or green frame.
+        /// </summary>
         public void Freeze(Texture source)
         {
             if (source == null) { Live(); return; }
