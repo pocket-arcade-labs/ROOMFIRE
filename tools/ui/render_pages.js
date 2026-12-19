@@ -9,7 +9,13 @@
 //  - layout: text that runs out of its component, text that overlaps other text or a control it is
 //    not part of, and components that leave the panel;
 //  - chrome: content that runs into the persistent chrome: the top band, and on a composed screen
-//    (rf-gal-chrome) the action bar and the home-indicator inset.
+//    (rf-gal-chrome) the action bar, the persistent primary and the home-indicator inset; an AR plate on
+//    a composed screen that lands on a strip, a seat or another plate;
+//  - clipping: a child partly visible inside an overflow-hidden row (the kit's top peeking under a tag),
+//    and at DEFAULT text size any gallery scroll view that hides content (every sample is seen whole);
+//  - names: at DEFAULT a seat name that ellipsises, unless the seat is a captioned stress sample
+//    (rf-gal-may-clip);
+//  - the scroll fade: drawn while less than 16 units are hidden, or over the accent primary.
 // Text clipped by an overflow-hidden box (an ellipsised name) is measured as drawn, inside the clip.
 const fs = require('fs');
 const path = require('path');
@@ -21,7 +27,7 @@ for (const p of [process.env.PLAYWRIGHT_MODULE, 'playwright', '/opt/node22/lib/n
 if (!playwright) { console.error('render_pages: playwright is not installed (npm i -g playwright)'); process.exit(2); }
 
 // Runs in the page.
-function audit() {
+function audit(variant) {
   const out = { smallText: [], smallHit: [], layout: [] };
   // The box as drawn: cut to every overflow-hidden ancestor (a plate area squeezed to nothing at
   // LARGEST hides its plates; a scroll view's viewport clips its content).
@@ -122,10 +128,13 @@ function audit() {
     if (c && !(scrolled && c.contains(scrolled)) && !inside(e.getBoundingClientRect(), c.getBoundingClientRect(), 2))
       out.layout.push(`${name(e)} out of ${name(c)}`);
   }
+  // An overlay (dialog, sheet) sits on its focus scrim over the screen: what it covers is not overlap.
+  const layer = e => e.closest('.rf-dialog-layer, .rf-sheet-layer');
+  const covered = (a, b) => layer(a) !== layer(b);
   for (let i = 0; i < runs.length; i++)
     for (let j = i + 1; j < runs.length; j++) {
       const a = runs[i], b = runs[j];
-      if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
+      if (a.e.contains(b.e) || b.e.contains(a.e) || covered(a.e, b.e)) continue;
       if (a.rects.some(ra => b.rects.some(rb => inter(ra, rb, 2))))
         out.layout.push(`text on text: ${short(a.e)} / ${short(b.e)}`);
     }
@@ -133,7 +142,7 @@ function audit() {
     .filter(visible);
   for (const { e, rects } of runs)
     for (const s of solids) {
-      if (s.contains(e) || e.contains(s)) continue;
+      if (s.contains(e) || e.contains(s) || covered(s, e)) continue;
       const sr = drawn(s);
       if (rects.some(r => inter(r, sr, 2))) { out.layout.push(`text on ${name(s)}${s.textContent.trim() ? ' ' + short(s) : ''}: ${short(e)}`); break; }
     }
@@ -141,7 +150,7 @@ function audit() {
   // scroll view is checked as its viewport (its content is clipped to it).
   const chrome = [...document.querySelectorAll('.rf-gal-band, .rf-gal-chrome')].filter(visible);
   for (const e of document.querySelectorAll('#rf-panel *')) {
-    if (!visible(e) || e.closest('.rf-gal-band, .rf-gal-chrome, .unity-scroll-view__content-container')) continue;
+    if (!visible(e) || e.closest('.rf-gal-band, .rf-gal-chrome, .unity-scroll-view__content-container, .rf-dialog-layer, .rf-sheet-layer')) continue;
     const isComp = [...e.classList].some(c => comp.test(c)) || e.classList.contains('unity-scroll-view');
     if (!isComp) continue;
     const r = e.getBoundingClientRect();
@@ -149,6 +158,53 @@ function audit() {
       if (c.contains(e) || e.contains(c)) continue;
       if (inter(r, c.getBoundingClientRect(), 1)) { out.layout.push(`${name(e)} runs into ${name(c)}`); break; }
     }
+  }
+  // 5. AR plates on a composed screen stay in the room: never on a strip, a seat or another plate.
+  const plates = [...document.querySelectorAll('.rf-gal-screen .rf-arplate__plate')].filter(visible);
+  const solidsOnScreen = [...document.querySelectorAll('.rf-gal-screen .rf-plate, .rf-gal-screen .rf-seat, .rf-gal-screen .rf-thd')].filter(visible);
+  for (let i = 0; i < plates.length; i++) {
+    const pr = plates[i].getBoundingClientRect();
+    for (const o of solidsOnScreen) if (inter(pr, o.getBoundingClientRect(), 1)) { out.layout.push(`AR plate ${short(plates[i])} on ${name(o)}`); break; }
+    for (let j = i + 1; j < plates.length; j++)
+      if (inter(pr, plates[j].getBoundingClientRect(), 1)) out.layout.push(`AR plate ${short(plates[i])} on AR plate ${short(plates[j])}`);
+  }
+  // 6. Clipping: a child partly visible inside an overflow-hidden box is a defect (a hidden kit's top
+  // under a tag); a scroll view's viewport and a label's own text are not rows.
+  for (const p of document.querySelectorAll('#rf-panel *')) {
+    if (!visible(p)) continue;
+    const tag = p.tagName.toLowerCase();
+    if (tag === 'ut-label' || tag === 'ut-run' || p.closest('.unity-scroll-view')) continue;
+    if (getComputedStyle(p).overflow !== 'hidden' || p.classList.contains('rf-gal-page') || p.classList.contains('rf-gal-plates-area')) continue;
+    const r = p.getBoundingClientRect();
+    for (const c of p.children) {
+      if (!visible(c)) continue;
+      const cr = c.getBoundingClientRect();
+      if (inter(cr, r, 0.5) && !inside(cr, r, 1)) { out.layout.push(`${name(c)} partly clipped in ${name(p)}`); break; }
+    }
+  }
+  if (variant === 'default') {
+    for (const sv of document.querySelectorAll('.rf-gal-page .unity-scroll-view')) {
+      // A scroll view with the fade is long by design (the licences, a detail panel): it says it scrolls.
+      if (!visible(sv) || sv.parentElement.querySelector(':scope > ut-rfscrollfade')) continue;
+      const vp = sv.querySelector('.unity-scroll-view__content-viewport'), cc = sv.querySelector('.unity-scroll-view__content-container');
+      let bottom = -1e9;
+      for (const c of cc.children) if (visible(c) || getComputedStyle(c).display !== 'none') bottom = Math.max(bottom, c.getBoundingClientRect().bottom);
+      if (bottom - vp.getBoundingClientRect().bottom > 1) out.layout.push(`${name(sv)} hides a sample at DEFAULT (${(bottom - vp.getBoundingClientRect().bottom).toFixed(0)} below)`);
+    }
+    // 7. Names: a seat's name is whole at DEFAULT, except the captioned stress samples.
+    for (const n of document.querySelectorAll('.rf-seat__name')) {
+      if (!visible(n) || n.closest('.rf-gal-may-clip')) continue;
+      const run = n.querySelector('ut-run') || n;
+      if (run.scrollWidth > run.clientWidth + 1) out.layout.push(`seat name ellipsised at DEFAULT: ${short(n)}`);
+    }
+  }
+  // 8. The scroll fade: only over hidden content, never over the accent primary.
+  const accents = [...document.querySelectorAll('.rf-btn--primary')].filter(visible);
+  for (const f of document.querySelectorAll('ut-rfscrollfade')) {
+    if (getComputedStyle(f).visibility === 'hidden' || !visible(f)) continue;
+    if (parseFloat(f.dataset.hidden || '0') < 16) out.layout.push(`scroll fade shown with ${f.dataset.hidden} hidden`);
+    const fr = f.getBoundingClientRect();
+    for (const a of accents) if (inter(fr, a.getBoundingClientRect(), 1)) { out.layout.push('scroll fade over the accent primary'); break; }
   }
   const panel = document.getElementById('rf-panel').getBoundingClientRect();
   // Content scrolled inside a ScrollView may run past the panel: the viewport clips it, and the
@@ -170,7 +226,7 @@ function audit() {
     await page.goto('file://' + j.html);
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => window.rfLayout && window.rfLayout());
-    const report = await page.evaluate(audit);
+    const report = await page.evaluate(audit, j.variant || 'default');
     await page.screenshot({ path: j.png });
     await page.close();
     const issues = report.smallText.length + report.smallHit.length + report.layout.length;
@@ -179,7 +235,7 @@ function audit() {
     console.log(`${path.basename(j.png)}${counts}`);
     for (const s of report.smallText.slice(0, 5)) console.log('   text   ' + s);
     for (const s of report.smallHit.slice(0, 5)) console.log('   hit    ' + s);
-    for (const s of report.layout.slice(0, 8)) console.log('   layout ' + s);
+    for (const s of report.layout.slice(0, 12)) console.log('   layout ' + s);
   }
   await browser.close();
   console.log(problems ? `${problems} issue(s)` : 'floors ok: text >= 32, hits >= 128; layout ok: no overflow or overlap');

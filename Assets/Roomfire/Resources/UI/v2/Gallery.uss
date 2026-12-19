@@ -25,19 +25,23 @@
 .rf-gal-row.rf-gal-wrap > * { margin-bottom: 16px; }
 .rf-gal-row > .rf-gal-modesbox { width: 1232px; margin-right: 0; flex-shrink: 0; } /* 4 cards a row; 3 at LARGE and LARGEST */
 .rf-gal-modesbox .rf-mode { margin-right: 16px; margin-bottom: 16px; }
-.rf-gal-modesbox .rf-scrollfade { right: 16px; --rf-fade-color: #171718; } /* the page ground: the cards fade into it */
 .rf-gal-col { flex-direction: column; }
 .rf-gal-util { margin-right: 12px; }
+.rtl .rf-gal-util { margin-right: 0; margin-left: 12px; }
+/* the band's divider between the room's count and its utilities (lobby_v2) */
+.rf-gal-divider { width: var(--rf-hair); height: 48px; background-color: var(--rf-line-2); margin-left: 24px; }
+.rtl .rf-gal-divider { margin-left: 0; margin-right: 24px; }
 .rf-gal-cap { margin-top: 24px; margin-bottom: 12px; }
 .rf-gal-ml { margin-left: 24px; }
 .rf-gal-ml12 { margin-left: 12px; }
+.rtl .rf-gal-ml12 { margin-left: 0; margin-right: 12px; }
 .rf-gal-grow { flex-grow: 1; flex-shrink: 1; min-width: 0; }
 .rf-gal-pad { padding: 16px; }
 .rf-gal-sync { min-height: 52px; }
 .rf-gal-pair { align-items: flex-start; flex-wrap: wrap; }
 .rf-gal-capsm { margin-bottom: 12px; }
 .rf-gal-plates { flex-direction: row; flex-wrap: wrap; }
-.rf-gal-plates > * { margin-right: 32px; margin-bottom: 24px; align-items: flex-start; }
+.rf-gal-plates > * { margin-right: 32px; margin-bottom: 24px; }
 .rf-gal-mt { margin-top: 24px; }
 .rf-gal-inline { position: relative; top: 0; align-items: flex-start; }
 .rf-gal-on { padding: 0 20px; }
@@ -50,8 +54,15 @@
 
 /* lobby: team columns at the seat token, a strip of "room" between them for the AR plates */
 .rf-gal-row > .rf-gal-seats { width: var(--rf-seat-w); flex-shrink: 0; }
+.rf-gal-seatcol { width: var(--rf-seat-w); flex-shrink: 0; }
 .rf-gal-row > .rf-gal-room { flex-grow: 1; flex-shrink: 1; height: 584px; }
 .rf-gal-at { position: absolute; }
+/* world-anchored plates in the composed lobby (the game projects them): placed in the room, never on a
+   strip or a seat (the gate fails a plate on either); with less room at LARGE and LARGEST they sit higher */
+.rf-gal-at--dana { left: 4%; top: 136px; }
+.rf-gal-at--yoav { right: 2%; top: 16px; }
+.rf-text--l .rf-gal-at--dana, .rf-text--xl .rf-gal-at--dana { top: 16px; }
+.rf-text--l .rf-gal-at--yoav, .rf-text--xl .rf-gal-at--yoav { top: 150px; }
 
 /* modes and armoury detail plates */
 .rf-gal-detail { padding: 28px 28px 0 28px; min-height: 561px; }
@@ -61,7 +72,6 @@
 .rf-gal-col.rf-gal-detail { padding-bottom: 28px; }
 .rf-gal-keep { flex-shrink: 0; } /* the weapon cards widen at LARGEST; the stat plate gives way, not this */
 .rf-gal-fit { max-height: 720px; } /* a detail plate scrolls once LARGEST text makes it taller */
-.rf-gal-detailbox .rf-scrollfade { left: 1px; right: 1px; bottom: 1px; border-radius: 0 0 6px 6px; }
 .rf-gal-para { margin-top: 12px; }
 .rf-gal-steppers { margin-top: 4px; border-top-width: var(--rf-hair); border-color: var(--rf-line); } /* the sheet ends level with the card grid (modes_v2) */
 .rf-gal-last { border-bottom-width: 0; }
@@ -72,12 +82,11 @@
 /* dialog sample on its focus scrim, over a mid-grey "room" so the scrim itself reads */
 .rf-gal-dialog { height: 680px; background-color: #6A6C70; border-radius: 6px; overflow: hidden; }
 .rf-gal-dialog .rf-dialog { width: 760px; }
-/* the dialog layer is transparent (the shell's one veil goes to focus); the sample paints that veil */
-.rf-gal-dialog .rf-dialog-layer { background-color: var(--rf-scrim-focus); }
+/* the dialog's layer is the focus scrim (rf-overlay--on, as RfShell shows it) */
 
 /* bright room: plates at .92 over white, the worst case in spec 2.2 */
 .rf-gal-bright { background-color: #FFFFFF; padding: 24px; border-radius: 6px; }
-.rf-gal-bright .rf-arplate { align-items: flex-start; margin-top: 16px; }
+.rf-gal-bright .rf-arplate { margin-top: 16px; }
 .rf-gal-pstep { align-self: flex-start; margin-bottom: 32px; }
 
 /* icons */
@@ -132,18 +141,51 @@
 .rf-gal-stripscroll { flex-shrink: 1; }
 .rf-gal-strips { flex-direction: row; align-items: flex-end; }
 .rf-gal-strip-mode, .rf-gal-strip-arena { flex-direction: row; align-items: center; min-height: 128px; padding: 8px 24px; }
-.rf-gal-strip-mode { flex-grow: 2; flex-basis: 0; }
+.rf-gal-strip-mode { flex-grow: 1.7; flex-basis: 0; } /* lobby_v2: the mode strip about 1.7 times the arena's */
 .rf-gal-strip-arena { flex-grow: 1; flex-basis: 0; margin-left: 32px; }
 .rf-gal-strip__col { margin-left: 24px; flex-shrink: 1; flex-grow: 1; min-width: 0; }
 .rf-gal-strip__col > .unity-label { white-space: normal; }
+.rf-gal-edit { margin-left: 12px; color: var(--rf-ink-2); flex-shrink: 0; }
+.rtl .rf-gal-edit { margin-left: 0; margin-right: 12px; }
+/* the strip's title row carries its action (CHANGE ›) or its edit mark; the rule line runs the full width
+   under it (lobby_v2). The action is a 48 visual in the title row (its pressed wash never covers the
+   rule) with a 128 hit band. */
+.rf-gal-strip__titlerow { flex-direction: row; align-items: center; min-height: 48px; }
+.rf-gal-strip__act { margin-left: auto; min-height: 48px; padding-top: 0; padding-bottom: 0; }
+.rf-gal-strip__act .rf-btn__hit { top: -40px; bottom: -40px; }
+.rtl .rf-gal-strip__titlerow { flex-direction: row-reverse; }
+.rtl .rf-gal-strip__act { margin-left: 0; margin-right: auto; }
+.rf-gal-strip-arena .rf-gal-strip__col { margin-left: 16px; }
+.rtl .rf-gal-strip-arena .rf-gal-strip__col { margin-left: 0; margin-right: 16px; }
+/* the arena's base map (lobby_v2): your ring, theirs, the line between */
+.rf-gal-basemap {
+    width: 80px; height: 80px; flex-shrink: 0; background-color: var(--rf-wash);
+    border-width: var(--rf-hair); border-color: var(--rf-line-2); border-radius: var(--rf-r-s);
+}
+.rf-gal-basemap__a { position: absolute; left: 12px; bottom: 12px; width: 20px; height: 20px; border-radius: 10px; background-color: var(--rf-ally); }
+.rf-gal-basemap__b { position: absolute; right: 12px; top: 12px; width: 20px; height: 20px; border-radius: 10px; border-width: 3px; border-color: var(--rf-enemy); }
+.rf-gal-basemap__line { position: absolute; left: 38px; top: 14px; width: 2px; height: 52px; background-color: var(--rf-ink-3); rotate: 45deg; }
 /* LARGE and LARGEST: the strips stack and drop their 64 glyph; the box scrolls if they still don't fit */
 .rf-text--l .rf-gal-strips, .rf-text--xl .rf-gal-strips { flex-direction: column; align-items: stretch; }
 .rf-text--l .rf-gal-strip-mode, .rf-text--xl .rf-gal-strip-mode,
 .rf-text--l .rf-gal-strip-arena, .rf-text--xl .rf-gal-strip-arena { flex-basis: auto; }
 .rf-text--l .rf-gal-strip-arena, .rf-text--xl .rf-gal-strip-arena { margin-left: 0; margin-top: 16px; }
-.rf-text--l .rf-gal-strip__icon, .rf-text--xl .rf-gal-strip__icon { display: none; }
+.rf-text--l .rf-gal-strip__icon, .rf-text--xl .rf-gal-strip__icon,
+.rf-text--l .rf-gal-basemap, .rf-text--xl .rf-gal-basemap { display: none; }
 .rf-text--l .rf-gal-strip__col, .rf-text--xl .rf-gal-strip__col { margin-left: 0; }
-.rf-gal-bar { flex-direction: row; align-items: flex-end; margin-top: 32px; flex-shrink: 0; }
+/* ... and each collapses to one line (MODE  TEAM DEATHMATCH  CHANGE): the rule line goes, so the room
+   keeps its middle for the AR plates */
+.rf-text--l .rf-gal-strip__rule, .rf-text--xl .rf-gal-strip__rule { display: none; }
+.rf-text--l .rf-gal-strip__col, .rf-text--xl .rf-gal-strip__col { flex-direction: row; align-items: center; flex-wrap: wrap; }
+.rf-text--l .rf-gal-strip__col > .rf-t-eyebrow, .rf-text--xl .rf-gal-strip__col > .rf-t-eyebrow { margin-right: 16px; }
+.rtl.rf-text--l .rf-gal-strip__col, .rtl.rf-text--xl .rf-gal-strip__col { flex-direction: row-reverse; }
+.rtl.rf-text--l .rf-gal-strip__col > .rf-t-eyebrow, .rtl.rf-text--xl .rf-gal-strip__col > .rf-t-eyebrow { margin-right: 0; margin-left: 16px; }
+.rf-text--l .rf-gal-strip-mode, .rf-text--xl .rf-gal-strip-mode,
+.rf-text--l .rf-gal-strip-arena, .rf-text--xl .rf-gal-strip-arena { min-height: 96px; }
+.rf-gal-bar { flex-direction: row; align-items: flex-end; margin-top: 32px; flex-shrink: 0; min-height: 128px; }
+/* the persistent primary as RfShell places it: anchored by its bottom edge over the fixed 128 bar */
+.rf-gal-bar > .rf-gal-primary { position: absolute; right: 0; bottom: 0; }
+.rtl .rf-gal-bar > .rf-gal-primary { right: auto; left: 0; }
 .rf-gal-bar > * { margin-right: 32px; }
 .rf-gal-bar > .rf-btn { margin-right: 0; }
 .rf-gal-kitplate { flex-direction: row; align-items: center; min-height: 128px; padding: 0 24px; flex-shrink: 0; }
@@ -161,3 +203,11 @@
 .rtl .rf-gal-strip-arena { margin-left: 0; margin-right: 32px; }
 .rtl .rf-gal-strip__col { margin-left: 0; margin-right: 24px; }
 .rtl .rf-gal-kitimg { margin-right: 0; margin-left: 24px; }
+
+/* the pause sheet over the lobby: a solid plate from the reading end, full height */
+.rf-gal-pause { width: 560px; flex-grow: 1; padding: 64px 40px; border-radius: 0; }
+.rf-gal-pause__title { margin-top: 8px; margin-bottom: 40px; }
+/* a guest's mode sheet: who sets the values, and a value shown as information */
+.rf-gal-setby { margin-top: 16px; }
+.rf-gal-setby .rf-icon { color: var(--rf-ink-2); }
+.rf-gal-ro { color: var(--rf-ink); }

@@ -82,8 +82,26 @@ def _ascii_letter(c):
     return ("a" <= c <= "z") or ("A" <= c <= "Z")
 
 
+_CHARSET = None
+
+
+def name_charset():
+    """UiNameCharset.Allowed as a set of code points, read from the generated C# (make_name_charset.py)."""
+    global _CHARSET
+    if _CHARSET is None:
+        src = open(os.path.join(REPO, "Assets", "Roomfire", "Scripts", "Core", "Rules", "Ui", "UiNameCharset.g.cs"),
+                   encoding="utf-8").read()
+        body = src.split("Ranges =", 1)[1].split("};", 1)[0]
+        nums = [int(x, 16) for x in re.findall(r"0x([0-9A-Fa-f]{4})", body)]
+        _CHARSET = set()
+        for a, z in zip(nums[::2], nums[1::2]):
+            _CHARSET.update(range(a, z + 1))
+    return _CHARSET
+
+
 def caps(s):
-    """UiText.Caps: Latin capitals, except a unit right after a digit ("6 s", "220 rpm" stays as is)."""
+    """UiText.Caps: Latin capitals, except a unit right after a digit ("6 s", "220 rpm" stays as is). A letter
+    past ASCII takes its one-character capital when that capital is a name character (UiNameCharset)."""
     if not s:
         return s or ""
     out, keep_until = [], -1
@@ -100,9 +118,9 @@ def caps(s):
         o = ord(c)
         if k <= keep_until:
             out.append(c)
-        elif 0x61 <= o <= 0x7A or (0xE0 <= o <= 0xFE and o != 0xF7):
+        elif 0x61 <= o <= 0x7A:
             out.append(chr(o - 32))
-        elif 0x100 <= o <= 0x17F:
+        elif o >= 0xDF and len(c.upper()) == 1 and c.upper() != c and ord(c.upper()) in name_charset():
             out.append(c.upper())
         else:
             out.append(c)
@@ -113,6 +131,60 @@ def name(s):
     """A name alone in its label (seat, plate): UiText.Caps of the cleaned name, no isolates (they would
     hide the name's own direction from the paragraph, so a long Hebrew name would ellipsise its start)."""
     return caps((s or "").strip())
+
+
+def clip_name(raw, mx=10):
+    """UiText.ClipName: a name inside a title, cut to 10 letters with an ellipsis, never broken."""
+    n = caps((raw or "").strip())
+    if mx > 0 and len(n) > mx:
+        n = n[:mx].rstrip() + "\u2060\u2026"  # a word joiner: no break before the ellipsis
+    n = n.replace(" ", "\u00a0")
+    return "\u2068" + n + "\u2069" if any(0x590 <= ord(c) <= 0x5FF for c in n) else n
+
+
+def reflow_licence(text):
+    """UiText.ReflowLicence: paragraphs joined back from the hard wrap, rules dropped."""
+    paras, cur = [], []
+
+    def flush():
+        p = " ".join(cur).strip()
+        cur.clear()
+        if p and not all(c in "-=_* " for c in p):
+            paras.append(p)
+    for raw in text.replace("\r\n", "\n").split("\n"):
+        line = raw.rstrip()
+        t = line.strip()
+        if not t:
+            flush()
+            continue
+        if len(t) >= 3 and all(c in "-=_*" for c in t):
+            flush()
+            continue
+        if line.startswith("  ") or t.startswith("- ") or t.startswith("* ") or re.match(r"^(\d+|[A-Za-z])[.)] ", t):
+            flush()
+        cur.append(t)
+    flush()
+    return paras
+
+
+def first_strong(s):
+    """UiText.FirstStrong: +1 Latin, -1 Hebrew, 0 none."""
+    for c in s or "":
+        o = ord(c)
+        if 0x590 <= o <= 0x5FF or 0xFB1D <= o <= 0xFB4F:
+            return -1
+        if c.isalpha():
+            return 1
+    return 0
+
+
+def name_label(parent, raw, classes):
+    """RfStatus.SetName: the name alone in its label, laid out in its own direction (languageDirection)."""
+    n = label(parent, name(raw), classes)
+    d = first_strong(n.text)
+    if d:
+        n.attrs["dir"] = "rtl" if d < 0 else "ltr"
+    return n
 
 
 def panel_size(w, h):
@@ -144,6 +216,7 @@ class Node:
         self.content = self  # where UXML children go (contentContainer)
         self.svg = None
         self.name = None
+        self.attrs = {}  # extra HTML attributes: dir (a label's language direction), data-* for the page script
 
     def add(self, n):
         self.children.append(n)
@@ -250,11 +323,15 @@ def x_RfButton(a):
     shown_ic = "warn" if destructive else ic
     icon(row, shown_ic, 0, "rf-btn__icon rf-ic-40").cls("rf-ic--dir", shown_ic in DIRECTIONAL)
     label(row, caps(text), "rf-btn__label rf-t-label")
-    label(n, caps(shown_sub), "rf-btn__sub rf-t-label").hide(not shown_sub)
+    sub_el = label(n, caps(shown_sub), "rf-btn__sub rf-t-label").hide(not shown_sub)
+    one = b(a, "sub-one-line")
+    n.cls("rf-btn--sub1", one)
+    if one and a.get("sub-short"):
+        sub_el.attrs["data-sub-short"] = caps(a.get("sub-short"))  # the page script mirrors RfButton.FitSub
     for v in ("Primary", "Secondary", "Tertiary", "Paper"):
         n.cls("rf-btn--" + v.lower(), v == variant)
     n.cls("rf-btn--inline", inline).cls("rf-btn--disabled", disabled).cls("rf-btn--loading", loading)
-    n.cls("rf-btn--destructive", destructive).cls("rf-btn--start", b(a, "align-start"))
+    n.cls("rf-btn--destructive", destructive).cls("rf-btn--start", b(a, "align-start")).cls("rf-btn--icon-end", b(a, "icon-end"))
     n.cls("rf-pin-pressed", b(a, "pressed")).cls("rf-btn--two", bool(shown_sub))
     # Children in the order the UXML attribute setters create them (inline, loading, progress).
     if inline:
@@ -378,12 +455,14 @@ def status_tag(status, sync=0):
 
 
 def x_RfSeat(a):
+    """RfSeat as built; the page script (PAGE_SCRIPT seatFit) mirrors RfSeat.Fit after layout: the marks move
+    to line 2, the name steps down a size, the kit shows only where it fits whole."""
     status, face, you, is_open = a.get("status", "None"), a.get("face", "Shown"), b(a, "you"), b(a, "open")
     locked, kit, sync = b(a, "locked"), a.get("kit", ""), i(a, "sync", 0)
     n = Node("RfSeat", "rf-seat")
     body = el(n, "rf-seat__body").hide(is_open)
     l1 = el(body, "rf-seat__l1")
-    label(l1, name(a.get("player", "")), "rf-seat__name rf-t-name")
+    name_label(l1, a.get("player", ""), "rf-seat__name rf-t-name")
     marks = el(l1, "rf-seat__marks")
     icon(marks, "faceblur" if face == "Blurred" else "face", 0, "rf-seat__face rf-ic-32").hide(face == "None")
     icon(marks, "rec", 24, "rf-recdot").hide(not b(a, "rec"))
@@ -401,9 +480,10 @@ def x_RfSeat(a):
     label(op, caps(S("seat.locked" if locked else "seat.open")), "rf-t-label")
     el(n, "rf-hitband rf-seat__hit")
     n.cls("rf-seat--open", is_open).cls("rf-seat--locked", is_open and locked)
-    n.cls("rf-seat--no-kit", status in ("Syncing", "NeedsSync", "Reconnecting"))
     n.cls("rf-seat--warn", status == "Reconnecting").cls("rf-seat--syncing", status == "Syncing")
     n.cls("rf-seat--static", not b(a, "interactive"))
+    if status == "Syncing":
+        n.attrs["data-syncing"] = "1"
     if you:
         n.add(x_RfBrackets({}, "Tight")).hide(is_open)
     return n
@@ -414,13 +494,14 @@ def x_RfArPlate(a):
     n = Node("RfArPlate", "rf-arplate")
     p = el(n, "rf-arplate__plate")
     mark(p, team)
-    label(p, name(a.get("player", "")), "rf-arplate__name rf-t-name")
+    name_label(p, a.get("player", ""), "rf-arplate__name rf-t-name")
+    slot = el(p, "rf-arplate__slot")
     syncing = not mvp and status == "Syncing"
     sync = min(12, max(0, i(a, "sync", 0)))
-    p.add(status_tag("None" if mvp or syncing else status, sync))
-    p.add(x_RfMeter({"compact": "true", "value": str(sync)})).cls("rf-arplate__meter").hide(not syncing)
-    label(p, S("seat.sync_count", sync), "rf-arplate__count rf-t-data").hide(not syncing)
-    p.add(x_RfTag({"variant": "Ink", "text": S("plate.mvp")})).hide(not mvp)
+    slot.add(status_tag("None" if mvp or syncing else status, sync))
+    slot.add(x_RfMeter({"compact": "true", "value": str(sync)})).cls("rf-arplate__meter").hide(not syncing)
+    label(slot, S("seat.sync_count", sync), "rf-arplate__count rf-t-data").hide(not syncing)
+    slot.add(x_RfTag({"variant": "Ink", "text": S("plate.mvp")})).hide(not mvp)
     stem = el(n, "rf-arplate__stem")
     if "stem" in a:
         s = f(a, "stem", 48)
@@ -492,12 +573,12 @@ def x_RfValueStepper(a):
     n = Node("RfValueStepper", "rf-stepper")
     label(n, caps(a.get("label", "")), "rf-stepper__name rf-t-label")
     ctl = el(n, "rf-stepper__ctl")
-    off = b(a, "disabled")
-    ctl.add(x_RfIconButton({"icon": "minus", "secondary": "true", "disabled": str(off or not v > lo).lower()}))
+    off, ro = b(a, "disabled"), b(a, "read-only")
+    ctl.add(x_RfIconButton({"icon": "minus", "secondary": "true", "disabled": str(off or not v > lo).lower()})).hide(ro)
     txt = f"{v // 60}:{v % 60:02d}" if a.get("format") == "MinutesSeconds" else str(v)
     label(ctl, txt, "rf-stepper__value rf-t-data rf-t-data--48")
-    ctl.add(x_RfIconButton({"icon": "plus", "secondary": "true", "disabled": str(off or not v < hi).lower()}))
-    n.cls("rf-stepper--auto", b(a, "auto")).cls("rf-off", off)
+    ctl.add(x_RfIconButton({"icon": "plus", "secondary": "true", "disabled": str(off or not v < hi).lower()})).hide(ro)
+    n.cls("rf-stepper--auto", b(a, "auto")).cls("rf-off", off and not ro).cls("rf-stepper--ro", ro)
     return n
 
 
@@ -506,6 +587,8 @@ def x_RfToggle(a):
     el(n, "rf-toggle__knob")
     hit(n, 96)
     n.cls("rf-toggle--on", b(a, "on")).cls("rf-off", b(a, "disabled"))
+    if b(a, "disabled"):
+        n.disabled_reason = a.get("disabled-reason", "")
     return n
 
 
@@ -514,8 +597,12 @@ def x_RfSegmented(a):
     sel = i(a, "selected", -1)  # nothing preselected unless asked (consent is a forced choice)
     samples = b(a, "size-samples")
     n.cls("rf-off", b(a, "disabled"))
+    icons = a.get("icons", "").split("|") if a.get("icons") else []
     for k, opt in enumerate(a.get("options", "").split("|")):
         it = el(n, "rf-seg__item" + (" rf-seg__item--first" if k == 0 else ""))
+        if k < len(icons) and icons[k] in ICONS:
+            it.cls("rf-seg__item--icon")
+            icon(it, icons[k], 0, "rf-seg__icon rf-ic-32")
         if samples:
             label(it, opt, f"rf-seg__text rf-t-label rf-seg__text--s{min(k, 2)}")
         else:
@@ -523,6 +610,8 @@ def x_RfSegmented(a):
         el(it, "rf-seg__under")
         el(it, "rf-hitband rf-seg__hit")
         it.cls("rf-seg__item--on", k == sel)
+    if b(a, "disabled"):
+        n.disabled_reason = a.get("disabled-reason", "")
     return n
 
 
@@ -571,6 +660,8 @@ def x_RfSlider(a):
     el(n, "rf-hitband rf-slider__hit")
     readout = b(a, "readout")
     label(n, f"{round(v * 100)}%" if readout else "", "rf-slider__readout rf-t-data").hide(not readout)
+    if b(a, "disabled"):
+        n.disabled_reason = a.get("disabled-reason", "")
     return n
 
 
@@ -582,10 +673,10 @@ def x_RfField(a):
     inp = el(tf, "unity-base-text-field__input unity-text-field__input")
     label(inp, value, "")
     label(box, a.get("hint", ""), "rf-field__hint rf-t-field").hide(bool(value))
+    icon(box, "warn", 0, "rf-field__erricon rf-ic-32").hide(not err)
     el(box, "rf-hitband rf-field__hit")
     msg = el(n, "rf-field__msg")
     count = counter and mx > 0
-    icon(msg, "warn", 0, "rf-ic-32").hide(not err)
     label(msg, err, "rf-field__error rf-t-body").hide(not err)
     label(msg, f"{len(value)}/{mx}" if count else "", "rf-field__count rf-t-data").hide(not count)
     msg.hide(not (err or count))
@@ -598,20 +689,26 @@ def x_RfListRow(a):
     n = Node("RfListRow", "rf-lrow")
     t = el(n, "rf-lrow__text")
     label(t, caps(a.get("label", "")), "rf-lrow__name rf-t-label")
-    label(t, a.get("desc", ""), "rf-lrow__desc rf-t-body").hide(not a.get("desc"))
+    n.desc = label(t, a.get("desc", ""), "rf-lrow__desc rf-t-body").hide(not a.get("desc"))
     n.content = el(n, "rf-lrow__ctl")
     n.cls("rf-lrow--wide", b(a, "wide"))
     return n
 
 
 def x_RfNoticePlate(a):
-    compact = b(a, "compact")
+    compact, two = b(a, "compact"), bool(a.get("text2"))
     n = Node("RfNoticePlate", "rf-notice")
-    icon(n, a.get("icon", "info"), 0, "rf-notice__icon " + ("rf-ic-32" if compact else "rf-ic-40")).cls("rf-notice__icon--rec", a.get("icon") == "rec")
-    col = el(n, "rf-notice__col")
+    ic = a.get("icon", "info")
+    icon(n, ic, 0, "rf-notice__icon " + ("rf-ic-32" if compact else "rf-ic-40")).cls("rf-notice__icon--rec", ic == "rec").hide(two)
+    col = el(n, "rf-notice__col").hide(two)
     label(col, caps(a.get("label", "")), "rf-notice__label rf-t-label").hide(not a.get("label"))
     label(col, a.get("text", ""), "rf-notice__text rf-t-body rf-t-body--ink").hide(not a.get("text"))
-    n.cls("rf-notice--compact", compact)
+    lines = el(n, "rf-notice__lines").hide(not two)
+    for ln_icon, ln_text in ((ic, a.get("text", "")), (a.get("icon2"), a.get("text2", ""))):
+        r = el(lines, "rf-notice__line")
+        icon(r, ln_icon, 0, "rf-notice__lineicon rf-ic-32").cls("rf-notice__icon--rec", ln_icon == "rec")
+        label(r, ln_text, "rf-notice__text rf-t-body rf-t-body--ink")
+    n.cls("rf-notice--compact", compact).cls("rf-notice--lines", two)
     return n
 
 
@@ -647,7 +744,10 @@ def x_RfErrorCard(a):
     hd = el(n, "rf-ecard__hd")
     icon(hd, a.get("icon"), 48, "rf-ecard__icon")
     label(hd, caps(a.get("kind", "")), "rf-ecard__kind rf-t-eyebrow")
-    label(n, caps(a.get("title", "")), "rf-ecard__title rf-t-ctitle")
+    title = caps(a.get("title", ""))
+    if a.get("title-name") is not None and "{0}" in title:
+        title = title.replace("{0}", clip_name(a.get("title-name")))
+    label(n, title, "rf-ecard__title rf-t-ctitle")
     label(n, a.get("body", ""), "rf-ecard__body rf-t-body")
     acts = el(n, "rf-ecard__actions")
     variant = {"Primary": "Primary", "Tertiary": "Tertiary"}.get(kind, "Secondary")
@@ -660,8 +760,8 @@ def x_RfErrorCard(a):
 
 
 def x_RfScrollFade(a):
-    """RfScrollFade: clear to --rf-fade-color over the viewport's bottom 64, while the scroll view before
-    it has more below (the page script hides it otherwise, as RfScrollFade.Refresh does)."""
+    """RfScrollFade: clear to --rf-fade-color (the plate's own colour) over the viewport's bottom 64, while
+    16 or more units hide below it (the page script places and shows it, as RfScrollFade.Refresh does)."""
     n = Node("RfScrollFade", "rf-scrollfade")
     n.style["background-image"] = "linear-gradient(rgba(0, 0, 0, 0), var(--rf-fade-color))"
     return n
@@ -687,7 +787,8 @@ def x_RfLicences(a):
             continue
         item = el(cc, "rf-licences__item")
         label(item, caps(head), "rf-licences__head rf-t-label")
-        label(item, open(path, encoding="utf-8").read().strip(), "rf-licences__text rf-t-body")
+        for para in reflow_licence(open(path, encoding="utf-8").read()):
+            label(item, para, "rf-licences__text rf-t-body")
     n.add(x_RfScrollFade({}))
     return n
 
@@ -696,10 +797,30 @@ def x_RfBackdrop(a):
     return Node("RfBackdrop", "rf-backdrop")
 
 
+def _find(n, types):
+    for c in n.children:
+        if c.type in types:
+            return c
+        r = _find(c, types)
+        if r is not None:
+            return r
+    return None
+
+
 def attach_fixups(n):
-    """What the C# controls do on AttachToPanel: a list row holding a toggle toggles as a whole."""
+    """What the C# controls do on AttachToPanel: a list row holding a toggle toggles as a whole; a row whose
+    control is disabled says why in its description (RfListRow.RefreshReason); a field row lines its label
+    up with the field (rf-lrow--top)."""
     if n.type == "RfListRow" and any(c.type == "RfToggle" for c in n.content.children):
         n.cls("rf-lrow--toggle")
+    if n.type == "RfListRow":
+        ctl = _find(n.content, ("RfToggle", "RfSegmented", "RfSlider"))
+        reason = getattr(ctl, "disabled_reason", None) if ctl is not None else None
+        if reason:
+            n.desc.text = reason
+            n.desc.hide(False)
+            n.cls("rf-lrow--reason")
+        n.cls("rf-lrow--top", _find(n.content, ("RfField",)) is not None)
     for c in n.children:
         attach_fixups(c)
 
@@ -931,6 +1052,8 @@ def to_html(n, depth=0):
         attrs += f' style="{html.escape(style)}"'
     if n.name:
         attrs += f' data-name="{html.escape(n.name)}"'
+    for k, v in n.attrs.items():
+        attrs += f' {k}="{html.escape(str(v))}"'
     inner = ""
     if n.type == "RfIcon":
         inner = svg_for(*n.svg)
@@ -987,20 +1110,118 @@ VARIANTS = {
 VARIANT_CLASSES = sorted({c for classes, _ in VARIANTS.values() for c in classes})
 
 
-# RfScrollFade.Refresh: a fade shows only while the scroll view before it runs past its bottom edge.
+# Runtime behaviour the C# controls run after layout, mirrored so the preview shows what the device shows:
+#  - RfSeat.Fit: the name comes first (marks to line 2, the name one step down, the kit only where it fits);
+#  - RfButton.FitSub: a one-line sub-line takes its short form when the full one doesn't fit;
+#  - RfScrollFade.Refresh: the fade shows only while 16 or more units hide below the viewport (the last
+#    item's border box), and sits over the viewport, ending on its bottom edge.
 PAGE_SCRIPT = """
-window.rfLayout = () => {
-  for (const f of document.querySelectorAll('ut-rfscrollfade')) {
-    let sv = f.previousElementSibling;
-    while (sv && !sv.classList.contains('unity-scroll-view')) sv = sv.previousElementSibling;
-    if (!sv) sv = f.parentElement.querySelector('.unity-scroll-view');
-    const vp = sv && sv.querySelector('.unity-scroll-view__content-viewport');
-    const cc = sv && sv.querySelector('.unity-scroll-view__content-container');
-    const more = vp && cc && cc.getBoundingClientRect().bottom - vp.getBoundingClientRect().bottom > 1;
-    f.style.visibility = more ? 'visible' : 'hidden';
+(() => {
+const meter = document.createElement('span');
+meter.style.cssText = 'position:absolute;left:-99999px;top:0;white-space:nowrap;visibility:hidden';
+const textWidth = (label, text, size, track) => {
+  if (!meter.parentNode) document.body.appendChild(meter);
+  const cs = getComputedStyle(label);
+  meter.style.fontFamily = cs.fontFamily; meter.style.fontWeight = cs.fontWeight;
+  meter.style.fontStretch = cs.fontStretch; meter.style.fontSize = (size || cs.fontSize);
+  meter.style.letterSpacing = (track === undefined ? cs.letterSpacing : track + 'px');
+  meter.style.fontFeatureSettings = cs.fontFeatureSettings; meter.style.fontVariantLigatures = cs.fontVariantLigatures;
+  meter.textContent = text;
+  return meter.getBoundingClientRect().width;
+};
+const shown = e => e && getComputedStyle(e).display !== 'none';
+const px = v => parseFloat(v) || 0;
+const outerW = e => { const cs = getComputedStyle(e); return e.getBoundingClientRect().width + px(cs.marginLeft) + px(cs.marginRight); };
+const ROLE_OVER_STEP = 34 / 32, ROLE_TRACK = 1;
+function seatFit(seat) {
+  if (seat.classList.contains('rf-seat--open')) return;
+  const body = seat.querySelector(':scope > .rf-seat__body');
+  if (!shown(body)) return;
+  const l1 = body.querySelector('.rf-seat__l1'), l2 = body.querySelector('.rf-seat__l2');
+  const name = body.querySelector('.rf-seat__name'), marks = body.querySelector('.rf-seat__marks');
+  const bcs = getComputedStyle(body);
+  const inner = body.getBoundingClientRect().width - px(bcs.paddingLeft) - px(bcs.paddingRight);
+  const text = name.textContent;
+  const ncs = getComputedStyle(name);
+  const size = px(ncs.fontSize), track = px(ncs.letterSpacing);
+  const now = textWidth(name, text);
+  const n = [...text].length;
+  const glyphs = Math.max(0, now - n * track) / size;
+  const stepped = name.classList.contains('rf-seat__name--fit');
+  const roleSize = stepped ? size * ROLE_OVER_STEP : size, stepSize = stepped ? size : size / ROLE_OVER_STEP;
+  const wRole = glyphs * roleSize + n * ROLE_TRACK, wFit = glyphs * stepSize;
+  let marksW = 0;
+  if (shown(marks)) {
+    marksW = px(getComputedStyle(marks).paddingLeft);
+    for (const c of marks.children) if (shown(c)) marksW += outerW(c);
   }
+  let status = 0;
+  if (seat.dataset.syncing) {
+    const m = l2.querySelector('.rf-seat__meter'), c = l2.querySelector('.rf-seat__count');
+    status = outerW(m) + px(getComputedStyle(c).marginLeft) + textWidth(c, c.textContent);
+  } else {
+    const tag = l2.querySelector(':scope > .rf-tag');
+    if (shown(tag)) {
+      const tcs = getComputedStyle(tag);
+      status = px(tcs.paddingLeft) + px(tcs.paddingRight) + px(tcs.borderLeftWidth) + px(tcs.borderRightWidth);
+      const ic = tag.querySelector('.rf-tag__icon'), lb = tag.querySelector('.rf-tag__text');
+      if (shown(ic)) status += outerW(ic);
+      status += textWidth(lb, lb.textContent);
+    }
+  }
+  const twoTakes = status + marksW <= inner + 0.5, beside = wRole <= inner - marksW + 0.5;
+  let down, onTwo;
+  if (beside) { down = false; onTwo = false; }
+  else if (twoTakes && wRole <= inner + 0.5) { down = false; onTwo = true; }
+  else if (wFit <= inner - marksW + 0.5) { down = true; onTwo = false; }
+  else { down = true; onTwo = twoTakes; }
+  name.classList.toggle('rf-seat__name--fit', down);
+  seat.classList.toggle('rf-seat--marks2', onTwo);
+  if (onTwo && marks.parentElement !== l2) l2.appendChild(marks);
+  if (!onTwo && marks.parentElement !== l1) l1.appendChild(marks);
+  const kit = l2.querySelector('.rf-seat__kit');
+  const kitSet = kit && kit.style.display !== 'none';
+  let kitW = 0;
+  if (kitSet) kitW = 56 + px(getComputedStyle(kit).marginLeft);  // RfSeat.KitBox
+  seat.classList.toggle('rf-seat--no-kit', onTwo || !kitSet || status + kitW > inner + 0.5);
+}
+function fitSub(sub) {
+  const run = sub.querySelector('ut-run') || sub;
+  if (!sub.dataset.full) sub.dataset.full = run.textContent;
+  const cs = getComputedStyle(sub);
+  const room = sub.getBoundingClientRect().width - px(cs.paddingLeft) - px(cs.paddingRight);
+  const short = textWidth(sub, sub.dataset.full) > room + 0.5;
+  run.textContent = short ? sub.dataset.subShort : sub.dataset.full;
+}
+function fade(f) {
+  let sv = f.previousElementSibling;
+  while (sv && !sv.classList.contains('unity-scroll-view')) sv = sv.previousElementSibling;
+  if (!sv) sv = f.parentElement.querySelector('.unity-scroll-view');
+  const vp = sv && sv.querySelector('.unity-scroll-view__content-viewport');
+  const cc = sv && sv.querySelector('.unity-scroll-view__content-container');
+  if (!vp || !cc) { f.style.visibility = 'hidden'; return; }
+  let bottom = -1e9;
+  for (const c of cc.children) if (shown(c)) bottom = Math.max(bottom, c.getBoundingClientRect().bottom);
+  const vr = vp.getBoundingClientRect();
+  const hidden = bottom - vr.bottom;
+  f.dataset.hidden = hidden.toFixed(1);
+  const more = hidden >= 16;
+  f.style.visibility = more ? 'visible' : 'hidden';
+  if (!more) return;
+  const pr = f.parentElement.getBoundingClientRect(), pcs = getComputedStyle(f.parentElement);
+  const h = f.getBoundingClientRect().height || 64;
+  f.style.left = (vr.left - pr.left - px(pcs.borderLeftWidth)) + 'px';
+  f.style.width = vr.width + 'px';
+  f.style.top = (vr.bottom - h - pr.top - px(pcs.borderTopWidth)) + 'px';
+  f.style.right = 'auto'; f.style.bottom = 'auto';
+}
+window.rfLayout = () => {
+  for (let pass = 0; pass < 2; pass++) for (const s of document.querySelectorAll('.rf-seat')) seatFit(s);
+  for (const s of document.querySelectorAll('.rf-btn__sub[data-sub-short]')) fitSub(s);
+  for (const f of document.querySelectorAll('ut-rfscrollfade')) fade(f);
 };
 document.fonts.ready.then(window.rfLayout);
+})();
 """
 
 
@@ -1071,7 +1292,8 @@ def main():
                 hp = os.path.join(a.out, base + ".html")
                 with open(hp, "w", encoding="utf-8") as fh:
                     fh.write(doc)
-                jobs.append({"html": hp, "png": os.path.join(a.out, base + ".png"), "width": pw, "height": ph, "scale": scale})
+                jobs.append({"html": hp, "png": os.path.join(a.out, base + ".png"), "width": pw, "height": ph, "scale": scale,
+                             "variant": variant})
     if a.html_only:
         print(f"{len(jobs)} html files in {a.out}")
         return 0
