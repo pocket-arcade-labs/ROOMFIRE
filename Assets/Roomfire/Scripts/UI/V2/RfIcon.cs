@@ -70,7 +70,13 @@ namespace Roomfire.UI.V2
             });
         }
 
-        public static bool Has(string icon) => icon != null && RfIconData.Paths.ContainsKey(icon);
+        public static bool Has(string icon) => icon != null && RfIconData.Paths.ContainsKey(Canonical(icon));
+
+        /// <summary>
+        /// Near-duplicates in RF Line v2 resolve to one glyph, so two screens can't show the same meaning two
+        /// ways: eye draws face (the face glyph), rec2 draws rec (the REC dot).
+        /// </summary>
+        public static string Canonical(string icon) => icon == "eye" ? "face" : icon == "rec2" ? "rec" : icon;
 
         /// <summary>Glyphs that point along the reading direction; .rtl mirrors them (.rf-ic--dir).</summary>
         public static bool IsDirectional(string icon) =>
@@ -79,6 +85,7 @@ namespace Roomfire.UI.V2
         public static SvgPath Get(string icon)
         {
             if (icon == null) return null;
+            icon = Canonical(icon);
             if (Cache.TryGetValue(icon, out var p)) return p;
             p = RfIconData.Paths.TryGetValue(icon, out var d) ? SvgPath.Parse(d) : null;
             Cache[icon] = p;

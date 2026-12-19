@@ -877,8 +877,11 @@ def font_faces():
 ICONS = rfline.load_icons()
 
 
+ALIASES = {"eye": "face", "rec2": "rec"}  # RfIcon.Canonical
+
+
 def svg_for(name, keyline):
-    d = ICONS.get(name)
+    d = ICONS.get(ALIASES.get(name, name))
     if not d:
         return ""
     common = 'vector-effect="non-scaling-stroke" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="10"'
