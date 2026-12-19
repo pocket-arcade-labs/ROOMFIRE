@@ -47,6 +47,17 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   renders each transition as a filmstrip at fixed times. Tests cover the back
   stack, toast coalescing and timing, legibility, grid, motion timings,
   fade staggers and easing, the cue sheet and strings.
+- UI v2 review round 2: the gallery has seventeen pages, among them the lobby
+  laid out as a screen at every text size (team columns and strips scroll
+  with a fade at LARGE and LARGEST, nothing runs under the action bar or the
+  home indicator), names at the 12-letter cap, field and consent states, a
+  guest's Mode sheet and the in-app licences. Player names keep only what the
+  fonts can draw; every control can be disabled with a reason; status, toast
+  merges and loading crossfade; selects play one voice with a bounded pitch
+  run; haptics land with a room moment's sound. The preview fails anything
+  that runs into the top band or the action bar, `tools/ui/diff_renders.py`
+  diffs a render set against the last accepted one, and the filmstrips show
+  30 and 60 fps frames, the veil over a room and label crossfades.
 - A performance and light log on the phone, in every build: hold four
   fingers on the screen for 1.5 s (F10 in the editor) to see the frame
   rate, CPU and GPU time and every value the AR light estimate reports,

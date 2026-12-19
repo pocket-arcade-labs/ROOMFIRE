@@ -2451,3 +2451,109 @@ Format: date — decision — why.
       B); MorrowM60R's rear leaf and HaldenPDW4's drum as flat blocks are
       Phase B models; the peak climb of 10.1 degrees on the shotgun and 7.3
       on the marksman rifle is left for tuning on a device.
+
+106. **2026-12-19 — UI v2 review round 2: navigation is never dropped, layouts
+     that hold at every text size on a real screen, names the fonts can
+     draw, and what was not taken.**
+     - Navigation from code is never dropped. `RfShell.Push`, `Replace`, `Pop`
+       and `PopTo` run at once and interrupt any travel; called from inside a
+       change (an `OnEnter` that redirects) they queue in `UiNavQueue` and run
+       when it returns, and they return a `UiNavResult`. Only input is locked
+       (160 ms, `NavInputLock`), on `rf-chrome` and `rf-screens`, not on the
+       controls, so a press under the lock shows nothing and plays nothing.
+       Show and Hide start on the same tick, push and pop travel on one
+       decelerating curve, and the top band and primary fade (120 ms) when a
+       screen adds or drops them.
+     - Toasts: a repeat of the toast on screen refreshes its time (8 s cap)
+       and a repeat of a waiting one is ignored, so taps on a disabled control
+       never queue reasons; a warning cuts a plain toast after 1 s. Toasts hang
+       24 under the band's real bottom (`RfChromeInsets`).
+     - The Advanced Text Generator is a UI Toolkit project setting in 6000.3,
+       off by default: `UiV2FontSetup` turns it on and requires ICU data on
+       the panel settings; a PlayMode test fails on its errors and checks a
+       Hebrew name inside a Latin line runs right to left.
+     - TEXT SIZE on a real screen (amends 104's "TEXT SIZE holds"): the
+       gallery's lobby-screen page lays the lobby out as RfShell's chrome
+       insets lay out a screen, with the band, the action bar and a notched
+       iPhone's 57-unit home-indicator inset, and the gate fails anything that
+       runs into them. At LARGE and LARGEST the team columns (cols 1-3 and
+       10-12) and the mode and arena strips scroll, with a fade
+       (`RfScrollFade`) saying there is more; the strips stack and the AR
+       plates give way. A compact one-line seat was measured and rejected: at
+       LARGEST a 430 seat holds a NEEDS SYNC tag and the marks with no room
+       for the name. Bar buttons pad 24 at LARGE and LARGEST so a three-column
+       label stays on one line.
+     - Mode sheet: the value stepper is inline at DEFAULT again (the round-1
+       200 minimum wrapped it at every size; it now applies only at LARGE and
+       LARGEST), the unavailable reason fits one line, and the sheet ends level
+       with the card grid as in modes_v2. `tools/ui/diff_renders.py` diffs a
+       render set against the last accepted one so a default-size change
+       cannot slip by again.
+     - Names: `UiNameCharset` is generated from the Saira and Rubik Hebrew
+       character maps (Latin with Vietnamese, Hebrew letters, digits, space and
+       - . ' _, capitals included). A name field drops anything else as it is
+       typed and says why (`name.problem.*`); received names are cleaned
+       (`UiText.CleanName`). A seat ellipsises a name at the cap (12 letters
+       can be wider than the seat); the plate, toasts and titles carry it
+       whole. A name alone in its label has no isolates, so a long Hebrew name
+       ellipsises at its end; a name inside a sentence keeps FSI/PDI.
+     - Seats: the kit silhouette is a fixed 64x20 box at .55 (the lobby mock's
+       size) and is hidden, never shrunk, when the tag leaves no room, so at
+       DEFAULT it shows beside HOST and short tags only; LOCKED is ink-2 with a
+       reason; a filled seat takes presses only when the viewer can act on it.
+       Sync progress is the compact meter and its count on seats and plates
+       (no SYNCING tag). Weapon renders share one scale (`RfWeaponCard.Length`).
+     - Disabled with a reason on every control (toggle, segmented, slider,
+       tabs, band tabs, value stepper, mode card); a client's Mode sheet uses
+       it. Selection controls have one voice; ui.select climbs or falls two
+       semitones per step in a run of at most five (`UiSelectRun`). ui.reject
+       coalesces per control.
+     - Haptics get the cue and its context (`IUiHaptics.Play(haptic, cue,
+       context)`), and one with a host time waits for it (`UiFeedback.HostNow`),
+       so a room moment's buzz lands with its sound.
+     - Settings controls share one column (400); TEXT SIZE's own control is
+       "Aa" at 32, 38 and 45, as the settings spec words it. The title role scales 48, 56,
+       64 so it stays above card titles; level badges 64, 76, 88.
+     - Stat deltas: the value is the raw difference in the stat's unit with its
+       sign (+0.4 s is 0.4 s longer); the arrow and ink say better (up, ink) or
+       worse (down, ink-2). The gallery's stat reads RELOAD TIME.
+     - The picked inset is a child overlay (picking no longer moves a card's
+       contents); the progress underline replaces the 2u bottom border; the
+       AR stem has a dark keyline; bright rooms raise the OPEN plate to .8.
+       Every margin and padding in Components.uss is on the 4-unit scale or
+       says why (`UiUssSpacingTests`), and every spec transition names its
+       easing, matched against the cue sheet per timing.
+     - Hairlines: the 6000.3 UIElementsModule carries Yoga's point scale
+       factor and `RoundToPixelGrid`, so on a device layout lands on whole
+       pixels and the one-pixel hairline is crisp; the Chromium preview does
+       not round, so its hairlines can look like a soft two-pixel line. Judge
+       hairlines in the CI render.
+     - Platform: `RfTheme.SetRtl` sets the root's `languageDirection`;
+       `RfTheme.FromOs` reads Android's font scale and animator duration scale
+       through JNI (iOS needs a native bridge: tracked, not built, so iOS starts
+       at DEFAULT and motion on). Licences for every third-party font and
+       library ship in the app and show in Settings > About > Licences. Atlas
+       prewarm is per role at 56 pt (one 1024 page per face, about 4 MB for
+       Saira; to be measured on the first device build). The backdrop reads
+       back at 1/8, not the spec's quarter: one box blur at 1/8 gives the
+       spec's look at a quarter of the read-back.
+     - Toast titles stay in label caps ("DANA AND 2 OTHERS JOINED"); spec
+       2.5's "DANA and 2 others joined" shows the names' case in copy, and the
+       label role is caps everywhere. A merge crossfades the words; the plate's
+       width follows at once (a width tween re-lays out every frame).
+     - Primary progress (STARTS IN) is drawn in on-accent ink on the accent
+       primary; spec 2.5 allows the accent underline only in a secondary.
+     - Not taken, and why: the real UI Toolkit render is still unseen (pushing
+       is not part of this work; `fetch_snapshots.py` is ready, and the first
+       CI run decides the hairline, Painter2D caps, SDF text at 32 on SE, the
+       Rubik baseline, orientation and colour space); the `[UxmlElement]`
+       source generator has not run (the local harness has no generator);
+       Android target SDK 36 and predictive back are store-step work outside
+       this workflow (the v2 back path must be checked on a device before
+       targetSdk moves); stripping the gallery from release builds (Resources
+       can't exclude an asset without moving it; about 0.5 MB); the Rubik
+       name-table cleanup (cosmetic, changes binary fonts); warnings mirrored
+       on the pause sheet, tap-outside-to-resume and the RTL gallery's plate
+       positions belong to the screens; reading text size and reduce motion on
+       iOS (native bridge); the iOS universal build (store step, iPhone-only
+       stands, DECISIONS 93); a width tween for merged toasts.
