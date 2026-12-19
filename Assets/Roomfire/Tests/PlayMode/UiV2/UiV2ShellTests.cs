@@ -184,7 +184,7 @@ namespace Roomfire.Tests.UiV2
             host.Post(joined, "Yoav");
             yield return null;
             Assert.AreEqual(0, host.Queue.WaitingCount, "three joins are one toast");
-            Assert.AreEqual("Dana and 2 others joined", host.Queue.Current.Text);
+            Assert.AreEqual("DANA and 2 others joined", host.Queue.Current.Text, "names are composed in caps (DECISIONS 107)");
             var title = host.Q<Label>(className: "rf-toast__title");
             Assert.AreEqual("DANA AND 2 OTHERS JOINED", title.text);
         }
