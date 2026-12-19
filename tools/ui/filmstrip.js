@@ -18,7 +18,11 @@ for (const p of [process.env.PLAYWRIGHT_MODULE, 'playwright', '/opt/node22/lib/n
 if (!playwright) { console.error('filmstrip: playwright is not installed (npm i -g playwright)'); process.exit(2); }
 
 // Runs in the page: starts the scenario, pauses its transitions at 0 and returns the clip rect.
-function start(scenario) {
+// Show and Hide start on the same tick in RfMotion (both two panel updates after the call), so every
+// transition here starts at t = 0 together; frames are sampled at the times given (fps sampling: the
+// frame boundaries of a 30 or 60 fps phone).
+function start(args) {
+  const { scenario, backdrop } = args;
   const q = (sel, root = document) => root.querySelector(sel);
   const page = name => q(`[data-name="page-${name}"]`);
   const flush = e => void getComputedStyle(e).opacity;
@@ -29,6 +33,20 @@ function start(scenario) {
     Object.assign(e.style, { transitionDuration: '', transitionDelay: '' }); e.classList.remove('rf-m--off'); flush(e);
   };
   const exit = (e, cls) => { e.classList.add(cls, 'rf-m--off'); flush(e); };
+  // RfMotion.Crossfade: a ghost copy of the old content sits over it and fades out while the changed
+  // content fades in (120 ms, linear).
+  const crossfade = (e, apply) => {
+    const g = e.cloneNode(true);
+    const r = e.getBoundingClientRect(), pr = e.parentElement.getBoundingClientRect();
+    Object.assign(g.style, { position: 'absolute', left: `${r.left - pr.left}px`, top: `${r.top - pr.top}px`,
+                             width: `${r.width}px`, height: `${r.height}px`, margin: '0' });
+    e.parentElement.appendChild(g);
+    apply();
+    flush(e);
+    exit(g, 'rf-m--fade');
+    enter(e, 'rf-m--fade');
+  };
+  const room = el => { if (backdrop) Object.assign(el.style, { backgroundImage: `url('file://${backdrop}')`, backgroundSize: 'cover', backgroundPosition: 'center' }); };
   // Screens: the lobby body leaves while the armoury body arrives in the same place.
   const swap = (outCls, inCls) => {
     const lobby = page('lobby');
@@ -47,9 +65,65 @@ function start(scenario) {
     case 'push': clip = swap('rf-m--push-out', 'rf-m--push-in'); break;
     case 'pop': clip = swap('rf-m--pop-out', 'rf-m--pop-in'); break;
     case 'dialog': {
-      const card = q('.rf-gal-dialog .rf-dialog', page('contrast'));
+      // The card arrives while the shell's one veil tweens from the room scrim (.42) to focus (.72), 200 ms linear.
+      const stage = q('.rf-gal-dialog', page('contrast'));
+      room(stage);
+      const layer = q('.rf-dialog-layer', stage);
+      const card = q('.rf-dialog', stage);
+      layer.style.backgroundColor = 'rgba(14, 15, 16, 0.42)'; flush(layer);
+      layer.classList.add('rf-veil'); flush(layer);
+      layer.style.backgroundColor = 'rgba(14, 15, 16, 0.72)'; flush(layer);
       enter(card, 'rf-m--dialog');
-      clip = pad(q('.rf-gal-dialog', page('contrast')).getBoundingClientRect(), 0);
+      clip = pad(stage.getBoundingClientRect(), 0);
+      break;
+    }
+    case 'veil': {
+      // A screen with the Room scrim pushes one with Solid: the veil alone, over the room.
+      const scr = page('lobby-screen');
+      room(scr);
+      const veil = document.createElement('div');
+      veil.className = 'ut rf-veil';
+      Object.assign(veil.style, { position: 'absolute', left: '0', top: '0', right: '0', bottom: '0', backgroundColor: 'rgba(14, 15, 16, 0.42)' });
+      scr.insertBefore(veil, scr.firstChild);
+      flush(veil);
+      veil.style.backgroundColor = 'rgba(14, 15, 16, 0.93)'; flush(veil);
+      clip = pad(scr.getBoundingClientRect(), 0);
+      break;
+    }
+    case 'chrome': {
+      // The persistent primary's label changes (SHOW SYNC CODE to START MATCH): a true crossfade.
+      const btn = q('.rf-gal-bar .rf-btn--primary', page('lobby-screen'));
+      const row = q('.rf-btn__row', btn), sub = q('.rf-btn__sub', btn);
+      crossfade(row, () => { q('.rf-btn__label', row).textContent = 'START MATCH'; });
+      crossfade(sub, () => { sub.textContent = 'EVERYONE IS SYNCED'; });
+      clip = pad(btn.getBoundingClientRect(), 24);
+      break;
+    }
+    case 'status': {
+      // A seat's status changes (NEEDS SYNC to SYNCED): the tag crossfades.
+      const seat = [...page('lobby').querySelectorAll('.rf-seat')][1];
+      const tag = q('.rf-tag', seat);
+      crossfade(tag, () => {
+        tag.classList.remove('rf-tag--line'); tag.classList.add('rf-tag--ok');
+        q('.rf-tag__text', tag).textContent = 'SYNCED';
+        const ic = q('.rf-tag__icon', tag); ic.style.display = '';
+        ic.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 12.5 L9.5 18 L20 6" fill="none" stroke="currentColor" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linecap="square"/></svg>';
+      });
+      clip = pad(seat.getBoundingClientRect(), 24);
+      break;
+    }
+    case 'merge': {
+      // A second join merges into the toast on screen: its words crossfade, the plate's width follows at once.
+      const toast = q('.rf-toast', page('tags'));
+      const text = q('.rf-toast__text', toast);
+      crossfade(text, () => { q('.rf-toast__title', text).textContent = 'DANA, ITAI AND 2 OTHERS JOINED'; });
+      clip = pad(toast.getBoundingClientRect(), 120);
+      break;
+    }
+    case 'leave': {
+      const seat = [...page('lobby').querySelectorAll('.rf-seat')][2];
+      exit(seat, 'rf-m--leave');
+      clip = pad(seat.getBoundingClientRect(), 24);
       break;
     }
     case 'sheet': {
@@ -102,7 +176,8 @@ function start(scenario) {
     const pg = await browser.newPage({ viewport: { width: j.width, height: j.height }, deviceScaleFactor: j.scale });
     await pg.goto('file://' + j.html);
     await pg.evaluate(() => document.fonts.ready);
-    const { clip, count } = await pg.evaluate(start, j.scenario);
+    const { clip, count } = await pg.evaluate(start, { scenario: j.scenario, backdrop: j.backdrop || null });
+    if (j.backdrop) await pg.waitForTimeout(400); // the room photo set by the scenario loads (transitions stay paused)
     for (const t of j.times) {
       await pg.evaluate(ms => { for (const a of window.__rfAnims) a.currentTime = ms; }, t);
       await pg.screenshot({ path: `${j.prefix}_${t}.png`, clip });
