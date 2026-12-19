@@ -33,8 +33,9 @@ function start(args) {
     Object.assign(e.style, { transitionDuration: '', transitionDelay: '' }); e.classList.remove('rf-m--off'); flush(e);
   };
   const exit = (e, cls) => { e.classList.add(cls, 'rf-m--off'); flush(e); };
-  // RfMotion.Crossfade: a ghost copy of the old content sits over it and fades out while the changed
-  // content fades in (120 ms, linear).
+  // RfMotion.Crossfade (a fade-through since review round 3): a ghost copy of the old content sits over it
+  // and fades out in 60 ms (rf-m--text-out); the changed content fades in over 80 ms once the old is gone
+  // (rf-m--text-in, delay 60).
   const crossfade = (e, apply) => {
     const g = e.cloneNode(true);
     const r = e.getBoundingClientRect(), pr = e.parentElement.getBoundingClientRect();
@@ -43,8 +44,8 @@ function start(args) {
     e.parentElement.appendChild(g);
     apply();
     flush(e);
-    exit(g, 'rf-m--fade');
-    enter(e, 'rf-m--fade');
+    exit(g, 'rf-m--text-out');
+    enter(e, 'rf-m--text-in');
   };
   const room = el => { if (backdrop) Object.assign(el.style, { backgroundImage: `url('file://${backdrop}')`, backgroundSize: 'cover', backgroundPosition: 'center' }); };
   // Screens: the lobby body leaves while the armoury body arrives in the same place.
@@ -58,25 +59,38 @@ function start(args) {
     flush(to);
     exit(from, outCls);
     enter(to, inCls);
+    window.__rfPair = [from, to];
     return pad(lobby.getBoundingClientRect(), 0);
+  };
+  // An overlay as RfShell shows it: the layer is the focus scrim (its colour fades 200 ms linear, its
+  // opacity never moves) over the whole composed screen, chrome included; only the card moves.
+  const overlay = (pageName, cardSel, move, out) => {
+    const pg = page(pageName);
+    room(pg);
+    pg.style.backgroundColor = 'rgba(0,0,0,0)';
+    const layer = q('.rf-dialog-layer, .rf-sheet-layer', pg);
+    const card = q(cardSel, layer);
+    if (!out) {
+      layer.style.transitionDuration = '0s'; layer.classList.remove('rf-overlay--on'); flush(layer);
+      layer.style.transitionDuration = ''; flush(layer);
+      layer.classList.add('rf-overlay--on');
+      enter(card, move);
+    } else {
+      flush(layer);
+      layer.classList.remove('rf-overlay--on');
+      exit(card, move);
+    }
+    window.__rfPair = null;
+    window.__rfCard = card;
+    return pad(pg.getBoundingClientRect(), 0);
   };
   let clip;
   switch (scenario) {
     case 'push': clip = swap('rf-m--push-out', 'rf-m--push-in'); break;
     case 'pop': clip = swap('rf-m--pop-out', 'rf-m--pop-in'); break;
-    case 'dialog': {
-      // The card arrives while the shell's one veil tweens from the room scrim (.42) to focus (.72), 200 ms linear.
-      const stage = q('.rf-gal-dialog', page('contrast'));
-      room(stage);
-      const layer = q('.rf-dialog-layer', stage);
-      const card = q('.rf-dialog', stage);
-      layer.style.backgroundColor = 'rgba(14, 15, 16, 0.42)'; flush(layer);
-      layer.classList.add('rf-veil'); flush(layer);
-      layer.style.backgroundColor = 'rgba(14, 15, 16, 0.72)'; flush(layer);
-      enter(card, 'rf-m--dialog');
-      clip = pad(stage.getBoundingClientRect(), 0);
-      break;
-    }
+    case 'dialog': clip = overlay('lobby-dialog', '.rf-dialog', 'rf-m--dialog', false); break;
+    case 'dialog-out': clip = overlay('lobby-dialog', '.rf-dialog', 'rf-m--dialog-out', true); break;
+    case 'pause': clip = overlay('lobby-sheet', '.rf-gal-pause', 'rf-m--sheet', false); break;
     case 'veil': {
       // A screen with the Room scrim pushes one with Solid: the veil alone, over the room.
       const scr = page('lobby-screen');
@@ -95,19 +109,28 @@ function start(args) {
       const btn = q('.rf-gal-bar .rf-btn--primary', page('lobby-screen'));
       const row = q('.rf-btn__row', btn), sub = q('.rf-btn__sub', btn);
       crossfade(row, () => { q('.rf-btn__label', row).textContent = 'START MATCH'; });
-      crossfade(sub, () => { sub.textContent = 'EVERYONE IS SYNCED'; });
+      crossfade(sub, () => { sub.textContent = '6 SYNCED'; });
       clip = pad(btn.getBoundingClientRect(), 24);
       break;
     }
-    case 'status': {
-      // A seat's status changes (NEEDS SYNC to SYNCED): the tag crossfades.
-      const seat = [...page('lobby').querySelectorAll('.rf-seat')][1];
-      const tag = q('.rf-tag', seat);
-      crossfade(tag, () => {
-        tag.classList.remove('rf-tag--line'); tag.classList.add('rf-tag--ok');
-        q('.rf-tag__text', tag).textContent = 'SYNCED';
-        const ic = q('.rf-tag__icon', tag); ic.style.display = '';
-        ic.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 12.5 L9.5 18 L20 6" fill="none" stroke="currentColor" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linecap="square"/></svg>';
+    case 'status':
+    case 'status-sync': {
+      // The path every seat takes, one step per strip: NEEDS SYNC becomes the meter and its count
+      // (status), the meter becomes SYNCED (status-sync). The whole status slot fades through as one form.
+      const seats = [...page('lobby').querySelectorAll('.rf-seat')];
+      const seat = scenario === 'status' ? seats[1] : seats[2];
+      const l2 = q('.rf-seat__l2', seat);
+      const tag = q(':scope > .rf-tag', l2), meter = q('.rf-seat__meter', l2), count = q('.rf-seat__count', l2);
+      crossfade(l2, () => {
+        if (scenario === 'status') {
+          tag.style.display = 'none'; meter.style.display = ''; count.style.display = '';
+        } else {
+          meter.style.display = 'none'; count.style.display = 'none'; tag.style.display = '';
+          tag.classList.remove('rf-tag--line'); tag.classList.add('rf-tag--ok');
+          q('.rf-tag__text', tag).textContent = 'SYNCED';
+          const ic = q('.rf-tag__icon', tag); ic.style.display = '';
+          ic.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 12.5 L9.5 18 L20 6" fill="none" stroke="currentColor" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linecap="square"/></svg>';
+        }
       });
       clip = pad(seat.getBoundingClientRect(), 24);
       break;
@@ -168,6 +191,13 @@ function start(args) {
   return { clip, count: anims.length };
 }
 
+// Push and pop fade through: no frame may show both screens above .15 opacity.
+function pairOpacity() {
+  const p = window.__rfPair;
+  if (!p) return null;
+  return p.map(e => parseFloat(getComputedStyle(e).opacity));
+}
+
 (async () => {
   const jobs = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
   const exe = process.env.CHROMIUM || undefined;
@@ -178,11 +208,15 @@ function start(args) {
     await pg.evaluate(() => document.fonts.ready);
     const { clip, count } = await pg.evaluate(start, { scenario: j.scenario, backdrop: j.backdrop || null });
     if (j.backdrop) await pg.waitForTimeout(400); // the room photo set by the scenario loads (transitions stay paused)
+    const both = [];
     for (const t of j.times) {
       await pg.evaluate(ms => { for (const a of window.__rfAnims) a.currentTime = ms; }, t);
+      const o = await pg.evaluate(pairOpacity);
+      if (o && o[0] > 0.15 && o[1] > 0.15) both.push(`${t} ms (${o[0].toFixed(2)} / ${o[1].toFixed(2)})`);
       await pg.screenshot({ path: `${j.prefix}_${t}.png`, clip });
     }
     console.log(`${j.scenario}${j.variant ? ' (' + j.variant + ')' : ''}: ${count} transition(s), ${j.times.length} frames`);
+    if (both.length) { console.log(`   FAIL two screens over .15 at ${both.join(', ')}`); process.exitCode = 4; }
     await pg.close();
   }
   await browser.close();

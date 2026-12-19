@@ -7,11 +7,13 @@ keywords mapped to their cubic-bezier fits); filmstrip.js then does what RfMotio
 seeks it to each time, so every frame is exact. This script lays the frames out as one strip per
 scenario with the time under each frame.
 
-Scenarios: push, pop (the lobby body leaves while the armoury body arrives in its place), dialog
-(the card and the veil going to focus, over --backdrop), sheet (the pause sheet in the motion stage),
-toast, snap (your seat's brackets), join and leave (a seat), veil (Room to Solid over --backdrop),
-chrome (the persistent primary's label crossfade), status (a seat tag's crossfade), merge (a toast
-merge). Each also renders under REDUCE MOTION (opacity only, 120 ms) with --reduce. RfMotion starts
+Scenarios: push, pop and their -rtl mirrors (the lobby body leaves while the armoury body arrives in
+its place; any frame with both above .15 opacity fails, exit 4), dialog, dialog-out and pause (the
+overlay over the composed lobby in RfShell's layer order: the layer's scrim colour fades, only the card
+moves), sheet (the stage sheet), toast, snap (your seat's brackets, with the cue's contact frame
+marked), join and leave (a seat), veil (Room to Solid over --backdrop), chrome (the primary's label
+fade-through), status and status-sync (a seat's status slot: NEEDS SYNC to the meter, the meter to
+SYNCED), merge (a toast merge). Each also renders under REDUCE MOTION (opacity only, 120 ms) with --reduce. RfMotion starts
 an exit and an entrance on the same tick, so every transition starts at t = 0 here too; --fps 30 or 60
 samples the frames a phone at that rate would show (the spec's floor is 30, DECISIONS 101).
 
@@ -32,13 +34,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import uxml_preview as up  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PAGE_OF = {"push": "lobby", "pop": "lobby", "snap": "lobby", "join": "lobby", "dialog": "contrast", "toast": "tags",
-           "sheet": "motion", "veil": "lobby-screen", "chrome": "lobby-screen", "status": "lobby", "merge": "tags",
-           "leave": "lobby"}
+PAGE_OF = {"push": "lobby", "pop": "lobby", "push-rtl": "lobby", "pop-rtl": "lobby", "snap": "lobby", "join": "lobby",
+           "dialog": "lobby-dialog", "dialog-out": "lobby-dialog", "pause": "lobby-sheet", "toast": "tags",
+           "sheet": "motion", "veil": "lobby-screen", "chrome": "lobby-screen", "status": "lobby", "status-sync": "lobby",
+           "merge": "tags", "leave": "lobby"}
+# The frame where a move's cue lands (UiCues.ContactMs from the move's start), marked under the strip.
+CUE_AT = {"snap": 60, "toast": 0, "dialog": 0, "pause": 0}
 LABEL_FONT = os.path.join(up.REPO, "Assets", "Roomfire", "Fonts", "Saira", "SairaSemiCondensed-Bold.ttf")
 
 
-def compose(frames, times, title, out, frame_w=760):
+def compose(frames, times, title, out, frame_w=760, cue=None):
     from PIL import Image, ImageDraw, ImageFont
     ims = [Image.open(f).convert("RGB") for f in frames]
     scale = frame_w / ims[0].width
@@ -59,6 +64,8 @@ def compose(frames, times, title, out, frame_w=760):
         y = head + (k // cols) * (fh + cap + gap)
         sheet.paste(im.resize((frame_w, fh)), (x, y))
         draw.text((x, y + fh + 8), f"{t} ms", fill=(170, 170, 165), font=small)
+        if cue is not None and t >= cue and (k == 0 or times[k - 1] < cue):
+            draw.text((x + 140, y + fh + 8), f"CUE ({cue} ms)", fill=(240, 90, 40), font=small)
     sheet.save(out)
 
 
@@ -95,12 +102,13 @@ def main():
             want = pages[PAGE_OF[s]]
             for p in pages.values():
                 p.cls("rf-gal-page--hidden", p is not want)
-            doc = up.page_html(nodes, css, pw, ph, up.hairline_class(scale), variant)
+            page_variant = "rtl" if s.endswith("-rtl") else variant
+            doc = up.page_html(nodes, css, pw, ph, up.hairline_class(scale), page_variant)
             suffix = "" if variant == "default" else "_" + variant
             hp = os.path.join(frames_dir, f"{s}{suffix}.html")
             with open(hp, "w", encoding="utf-8") as fh:
                 fh.write(doc)
-            jobs.append({"html": hp, "width": pw, "height": ph, "scale": scale, "scenario": s, "variant": variant,
+            jobs.append({"html": hp, "width": pw, "height": ph, "scale": scale, "scenario": s.replace("-rtl", ""), "name": s, "variant": variant,
                          "times": times, "prefix": os.path.join(frames_dir, f"{s}{suffix}"),
                          "backdrop": os.path.abspath(a.backdrop) if a.backdrop else None})
     node = shutil.which("node")
@@ -116,10 +124,10 @@ def main():
         return r.returncode
     for j in jobs:
         name = os.path.basename(j["prefix"])
-        title = (f"{j['scenario'].upper()}" + (" · REDUCE MOTION" if j["variant"] == "reduce" else "") + f" · {a.size}"
+        title = (f"{j['name'].upper()}" + (" · REDUCE MOTION" if j["variant"] == "reduce" else "") + f" · {a.size}"
                  + (f" · {a.fps} fps frames" if a.fps else ""))
         out = os.path.join(a.out, name + (f"_{a.fps}fps" if a.fps else "") + ".png")
-        compose([f"{j['prefix']}_{t}.png" for t in times], times, title, out)
+        compose([f"{j['prefix']}_{t}.png" for t in times], times, title, out, cue=CUE_AT.get(j["name"]))
         print("wrote", out)
     return 0
 
