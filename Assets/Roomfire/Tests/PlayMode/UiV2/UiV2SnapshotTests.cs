@@ -5,6 +5,7 @@ using System.Text;
 using NUnit.Framework;
 using Roomfire.UI.V2;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
@@ -24,8 +25,9 @@ namespace Roomfire.Tests.UiV2
     ///
     /// The numbers after the file name are the base64 length and the PNG byte count, so a truncated log
     /// is caught. The 2340x1080 phone is also rendered at LARGE and LARGEST text and in RTL
-    /// (gallery_lobby_2340x1080_xl.png). The test fails only if the gallery can't load, renders nothing
-    /// at all, or a page stops advancing frames (a watchdog, not the 15-minute timeout).
+    /// (gallery_lobby_2340x1080_xl.png), and the 1334x750 phone at LARGEST, the tightest fit. The test
+    /// fails only if the gallery can't load, renders nothing at all, or a page stops advancing frames
+    /// (a watchdog, not the 15-minute timeout); without a graphics device it is inconclusive.
     /// </summary>
     public sealed class UiV2SnapshotTests : IPrebuildSetup
     {
@@ -36,7 +38,7 @@ namespace Roomfire.Tests.UiV2
         /// <summary>Most realtime one page may take before the test gives up on the renderer.</summary>
         public const float PageWatchdogSeconds = 20f;
 
-        /// <summary>Root-class variants rendered at the first size only (suffix, how to apply it).</summary>
+        /// <summary>Root-class variants (suffix, how to apply it).</summary>
         private static readonly (string Suffix, Action<VisualElement> Apply)[] Variants =
         {
             ("", _ => { }),
@@ -44,6 +46,10 @@ namespace Roomfire.Tests.UiV2
             ("_xl", g => RfTheme.SetTextSize(g, Roomfire.Core.UiTextSize.Largest)),
             ("_rtl", g => RfTheme.SetRtl(g, true)),
         };
+
+        /// <summary>What is rendered: (size index, variant index). Every variant on the wide phone; the
+        /// default and LARGEST on the small one.</summary>
+        private static readonly (int Size, int Variant)[] Plan = { (0, 0), (0, 1), (0, 2), (0, 3), (1, 0), (1, 2) };
 
         /// <summary>Builds the v2 font assets in the editor first, if they are missing (reflection: the editor assembly is not referenced).</summary>
         public void Setup()
@@ -60,6 +66,8 @@ namespace Roomfire.Tests.UiV2
         [UnityTest, Timeout(900000)]
         public IEnumerator GalleryPagesRenderToTheLog()
         {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                Assert.Inconclusive("no graphics device (-nographics): nothing to render");
             var tree = Resources.Load<VisualTreeAsset>("UI/v2/Gallery");
             Assert.IsNotNull(tree, "Resources/UI/v2/Gallery.uxml is missing");
             var stack = Application.GetStackTraceLogType(LogType.Log);
@@ -68,11 +76,9 @@ namespace Roomfire.Tests.UiV2
             try
             {
                 bool dumped = false;
-                for (int si = 0; si < Sizes.Length; si++)
+                foreach (var (si, vi) in Plan)
                 {
                     var size = Sizes[si];
-                    int variants = si == 0 ? Variants.Length : 1;
-                    for (int vi = 0; vi < variants; vi++)
                     {
                         var shot = new Shot(size, tree);
                         yield return shot.Open();
@@ -126,15 +132,8 @@ namespace Roomfire.Tests.UiV2
                 // the sRGB values a phone screen shows; in gamma the flag is ignored.
                 _rt = new RenderTexture(_size.x, _size.y, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "UiV2Snapshot" };
                 _rt.Create();
-                _panel = ScriptableObject.CreateInstance<PanelSettings>();
-                _panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
-                _panel.referenceResolution = new Vector2Int(1920, 1080);
-                _panel.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
-                _panel.match = 0.5f;
-                _panel.themeStyleSheet = Resources.Load<ThemeStyleSheet>("UI/RoomfireTheme");
-                var text = Resources.Load<PanelTextSettings>("UI/v2/Generated/RfPanelText");
-                if (text != null) _panel.textSettings = text;
-                _panel.targetTexture = _rt;
+                // The game's v2 panel (text settings, ICU data) when it was built; same maths otherwise.
+                _panel = UiV2TextTests.Panel(_rt);
                 _panel.clearColor = true;
                 _panel.colorClearValue = Room;
 

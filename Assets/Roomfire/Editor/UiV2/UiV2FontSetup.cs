@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using UnityEditor;
@@ -98,7 +99,8 @@ namespace Roomfire.EditorTools
             Weights(assets);
             WriteFontsUss(assets);
             var text = TextSettings(assets, force);
-            Panel(text, force);
+            var panel = Panel(text, force);
+            AdvancedText(panel);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("[ROOMFIRE] UI v2 font assets: " + assets.Count + " faces, " + FontsUss);
@@ -261,7 +263,7 @@ namespace Roomfire.EditorTools
             return ts;
         }
 
-        private static void Panel(PanelTextSettings text, bool force)
+        private static PanelSettings Panel(PanelTextSettings text, bool force)
         {
             var panel = AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
             if (panel == null)
@@ -269,7 +271,7 @@ namespace Roomfire.EditorTools
                 panel = ScriptableObject.CreateInstance<PanelSettings>();
                 AssetDatabase.CreateAsset(panel, PanelSettingsPath);
             }
-            else if (!force && panel.textSettings != null) return;
+            else if (!force && panel.textSettings != null) return panel;
             panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
             panel.referenceResolution = new Vector2Int(1920, 1080);
             panel.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
@@ -277,6 +279,51 @@ namespace Roomfire.EditorTools
             panel.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(ThemePath);
             panel.textSettings = text;
             EditorUtility.SetDirty(panel);
+            return panel;
+        }
+
+        private const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+        /// <summary>
+        /// The v2 type roles ask for the advanced text generator (-unity-text-generator: advanced: HarfBuzz
+        /// shaping, ICU bidi for a Hebrew name in a Latin line). In 6000.3 it is off by default (Project
+        /// Settings > UI Toolkit > Enable Advanced Text); while it is off every advanced element logs
+        /// "Advanced Text Generator is disabled..." and draws with the standard generator, unshaped.
+        /// The switch is internal (UIToolkitProjectSettings.enableAdvancedText, saved to
+        /// ProjectSettings/UIToolkitProjectSettings.asset), so it is set by reflection; when that API
+        /// moves, this fails loudly instead of shipping unshaped text. The ICU data the generator needs
+        /// in a player is referenced by the panel settings (m_ICUDataAsset), assigned by the editor once
+        /// the switch is on; a panel without it fails the build of the v2 assets.
+        /// </summary>
+        public static void AdvancedText(PanelSettings panel)
+        {
+            var settings = Type.GetType("UnityEditor.UIElements.UIToolkitProjectSettings, UnityEditor.UIElementsModule");
+            var flag = settings?.GetProperty("enableAdvancedText", Any);
+            if (flag == null || flag.PropertyType != typeof(bool))
+                throw new InvalidOperationException("UiV2FontSetup: UIToolkitProjectSettings.enableAdvancedText not found in this Unity; " +
+                    "turn on Project Settings > UI Toolkit > Enable Advanced Text by hand and update UiV2FontSetup.AdvancedText.");
+            if (!(bool)flag.GetValue(null))
+            {
+                flag.SetValue(null, true);
+                Debug.Log("[ROOMFIRE] UI v2: turned on the Advanced Text Generator (ProjectSettings/UIToolkitProjectSettings.asset).");
+            }
+
+            var icu = typeof(PanelSettings).GetField("m_ICUDataAsset", Any);
+            if (icu == null)
+                throw new InvalidOperationException("UiV2FontSetup: PanelSettings.m_ICUDataAsset not found; check how this Unity ships ICU data.");
+            if (icu.GetValue(panel) as UnityEngine.Object == null)
+            {
+                // The same call the editor makes for every panel when the switch changes.
+                var reg = Type.GetType("UnityEditor.UIElements.EditorDelegateRegistration, UnityEditor.UIElementsModule");
+                reg?.GetMethod("SetICUDataAsset", Any, null, new[] { typeof(PanelSettings) }, null)?.Invoke(null, new object[] { panel });
+                EditorUtility.SetDirty(panel);
+            }
+            var data = icu.GetValue(panel) as UnityEngine.Object;
+            if (data == null)
+                throw new InvalidOperationException("UiV2FontSetup: " + PanelSettingsPath + " has no ICU data (m_ICUDataAsset); " +
+                    "right-to-left names and shaping would fail in the player.");
+            long bytes = data is UnityEngine.TextAsset ta ? ta.dataSize : -1;
+            Debug.Log("[ROOMFIRE] UI v2: ICU data " + data.name + (bytes >= 0 ? " (" + (bytes / 1024) + " KB)" : "") + " on " + PanelSettingsPath);
         }
     }
 }
