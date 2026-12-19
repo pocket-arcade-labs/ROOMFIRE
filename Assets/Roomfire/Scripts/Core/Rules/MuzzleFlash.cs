@@ -64,18 +64,19 @@ namespace Roomfire.Core
         }
 
         /// <summary>
-        /// The flash's size by class (WeaponDefinition.MuzzleFlashScale; ProjectSetup writes it). At one
-        /// size for all, the heavy guns' flash was the smallest on screen, because their muzzles sit
-        /// furthest from the eye at the hip (1.1-1.2 m against the pistol's 0.67 m): hot area 1.1-1.7k
-        /// px against the pistol's 4.7k. These make up the depth, the pistol's stays the smallest and the
-        /// shotgun's charge and the long barrels flash most (DECISIONS 105).
+        /// The flash's size by class (WeaponEffects multiplies it by the definition's MuzzleFlashScale, 1
+        /// unless a weapon sets its own). At one size for all, the heavy guns' flash was the smallest on
+        /// screen, because their muzzles sit furthest from the eye at the hip (1.1-1.2 m against the
+        /// pistol's 0.67 m): hot area 1.1-1.7k px against the pistol's 4.7k. These make up the depth: at
+        /// the hip the pistol's is the smallest (about 3.1k px), then the SMG, the rifle, the shotgun and
+        /// the long barrels (about 5k) (DECISIONS 105).
         /// </summary>
         public static float Scale(WeaponClass c)
         {
             switch (c)
             {
                 case WeaponClass.Sidearm: return 0.8f;
-                case WeaponClass.Smg: return 1.1f;
+                case WeaponClass.Smg: return 1.25f;
                 case WeaponClass.Shotgun: return 1.8f;
                 case WeaponClass.Marksman: return 1.9f;
                 case WeaponClass.Lmg: return 1.9f;
