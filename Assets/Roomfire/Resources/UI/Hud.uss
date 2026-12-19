@@ -76,6 +76,13 @@
 #weapon-name { position: absolute; right: 0; bottom: 336px; }
 #ammo { position: absolute; right: 0; bottom: 232px; }
 #reload-bar { position: absolute; right: 0; bottom: 216px; }
+/* The name and the count sit over the weapon's rear sight on some hips (the Morrow's leaf) and over a bright
+   wall on others: each has a scrim of its own that hugs it, so it reads on either without moving off the
+   FIRE thumb's line, and stays clear of AIM below it, which one block over both would cover (DECISIONS 105).
+   The padding is taken back by the offsets, so the text keeps its place. */
+#weapon-name, #ammo { background-color: var(--rf-scrim); border-radius: 14px; }
+#weapon-name { right: -14px; bottom: 332px; padding: 4px 14px 4px 14px; }
+#ammo { right: -14px; bottom: 224px; padding: 4px 14px 8px 14px; }
 #left-cluster > .rf-button { margin-top: 0; }
 
 .rf-button {
