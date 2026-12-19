@@ -17,13 +17,15 @@ namespace Roomfire.Enemies
         /// Opacity of the core with the body on the floor. Checked in a render of the placeholder drones over
         /// the reference room photo against a ray-traced shadow catcher: 0.5 with a (1 - r^2)^2 falloff
         /// darkened the floor round a Skitter by 1 L* on average (the catcher 12), mostly hidden under the
-        /// body; this profile gives 3.3 (Breacher 4.6, catcher 11.4), a soft contact cue, not a cast shadow.
+        /// body; 0.7 with a core of 0.35 gave 3.3 (Breacher 4.6, catcher 11.4) and still read as pasted on
+        /// (review round 1). 0.85 with a core of 0.65 gives 8.4 (Breacher 9.0): grounded, short of a
+        /// cast shadow (DECISIONS 105).
         /// </summary>
-        public const float BaseAlpha = 0.7f;
+        public const float BaseAlpha = 0.85f;
         /// <summary>Footprint as a multiple of the collider radius, across and along the body (a little past the legs).</summary>
         public const float WidthPerRadius = 3.0f, DepthPerRadius = 2.6f;
         /// <summary>Share of the radius that stays at full opacity before the falloff starts.</summary>
-        public const float CoreShare = 0.35f;
+        public const float CoreShare = 0.65f;
         /// <summary>Height above its walking height at which the shadow is gone.</summary>
         public const float FadeHeight = 0.5f;
         public const float FloorOffset = 0.004f;
