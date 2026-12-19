@@ -146,12 +146,16 @@ namespace Roomfire.UI.V2
         private bool InReach(Vector2 world)
         {
             var r = _e.worldBound;
-            foreach (var child in _e.Children())
+            // Indexed: this runs on every PointerMove while a finger is down, and an enumerator would allocate.
+            for (int k = 0; k < _e.hierarchy.childCount; k++)
+            {
+                var child = _e.hierarchy[k];
                 if (child.pickingMode == PickingMode.Position && child.resolvedStyle.display != DisplayStyle.None)
                 {
                     var c = child.worldBound;
                     r = Rect.MinMaxRect(Mathf.Min(r.xMin, c.xMin), Mathf.Min(r.yMin, c.yMin), Mathf.Max(r.xMax, c.xMax), Mathf.Max(r.yMax, c.yMax));
                 }
+            }
             return world.x >= r.xMin - Slop && world.x <= r.xMax + Slop && world.y >= r.yMin - Slop && world.y <= r.yMax + Slop;
         }
 

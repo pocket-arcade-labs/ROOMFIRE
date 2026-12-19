@@ -108,12 +108,47 @@ namespace Roomfire.EditorTools
         [MenuItem("ROOMFIRE/UI v2/Build Font Assets", priority = 20)]
         public static void BuildFromMenu() => Build(true);
 
+        /// <summary>The stamp of the last build: what it was built from (the TTF bytes, sampling, padding, atlas, prewarm sets).</summary>
+        public const string StampPath = OutDir + "/build.stamp";
+
+        /// <summary>
+        /// What the generated assets depend on, as one hash: every TTF's bytes, the sampling size, padding,
+        /// atlas size, the prewarm sets and this builder's version. A workspace whose assets were built from
+        /// other inputs (the fonts' line boxes changed, or the sampling) rebuilds instead of keeping stale
+        /// line metrics and atlases that CI, which always starts fresh, would not have.
+        /// </summary>
+        public static string InputsHash()
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                var sb = new StringBuilder("v3|" + SamplingPointSize + "|" + Padding + "|" + AtlasSize + "|");
+                sb.Append(LatinSet()).Append('|').Append(CapsSet()).Append('|').Append(DisplaySet()).Append('|');
+                foreach (var face in Faces)
+                    foreach (var stem in new[] { face.Ttf, face.Fallback })
+                    {
+                        string ttf = FontRoot + "/" + stem + ".ttf";
+                        byte[] bytes = File.Exists(ttf) ? File.ReadAllBytes(ttf) : new byte[0];
+                        sb.Append(stem).Append(':').Append(Convert.ToBase64String(sha.ComputeHash(bytes))).Append('|');
+                    }
+                return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(sb.ToString())));
+            }
+        }
+
         /// <summary>Creates the font assets, RfFonts.uss and the v2 panel settings; <paramref name="force"/> rebuilds existing ones.</summary>
         public static void Build(bool force)
         {
             Directory.CreateDirectory(OutDir);
             Directory.CreateDirectory(GeneratedDir);
             AssetDatabase.Refresh();
+            string stamp = InputsHash();
+            string built = File.Exists(StampPath) ? File.ReadAllText(StampPath).Trim() : null;
+            if (!force && built != stamp)
+            {
+                // Built from other fonts or settings (or never stamped): everything is rebuilt, the panel too.
+                if (built != null || File.Exists(AssetPathFor(Faces[0].Ttf)))
+                    Debug.Log("[ROOMFIRE] UI v2 font assets were built from other inputs: rebuilding them.");
+                force = true;
+            }
 
             var assets = new Dictionary<string, FontAsset>();
             foreach (var face in Faces)
@@ -128,6 +163,7 @@ namespace Roomfire.EditorTools
             var panel = Panel(text, force);
             AdvancedText(panel);
             AssetDatabase.SaveAssets();
+            File.WriteAllText(StampPath, stamp + "\n");
             AssetDatabase.Refresh();
             Debug.Log("[ROOMFIRE] UI v2 font assets: " + assets.Count + " faces, " + FontsUss);
         }

@@ -235,6 +235,12 @@ namespace Roomfire.UI.V2
         public event Action backRequested;
         /// <summary>CANCEL closes the dialog after <see cref="cancelled"/> runs (default on).</summary>
         public bool CloseOnCancel { get; set; } = true;
+        /// <summary>
+        /// The action closes the dialog after <see cref="confirmed"/> runs. Off by default: an action that
+        /// navigates closes it anyway (overlays follow the stack), and one that waits on the network keeps it
+        /// up while its button shows loading; turn it on for an action that is done at once.
+        /// </summary>
+        public bool CloseOnConfirm { get; set; }
         /// <summary>Set by the shell that shows it: closes this dialog's overlay.</summary>
         internal Action Close;
 
@@ -287,7 +293,11 @@ namespace Roomfire.UI.V2
             _action = new RfButton(RfStrings.Get("common.confirm"), RfButtonVariant.Secondary);
             actions.Add(_action);
             _cancel.clicked += Decline;
-            _action.clicked += () => confirmed?.Invoke();
+            _action.clicked += () =>
+            {
+                confirmed?.Invoke();
+                if (CloseOnConfirm) Close?.Invoke();
+            };
             ActionKind = RfActionKind.Destructive;
         }
     }

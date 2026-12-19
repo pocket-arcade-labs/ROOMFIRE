@@ -50,7 +50,6 @@ namespace Roomfire.UI.V2
         private static readonly string[] ExitClasses =
             { "rf-m--push-out", "rf-m--pop-out", "rf-m--sheet-out", "rf-m--dialog-out", "rf-m--leave", "rf-m--text-out" };
         private static readonly EventCallback<PointerDownEvent> BlockDown = evt => evt.StopImmediatePropagation();
-        private static readonly EventCallback<PointerUpEvent> BlockUp = evt => evt.StopImmediatePropagation();
         private static readonly EventCallback<ClickEvent> BlockClick = evt => evt.StopImmediatePropagation();
         private static readonly EventCallback<NavigationSubmitEvent> BlockSubmit = evt => evt.StopImmediatePropagation();
         private static readonly StylePropertyName Opacity = new StylePropertyName("opacity");
@@ -121,9 +120,10 @@ namespace Roomfire.UI.V2
             if (inert == IsInert(e)) return;
             if (inert)
             {
+                // Down, click and submit stop here; up and cancel pass, so a press that began before the lock
+                // still ends (a mouse would otherwise keep its capture and its pressed look).
                 e.AddToClassList("rf-m--inert");
                 e.RegisterCallback(BlockDown, TrickleDown.TrickleDown);
-                e.RegisterCallback(BlockUp, TrickleDown.TrickleDown);
                 e.RegisterCallback(BlockClick, TrickleDown.TrickleDown);
                 e.RegisterCallback(BlockSubmit, TrickleDown.TrickleDown);
             }
@@ -131,7 +131,6 @@ namespace Roomfire.UI.V2
             {
                 e.RemoveFromClassList("rf-m--inert");
                 e.UnregisterCallback(BlockDown, TrickleDown.TrickleDown);
-                e.UnregisterCallback(BlockUp, TrickleDown.TrickleDown);
                 e.UnregisterCallback(BlockClick, TrickleDown.TrickleDown);
                 e.UnregisterCallback(BlockSubmit, TrickleDown.TrickleDown);
             }
@@ -177,6 +176,7 @@ namespace Roomfire.UI.V2
                 e.style.transitionDuration = new StyleList<TimeValue>(StyleKeyword.Null);
                 e.style.transitionDelay = delay;
                 e.RemoveFromClassList("rf-m--off");
+                ClearMoves(e);
                 SetInert(e, false);
                 started?.Invoke();
                 done?.Invoke();

@@ -50,6 +50,8 @@ namespace Roomfire.Tests.UiV2
             }
             protected override void OnExit() => Exited++;
             protected override void OnPrimary() => Primaried++;
+            /// <summary>The screen changed its primary (RfScreen.RefreshChrome).</summary>
+            public void Changed() => RefreshChrome();
         }
 
         private RenderTexture _rt;
@@ -398,6 +400,123 @@ namespace Roomfire.Tests.UiV2
             Assert.AreEqual(PickingMode.Ignore, _shell.Toasts.pickingMode);
             var toast = _shell.Toasts.Q(className: "rf-toast");
             Assert.AreEqual(PickingMode.Ignore, toast.pickingMode, "toasts never block a tap on the screen under them");
+        }
+            private static IEnumerator Wait(float seconds)
+        {
+            float until = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < until) yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator APressThatBeganOnAnotherActionNeverCommits()
+        {
+            yield return AtHome();
+            _shell.Push("lobby");
+            yield return Settle();
+            var p = _lobby.Primary;
+            Send(_shell.PrimaryButton, EventType.MouseDown);
+            // The last friend syncs under the finger: SHOW SYNC CODE becomes START MATCH.
+            p.Text = "Start match";
+            _lobby.Changed();
+            Send(_shell.PrimaryButton, EventType.MouseUp);
+            Assert.AreEqual(0, _lobby.Primaried, "a press aimed at SHOW SYNC CODE never starts the match");
+            p.Text = "Show sync code";
+            _lobby.Changed();
+        }
+
+        [UnityTest]
+        public IEnumerator ThePrimaryTakesNoPressRightAfterItsActionChanges()
+        {
+            yield return AtHome();
+            _shell.Push("lobby");
+            yield return Settle();
+            var p = _lobby.Primary;
+            p.Text = "Start match";
+            _lobby.Changed();
+            Assert.IsTrue(_shell.PrimaryButton.Disarmed);
+            Send(_shell.PrimaryButton, EventType.MouseDown);
+            Assert.IsFalse(_shell.PrimaryButton.ClassListContains("rf-is-pressed"), "no pressed look while disarmed");
+            Send(_shell.PrimaryButton, EventType.MouseUp);
+            Assert.AreEqual(0, _lobby.Primaried, "a second tap of a double tap lands on nothing");
+            yield return Wait(UiMotionSpec.PrimaryArm / 1000f + 0.1f);
+            Send(_shell.PrimaryButton, EventType.MouseDown);
+            Send(_shell.PrimaryButton, EventType.MouseUp);
+            Assert.AreEqual(1, _lobby.Primaried, "armed again after 350 ms");
+            p.Text = "Show sync code";
+            _lobby.Changed();
+        }
+
+        [UnityTest]
+        public IEnumerator APressThatBeganBlockedNeverCommits()
+        {
+            yield return AtHome();
+            _shell.Push("lobby");
+            yield return Settle();
+            var p = _lobby.Primary;
+            p.Disabled = true;
+            p.DisabledReason = "Need 1 more player";
+            _lobby.Changed();
+            Send(_shell.PrimaryButton, EventType.MouseDown);
+            // The player is reading why; the last friend joins before the finger lifts.
+            p.Disabled = false;
+            _lobby.Changed();
+            Send(_shell.PrimaryButton, EventType.MouseUp);
+            Assert.AreEqual(0, _lobby.Primaried, "a press that began on a disabled START MATCH never starts it");
+            Send(_shell.PrimaryButton, EventType.MouseDown);
+            Send(_shell.PrimaryButton, EventType.MouseUp);
+            Assert.AreEqual(1, _lobby.Primaried, "the next press does");
+        }
+
+        [UnityTest]
+        public IEnumerator ADialogTakesNoTapUntilItHasArrived()
+        {
+            yield return AtHome();
+            var dialog = new RfDialog { Title = "Close the room?" };
+            int confirmed = 0;
+            dialog.confirmed += () => confirmed++;
+            _shell.ShowDialog("close-room", dialog);
+            var action = dialog.Q<RfButton>(className: "rf-btn--destructive");
+            Send(action, EventType.MouseDown);
+            Send(action, EventType.MouseUp);
+            Assert.AreEqual(0, confirmed, "the double tap that opened it can't confirm it");
+            yield return Settle();
+            Assert.IsFalse(RfMotion.IsInertWithin(action));
+            Send(action, EventType.MouseDown);
+            Send(action, EventType.MouseUp);
+            Assert.AreEqual(1, confirmed);
+        }
+
+        [UnityTest]
+        public IEnumerator AnOverlayDimsTheScreenAndItsChromeNotJustTheCamera()
+        {
+            yield return AtHome();
+            _shell.Push("lobby");
+            yield return Settle();
+            float veil = _shell.Veil.resolvedStyle.backgroundColor.a;
+            var dialog = new RfDialog { Title = "Close the room?" };
+            _shell.ShowDialog("close-room", dialog);
+            yield return Settle();
+            Assert.AreEqual(veil, _shell.Veil.resolvedStyle.backgroundColor.a, 0.01f, "the veil keeps the screen's scrim");
+            Assert.AreEqual(0.72f, dialog.resolvedStyle.backgroundColor.a, 0.02f, "the dialog's layer is the focus scrim, above the screens and chrome");
+            Assert.AreEqual(1f, dialog.resolvedStyle.opacity, 0.01f, "the layer's opacity never animates");
+            Assert.Greater(_shell.Overlays.parent.IndexOf(_shell.Overlays), _shell.Overlays.parent.IndexOf(_shell.Chrome));
+        }
+
+        [UnityTest]
+        public IEnumerator AToastStillTimesOutAfterTheHostIsReattached()
+        {
+            yield return AtHome();
+            double now = 0;
+            _shell.Toasts.Clock = () => now;
+            _shell.Toasts.Post(new UiToastKind("note", "Phone is hot"));
+            var parent = _shell.Toasts.parent;
+            int at = parent.IndexOf(_shell.Toasts);
+            _shell.Toasts.RemoveFromHierarchy();
+            yield return null;
+            parent.Insert(at, _shell.Toasts);
+            now = 10;
+            yield return Wait(0.3f);
+            Assert.IsNull(_shell.Toasts.Queue.Current, "the clock runs again after a re-attach");
         }
     }
 }
