@@ -2363,7 +2363,7 @@ Format: date — decision — why.
       hip against the pistol's 0.67 m. Pistol 0.8, SMG 1.25, rifle 1.3,
       shotgun 1.8, marksman and LMG 1.9. Hot area at the hip, rolls 0-180:
       WaspVK9 2960-3176, HaldenPDW4 3628-3952, CorvinAR7 3948-4076,
-      Bastion12 4660-4996, TallowDMR 4964-5236, MorrowM60R 4988-5264 (was
+      Bastion12 4660-4996, TallowDMR 4944-5152, MorrowM60R 4988-5264 (was
       1.1k on the marksman rifle to 4.8k on the pistol).
     - Muzzle light (corrects 92): in URP a light's culling mask picks the
       cameras that use it, not the objects it lights, so with the Enemy
@@ -2380,12 +2380,13 @@ Format: date — decision — why.
       visible angle to the barrel. The nose now comes up so that line runs
       through the crosshair: long guns (-5.5, -9, 4) with the trigger at
       (0.95, -1.40) of the half-extents, the pistol (-3, -11, 4),
-      HaldenPDW4 (-6, -10, 6), CorvinAR7 (-5.5, -9, 4), MorrowM60R its own
-      (1.0, -1.15) at 0.46 m, (-4.5, -10, 4). The angle is now 2.1-4.2
-      degrees (16:9 2.1-5.2), the bore 16.7-21.0 degrees off the eye's ray
-      (16:9 15.0-19.1, so none warns), muzzle-end pixels WaspVK9 975,
-      HaldenPDW4 806, CorvinAR7 377, Bastion12 121, TallowDMR 240,
-      MorrowM60R 251 (16:9 775, 704, 335, 99, 210, 220). One hip shot moves
+      HaldenPDW4 (-6, -10, 6), CorvinAR7 (-5.5, -9, 4), TallowDMR (-6, -10,
+      4) (at the shared hip its 16:9 bore was 14.98, a warning), MorrowM60R
+      its own (1.0, -1.15) at 0.46 m, (-4.5, -10, 4). The angle is now
+      2.1-4.4 degrees (16:9 2.1-5.2), the bore 17.2-21.0 degrees off the
+      eye's ray (16:9 15.4-19.1, so none warns), muzzle-end pixels WaspVK9
+      975, HaldenPDW4 806, CorvinAR7 377, Bastion12 121, TallowDMR 248,
+      MorrowM60R 251 (16:9 775, 704, 335, 99, 225, 220). One hip shot moves
       the muzzle 1.11-1.55 times as far as the back of the gun (16:9
       1.16-1.59); Bastion12 and TallowDMR now show nothing behind the
       trigger, so `WeaponRecoilTests` compares them with the rear quarter of
@@ -2394,20 +2395,37 @@ Format: date — decision — why.
       yaws (-5 to -6, with the nose up 2.5-3.5); keeping the -9 yaw and
       raising the nose changes the side-on read Phase A was for the least.
       The toe-in stays well past the physical 3.6 degrees (0.19 m at 3 m):
-      it is framing. Bastion12 and TallowDMR keep one shared long-gun hip
-      (their models differ; their own hips wait for the Phase B framing
-      pass).
+      it is framing. Bastion12 keeps the shared long-gun hip.
     - Hands (amends 98): MorrowM60R's support landmark moves to the front
       of the forearm (supportHand z 0.214 to 0.300) and its hip up and out,
-      so its support hand shows at the hip; `hand_poses.py` re-run on all
-      six at the new hips (gap at most 4.9 mm, penetration at most 0.6 mm,
-      aimed hand at least 0.150 m from the eye).
-    - HUD (amends 103): the weapon name, ammo count and reload bar sit over
-      the rear sight on most hips (MorrowM60R's leaf, HaldenPDW4's drum,
-      CorvinAR7's aperture). A scrim (`#ammo-plate`, `--rf-scrim`, 360 x 196
-      units, round on the left) sits behind them, so they read on the gun
-      and on a bright wall without moving off the FIRE thumb's line. FIRE
-      and AIM still cover the receiver; the HUD redesign moves them.
+      so its support hand shows at the hip (hands 0.4 to 2.1 % of the
+      screen); `hand_poses.py` re-run on all six at the new hips (gap at
+      most 4.9 mm, penetration at most 0.6 mm, aimed hand at least 0.150 m
+      from the eye).
+    - Reload (amends 88 and 98): the five weapons without moving reload
+      parts tipped left (22-24 degree roll, 5 cm up) and sent the support
+      hand 24 cm down, so at t 0.35 no hand showed on HaldenPDW4, Bastion12
+      and MorrowM60R and the gun floated. Every long gun now takes the
+      rifle's reload pose (up 10 cm, in, canted right 30 degrees, turned 14
+      left; the LMG 8 cm up and 10 cm further out) and the support hand
+      goes to the magazine (the shotgun's loading port, the LMG's belt box)
+      and back (`WeaponAnimProfile.HandAwayOffset` per class). Hands at
+      t 0.35 on 19.5:9 (16:9): HaldenPDW4 10.8 % (12.4), Bastion12 8.7
+      (10.9), TallowDMR 8.2 (10.3), MorrowM60R 8.3 (10.2). The weapon and
+      hands cover 20-34 % of the screen at that moment (CorvinAR7 23-27),
+      left as it is for a reload. The magazine itself does not move on
+      those five until Phase B builds their parts.
+    - HUD (amends 103): the weapon name and the ammo count sat over
+      MorrowM60R's rear leaf (12-18 % of their box over the weapon) and
+      over the bright curtains on the others, at 2.6-3.3:1 against the
+      brightest tenth of what was behind them. Each now carries
+      `--rf-scrim` itself (radius 14, its padding taken back by the
+      offsets, so the text keeps its place): 6.2-6.7:1 for the name and
+      8.5-8.7:1 for the count on all six. Two plates, not one block behind
+      both: a block would cover AIM's top. At the nose-up hips the
+      readout clears every weapon but MorrowM60R. FIRE still covers the
+      HaldenPDW4's drum and AIM the rifles' rails; the HUD redesign moves
+      them.
     - Telemetry `roomfire-telemetry/2` (amends 99, 101): per second also the
       camera frames actually delivered (`frameReceived`), frames over 1.5
       target frame times, the display refresh rate, the battery, and the
@@ -2442,13 +2460,27 @@ Format: date — decision — why.
       `WeaponDefinition`'s hip defaults and every rig file's hip to
       `fp_camera`; `WeaponSocketTests` asserts the imported model's root is
       identity.
+    - Evidence regenerated on the shipping model, rig files and hands
+      (the effects lane's frames were made before the HaldenPDW4's flash
+      hider and the final hands): both side flames show at every roll from
+      0 to 180 degrees at the hip on all six, at least 80-146 px each (2340
+      x 1080, the class sizes); under the muzzle light no hand pixel clips
+      and 0.03 % of the pistol's front does, none on the others (de22924:
+      up to 5.2 % of the pistol's hands, on a flat stand-in shading); the
+      tracer leaves the muzzle along the barrel. Reload and inspect at
+      t 0.35 and 0.5 are rendered on 16:9 as well as 19.5:9 for all six.
     - Not taken, and why: a key or rim light and new materials for the
       view model (weapon p90 L* 12-16 against a room of 33-51, hands the
       same value as the gun) are Phase B and C, and build #12 does not go
       to the owner without them; the glove's finger separation, the
       Tallow support hand that reads as one thumb, mitten-like support
       hands and the slab forearms aimed are hand art and lighting (Phase
-      B); MorrowM60R's rear leaf and HaldenPDW4's drum as flat blocks are
+      B); MorrowM60R shows no hand when aiming: its tall rear leaf puts the
+      bore 12 cm under the eye, so the support anchor on its forearm is at
+      the screen's bottom edge (1.02 half-heights down) and no hold from
+      underneath can show; a hand over the top of the forearm
+      needs a new support kind in `hand_poses.py` (Phase B hands);
+      MorrowM60R's rear leaf and HaldenPDW4's drum as flat blocks are
       Phase B models; the peak climb of 10.1 degrees on the shotgun and 7.3
       on the marksman rifle is left for tuning on a device.
 

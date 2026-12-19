@@ -62,7 +62,87 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   fingers on the screen for 1.5 s (F10 in the editor) to see the frame
   rate, CPU and GPU time and every value the AR light estimate reports,
   one sample a second for the last 15 minutes. EXPORT shares it as a JSON
-  file through the share sheet (`docs/playtest/device-logs.md`).
+  file through the share sheet (`docs/playtest/device-logs.md`). It also
+  logs how many camera frames actually arrive, long frames, the display's
+  refresh rate, the battery and the phone's heat state, and a button on it
+  switches reduce flashing for testing.
+- A start-up that goes wrong now shows what happened instead of a black
+  screen: a plain panel with the boot step reached, AR and camera status and
+  the first error, which hides itself once the game is up (hold three fingers
+  for two seconds to see it again). When AR cannot show your room (phone not
+  supported, Google Play Services for AR missing, camera access off, or the
+  camera not starting) a message says so. How to get logs from a phone:
+  `docs/playtest/device-logs.md`.
+- ROOMFIRE app icon: the logo's bracketed reticle with its orange core on flat
+  charcoal, for iOS (all sizes) and Android (adaptive layers, round and
+  legacy), replacing the Unity default. Generated from the logo master by
+  `tools/art/icon/make_app_icon.py` and assigned by ROOMFIRE > Setup Project.
+- CI compiles the exported Xcode project on a Mac (unsigned) on every device
+  build, so native iOS compile and link errors fail the build instead of
+  showing up in Xcode later. The exported project now uses automatic signing
+  and carries the team id when CI has it.
+- Weapons read as metal lit by your room: a weapon shader on the URP Lit inputs
+  (soft highlight roll-off, smoothness cap 0.7, thin rim in the room's ambient
+  colour, grain that grows as the room darkens, detail normal on 6 GB phones),
+  with stock URP Lit as an automatic and switchable fallback. Metal now mirrors
+  a generated neutral interior instead of the sky, AR probes blend into it, and
+  on iPhone the brightness and colour temperature tint and scale the ambient
+  and a weakened overhead light. The muzzle flash gets a fake bloom card;
+  camera post-processing stays off.
+- Weapon lighting fixes: the room-light tint on the main light is no longer
+  applied twice (warm lamps had turned it orange-red), weapons built on stock
+  Lit keep the 0.7 smoothness cap, a player build stops while the weapon shader
+  has errors and its switch is on, and estimated light direction and ambient
+  follow the AR origin's rotation.
+- Final builds of all six weapons with real sights: sight kit on every gun,
+  satin finishes, and the aim pose puts the sight line on the crosshair (the
+  camera's centre ray). 4K texture sets (WaspVK9 at 2K by its build config).
+  LOD0 triangles: WaspVK9 8999, HaldenPDW4 14799, CorvinAR7 14799, Bastion12
+  14800, TallowDMR 14799, MorrowM60R 14800.
+- M4 in multiplayer (in progress): pick one of six weapons before a match,
+  XP and levels kept on the phone with XP and level-up on the results screen,
+  killstreak buttons (Room Scan, Overcharge, Sentry Drop) with host-checked
+  activation, a host-run sentry turret and enemy reveal markers.
+- Same-room multiplayer (M3, in progress): LAN sessions for up to 8 phones
+  over Netcode for GameObjects, host-authoritative. Host a room and friends
+  join by scanning its QR code; everyone locks to the host's on-screen origin
+  marker. Poses at 30 Hz, remote players as hit capsules, host-side shot
+  rewind, scores, timer, kill feed, hit marker. Death: greyscale, kill-cam
+  line to the attacker, walk back to your base ring and hold. Results with
+  scoreboard and MVP. All seven modes in the lobby: Team Deathmatch, Free for
+  All, Domination, Capture the Flag, Kill Confirmed, Search and Destroy, Gun
+  Game, with zones, flags, tags and bomb sites drawn on the real floor.
+- On-device body confirmation for hits: ARKit people segmentation on iPhone,
+  ML Kit segmentation on Android (body shape only). Multiplayer matches are
+  recorded and get a recap like Defend the Room.
+- Engine-free rules core (`Roomfire.Core`): damage, falloff, armor, shot
+  validation, scoring, assists, XP/levels, killstreaks, respawn, all 7 modes,
+  PvE waves, recap planning, PvE runs. 81 unit tests (run in .NET and in Unity EditMode).
+- Cam Mode (M1, in progress): AR camera rig with light estimation and
+  environment probes; first-person weapon with recoil springs, gyro sway, aim
+  zoom, muzzle flash, pooled shell ejection, per-weapon audio, haptics
+  (Core Haptics / VibrationEffect); UI Toolkit HUD with FIRE/AIM/RELOAD,
+  ammo counter, vector icons, Inter type.
+- 9:16 clip recording: GPU crop + watermark + NV12, async readback, native
+  H.264/AAC encoders (iOS AVAssetWriter, Android MediaCodec), share sheet and
+  save to gallery.
+- Defend the Room (M2, in progress): room scan (floor + walls), wall portals
+  with telegraph, Skitter / Warden / Breacher drones (placeholder models),
+  endless waves with breaks and best-wave record, directional damage and
+  regen, pooled impact decals, PvE HUD, recap at run end.
+- Video & sharing (spec §11): segmented match recording (highlights or creator
+  full-match POV, HUD Full/Clean, game/mic/both on separate tracks, kill
+  markers sidecar); automatic recap per player (intro, beat-synced highlights,
+  stats card, outro) rendered after the match with a progress bar; share
+  screen with preview and TikTok / Reels / Stories / WhatsApp / Save / system
+  sheet; watermark on every export, Pro-movable only; face-blur hook for
+  players who decline clip consent; shots/hits accuracy in the rules core.
+- Camera permission flow (denied → Settings) and AR availability messages.
+- `ROOMFIRE ▸ Setup Project` editor command, iOS post-build (frameworks and
+  usage strings), CI build entry points, device build workflow for Play
+  Internal Testing and TestFlight.
+- Repository foundation: Unity `.gitignore`, Git LFS rules, All Rights Reserved
+  license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Changed
 - The game now runs in landscape, either way up, on iPhone and Android.
@@ -106,6 +186,18 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   flash hider and its support hand sits further back, so its muzzle is no
   longer hidden. A new art check fails any weapon whose muzzle is hidden at
   the hip.
+- Weapon review fixes: when aiming, the flash now shows round the front
+  sight instead of a faint glow behind the rear sight, and aimed recoil
+  lifts the front of the gun rather than the back; the flash is sized per
+  weapon (smallest on the pistol, largest on the shotgun, marksman rifle and
+  machine gun, which sit furthest away); the weapons point their barrels at
+  the crosshair at the hip, so shots leave along the barrel; the machine
+  gun's front hand shows at the hip; and during a reload the gun comes up
+  with the hand on the grip while the other hand goes to the magazine,
+  instead of the gun floating with no hands. The weapon name and ammo count
+  sit on small dark plates so they read over the gun and bright walls.
+  Drones cast a darker contact shadow so they stand on the floor, and the
+  muzzle's light no longer reaches the room, only the weapon and hands.
 - If Defend the Room or a multiplayer match hits an error while playing, the
   game now returns to the menu and says so, in every build, instead of
   freezing. A part that fails at start-up no longer leaves pieces of itself
@@ -188,82 +280,3 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   over the gun, so nothing covers the barrel or the support hand. Toasts
   during play stay on one line. FIRE and AIM have a slightly darker backing
   and AIM a clearer rim, so they read over the dark weapon.
-
-### Added
-- A start-up that goes wrong now shows what happened instead of a black
-  screen: a plain panel with the boot step reached, AR and camera status and
-  the first error, which hides itself once the game is up (hold three fingers
-  for two seconds to see it again). When AR cannot show your room (phone not
-  supported, Google Play Services for AR missing, camera access off, or the
-  camera not starting) a message says so. How to get logs from a phone:
-  `docs/playtest/device-logs.md`.
-- ROOMFIRE app icon: the logo's bracketed reticle with its orange core on flat
-  charcoal, for iOS (all sizes) and Android (adaptive layers, round and
-  legacy), replacing the Unity default. Generated from the logo master by
-  `tools/art/icon/make_app_icon.py` and assigned by ROOMFIRE > Setup Project.
-- CI compiles the exported Xcode project on a Mac (unsigned) on every device
-  build, so native iOS compile and link errors fail the build instead of
-  showing up in Xcode later. The exported project now uses automatic signing
-  and carries the team id when CI has it.
-- Weapons read as metal lit by your room: a weapon shader on the URP Lit inputs
-  (soft highlight roll-off, smoothness cap 0.7, thin rim in the room's ambient
-  colour, grain that grows as the room darkens, detail normal on 6 GB phones),
-  with stock URP Lit as an automatic and switchable fallback. Metal now mirrors
-  a generated neutral interior instead of the sky, AR probes blend into it, and
-  on iPhone the brightness and colour temperature tint and scale the ambient
-  and a weakened overhead light. The muzzle flash gets a fake bloom card;
-  camera post-processing stays off.
-- Weapon lighting fixes: the room-light tint on the main light is no longer
-  applied twice (warm lamps had turned it orange-red), weapons built on stock
-  Lit keep the 0.7 smoothness cap, a player build stops while the weapon shader
-  has errors and its switch is on, and estimated light direction and ambient
-  follow the AR origin's rotation.
-- Final builds of all six weapons with real sights: sight kit on every gun,
-  satin finishes, and the aim pose puts the sight line on the crosshair (the
-  camera's centre ray). 4K texture sets (WaspVK9 at 2K by its build config).
-  LOD0 triangles: WaspVK9 8999, HaldenPDW4 14799, CorvinAR7 14799, Bastion12
-  14800, TallowDMR 14799, MorrowM60R 14800.
-- M4 in multiplayer (in progress): pick one of six weapons before a match,
-  XP and levels kept on the phone with XP and level-up on the results screen,
-  killstreak buttons (Room Scan, Overcharge, Sentry Drop) with host-checked
-  activation, a host-run sentry turret and enemy reveal markers.
-- Same-room multiplayer (M3, in progress): LAN sessions for up to 8 phones
-  over Netcode for GameObjects, host-authoritative. Host a room and friends
-  join by scanning its QR code; everyone locks to the host's on-screen origin
-  marker. Poses at 30 Hz, remote players as hit capsules, host-side shot
-  rewind, scores, timer, kill feed, hit marker. Death: greyscale, kill-cam
-  line to the attacker, walk back to your base ring and hold. Results with
-  scoreboard and MVP. All seven modes in the lobby: Team Deathmatch, Free for
-  All, Domination, Capture the Flag, Kill Confirmed, Search and Destroy, Gun
-  Game, with zones, flags, tags and bomb sites drawn on the real floor.
-- On-device body confirmation for hits: ARKit people segmentation on iPhone,
-  ML Kit segmentation on Android (body shape only). Multiplayer matches are
-  recorded and get a recap like Defend the Room.
-- Engine-free rules core (`Roomfire.Core`): damage, falloff, armor, shot
-  validation, scoring, assists, XP/levels, killstreaks, respawn, all 7 modes,
-  PvE waves, recap planning, PvE runs. 81 unit tests (run in .NET and in Unity EditMode).
-- Cam Mode (M1, in progress): AR camera rig with light estimation and
-  environment probes; first-person weapon with recoil springs, gyro sway, aim
-  zoom, muzzle flash, pooled shell ejection, per-weapon audio, haptics
-  (Core Haptics / VibrationEffect); UI Toolkit HUD with FIRE/AIM/RELOAD,
-  ammo counter, vector icons, Inter type.
-- 9:16 clip recording: GPU crop + watermark + NV12, async readback, native
-  H.264/AAC encoders (iOS AVAssetWriter, Android MediaCodec), share sheet and
-  save to gallery.
-- Defend the Room (M2, in progress): room scan (floor + walls), wall portals
-  with telegraph, Skitter / Warden / Breacher drones (placeholder models),
-  endless waves with breaks and best-wave record, directional damage and
-  regen, pooled impact decals, PvE HUD, recap at run end.
-- Video & sharing (spec §11): segmented match recording (highlights or creator
-  full-match POV, HUD Full/Clean, game/mic/both on separate tracks, kill
-  markers sidecar); automatic recap per player (intro, beat-synced highlights,
-  stats card, outro) rendered after the match with a progress bar; share
-  screen with preview and TikTok / Reels / Stories / WhatsApp / Save / system
-  sheet; watermark on every export, Pro-movable only; face-blur hook for
-  players who decline clip consent; shots/hits accuracy in the rules core.
-- Camera permission flow (denied → Settings) and AR availability messages.
-- `ROOMFIRE ▸ Setup Project` editor command, iOS post-build (frameworks and
-  usage strings), CI build entry points, device build workflow for Play
-  Internal Testing and TestFlight.
-- Repository foundation: Unity `.gitignore`, Git LFS rules, All Rights Reserved
-  license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
