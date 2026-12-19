@@ -8,19 +8,43 @@ namespace Roomfire.UI.V2
     /// <summary>
     /// Notice plate (action bar): info, base, hand, clearfloor or REC icon plus two body lines in ink.
     /// With a label it leads with a 32/700 caps line (join: "KEEP STILL" over "Hold the phone on the
-    /// marker"); compact is the 80-tall instruction plate with a 32 icon.
+    /// marker"); compact is the 80-tall instruction plate with a 32 icon. With a second line
+    /// (<see cref="Text2"/>), each line carries its own icon (lobby_v2: the REC dot beside "5 of 6 phones
+    /// record", the face-blur glyph beside "1 face blurred"), so it is clear which mark goes with which line.
     /// </summary>
     [UxmlElement]
     public partial class RfNoticePlate : VisualElement
     {
-        private readonly RfIcon _icon;
-        private readonly Label _label, _text;
+        private readonly RfIcon _icon, _icon1, _icon2;
+        private readonly Label _label, _text, _line1, _line2;
+        private readonly VisualElement _col, _lines;
         private bool _compact;
+        private string _text2, _icon2Name;
+
+        /// <summary>A second line with its own icon (<see cref="Icon2"/>); the first line then takes <see cref="IconName"/>.</summary>
+        [UxmlAttribute("text2")] public string Text2 { get => _text2; set { _text2 = value; RefreshLines(); } }
+        [UxmlAttribute("icon2")] public string Icon2 { get => _icon2Name; set { _icon2Name = value; RefreshLines(); } }
+
+        private void RefreshLines()
+        {
+            bool two = !string.IsNullOrEmpty(_text2);
+            RfDom.Show(_lines, two);
+            RfDom.Show(_icon, !two);
+            RfDom.Show(_col, !two);
+            RfDom.SetClass(this, "rf-notice--lines", two);
+            if (!two) return;
+            _icon1.Icon = _icon.Icon;
+            RfDom.SetClass(_icon1, "rf-notice__icon--rec", _icon.Icon == "rec");
+            _line1.text = _text.text;
+            _icon2.Icon = _icon2Name;
+            RfDom.SetClass(_icon2, "rf-notice__icon--rec", _icon2Name == "rec");
+            _line2.text = _text2;
+        }
 
         /// <summary>info, base, hand, clearfloor, or rec (the red REC dot, the one danger fill).</summary>
-        [UxmlAttribute("icon")] public string IconName { get => _icon.Icon; set { _icon.Icon = value; RfDom.SetClass(_icon, "rf-notice__icon--rec", value == "rec"); } }
+        [UxmlAttribute("icon")] public string IconName { get => _icon.Icon; set { _icon.Icon = value; RfDom.SetClass(_icon, "rf-notice__icon--rec", value == "rec"); RefreshLines(); } }
         [UxmlAttribute("label")] public string Label { get => _label.text; set { _label.text = UiText.Caps(value); RfDom.Show(_label, !string.IsNullOrEmpty(value)); } }
-        [UxmlAttribute("text")] public string Text { get => _text.text; set { _text.text = value ?? ""; RfDom.Show(_text, !string.IsNullOrEmpty(value)); } }
+        [UxmlAttribute("text")] public string Text { get => _text.text; set { _text.text = value ?? ""; RfDom.Show(_text, !string.IsNullOrEmpty(value)); RefreshLines(); } }
         [UxmlAttribute("compact")]
         public bool Compact
         {
@@ -39,9 +63,18 @@ namespace Roomfire.UI.V2
             AddToClassList("rf-notice");
             _icon = RfDom.Icon(this, "info", 0, "rf-notice__icon rf-ic-40");
             var col = RfDom.El(this, "rf-notice__col");
+            _col = col;
             _label = RfDom.Text(col, "", "rf-notice__label rf-t-label");
             _text = RfDom.Text(col, "", "rf-notice__text rf-t-body rf-t-body--ink");
+            _lines = RfDom.El(this, "rf-notice__lines");
+            var r1 = RfDom.El(_lines, "rf-notice__line");
+            _icon1 = RfDom.Icon(r1, null, 0, "rf-notice__lineicon rf-ic-32");
+            _line1 = RfDom.Text(r1, "", "rf-notice__text rf-t-body rf-t-body--ink");
+            var r2 = RfDom.El(_lines, "rf-notice__line");
+            _icon2 = RfDom.Icon(r2, null, 0, "rf-notice__lineicon rf-ic-32");
+            _line2 = RfDom.Text(r2, "", "rf-notice__text rf-t-body rf-t-body--ink");
             Label = null;
+            RefreshLines();
         }
     }
 
@@ -86,6 +119,9 @@ namespace Roomfire.UI.V2
             RfDom.Show(_toast, false);
             Queue.Changed += OnChanged;
             RegisterCallback<DetachFromPanelEvent>(_ => { _tick?.Pause(); _tick = null; });
+            // Re-attached (the shell's tree moved, or came back after the match HUD): the clock runs again,
+            // so a toast that was up keeps its time instead of staying on screen.
+            RegisterCallback<AttachToPanelEvent>(_ => Run());
         }
 
         /// <summary>
@@ -129,12 +165,15 @@ namespace Roomfire.UI.V2
             Fill(toast.Text, toast.Detail, toast.IsWarning, true);
             _toast.RemoveFromClassList("rf-toast--leave");
             _toast.AddToClassList("rf-toast--from");
-            // Two ticks: the from state must be resolved once before it is removed, or nothing travels.
-            _toast.schedule.Execute(() => _toast.schedule.Execute(() =>
+            // Two ticks: the from state must be resolved once before it is removed, or nothing travels. The
+            // cue plays on that tick, with the move it belongs to, not two ticks ahead of it.
+            string cue = toast.IsWarning ? UiCues.ToastWarn : UiCues.ToastIn;
+            RfMotion.OnStartTick(_toast, () =>
             {
-                if (g == _generation) _toast.RemoveFromClassList("rf-toast--from");
-            }));
-            UiFeedback.Play(toast.IsWarning ? UiCues.ToastWarn : UiCues.ToastIn);
+                if (g != _generation) return;
+                _toast.RemoveFromClassList("rf-toast--from");
+                UiFeedback.Play(cue);
+            });
         }
 
         private void OnChanged(UiToastChange change, UiToast toast)
@@ -234,8 +273,8 @@ namespace Roomfire.UI.V2
 
         public RfDialog()
         {
-            // The layer is transparent and only blocks presses: the shell's one veil goes to focus (.72)
-            // under any open overlay, so a dialog never stacks a second scrim on the first.
+            // The layer is the focus scrim over the screen and its chrome (rf-overlay--on, added by the
+            // shell as the card starts to move); only the card moves, and the layer's opacity never does.
             AddToClassList("rf-dialog-layer");
             focusable = true;
             _card = RfDom.El(this, "rf-dialog");
@@ -269,9 +308,21 @@ namespace Roomfire.UI.V2
 
         [UxmlAttribute("icon")] public string IconName { get => _icon.Icon; set => _icon.Icon = value; }
         [UxmlAttribute("kind")] public string Kind { get => _kind.text; set => _kind.text = UiText.Caps(value); }
-        [UxmlAttribute("title")] public string Title { get => _title.text; set => _title.text = UiText.Caps(value); }
+        /// <summary>The title; "{0}" in it is <see cref="TitleName"/>, clipped to 10 letters (UiText.ClipName).</summary>
+        [UxmlAttribute("title")] public string Title { get => _titleText; set { _titleText = value ?? ""; RefreshTitle(); } }
+        /// <summary>A player name for the title's "{0}" ("{0}'s phone left"): never broken across lines, clipped instead.</summary>
+        [UxmlAttribute("title-name")] public string TitleName { get => _titleName; set { _titleName = value; RefreshTitle(); } }
+        private string _titleText = "", _titleName;
         [UxmlAttribute("body")] public string Body { get => _body.text; set => _body.text = value ?? ""; }
         [UxmlAttribute("action")] public string Action { get => _action.Text; set => _action.Text = value; }
+
+        private void RefreshTitle()
+        {
+            string t = UiText.Caps(_titleText);
+            if (_titleName != null && t.Contains("{0}")) t = t.Replace("{0}", UiText.ClipName(_titleName));
+            _title.text = t;
+        }
+
         [UxmlAttribute("action-kind")]
         public RfActionKind ActionKind
         {

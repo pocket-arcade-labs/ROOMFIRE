@@ -152,6 +152,13 @@ namespace Roomfire.UI.V2
         [UxmlAttribute("disabled-reason")] public string DisabledReason { get => _reason; set { _reason = value; Refresh(); } }
         private bool _disabled;
         private string _reason;
+        /// <summary>
+        /// Read-only (a guest's mode sheet): the value is information, not a control, so it shows in full
+        /// ink with no squares to tap (a dimmed control that only buzzes would misstate it). The sheet says
+        /// once who sets it ("Set by NOA (host)").
+        /// </summary>
+        [UxmlAttribute("read-only")] public bool ReadOnly { get => _readOnly; set { _readOnly = value; Refresh(); } }
+        private bool _readOnly;
 
         public UiValueStepper Model => _model;
 
@@ -197,7 +204,10 @@ namespace Roomfire.UI.V2
             // At a limit the state speaks for itself; disabled as a whole, the tap says why.
             _minus.DisabledReason = _plus.DisabledReason = _disabled ? _reason : null;
             RfDom.SetClass(this, "rf-stepper--auto", _model.Auto);
-            RfDom.SetClass(this, "rf-off", _disabled);
+            RfDom.SetClass(this, "rf-off", _disabled && !_readOnly);
+            RfDom.SetClass(this, "rf-stepper--ro", _readOnly);
+            RfDom.Show(_minus, !_readOnly);
+            RfDom.Show(_plus, !_readOnly);
         }
     }
 }

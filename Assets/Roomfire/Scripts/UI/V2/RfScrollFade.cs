@@ -4,21 +4,32 @@ using UnityEngine.UIElements;
 namespace Roomfire.UI.V2
 {
     /// <summary>
-    /// The "there is more below" cue for a scroll view: a 64-unit fade from clear to the plate colour
-    /// over the bottom of the viewport, shown only while the content runs past the bottom edge. Many
-    /// lists only scroll at LARGE and LARGEST text (settings, the mode sheet, the lobby's team columns);
-    /// without a cue a list cut exactly at a row boundary looks complete. Put it right after the
-    /// ScrollView, in a parent that positions both (it is absolute, bottom 0). The colour is the custom
-    /// property --rf-fade-color (default the s1 plate); it takes no picks.
+    /// The "there is more below" cue for a scroll view that sits on ONE plate (the mode detail panel,
+    /// the licences): a 64-unit fade from clear to that plate's own colour, laid over the bottom of the
+    /// scroll view's viewport so it reaches the plate colour exactly at the clip line. It is drawn only
+    /// while at least <see cref="MinHidden"/> units of content are hidden below (measured on the last
+    /// item's border box, trailing margins and padding ignored), so a list that fits never shows it.
+    /// <list type="bullet">
+    /// <item>The colour is the custom property --rf-fade-color: the plate's colour, opaque (USS default
+    /// the s1 plate's). A quad cannot mask, so it is never used over the camera or over a stack of
+    /// separate plates (team columns, settings rows, mode cards): there the clipped item's own edge is
+    /// the cue (DECISIONS 107), because a colour band over the room reads as a stray plate and turns
+    /// the plates under it into gradients.</item>
+    /// <item>It never covers the accent primary or any control: it takes no picks, and the gallery gate
+    /// fails a fade drawn over accent.</item>
+    /// </list>
+    /// Put it right after the ScrollView, in a parent that positions both (it places itself absolutely).
     /// </summary>
     [UxmlElement]
     public partial class RfScrollFade : VisualElement
     {
         public const string UssClass = "rf-scrollfade";
+        /// <summary>Less than this many units hidden below is not "more": padding, a margin, a rounding.</summary>
+        public const float MinHidden = 16f;
         private static readonly CustomStyleProperty<Color> FadeColor = new CustomStyleProperty<Color>("--rf-fade-color");
         private static readonly ushort[] Indices = { 0, 1, 2, 2, 3, 0 };
         private readonly Vertex[] _quad = new Vertex[4];
-        private Color _color = new Color(17f / 255f, 18f / 255f, 20f / 255f, 0.86f);
+        private Color _color = new Color(17f / 255f, 18f / 255f, 20f / 255f, 1f);
         private ScrollView _scroll;
 
         public RfScrollFade()
@@ -34,8 +45,11 @@ namespace Roomfire.UI.V2
             RegisterCallback<DetachFromPanelEvent>(_ => Unbind());
         }
 
-        /// <summary>True while the scroll view has content below its bottom edge.</summary>
+        /// <summary>True while the scroll view hides at least <see cref="MinHidden"/> units of content below its viewport.</summary>
         public bool MoreBelow { get; private set; }
+
+        /// <summary>How much content the scroll view hides below its viewport now, in panel units.</summary>
+        public float HiddenBelow { get; private set; }
 
         private void Bind()
         {
@@ -63,14 +77,37 @@ namespace Roomfire.UI.V2
         private void OnScrolled(float _) => Refresh();
         private void OnGeometry(GeometryChangedEvent _) => Refresh();
 
+        /// <summary>Content below the viewport: the last item's border box (its margin and the container's padding are not content).</summary>
+        public static float Hidden(ScrollView scroll)
+        {
+            var cc = scroll.contentContainer;
+            float bottom = 0f;
+            for (int k = 0; k < cc.childCount; k++)
+            {
+                var c = cc[k];
+                if (c.resolvedStyle.display == DisplayStyle.None) continue;
+                bottom = Mathf.Max(bottom, c.layout.yMax);
+            }
+            return bottom - scroll.scrollOffset.y - scroll.contentViewport.layout.height;
+        }
+
         private void Refresh()
         {
-            if (_scroll == null) return;
-            float content = _scroll.contentContainer.layout.height;
-            float view = _scroll.contentViewport.layout.height;
-            float offset = _scroll.scrollOffset.y;
-            MoreBelow = content - view - offset > 1f;
+            if (_scroll == null || parent == null) return;
+            HiddenBelow = Hidden(_scroll);
+            MoreBelow = HiddenBelow >= MinHidden;
             RfDom.Visible(this, MoreBelow);
+            if (!MoreBelow) return;
+            // Over the viewport, ending on its bottom edge (the clip line), not on the plate's outer edge.
+            var vp = _scroll.contentViewport.worldBound;
+            var pr = parent.worldBound;
+            var ps = parent.resolvedStyle;
+            float h = resolvedStyle.height > 0f ? resolvedStyle.height : 64f;
+            style.left = vp.xMin - pr.xMin - ps.borderLeftWidth;
+            style.width = vp.width;
+            style.top = vp.yMax - h - pr.yMin - ps.borderTopWidth;
+            style.bottom = StyleKeyword.Auto;
+            style.right = StyleKeyword.Auto;
         }
 
         private void Draw(MeshGenerationContext mgc)

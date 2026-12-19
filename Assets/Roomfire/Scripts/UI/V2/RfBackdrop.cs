@@ -30,11 +30,22 @@ namespace Roomfire.UI.V2
 
         public bool IsFrozen => _frozen != null;
 
+        private Texture2D _pendingOld;
+
+        // A crossfade cut short (going live, or a newer freeze): its layer goes, and the frame it was going to
+        // replace is destroyed here, because the detached layer's own finisher never runs.
+        private void DropIncoming()
+        {
+            _incoming?.RemoveFromHierarchy();
+            _incoming = null;
+            if (_pendingOld != null && _pendingOld != _frozen) Object.Destroy(_pendingOld);
+            _pendingOld = null;
+        }
+
         public void Live()
         {
             _request++;
-            _incoming?.RemoveFromHierarchy();
-            _incoming = null;
+            DropIncoming();
             var frozen = _frozen;
             _frozen = null;
             style.backgroundImage = StyleKeyword.Null;
@@ -103,7 +114,11 @@ namespace Roomfire.UI.V2
                 return;
             }
             // Crossfade: the new frame fades in over the old one with the veil (200 ms linear), then replaces it.
-            _incoming?.RemoveFromHierarchy();
+            DropIncoming();
+            // The frame this one replaces is the ground under the crossfade (a cut-short crossfade never
+            // set it, and the frame it was replacing is gone).
+            if (old != null) style.backgroundImage = new StyleBackground(old);
+            _pendingOld = old;
             var layer = RfDom.El(this, "rf-backdrop__layer rf-m--off");
             layer.pickingMode = PickingMode.Ignore;
             layer.style.backgroundImage = new StyleBackground(tex);
@@ -116,6 +131,7 @@ namespace Roomfire.UI.V2
                 style.backgroundImage = new StyleBackground(tex);
                 layer.RemoveFromHierarchy();
                 if (_incoming == layer) _incoming = null;
+                if (_pendingOld == old) _pendingOld = null;
                 if (old != null) Object.Destroy(old);
             }).ExecuteLater(UiMotionSpec.FallbackAfter(UiMotionSpec.Veil));
         }

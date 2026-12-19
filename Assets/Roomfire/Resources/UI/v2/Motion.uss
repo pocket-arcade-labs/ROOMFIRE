@@ -9,27 +9,40 @@
 
 .rf-m--off { opacity: 0; }
 
-/* content push: x +32 in / -16 out, ending at 240 ms. The leaving screen travels on a decelerating
-   curve while it fades out in 100 ms (ease-in), so most of its -16 is seen; the arriving one waits
-   40 ms and then travels and fades together (200 ms), so none of its +32 is spent invisible. */
-.rf-m--push-in { transition-property: translate, opacity; transition-duration: 200ms, 200ms; transition-delay: 40ms, 40ms; transition-timing-function: ease-out-cubic; } /* spec: PushInTravel */
+/* content push: x +32 in / -16 out over 240 ms. Shared axis, fade-through: both screens travel on
+   one decelerating curve from the same frame, but their opacities never cross. The leaving screen is
+   gone after 90 ms (ease-in); only then does the arriving one fade in (150 ms, ease-out), so no frame
+   at 30 or 60 fps holds two screens of text. Each property has its own duration and delay; the four
+   lines are checked by UiMotionUssParityTests against UiMotionSpec (PushIn, PushOutFade, PushInDelay). */
+.rf-m--push-in { transition-property: translate, opacity; transition-duration: 240ms, 150ms; transition-delay: 0ms, 90ms; transition-timing-function: ease-out-cubic, ease-out; }
 .rf-m--push-in.rf-m--off { translate: 32px 0; }
-.rf-m--push-out { transition-property: translate, opacity; transition-duration: 240ms, 100ms; transition-timing-function: ease-out-cubic, ease-in; } /* spec: PushIn */
+.rf-m--push-out { transition-property: translate, opacity; transition-duration: 240ms, 90ms; transition-timing-function: ease-out-cubic, ease-in; }
 .rf-m--push-out.rf-m--off { translate: -16px 0; }
 
-/* pop: the reverse travel, ending at 140 ms and staggered like the push: the leaving screen is gone
-   in 60 ms (ease-in) while it travels on the decelerating curve; the arriving one waits 30 ms, then
-   travels and fades together (110 ms). */
-.rf-m--pop-in { transition-property: translate, opacity; transition-duration: 110ms, 110ms; transition-delay: 30ms, 30ms; transition-timing-function: ease-out-cubic; } /* spec: PopInTravel */
+/* pop: the reverse travel over 180 ms (spec 4 amended from 140, DECISIONS 107), the same fade-through:
+   out in 60 ms, then in over 120 ms. */
+.rf-m--pop-in { transition-property: translate, opacity; transition-duration: 180ms, 120ms; transition-delay: 0ms, 60ms; transition-timing-function: ease-out-cubic, ease-out; }
 .rf-m--pop-in.rf-m--off { translate: -16px 0; }
-.rf-m--pop-out { transition-property: translate, opacity; transition-duration: 140ms, 60ms; transition-timing-function: ease-out-cubic, ease-in; } /* spec: Pop */
+.rf-m--pop-out { transition-property: translate, opacity; transition-duration: 180ms, 60ms; transition-timing-function: ease-out-cubic, ease-in; }
 .rf-m--pop-out.rf-m--off { translate: 32px 0; }
+
+/* right to left: the axis mirrors with the back chevron (back sits top right and points right) */
+.rtl .rf-m--push-in.rf-m--off { translate: -32px 0; }
+.rtl .rf-m--push-out.rf-m--off { translate: 16px 0; }
+.rtl .rf-m--pop-in.rf-m--off { translate: 16px 0; }
+.rtl .rf-m--pop-out.rf-m--off { translate: -32px 0; }
+
+/* text that changes in place fades through: old words out in 60 ms (ease-in), new words in over 80 ms
+   (ease-out) once the old are gone, so two strings are never drawn over each other */
+.rf-m--text-out { transition-property: opacity; transition-duration: 60ms; transition-timing-function: ease-in; } /* spec: TextOut */
+.rf-m--text-in { transition-property: opacity; transition-duration: 80ms; transition-delay: 60ms; transition-timing-function: ease-out; } /* spec: TextIn */
 
 /* pause sheet: x +48 over 220 ms in, 160 ms out */
 .rf-m--sheet { transition-property: translate, opacity; transition-duration: 220ms; transition-timing-function: ease-out-cubic; } /* spec: SheetIn */
 .rf-m--sheet.rf-m--off { translate: 48px 0; }
 .rf-m--sheet-out { transition-property: translate, opacity; transition-duration: 160ms; transition-timing-function: ease-in-cubic; } /* spec: SheetOut */
 .rf-m--sheet-out.rf-m--off { translate: 48px 0; }
+.rtl .rf-m--sheet.rf-m--off, .rtl .rf-m--sheet-out.rf-m--off { translate: -48px 0; }
 
 /* dialog: y +24, scale .98 to 1 over 200 ms in, 140 ms out */
 .rf-m--dialog { transition-property: translate, scale, opacity; transition-duration: 200ms; transition-timing-function: ease-out-cubic; } /* spec: DialogIn */
@@ -68,7 +81,9 @@
 .rf-reduce-motion .rf-seg__under { scale: 1 1; transition-property: opacity; }
 .rf-reduce-motion .rf-br__c { transition-property: opacity; transition-duration: 120ms; transition-timing-function: linear; translate: 0 0; } /* spec: ReducedMotion */
 .rf-reduce-motion .rf-br--travel { transition-duration: 0ms; }
-.rf-reduce-motion .rf-btn, .rf-reduce-motion .rf-ibtn { transition-property: background-color; }
+.rf-reduce-motion .rf-btn, .rf-reduce-motion .rf-ibtn { transition-property: background-color, color, border-color; }
+.rf-reduce-motion .rf-dialog-layer, .rf-reduce-motion .rf-sheet-layer { transition-duration: 120ms; } /* spec: ReducedMotion */
+.rf-reduce-motion .rf-backdrop__layer { transition-duration: 120ms; } /* spec: ReducedMotion */
 .rf-reduce-motion .rf-btn.rf-press-scale.rf-is-pressed, .rf-reduce-motion .rf-btn.rf-press-scale.rf-pin-pressed,
 .rf-reduce-motion .rf-pressable.rf-press-scale.rf-is-pressed, .rf-reduce-motion .rf-pressable.rf-press-scale.rf-pin-pressed { scale: 1 1; }
 .rf-reduce-motion .rf-toggle__knob, .rf-reduce-motion .rf-bar__fill, .rf-reduce-motion .rf-btn__bar-fill { transition-duration: 0ms; }

@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace Roomfire.UI.V2
 {
-    public enum RfMove { PushIn, PushOut, PopIn, PopOut, Sheet, Dialog, Join, Leave, Fade }
+    public enum RfMove { PushIn, PushOut, PopIn, PopOut, Sheet, Dialog, Join, Leave, Fade, TextOut, TextIn }
 
     /// <summary>
     /// Enter and exit transitions (spec 4) on the classes in Motion.uss. An element shows with
@@ -27,6 +27,10 @@ namespace Roomfire.UI.V2
     /// property changes again (a show that interrupts a hide), and taking it as the end would run
     /// the old step's finish early. The fallback timer covers a cancelled transition.</item>
     /// <item>A per-element generation counter stops a stale finish (a hide that lands after a newer show).</item>
+    /// <item>A show that interrupts a hide still running turns the element round from where it is (its
+    /// current opacity and offset) instead of snapping it to the away state and starting over.</item>
+    /// <item>Show reports when its transition really starts (<c>started</c>): cues tied to a move are
+    /// played from there (plus UiCues.ContactMs), not from the call, which is two ticks earlier.</item>
     /// <item>A hiding element, and a showing one when asked, is inert: presses, clicks and submits stop
     /// at it during trickle-down, so a screen in motion can't take a tap. Controls also check
     /// <see cref="IsInertWithin"/> themselves, because a callback registered on the same element before
@@ -38,11 +42,13 @@ namespace Roomfire.UI.V2
     {
         private sealed class Gen { public int Value; }
         private static readonly ConditionalWeakTable<VisualElement, Gen> Gens = new ConditionalWeakTable<VisualElement, Gen>();
-        private static readonly string[] Kinds = { "push-in", "push-out", "pop-in", "pop-out", "sheet", "dialog", "join", "leave", "fade" };
-        private static readonly string[] Exits = { "push-in", "push-out", "pop-in", "pop-out", "sheet-out", "dialog-out", "leave", "leave", "fade" };
+        private static readonly string[] Kinds = { "push-in", "push-out", "pop-in", "pop-out", "sheet", "dialog", "join", "leave", "fade", "text-out", "text-in" };
+        private static readonly string[] Exits = { "push-in", "push-out", "pop-in", "pop-out", "sheet-out", "dialog-out", "leave", "leave", "fade", "text-out", "text-out" };
         private static readonly string[] AllClasses =
             { "rf-m--push-in", "rf-m--push-out", "rf-m--pop-in", "rf-m--pop-out", "rf-m--sheet", "rf-m--sheet-out",
-              "rf-m--dialog", "rf-m--dialog-out", "rf-m--join", "rf-m--leave", "rf-m--fade" };
+              "rf-m--dialog", "rf-m--dialog-out", "rf-m--join", "rf-m--leave", "rf-m--fade", "rf-m--text-out", "rf-m--text-in" };
+        private static readonly string[] ExitClasses =
+            { "rf-m--push-out", "rf-m--pop-out", "rf-m--sheet-out", "rf-m--dialog-out", "rf-m--leave", "rf-m--text-out" };
         private static readonly EventCallback<PointerDownEvent> BlockDown = evt => evt.StopImmediatePropagation();
         private static readonly EventCallback<PointerUpEvent> BlockUp = evt => evt.StopImmediatePropagation();
         private static readonly EventCallback<ClickEvent> BlockClick = evt => evt.StopImmediatePropagation();
@@ -54,38 +60,39 @@ namespace Roomfire.UI.V2
         public static string ClassOf(RfMove m) => "rf-m--" + Kinds[(int)m];
         public static string ExitClassOf(RfMove m) => "rf-m--" + Exits[(int)m];
 
-        /// <summary>How long the enter's travel runs, without its start delay (Show adds the push and pop delays).</summary>
+        /// <summary>How long an enter runs from its start to rest, delays included (push and pop: the whole shared-axis move).</summary>
         public static int DurationOf(RfMove m, bool reduced)
         {
-            int ms;
             switch (m)
             {
-                case RfMove.PushIn: ms = UiMotionSpec.PushInTravel; break;
-                case RfMove.PushOut: ms = UiMotionSpec.PushIn; break;
-                case RfMove.PopIn: ms = UiMotionSpec.PopInTravel; break;
-                case RfMove.PopOut: ms = UiMotionSpec.Pop; break;
-                case RfMove.Sheet: ms = UiMotionSpec.SheetIn; break;
-                case RfMove.Dialog: ms = UiMotionSpec.DialogIn; break;
-                case RfMove.Join: case RfMove.Leave: ms = UiMotionSpec.LobbyJoin; break;
-                default: ms = UiMotionSpec.LabelCrossfade; break;
+                // Reduce motion: the arriving screen fades for 120 ms after the leaving one's 60 ms.
+                case RfMove.PushIn: return reduced ? UiMotionSpec.ReducedOut + UiMotionSpec.ReducedMotion : UiMotionSpec.PushIn;
+                case RfMove.PopIn: return reduced ? UiMotionSpec.ReducedOut + UiMotionSpec.ReducedMotion : UiMotionSpec.Pop;
+                case RfMove.PushOut: return UiMotionSpec.Duration(UiMotionSpec.PushIn, reduced);
+                case RfMove.PopOut: return UiMotionSpec.Duration(UiMotionSpec.Pop, reduced);
+                case RfMove.Sheet: return UiMotionSpec.Duration(UiMotionSpec.SheetIn, reduced);
+                case RfMove.Dialog: return UiMotionSpec.Duration(UiMotionSpec.DialogIn, reduced);
+                case RfMove.Join: case RfMove.Leave: return UiMotionSpec.Duration(UiMotionSpec.LobbyJoin, reduced);
+                // Text fades through on its own timings, reduce motion or not (it is opacity only already).
+                case RfMove.TextIn: return UiMotionSpec.TextOut + UiMotionSpec.TextIn;
+                case RfMove.TextOut: return UiMotionSpec.TextOut;
+                default: return UiMotionSpec.Duration(UiMotionSpec.LabelCrossfade, reduced);
             }
-            return UiMotionSpec.Duration(ms, reduced);
         }
 
         /// <summary>How long the exit's opacity runs (the element is gone when it is transparent).</summary>
         public static int ExitDurationOf(RfMove m, bool reduced)
         {
-            int ms;
             switch (m)
             {
-                case RfMove.PushIn: case RfMove.PushOut: ms = reduced ? UiMotionSpec.ReducedOut : UiMotionSpec.PushOutFade; break;
-                case RfMove.PopIn: case RfMove.PopOut: ms = reduced ? UiMotionSpec.ReducedOut : UiMotionSpec.PopOutFade; break;
-                case RfMove.Sheet: ms = UiMotionSpec.SheetOut; break;
-                case RfMove.Dialog: ms = UiMotionSpec.DialogOut; break;
-                case RfMove.Join: case RfMove.Leave: ms = UiMotionSpec.LobbyJoin; break;
-                default: ms = UiMotionSpec.LabelCrossfade; break;
+                case RfMove.PushIn: case RfMove.PushOut: return reduced ? UiMotionSpec.ReducedOut : UiMotionSpec.PushOutFade;
+                case RfMove.PopIn: case RfMove.PopOut: return reduced ? UiMotionSpec.ReducedOut : UiMotionSpec.PopOutFade;
+                case RfMove.Sheet: return UiMotionSpec.Duration(UiMotionSpec.SheetOut, reduced);
+                case RfMove.Dialog: return UiMotionSpec.Duration(UiMotionSpec.DialogOut, reduced);
+                case RfMove.Join: case RfMove.Leave: return UiMotionSpec.Duration(UiMotionSpec.LobbyJoin, reduced);
+                case RfMove.TextIn: case RfMove.TextOut: return UiMotionSpec.TextOut;
+                default: return UiMotionSpec.Duration(UiMotionSpec.LabelCrossfade, reduced);
             }
-            return UiMotionSpec.Duration(ms, reduced);
         }
 
         public static int Generation(VisualElement e) => Gens.GetOrCreateValue(e).Value;
@@ -132,51 +139,83 @@ namespace Roomfire.UI.V2
 
         /// <summary>
         /// Shows <paramref name="e"/> with an entrance; <paramref name="done"/> runs once it is at rest.
-        /// With <paramref name="inertUntilDone"/> it takes no presses until then (a screen arriving).
+        /// With <paramref name="inertUntilDone"/> it takes no presses until then (a screen arriving, a
+        /// dialog: a double tap on what opened it can't land on its buttons). <paramref name="started"/>
+        /// runs on the tick the transition really starts (cues tied to the move play from there).
         /// </summary>
-        public static void Show(VisualElement e, RfMove move, Action done = null, int delayMs = 0, bool inertUntilDone = false)
+        public static void Show(VisualElement e, RfMove move, Action done = null, int delayMs = 0, bool inertUntilDone = false, Action started = null)
         {
+            // Turning round: an element still fading out (a hide in progress) goes back to rest from where it
+            // is, on the entrance's curve; snapping it to the away state first would blink it.
+            bool turning = e.panel != null && IsLeaving(e) && e.resolvedStyle.display == DisplayStyle.Flex && e.resolvedStyle.opacity > 0.02f;
             int g = Bump(e);
             ClearMoves(e);
             SetInert(e, inertUntilDone);
+            var delay = delayMs > 0
+                ? new StyleList<TimeValue>(new List<TimeValue> { new TimeValue(delayMs, TimeUnit.Millisecond) })
+                : new StyleList<TimeValue>(StyleKeyword.Null);
+            bool reduced = e.panel != null && RfTheme.ReduceMotion(e);
+            int total = DurationOf(move, reduced) + delayMs;
+            if (turning)
+            {
+                e.RemoveFromClassList("rf-m--off");
+                e.style.transitionDuration = new StyleList<TimeValue>(StyleKeyword.Null);
+                e.style.transitionDelay = delay;
+                e.AddToClassList(ClassOf(move));
+                started?.Invoke();
+                Await(e, g, total, () => Rest(e, delayMs, done));
+                return;
+            }
             // Away at once: duration and delay both 0 (a delay alone still makes a transition).
             e.style.transitionDuration = Instant;
             e.style.transitionDelay = Instant;
             e.AddToClassList(ClassOf(move));
             e.AddToClassList("rf-m--off");
             e.style.display = DisplayStyle.Flex;
-            var delay = delayMs > 0
-                ? new StyleList<TimeValue>(new List<TimeValue> { new TimeValue(delayMs, TimeUnit.Millisecond) })
-                : new StyleList<TimeValue>(StyleKeyword.Null);
             if (e.panel == null)
             {
                 e.style.transitionDuration = new StyleList<TimeValue>(StyleKeyword.Null);
                 e.style.transitionDelay = delay;
                 e.RemoveFromClassList("rf-m--off");
                 SetInert(e, false);
+                started?.Invoke();
                 done?.Invoke();
                 return;
             }
-            bool reduced = RfTheme.ReduceMotion(e);
-            int total = DurationOf(move, reduced) + delayMs;
-            if (move == RfMove.PushIn || move == RfMove.PopIn)
-                total += reduced ? UiMotionSpec.ReducedOut : move == RfMove.PushIn ? UiMotionSpec.PushInDelay : UiMotionSpec.PopInDelay;
             Start(e, () =>
             {
                 if (Generation(e) != g) return;
                 e.style.transitionDuration = new StyleList<TimeValue>(StyleKeyword.Null);
                 e.style.transitionDelay = delay;
                 e.RemoveFromClassList("rf-m--off");
-                Await(e, g, total, () =>
-                {
-                    if (delayMs > 0) e.style.transitionDelay = new StyleList<TimeValue>(StyleKeyword.Null);
-                    // At rest the move's class goes too (it only set transitions), so the element's own
-                    // transitions (the press family) apply again.
-                    ClearMoves(e);
-                    SetInert(e, false);
-                    done?.Invoke();
-                });
+                started?.Invoke();
+                Await(e, g, total, () => Rest(e, delayMs, done));
             });
+        }
+
+        private static bool IsLeaving(VisualElement e)
+        {
+            if (!e.ClassListContains("rf-m--off")) return false;
+            foreach (var c in ExitClasses)
+                if (e.ClassListContains(c)) return true;
+            return false;
+        }
+
+        // At rest the move's class goes too (it only set transitions), so the element's own transitions
+        // (the press family) apply again.
+        private static void Rest(VisualElement e, int delayMs, Action done)
+        {
+            if (delayMs > 0) e.style.transitionDelay = new StyleList<TimeValue>(StyleKeyword.Null);
+            ClearMoves(e);
+            SetInert(e, false);
+            done?.Invoke();
+        }
+
+        /// <summary>Runs <paramref name="a"/> on the tick motions asked for now start on (two scheduler ticks later).</summary>
+        public static void OnStartTick(VisualElement e, Action a)
+        {
+            if (e.panel == null) { a(); return; }
+            Start(e, a);
         }
 
         /// <summary>The tick every show and hide starts on: two scheduler ticks after the call.</summary>
@@ -216,19 +255,30 @@ namespace Roomfire.UI.V2
             });
         }
 
+        private static readonly ConditionalWeakTable<VisualElement, List<VisualElement>> Ghosts =
+            new ConditionalWeakTable<VisualElement, List<VisualElement>>();
+
         /// <summary>
-        /// A change in place as a true 120 ms crossfade (spec 4): a ghost copy of the old labels and icons
-        /// sits exactly over them and fades out while the new ones fade in, so nothing goes blank (the
-        /// primary's label, a status tag, a merged toast). <paramref name="apply"/> makes the change; an
-        /// element it hides stays hidden. Null, or no panel, applies at once.
+        /// A change in place (spec 4, amended in DECISIONS 107): the old words fade through to the new ones.
+        /// A ghost copy of the old labels and icons sits exactly over them and fades out in 60 ms (ease-in);
+        /// the new ones fade in over 80 ms once it is gone, so two strings are never drawn over each other
+        /// (the primary's label, the top band's title, a status slot, a merged toast). A second change while
+        /// the first is still fading keeps the oldest ghost when the new words were not seen yet, and
+        /// otherwise replaces it, so at most two layers ever exist. <paramref name="apply"/> makes the
+        /// change; an element it hides stays hidden. Null, or no panel, applies at once.
         /// </summary>
         public static void Crossfade(VisualElement e, Action apply, VisualElement also = null)
         {
             if (e == null || e.panel == null) { apply(); return; }
-            var ghosts = new List<VisualElement>();
             foreach (var src in also == null ? new[] { e } : new[] { e, also })
             {
                 if (src.resolvedStyle.display == DisplayStyle.None || src.parent == null) continue;
+                var live = Ghosts.GetOrCreateValue(src);
+                live.RemoveAll(x => x.parent == null);
+                // New words not yet seen (still waiting for the old to go): the ghost on screen is still right.
+                if (live.Count > 0 && src.resolvedStyle.opacity < 0.5f) continue;
+                foreach (var old in live) old.RemoveFromHierarchy();
+                live.Clear();
                 var g = Ghost(src);
                 g.style.position = Position.Absolute;
                 // From world space, so a pressed (scaled) or translated button still gets its ghost exactly
@@ -241,16 +291,13 @@ namespace Roomfire.UI.V2
                 g.style.marginLeft = g.style.marginTop = g.style.marginRight = g.style.marginBottom = 0;
                 g.pickingMode = PickingMode.Ignore;
                 src.parent.Add(g);
-                ghosts.Add(g);
+                live.Add(g);
+                var gg = g;
+                Hide(gg, RfMove.TextOut, () => gg.RemoveFromHierarchy());
             }
             apply();
-            foreach (var g in ghosts)
-            {
-                var gg = g;
-                Hide(gg, RfMove.Fade, () => gg.RemoveFromHierarchy());
-            }
-            if (e.style.display != DisplayStyle.None) Show(e, RfMove.Fade);
-            if (also != null && also.style.display != DisplayStyle.None) Show(also, RfMove.Fade);
+            if (e.style.display != DisplayStyle.None) Show(e, RfMove.TextIn);
+            if (also != null && also.style.display != DisplayStyle.None) Show(also, RfMove.TextIn);
         }
 
         // A static copy of a subtree's labels and icons with the same classes (no handlers).
@@ -261,10 +308,14 @@ namespace Roomfire.UI.V2
             else if (src is RfIcon i) copy = new RfIcon(i.Icon, i.Size);
             else copy = new VisualElement();
             foreach (var c in src.GetClasses()) copy.AddToClassList(c);
+            foreach (var c in AllClasses) copy.RemoveFromClassList(c);
             copy.RemoveFromClassList("rf-m--off");
+            copy.RemoveFromClassList("rf-m--inert");
             copy.style.display = src.resolvedStyle.display;
+            if (src is Label sl) copy.languageDirection = sl.languageDirection;
+            // The visual tree (hierarchy), not the content container: a control's own parts are copied too.
             if (!(src is RfIcon))
-                foreach (var child in src.Children()) copy.Add(Ghost(child));
+                for (int k = 0; k < src.hierarchy.childCount; k++) copy.hierarchy.Add(Ghost(src.hierarchy[k]));
             return copy;
         }
 

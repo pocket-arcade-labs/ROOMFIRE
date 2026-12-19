@@ -8,7 +8,8 @@ namespace Roomfire.UI.V2
     /// Settings > About > Licences: the full licence of every third-party font and library in the app
     /// (Saira, Rubik and Inter under the SIL OFL 1.1, ZXing.Net under Apache 2.0), read from
     /// Resources/UI/v2/Legal in the order its index.txt gives ("file | heading"). A heading in label caps,
-    /// the text as body copy, in a scroll view with the "more below" fade. Both licences require the
+    /// the text as body copy reflowed into paragraphs (UiText.ReflowLicence), in a scroll view on one
+    /// plate with the "more below" fade. Both licences require the
     /// text to travel with every copy, so it ships in the player, not only in the repo.
     /// </summary>
     [UxmlElement]
@@ -42,7 +43,10 @@ namespace Roomfire.UI.V2
                 if (text == null) continue;
                 var item = RfDom.El(_scroll, "rf-licences__item");
                 RfDom.Text(item, UiText.Caps(heading), "rf-licences__head rf-t-label");
-                RfDom.Text(item, text.text.Trim(), "rf-licences__text rf-t-body");
+                // One label per paragraph, reflowed (no 70-column wrap, no rules of dashes): it reads as a
+                // finished screen, and no single label carries 11k characters of glyphs.
+                foreach (var para in UiText.ReflowLicence(text.text))
+                    RfDom.Text(item, para, "rf-licences__text rf-t-body");
             }
         }
     }

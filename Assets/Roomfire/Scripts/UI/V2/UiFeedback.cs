@@ -84,7 +84,8 @@ namespace Roomfire.UI.V2
                 Debug.LogWarning("UiFeedback: room cue " + id + " without a host time plays out of step with the room.");
 #endif
             if (!Gate.Evaluate(cue, ClockMs(), source, out var haptic)) return false;
-            var ctx = new UiCueContext(hostTime, step, (cue.Scope == UiCueScope.Personal ? PersonalPitch : 1f) * pitch);
+            // The per-phone offset tells phones apart on noise-like cues; tonal cues stay in key.
+            var ctx = new UiCueContext(hostTime, step, (cue.Scope == UiCueScope.Personal && !UiCues.IsTonal(id) ? PersonalPitch : 1f) * pitch);
             if (cue.HasSound) Sound?.Play(cue, ctx);
             if (haptic == UiHaptic.None) return true;
             // A haptic that belongs to a room moment lands with its sound: it waits for the host time

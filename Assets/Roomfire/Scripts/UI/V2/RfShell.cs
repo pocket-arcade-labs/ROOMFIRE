@@ -12,6 +12,12 @@ namespace Roomfire.UI.V2
     {
         public string Text;
         public string Sub;
+        /// <summary>
+        /// The sub-line's short form, used when <see cref="Sub"/> doesn't fit its one line ("Waiting for 2"
+        /// for "Waiting for Christopher, Maximilian"): the primary never grows past its label and one sub-line,
+        /// and the seats already name who.
+        /// </summary>
+        public string SubShort;
         public string Icon;
         /// <summary>Disabled with a reason: the reason shows as the sub-line and toasts on a tap.</summary>
         public bool Disabled;
@@ -45,6 +51,12 @@ namespace Roomfire.UI.V2
         public virtual string Title => null;
         /// <summary>Null hides the primary.</summary>
         public virtual RfPrimary Primary => null;
+        /// <summary>
+        /// The screen's top-band utilities (BALANCE, LOCK TEAMS, INVITE; the armoury's band tabs), built once
+        /// by the screen. The shell puts them in the shared band and swaps them with the title's fade, so
+        /// no screen adds to or leaves children on the band.
+        /// </summary>
+        public virtual VisualElement Band => null;
         /// <summary>
         /// A match screen: iOS defers the bottom-edge gesture and hides the home indicator only while an
         /// immersive screen is on top (HIG); menus leave both to the system.
@@ -83,14 +95,22 @@ namespace Roomfire.UI.V2
     }
 
     /// <summary>
-    /// The v2 shell on ScreenFrame.uxml: backdrop, the one veil (scrim alpha tweened over 200 ms; focus
-    /// .72 under any open overlay), the screen layer, persistent chrome (top band, primary) that never
+    /// The v2 shell on ScreenFrame.uxml: backdrop, the one veil (the top screen's scrim, alpha tweened over
+    /// 200 ms), the screen layer, persistent chrome (top band, primary) that never
     /// travels, the toast host and the overlay layer for dialogs and sheets. Navigation is
     /// Roomfire.Core.UiScreenStack: push travels +32 in / -16 out over 240 ms, pop reverses over 140 ms,
     /// and back goes overlay first, then Ask screens, then pops, and on Home passes to the system.
     /// <list type="bullet">
     /// <item>Overlay views follow UiScreenStack.Overlays by id: a screen change that drops the overlays
     /// also removes their views, so no orphan dialog can block the screen.</item>
+    /// <item>An overlay's layer is the focus scrim (.72) over everything under it, the screen's UI and
+    /// chrome included (the veil sits under the screens and only dims the camera). The layer's colour
+    /// fades over 200 ms; its opacity never animates (it would multiply the card's), and only the card
+    /// moves. The card takes no press until its entrance is done, so the tap that opened it can't
+    /// land on its buttons. The open and close cues play once per opening, from here, on the frame the
+    /// card starts to move. A sheet opened with UiBackPolicy.Pop closes on a tap outside it.</item>
+    /// <item>The primary refuses presses for UiMotionSpec.PrimaryArm (350 ms) after its action changes
+    /// (label or icon), and a press that began on another action, or blocked, never commits (RfPress).</item>
     /// <item>Navigation from code is never dropped. Push, Replace, Pop and PopTo run at once, interrupting
     /// a change that is still travelling; asked for from inside a change (a screen's OnEnter), they wait
     /// in a UiNavQueue and run as soon as it returns. Each says what it did (UiNavResult).</item>
@@ -122,6 +142,7 @@ namespace Roomfire.UI.V2
         private float _lift;
         private bool _rtl;
         private bool _bandOn, _primaryOn;
+        private VisualElement _bandContent;
         private readonly UiNavQueue _queue = new UiNavQueue();
         private int _changing;
         private bool _draining;
@@ -133,6 +154,7 @@ namespace Roomfire.UI.V2
             public VisualElement Card;
             public RfMove Move;
             public RfDialog Dialog;
+            public UiBackPolicy Back;
             /// <summary>Set once this opening has been shown; a new opening of the same id is a new view.</summary>
             public bool Shown;
         }
@@ -195,18 +217,21 @@ namespace Roomfire.UI.V2
             Overlays.pickingMode = PickingMode.Ignore;
             root.RegisterCallback<GeometryChangedEvent>(_ => LayoutChrome(false));
             TopBand.RegisterCallback<GeometryChangedEvent>(_ => UpdateInsets());
+            // The primary's real top: it grows up when its label wraps at LARGEST text.
+            PrimaryButton.RegisterCallback<GeometryChangedEvent>(_ => UpdateInsets());
+            PrimaryButton.SubOneLine = true;
             // Polled, not only on geometry: a 180° flip swaps the safe insets without resizing the panel.
             root.schedule.Execute(() => { LayoutChrome(false); AvoidKeyboard(); }).Every(100);
             root.schedule.Execute(PollBack).Every(0);
             // Deferred moment haptics (UiCueGate) go out as soon as the rate limit allows.
             root.schedule.Execute(UiFeedback.Pump).Every(16);
-            SetScrim(UiScrim.None);
+            SetScrim();
             RfDom.Show(TopBand, false);
             RfDom.Show(PrimaryButton, false);
         }
 
         // The reason toast's wording follows the language in use (built per call: a language switch applies at once).
-        private static UiToastKind ReasonKind => new UiToastKind("toast.reason", RfStrings.Get("toast.reason"), subjectsAreNames: false);
+        private static UiToastKind ReasonKind => new UiToastKind("toast.reason", RfStrings.Get("toast.reason"), subjectsAreNames: false, isReason: true);
 
         /// <summary>The shell whose frame holds <paramref name="e"/>, or null (a gallery page, a test panel).</summary>
         public static RfShell Of(VisualElement e)
@@ -284,9 +309,8 @@ namespace Roomfire.UI.V2
             {
                 case UiBackResult.ClosedOverlay:
                     // Back is the dialog's CANCEL: its cancelled handler runs, the same as a tap on it.
+                    // The close cue plays once on the way out (SyncOverlays), whatever closed it.
                     top?.Dialog?.NotifyClosedByBack();
-                    // A sheet plays ui.sheet.close on its way out (SyncOverlays); one cue, not two.
-                    if (top == null || top.Move != RfMove.Sheet) UiFeedback.Play(UiCues.Back);
                     return true;
                 case UiBackResult.Popped:
                     UiFeedback.Play(UiCues.Back);
@@ -311,10 +335,9 @@ namespace Roomfire.UI.V2
         public bool ShowDialog(string id, RfDialog dialog, UiBackPolicy back = UiBackPolicy.Pop)
         {
             if (Stack.HasOverlay(id)) return false;
-            _overlayViews[id] = new OverlayView { Layer = dialog, Card = dialog.Card, Move = RfMove.Dialog, Dialog = dialog };
+            _overlayViews[id] = new OverlayView { Layer = dialog, Card = dialog.Card, Move = RfMove.Dialog, Dialog = dialog, Back = back };
             dialog.Close = () => CloseOverlay(id);
             Stack.PushOverlay(id, back);
-            UiFeedback.Play(UiCues.Sheet);
             return true;
         }
 
@@ -326,9 +349,15 @@ namespace Roomfire.UI.V2
             layer.AddToClassList("rf-sheet-layer");
             layer.focusable = true;
             layer.Add(sheet);
-            _overlayViews[id] = new OverlayView { Layer = layer, Card = sheet, Move = RfMove.Sheet };
+            // A tap on the scrim beside the sheet closes a sheet that back would close (no system back on iPhone).
+            layer.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (evt.target != layer || back != UiBackPolicy.Pop || RfMotion.IsInert(sheet)) return;
+                evt.StopPropagation();
+                CloseOverlay(id);
+            });
+            _overlayViews[id] = new OverlayView { Layer = layer, Card = sheet, Move = RfMove.Sheet, Back = back };
             Stack.PushOverlay(id, back);
-            UiFeedback.Play(UiCues.Sheet);
             return true;
         }
 
@@ -336,8 +365,9 @@ namespace Roomfire.UI.V2
         public void CloseOverlay(string id = null) => Stack.CloseOverlay(id);
 
         // Views follow the stack's overlay list: new ids appear, ids that left disappear. A view shows once
-        // per opening, whatever its layer's parent: a dialog reopened during its own 140 ms exit is still
-        // in the tree, and showing it again cancels the exit's removal.
+        // per opening, whatever its layer's parent: a dialog reopened during its own exit is still in the
+        // tree, and showing it again cancels the exit's removal (the layer is removed only if no live view
+        // holds it). The layer is the scrim: its colour fades (rf-overlay--on), its opacity never moves.
         private void SyncOverlays()
         {
             _drop.Clear();
@@ -347,9 +377,15 @@ namespace Roomfire.UI.V2
             {
                 var v = _overlayViews[id];
                 _overlayViews.Remove(id);
-                if (v.Move == RfMove.Sheet) UiFeedback.Play(UiCues.SheetClose);
-                RfMotion.Hide(v.Card, v.Move);
-                RfMotion.Hide(v.Layer, RfMove.Fade, () => v.Layer.RemoveFromHierarchy());
+                UiFeedback.Play(UiCues.SheetClose);
+                v.Layer.RemoveFromClassList("rf-overlay--on");
+                var layer = v.Layer;
+                RfMotion.Hide(v.Card, v.Move, () =>
+                {
+                    // The scrim fades on its own 200 ms; the layer goes when both are done.
+                    int left = Mathf.Max(0, UiMotionSpec.Veil - RfMotion.ExitDurationOf(v.Move, RfTheme.ReduceMotion(layer)));
+                    layer.schedule.Execute(() => { if (!HoldsLayer(layer)) layer.RemoveFromHierarchy(); }).ExecuteLater(left);
+                });
             }
             foreach (var id in Stack.Overlays)
             {
@@ -359,14 +395,28 @@ namespace Roomfire.UI.V2
                     v.Shown = true;
                     if (v.Layer.parent != Overlays) Overlays.Add(v.Layer);
                     v.Layer.pickingMode = PickingMode.Position;
-                    RfMotion.Show(v.Layer, RfMove.Fade);
-                    RfMotion.Show(v.Card, v.Move);
+                    v.Layer.style.display = DisplayStyle.Flex;
+                    RfMotion.SetInert(v.Layer, false);
+                    var layer = v.Layer;
+                    // The scrim class goes on with the card's start, so both begin on the same frame.
+                    RfMotion.Show(v.Card, v.Move, inertUntilDone: true, started: () =>
+                    {
+                        layer.AddToClassList("rf-overlay--on");
+                        UiFeedback.Play(UiCues.Sheet);
+                    });
                 }
                 v.Layer.BringToFront();
             }
             string top = Stack.TopOverlay;
             if (top != null && _overlayViews.TryGetValue(top, out var t)) t.Layer.Focus();
-            SetScrim(Stack.Scrim);
+            SetScrim();
+        }
+
+        private bool HoldsLayer(VisualElement layer)
+        {
+            foreach (var v in _overlayViews.Values)
+                if (v.Layer == layer) return true;
+            return false;
         }
 
         /// <summary>
@@ -379,7 +429,7 @@ namespace Roomfire.UI.V2
             _increaseContrast = increaseContrast;
             _bright = UiLegibility.BrightPlates(_bright, level, increaseContrast);
             RfTheme.SetBright(Root, _bright);
-            SetScrim(Stack.Scrim);
+            SetScrim();
         }
 
         public void RefreshChrome(RfScreen s)
@@ -397,6 +447,17 @@ namespace Roomfire.UI.V2
                     TopBand.Eyebrow = s.Eyebrow;
                     TopBand.Title = s.Title;
                 });
+                var utils = s.Band;
+                if (utils != _bandContent)
+                {
+                    _bandContent = utils;
+                    var box = TopBand.contentContainer;
+                    RfMotion.Crossfade(bandWasShown && box.childCount > 0 ? box : null, () =>
+                    {
+                        box.Clear();
+                        if (utils != null) box.Add(utils);
+                    });
+                }
             }
             var p = s.Primary;
             bool primaryWasShown = _primaryOn;
@@ -407,6 +468,7 @@ namespace Roomfire.UI.V2
                 PrimaryButton.DisabledReason = p.DisabledReason;
                 PrimaryButton.Loading = p.Loading;
                 PrimaryButton.Progress = p.Progress;
+                PrimaryButton.SubShort = p.SubShort;
                 bool same = PrimaryButton.Text == (p.Text ?? "") && PrimaryButton.IconName == p.Icon;
                 bool subOnly = same && PrimaryButton.Sub != (p.Sub ?? "");
                 if (subOnly && p.Live) PrimaryButton.Sub = p.Sub;
@@ -416,12 +478,15 @@ namespace Roomfire.UI.V2
                     PrimaryButton.Sub = p.Sub;
                     PrimaryButton.IconName = p.Icon;
                 }, primaryWasShown ? PrimaryButton.Q(className: "rf-btn__sub") : null);
+                // A new action on a primary already on screen (SHOW SYNC CODE becomes START MATCH): no press
+                // for 350 ms, so a tap aimed at the old action can't commit the new one.
+                if (!same && primaryWasShown) PrimaryButton.Disarm(UiMotionSpec.PrimaryArm);
             }
         }
 
         // The top band and the primary fade over 120 ms (UiMotionSpec.ChromeFade) when a screen adds or
-        // drops them, instead of cutting; the target state is tracked, so a hide still fading out is
-        // turned round by the next show.
+        // drops them, instead of cutting; the target state is tracked, and a show that interrupts a hide
+        // still fading out turns it round from where it is (RfMotion.Show).
         private void FadeChrome(VisualElement e, ref bool on, bool want)
         {
             if (on == want) return;
@@ -481,7 +546,7 @@ namespace Roomfire.UI.V2
             RfMotion.Show(to, from == null ? RfMove.Fade : back ? RfMove.PopIn : RfMove.PushIn);
             ApplySystemGestures(to.Immersive);
             to.OnEnter();
-            SetScrim(Stack.Scrim);
+            SetScrim();
             RefreshChrome(to);
             // Screens that left the stack without travelling (ResetTo from deep in a flow) go now.
             _drop.Clear();
@@ -506,9 +571,12 @@ namespace Roomfire.UI.V2
             RfMotion.SetInert(Screens, on);
         }
 
-        private void SetScrim(UiScrim scrim)
+        // The veil takes the top screen's scrim: it sits under the screens, so it only ever dims the camera.
+        // An open overlay is dimmed by its own layer (the focus scrim over the screen's UI too).
+        private void SetScrim()
         {
-            float a = UiLegibility.ScrimAlpha(scrim, _light, _increaseContrast);
+            var top = Stack.Top;
+            float a = UiLegibility.ScrimAlpha(top.IsValid ? top.Scrim : UiScrim.None, _light, _increaseContrast);
             // A deadband: SetLight runs every AR frame, and each new value would restart the 200 ms tween.
             if (Mathf.Abs(a - _veilAlpha) < 0.005f) return;
             _veilAlpha = a;
@@ -597,14 +665,22 @@ namespace Roomfire.UI.V2
         private float _safeTop;
 
         // Toasts hang 24 below the top band's real bottom edge (it grows at LARGEST text), or below the top
-        // margin when the screen has no band; screens hear the same edges through ChromeInsetsChanged.
+        // margin when the screen has no band; screens hear the same edges through ChromeInsetsChanged. The
+        // bottom edge is the action bar's top or the primary's real top, whichever is higher (it grows up
+        // when its label wraps at LARGEST text).
         private void UpdateInsets()
         {
             if (Grid.Height <= 0f) return;
             float bandTop = UiGrid.TopBandTop + _safeTop;
             float bandH = TopBand.layout.height > 0f ? TopBand.layout.height : UiGrid.TopBandHeight;
             float top = _bandOn ? bandTop + bandH : bandTop;
-            float bottom = _primaryOn ? Grid.Height - Grid.ActionBarTop : Mathf.Max(Grid.BottomInset, 0f);
+            float bottom = Mathf.Max(Grid.BottomInset, 0f);
+            if (_primaryOn)
+            {
+                bottom = Grid.Height - Grid.ActionBarTop;
+                var pl = PrimaryButton.layout;
+                if (pl.height > 0f && !float.IsNaN(pl.yMin)) bottom = Mathf.Max(bottom, Grid.Height - pl.yMin);
+            }
             var insets = new RfChromeInsets(top, bottom);
             if (Toasts != null) Toasts.style.top = top + 24f;
             if (insets.Equals(ChromeInsets)) return;

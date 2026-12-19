@@ -15,8 +15,12 @@ namespace Roomfire.UI.V2
     /// (Clickable inside, RfPress in the slop), with an optional long-press repeat; sliding past the
     /// slop, or a scroll view taking the pointer, cancels both.</item>
     /// <item>A press that starts blocked (disabled, loading) answers once, on release, with the reject
-    /// cue (UiCueGate keeps repeats inside 1.5 s silent) and the control's reason hook. A hold that
-    /// started enabled and reaches a limit never rejects.</item>
+    /// cue (UiCueGate keeps repeats inside 1.5 s silent) and the control's reason hook, and never
+    /// commits, even if the control was enabled before the finger lifted. A hold that started enabled
+    /// and reaches a limit never rejects.</item>
+    /// <item>A press commits only the action it began on: the control's <see cref="Identity"/> (a
+    /// button's label and icon) is stamped at PointerDown, and a release on a different action (SHOW
+    /// SYNC CODE turned into START MATCH under the finger) does nothing.</item>
     /// <item>The click cue (select, back) is the control's own, played only when something changed.</item>
     /// </list>
     /// </summary>
@@ -30,13 +34,18 @@ namespace Roomfire.UI.V2
         private readonly Func<bool> _blocked;
         private readonly Action _onClick;
         private readonly Func<string> _downCue;
-        private bool _down, _shown, _blockedAtDown, _repeated, _cancelled, _clickedThisPress, _releasing;
+        private bool _down, _shown, _blockedAtDown, _repeated, _cancelled, _clickedThisPress, _releasing, _sawDown;
+        private string _identityAtDown;
         private IVisualElementScheduledItem _delayed, _flash;
 
         /// <summary>Called when a blocked control is tapped (a disabled button's reason; see RfButton.Rejected).</summary>
         public Action Rejected;
         /// <summary>The cue a blocked tap plays: ui.reject by default; null for none (a loading button).</summary>
         public Func<string> RejectCue;
+        /// <summary>What the control does now (a button: label and icon). A release on another action never commits.</summary>
+        public Func<string> Identity;
+        /// <summary>True while the control takes no press at all (no look, no cue, no action): the primary after its action changed.</summary>
+        public Func<bool> Inert;
 
         private RfPress(VisualElement e, Func<bool> blocked, Action onClick, Func<string> downCue)
         {
@@ -96,7 +105,7 @@ namespace Roomfire.UI.V2
         private void OnDown(PointerDownEvent evt)
         {
             if (evt.button != 0) return;
-            if (RfMotion.IsInertWithin(_e)) { evt.StopImmediatePropagation(); return; }
+            if (RfMotion.IsInertWithin(_e) || (Inert != null && Inert())) { evt.StopImmediatePropagation(); _sawDown = false; return; }
             _flash?.Pause();
             _flash = null;
             Unpress();
@@ -105,6 +114,8 @@ namespace Roomfire.UI.V2
             _repeated = false;
             _cancelled = false;
             _clickedThisPress = false;
+            _sawDown = true;
+            _identityAtDown = Identity?.Invoke();
             _blockedAtDown = _blocked != null && _blocked();
             if (_blockedAtDown) return;
             bool inScroll = _e.GetFirstAncestorOfType<ScrollView>() != null;
@@ -176,6 +187,7 @@ namespace Roomfire.UI.V2
             _down = false;
             _releasing = false;
             if (!_cancelled && !_clickedThisPress && InReach(evt.position) && !InHitBox(evt.position)) Click();
+            _sawDown = false;
         }
 
         private bool InHitBox(Vector2 world)
@@ -195,15 +207,16 @@ namespace Roomfire.UI.V2
 
         private void Click()
         {
-            if (_cancelled || RfMotion.IsInertWithin(_e)) return;
+            if (_cancelled || RfMotion.IsInertWithin(_e) || (Inert != null && Inert())) return;
             _clickedThisPress = true;
             bool repeat = _repeated;
             _repeated = true;
-            if (_blocked != null && _blocked())
+            bool blockedNow = _blocked != null && _blocked();
+            // A press that began blocked never commits: the player was reading why, not asking for it.
+            if (_sawDown && _blockedAtDown)
             {
-                // Once per press, and only when the press began blocked: a held stepper that reaches its
-                // limit just stops.
-                if (_blockedAtDown && !repeat)
+                // Once per press: the reason, if it is still blocked.
+                if (blockedNow && !repeat)
                 {
                     string cue = RejectCue != null ? RejectCue() : UiCues.Reject;
                     if (cue != null) UiFeedback.PlayFrom(cue, _e); // per control: a second control still answers
@@ -211,6 +224,10 @@ namespace Roomfire.UI.V2
                 }
                 return;
             }
+            // A held stepper that reaches its limit just stops.
+            if (blockedNow) return;
+            // The action changed under the finger: the press was for the old one.
+            if (_sawDown && Identity != null && Identity() != _identityAtDown) return;
             _onClick?.Invoke();
         }
     }
@@ -247,16 +264,24 @@ namespace Roomfire.UI.V2
 
         /// <summary>
         /// Four corners start 24 outside rest and travel in over 160 ms, ease-out-back, by translate only.
-        /// Under reduce motion the corners fade in over 120 ms instead.
+        /// They are hidden until the travel starts (the from state is never seen standing still), and the
+        /// snap's cue lands at contact, 60 ms into the travel (UiCues.ContactMs), not when it was asked
+        /// for. <paramref name="cue"/> is the moment's own cue (qr.found, origin.locked, level.up), or the
+        /// plain bracket snap. Under reduce motion the corners fade in over 120 ms and the cue plays as
+        /// the fade starts.
         /// </summary>
-        public void Snap()
+        public void Snap(string cue = UiCues.BracketSnap)
         {
-            UiFeedback.Play(UiCues.BracketSnap);
-            if (panel == null) return;
-            if (RfTheme.ReduceMotion(this)) { RfMotion.Show(this, RfMove.Fade); return; }
+            if (panel == null) { UiFeedback.Play(cue); return; }
+            if (RfTheme.ReduceMotion(this)) { RfMotion.Show(this, RfMove.Fade, started: () => UiFeedback.Play(cue)); return; }
             AddToClassList("rf-br--from");
-            // Two ticks: the from state must be resolved once before it is removed, or nothing travels.
-            schedule.Execute(() => schedule.Execute(() => RemoveFromClassList("rf-br--from")));
+            RfMotion.OnStartTick(this, () =>
+            {
+                RemoveFromClassList("rf-br--from");
+                int contact = UiCues.ContactMs(cue);
+                if (contact <= 0) UiFeedback.Play(cue);
+                else schedule.Execute(() => UiFeedback.Play(cue)).ExecuteLater(contact);
+            });
         }
     }
 
@@ -284,6 +309,9 @@ namespace Roomfire.UI.V2
 
         private string _text = "";
         private string _subText = "";
+        private string _subShort;
+        private bool _subOneLine, _usingShort;
+        private double _disarmedUntil;
         private string _iconName;
         private string _disabledReason;
         private RfButtonVariant _variant = RfButtonVariant.Secondary;
@@ -295,6 +323,16 @@ namespace Roomfire.UI.V2
 
         [UxmlAttribute("text")] public string Text { get => _text; set { _text = value ?? ""; Refresh(); } }
         [UxmlAttribute("sub")] public string Sub { get => _subText; set { _subText = value ?? ""; Refresh(); } }
+        /// <summary>
+        /// The sub-line's short form, shown when the sub-line doesn't fit its one line ("Waiting for 2" for
+        /// "Waiting for Christopher, Maximilian"). Only with <see cref="SubOneLine"/>.
+        /// </summary>
+        [UxmlAttribute("sub-short")] public string SubShort { get => _subShort; set { _subShort = value; Refresh(); } }
+        /// <summary>
+        /// The sub-line never wraps (the persistent primary: label plus one sub-line, so it never grows over
+        /// the content). Too long, it takes <see cref="SubShort"/>, and only then ellipsises.
+        /// </summary>
+        [UxmlAttribute("sub-one-line")] public bool SubOneLine { get => _subOneLine; set { _subOneLine = value; RfDom.SetClass(this, "rf-btn--sub1", value); Refresh(); } }
         [UxmlAttribute("icon")] public string IconName { get => _iconName; set { _iconName = value; Refresh(); } }
         [UxmlAttribute("variant")] public RfButtonVariant Variant { get => _variant; set { _variant = value; Refresh(); } }
         [UxmlAttribute("inline")] public bool Inline { get => _inline; set { _inline = value; Refresh(); } }
@@ -316,6 +354,9 @@ namespace Roomfire.UI.V2
         private bool _progressLive;
         [UxmlAttribute("destructive")] public bool Destructive { get => _destructive; set { _destructive = value; Refresh(); } }
         [UxmlAttribute("align-start")] public bool AlignStart { get => _alignStart; set { _alignStart = value; Refresh(); } }
+        /// <summary>The icon after the label (MODE · CHANGE ›, a list's chevron): it points where the tap goes.</summary>
+        [UxmlAttribute("icon-end")] public bool IconEnd { get => _iconEnd; set { _iconEnd = value; RfDom.SetClass(this, "rf-btn--icon-end", value); } }
+        private bool _iconEnd;
         /// <summary>Shows the pressed state without a touch (the component gallery).</summary>
         [UxmlAttribute("pressed")] public bool Pressed { get => _pressed; set { _pressed = value; Refresh(); } }
 
@@ -337,6 +378,9 @@ namespace Roomfire.UI.V2
             _iconName = icon;
             _press = RfPress.Attach(this, () => _disabled || _loading, () => clicked?.Invoke(),
                 () => _variant == RfButtonVariant.Primary ? UiCues.PressPrimary : UiCues.Press);
+            _press.Identity = () => _text + "\u001F" + _iconName;
+            _press.Inert = () => _disarmedUntil > 0 && Time.realtimeSinceStartupAsDouble < _disarmedUntil;
+            _sub.RegisterCallback<GeometryChangedEvent>(_ => FitSub());
             // A blocked action explains itself (spec 3R): the reason goes to the toast host of the shell this
             // button is in (none in the gallery). A tap while loading is silent: it is not a mistake.
             _press.Rejected = () =>
@@ -350,6 +394,27 @@ namespace Roomfire.UI.V2
         }
 
         private string Reason => !string.IsNullOrEmpty(_disabledReason) ? _disabledReason : (_disabled ? _subText : null);
+
+        /// <summary>Takes no press (no look, no cue, no action) for <paramref name="ms"/>: the primary after its action changed.</summary>
+        public void Disarm(int ms) => _disarmedUntil = Time.realtimeSinceStartupAsDouble + ms / 1000.0;
+
+        /// <summary>True while <see cref="Disarm"/> holds.</summary>
+        public bool Disarmed => _disarmedUntil > 0 && Time.realtimeSinceStartupAsDouble < _disarmedUntil;
+
+        // One sub-line: the full text when it fits the line, else the short form (measured, as drawn).
+        private void FitSub()
+        {
+            if (!_subOneLine || string.IsNullOrEmpty(_subShort) || _sub.panel == null) return;
+            string full = UiText.Caps(CurrentSub());
+            float room = _sub.contentRect.width;
+            if (room <= 0f || float.IsNaN(room)) return;
+            bool shortNow = _sub.MeasureTextSize(full, 0f, MeasureMode.Undefined, 0f, MeasureMode.Undefined).x > room + 0.5f;
+            if (shortNow == _usingShort) return;
+            _usingShort = shortNow;
+            _sub.text = UiText.Caps(shortNow ? _subShort : CurrentSub());
+        }
+
+        private string CurrentSub() => _disabled && !string.IsNullOrEmpty(_disabledReason) ? _disabledReason : _subText;
 
         // Checked once the button is on a panel, after its attributes and setters all ran: a UXML button
         // sets disabled before its reason, and a warning per setter call was noise.
@@ -373,10 +438,12 @@ namespace Roomfire.UI.V2
             RfDom.SetClass(this, "rf-btn--destructive", _destructive);
             RfDom.SetClass(this, "rf-btn--start", _alignStart);
             RfDom.SetClass(this, "rf-pin-pressed", _pressed);
-            string sub = _disabled && !string.IsNullOrEmpty(_disabledReason) ? _disabledReason : _subText;
+            string sub = CurrentSub();
             RfDom.SetClass(this, "rf-btn--two", sub.Length > 0);
             _label.text = UiText.Caps(_text);
+            _usingShort = false;
             _sub.text = UiText.Caps(sub);
+            FitSub();
             RfDom.Show(_sub, sub.Length > 0);
             string icon = _destructive ? "warn" : _iconName;
             _icon.Icon = icon;
@@ -479,6 +546,9 @@ namespace Roomfire.UI.V2
                 () => repeat || _icon.Icon == "back" || _icon.Icon == "close" ? null : UiCues.Press,
                 repeat ? UiValueStepper.RepeatDelayMs : 0, repeat ? UiValueStepper.RepeatIntervalMs : 0);
             press.ExplainWhenDisabled(() => _disabled, () => DisabledReason);
+            // Disabled with no reason is a stepper at its limit: reaching a limit is not a mistake, so the
+            // tap answers with one soft tick (ui.press: a click, no haptic), never the reject warning.
+            press.RejectCue = () => !_disabled ? null : string.IsNullOrEmpty(DisabledReason) ? UiCues.Press : UiCues.Reject;
         }
     }
 
@@ -512,6 +582,19 @@ namespace Roomfire.UI.V2
         }
 
         private static readonly string[] VariantClasses = { "rf-tag--line", "rf-tag--ok", "rf-tag--ink", "rf-tag--warn" };
+
+        /// <summary>The width the tag takes unsqueezed: its text, icon, padding and border, as styled where it sits.</summary>
+        public float PreferredWidth()
+        {
+            var st = resolvedStyle;
+            float w = st.paddingLeft + st.paddingRight + st.borderLeftWidth + st.borderRightWidth;
+            if (_icon.resolvedStyle.display != DisplayStyle.None)
+                w += _icon.resolvedStyle.width + _icon.resolvedStyle.marginLeft + _icon.resolvedStyle.marginRight;
+            if (!string.IsNullOrEmpty(_label.text))
+                w += _label.MeasureTextSize(_label.text, 0f, MeasureMode.Undefined, 0f, MeasureMode.Undefined).x
+                     + _label.resolvedStyle.marginLeft + _label.resolvedStyle.marginRight;
+            return w;
+        }
 
         private void Refresh()
         {

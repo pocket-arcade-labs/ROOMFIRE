@@ -32,7 +32,7 @@ mode.best_for = Best for {0}
 name.problem.empty = Type a name
 name.problem.too_long = 12 letters at most
 name.problem.controls = That character can't be used
-name.problem.script = Use Latin or Hebrew letters
+name.problem.script = Latin or Hebrew only
 name.problem.symbol = Letters, digits and - . ' _ only
 
 # Social toasts: one name, a pair of names, or a name and a count. The count form goes through

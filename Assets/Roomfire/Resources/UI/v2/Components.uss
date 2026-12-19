@@ -52,7 +52,7 @@
 .rf-br__c--tr { right: 0; top: 0; border-right-width: var(--rf-bracket); border-top-width: var(--rf-bracket); }
 .rf-br__c--bl { left: 0; bottom: 0; border-left-width: var(--rf-bracket); border-bottom-width: var(--rf-bracket); }
 .rf-br__c--br { right: 0; bottom: 0; border-right-width: var(--rf-bracket); border-bottom-width: var(--rf-bracket); }
-.rf-br--from .rf-br__c { transition-duration: 0ms; }
+.rf-br--from .rf-br__c { transition-duration: 0ms; opacity: 0; } /* hidden until the travel starts: the from state is never seen standing */
 .rf-br--from .rf-br__c--tl { translate: -24px -24px; }
 .rf-br--from .rf-br__c--tr { translate: 24px -24px; }
 .rf-br--from .rf-br__c--bl { translate: -24px 24px; }
@@ -67,16 +67,23 @@
     flex-direction: column; align-items: center; justify-content: center;
     padding: var(--rf-sp-16) var(--rf-sp-32); border-radius: var(--rf-r);
     border-color: rgba(0, 0, 0, 0);
-    transition-property: scale, background-color, opacity;
+    transition-property: scale, background-color, opacity, color, border-color;
     transition-duration: 120ms; transition-timing-function: ease-out-cubic; /* spec: Release */
 }
+/* the label's colour and the frame ease with the fill, so enabling START MATCH never shows dark text on
+   the grey disabled plate (or ink-3 on accent) for a frame */
 .rf-btn.rf-is-pressed, .rf-btn.rf-pin-pressed { transition-duration: 70ms; } /* spec: Press */
 .rf-btn.rf-press-scale.rf-is-pressed, .rf-btn.rf-press-scale.rf-pin-pressed { scale: 0.97 0.97; }
 .rf-btn__row { flex-direction: row; align-items: center; justify-content: center; max-width: 100%; }
 .rf-btn__icon { margin-right: var(--rf-sp-16); }
 .rf-btn__label { white-space: normal; -unity-text-align: middle-center; flex-shrink: 1; }
 .rf-btn__sub { white-space: normal; letter-spacing: 1px; margin-top: var(--rf-sp-4); -unity-text-align: middle-center; }
+/* one sub-line (the persistent primary): never wraps, so the button is its label and one line; too long
+   it takes its short form (RfButton.SubShort), and only then ellipsises */
+.rf-btn--sub1 .rf-btn__sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: stretch; }
 .rf-btn--start { align-items: flex-start; }
+.rf-btn--icon-end .rf-btn__row { flex-direction: row-reverse; }
+.rf-btn--icon-end .rf-btn__icon { margin-right: 0; margin-left: var(--rf-sp-12); }
 /* LARGE and LARGEST: 24 a side, so a 3-column bar button keeps its label on one line */
 .rf-text--l .rf-btn, .rf-text--xl .rf-btn { padding-left: var(--rf-sp-24); padding-right: var(--rf-sp-24); }
 .rf-btn--start .rf-btn__row { justify-content: flex-start; }
@@ -123,9 +130,14 @@
 /* progress on the primary: the bar is ink on the accent (accent on accent would not show) */
 .rf-btn--primary .rf-btn__bar-fill { background-color: var(--rf-on-accent); }
 
-/* progress variant: a 6u accent underline inside a secondary */
-.rf-btn--progress { overflow: hidden; border-bottom-width: 0; padding-bottom: 18px; } /* 18: 16 + the 2u border the underline replaces */
-.rf-btn__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; }
+/* progress variant: a 6u accent fill over the secondary's bottom edge. The 2u line-2 border stays all the
+   way round as the track; the bar sits on it (bottom -2, the border's width), and its own radius and
+   overflow clip the fill to the button's 6 corners (mvp_v2's SCOREBOARD). */
+.rf-btn__bar {
+    position: absolute; left: -2px; right: -2px; bottom: -2px; height: 6px; overflow: hidden;
+    border-bottom-left-radius: var(--rf-r); border-bottom-right-radius: var(--rf-r);
+}
+.rf-btn--primary .rf-btn__bar { left: 0; right: 0; bottom: 0; } /* no border on the accent fill */
 .rf-btn__bar-fill {
     position: absolute; left: 0; top: 0; bottom: 0; right: 0;
     background-color: var(--rf-accent); transform-origin: left;
@@ -167,12 +179,16 @@
 }
 .rf-topband__titles { justify-content: center; margin-left: var(--rf-sp-24); flex-shrink: 1; min-width: 0; padding: var(--rf-sp-8) 0; }
 .rf-topband--no-nav .rf-topband__titles { margin-left: var(--rf-sp-32); }
-.rf-topband__eyebrow { white-space: normal; }
+.rf-topband__eyebrow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line at every size: it never breaks inside the data */
 .rf-topband__title { white-space: normal; font-size: var(--rf-fs-ctitle); letter-spacing: 1px; }
-.rf-topband__utils { flex-grow: 1; flex-direction: row; align-items: center; justify-content: flex-end; }
+.rf-topband__utils { flex-grow: 1; flex-direction: row; align-items: center; justify-content: flex-end; margin-left: var(--rf-sp-24); } /* 24 clear of the titles, in both directions */
 .rf-topband__utils > * { margin-left: var(--rf-sp-16); flex-shrink: 0; }
 .rf-topband__utils .rf-btn--inline { min-height: 72px; } /* a 72 visual, 12 clear of the band's edges */
 .rf-topband__utils .rf-btn__hit { top: -30px; bottom: -30px; } /* 68 inside a 2u border + 60 = 128 */
+/* LARGEST: the band can't hold its title and four labelled utilities; the tertiary utilities go icon-only
+   (their 128 hit stays, the label stays their accessible name), so the title never runs under them */
+.rf-text--xl .rf-topband__utils .rf-btn--tertiary .rf-btn__label { display: none; }
+.rf-text--xl .rf-topband__utils .rf-btn--tertiary .rf-btn__icon { margin-right: 0; margin-left: 0; }
 
 /* ---- tags: 52 tall, 32/700 ---- */
 .rf-tag {
@@ -211,32 +227,31 @@
 }
 
 /* ---- seat: 120 tall, 8 gap, pitch 128; fixed slots ---- */
+/* The name comes first: RfSeat measures and picks name + marks on line 1 (the mock), or the name alone on
+   line 1 with the face and REC marks on line 2 (rf-seat--marks2), or the name one step down
+   (rf-seat__name--fit); the kit shows only where it fits whole beside the tag (rf-seat--no-kit). */
 .rf-seat {
-    min-height: var(--rf-seat-h); margin-bottom: var(--rf-sp-8); padding: var(--rf-sp-12) var(--rf-sp-24) 0 var(--rf-sp-32); flex-shrink: 0;
+    min-height: var(--rf-seat-h); margin-bottom: var(--rf-sp-8); padding: var(--rf-sp-12) var(--rf-sp-16) 0 var(--rf-sp-24); flex-shrink: 0;
     background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
 }
 .rf-seat__l1 { flex-direction: row; align-items: center; min-height: 40px; }
-.rf-seat__name { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* 12 letters may not fit: the name ellipsises, the plate shows it whole */
-.rf-seat__marks { flex-direction: row; align-items: center; margin-left: auto; padding-left: var(--rf-sp-12); flex-shrink: 0; }
+.rf-seat__name { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the last resort, after the marks moved and the step down */
+.rf-seat__name.rf-seat__name--fit { font-size: var(--rf-fs-label); letter-spacing: 0; } /* one step down: the label size, no tracking */
+.rf-seat__marks { flex-direction: row; align-items: center; margin-left: auto; padding-left: var(--rf-sp-8); flex-shrink: 0; }
 .rf-seat__face { color: var(--rf-ink-2); }
-.rf-seat__marks > .rf-recdot { margin-left: var(--rf-sp-12); }
-.rf-seat__l2 {
-    flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap;
-    height: var(--rf-tag-h); overflow: hidden;
-}
-/* one line, the tag first: it gives way (ellipsis) before it leaves the seat. The kit silhouette is
-   one fixed 64x20 box at .55 (the lobby mock's size; 96 at most, spec 2.5), the render fitted in it;
-   when the tag leaves no room it wraps onto a second line, which the fixed height clips, so it is
-   hidden rather than shrunk to noise. An ok tag has no box, so it needs no trailing padding here. */
+.rf-seat__marks > .rf-recdot { margin-left: var(--rf-sp-4); margin-right: -4px; } /* optical: the 12u dot sits in a 24 box; its outer air hangs into the seat's padding */
+.rf-seat__l2 { flex-direction: row; align-items: center; justify-content: space-between; height: var(--rf-tag-h); }
+/* the tag gives way (ellipsis) only as a last resort; the kit is one fixed 56x20 box at .55, the
+   render fitted in it, shown whole or not at all */
 .rf-seat__l2 > .rf-tag { flex-shrink: 1; min-width: 0; }
 .rf-seat__l2 > .rf-tag .rf-tag__text { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
 .rf-seat__kit {
-    width: 64px; height: 20px; margin-left: var(--rf-sp-8); flex-shrink: 0; opacity: 0.55;
+    width: 56px; height: 20px; margin-left: var(--rf-sp-8); flex-shrink: 0; opacity: 0.55;
     -unity-background-scale-mode: scale-to-fit;
 }
 .rf-seat__l2 > .rf-tag--ok { padding-right: 0; }
 .rf-seat__meter { width: 96px; flex-shrink: 0; }
-.rf-seat__count { margin-left: var(--rf-sp-12); margin-right: auto; flex-shrink: 0; }
+.rf-seat__count { margin-left: var(--rf-sp-8); margin-right: auto; flex-shrink: 0; }
 .rf-seat--open {
     background-color: var(--rf-s1-open); padding: 0;
     flex-direction: row; align-items: center; justify-content: center; color: var(--rf-ink-2);
@@ -255,6 +270,7 @@
     background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
 }
 .rf-arplate__name { margin-left: var(--rf-sp-12); margin-right: var(--rf-sp-12); }
+.rf-arplate__slot { flex-direction: row; align-items: center; flex-shrink: 0; } /* the status slot fades through as one */
 .rf-arplate__meter { width: 96px; flex-shrink: 0; }
 .rf-arplate__count { margin-left: var(--rf-sp-12); flex-shrink: 0; }
 /* a 2u ink-2 line in a 1u dark keyline (4 wide in all), as the crown has: it reads on a dark room and on a white wall */
@@ -303,6 +319,8 @@
 .rf-stepper__ctl { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: auto; padding: var(--rf-sp-16) 0; }
 .rf-stepper__value { width: var(--rf-stepper-value-w); -unity-text-align: middle-center; margin: 0 var(--rf-sp-16); }
 .rf-stepper--auto .rf-stepper__value { color: var(--rf-ink-2); }
+/* read-only (a guest's sheet): the value in full ink at the row's end, no squares */
+.rf-stepper--ro .rf-stepper__value { width: auto; margin-right: 0; -unity-text-align: middle-right; color: var(--rf-ink); }
 
 /* ---- progress stepper (join): FOUND - JOINED - SYNCING (12-segment meter) - READY ---- */
 .rf-pstep {
@@ -382,6 +400,8 @@
 .rf-seg__hit { top: -24px; bottom: -24px; left: -3px; right: -3px; }
 .rf-seg__item.rf-is-pressed, .rf-seg__item.rf-pin-pressed { background-color: var(--rf-wash); }
 .rf-seg__item--first { margin-left: 0; }
+.rf-seg__item--icon { flex-direction: row; }
+.rf-seg__icon { margin-right: var(--rf-sp-12); }
 .rf-seg__text { letter-spacing: 1.5px; white-space: normal; -unity-text-align: middle-center; }
 /* TEXT SIZE's own control shows the three sizes ("Aa" at 32, 38, 45), whatever the current size */
 .rf-seg__text.rf-seg__text--s0 { font-size: 32px; letter-spacing: 0; }
@@ -421,7 +441,7 @@
 .rf-slider { height: 96px; flex-grow: 1; flex-direction: row; align-items: center; }
 .rf-slider__area { flex-grow: 1; align-self: stretch; }
 .rf-slider__hit { top: -16px; bottom: -16px; }
-.rf-slider__readout { width: 120px; margin-left: var(--rf-sp-24); -unity-text-align: middle-right; flex-shrink: 0; }
+.rf-slider__readout { width: 96px; margin-left: var(--rf-sp-24); -unity-text-align: middle-left; flex-shrink: 0; } /* the value right after the track (settings_v2) */
 .rf-slider__track { position: absolute; left: 0; right: 0; top: 45px; height: 6px; background-color: var(--rf-track); }
 .rf-slider__fill {
     position: absolute; left: 0; right: 0; top: 45px; height: 6px; background-color: var(--rf-ink);
@@ -441,12 +461,11 @@
     border-width: var(--rf-stroke); border-color: var(--rf-line-2);
 }
 .rf-field--focus { border-color: var(--rf-ink); }
-.rf-fieldc--error .rf-field__msg > .rf-icon { color: var(--rf-danger); } /* danger is icon + text: the frame stays as it is (focus owns the ink frame) */
+.rf-field__erricon { color: var(--rf-danger); margin-left: var(--rf-sp-16); flex-shrink: 0; } /* the field shows its own error: danger is an icon, never a fill or a frame (focus owns the ink frame) */
 .rf-field__input { flex-grow: 1; }
 .rf-field__hint { color: var(--rf-ink-3); position: absolute; left: var(--rf-sp-24); }
 .rf-field__hit { top: -18px; bottom: -18px; } /* offsets start inside the 2 border: 92 + 36 = 128 (optical: 18 makes the floor exactly) */
 .rf-field__msg { flex-direction: row; align-items: flex-start; margin-top: var(--rf-sp-12); min-height: 40px; }
-.rf-field__msg .rf-icon { margin-right: var(--rf-sp-8); margin-top: var(--rf-sp-4); } /* on the first line's centre when the reason wraps */
 .rf-field__error { flex-shrink: 1; white-space: normal; color: var(--rf-ink); }
 .rf-field__count { margin-left: auto; color: var(--rf-ink-2); padding-left: var(--rf-sp-16); }
 
@@ -464,6 +483,12 @@
 .rf-lrow--wide .rf-lrow__ctl > * { flex-shrink: 1; } /* a field's error line wraps inside the 400 column */
 .rf-lrow__ctl > .rf-slider { flex-grow: 1; }
 .rf-lrow--toggle.rf-is-pressed { background-color: var(--rf-wash); }
+/* a disabled control's reason takes the description line, in ink: the answer, not a hint */
+.rf-lrow--reason .rf-lrow__desc { color: var(--rf-ink); }
+/* a field row: the label block lines up with the field (its first line on the field's text), not with
+   the centre of the field and its message together */
+.rf-lrow--top { align-items: flex-start; }
+.rf-lrow--top .rf-lrow__text { padding-top: var(--rf-sp-24); }
 /* LARGE and LARGEST: a wide control goes under its text, full width */
 .rf-text--l .rf-lrow--wide, .rf-text--xl .rf-lrow--wide { flex-direction: column; align-items: stretch; }
 .rf-text--l .rf-lrow--wide .rf-lrow__ctl, .rf-text--xl .rf-lrow--wide .rf-lrow__ctl { width: auto; margin-left: 0; margin-top: var(--rf-sp-16); }
@@ -478,6 +503,11 @@
 .rf-notice__label { letter-spacing: 2px; white-space: normal; }
 .rf-notice--compact { min-height: 80px; padding: 0 var(--rf-sp-24); }
 .rf-notice__icon--rec { color: var(--rf-danger); width: 24px; height: 24px; margin: 0 var(--rf-sp-8); } /* the REC dot: the one danger fill */
+/* two lines, each with its own icon: the icons share one column and the text one left edge */
+.rf-notice__lines { flex-shrink: 1; justify-content: center; padding: var(--rf-sp-8) 0; }
+.rf-notice__line { flex-direction: row; align-items: center; }
+.rf-notice__lineicon { color: var(--rf-ink-2); margin-right: var(--rf-sp-16); }
+.rf-notice__lineicon.rf-notice__icon--rec { color: var(--rf-danger); width: 24px; height: 24px; margin: 0 20px 0 4px; } /* optical: the 24 dot box centred in the 32 icon column */
 
 /* ---- toast: 96-tall plate, top centre under the top band ---- */
 .rf-toasts { position: absolute; left: 0; right: 0; top: 160px; align-items: center; }
@@ -495,12 +525,17 @@
 .rf-toast--warn .rf-toast__icon { color: var(--rf-ink); }
 
 /* ---- dialog: 760 wide on the focus scrim ---- */
-/* overlay layers are transparent: the shell's one veil goes to focus (.72) under any overlay */
+/* an overlay's layer is the focus scrim over everything under it: the camera, the screen's UI and the
+   chrome (the shell's veil sits under the screens, so it can't). Its colour fades with the veil's timing;
+   its opacity never animates, so it never multiplies the card's own motion. */
 .rf-dialog-layer, .rf-sheet-layer {
     position: absolute; left: 0; top: 0; right: 0; bottom: 0;
-    align-items: center; justify-content: center; background-color: rgba(0, 0, 0, 0);
+    align-items: center; justify-content: center; background-color: rgba(14, 15, 16, 0);
+    transition-property: background-color; transition-duration: 200ms; transition-timing-function: linear; /* spec: Veil */
 }
+.rf-dialog-layer.rf-overlay--on, .rf-sheet-layer.rf-overlay--on { background-color: var(--rf-scrim-focus); }
 .rf-sheet-layer { align-items: flex-end; }
+.rtl .rf-sheet-layer { align-items: flex-start; } /* the pause sheet comes from the reading end, with the primary */
 .rf-dialog {
     width: 760px; padding: 40px 40px var(--rf-sp-32) 40px; /* 40: optical, the dialog card gets more air than a plate */
     background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
@@ -539,16 +574,16 @@
     transition-property: opacity; transition-duration: 200ms; transition-timing-function: linear; /* spec: Veil */
 }
 .rf-seat__open { flex-grow: 1; align-self: stretch; justify-content: center; }
-/* "more below": RfScrollFade draws clear to --rf-fade-color over the viewport's bottom 64 */
-.rf-scrollfade { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; --rf-fade-color: rgba(17, 18, 20, 0.86); }
-.rf-bright .rf-scrollfade { --rf-fade-color: rgba(17, 18, 20, 0.92); }
+/* "more below" on one plate: RfScrollFade draws clear to the plate's colour over the viewport's bottom 64,
+   reaching it at the clip line; only while 16 or more units are hidden, and never over the camera */
+.rf-scrollfade { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; --rf-fade-color: rgb(17, 18, 20); }
 
 /* ---- licences (Settings > About > Licences): heading in label caps, the full text as body ---- */
 .rf-licences { flex-grow: 1; flex-shrink: 1; }
 .rf-licences__scroll { flex-grow: 1; flex-shrink: 1; }
 .rf-licences__item { margin-bottom: var(--rf-sp-48); }
 .rf-licences__head { margin-bottom: var(--rf-sp-16); letter-spacing: 2px; white-space: normal; }
-.rf-licences__text { white-space: normal; }
+.rf-licences__text { white-space: normal; margin-bottom: var(--rf-sp-16); }
 .rf-slider__ticks { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 
 /* viewing in a gallery: s2 + 2u ink inset (never brackets). Last, and two classes, so it wins over
@@ -582,26 +617,26 @@
 .rtl .rf-mode__best, .rtl .rf-stepper, .rtl .rf-stepper__ctl, .rtl .rf-pstep, .rtl .rf-pstep__step, .rtl .rf-meter,
 .rtl .rf-stat__hd, .rtl .rf-stat__value, .rtl .rf-stat__delta, .rtl .rf-seg, .rtl .rf-tab, .rtl .rf-btabs,
 .rtl .rf-field, .rtl .rf-field__msg, .rtl .rf-lrow, .rtl .rf-lrow__ctl, .rtl .rf-notice, .rtl .rf-toast,
-.rtl .rf-dialog__actions, .rtl .rf-ecard__hd, .rtl .rf-ecard__actions, .rtl .rf-slider {
+.rtl .rf-dialog__actions, .rtl .rf-ecard__hd, .rtl .rf-ecard__actions, .rtl .rf-slider, .rtl .rf-arplate__slot {
     flex-direction: row-reverse;
 }
 .rtl .rf-btn__icon { margin-right: 0; margin-left: var(--rf-sp-16); }
 .rtl .rf-topband { padding: 0 0 0 var(--rf-sp-16); }
 .rtl .rf-topband__titles { margin-left: 0; margin-right: var(--rf-sp-24); }
 .rtl .rf-topband--no-nav .rf-topband__titles { margin-right: var(--rf-sp-32); }
-.rtl .rf-topband__utils { justify-content: flex-start; }
+.rtl .rf-topband__utils { justify-content: flex-start; margin-left: 0; margin-right: var(--rf-sp-24); }
 .rtl .rf-topband__utils > * { margin-left: 0; margin-right: var(--rf-sp-16); }
 .rtl .rf-tag__icon { margin-right: 0; margin-left: var(--rf-sp-8); }
 .rtl .rf-tag--ok { padding-left: var(--rf-sp-16); padding-right: var(--rf-sp-4); }
 .rtl .rf-tag--warn { padding-left: var(--rf-sp-16); padding-right: var(--rf-sp-12); }
 .rtl .rf-thd__name { margin-left: 0; margin-right: var(--rf-sp-12); }
 .rtl .rf-thd__count { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-12); }
-.rtl .rf-seat { padding: var(--rf-sp-12) var(--rf-sp-32) 0 var(--rf-sp-24); }
-.rtl .rf-seat__marks { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-12); }
-.rtl .rf-seat__marks > .rf-recdot { margin-left: 0; margin-right: var(--rf-sp-12); }
+.rtl .rf-seat { padding: var(--rf-sp-12) var(--rf-sp-24) 0 var(--rf-sp-16); }
+.rtl .rf-seat__marks { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-8); }
+.rtl .rf-seat__marks > .rf-recdot { margin-left: -4px; margin-right: var(--rf-sp-4); } /* optical, as above */
 .rtl .rf-seat__kit { margin-left: 0; margin-right: var(--rf-sp-8); }
 .rtl .rf-seat__l2 > .rf-tag--ok { padding-left: 0; }
-.rtl .rf-seat__count { margin-left: auto; margin-right: var(--rf-sp-12); }
+.rtl .rf-seat__count { margin-left: auto; margin-right: var(--rf-sp-8); }
 .rtl .rf-seat--open { padding: 0; }
 .rtl .rf-seat--open .rf-icon { margin-right: 0; margin-left: var(--rf-sp-12); }
 .rtl .rf-arplate__count { margin-left: 0; margin-right: var(--rf-sp-12); }
@@ -619,24 +654,32 @@
 .rtl .rf-stat__delta .rf-icon { margin-right: 0; margin-left: var(--rf-sp-4); }
 .rtl .rf-seg__item { margin-left: 0; margin-right: 6px; } /* optical, as above */
 .rtl .rf-seg__item--first { margin-right: 0; }
+.rtl .rf-seg__item--icon { flex-direction: row-reverse; }
+.rtl .rf-seg__icon { margin-right: 0; margin-left: var(--rf-sp-12); }
 .rtl .rf-tab__text { margin-left: 0; margin-right: var(--rf-sp-16); }
 .rtl .rf-field__hint { left: auto; right: var(--rf-sp-24); }
 .rtl .rf-field__input { -unity-text-align: middle-right; } /* typed text starts at the right edge */
-.rtl .rf-field__msg .rf-icon { margin-right: 0; margin-left: var(--rf-sp-8); }
+.rtl .rf-field__erricon { margin-left: 0; margin-right: var(--rf-sp-16); }
 .rtl .rf-field__count { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-16); }
 .rtl .rf-lrow__ctl { margin-left: 0; margin-right: var(--rf-sp-32); justify-content: flex-start; }
 .rtl.rf-text--l .rf-lrow--wide .rf-lrow__ctl, .rtl.rf-text--xl .rf-lrow--wide .rf-lrow__ctl { margin-right: 0; }
 .rtl .rf-notice__col { margin-left: 0; margin-right: var(--rf-sp-16); }
+.rtl .rf-notice__line { flex-direction: row-reverse; }
+.rtl .rf-notice__lineicon { margin-right: 0; margin-left: var(--rf-sp-16); }
+.rtl .rf-notice__lineicon.rf-notice__icon--rec { margin: 0 4px 0 20px; } /* optical, as above */
+.rtl .rf-btn--icon-end .rf-btn__row { flex-direction: row; }
+.rtl .rf-btn--icon-end .rf-btn__icon { margin-left: 0; margin-right: var(--rf-sp-12); }
 .rtl .rf-toast { padding: 0 24px 0 32px; }
 .rtl .rf-toast__text { margin-left: 0; margin-right: var(--rf-sp-16); }
 .rtl .rf-dialog__actions .rf-btn--tertiary { margin-left: 0; margin-right: -8px; }
 .rtl .rf-ecard__actions .rf-btn--tertiary.rf-btn--start { margin-left: 0; margin-right: -24px; }
-.rtl .rf-slider__readout { margin-left: 0; margin-right: var(--rf-sp-24); -unity-text-align: middle-left; }
+.rtl .rf-slider__readout { margin-left: 0; margin-right: var(--rf-sp-24); -unity-text-align: middle-right; }
 .rtl .rf-slider__area { scale: -1 1; }
 .rtl .rf-rail { left: auto; right: 0; }
 .rtl .rf-toggle__knob { left: auto; right: 6px; }
 .rtl .rf-toggle--on .rf-toggle__knob { translate: -44px 0; }
 .rtl .rf-bar, .rtl .rf-btn__bar { scale: -1 1; }  /* fill and tick grow from the right */
+.rtl .rf-btn__bar-fill { transform-origin: left; }
 .rtl .rf-ecard__progress { transform-origin: right; }
 .rtl .rf-ecard__kind { margin-left: 0; margin-right: var(--rf-sp-16); -unity-text-align: upper-left; }
 .rtl .rf-ic--dir { scale: -1 1; }
