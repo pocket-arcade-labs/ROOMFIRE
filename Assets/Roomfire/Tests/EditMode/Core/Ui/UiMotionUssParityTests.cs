@@ -87,34 +87,47 @@ namespace Roomfire.Tests
             return list.ToArray();
         }
 
-        /// <summary>Push and pop stagger their fades (translate first, opacity second), so the leaving and
-        /// arriving screens never sit on top of each other at full strength.</summary>
+        /// <summary>Push and pop stagger their fades: the leaving screen fades out fast while it travels; the
+        /// arriving one waits, then travels and fades together, so none of its travel is spent invisible
+        /// and the two never sit on top of each other at full strength. Both end together.</summary>
         [Test]
         public void PushAndPopFadesAreStaggeredAsUiMotionSpecSays()
         {
             const string M = Sheet;
-            CollectionAssert.AreEqual(new[] { UiMotionSpec.PushIn, UiMotionSpec.PushIn - UiMotionSpec.PushInDelay },
+            CollectionAssert.AreEqual(new[] { UiMotionSpec.PushInTravel, UiMotionSpec.PushInTravel },
                 Ms(RuleLine(M, ".rf-m--push-in"), "transition-duration"));
-            CollectionAssert.AreEqual(new[] { 0, UiMotionSpec.PushInDelay }, Ms(RuleLine(M, ".rf-m--push-in"), "transition-delay"));
+            CollectionAssert.AreEqual(new[] { UiMotionSpec.PushInDelay, UiMotionSpec.PushInDelay }, Ms(RuleLine(M, ".rf-m--push-in"), "transition-delay"));
             CollectionAssert.AreEqual(new[] { UiMotionSpec.PushIn, UiMotionSpec.PushOutFade },
                 Ms(RuleLine(M, ".rf-m--push-out"), "transition-duration"));
-            CollectionAssert.AreEqual(new[] { UiMotionSpec.Pop, UiMotionSpec.Pop - UiMotionSpec.PopInDelay },
+            CollectionAssert.AreEqual(new[] { UiMotionSpec.PopInTravel, UiMotionSpec.PopInTravel },
                 Ms(RuleLine(M, ".rf-m--pop-in"), "transition-duration"));
-            CollectionAssert.AreEqual(new[] { 0, UiMotionSpec.PopInDelay }, Ms(RuleLine(M, ".rf-m--pop-in"), "transition-delay"));
+            CollectionAssert.AreEqual(new[] { UiMotionSpec.PopInDelay, UiMotionSpec.PopInDelay }, Ms(RuleLine(M, ".rf-m--pop-in"), "transition-delay"));
             CollectionAssert.AreEqual(new[] { UiMotionSpec.Pop, UiMotionSpec.PopOutFade },
                 Ms(RuleLine(M, ".rf-m--pop-out"), "transition-duration"));
+            Assert.AreEqual(UiMotionSpec.PushIn, UiMotionSpec.PushInDelay + UiMotionSpec.PushInTravel, "the push ends together");
+            Assert.AreEqual(UiMotionSpec.Pop, UiMotionSpec.PopInDelay + UiMotionSpec.PopInTravel, "the pop ends together");
         }
 
-        /// <summary>Enters decelerate and exits accelerate (spec 4): every exit rule eases in, no enter rule does.</summary>
+        /// <summary>
+        /// Enters decelerate and exits fade with ease-in (spec 4). Push and pop are one shared axis: the
+        /// leaving screen's translate decelerates like the arriving one's (an ease-in travel would be
+        /// gone before it moved), so on those two only the opacity eases in.
+        /// </summary>
         [Test]
         public void ExitsEaseInAndEntersEaseOut()
         {
-            string[] exits = { ".rf-m--push-out", ".rf-m--pop-out", ".rf-m--sheet-out", ".rf-m--dialog-out", ".rf-m--leave" };
+            string[] exits = { ".rf-m--sheet-out", ".rf-m--dialog-out", ".rf-m--leave" };
             string[] enters = { ".rf-m--push-in", ".rf-m--pop-in", ".rf-m--sheet", ".rf-m--dialog", ".rf-m--join" };
             var easing = new Regex(@"transition-timing-function:\s*([^;]+);");
             foreach (string sel in exits)
                 foreach (string k in easing.Match(RuleLine(Sheet, sel)).Groups[1].Value.Split(','))
                     StringAssert.StartsWith("ease-in", k.Trim(), sel);
+            foreach (string sel in new[] { ".rf-m--push-out", ".rf-m--pop-out" })
+            {
+                var k = easing.Match(RuleLine(Sheet, sel)).Groups[1].Value.Split(',');
+                StringAssert.StartsWith("ease-out", k[0].Trim(), sel + " translate");
+                StringAssert.StartsWith("ease-in", k[1].Trim(), sel + " opacity");
+            }
             foreach (string sel in enters)
                 foreach (string k in easing.Match(RuleLine(Sheet, sel)).Groups[1].Value.Split(','))
                     StringAssert.StartsWith("ease-out", k.Trim(), sel);

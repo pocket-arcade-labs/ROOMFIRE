@@ -2,25 +2,27 @@
    "spec:" notes are checked by UiMotionUssParityTests. USS easing takes keywords only.
    RfMotion adds .rf-m--<kind>, then toggles .rf-m--off: an element shown with both classes
    starts away and travels to rest when .rf-m--off is removed; hiding adds the kind's exit class
-   and .rf-m--off. Enters ease out; exits ease in and are shorter. It finishes on the opacity
+   and .rf-m--off. Enters ease out; exits fade with ease-in and are shorter. Push and pop are one
+   shared axis, so both layers travel on the same decelerating curve. It finishes on the opacity
    TransitionEnd or after duration + 50 ms (a TransitionCancel is not an end).
    Reduce motion (.rf-reduce-motion on the root): opacity only, 120 ms, everywhere. */
 
 .rf-m--off { opacity: 0; }
 
-/* content push: x +32 in / -16 out over 240 ms. The leaving screen fades out in 100 ms (ease-in)
-   while it travels; the arriving one starts its fade 40 ms late, so the two never read as one. */
-.rf-m--push-in { transition-property: translate, opacity; transition-duration: 240ms, 200ms; transition-delay: 0ms, 40ms; transition-timing-function: ease-out-cubic; } /* spec: PushIn */
+/* content push: x +32 in / -16 out, ending at 240 ms. The leaving screen travels on a decelerating
+   curve while it fades out in 100 ms (ease-in), so most of its -16 is seen; the arriving one waits
+   40 ms and then travels and fades together (200 ms), so none of its +32 is spent invisible. */
+.rf-m--push-in { transition-property: translate, opacity; transition-duration: 200ms, 200ms; transition-delay: 40ms, 40ms; transition-timing-function: ease-out-cubic; } /* spec: PushInTravel */
 .rf-m--push-in.rf-m--off { translate: 32px 0; }
-.rf-m--push-out { transition-property: translate, opacity; transition-duration: 240ms, 100ms; transition-timing-function: ease-in-cubic, ease-in; } /* spec: PushIn */
+.rf-m--push-out { transition-property: translate, opacity; transition-duration: 240ms, 100ms; transition-timing-function: ease-out-cubic, ease-in; } /* spec: PushIn */
 .rf-m--push-out.rf-m--off { translate: -16px 0; }
 
-/* pop: 140 ms, the reverse travel, staggered like the push: the leaving screen is gone in 60 ms
-   (ease-in) and the arriving one starts its fade 30 ms late (the filmstrip showed both at full
-   strength at 40 ms with one shared 140 ms fade). */
-.rf-m--pop-in { transition-property: translate, opacity; transition-duration: 140ms, 110ms; transition-delay: 0ms, 30ms; transition-timing-function: ease-out-cubic; } /* spec: Pop */
+/* pop: the reverse travel, ending at 140 ms and staggered like the push: the leaving screen is gone
+   in 60 ms (ease-in) while it travels on the decelerating curve; the arriving one waits 30 ms, then
+   travels and fades together (110 ms). */
+.rf-m--pop-in { transition-property: translate, opacity; transition-duration: 110ms, 110ms; transition-delay: 30ms, 30ms; transition-timing-function: ease-out-cubic; } /* spec: PopInTravel */
 .rf-m--pop-in.rf-m--off { translate: -16px 0; }
-.rf-m--pop-out { transition-property: translate, opacity; transition-duration: 140ms, 60ms; transition-timing-function: ease-in-cubic, ease-in; } /* spec: Pop */
+.rf-m--pop-out { transition-property: translate, opacity; transition-duration: 140ms, 60ms; transition-timing-function: ease-out-cubic, ease-in; } /* spec: Pop */
 .rf-m--pop-out.rf-m--off { translate: 32px 0; }
 
 /* pause sheet: x +48 over 220 ms in, 160 ms out */
@@ -43,7 +45,7 @@
 /* label and status crossfades: 120 ms */
 .rf-m--fade { transition-property: opacity; transition-duration: 120ms; transition-timing-function: linear; } /* spec: LabelCrossfade */
 
-/* the one persistent veil: scrim alpha over 200 ms linear */
+/* the one persistent veil: scrim alpha over 200 ms linear (120 ms under reduce motion) */
 .rf-veil { transition-property: background-color; transition-duration: 200ms; transition-timing-function: linear; } /* spec: Veil */
 
 /* bracket travel between gallery items: 180 ms ease-out-cubic, by translate only (never width or
@@ -58,10 +60,17 @@
     transition-property: opacity; transition-duration: 120ms; transition-delay: 0ms; transition-timing-function: linear; /* spec: ReducedMotion */
 }
 .rf-reduce-motion .rf-m--off { translate: 0 0; scale: 1 1; }
+/* a fade-only stagger for screens: the leaving one is gone in 60 ms, the arriving one fades after it,
+   so the two full layers are never both half there */
+.rf-reduce-motion .rf-m--push-out, .rf-reduce-motion .rf-m--pop-out { transition-duration: 60ms; } /* spec: ReducedOut */
+.rf-reduce-motion .rf-m--push-in, .rf-reduce-motion .rf-m--pop-in { transition-delay: 60ms; transition-duration: 120ms; } /* spec: ReducedMotion */
+.rf-reduce-motion .rf-veil { transition-duration: 120ms; } /* spec: ReducedMotion */
+.rf-reduce-motion .rf-seg__under { scale: 1 1; transition-property: opacity; }
 .rf-reduce-motion .rf-br__c { transition-property: opacity; transition-duration: 120ms; translate: 0 0; } /* spec: ReducedMotion */
 .rf-reduce-motion .rf-br--travel { transition-duration: 0ms; }
 .rf-reduce-motion .rf-btn, .rf-reduce-motion .rf-ibtn { transition-property: background-color; }
-.rf-reduce-motion .rf-btn.rf-press-scale.rf-is-pressed, .rf-reduce-motion .rf-btn.rf-press-scale.rf-pin-pressed { scale: 1 1; }
+.rf-reduce-motion .rf-btn.rf-press-scale.rf-is-pressed, .rf-reduce-motion .rf-btn.rf-press-scale.rf-pin-pressed,
+.rf-reduce-motion .rf-pressable.rf-press-scale.rf-is-pressed, .rf-reduce-motion .rf-pressable.rf-press-scale.rf-pin-pressed { scale: 1 1; }
 .rf-reduce-motion .rf-toggle__knob, .rf-reduce-motion .rf-bar__fill, .rf-reduce-motion .rf-btn__bar-fill { transition-duration: 0ms; }
 .rf-reduce-motion .rf-toast, .rf-reduce-motion .rf-toast--leave { transition-property: opacity; transition-duration: 120ms; }
 .rf-reduce-motion .rf-toast--leave { translate: 0 0; }

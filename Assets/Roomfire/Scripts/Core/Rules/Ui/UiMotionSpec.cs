@@ -18,7 +18,10 @@ namespace Roomfire.Core
         public const int ScrollPressDelay = 80;
         public const int ToggleKnob = 120;
         public const int SegmentUnderline = 140;
+        /// <summary>A push ends this long after it starts (the leaving screen's travel; the arriving one's ends with it).</summary>
         public const int PushIn = 240;
+        /// <summary>The arriving screen's travel and fade, after its <see cref="PushInDelay"/>: one decelerating move.</summary>
+        public const int PushInTravel = PushIn - PushInDelay;
         public const float PushInFrom = 32f;
         public const float PushOutTo = -16f;
         /// <summary>The leaving screen fades out in this long (ease-in) while it travels, so the two never sit
@@ -30,11 +33,20 @@ namespace Roomfire.Core
         /// and the arriving one starts its fade <see cref="PopInDelay"/> late (ending at <see cref="Pop"/>).</summary>
         public const int PopOutFade = 60;
         public const int PopInDelay = 30;
+        public const int PopInTravel = Pop - PopInDelay;
         /// <summary>The pause sheet and dialogs leave faster than they arrive, with ease-in.</summary>
         public const int SheetOut = 160;
         public const int DialogOut = 140;
         public const int LabelCrossfade = 120;
         public const int Veil = 200;
+        /// <summary>
+        /// After a screen change starts, the chrome and screens refuse taps this long: the two start ticks
+        /// plus the primary's 120 ms label crossfade, so a double tap can't fire the old primary twice. It is
+        /// not the whole travel; the arriving screen takes taps while it settles.
+        /// </summary>
+        public const int NavInputLock = 160;
+        /// <summary>The top band and the primary fade in and out over this long when a screen adds or drops them.</summary>
+        public const int ChromeFade = 120;
         public const int SheetIn = 220;
         public const float SheetFrom = 48f;
         public const int DialogIn = 200;
@@ -48,6 +60,8 @@ namespace Roomfire.Core
         public const int LobbyJoin = 160;
         public const int StatusCrossfade = 120;
         public const int ReducedMotion = 120;
+        /// <summary>Under reduce motion a leaving screen fades in this long, and the arriving one starts its 120 ms fade after it.</summary>
+        public const int ReducedOut = 60;
         /// <summary>Every transition has a fallback timer this much longer than its duration (TransitionEnd is not guaranteed).</summary>
         public const int FallbackSlack = 50;
         /// <summary>Animated text updates at most this often (30 Hz).</summary>

@@ -110,6 +110,8 @@
 .rf-btn--metering .rf-btn__row, .rf-btn--metering .rf-btn__sub { opacity: 0; }
 .rf-btn--primary .rf-meter__seg { background-color: rgba(14, 15, 16, 0.25); }
 .rf-btn--primary .rf-meter__seg--on { background-color: var(--rf-on-accent); }
+/* progress on the primary: the bar is ink on the accent (accent on accent would not show) */
+.rf-btn--primary .rf-btn__bar-fill { background-color: var(--rf-on-accent); }
 
 /* progress variant: a 6u accent underline inside a secondary */
 .rf-btn--progress { overflow: hidden; }
@@ -134,6 +136,16 @@
 .rf-ibtn--sec { background-color: var(--rf-s1); border-width: var(--rf-stroke); border-color: var(--rf-line-2); }
 .rf-ibtn--sec.rf-is-pressed, .rf-ibtn--sec.rf-pin-pressed { background-color: var(--rf-s2); }
 .rf-ibtn.rf-ibtn--disabled { color: var(--rf-ink-4); border-color: var(--rf-line); background-color: rgba(0, 0, 0, 0); }
+
+/* ---- press family: every control RfPress drives (.rf-pressable: cards, seats, tabs, rows, segments)
+   answers like a button: its pressed fill and .97 (up to 480 wide) in 70 ms, back in 120 ms (spec 4).
+   The motion classes in Motion.uss, loaded later, own the transitions while an element travels. ---- */
+.rf-mode, .rf-weapon, .rf-seat, .rf-tab, .rf-btab, .rf-seg__item, .rf-lrow--toggle {
+    transition-property: scale, background-color; transition-duration: 120ms; transition-timing-function: ease-out-cubic; /* spec: Release */
+}
+.rf-mode.rf-is-pressed, .rf-weapon.rf-is-pressed, .rf-seat.rf-is-pressed, .rf-tab.rf-is-pressed,
+.rf-btab.rf-is-pressed, .rf-seg__item.rf-is-pressed, .rf-lrow--toggle.rf-is-pressed { transition-duration: 70ms; } /* spec: Press */
+.rf-pressable.rf-press-scale.rf-is-pressed, .rf-pressable.rf-press-scale.rf-pin-pressed { scale: 0.97 0.97; }
 
 /* ---- top band: one s1 plate, always ---- */
 .rf-topband {
@@ -323,7 +335,6 @@
 .rf-seg__item {
     flex-grow: 1; flex-basis: 0; min-width: 122px; align-items: center; justify-content: center; margin-left: 6px;
     border-radius: 4px; color: var(--rf-ink-2); padding: var(--rf-sp-8) var(--rf-sp-8);
-    transition-property: background-color; transition-duration: 140ms; /* spec: SegmentUnderline */
 }
 /* each item is 84 tall inside the 96 plate; its hit area reaches 128 */
 /* items are 82 inside the 96 control and at least 122 wide; picks also take half of each 6 gap: 128 or more */

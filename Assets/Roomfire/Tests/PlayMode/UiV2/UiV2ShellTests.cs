@@ -12,8 +12,10 @@ namespace Roomfire.Tests.UiV2
     /// <summary>
     /// RfShell on a live UI Toolkit panel (rendering into a RenderTexture so no screen is needed):
     /// screens push and pop, a covered screen ends hidden and inert, back closes a dialog before it pops,
-    /// Home hands back to the system, chrome follows the screen, the toast host coalesces, the nav lock
-    /// drops a double tap, an interrupting ResetTo lands and unlocks, and no dialog outlives its flow.
+    /// Home hands back to the system, chrome follows the screen, the toast host coalesces, navigation
+    /// from code is never dropped (a push mid-travel lands, a Replace from OnEnter runs after it), the
+    /// input lock stops a real pointer press and its cue, an interrupting ResetTo lands and unlocks, a
+    /// dialog reopened during its exit stays, back and CANCEL agree, and no dialog outlives its flow.
     /// The stack and toast rules themselves are covered in Roomfire.Core (UiScreenStackTests,
     /// UiToastQueueTests).
     /// </summary>
@@ -25,6 +27,7 @@ namespace Roomfire.Tests.UiV2
             private readonly UiBackPolicy _back;
             private readonly RfPrimary _primary;
             public int Entered, Exited, Primaried;
+            public System.Action EnterHook;
 
             public TestScreen(string id, string title, UiBackPolicy back = UiBackPolicy.Pop, RfPrimary primary = null)
             {
@@ -40,7 +43,11 @@ namespace Roomfire.Tests.UiV2
             public override UiBackPolicy Back => _back;
             public override RfPrimary Primary => _primary;
             public override UiScrim Scrim => _id == "home" ? UiScrim.None : UiScrim.Room;
-            protected override void OnEnter() => Entered++;
+            protected override void OnEnter()
+            {
+                Entered++;
+                EnterHook?.Invoke();
+            }
             protected override void OnExit() => Exited++;
             protected override void OnPrimary() => Primaried++;
         }
@@ -180,17 +187,145 @@ namespace Roomfire.Tests.UiV2
             Assert.AreEqual("DANA AND 2 OTHERS JOINED", title.text);
         }
         [UnityTest]
-        public IEnumerator TheNavLockDropsASecondPushInTheSameFrame()
+        public IEnumerator APushMidTravelIsNeverDropped()
         {
             yield return AtHome();
-            _shell.Push("lobby");
-            _shell.Push("modes");
-            Assert.IsTrue(_shell.IsBusy);
-            Assert.IsTrue(_shell.HandleBack(), "back mid-travel is consumed");
+            Assert.AreEqual(UiNavResult.Moved, _shell.Push("lobby"));
+            yield return null;
+            Assert.IsTrue(_shell.IsBusy, "the input lock is on");
+            Assert.AreEqual(UiNavResult.Moved, _shell.Push("modes"), "code asking mid-travel interrupts, it is not dropped");
+            Assert.IsTrue(_shell.HandleBack(), "back during the input lock is consumed");
             yield return Settle();
-            Assert.AreSame(_lobby, _shell.Current, "a double tap moves one screen");
-            Assert.AreEqual(2, _shell.Stack.Count);
-            Assert.IsNull(_modes.parent);
+            Assert.AreSame(_modes, _shell.Current);
+            Assert.AreEqual(3, _shell.Stack.Count);
+            Assert.IsFalse(Hidden(_modes));
+            Assert.IsTrue(Hidden(_lobby), "the interrupted screen ends hidden under the new one");
+            Assert.IsFalse(_shell.IsBusy);
+            Assert.AreEqual(UiNavResult.NoChange, _shell.Push("modes"), "pushing the top again does nothing");
+        }
+
+        [UnityTest]
+        public IEnumerator AReplaceFromOnEnterRunsOnceTheChangeReturns()
+        {
+            yield return AtHome();
+            UiNavResult asked = UiNavResult.NoChange;
+            _lobby.EnterHook = () =>
+            {
+                _lobby.EnterHook = null;
+                asked = _shell.Replace("modes");
+            };
+            Assert.AreEqual(UiNavResult.Moved, _shell.Push("lobby"));
+            Assert.AreEqual(UiNavResult.Queued, asked, "asked from inside the change: queued, not dropped");
+            Assert.AreEqual(0, _shell.PendingNavigation, "and run as soon as the change returned");
+            Assert.AreSame(_modes, _shell.Current);
+            Assert.AreEqual(2, _shell.Stack.Count, "replace: home, modes");
+            yield return Settle();
+            Assert.IsNull(_lobby.parent, "the replaced screen leaves the tree");
+            Assert.IsFalse(Hidden(_modes));
+            Assert.IsFalse(_shell.IsBusy);
+        }
+
+        private static void Send(VisualElement target, EventType type)
+        {
+            var pos = target.worldBound.center;
+            var e = new Event { type = type, mousePosition = pos, button = 0, clickCount = 1 };
+            if (type == EventType.MouseDown)
+                using (var evt = PointerDownEvent.GetPooled(e)) { evt.target = target; target.SendEvent(evt); }
+            else
+                using (var evt = PointerUpEvent.GetPooled(e)) { evt.target = target; target.SendEvent(evt); }
+        }
+
+        [UnityTest]
+        public IEnumerator TheInputLockStopsAPrimaryPressAndItsCue()
+        {
+            var sound = new UiSoundPlaceholder();
+            var keep = UiFeedback.Sound;
+            UiFeedback.Sound = sound;
+            try
+            {
+                yield return AtHome();
+                _shell.Push("modes");
+                yield return Settle();
+                _shell.Push("lobby");
+                Assert.IsTrue(_shell.IsBusy);
+                int played = sound.Played;
+                Send(_shell.PrimaryButton, EventType.MouseDown);
+                Assert.IsFalse(_shell.PrimaryButton.ClassListContains("rf-is-pressed"), "no pressed look under the lock");
+                Assert.AreEqual(played, sound.Played, "no press cue under the lock");
+                Send(_shell.PrimaryButton, EventType.MouseUp);
+                Assert.AreEqual(0, _modes.Primaried + _lobby.Primaried, "no primary action under the lock");
+
+                yield return Settle();
+                Assert.IsFalse(_shell.IsBusy);
+                Send(_shell.PrimaryButton, EventType.MouseDown);
+                Assert.IsTrue(_shell.PrimaryButton.ClassListContains("rf-is-pressed"), "after the lock the press shows");
+                Assert.AreEqual(UiCues.PressPrimary, sound.Last);
+                Send(_shell.PrimaryButton, EventType.MouseUp);
+                Assert.AreEqual(1, _lobby.Primaried, "and the primary acts once");
+            }
+            finally
+            {
+                UiFeedback.Sound = keep;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ADialogReopenedDuringItsExitStays()
+        {
+            yield return AtHome();
+            var dialog = new RfDialog { Title = "Leave the room?" };
+            Assert.IsTrue(_shell.ShowDialog("leave", dialog));
+            yield return Settle();
+            _shell.CloseOverlay("leave");
+            yield return null;
+            Assert.IsTrue(_shell.ShowDialog("leave", dialog), "the id is free again while the old view still fades");
+            yield return Settle();
+            Assert.AreSame(_shell.Overlays, dialog.parent, "the exit's removal was cancelled");
+            Assert.IsFalse(Hidden(dialog));
+            Assert.AreEqual(1f, dialog.resolvedStyle.opacity, 0.01f);
+            Assert.IsTrue(_shell.HandleBack(), "and back still closes it");
+            yield return Settle();
+            Assert.IsNull(dialog.parent);
+        }
+
+        [UnityTest]
+        public IEnumerator BackAndCancelAgree()
+        {
+            yield return AtHome();
+            int byCancel = 0, byBack = 0;
+            var a = new RfDialog { Title = "Reset tab?" };
+            a.cancelled += () => byCancel++;
+            _shell.ShowDialog("a", a);
+            yield return Settle();
+            a.Decline();
+            yield return Settle();
+            Assert.AreEqual(1, byCancel);
+            Assert.AreEqual(0, _shell.Stack.OverlayCount, "CANCEL closes by default");
+
+            var b = new RfDialog { Title = "Reset tab?" };
+            b.cancelled += () => byBack++;
+            _shell.ShowDialog("b", b);
+            yield return Settle();
+            Assert.IsTrue(_shell.HandleBack());
+            yield return Settle();
+            Assert.AreEqual(1, byBack, "back on a Pop dialog runs the same cancelled handler once");
+            Assert.AreEqual(0, _shell.Stack.OverlayCount);
+        }
+
+        [UnityTest]
+        public IEnumerator ChromeFadesInsteadOfCutting()
+        {
+            yield return AtHome();
+            _shell.Push("modes");
+            yield return null;
+            yield return null;
+            yield return null;
+            float mid = _shell.TopBand.resolvedStyle.opacity;
+            Assert.IsFalse(Hidden(_shell.TopBand), "the band is in the tree at once");
+            Assert.Less(mid, 1f, "and fading in, not cut in");
+            yield return Settle();
+            Assert.AreEqual(1f, _shell.TopBand.resolvedStyle.opacity, 0.01f);
+            Assert.Greater(_shell.ChromeInsets.Top, UiGrid.TopBandTop, "insets follow the band");
         }
 
         [UnityTest]
@@ -244,7 +379,16 @@ namespace Roomfire.Tests.UiV2
             yield return Settle();
             Assert.IsTrue(_shell.HandleBack());
             Assert.AreEqual(1, cancelled, "with no backRequested handler, back is the dialog's CANCEL");
-            Assert.AreEqual(1, _shell.Stack.OverlayCount, "the dialog decides; back alone does not close it");
+            Assert.AreEqual(0, _shell.Stack.OverlayCount, "and CANCEL closes it");
+
+            var keep = new RfDialog { Title = "Leave the room?" };
+            int asked = 0;
+            keep.backRequested += () => asked++;
+            _shell.ShowDialog("leave2", keep, UiBackPolicy.Ask);
+            yield return Settle();
+            Assert.IsTrue(_shell.HandleBack());
+            Assert.AreEqual(1, asked);
+            Assert.AreEqual(1, _shell.Stack.OverlayCount, "a dialog that handles back decides itself");
         }
 
         [UnityTest]

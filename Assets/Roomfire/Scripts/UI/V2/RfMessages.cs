@@ -177,15 +177,33 @@ namespace Roomfire.UI.V2
         private readonly RfButton _cancel, _action;
         private RfActionKind _kind = RfActionKind.Destructive;
         public event Action confirmed;
+        /// <summary>
+        /// The dialog was turned down: its CANCEL, or system back. Both run this once, and both close the
+        /// dialog (unless <see cref="CloseOnCancel"/> is off), so back and CANCEL always agree.
+        /// </summary>
         public event Action cancelled;
-        /// <summary>System back while this dialog is on top and opened with UiBackPolicy.Ask.</summary>
+        /// <summary>System back while this dialog is on top and opened with UiBackPolicy.Ask; without a handler back is CANCEL.</summary>
         public event Action backRequested;
+        /// <summary>CANCEL closes the dialog after <see cref="cancelled"/> runs (default on).</summary>
+        public bool CloseOnCancel { get; set; } = true;
+        /// <summary>Set by the shell that shows it: closes this dialog's overlay.</summary>
+        internal Action Close;
+
+        /// <summary>What a tap on CANCEL does: <see cref="cancelled"/>, then closes.</summary>
+        public void Decline()
+        {
+            cancelled?.Invoke();
+            if (CloseOnCancel) Close?.Invoke();
+        }
 
         internal void RequestBack()
         {
             if (backRequested != null) backRequested();
-            else cancelled?.Invoke();
+            else Decline();
         }
+
+        // Back on a UiBackPolicy.Pop dialog: the stack already closed it; the CANCEL handler still runs.
+        internal void NotifyClosedByBack() => cancelled?.Invoke();
 
         [UxmlAttribute("title")] public string Title { get => _title.text; set => _title.text = UiText.Caps(value); }
         [UxmlAttribute("body")] public string Body { get => _body.text; set => _body.text = value ?? ""; }
@@ -219,7 +237,7 @@ namespace Roomfire.UI.V2
             RfDom.El(actions, "rf-dialog__spacer");
             _action = new RfButton(RfStrings.Get("common.confirm"), RfButtonVariant.Secondary);
             actions.Add(_action);
-            _cancel.clicked += () => cancelled?.Invoke();
+            _cancel.clicked += Decline;
             _action.clicked += () => confirmed?.Invoke();
             ActionKind = RfActionKind.Destructive;
         }

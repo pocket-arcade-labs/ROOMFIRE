@@ -14,7 +14,9 @@ namespace Roomfire.UI.V2
     /// kind's exit class (ease-in, faster: sheet 160, dialog 140) and .rf-m--off.
     /// <list type="bullet">
     /// <item>A show starts two scheduler ticks later, so the away state is resolved for one frame first
-    /// and the transition really runs (one tick can land before styles resolve).</item>
+    /// and the transition really runs (one tick can land before styles resolve). A hide waits the same
+    /// two ticks (it is inert at once), so an exit and an entrance asked for together (a push, a
+    /// crossfade) start in the same frame: the leaving screen never runs ahead of the arriving one.</item>
     /// <item>The away state is applied with an inline transition-duration and -delay of 0. A transition
     /// starts whenever a value changes under a non-zero duration or delay, so without it an element already at
     /// rest (a seat that joins, a reused card) would start fading out on the move's own curve and
@@ -25,8 +27,10 @@ namespace Roomfire.UI.V2
     /// property changes again (a show that interrupts a hide), and taking it as the end would run
     /// the old step's finish early. The fallback timer covers a cancelled transition.</item>
     /// <item>A per-element generation counter stops a stale finish (a hide that lands after a newer show).</item>
-    /// <item>A hiding element, and a showing one when asked, is inert: presses stop at it during
-    /// trickle-down, so a screen in motion can't take a tap.</item>
+    /// <item>A hiding element, and a showing one when asked, is inert: presses, clicks and submits stop
+    /// at it during trickle-down, so a screen in motion can't take a tap. Controls also check
+    /// <see cref="IsInertWithin"/> themselves, because a callback registered on the same element before
+    /// the block would still run.</item>
     /// </list>
     /// Reduce motion is handled in USS: opacity only, 120 ms.
     /// </summary>
@@ -41,6 +45,8 @@ namespace Roomfire.UI.V2
               "rf-m--dialog", "rf-m--dialog-out", "rf-m--join", "rf-m--leave", "rf-m--fade" };
         private static readonly EventCallback<PointerDownEvent> BlockDown = evt => evt.StopImmediatePropagation();
         private static readonly EventCallback<PointerUpEvent> BlockUp = evt => evt.StopImmediatePropagation();
+        private static readonly EventCallback<ClickEvent> BlockClick = evt => evt.StopImmediatePropagation();
+        private static readonly EventCallback<NavigationSubmitEvent> BlockSubmit = evt => evt.StopImmediatePropagation();
         private static readonly StylePropertyName Opacity = new StylePropertyName("opacity");
         private static readonly StyleList<TimeValue> Instant =
             new StyleList<TimeValue>(new List<TimeValue> { new TimeValue(0, TimeUnit.Millisecond) });
@@ -48,15 +54,16 @@ namespace Roomfire.UI.V2
         public static string ClassOf(RfMove m) => "rf-m--" + Kinds[(int)m];
         public static string ExitClassOf(RfMove m) => "rf-m--" + Exits[(int)m];
 
-        /// <summary>How long the enter runs, including the push-in's 40 ms fade delay.</summary>
+        /// <summary>How long the enter's travel runs, without its start delay (Show adds the push and pop delays).</summary>
         public static int DurationOf(RfMove m, bool reduced)
         {
             int ms;
             switch (m)
             {
-                case RfMove.PushIn: ms = UiMotionSpec.PushIn; break;
+                case RfMove.PushIn: ms = UiMotionSpec.PushInTravel; break;
                 case RfMove.PushOut: ms = UiMotionSpec.PushIn; break;
-                case RfMove.PopIn: case RfMove.PopOut: ms = UiMotionSpec.Pop; break;
+                case RfMove.PopIn: ms = UiMotionSpec.PopInTravel; break;
+                case RfMove.PopOut: ms = UiMotionSpec.Pop; break;
                 case RfMove.Sheet: ms = UiMotionSpec.SheetIn; break;
                 case RfMove.Dialog: ms = UiMotionSpec.DialogIn; break;
                 case RfMove.Join: case RfMove.Leave: ms = UiMotionSpec.LobbyJoin; break;
@@ -71,8 +78,8 @@ namespace Roomfire.UI.V2
             int ms;
             switch (m)
             {
-                case RfMove.PushIn: case RfMove.PushOut: ms = UiMotionSpec.PushOutFade; break;
-                case RfMove.PopIn: case RfMove.PopOut: ms = UiMotionSpec.PopOutFade; break;
+                case RfMove.PushIn: case RfMove.PushOut: ms = reduced ? UiMotionSpec.ReducedOut : UiMotionSpec.PushOutFade; break;
+                case RfMove.PopIn: case RfMove.PopOut: ms = reduced ? UiMotionSpec.ReducedOut : UiMotionSpec.PopOutFade; break;
                 case RfMove.Sheet: ms = UiMotionSpec.SheetOut; break;
                 case RfMove.Dialog: ms = UiMotionSpec.DialogOut; break;
                 case RfMove.Join: case RfMove.Leave: ms = UiMotionSpec.LobbyJoin; break;
@@ -93,6 +100,14 @@ namespace Roomfire.UI.V2
         /// <summary>True while <paramref name="e"/> takes no presses (hiding, or showing with inert).</summary>
         public static bool IsInert(VisualElement e) => e.ClassListContains("rf-m--inert");
 
+        /// <summary>True if <paramref name="e"/> or any element above it is inert (the shell's nav lock sits on rf-chrome and rf-screens).</summary>
+        public static bool IsInertWithin(VisualElement e)
+        {
+            for (var x = e; x != null; x = x.parent)
+                if (IsInert(x)) return true;
+            return false;
+        }
+
         /// <summary>Makes <paramref name="e"/> and everything in it ignore presses (the shell's nav lock uses this too).</summary>
         public static void SetInert(VisualElement e, bool inert)
         {
@@ -102,12 +117,16 @@ namespace Roomfire.UI.V2
                 e.AddToClassList("rf-m--inert");
                 e.RegisterCallback(BlockDown, TrickleDown.TrickleDown);
                 e.RegisterCallback(BlockUp, TrickleDown.TrickleDown);
+                e.RegisterCallback(BlockClick, TrickleDown.TrickleDown);
+                e.RegisterCallback(BlockSubmit, TrickleDown.TrickleDown);
             }
             else
             {
                 e.RemoveFromClassList("rf-m--inert");
                 e.UnregisterCallback(BlockDown, TrickleDown.TrickleDown);
                 e.UnregisterCallback(BlockUp, TrickleDown.TrickleDown);
+                e.UnregisterCallback(BlockClick, TrickleDown.TrickleDown);
+                e.UnregisterCallback(BlockSubmit, TrickleDown.TrickleDown);
             }
         }
 
@@ -139,8 +158,10 @@ namespace Roomfire.UI.V2
                 return;
             }
             bool reduced = RfTheme.ReduceMotion(e);
-            int total = DurationOf(move, reduced) + delayMs + (move == RfMove.PushIn && !reduced ? UiMotionSpec.PushInDelay : 0);
-            e.schedule.Execute(() => e.schedule.Execute(() =>
+            int total = DurationOf(move, reduced) + delayMs;
+            if (move == RfMove.PushIn || move == RfMove.PopIn)
+                total += reduced ? UiMotionSpec.ReducedOut : move == RfMove.PushIn ? UiMotionSpec.PushInDelay : UiMotionSpec.PopInDelay;
+            Start(e, () =>
             {
                 if (Generation(e) != g) return;
                 e.style.transitionDuration = new StyleList<TimeValue>(StyleKeyword.Null);
@@ -149,32 +170,49 @@ namespace Roomfire.UI.V2
                 Await(e, g, total, () =>
                 {
                     if (delayMs > 0) e.style.transitionDelay = new StyleList<TimeValue>(StyleKeyword.Null);
+                    // At rest the move's class goes too (it only set transitions), so the element's own
+                    // transitions (the press family) apply again.
+                    ClearMoves(e);
                     SetInert(e, false);
                     done?.Invoke();
                 });
-            }));
+            });
         }
+
+        /// <summary>The tick every show and hide starts on: two scheduler ticks after the call.</summary>
+        public const int StartTicks = 2;
+
+        private static void Start(VisualElement e, Action start) => e.schedule.Execute(() => e.schedule.Execute(start));
 
         /// <summary>Hides <paramref name="e"/> with an exit, then sets display none and runs <paramref name="done"/>.</summary>
         public static void Hide(VisualElement e, RfMove move, Action done = null)
         {
             int g = Bump(e);
-            ClearMoves(e);
             SetInert(e, true);
-            e.style.transitionDelay = new StyleList<TimeValue>(StyleKeyword.Null);
-            e.style.transitionDuration = new StyleList<TimeValue>(StyleKeyword.Null);
-            e.AddToClassList(ExitClassOf(move));
-            e.AddToClassList("rf-m--off");
             if (e.panel == null)
             {
+                ClearMoves(e);
+                e.AddToClassList(ExitClassOf(move));
+                e.AddToClassList("rf-m--off");
                 e.style.display = DisplayStyle.None;
                 done?.Invoke();
                 return;
             }
-            Await(e, g, ExitDurationOf(move, RfTheme.ReduceMotion(e)), () =>
+            int ms = ExitDurationOf(move, RfTheme.ReduceMotion(e));
+            // Inert now; the exit itself starts on the same tick as any show asked for with it.
+            Start(e, () =>
             {
-                e.style.display = DisplayStyle.None;
-                done?.Invoke();
+                if (Generation(e) != g) return;
+                ClearMoves(e);
+                e.style.transitionDelay = new StyleList<TimeValue>(StyleKeyword.Null);
+                e.style.transitionDuration = new StyleList<TimeValue>(StyleKeyword.Null);
+                e.AddToClassList(ExitClassOf(move));
+                e.AddToClassList("rf-m--off");
+                Await(e, g, ms, () =>
+                {
+                    e.style.display = DisplayStyle.None;
+                    done?.Invoke();
+                });
             });
         }
 

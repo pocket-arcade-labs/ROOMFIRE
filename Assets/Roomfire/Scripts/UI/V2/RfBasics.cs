@@ -8,10 +8,12 @@ namespace Roomfire.UI.V2
     /// <summary>
     /// Press handling shared by the v2 controls (spec 4 and 3R).
     /// <list type="bullet">
-    /// <item>Press feedback starts on PointerDown: the rf-is-pressed class (70 ms in, 120 ms out in USS)
-    /// and the down cue. Inside a ScrollView both wait 80 ms, and a finger that moves 24 units, leaves
-    /// or loses capture cancels them, so a scroll is never a press.</item>
-    /// <item>The action runs on release inside (Clickable), with an optional long-press repeat.</item>
+    /// <item>Press feedback starts on PointerDown: the rf-is-pressed class (70 ms in, 120 ms out and the
+    /// .97 scale on every .rf-pressable up to 480 wide, in USS) and the down cue. Inside a ScrollView both
+    /// wait 80 ms; a quicker tap still flashes them for 70 ms.</item>
+    /// <item>Look and action agree: the action runs on release within the control plus 24 units of slop
+    /// (Clickable inside, RfPress in the slop), with an optional long-press repeat; sliding past the
+    /// slop, or a scroll view taking the pointer, cancels both.</item>
     /// <item>A press that starts blocked (disabled, loading) answers once, on release, with the reject
     /// cue (UiCueGate keeps repeats inside 1.5 s silent) and the control's reason hook. A hold that
     /// started enabled and reaches a limit never rejects.</item>
@@ -21,18 +23,20 @@ namespace Roomfire.UI.V2
     internal sealed class RfPress
     {
         public const string PressedClass = "rf-is-pressed";
-        private const float CancelDistance = 24f;
+        /// <summary>A press survives the finger sliding this far outside the control (and its hit box).</summary>
+        public const float Slop = 24f;
 
         private readonly VisualElement _e;
         private readonly Func<bool> _blocked;
         private readonly Action _onClick;
         private readonly Func<string> _downCue;
-        private bool _down, _shown, _blockedAtDown, _repeated;
-        private Vector2 _start;
-        private IVisualElementScheduledItem _delayed;
+        private bool _down, _shown, _blockedAtDown, _repeated, _cancelled, _clickedThisPress, _releasing;
+        private IVisualElementScheduledItem _delayed, _flash;
 
         /// <summary>Called when a blocked control is tapped (a disabled button's reason; see RfButton.Rejected).</summary>
         public Action Rejected;
+        /// <summary>The cue a blocked tap plays: ui.reject by default; null for none (a loading button).</summary>
+        public Func<string> RejectCue;
 
         private RfPress(VisualElement e, Func<bool> blocked, Action onClick, Func<string> downCue)
         {
@@ -43,21 +47,32 @@ namespace Roomfire.UI.V2
         }
 
         /// <summary>
-        /// Wires press feedback and the click. <paramref name="downCue"/> plays on press (null: ui.press;
-        /// return null from it for none). With an interval, a long press repeats (stepper: 450 ms, then 110 ms).
+        /// Wires press feedback and the click (spec 4: press 70 ms to s2 and .97, release 120 ms).
+        /// <paramref name="downCue"/> plays on press (null: ui.press; return null from it for none). With
+        /// an interval, a long press repeats (stepper: 450 ms, then 110 ms).
+        /// <list type="bullet">
+        /// <item>The press, its look and its click are one decision: sliding out past the control plus
+        /// <see cref="Slop"/>, or a scroll view taking the pointer, cancels all three; a release inside
+        /// the slop still clicks.</item>
+        /// <item>In a scroll view the pressed look waits 80 ms (a scroll is not a press); a tap quicker
+        /// than that still flashes the pressed look for 70 ms and plays its cue.</item>
+        /// <item>Nothing happens under an inert ancestor (the shell's input lock, a screen leaving).</item>
+        /// </list>
         /// </summary>
         public static RfPress Attach(VisualElement e, Func<bool> blocked, Action onClick, Func<string> downCue = null, long delay = 0, long interval = 0)
         {
             var p = new RfPress(e, blocked, onClick, downCue);
             e.focusable = true;
+            e.AddToClassList("rf-pressable");
             e.AddManipulator(interval > 0 ? new Clickable(p.Click, delay, interval) : new Clickable(p.Click));
             e.RegisterCallback<PointerDownEvent>(p.OnDown, TrickleDown.TrickleDown);
             e.RegisterCallback<PointerMoveEvent>(p.OnMove, TrickleDown.TrickleDown);
-            e.RegisterCallback<PointerUpEvent>(_ => p.End(), TrickleDown.TrickleDown);
-            e.RegisterCallback<PointerCancelEvent>(_ => p.End());
-            e.RegisterCallback<PointerLeaveEvent>(_ => p.End());
-            e.RegisterCallback<PointerCaptureOutEvent>(_ => p.End());
-            e.RegisterCallback<DetachFromPanelEvent>(_ => p.End());
+            e.RegisterCallback<PointerUpEvent>(p.OnUp, TrickleDown.TrickleDown);
+            e.RegisterCallback<PointerUpEvent>(p.AfterUp);
+            e.RegisterCallback<PointerCancelEvent>(_ => p.Cancel());
+            // A scroll view taking the pointer mid-press cancels it; the Clickable letting go on release does not.
+            e.RegisterCallback<PointerCaptureOutEvent>(_ => { if (p._down && !p._releasing) p.Cancel(); });
+            e.RegisterCallback<DetachFromPanelEvent>(_ => p.Cancel());
             e.RegisterCallback<GeometryChangedEvent>(_ =>
                 RfDom.SetClass(e, "rf-press-scale", e.layout.width <= UiMotionSpec.PressScaleMaxWidth));
             return p;
@@ -66,45 +81,107 @@ namespace Roomfire.UI.V2
         private void OnDown(PointerDownEvent evt)
         {
             if (evt.button != 0) return;
+            if (RfMotion.IsInertWithin(_e)) { evt.StopImmediatePropagation(); return; }
+            _flash?.Pause();
+            _flash = null;
+            Unpress();
             _down = true;
+            _releasing = false;
             _repeated = false;
-            _start = evt.position;
+            _cancelled = false;
+            _clickedThisPress = false;
             _blockedAtDown = _blocked != null && _blocked();
             if (_blockedAtDown) return;
             bool inScroll = _e.GetFirstAncestorOfType<ScrollView>() != null;
             if (inScroll && _e.panel != null)
-                _delayed = _e.schedule.Execute(ShowPressed).StartingIn(UiMotionSpec.ScrollPressDelay);
-            else ShowPressed();
+                _delayed = _e.schedule.Execute(() => ShowPressed(true)).StartingIn(UiMotionSpec.ScrollPressDelay);
+            else ShowPressed(true);
         }
 
-        private void ShowPressed()
+        private void ShowPressed(bool cue)
         {
             _delayed = null;
-            if (!_down || _shown) return;
+            if (_shown) return;
             _shown = true;
             _e.AddToClassList(PressedClass);
-            string cue = _downCue != null ? _downCue() : UiCues.Press;
-            if (cue != null) UiFeedback.Play(cue);
+            if (!cue) return;
+            string c = _downCue != null ? _downCue() : UiCues.Press;
+            if (c != null) UiFeedback.Play(c);
         }
 
-        private void OnMove(PointerMoveEvent evt)
+        private void Unpress()
         {
-            if (!_down) return;
-            if (((Vector2)evt.position - _start).sqrMagnitude > CancelDistance * CancelDistance) End();
-        }
-
-        private void End()
-        {
-            _down = false;
-            _delayed?.Pause();
-            _delayed = null;
             if (!_shown) return;
             _shown = false;
             _e.RemoveFromClassList(PressedClass);
         }
 
+        // The control's own box grown by its hit children (inline buttons, seats), then by the slop.
+        private bool InReach(Vector2 world)
+        {
+            var r = _e.worldBound;
+            foreach (var child in _e.Children())
+                if (child.pickingMode == PickingMode.Position && child.resolvedStyle.display != DisplayStyle.None)
+                {
+                    var c = child.worldBound;
+                    r = Rect.MinMaxRect(Mathf.Min(r.xMin, c.xMin), Mathf.Min(r.yMin, c.yMin), Mathf.Max(r.xMax, c.xMax), Mathf.Max(r.yMax, c.yMax));
+                }
+            return world.x >= r.xMin - Slop && world.x <= r.xMax + Slop && world.y >= r.yMin - Slop && world.y <= r.yMax + Slop;
+        }
+
+        private void OnMove(PointerMoveEvent evt)
+        {
+            if (!_down || _cancelled) return;
+            if (!InReach(evt.position)) Cancel();
+        }
+
+        private void OnUp(PointerUpEvent evt)
+        {
+            if (!_down || evt.button != 0) return;
+            _releasing = true;
+            if (!_cancelled && !_blockedAtDown && !_shown)
+            {
+                // A tap quicker than the scroll delay: the look and the cue it would have had, for 70 ms.
+                _delayed?.Pause();
+                ShowPressed(true);
+                _flash = _e.schedule.Execute(Unpress).StartingIn(UiMotionSpec.Press);
+            }
+            else
+            {
+                _delayed?.Pause();
+                _delayed = null;
+                Unpress();
+            }
+        }
+
+        // After the Clickable had its turn: a release outside the hit box but inside the slop clicks too.
+        private void AfterUp(PointerUpEvent evt)
+        {
+            if (!_down || evt.button != 0) return;
+            _down = false;
+            _releasing = false;
+            if (!_cancelled && !_clickedThisPress && InReach(evt.position) && !InHitBox(evt.position)) Click();
+        }
+
+        private bool InHitBox(Vector2 world)
+        {
+            var under = _e.panel?.Pick(world);
+            return under != null && (under == _e || _e.Contains(under));
+        }
+
+        private void Cancel()
+        {
+            _cancelled = true;
+            _down = false;
+            _delayed?.Pause();
+            _delayed = null;
+            Unpress();
+        }
+
         private void Click()
         {
+            if (_cancelled || RfMotion.IsInertWithin(_e)) return;
+            _clickedThisPress = true;
             bool repeat = _repeated;
             _repeated = true;
             if (_blocked != null && _blocked())
@@ -113,7 +190,8 @@ namespace Roomfire.UI.V2
                 // limit just stops.
                 if (_blockedAtDown && !repeat)
                 {
-                    UiFeedback.Play(UiCues.Reject);
+                    string cue = RejectCue != null ? RejectCue() : UiCues.Reject;
+                    if (cue != null) UiFeedback.Play(cue);
                     Rejected?.Invoke();
                 }
                 return;
@@ -200,12 +278,6 @@ namespace Roomfire.UI.V2
 
         public event Action clicked;
 
-        /// <summary>
-        /// Where a tap on a disabled button's reason goes (spec 3R: a blocked action explains itself).
-        /// The shell points this at its toast host; null keeps the reason on the button only.
-        /// </summary>
-        public static Action<string> ReasonToast;
-
         [UxmlAttribute("text")] public string Text { get => _text; set { _text = value ?? ""; Refresh(); } }
         [UxmlAttribute("sub")] public string Sub { get => _subText; set { _subText = value ?? ""; Refresh(); } }
         [UxmlAttribute("icon")] public string IconName { get => _iconName; set { _iconName = value; Refresh(); } }
@@ -241,15 +313,29 @@ namespace Roomfire.UI.V2
             _iconName = icon;
             _press = RfPress.Attach(this, () => _disabled || _loading, () => clicked?.Invoke(),
                 () => _variant == RfButtonVariant.Primary ? UiCues.PressPrimary : UiCues.Press);
+            // A blocked action explains itself (spec 3R): the reason goes to the toast host of the shell this
+            // button is in (none in the gallery). A tap while loading is silent: it is not a mistake.
             _press.Rejected = () =>
             {
                 string why = Reason;
-                if (_disabled && !string.IsNullOrEmpty(why)) ReasonToast?.Invoke(why);
+                if (_disabled && !string.IsNullOrEmpty(why)) RfShell.Of(this)?.ShowReason(why);
             };
+            _press.RejectCue = () => _disabled ? UiCues.Reject : null;
+            RegisterCallback<AttachToPanelEvent>(_ => WarnIfNoReason());
             Refresh();
         }
 
         private string Reason => !string.IsNullOrEmpty(_disabledReason) ? _disabledReason : (_disabled ? _subText : null);
+
+        // Checked once the button is on a panel, after its attributes and setters all ran: a UXML button
+        // sets disabled before its reason, and a warning per setter call was noise.
+        private void WarnIfNoReason()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (_disabled && string.IsNullOrEmpty(Reason) && _text.Length > 0)
+                Debug.LogWarning("RfButton \"" + _text + "\" is disabled without a reason (spec 3R: disabled always says why).");
+#endif
+        }
 
         private static readonly string[] VariantClasses = { "rf-btn--primary", "rf-btn--secondary", "rf-btn--tertiary", "rf-btn--paper" };
 
@@ -268,12 +354,9 @@ namespace Roomfire.UI.V2
             _label.text = UiText.Caps(_text);
             _sub.text = UiText.Caps(sub);
             RfDom.Show(_sub, sub.Length > 0);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (_disabled && sub.Length == 0 && _text.Length > 0)
-                Debug.LogWarning("RfButton \"" + _text + "\" is disabled without a reason (spec 3R: disabled always says why).");
-#endif
             string icon = _destructive ? "warn" : _iconName;
             _icon.Icon = icon;
+            RfDom.SetClass(_icon, "rf-ic--dir", RfIcon.IsDirectional(icon));
             RfDom.Show(_icon, RfIcon.Has(icon));
 
             if (_inline && _hit == null)
