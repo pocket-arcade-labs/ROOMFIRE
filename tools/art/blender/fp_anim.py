@@ -96,17 +96,21 @@ def inspect(t):
 
 def profile(cls):
     """WeaponAnimProfile.For(cls)."""
-    p = dict(reload_offset=(-0.03, 0.05, -0.02), reload_euler=(-4, -10, 24), kick_euler=(-2.5, 0, 1.5),
+    p = dict(reload_offset=(-0.10, 0.10, 0.06), reload_euler=(-2, -14, -30), kick_euler=(-2.5, 0, 1.5),
              hand_away=(-0.06, -0.24, -0.10), mag_away=(-0.07, -0.20, -0.06), hand_arc=(-0.025, -0.05, 0),
              inspect_offset=(-0.10, 0.08, 0.03), inspect_euler=(-4, 55, -6), inspect_seconds=2.6,
              trigger_curl=9.0)
     if cls == "Sidearm":
         p.update(reload_offset=(-0.02, 0.04, -0.02), reload_euler=(-8, -6, 18), inspect_euler=(-4, 55, -8),
                  inspect_offset=(-0.06, 0.07, -0.04), inspect_seconds=2.2, trigger_curl=11.0)
-    elif cls == "AssaultRifle":
-        p.update(reload_offset=(-0.10, 0.10, 0.06), reload_euler=(-2, -14, -30))
-    elif cls in ("Shotgun", "Lmg"):
-        p.update(reload_euler=(-6, -12, 22), inspect_seconds=3.0)
+    elif cls == "Smg":
+        p.update(hand_away=(-0.03, -0.12, -0.07))
+    elif cls == "Marksman":
+        p.update(hand_away=(-0.03, -0.09, -0.12))
+    elif cls == "Shotgun":
+        p.update(hand_away=(-0.02, -0.07, -0.24), inspect_seconds=3.0)
+    elif cls == "Lmg":
+        p.update(reload_offset=(-0.08, 0.08, 0.10), hand_away=(-0.05, -0.06, -0.26), inspect_seconds=3.0)
     if os.environ.get("FP_ANIM_PROFILE"):                     # tuning: {"reload_euler": [..], ...}
         p.update(json.loads(os.environ["FP_ANIM_PROFILE"]))
     return {k: np.array(v, float) if isinstance(v, (tuple, list)) else v for k, v in p.items()}

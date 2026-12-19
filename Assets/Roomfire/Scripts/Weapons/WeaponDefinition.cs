@@ -101,10 +101,14 @@ namespace Roomfire.Weapons
             // Landscape hip poses keep the weapon low against the bottom edge (DECISIONS 85), so a reload
             // or an inspect brings it up and in towards the centre to be seen. Tuned on fp_preview
             // --anim renders (tools/art/blender/fp_anim.py mirrors these numbers).
+            // A long gun's reload brings it up, in, cants it right (top to the right) and turns it left: its
+            // magazine well, the gun hand on the grip and the support hand at the magazine are in the lower
+            // third of the screen rather than under its edge. Tipped the other way (the old 22-24 degree
+            // roll, 5 cm up), the five without moving parts showed no hand at all mid-reload (DECISIONS 105).
             var p = new WeaponAnimProfile
             {
-                ReloadOffset = new Vector3(-0.03f, 0.05f, -0.02f),
-                ReloadEuler = new Vector3(-4f, -10f, 24f),
+                ReloadOffset = new Vector3(-0.10f, 0.10f, 0.06f),
+                ReloadEuler = new Vector3(-2f, -14f, -30f),
                 KickEuler = new Vector3(-2.5f, 0f, 1.5f),
                 HandAwayOffset = new Vector3(-0.06f, -0.24f, -0.10f),
                 MagazineAwayOffset = new Vector3(-0.07f, -0.20f, -0.06f),
@@ -129,25 +133,24 @@ namespace Roomfire.Weapons
                     p.TriggerCurl = 11f;
                     p.AimSeconds = 0.18f;
                     break;
+                // The weapons without moving reload parts: the support hand goes to the magazine (the
+                // shotgun's loading port, the LMG's belt box) and back instead of down off the screen.
                 case WeaponClass.Smg:
+                    p.HandAwayOffset = new Vector3(-0.03f, -0.12f, -0.07f);
                     p.AimSeconds = 0.2f;
                     break;
                 case WeaponClass.Marksman:
+                    p.HandAwayOffset = new Vector3(-0.03f, -0.09f, -0.12f);
                     p.AimSeconds = 0.24f;
                     break;
-                case WeaponClass.AssaultRifle:
-                    // Built in parts: the magazine change is on screen, so the rifle comes up, in, cants
-                    // right (top to the right) and turns left, which puts its magazine well and the hand
-                    // changing the magazine in the lower third of the screen rather than under its edge.
-                    p.ReloadOffset = new Vector3(-0.10f, 0.10f, 0.06f);
-                    p.ReloadEuler = new Vector3(-2f, -14f, -30f);
-                    break;
                 case WeaponClass.Shotgun:
-                    p.ReloadEuler = new Vector3(-6f, -12f, 22f);
+                    p.HandAwayOffset = new Vector3(-0.02f, -0.07f, -0.24f);
                     p.InspectSeconds = 3f;
                     break;
                 case WeaponClass.Lmg:
-                    p.ReloadEuler = new Vector3(-6f, -12f, 22f);
+                    // Less far up and further out: raised like the others the LMG filled a third of the screen.
+                    p.ReloadOffset = new Vector3(-0.08f, 0.08f, 0.10f);
+                    p.HandAwayOffset = new Vector3(-0.05f, -0.06f, -0.26f);
                     p.InspectSeconds = 3f;
                     p.AimSeconds = 0.25f;
                     break;
