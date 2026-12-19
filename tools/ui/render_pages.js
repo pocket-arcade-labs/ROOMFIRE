@@ -7,7 +7,10 @@
 //  - hit areas at least 128 units, measured on the boxes that really take picks (the control and
 //    its rf-hit / rf-hitband children), never credited with the row around them;
 //  - layout: text that runs out of its component, text that overlaps other text or a control it is
-//    not part of, and components that leave the panel.
+//    not part of, and components that leave the panel;
+//  - chrome: content that runs into the persistent chrome: the top band, and on a composed screen
+//    (rf-gal-chrome) the action bar and the home-indicator inset.
+// Text clipped by an overflow-hidden box (an ellipsised name) is measured as drawn, inside the clip.
 const fs = require('fs');
 const path = require('path');
 let playwright;
@@ -20,14 +23,26 @@ if (!playwright) { console.error('render_pages: playwright is not installed (npm
 // Runs in the page.
 function audit() {
   const out = { smallText: [], smallHit: [], layout: [] };
+  // The box as drawn: cut to every overflow-hidden ancestor (a plate area squeezed to nothing at
+  // LARGEST hides its plates; a scroll view's viewport clips its content).
+  const drawn = e => {
+    const r = e.getBoundingClientRect();
+    let l = r.left, t = r.top, rt = r.right, b = r.bottom;
+    for (let p = e.parentElement; p && p.id !== 'rf-panel'; p = p.parentElement) {
+      if (getComputedStyle(p).overflow !== 'hidden' || p.tagName.toLowerCase() === 'ut-run') continue;
+      const c = p.getBoundingClientRect();
+      l = Math.max(l, c.left); t = Math.max(t, c.top); rt = Math.min(rt, c.right); b = Math.min(b, c.bottom);
+    }
+    return { left: l, top: t, right: rt, bottom: b, width: rt - l, height: b - t };
+  };
   const visible = e => {
     if (!e || e.offsetParent === null) return false;
     for (let p = e; p && p.id !== 'rf-panel'; p = p.parentElement) {
       const cs = getComputedStyle(p);
       if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false;
     }
-    const r = e.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
+    const r = drawn(e);
+    return r.width > 0.5 && r.height > 0.5;
   };
   const name = e => (e.className.split(' ').find(c => c.startsWith('rf-')) || e.tagName.toLowerCase());
   const short = e => `"${e.textContent.trim().replace(/\s+/g, ' ').slice(0, 22)}"`;
@@ -68,10 +83,30 @@ function audit() {
       if ([...p.classList].some(c => comp.test(c))) return p;
     return null;
   };
+  // Glyph runs as drawn: cut to every overflow-hidden box between the text and the panel.
+  const clips = e => {
+    const out = [];
+    for (let p = e; p && p.id !== 'rf-panel'; p = p.parentElement)
+      if (getComputedStyle(p).overflow === 'hidden' && p.tagName.toLowerCase() !== 'ut-run') out.push(p.getBoundingClientRect());
+    return out;
+  };
   const textRects = e => {
-    const range = document.createRange();
-    range.selectNodeContents(e);
-    return [...range.getClientRects()].filter(r => r.width > 0.5 && r.height > 0.5);
+    // Glyph runs only: one range per text node (a range over the label would also return the boxes
+    // of its ut-run blocks, which are as wide as the label).
+    const all = [];
+    const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+      if (t.parentElement.closest('ut-label') !== e) continue;
+      const range = document.createRange();
+      range.selectNodeContents(t);
+      all.push(...range.getClientRects());
+    }
+    const cs = clips(e);
+    return all.map(r => {
+      let l = r.left, t = r.top, rt = r.right, b = r.bottom;
+      for (const c of cs) { l = Math.max(l, c.left); t = Math.max(t, c.top); rt = Math.min(rt, c.right); b = Math.min(b, c.bottom); }
+      return { left: l, top: t, right: rt, bottom: b, width: rt - l, height: b - t };
+    }).filter(r => r.width > 0.5 && r.height > 0.5);
   };
   const runs = labels.map(e => ({ e, rects: textRects(e), comp: component(e) }));
   for (const { e, rects, comp: c } of runs) {
@@ -99,9 +134,22 @@ function audit() {
   for (const { e, rects } of runs)
     for (const s of solids) {
       if (s.contains(e) || e.contains(s)) continue;
-      const sr = s.getBoundingClientRect();
-      if (rects.some(r => inter(r, sr, 2))) { out.layout.push(`text on ${name(s)}: ${short(e)}`); break; }
+      const sr = drawn(s);
+      if (rects.some(r => inter(r, sr, 2))) { out.layout.push(`text on ${name(s)}${s.textContent.trim() ? ' ' + short(s) : ''}: ${short(e)}`); break; }
     }
+  // 4. Chrome: the top band, and a composed screen's action bar and inset, stay clear of content. A
+  // scroll view is checked as its viewport (its content is clipped to it).
+  const chrome = [...document.querySelectorAll('.rf-gal-band, .rf-gal-chrome')].filter(visible);
+  for (const e of document.querySelectorAll('#rf-panel *')) {
+    if (!visible(e) || e.closest('.rf-gal-band, .rf-gal-chrome, .unity-scroll-view__content-container')) continue;
+    const isComp = [...e.classList].some(c => comp.test(c)) || e.classList.contains('unity-scroll-view');
+    if (!isComp) continue;
+    const r = e.getBoundingClientRect();
+    for (const c of chrome) {
+      if (c.contains(e) || e.contains(c)) continue;
+      if (inter(r, c.getBoundingClientRect(), 1)) { out.layout.push(`${name(e)} runs into ${name(c)}`); break; }
+    }
+  }
   const panel = document.getElementById('rf-panel').getBoundingClientRect();
   // Content scrolled inside a ScrollView may run past the panel: the viewport clips it, and the
   // viewport itself is checked as a whole.
@@ -121,6 +169,7 @@ function audit() {
     const page = await browser.newPage({ viewport: { width: j.width, height: j.height }, deviceScaleFactor: j.scale });
     await page.goto('file://' + j.html);
     await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(() => window.rfLayout && window.rfLayout());
     const report = await page.evaluate(audit);
     await page.screenshot({ path: j.png });
     await page.close();

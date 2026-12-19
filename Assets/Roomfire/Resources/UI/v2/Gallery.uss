@@ -16,6 +16,10 @@
 .rf-gal-row > * { margin-right: 32px; }
 .rf-gal-row--tight { margin-bottom: 20px; }
 .rf-gal-top { align-items: flex-start; }
+/* rows of captioned samples: one height, so every caption sits on one line under the tallest sample */
+.rf-gal-caps { align-items: stretch; }
+/* error cards in a row share one height: their actions (pinned with margin-top auto) line up */
+.rf-gal-stretch { align-items: stretch; }
 .rtl .rf-gal-row { flex-direction: row-reverse; }
 .rf-gal-wrap { flex-direction: row; flex-wrap: wrap; }
 .rf-gal-row.rf-gal-wrap > * { margin-bottom: 16px; }
@@ -25,6 +29,14 @@
 .rf-gal-util { margin-right: 12px; }
 .rf-gal-cap { margin-top: 24px; margin-bottom: 12px; }
 .rf-gal-ml { margin-left: 24px; }
+.rf-gal-ml12 { margin-left: 12px; }
+.rf-gal-grow { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.rf-gal-pad { padding: 16px; }
+.rf-gal-sync { min-height: 52px; }
+.rf-gal-pair { align-items: flex-start; }
+.rf-gal-capsm { margin-bottom: 12px; }
+.rf-gal-plates { flex-direction: row; flex-wrap: wrap; }
+.rf-gal-plates > * { margin-right: 32px; margin-bottom: 24px; align-items: flex-start; }
 .rf-gal-mt { margin-top: 24px; }
 .rf-gal-inline { position: relative; top: 0; align-items: flex-start; }
 .rf-gal-on { padding: 0 20px; }
@@ -36,17 +48,21 @@
 .rf-w-9 { width: 1354px; } .rf-w-10 { width: 1508px; } .rf-w-11 { width: 1662px; } .rf-w-12 { width: 1816px; }
 
 /* lobby: team columns at the seat token, a strip of "room" between them for the AR plates */
-.rf-gal-row > .rf-gal-seats { width: var(--rf-seat-w); }
+.rf-gal-row > .rf-gal-seats { width: var(--rf-seat-w); flex-shrink: 0; }
 .rf-gal-row > .rf-gal-room { flex-grow: 1; flex-shrink: 1; height: 584px; }
 .rf-gal-at { position: absolute; }
 
 /* modes and armoury detail plates */
 .rf-gal-detail { padding: 28px 28px 0 28px; min-height: 561px; }
+.rf-gal-detailbox { flex-shrink: 0; }
+.rf-gal-scrollbox { flex-shrink: 0; }
+.rf-gal-scrollbox.rf-gal-grow { flex-shrink: 1; }
 .rf-gal-col.rf-gal-detail { padding-bottom: 28px; }
 .rf-gal-keep { flex-shrink: 0; } /* the weapon cards widen at LARGEST; the stat plate gives way, not this */
 .rf-gal-fit { max-height: 720px; } /* a detail plate scrolls once LARGEST text makes it taller */
-.rf-gal-para { margin-top: 14px; }
-.rf-gal-steppers { margin-top: 12px; border-top-width: var(--rf-hair); border-color: var(--rf-line); }
+.rf-gal-detailbox .rf-scrollfade { left: 1px; right: 1px; bottom: 1px; border-radius: 0 0 6px 6px; }
+.rf-gal-para { margin-top: 12px; }
+.rf-gal-steppers { margin-top: 4px; border-top-width: var(--rf-hair); border-color: var(--rf-line); } /* the sheet ends level with the card grid (modes_v2) */
 .rf-gal-last { border-bottom-width: 0; }
 .rf-gal-row > .rf-gal-weapons { width: 606px; margin-right: 10px; }
 .rf-gal-weapons > * { margin-right: 22px; margin-bottom: 24px; }
@@ -71,16 +87,21 @@
 .rf-gal-ramps { margin-top: 24px; align-items: flex-end; }
 .rf-gal-ramp { margin-right: 32px; }
 
-/* state captions under each sample: PRESSED, LOADING, AT LIMIT ... */
+/* state captions under each sample: PRESSED, LOADING, AT LIMIT ... A caption is pinned to the
+   bottom of its cell, so a row of cells (rf-gal-caps) puts every caption on one line. */
 .rf-gal-st { align-items: flex-start; }
-.rf-gal-st__cap { margin-top: 8px; color: var(--rf-ink-3); }
-.rf-gal-st > .rf-btn { align-self: stretch; }
+.rf-gal-st__cap { margin-top: auto; padding-top: 8px; color: var(--rf-ink-3); }
+.rf-gal-st > .rf-btn, .rf-gal-st > .rf-plate { align-self: stretch; }
+/* over a room photo the captions get their own plate (nothing sits on the camera bare) */
+.rf-gal--room .rf-gal-st__cap { background-color: var(--rf-s1); padding: 4px 8px; border-radius: 3px; margin-top: auto; }
+.rf-gal--room .rf-gal-dialog, .rf-gal--room .rf-gal-stage { background-color: rgba(0, 0, 0, 0); }
 
-/* seat kit silhouettes: dev placeholders from the weapon renders, 20 tall (RfSeat.Kit in the game) */
-.rf-gal-kit--wasp { background-image: url("Gallery/kit_wasp.png"); width: 31px; }
-.rf-gal-kit--halden { background-image: url("Gallery/kit_halden.png"); width: 50px; }
-.rf-gal-kit--corvin { background-image: url("Gallery/kit_corvin.png"); width: 63px; }
-.rf-gal-kit--bastion { background-image: url("Gallery/kit_bastion.png"); width: 96px; }
+/* seat kit silhouettes: dev placeholders cut from the weapon renders, fitted into the seat's fixed
+   96x24 box (RfSeat.Kit in the game) */
+.rf-gal-kit--wasp { background-image: url("Gallery/kit_wasp.png"); }
+.rf-gal-kit--halden { background-image: url("Gallery/kit_halden.png"); }
+.rf-gal-kit--corvin { background-image: url("Gallery/kit_corvin.png"); }
+.rf-gal-kit--bastion { background-image: url("Gallery/kit_bastion.png"); }
 
 /* settings: rows scroll inside the page, as they will on the real screen at LARGE and LARGEST */
 .rf-gal-scroll { height: 720px; }
@@ -92,3 +113,47 @@
 .rf-gal-stage__shell { position: absolute; left: 340px; top: 0; right: 0; bottom: 0; overflow: hidden; }
 .rf-gal-demo__plate { margin: 150px 32px 0 32px; padding: 24px; }
 .rf-gal-sheet { width: 560px; height: 100%; padding: 32px; justify-content: space-between; }
+
+/* ---- the lobby as a screen (lobby-screen): a column, as RfShell's chrome insets lay out a real one:
+   the content row gets what the band and the bar leave; the bar's bottom is 32 above a notched
+   iPhone's 57-unit home-indicator inset, 89 above the panel's bottom. Elements with rf-gal-chrome are
+   the persistent chrome the gate keeps clear. ---- */
+.rf-gal-screen { flex-grow: 1; }
+.rf-gal-screen__main { flex-grow: 1; flex-shrink: 1; min-height: 0; flex-direction: row; }
+.rf-gal-team { width: var(--rf-seat-w); flex-shrink: 0; }
+.rf-gal-teamscroll { flex-grow: 1; flex-shrink: 1; }
+.rf-gal-arena { flex-grow: 1; flex-shrink: 1; margin: 0 32px; }
+.rf-gal-plates-area { flex-grow: 1; flex-shrink: 1; min-height: 0; overflow: hidden; }
+.rf-gal-stripsbox { flex-shrink: 1; min-height: 0; }
+.rf-gal-stripscroll { flex-shrink: 1; }
+.rf-gal-strips { flex-direction: row; align-items: flex-end; }
+.rf-gal-strip-mode, .rf-gal-strip-arena { flex-direction: row; align-items: center; min-height: 128px; padding: 8px 24px; }
+.rf-gal-strip-mode { flex-grow: 2; flex-basis: 0; }
+.rf-gal-strip-arena { flex-grow: 1; flex-basis: 0; margin-left: 32px; }
+.rf-gal-strip__col { margin-left: 24px; flex-shrink: 1; flex-grow: 1; min-width: 0; }
+.rf-gal-strip__col > .unity-label { white-space: normal; }
+/* LARGE and LARGEST: the strips stack and drop their 64 glyph; the box scrolls if they still don't fit */
+.rf-text--l .rf-gal-strips, .rf-text--xl .rf-gal-strips { flex-direction: column; align-items: stretch; }
+.rf-text--l .rf-gal-strip-mode, .rf-text--xl .rf-gal-strip-mode,
+.rf-text--l .rf-gal-strip-arena, .rf-text--xl .rf-gal-strip-arena { flex-basis: auto; }
+.rf-text--l .rf-gal-strip-arena, .rf-text--xl .rf-gal-strip-arena { margin-left: 0; margin-top: 16px; }
+.rf-text--l .rf-gal-strip__icon, .rf-text--xl .rf-gal-strip__icon { display: none; }
+.rf-text--l .rf-gal-strip__col, .rf-text--xl .rf-gal-strip__col { margin-left: 0; }
+.rf-gal-bar { flex-direction: row; align-items: flex-end; margin-top: 32px; flex-shrink: 0; }
+.rf-gal-bar > * { margin-right: 32px; }
+.rf-gal-bar > .rf-btn { margin-right: 0; }
+.rf-gal-kitplate { flex-direction: row; align-items: center; min-height: 128px; padding: 0 24px; flex-shrink: 0; }
+.rf-gal-kitimg { width: 96px; height: 32px; flex-shrink: 0; margin-right: 24px; opacity: 0.8; -unity-background-scale-mode: scale-to-fit; }
+.rf-gal-kitplate .rf-gal-strip__col { margin-left: 0; }
+.rf-text--l .rf-gal-kitimg, .rf-text--xl .rf-gal-kitimg { display: none; }
+.rf-gal-bar > .rf-notice { flex-shrink: 0; }
+.rf-gal-inset { height: 89px; flex-shrink: 0; align-items: center; justify-content: flex-end; }
+.rf-gal-inset__bar { width: 360px; height: 13px; margin-bottom: 21px; border-radius: 7px; background-color: var(--rf-ink-4); }
+.rtl .rf-gal-screen__main, .rtl .rf-gal-bar, .rtl .rf-gal-strips, .rtl .rf-gal-kitplate,
+.rtl .rf-gal-strip-mode, .rtl .rf-gal-strip-arena { flex-direction: row-reverse; }
+.rtl.rf-text--l .rf-gal-strips, .rtl.rf-text--xl .rf-gal-strips { flex-direction: column; }
+.rtl .rf-gal-bar > * { margin-right: 0; margin-left: 32px; }
+.rtl .rf-gal-bar > .rf-btn { margin-left: 0; }
+.rtl .rf-gal-strip-arena { margin-left: 0; margin-right: 32px; }
+.rtl .rf-gal-strip__col { margin-left: 0; margin-right: 24px; }
+.rtl .rf-gal-kitimg { margin-right: 0; margin-left: 24px; }

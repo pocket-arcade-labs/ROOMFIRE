@@ -45,19 +45,19 @@ def st(item, caption, cls=""):
 # 1. Actions: buttons and icon buttons in every state, each with its state caption. Tertiary and
 # icon buttons are drawn on a plate, as in a band or bar: nothing sits on the camera bare (spec 2.2).
 page("actions", "Actions", f"""
-<ui:VisualElement class="rf-gal-row rf-gal-top">
+<ui:VisualElement class="rf-gal-row rf-gal-caps">
   {st(f'<rf:RfButton variant="Primary" icon="arrowr" text="Join NOA&apos;s room" />', "PRIMARY", w(3))}
   {st(f'<rf:RfButton variant="Primary" text="Play again" sub="Waiting for {MAYA}, Yoav" />', "SUB-LINE · HEBREW NAME", w(4))}
   {st('<rf:RfButton variant="Primary" text="Resume" pressed="true" />', "PRESSED", w(3))}
   {st('<rf:RfButton variant="Primary" text="Ready" loading="true" />', "LOADING", w(2))}
 </ui:VisualElement>
-<ui:VisualElement class="rf-gal-row rf-gal-top">
+<ui:VisualElement class="rf-gal-row rf-gal-caps">
   {st('<rf:RfButton variant="Secondary" text="Host a room" />', "SECONDARY", w(3))}
   {st('<rf:RfButton variant="Secondary" icon="clips" text="Recap" sub="Building 64%" progress="0.64" />', "PROGRESS", w(3))}
   {st('<rf:RfButton variant="Primary" text="Start match" disabled="true" disabled-reason="Need 1 more player" />', "DISABLED · REASON", w(3))}
-  {st('<ui:VisualElement class="rf-plate rf-gal-on"><rf:RfButton variant="Tertiary" icon="exit" text="Leave room" align-start="true" /></ui:VisualElement>', "TERTIARY", w(2))}
+  {st('<ui:VisualElement class="rf-plate rf-gal-on"><rf:RfButton variant="Tertiary" icon="exit" text="Leave room" align-start="true" /></ui:VisualElement>', "TERTIARY", w(3))}
 </ui:VisualElement>
-<ui:VisualElement class="rf-gal-row rf-gal-top rf-plate rf-gal-strip">
+<ui:VisualElement class="rf-gal-row rf-gal-caps rf-plate rf-gal-strip">
   {st('<rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" />', "INLINE")}
   {st('<rf:RfButton variant="Tertiary" inline="true" icon="edit" text="Trim" />', "INLINE TERTIARY")}
   {st('<rf:RfIconButton icon="back" />', "BACK")}
@@ -66,18 +66,19 @@ page("actions", "Actions", f"""
   {st('<rf:RfIconButton icon="plus" secondary="true" disabled="true" />', "AT LIMIT")}
   {st('<ui:VisualElement class="rf-gal-paper"><rf:RfButton variant="Paper" inline="true" text="Done" /></ui:VisualElement>', "PAPER")}
 </ui:VisualElement>
-""", utils='<rf:RfButton variant="Tertiary" inline="true" text="Balance" /><rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" />')
+""", utils='<rf:RfButton variant="Tertiary" inline="true" icon="swap" text="Balance" /><rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" />')
 
-# 2. Tags, notices and toasts (info, warning with detail, a Hebrew name).
+# 2. Tags, notices and toasts (info, warning with detail, a Hebrew name). Sync progress is never a
+# tag: the compact meter and its count, as on a seat or a plate.
 page("tags", "Tags, notices, toasts", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-wrap">
   <rf:RfTag variant="Line" text="Host" />
   <rf:RfTag variant="Line" text="Needs sync" />
-  <rf:RfTag variant="Line" text="Syncing 7/12" />
   <rf:RfTag variant="Ok" text="Synced" />
   <rf:RfTag variant="Ok" text="At base" />
   <rf:RfTag variant="Ink" text="MVP" />
   <rf:RfTag variant="Warn" text="Offline" />
+  <ui:VisualElement class="rf-row rf-gal-sync"><rf:RfMeter compact="true" value="7" /><ui:Label class="rf-t-data rf-gal-ml12" text="7/12" /></ui:VisualElement>
   <rf:RfLevelBadge level="7" />
   <rf:RfLevelBadge level="23" />
 </ui:VisualElement>
@@ -94,13 +95,13 @@ page("tags", "Tags, notices, toasts", f"""
 </ui:VisualElement>
 """)
 
-# 3. Lobby: team heads, seats in every status (with kit silhouettes), AR plates. The team columns
-# take --rf-seat-w (cols 1-2, or 1-3 at LARGE and LARGEST); the room strip takes the rest.
+# 3. Lobby components: team heads, seats in every status (with kit silhouettes), AR plates. The team
+# columns take --rf-seat-w (cols 1-2, or 1-3 at LARGE and LARGEST); the room strip takes the rest.
 page("lobby", "Lobby", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-top">
   <ui:VisualElement class="rf-gal-seats">
     <rf:RfTeamHeader team="Ally" team-name="Alpha" count="3/4" />
-    <rf:RfSeat player="Noa" status="Host" rec="true" you="true" kit="rf-gal-kit--corvin" />
+    <rf:RfSeat player="Noa" status="Host" rec="true" you="true" interactive="true" kit="rf-gal-kit--corvin" />
     <rf:RfSeat player="Itai" status="NeedsSync" rec="true" kit="rf-gal-kit--wasp" />
     <rf:RfSeat player="Yoav" status="Syncing" sync="7" rec="true" />
     <rf:RfSeat open="true" />
@@ -115,14 +116,102 @@ page("lobby", "Lobby", f"""
     <rf:RfSeat player="Dana" status="Synced" rec="true" kit="rf-gal-kit--halden" />
     <rf:RfSeat player="מאיה" status="AtBase" face="Blurred" rec="true" kit="rf-gal-kit--bastion" />
     <rf:RfSeat player="Gal" status="Reconnecting" kit="rf-gal-kit--corvin" />
-    <rf:RfSeat open="true" locked="true" />
+    <rf:RfSeat open="true" locked="true" locked-reason="Host locked teams" />
   </ui:VisualElement>
 </ui:VisualElement>
 """)
 
-# 4. Modes: mode cards (current, best for, picked, unavailable) in a scroll view (they take a third
-# row at LARGE and LARGEST), steppers (one at its limit), AUTO.
-page("modes", "Mode", f"""
+
+def seats(team, name, count, rows):
+    out = [f'    <rf:RfTeamHeader team="{team}" team-name="{name}" count="{count}" />']
+    out += [f"    {r}" for r in rows]
+    return "\n".join(out)
+
+
+# 4. The lobby as a screen (lobby_v2), at every text size: top band with its utilities, the team
+# columns, the AR plates, the mode and arena strips, the action bar with the persistent primary, and
+# a notched iPhone's home-indicator inset (the bar's bottom 32 above it). The screen is laid out the
+# way RfShell's chrome insets lay out a real one: content gets what the band and the bar leave, so a
+# taller bar at LARGEST takes room from the content, never covers it. The gate fails anything that
+# runs into the band, the bar or the inset. The team columns and the strips scroll when they no
+# longer fit (LARGE and LARGEST); a fade says there is more.
+page("lobby-screen", "Noa's room", f"""
+<ui:VisualElement class="rf-gal-screen">
+  <ui:VisualElement class="rf-gal-screen__main">
+    <ui:VisualElement class="rf-gal-team">
+      <ui:ScrollView class="rf-gal-teamscroll" vertical-scroller-visibility="Hidden">
+{seats("Ally", "Alpha", "3/4", [
+    '<rf:RfSeat player="Noa" status="Host" rec="true" you="true" interactive="true" kit="rf-gal-kit--corvin" />',
+    '<rf:RfSeat player="Itai" status="NeedsSync" rec="true" />',
+    '<rf:RfSeat player="Yoav" status="Synced" rec="true" kit="rf-gal-kit--halden" />',
+    '<rf:RfSeat open="true" />'])}
+      </ui:ScrollView>
+      <rf:RfScrollFade />
+    </ui:VisualElement>
+    <ui:VisualElement class="rf-gal-arena">
+      <ui:VisualElement class="rf-gal-plates-area">
+        <rf:RfArPlate class="rf-gal-at" style="left: 4%; top: 136px;" player="Dana" team="Enemy" status="Synced" stem="64" />
+        <rf:RfArPlate class="rf-gal-at" style="right: 2%; top: 16px;" player="Yoav" team="Ally" status="Synced" stem="64" />
+      </ui:VisualElement>
+      <ui:VisualElement class="rf-gal-stripsbox">
+        <ui:ScrollView class="rf-gal-stripscroll" vertical-scroller-visibility="Hidden">
+          <ui:VisualElement class="rf-gal-strips">
+            <ui:VisualElement class="rf-plate rf-gal-strip-mode">
+              <rf:RfIcon class="rf-gal-strip__icon" icon="tdm" size="64" />
+              <ui:VisualElement class="rf-gal-strip__col">
+                <ui:Label class="rf-t-eyebrow" text="MODE" />
+                <ui:Label class="rf-t-ctitle" text="TEAM DEATHMATCH" />
+                <ui:Label class="rf-t-body" text="First team to &lt;b&gt;30&lt;/b&gt; downs · &lt;b&gt;6:00&lt;/b&gt; cap" />
+              </ui:VisualElement>
+              <rf:RfButton variant="Tertiary" inline="true" text="Change" />
+            </ui:VisualElement>
+            <ui:VisualElement class="rf-plate rf-gal-strip-arena">
+              <rf:RfIcon class="rf-gal-strip__icon" icon="base" size="64" />
+              <ui:VisualElement class="rf-gal-strip__col">
+                <ui:Label class="rf-t-eyebrow" text="ARENA" />
+                <ui:Label class="rf-t-ctitle" text="BASES SET" />
+                <ui:Label class="rf-t-body" text="&lt;b&gt;4.2&lt;/b&gt; m apart · fits 6" />
+              </ui:VisualElement>
+            </ui:VisualElement>
+          </ui:VisualElement>
+        </ui:ScrollView>
+        <rf:RfScrollFade />
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement class="rf-gal-team">
+      <ui:ScrollView class="rf-gal-teamscroll" vertical-scroller-visibility="Hidden">
+{seats("Enemy", "Bravo", "3/4", [
+    '<rf:RfSeat player="Dana" status="Synced" rec="true" kit="rf-gal-kit--halden" />',
+    '<rf:RfSeat player="מאיה" status="Synced" face="Blurred" rec="true" kit="rf-gal-kit--bastion" />',
+    '<rf:RfSeat player="Gal" status="Synced" kit="rf-gal-kit--corvin" />',
+    '<rf:RfSeat open="true" />'])}
+      </ui:ScrollView>
+      <rf:RfScrollFade />
+    </ui:VisualElement>
+  </ui:VisualElement>
+  <ui:VisualElement class="rf-gal-bar rf-gal-chrome">
+    <ui:VisualElement class="rf-plate rf-gal-kitplate {w(3)}">
+      <ui:VisualElement class="rf-gal-kitimg rf-gal-kit--corvin" />
+      <ui:VisualElement class="rf-gal-strip__col">
+        <ui:Label class="rf-t-eyebrow" text="YOUR KIT" />
+        <ui:Label class="rf-t-label" text="CORVIN LQ-37" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <rf:RfNoticePlate class="{w(6)}" icon="rec" text="5 of 6 phones record their own view.&#10;1 face blurred in every clip." />
+    <rf:RfButton class="{w(3)}" variant="Primary" text="Show sync code" sub="Itai is waiting" />
+  </ui:VisualElement>
+  <ui:VisualElement class="rf-gal-inset rf-gal-chrome"><ui:VisualElement class="rf-gal-inset__bar" /></ui:VisualElement>
+</ui:VisualElement>
+""", utils='<ui:VisualElement class="rf-row rf-gal-util"><rf:RfIcon icon="friends" size="40" /><ui:Label class="rf-t-data rf-gal-ml12" text="6/8" /></ui:VisualElement>'
+          '<rf:RfButton variant="Tertiary" inline="true" icon="swap" text="Balance" />'
+          '<rf:RfButton variant="Tertiary" inline="true" icon="unlock" text="Lock teams" />'
+          '<rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" />')
+
+
+def mode_page(name, title, guest):
+    off = ' disabled="true" disabled-reason="Only the host changes this"' if guest else ""
+    utils = '<ui:Label class="rf-t-eyebrow rf-gal-util" text="ONLY THE HOST CHANGES THIS" />' if guest else ""
+    page(name, title, f"""
 <ui:VisualElement class="rf-gal-row rf-gal-top">
   <ui:ScrollView class="rf-gal-modes rf-gal-scroll" vertical-scroller-visibility="Hidden">
   <ui:VisualElement class="rf-gal-wrap">
@@ -136,29 +225,41 @@ page("modes", "Mode", f"""
     <rf:RfModeCard icon="refresh" mode="Party mix" rule="Rotates modes" />
   </ui:VisualElement>
   </ui:ScrollView>
-  <ui:ScrollView class="{w(4)} rf-plate rf-gal-detail rf-gal-fit">
-    <ui:Label class="rf-t-title" text="CAPTURE THE FLAG" />
-    <ui:Label class="rf-t-body rf-t-body--ink rf-gal-para" text="Bring their flag to your base. Yours must be home to score." />
-    <ui:VisualElement class="rf-gal-steppers">
-      <rf:RfValueStepper label="Captures" min="1" max="10" value="10" />
-      <rf:RfValueStepper label="Time cap" min="120" max="900" step="60" value="480" format="MinutesSeconds" />
-      <rf:RfListRow label="Auto" desc="Set by player count" class="rf-gal-last">
-        <rf:RfToggle on="true" />
-      </rf:RfListRow>
-    </ui:VisualElement>
-  </ui:ScrollView>
+  <ui:VisualElement class="{w(4)} rf-gal-detailbox">
+    <ui:ScrollView class="rf-plate rf-gal-detail rf-gal-fit" vertical-scroller-visibility="Hidden">
+      <ui:Label class="rf-t-title" text="CAPTURE THE FLAG" />
+      <ui:Label class="rf-t-body rf-t-body--ink rf-gal-para" text="Bring their flag to your base. Yours must be home to score." />
+      <ui:VisualElement class="rf-gal-steppers">
+        <rf:RfValueStepper label="Captures" min="1" max="10" value="10"{off} />
+        <rf:RfValueStepper label="Time cap" min="120" max="900" step="60" value="480" format="MinutesSeconds"{off} />
+        <rf:RfListRow label="Auto" desc="Set by player count" class="rf-gal-last">
+          <rf:RfToggle on="true" a11y-label="Auto"{off} />
+        </rf:RfListRow>
+      </ui:VisualElement>
+    </ui:ScrollView>
+    <rf:RfScrollFade />
+  </ui:VisualElement>
 </ui:VisualElement>
-""", utils='<ui:Label class="rf-t-eyebrow rf-gal-util" text="ONLY THE HOST CHANGES THIS" />', )
+""", utils=utils)
 
-# 5. Armoury: band tabs, weapon cards (dev placeholder renders), stat bars, bars and meters.
+
+# 5. Modes, the host's sheet: mode cards (current, best for, picked, unavailable) in a scroll view
+# (they take a third row at LARGE and LARGEST), steppers (one at its limit), AUTO.
+mode_page("modes", "Mode", guest=False)
+# 6. The same sheet on a client's phone: the values are the host's; the controls are disabled with
+# the reason, and a tap toasts it.
+mode_page("modes-guest", "Mode · a guest's view", guest=True)
+
+# 7. Armoury: band tabs, weapon cards (dev placeholder renders at one scale: length against the
+# longest), stat bars, bars and meters, each captioned.
 page("armoury", "Armoury", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-top">
   <ui:VisualElement class="rf-gal-col">
     <ui:VisualElement class="rf-gal-wrap rf-gal-weapons">
-      <rf:RfWeaponCard weapon-class="Sidearm" weapon="VK-9 Wasp" image="UI/v2/Gallery/weapon_wasp" picked="true" />
-      <rf:RfWeaponCard weapon-class="SMG" weapon="Halden PDW-4" image="UI/v2/Gallery/weapon_halden" />
-      <rf:RfWeaponCard weapon-class="Assault rifle" weapon="Corvin LQ-37" image="UI/v2/Gallery/weapon_corvin" equipped="true" />
-      <rf:RfWeaponCard weapon-class="Shotgun" weapon="Bastion 12" image="UI/v2/Gallery/weapon_bastion" />
+      <rf:RfWeaponCard weapon-class="Sidearm" weapon="VK-9 Wasp" image="UI/v2/Gallery/weapon_wasp" length="0.45" picked="true" />
+      <rf:RfWeaponCard weapon-class="SMG" weapon="Halden PDW-4" image="UI/v2/Gallery/weapon_halden" length="0.7" />
+      <rf:RfWeaponCard weapon-class="Assault rifle" weapon="Corvin LQ-37" image="UI/v2/Gallery/weapon_corvin" length="0.95" equipped="true" />
+      <rf:RfWeaponCard weapon-class="Shotgun" weapon="Bastion 12" image="UI/v2/Gallery/weapon_bastion" length="1" />
     </ui:VisualElement>
     <ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="DEV PLACEHOLDER RENDERS, NOT FINAL ART" />
   </ui:VisualElement>
@@ -176,67 +277,105 @@ page("armoury", "Armoury", f"""
     <rf:RfBar value="0.64" />
     <ui:Label class="rf-t-eyebrow rf-gal-cap" text="SYNC" />
     <rf:RfMeter value="8" />
-    <ui:VisualElement class="rf-row rf-gal-cap">
-      <rf:RfMeter compact="true" value="5" />
-      <rf:RfLevelBadge level="7" class="rf-gal-ml" />
+    <ui:VisualElement class="rf-row rf-gal-cap rf-gal-pair">
+      <ui:VisualElement class="rf-gal-col">
+        <ui:Label class="rf-t-eyebrow rf-gal-capsm" text="SYNC · ROSTER" />
+        <ui:VisualElement class="rf-row"><rf:RfMeter compact="true" value="5" /><ui:Label class="rf-t-data rf-gal-ml12" text="5/12" /></ui:VisualElement>
+      </ui:VisualElement>
+      <ui:VisualElement class="rf-gal-col rf-gal-ml">
+        <ui:Label class="rf-t-eyebrow rf-gal-capsm" text="LEVEL" />
+        <rf:RfLevelBadge level="7" />
+      </ui:VisualElement>
     </ui:VisualElement>
   </ui:VisualElement>
 </ui:VisualElement>
 """, utils='<rf:RfBandTabs tabs="Weapon|Finish|Streaks" selected="0" />')
 
-# 6. Settings: vertical tabs and list rows with every control, in a scroll view.
+# 8. Settings: vertical tabs and list rows with every control, in a scroll view. Controls share one
+# column (one left edge); toggles sit at its end.
 page("settings", "Settings", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-top">
   <rf:RfTabList class="{w(3)}" tabs="Controls:aim|Audio:volume|Accessibility:access|Privacy:privacy|About:info" selected="0" />
-  <ui:ScrollView class="{w(9)} rf-gal-scroll">
-    <rf:RfListRow label="Fire hand" desc="The fire button sits under this thumb.">
-      <rf:RfSegmented options="Left|Right" selected="1" />
+  <ui:VisualElement class="{w(9)} rf-gal-scrollbox">
+    <ui:ScrollView class="rf-gal-scroll" vertical-scroller-visibility="Hidden">
+      <rf:RfListRow label="Fire hand" desc="The fire button sits under this thumb." wide="true">
+        <rf:RfSegmented options="Left|Right" selected="1" />
+      </rf:RfListRow>
+      <rf:RfListRow label="Aim smoothing" desc="Steadies small hand shake." wide="true">
+        <rf:RfSlider value="0.4" ticks="11" steps="10" readout="true" />
+      </rf:RfListRow>
+      <rf:RfListRow label="Vibration" desc="Off, menus only, or menus and the match." wide="true">
+        <rf:RfSegmented options="Off|UI|All" selected="2" />
+      </rf:RfListRow>
+      <rf:RfListRow label="Reduce motion" desc="Fades instead of slides. No count-ups.">
+        <rf:RfToggle a11y-label="Reduce motion" />
+      </rf:RfListRow>
+      <rf:RfListRow label="Your name" desc="Shown on your seat and plate." wide="true">
+        <rf:RfField class="rf-grow" value="NOA" hint="Your name" max-length="12" counter="true" focused="true" name-field="true" />
+      </rf:RfListRow>
+      <rf:RfListRow label="Team markers" desc="Bigger marks, thicker rails." wide="true">
+        <rf:RfSegmented options="Standard|Bold" selected="0" />
+      </rf:RfListRow>
+    </ui:ScrollView>
+    <rf:RfScrollFade />
+  </ui:VisualElement>
+</ui:VisualElement>
+""", utils='<rf:RfButton variant="Tertiary" inline="true" icon="undo" text="Reset tab" /><rf:RfButton variant="Tertiary" inline="true" icon="info" text="About" />')
+
+# 9. Field and choice states, unclipped: a name with a character the fonts can't draw (the field kept
+# the rest and says why), TEXT SIZE's own control, the unanswered consent choices (nothing is
+# preselected) with CONTINUE disabled until both are answered, and a disabled toggle row.
+page("choices", "Fields and choices", f"""
+<ui:VisualElement class="rf-gal-row rf-gal-top">
+  <ui:VisualElement class="{w(8)} rf-gal-scrollbox">
+   <ui:ScrollView class="rf-gal-scroll" vertical-scroller-visibility="Hidden">
+    <rf:RfListRow label="Your name" desc="Typed: NOA and a Cyrillic letter." wide="true">
+      <rf:RfField class="rf-grow" value="NOA" hint="Your name" max-length="12" error="Use Latin or Hebrew letters" name-field="true" />
     </rf:RfListRow>
-    <rf:RfListRow label="Aim smoothing" desc="Steadies small hand shake." wide="true">
-      <rf:RfSlider value="0.4" ticks="11" steps="10" readout="true" />
+    <rf:RfListRow label="Text size" desc="Starts from your phone's setting." wide="true">
+      <rf:RfSegmented options="Aa|Aa|Aa" size-samples="true" a11y-labels="Default|Large|Largest" selected="0" />
     </rf:RfListRow>
-    <rf:RfListRow label="Vibration" desc="Off, menus only, or menus and the match." wide="true">
-      <rf:RfSegmented options="Off|UI|All" selected="2" />
-    </rf:RfListRow>
-    <rf:RfListRow label="Reduce motion" desc="Fades instead of slides. No count-ups.">
-      <rf:RfToggle a11y-label="Reduce motion" />
-    </rf:RfListRow>
-    <rf:RfListRow label="Your name" desc="Shown on your seat and plate." wide="true">
-      <rf:RfField class="rf-grow" value="NOA" hint="Your name" max-length="12" counter="true" focused="true" />
-    </rf:RfListRow>
-    <rf:RfListRow label="Your name" desc="Latin or Hebrew letters only." wide="true">
-      <rf:RfField class="rf-grow" value="Иван" hint="Your name" error="Use Latin or Hebrew letters" />
-    </rf:RfListRow>
-    <rf:RfListRow label="Text size" desc="Follows your phone. Largest is 1.4×." wide="true">
-      <rf:RfSegmented options="Default|Large|Largest" selected="0" />
-    </rf:RfListRow>
-    <rf:RfListRow label="Show your face" desc="Nothing is chosen until you choose." wide="true">
+    <rf:RfListRow label="Your face in clips" desc="Blurred is blurred on every phone." wide="true">
       <rf:RfSegmented options="Show|Blur" />
     </rf:RfListRow>
-  </ui:ScrollView>
+    <rf:RfListRow label="Record your view" desc="For your recap. Clips stay on your phone." wide="true">
+      <rf:RfSegmented options="Yes|No" />
+    </rf:RfListRow>
+    <rf:RfListRow label="Mic audio" desc="Only in Cam Mode." class="rf-gal-last">
+      <rf:RfToggle a11y-label="Mic audio" disabled="true" disabled-reason="Only in Cam Mode" />
+    </rf:RfListRow>
+   </ui:ScrollView>
+   <rf:RfScrollFade />
+  </ui:VisualElement>
+  <ui:VisualElement class="{w(4)} rf-gal-col">
+    {st('<rf:RfButton variant="Primary" text="Continue" disabled="true" disabled-reason="Answer both first" />', "DISABLED UNTIL ANSWERED")}
+    {st('<ui:VisualElement class="rf-plate rf-gal-pad"><rf:RfSegmented options="Off|UI|All" selected="1" disabled="true" disabled-reason="This phone can&apos;t vibrate" /></ui:VisualElement>', "SEGMENTED · DISABLED", "rf-gal-mt")}
+    {st('<ui:VisualElement class="rf-plate rf-gal-pad"><rf:RfSlider value="0.6" ticks="11" steps="10" readout="true" disabled="true" disabled-reason="Set by the host" /></ui:VisualElement>', "SLIDER · DISABLED", "rf-gal-mt")}
+  </ui:VisualElement>
 </ui:VisualElement>
-""", utils='<rf:RfButton variant="Tertiary" inline="true" text="Reset tab" />')
+""")
 
-# 7. Errors: the error card in all five kinds (errors_v2), over two pages; a Hebrew name in a title.
+# 10, 11. Errors: the error card in all five kinds (errors_v2), over two pages; a Hebrew name in a
+# title. Cards in a row share one height, so their actions line up.
 page("errors", "When something goes wrong", f"""
-<ui:VisualElement class="rf-gal-row rf-gal-top">
+<ui:VisualElement class="rf-gal-row rf-gal-stretch">
   <rf:RfErrorCard icon="camera" kind="Full screen" title="Camera is off" body="ROOMFIRE can't see your room. Allow the camera in Settings." action="Open settings" />
   <rf:RfErrorCard icon="host" kind="Sheet" title="{MAYA}'s phone left" body="Holding the room for &lt;b&gt;0:38&lt;/b&gt;. Stay in place." action="Leave room" action-kind="Secondary" progress="0.84" />
-  <rf:RfErrorCard icon="scanret" kind="Banner · in match" title="Sync slipped" body="Shots may miss. Aim at a synced phone." action="Resync" />
+  <rf:RfErrorCard icon="scanret" kind="Banner" title="Sync slipped" body="Shots may miss. Aim at a synced phone." action="Resync" />
   <rf:RfErrorCard icon="clips" kind="Empty" title="No clips yet" body="Turn on RECORD YOUR VIEW, then play a match." action="Privacy" action-kind="Secondary" />
 </ui:VisualElement>
 """, utils="")
 
 page("errors-2", "When something goes wrong", f"""
-<ui:VisualElement class="rf-gal-row rf-gal-top">
-  <rf:RfErrorCard icon="thermal" kind="Toast · up to 6 s" title="Phone is hot" body="Effects lowered. Take a break soon." action="OK" action-kind="Tertiary" />
-  <rf:RfErrorCard icon="battery" kind="Toast · up to 6 s" title="Battery 12%" body="About 10 min of play left." action="OK" action-kind="Tertiary" />
+<ui:VisualElement class="rf-gal-row rf-gal-stretch">
+  <rf:RfErrorCard icon="thermal" kind="Toast" title="Phone is hot" body="Effects lowered. Take a break soon." action="OK" action-kind="Tertiary" />
+  <rf:RfErrorCard icon="battery" kind="Toast" title="Battery 12%" body="About 10 min of play left." action="OK" action-kind="Tertiary" />
   <rf:RfErrorCard icon="wifi" kind="Full screen" title="No local network" body="Phones can't find each other. Allow it in Settings." action="Open settings" />
   <rf:RfErrorCard icon="qr" kind="Sheet" title="Can't find the room" body="Join NOA's Wi-Fi, or type the room code." action="Type code" action-kind="Secondary" />
 </ui:VisualElement>
 """, utils="")
 
-# 8. Dialog on the focus scrim; bright room plates (and a disabled button). LARGE, LARGEST, bright,
+# 12. Dialog on the focus scrim; bright room plates (and a disabled button). LARGE, LARGEST, bright,
 # RTL and room are whole-gallery variants in both renderers (and toggles on a device).
 page("contrast", "Dialog, bright room", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-top">
@@ -245,13 +384,15 @@ page("contrast", "Dialog, bright room", f"""
   </ui:VisualElement>
   <ui:VisualElement class="{w(4)} rf-gal-bright rf-bright">
     <rf:RfSeat player="Dana" status="Synced" rec="true" />
-    <rf:RfArPlate player="Yoav" team="Ally" status="Synced" stem="0" />
+    <rf:RfSeat open="true" locked="true" />
+    <rf:RfArPlate player="Yoav" team="Ally" status="Synced" stem="48" />
     <rf:RfButton class="rf-gal-mt" variant="Primary" text="Start match" disabled="true" disabled-reason="Need 1 more player" />
   </ui:VisualElement>
 </ui:VisualElement>
 """)
 
-# 9. Join steps: the progress stepper at each step (the 12-segment meter while syncing).
+# 13. Join steps: the progress stepper at each step (the 12-segment meter while syncing). A step
+# changes colour and mark, never position.
 page("join", "Join steps", f"""
 <rf:RfProgressStepper class="rf-gal-pstep" step="0" />
 <rf:RfProgressStepper class="rf-gal-pstep" step="1" />
@@ -259,7 +400,36 @@ page("join", "Join steps", f"""
 <rf:RfProgressStepper class="rf-gal-pstep" step="3" />
 """)
 
-# 10. Motion: on a device, RfGalleryHost runs a live RfShell in the stage below (push, pop, dialog,
+# 14. Names at the cap (12): the widest Latin names, a 12-letter Hebrew name and a run of W, in every
+# place a name goes. The seat ellipsises; the plate, toast, primary sub-line and titles carry it whole.
+LONG = ("Konstantinos", "Bartholomews", "שמואליקובסקי", "WWWWWWWWWWWW")
+HE = FSI + LONG[2] + PDI
+page("names", "Names at the cap", f"""
+<ui:VisualElement class="rf-gal-row rf-gal-top">
+  <ui:VisualElement class="rf-gal-seats">
+    <rf:RfSeat player="{LONG[0]}" status="Host" rec="true" you="true" interactive="true" kit="rf-gal-kit--corvin" />
+    <rf:RfSeat player="{LONG[1]}" status="NeedsSync" rec="true" face="Blurred" />
+    <rf:RfSeat player="{LONG[2]}" status="Synced" rec="true" kit="rf-gal-kit--halden" />
+    <rf:RfSeat player="{LONG[3]}" status="Syncing" sync="4" />
+  </ui:VisualElement>
+  <ui:VisualElement class="rf-gal-grow rf-gal-scrollbox">
+   <ui:ScrollView class="rf-gal-scroll" vertical-scroller-visibility="Hidden">
+    <ui:VisualElement class="rf-gal-plates">
+      <rf:RfArPlate player="{LONG[1]}" team="Ally" status="NeedsSync" stem="0" />
+      <rf:RfArPlate player="{LONG[2]}" team="Enemy" status="AtBase" stem="0" />
+      <rf:RfArPlate player="{LONG[3]}" team="Enemy" mvp="true" />
+    </ui:VisualElement>
+    <rf:RfToastHost class="rf-gal-inline" preview-text="{LONG[0]} and 2 others joined" />
+    <rf:RfToastHost class="rf-gal-inline rf-gal-mt" preview-text="{HE} joined" />
+    <rf:RfButton class="{w(3)} rf-gal-mt" variant="Primary" text="Play again" sub="Waiting for {LONG[1]}, {HE}" />
+   </ui:ScrollView>
+   <rf:RfScrollFade />
+  </ui:VisualElement>
+  <rf:RfErrorCard icon="host" kind="Sheet" title="{LONG[1]}'s phone left" body="Holding the room for &lt;b&gt;0:38&lt;/b&gt;. Stay in place." action="Leave room" action-kind="Secondary" />
+</ui:VisualElement>
+""")
+
+# 15. Motion: on a device, RfGalleryHost runs a live RfShell in the stage below (push, pop, dialog,
 # sheet, toast, bracket snap, seat join); the renderers show the controls at rest.
 page("motion", "Motion", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-wrap" name="motion-controls">
@@ -272,7 +442,7 @@ page("motion", "Motion", f"""
   <rf:RfButton name="motion-join" variant="Secondary" inline="true" text="Join" />
 </ui:VisualElement>
 <ui:VisualElement name="motion-stage" class="rf-gal-stage">
-  <rf:RfSeat name="motion-seat" class="rf-gal-stage__seat" player="Noa" status="Synced" you="true" />
+  <rf:RfSeat name="motion-seat" class="rf-gal-stage__seat" player="Noa" status="Synced" you="true" interactive="true" />
 </ui:VisualElement>
 """)
 

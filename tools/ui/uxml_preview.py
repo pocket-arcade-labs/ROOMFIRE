@@ -109,6 +109,12 @@ def caps(s):
     return "".join(out)
 
 
+def name(s):
+    """A name alone in its label (seat, plate): UiText.Caps of the cleaned name, no isolates (they would
+    hide the name's own direction from the paragraph, so a long Hebrew name would ellipsise its start)."""
+    return caps((s or "").strip())
+
+
 def panel_size(w, h):
     """PanelSettings ScaleWithScreenSize, match 0.5: scale = sqrt(w/1920 * h/1080)."""
     scale = ((w / REFERENCE[0]) * (h / REFERENCE[1])) ** 0.5
@@ -376,7 +382,7 @@ def x_RfSeat(a):
     n = Node("RfSeat", "rf-seat")
     body = el(n, "rf-seat__body").hide(is_open)
     l1 = el(body, "rf-seat__l1")
-    label(l1, caps(a.get("player", "")), "rf-seat__name rf-t-name")
+    label(l1, name(a.get("player", "")), "rf-seat__name rf-t-name")
     marks = el(l1, "rf-seat__marks")
     icon(marks, "faceblur" if face == "Blurred" else "face", 0, "rf-seat__face rf-ic-32").hide(face == "None")
     icon(marks, "rec", 24, "rf-recdot").hide(not b(a, "rec"))
@@ -396,6 +402,7 @@ def x_RfSeat(a):
     n.cls("rf-seat--open", is_open).cls("rf-seat--locked", is_open and locked)
     n.cls("rf-seat--no-kit", status in ("Syncing", "NeedsSync", "Reconnecting"))
     n.cls("rf-seat--warn", status == "Reconnecting").cls("rf-seat--syncing", status == "Syncing")
+    n.cls("rf-seat--static", not b(a, "interactive"))
     if you:
         n.add(x_RfBrackets({}, "Tight")).hide(is_open)
     return n
@@ -406,8 +413,12 @@ def x_RfArPlate(a):
     n = Node("RfArPlate", "rf-arplate")
     p = el(n, "rf-arplate__plate")
     mark(p, team)
-    label(p, caps(a.get("player", "")), "rf-arplate__name rf-t-name")
-    p.add(status_tag("None" if mvp else status, i(a, "sync", 0)))
+    label(p, name(a.get("player", "")), "rf-arplate__name rf-t-name")
+    syncing = not mvp and status == "Syncing"
+    sync = min(12, max(0, i(a, "sync", 0)))
+    p.add(status_tag("None" if mvp or syncing else status, sync))
+    p.add(x_RfMeter({"compact": "true", "value": str(sync)})).cls("rf-arplate__meter").hide(not syncing)
+    label(p, S("seat.sync_count", sync), "rf-arplate__count rf-t-data").hide(not syncing)
     p.add(x_RfTag({"variant": "Ink", "text": S("plate.mvp")})).hide(not mvp)
     stem = el(n, "rf-arplate__stem")
     if "stem" in a:
@@ -429,11 +440,13 @@ def x_RfProgressStepper(a):
             el(n, "rf-pstep__sep")
         s = el(n, "rf-pstep__step")
         s.cls("rf-pstep__step--done", k < step).cls("rf-pstep__step--now", k == step).cls("rf-pstep__step--todo", k > step)
-        icon(s, "check", 0, "rf-ic-32").hide(not k < step)
+        ck = icon(s, "check", 0, "rf-ic-32")
+        if not k < step:
+            ck.style["visibility"] = "hidden"
         label(s, caps(name), "rf-pstep__text rf-t-label")
         if k == 2:
-            m = n.add(x_RfMeter({"value": a.get("sync", "0")}))
-            m.cls("rf-pstep__meter").hide(step != 2)
+            v = 0 if step < 2 else min(12, max(0, i(a, "sync", 0))) if step == 2 else 12
+            n.add(x_RfMeter({"value": str(v)})).cls("rf-pstep__meter")
     return n
 
 
@@ -443,6 +456,7 @@ def x_RfModeCard(a):
     best = not off and best_for > 0
     n = Node("RfModeCard", "rf-mode")
     el(n, "rf-rail").hide(not b(a, "current"))
+    el(n, "rf-inset")
     icon(n, a.get("icon"), 64, "rf-mode__icon")
     label(n, caps(a.get("mode", "")), "rf-mode__name rf-t-ctitle")
     foot = el(n, "rf-mode__foot")
@@ -457,8 +471,10 @@ def x_RfModeCard(a):
 def x_RfWeaponCard(a):
     n = Node("RfWeaponCard", "rf-weapon")
     el(n, "rf-rail").hide(not b(a, "equipped"))
+    el(n, "rf-inset")
     label(n, caps(a.get("weapon-class", "")), "rf-weapon__class rf-t-eyebrow")
     img = el(n, "rf-weapon__img")
+    img.style["width"] = f"{min(1.0, max(0.2, f(a, 'length', 1.0))) * 100:g}%"
     if a.get("image"):
         png = os.path.join(REPO, "Assets", "Roomfire", "Resources", a["image"] + ".png")
         img.style.update({"background-image": f'url("file://{png}")', "background-size": "contain",
@@ -475,11 +491,12 @@ def x_RfValueStepper(a):
     n = Node("RfValueStepper", "rf-stepper")
     label(n, caps(a.get("label", "")), "rf-stepper__name rf-t-label")
     ctl = el(n, "rf-stepper__ctl")
-    ctl.add(x_RfIconButton({"icon": "minus", "secondary": "true", "disabled": str(not v > lo).lower()}))
+    off = b(a, "disabled")
+    ctl.add(x_RfIconButton({"icon": "minus", "secondary": "true", "disabled": str(off or not v > lo).lower()}))
     txt = f"{v // 60}:{v % 60:02d}" if a.get("format") == "MinutesSeconds" else str(v)
     label(ctl, txt, "rf-stepper__value rf-t-data rf-t-data--48")
-    ctl.add(x_RfIconButton({"icon": "plus", "secondary": "true", "disabled": str(not v < hi).lower()}))
-    n.cls("rf-stepper--auto", b(a, "auto"))
+    ctl.add(x_RfIconButton({"icon": "plus", "secondary": "true", "disabled": str(off or not v < hi).lower()}))
+    n.cls("rf-stepper--auto", b(a, "auto")).cls("rf-off", off)
     return n
 
 
@@ -487,16 +504,21 @@ def x_RfToggle(a):
     n = Node("RfToggle", "rf-toggle")
     el(n, "rf-toggle__knob")
     hit(n, 96)
-    n.cls("rf-toggle--on", b(a, "on"))
+    n.cls("rf-toggle--on", b(a, "on")).cls("rf-off", b(a, "disabled"))
     return n
 
 
 def x_RfSegmented(a):
     n = Node("RfSegmented", "rf-seg")
     sel = i(a, "selected", -1)  # nothing preselected unless asked (consent is a forced choice)
+    samples = b(a, "size-samples")
+    n.cls("rf-off", b(a, "disabled"))
     for k, opt in enumerate(a.get("options", "").split("|")):
         it = el(n, "rf-seg__item" + (" rf-seg__item--first" if k == 0 else ""))
-        label(it, caps(opt), "rf-seg__text rf-t-label")
+        if samples:
+            label(it, opt, f"rf-seg__text rf-t-label rf-seg__text--s{min(k, 2)}")
+        else:
+            label(it, caps(opt), "rf-seg__text rf-t-label")
         el(it, "rf-seg__under")
         el(it, "rf-hitband rf-seg__hit")
         it.cls("rf-seg__item--on", k == sel)
@@ -505,6 +527,7 @@ def x_RfSegmented(a):
 
 def x_RfTabList(a):
     n = Node("RfTabList", "rf-tabs")
+    n.cls("rf-off", b(a, "disabled"))
     sel = i(a, "selected", 0)
     for k, spec in enumerate(a.get("tabs", "").split("|")):
         bits = spec.split(":")
@@ -518,6 +541,7 @@ def x_RfTabList(a):
 
 def x_RfBandTabs(a):
     n = Node("RfBandTabs", "rf-btabs")
+    n.cls("rf-off", b(a, "disabled"))
     sel = i(a, "selected", 0)
     for k, name in enumerate(a.get("tabs", "").split("|")):
         t = el(n, "rf-btab")
@@ -534,6 +558,7 @@ def x_RfSlider(a):
     if steps > 0:
         v = round(v * steps) / steps
     n = Node("RfSlider", "rf-slider")
+    n.cls("rf-off", b(a, "disabled"))
     area = el(n, "rf-slider__area")
     el(area, "rf-slider__track")
     el(area, "rf-slider__fill").style["scale"] = f"{v:g} 1"
@@ -560,10 +585,11 @@ def x_RfField(a):
     msg = el(n, "rf-field__msg")
     count = counter and mx > 0
     icon(msg, "warn", 0, "rf-ic-32").hide(not err)
-    label(msg, err, "rf-field__error rf-t-label").hide(not err)
+    label(msg, err, "rf-field__error rf-t-body").hide(not err)
     label(msg, f"{len(value)}/{mx}" if count else "", "rf-field__count rf-t-data").hide(not count)
     msg.hide(not (err or count))
     box.cls("rf-field--error", bool(err)).cls("rf-field--focus", b(a, "focused"))
+    n.cls("rf-fieldc--error", bool(err))
     return n
 
 
@@ -580,7 +606,7 @@ def x_RfListRow(a):
 def x_RfNoticePlate(a):
     compact = b(a, "compact")
     n = Node("RfNoticePlate", "rf-notice")
-    icon(n, a.get("icon", "info"), 0, "rf-notice__icon " + ("rf-ic-32" if compact else "rf-ic-40"))
+    icon(n, a.get("icon", "info"), 0, "rf-notice__icon " + ("rf-ic-32" if compact else "rf-ic-40")).cls("rf-notice__icon--rec", a.get("icon") == "rec")
     col = el(n, "rf-notice__col")
     label(col, caps(a.get("label", "")), "rf-notice__label rf-t-label").hide(not a.get("label"))
     label(col, a.get("text", ""), "rf-notice__text rf-t-body rf-t-body--ink").hide(not a.get("text"))
@@ -629,6 +655,14 @@ def x_RfErrorCard(a):
     p = f(a, "progress", -1)
     pr = el(n, "rf-ecard__progress").hide(p < 0)
     pr.style["scale"] = f"{min(1, max(0, p)):g} 1"
+    return n
+
+
+def x_RfScrollFade(a):
+    """RfScrollFade: clear to --rf-fade-color over the viewport's bottom 64, while the scroll view before
+    it has more below (the page script hides it otherwise, as RfScrollFade.Refresh does)."""
+    n = Node("RfScrollFade", "rf-scrollfade")
+    n.style["background-image"] = "linear-gradient(rgba(0, 0, 0, 0), var(--rf-fade-color))"
     return n
 
 
@@ -820,9 +854,9 @@ html, body { margin: 0; padding: 0; background: #000; }
       }
 #rf-panel { font-size: 12px; white-space: pre-wrap; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
       font-kerning: normal; font-variant-ligatures: none; color: #000; }
-:where(ut-label) { justify-content: var(--ut-valign, flex-start); direction: ltr;
+:where(ut-label) { justify-content: var(--ut-valign, flex-start); direction: ltr; overflow-wrap: break-word;
       unicode-bidi: var(--ut-bidi, bidi-override); font-variant-ligatures: var(--ut-liga, none); }
-ut-run { display: block; }
+ut-run { display: block; max-width: 100%; overflow: inherit; text-overflow: inherit; unicode-bidi: inherit; }
 ut-label b { font-family: "RF-SairaSemiCondensed-Bold", "RF-RubikHebrew-Bold", sans-serif; font-weight: normal; }
 :where(ut-rficon) > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
 """
@@ -876,8 +910,9 @@ def to_html(n, depth=0):
         # SemiCondensed Bold, as in "Holding the room for <b>0:38</b>"). The text sits in one block so
         # inline runs stay in the line (a label is a flex box).
         inner = html.escape(n.text).replace("&lt;b&gt;", "<b>").replace("&lt;/b&gt;", "</b>")
-        if "<b>" in inner:
-            inner = f"<ut-run>{inner}</ut-run>"
+        # One block run per label: inline <b> runs stay in the line, and a label with overflow hidden
+        # and text-overflow ellipsis ellipsises its text as UI Toolkit does (a flex box would not).
+        inner = f"<ut-run>{inner}</ut-run>" if inner else ""
     inner += "".join(to_html(c, depth + 1) for c in n.children)
     tag = "ut-" + n.type.lower()
     return f"<{tag}{attrs}>{inner}</{tag}>"
@@ -917,10 +952,27 @@ VARIANTS = {
     "xl": (("rf-text--xl",), ""),
     "bright": (("rf-bright",), ""),  # Gallery.uss sets the bright ground, as on a device
     "rtl": (("rtl",), ""),
-    "room": ((), ".rf-gal-page { background-color: rgba(0, 0, 0, 0); }"),
+    "room": (("rf-gal--room",), ".rf-gal-page { background-color: rgba(0, 0, 0, 0); }"),
     "reduce": (("rf-reduce-motion",), ""),
 }
 VARIANT_CLASSES = sorted({c for classes, _ in VARIANTS.values() for c in classes})
+
+
+# RfScrollFade.Refresh: a fade shows only while the scroll view before it runs past its bottom edge.
+PAGE_SCRIPT = """
+window.rfLayout = () => {
+  for (const f of document.querySelectorAll('ut-rfscrollfade')) {
+    let sv = f.previousElementSibling;
+    while (sv && !sv.classList.contains('unity-scroll-view')) sv = sv.previousElementSibling;
+    if (!sv) sv = f.parentElement.querySelector('.unity-scroll-view');
+    const vp = sv && sv.querySelector('.unity-scroll-view__content-viewport');
+    const cc = sv && sv.querySelector('.unity-scroll-view__content-container');
+    const more = vp && cc && cc.getBoundingClientRect().bottom - vp.getBoundingClientRect().bottom > 1;
+    f.style.visibility = more ? 'visible' : 'hidden';
+  }
+};
+document.fonts.ready.then(window.rfLayout);
+"""
 
 
 def page_html(nodes, css, panel_w, panel_h, hair, variant="default", backdrop=None):
@@ -938,7 +990,8 @@ def page_html(nodes, css, panel_w, panel_h, hair, variant="default", backdrop=No
         ground = (f"background: linear-gradient(rgba(14,15,16,.42), rgba(14,15,16,.42)), "
                   f"url('file://{html.escape(os.path.abspath(backdrop))}') center / cover no-repeat;")
     return (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{BASE_CSS}\n{font_faces()}\n{css}\n{extra}</style></head>'
-            f'<body><ut-panel id="rf-panel" class="ut" style="width:{panel_w}px;height:{panel_h}px;{ground}">{body}</ut-panel></body></html>')
+            f'<body><ut-panel id="rf-panel" class="ut" style="width:{panel_w}px;height:{panel_h}px;{ground}">{body}</ut-panel>'
+            f'<script>{PAGE_SCRIPT}</script></body></html>')
 
 
 def main():
