@@ -38,17 +38,17 @@
     "lump_band_area": 0.744
    },
    "fp_seen": {
-    "area_cm2": 262.9,
-    "texel_density_px_cm": 50.1,
-    "metallic_coverage": 0.0197,
-    "rough_p50": 0.531,
-    "rough_std": 0.095,
-    "bake_error_area": 0.0313,
-    "lump_measured_share": 0.441,
-    "lump_p50_deg": 1.48,
-    "lump_p75_deg": 3.41,
-    "lumpy_area": 0.397,
-    "lump_band_area": 0.539
+    "area_cm2": 250.4,
+    "texel_density_px_cm": 50.2,
+    "metallic_coverage": 0.0207,
+    "rough_p50": 0.536,
+    "rough_std": 0.096,
+    "bake_error_area": 0.0328,
+    "lump_measured_share": 0.444,
+    "lump_p50_deg": 1.52,
+    "lump_p75_deg": 3.48,
+    "lumpy_area": 0.404,
+    "lump_band_area": 0.551
    },
    "occlusion_in_ms_green": false,
    "occlusion_map": true
@@ -83,31 +83,30 @@
    "aspects": {
     "2.17": {
      "muzzle_screen": [
-      0.593,
-      0.668
+      0.604,
+      0.609
      ],
-     "bore_deg": 16.5,
-     "tip_px": 106,
-     "tip_px_unoccluded": 2619
+     "bore_deg": 18.2,
+     "tip_px": 121,
+     "tip_px_unoccluded": 2596
     },
     "1.78": {
      "muzzle_screen": [
-      0.575,
-      0.668
+      0.586,
+      0.609
      ],
-     "bore_deg": 14.6,
-     "tip_px": 93,
-     "tip_px_unoccluded": 2661
+     "bore_deg": 16.3,
+     "tip_px": 99,
+     "tip_px_unoccluded": 2639
     }
    },
    "hands": true,
    "fails": [],
-   "warnings": [
-    "hip: bore 14.6 deg on 1.78:1 (target 15)"
-   ],
+   "warnings": [],
    "self_test_missed": []
   },
   "pass": false,
+  "muzzle_pass": true,
   "fails": [
    "1 open edges (0.8 mm)",
    "3 non-manifold edges",
@@ -115,8 +114,8 @@
    "bake error area 1.86% > 0.50%",
    "lumpy: all median residual 1.43 deg > 0.80",
    "lumpy: all 74% of the area in the lump band [0.5, 4.0] deg > 30%",
-   "lumpy: fp_seen median residual 1.48 deg > 0.80",
-   "lumpy: fp_seen 54% of the area in the lump band [0.5, 4.0] deg > 30%"
+   "lumpy: fp_seen median residual 1.52 deg > 0.80",
+   "lumpy: fp_seen 55% of the area in the lump band [0.5, 4.0] deg > 30%"
   ]
  },
  "CorvinAR7": {
@@ -158,17 +157,17 @@
     "lump_band_area": 0.105
    },
    "fp_seen": {
-    "area_cm2": 527.9,
-    "texel_density_px_cm": 52.8,
-    "metallic_coverage": 0.0945,
+    "area_cm2": 540.0,
+    "texel_density_px_cm": 52.6,
+    "metallic_coverage": 0.0912,
     "rough_p50": 0.497,
-    "rough_std": 0.077,
+    "rough_std": 0.076,
     "bake_error_area": 0.0022,
-    "lump_measured_share": 0.454,
+    "lump_measured_share": 0.458,
     "lump_p50_deg": 0.12,
-    "lump_p75_deg": 0.38,
-    "lumpy_area": 0.13,
-    "lump_band_area": 0.116
+    "lump_p75_deg": 0.37,
+    "lumpy_area": 0.124,
+    "lump_band_area": 0.113
    },
    "occlusion_in_ms_green": true,
    "occlusion_map": false
@@ -256,21 +255,21 @@
    "aspects": {
     "2.17": {
      "muzzle_screen": [
-      0.6,
-      0.68
+      0.601,
+      0.608
      ],
-     "bore_deg": 17.1,
-     "tip_px": 354,
-     "tip_px_unoccluded": 1368
+     "bore_deg": 18.0,
+     "tip_px": 377,
+     "tip_px_unoccluded": 1362
     },
     "1.78": {
      "muzzle_screen": [
-      0.583,
-      0.68
+      0.584,
+      0.608
      ],
-     "bore_deg": 15.2,
-     "tip_px": 308,
-     "tip_px_unoccluded": 1380
+     "bore_deg": 16.2,
+     "tip_px": 335,
+     "tip_px_unoccluded": 1377
     }
    },
    "hands": true,
@@ -279,6 +278,7 @@
    "self_test_missed": []
   },
   "pass": true,
+  "muzzle_pass": true,
   "fails": []
  },
  "HaldenPDW4": {
@@ -320,17 +320,17 @@
     "lump_band_area": 0.63
    },
    "fp_seen": {
-    "area_cm2": 461.3,
+    "area_cm2": 459.1,
     "texel_density_px_cm": 57.1,
-    "metallic_coverage": 0.8169,
+    "metallic_coverage": 0.8035,
     "rough_p50": 0.529,
     "rough_std": 0.078,
-    "bake_error_area": 0.0198,
-    "lump_measured_share": 0.441,
-    "lump_p50_deg": 2.47,
+    "bake_error_area": 0.02,
+    "lump_measured_share": 0.44,
+    "lump_p50_deg": 2.48,
     "lump_p75_deg": 5.18,
-    "lumpy_area": 0.568,
-    "lump_band_area": 0.593
+    "lumpy_area": 0.571,
+    "lump_band_area": 0.591
    },
    "occlusion_in_ms_green": false,
    "occlusion_map": true
@@ -365,21 +365,21 @@
    "aspects": {
     "2.17": {
      "muzzle_screen": [
-      0.607,
-      0.699
+      0.623,
+      0.63
      ],
-     "bore_deg": 20.5,
-     "tip_px": 810,
-     "tip_px_unoccluded": 4331
+     "bore_deg": 20.6,
+     "tip_px": 806,
+     "tip_px_unoccluded": 4349
     },
     "1.78": {
      "muzzle_screen": [
-      0.588,
-      0.699
+      0.606,
+      0.63
      ],
-     "bore_deg": 18.4,
-     "tip_px": 690,
-     "tip_px_unoccluded": 4239
+     "bore_deg": 18.7,
+     "tip_px": 704,
+     "tip_px_unoccluded": 4266
     }
    },
    "hands": true,
@@ -388,13 +388,14 @@
    "self_test_missed": []
   },
   "pass": false,
+  "muzzle_pass": true,
   "fails": [
    "hot texel density 57 px/cm < 100",
    "bake error area 1.73% > 0.50%",
    "metal under polymer handguard: 1.0% metallic",
    "lumpy: all median residual 2.27 deg > 0.80",
    "lumpy: all 63% of the area in the lump band [0.5, 4.0] deg > 30%",
-   "lumpy: fp_seen median residual 2.47 deg > 0.80",
+   "lumpy: fp_seen median residual 2.48 deg > 0.80",
    "lumpy: fp_seen 59% of the area in the lump band [0.5, 4.0] deg > 30%"
   ]
  },
@@ -437,17 +438,17 @@
     "lump_band_area": 0.531
    },
    "fp_seen": {
-    "area_cm2": 617.9,
+    "area_cm2": 622.5,
     "texel_density_px_cm": 40.8,
     "metallic_coverage": 0.0,
-    "rough_p50": 0.551,
+    "rough_p50": 0.549,
     "rough_std": 0.065,
-    "bake_error_area": 0.0132,
-    "lump_measured_share": 0.462,
-    "lump_p50_deg": 1.96,
-    "lump_p75_deg": 4.5,
-    "lumpy_area": 0.494,
-    "lump_band_area": 0.561
+    "bake_error_area": 0.0134,
+    "lump_measured_share": 0.452,
+    "lump_p50_deg": 1.91,
+    "lump_p75_deg": 4.34,
+    "lumpy_area": 0.485,
+    "lump_band_area": 0.578
    },
    "occlusion_in_ms_green": false,
    "occlusion_map": true
@@ -482,31 +483,30 @@
    "aspects": {
     "2.17": {
      "muzzle_screen": [
-      0.584,
-      0.66
+      0.602,
+      0.579
      ],
-     "bore_deg": 15.9,
-     "tip_px": 216,
-     "tip_px_unoccluded": 1209
+     "bore_deg": 18.1,
+     "tip_px": 251,
+     "tip_px_unoccluded": 1153
     },
     "1.78": {
      "muzzle_screen": [
-      0.566,
-      0.66
+      0.581,
+      0.579
      ],
-     "bore_deg": 14.1,
-     "tip_px": 191,
-     "tip_px_unoccluded": 1220
+     "bore_deg": 16.0,
+     "tip_px": 220,
+     "tip_px_unoccluded": 1165
     }
    },
    "hands": true,
    "fails": [],
-   "warnings": [
-    "hip: bore 14.1 deg on 1.78:1 (target 15)"
-   ],
+   "warnings": [],
    "self_test_missed": []
   },
   "pass": false,
+  "muzzle_pass": true,
   "fails": [
    "2 non-manifold edges",
    "hot texel density 41 px/cm < 100",
@@ -515,8 +515,8 @@
    "metallic coverage 0.0% outside 0.1-60.0%",
    "lumpy: all median residual 2.34 deg > 0.80",
    "lumpy: all 53% of the area in the lump band [0.5, 4.0] deg > 30%",
-   "lumpy: fp_seen median residual 1.96 deg > 0.80",
-   "lumpy: fp_seen 56% of the area in the lump band [0.5, 4.0] deg > 30%"
+   "lumpy: fp_seen median residual 1.91 deg > 0.80",
+   "lumpy: fp_seen 58% of the area in the lump band [0.5, 4.0] deg > 30%"
   ]
  },
  "TallowDMR": {
@@ -558,17 +558,17 @@
     "lump_band_area": 0.412
    },
    "fp_seen": {
-    "area_cm2": 363.8,
+    "area_cm2": 356.5,
     "texel_density_px_cm": 54.1,
     "metallic_coverage": 0.0,
-    "rough_p50": 0.57,
+    "rough_p50": 0.568,
     "rough_std": 0.064,
-    "bake_error_area": 0.0264,
-    "lump_measured_share": 0.483,
-    "lump_p50_deg": 1.51,
-    "lump_p75_deg": 5.08,
-    "lumpy_area": 0.451,
-    "lump_band_area": 0.41
+    "bake_error_area": 0.0268,
+    "lump_measured_share": 0.472,
+    "lump_p50_deg": 1.71,
+    "lump_p75_deg": 5.44,
+    "lumpy_area": 0.471,
+    "lump_band_area": 0.409
    },
    "occlusion_in_ms_green": false,
    "occlusion_map": true
@@ -603,31 +603,30 @@
    "aspects": {
     "2.17": {
      "muzzle_screen": [
-      0.575,
-      0.651
+      0.576,
+      0.576
      ],
-     "bore_deg": 15.2,
-     "tip_px": 219,
-     "tip_px_unoccluded": 1121
+     "bore_deg": 17.2,
+     "tip_px": 248,
+     "tip_px_unoccluded": 1136
     },
     "1.78": {
      "muzzle_screen": [
-      0.556,
-      0.651
+      0.555,
+      0.576
      ],
-     "bore_deg": 13.5,
-     "tip_px": 188,
-     "tip_px_unoccluded": 1113
+     "bore_deg": 15.4,
+     "tip_px": 225,
+     "tip_px_unoccluded": 1129
     }
    },
    "hands": true,
    "fails": [],
-   "warnings": [
-    "hip: bore 13.5 deg on 1.78:1 (target 15)"
-   ],
+   "warnings": [],
    "self_test_missed": []
   },
   "pass": false,
+  "muzzle_pass": true,
   "fails": [
    "3 open edges (4.4 mm)",
    "6 non-manifold edges",
@@ -635,7 +634,7 @@
    "bake error area 0.82% > 0.50%",
    "metallic coverage 0.0% outside 0.1-60.0%",
    "lumpy: all 41% of the area in the lump band [0.5, 4.0] deg > 30%",
-   "lumpy: fp_seen median residual 1.51 deg > 0.80",
+   "lumpy: fp_seen median residual 1.71 deg > 0.80",
    "lumpy: fp_seen 41% of the area in the lump band [0.5, 4.0] deg > 30%"
   ]
  },
@@ -678,16 +677,16 @@
     "lump_band_area": 0.434
    },
    "fp_seen": {
-    "area_cm2": 191.3,
+    "area_cm2": 191.7,
     "texel_density_px_cm": 45.9,
-    "metallic_coverage": 0.3594,
+    "metallic_coverage": 0.3686,
     "rough_p50": 0.537,
     "rough_std": 0.076,
-    "bake_error_area": 0.0255,
-    "lump_measured_share": 0.234,
-    "lump_p50_deg": 2.2,
-    "lump_p75_deg": 10.11,
-    "lumpy_area": 0.512,
+    "bake_error_area": 0.0253,
+    "lump_measured_share": 0.233,
+    "lump_p50_deg": 2.26,
+    "lump_p75_deg": 10.15,
+    "lumpy_area": 0.515,
     "lump_band_area": 0.445
    },
    "occlusion_in_ms_green": false,
@@ -720,21 +719,21 @@
    "aspects": {
     "2.17": {
      "muzzle_screen": [
-      0.637,
-      0.616
+      0.638,
+      0.604
      ],
-     "bore_deg": 20.6,
-     "tip_px": 964,
-     "tip_px_unoccluded": 6665
+     "bore_deg": 21.0,
+     "tip_px": 975,
+     "tip_px_unoccluded": 6661
     },
     "1.78": {
      "muzzle_screen": [
-      0.63,
-      0.616
+      0.631,
+      0.604
      ],
-     "bore_deg": 18.6,
-     "tip_px": 767,
-     "tip_px_unoccluded": 6623
+     "bore_deg": 19.1,
+     "tip_px": 775,
+     "tip_px_unoccluded": 6642
     }
    },
    "hands": true,
@@ -743,6 +742,7 @@
    "self_test_missed": []
   },
   "pass": false,
+  "muzzle_pass": true,
   "fails": [
    "maps 2048 px < 4096",
    "2 open edges (0.4 mm)",
@@ -752,7 +752,7 @@
    "bake error area 2.07% > 0.50%",
    "lumpy: all median residual 2.84 deg > 0.80",
    "lumpy: all 43% of the area in the lump band [0.5, 4.0] deg > 30%",
-   "lumpy: fp_seen median residual 2.20 deg > 0.80",
+   "lumpy: fp_seen median residual 2.26 deg > 0.80",
    "lumpy: fp_seen 44% of the area in the lump band [0.5, 4.0] deg > 30%"
   ]
  }

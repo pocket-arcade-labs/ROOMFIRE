@@ -60,17 +60,17 @@
    "lump_band_area": 0.531
   },
   "fp_seen": {
-   "area_cm2": 617.9,
+   "area_cm2": 622.5,
    "texel_density_px_cm": 40.8,
    "metallic_coverage": 0.0,
-   "rough_p50": 0.551,
+   "rough_p50": 0.549,
    "rough_std": 0.065,
-   "bake_error_area": 0.0132,
-   "lump_measured_share": 0.462,
-   "lump_p50_deg": 1.96,
-   "lump_p75_deg": 4.5,
-   "lumpy_area": 0.494,
-   "lump_band_area": 0.561
+   "bake_error_area": 0.0134,
+   "lump_measured_share": 0.452,
+   "lump_p50_deg": 1.91,
+   "lump_p75_deg": 4.34,
+   "lumpy_area": 0.485,
+   "lump_band_area": 0.578
   },
   "occlusion_in_ms_green": false,
   "occlusion_map": true
@@ -367,28 +367,26 @@
   "aspects": {
    "2.17": {
     "muzzle_screen": [
-     0.584,
-     0.66
+     0.602,
+     0.579
     ],
-    "bore_deg": 15.9,
-    "tip_px": 216,
-    "tip_px_unoccluded": 1209
+    "bore_deg": 18.1,
+    "tip_px": 251,
+    "tip_px_unoccluded": 1153
    },
    "1.78": {
     "muzzle_screen": [
-     0.566,
-     0.66
+     0.581,
+     0.579
     ],
-    "bore_deg": 14.1,
-    "tip_px": 191,
-    "tip_px_unoccluded": 1220
+    "bore_deg": 16.0,
+    "tip_px": 220,
+    "tip_px_unoccluded": 1165
    }
   },
   "hands": true,
   "fails": [],
-  "warnings": [
-   "hip: bore 14.1 deg on 1.78:1 (target 15)"
-  ],
+  "warnings": [],
   "self_test_missed": []
  },
  "turntable": "docs/art/quality_gate/morrowm60r_turntable.jpg",
@@ -400,11 +398,10 @@
   "metallic coverage 0.0% outside 0.1-60.0%",
   "lumpy: all median residual 2.34 deg > 0.80",
   "lumpy: all 53% of the area in the lump band [0.5, 4.0] deg > 30%",
-  "lumpy: fp_seen median residual 1.96 deg > 0.80",
-  "lumpy: fp_seen 56% of the area in the lump band [0.5, 4.0] deg > 30%"
+  "lumpy: fp_seen median residual 1.91 deg > 0.80",
+  "lumpy: fp_seen 58% of the area in the lump band [0.5, 4.0] deg > 30%"
  ],
- "warnings": [
-  "muzzle: hip: bore 14.1 deg on 1.78:1 (target 15)"
- ],
- "pass": false
+ "warnings": [],
+ "pass": false,
+ "muzzle_pass": true
 }

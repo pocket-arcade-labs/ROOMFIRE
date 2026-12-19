@@ -66,17 +66,17 @@
    "lump_band_area": 0.412
   },
   "fp_seen": {
-   "area_cm2": 363.8,
+   "area_cm2": 356.5,
    "texel_density_px_cm": 54.1,
    "metallic_coverage": 0.0,
-   "rough_p50": 0.57,
+   "rough_p50": 0.568,
    "rough_std": 0.064,
-   "bake_error_area": 0.0264,
-   "lump_measured_share": 0.483,
-   "lump_p50_deg": 1.51,
-   "lump_p75_deg": 5.08,
-   "lumpy_area": 0.451,
-   "lump_band_area": 0.41
+   "bake_error_area": 0.0268,
+   "lump_measured_share": 0.472,
+   "lump_p50_deg": 1.71,
+   "lump_p75_deg": 5.44,
+   "lumpy_area": 0.471,
+   "lump_band_area": 0.409
   },
   "occlusion_in_ms_green": false,
   "occlusion_map": true
@@ -451,28 +451,26 @@
   "aspects": {
    "2.17": {
     "muzzle_screen": [
-     0.575,
-     0.651
+     0.576,
+     0.576
     ],
-    "bore_deg": 15.2,
-    "tip_px": 219,
-    "tip_px_unoccluded": 1121
+    "bore_deg": 17.2,
+    "tip_px": 248,
+    "tip_px_unoccluded": 1136
    },
    "1.78": {
     "muzzle_screen": [
-     0.556,
-     0.651
+     0.555,
+     0.576
     ],
-    "bore_deg": 13.5,
-    "tip_px": 188,
-    "tip_px_unoccluded": 1113
+    "bore_deg": 15.4,
+    "tip_px": 225,
+    "tip_px_unoccluded": 1129
    }
   },
   "hands": true,
   "fails": [],
-  "warnings": [
-   "hip: bore 13.5 deg on 1.78:1 (target 15)"
-  ],
+  "warnings": [],
   "self_test_missed": []
  },
  "turntable": "docs/art/quality_gate/tallowdmr_turntable.jpg",
@@ -483,11 +481,10 @@
   "bake error area 0.82% > 0.50%",
   "metallic coverage 0.0% outside 0.1-60.0%",
   "lumpy: all 41% of the area in the lump band [0.5, 4.0] deg > 30%",
-  "lumpy: fp_seen median residual 1.51 deg > 0.80",
+  "lumpy: fp_seen median residual 1.71 deg > 0.80",
   "lumpy: fp_seen 41% of the area in the lump band [0.5, 4.0] deg > 30%"
  ],
- "warnings": [
-  "muzzle: hip: bore 13.5 deg on 1.78:1 (target 15)"
- ],
- "pass": false
+ "warnings": [],
+ "pass": false,
+ "muzzle_pass": true
 }

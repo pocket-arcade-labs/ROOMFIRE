@@ -176,3 +176,25 @@ same area as before (1.45 cm2 now, 1.46 then), but the rebuild moved 2.3 cm2 of 
 flash hider ("muzzle_device", 115.6 cm2, 97 % metal, bake error 7.5 %), so the share rose from
 1.00 %. The other fails are as before (texel density, bake error, lumpiness, Wasp's 2048 maps,
 Tallow and Morrow metallic); "fp seen" numbers moved with the new hip view.
+
+## Phase A review round 1: nose-up hips (DECISIONS 105)
+
+All six re-run with renders (`quality_gate.py . all --muzzle-only`) after the nose-up hip poses
+(the barrel's line on the screen runs through the crosshair), MorrowM60R's and TallowDMR's own hips
+and the hands re-solved for them. `--muzzle-only` takes the exit status from the muzzle block and
+its self-test (the Phase A bar); it exits 0. The muzzle block passes on all six with the posed hands
+on both screens, with no warning (TallowDMR's 16:9 bore was 14.98 at the shared hip):
+
+| Weapon | bore deg 19.5:9 / 16:9 | muzzle-end px 19.5:9 / 16:9 (with nothing in front) | muzzle on screen 19.5:9 (x, y from top left) | fails |
+|---|---|---|---|---|
+| Bastion12 | 18.2 / 16.3 | 121 / 99 (2596 / 2639) | 0.604, 0.609 | 8 |
+| CorvinAR7 | 18.0 / 16.2 | 377 / 335 (1362 / 1377) | 0.601, 0.608 | 0 |
+| HaldenPDW4 | 20.6 / 18.7 | 806 / 704 (4349 / 4266) | 0.623, 0.630 | 7 |
+| MorrowM60R | 18.1 / 16.0 | 251 / 220 (1153 / 1165) | 0.602, 0.579 | 9 |
+| TallowDMR | 17.2 / 15.4 | 248 / 225 (1136 / 1129) | 0.576, 0.576 | 8 |
+| WaspVK9 | 21.0 / 19.1 | 975 / 775 (6661 / 6642) | 0.638, 0.604 | 10 |
+
+The full gate's fail counts are unchanged (Bastion12 8, CorvinAR7 0, HaldenPDW4 7, MorrowM60R 9,
+TallowDMR 8, WaspVK9 10): texel density, bake error, lumpiness, open and non-manifold edges,
+Wasp's 2048 maps, Tallow and Morrow metallic, and HaldenPDW4's handguard at 1.01 % metallic, which
+DECISIONS 105 waives for build #11. "fp seen" lumpiness moved a little with the new hip views.

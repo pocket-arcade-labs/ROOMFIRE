@@ -61,17 +61,17 @@
    "lump_band_area": 0.63
   },
   "fp_seen": {
-   "area_cm2": 461.3,
+   "area_cm2": 459.1,
    "texel_density_px_cm": 57.1,
-   "metallic_coverage": 0.8169,
+   "metallic_coverage": 0.8035,
    "rough_p50": 0.529,
    "rough_std": 0.078,
-   "bake_error_area": 0.0198,
-   "lump_measured_share": 0.441,
-   "lump_p50_deg": 2.47,
+   "bake_error_area": 0.02,
+   "lump_measured_share": 0.44,
+   "lump_p50_deg": 2.48,
    "lump_p75_deg": 5.18,
-   "lumpy_area": 0.568,
-   "lump_band_area": 0.593
+   "lumpy_area": 0.571,
+   "lump_band_area": 0.591
   },
   "occlusion_in_ms_green": false,
   "occlusion_map": true
@@ -390,21 +390,21 @@
   "aspects": {
    "2.17": {
     "muzzle_screen": [
-     0.607,
-     0.699
+     0.623,
+     0.63
     ],
-    "bore_deg": 20.5,
-    "tip_px": 810,
-    "tip_px_unoccluded": 4331
+    "bore_deg": 20.6,
+    "tip_px": 806,
+    "tip_px_unoccluded": 4349
    },
    "1.78": {
     "muzzle_screen": [
-     0.588,
-     0.699
+     0.606,
+     0.63
     ],
-    "bore_deg": 18.4,
-    "tip_px": 690,
-    "tip_px_unoccluded": 4239
+    "bore_deg": 18.7,
+    "tip_px": 704,
+    "tip_px_unoccluded": 4266
    }
   },
   "hands": true,
@@ -419,9 +419,10 @@
   "metal under polymer handguard: 1.0% metallic",
   "lumpy: all median residual 2.27 deg > 0.80",
   "lumpy: all 63% of the area in the lump band [0.5, 4.0] deg > 30%",
-  "lumpy: fp_seen median residual 2.47 deg > 0.80",
+  "lumpy: fp_seen median residual 2.48 deg > 0.80",
   "lumpy: fp_seen 59% of the area in the lump band [0.5, 4.0] deg > 30%"
  ],
  "warnings": [],
- "pass": false
+ "pass": false,
+ "muzzle_pass": true
 }

@@ -62,17 +62,17 @@
    "lump_band_area": 0.744
   },
   "fp_seen": {
-   "area_cm2": 262.9,
-   "texel_density_px_cm": 50.1,
-   "metallic_coverage": 0.0197,
-   "rough_p50": 0.531,
-   "rough_std": 0.095,
-   "bake_error_area": 0.0313,
-   "lump_measured_share": 0.441,
-   "lump_p50_deg": 1.48,
-   "lump_p75_deg": 3.41,
-   "lumpy_area": 0.397,
-   "lump_band_area": 0.539
+   "area_cm2": 250.4,
+   "texel_density_px_cm": 50.2,
+   "metallic_coverage": 0.0207,
+   "rough_p50": 0.536,
+   "rough_std": 0.096,
+   "bake_error_area": 0.0328,
+   "lump_measured_share": 0.444,
+   "lump_p50_deg": 1.52,
+   "lump_p75_deg": 3.48,
+   "lumpy_area": 0.404,
+   "lump_band_area": 0.551
   },
   "occlusion_in_ms_green": false,
   "occlusion_map": true
@@ -391,28 +391,26 @@
   "aspects": {
    "2.17": {
     "muzzle_screen": [
-     0.593,
-     0.668
+     0.604,
+     0.609
     ],
-    "bore_deg": 16.5,
-    "tip_px": 106,
-    "tip_px_unoccluded": 2619
+    "bore_deg": 18.2,
+    "tip_px": 121,
+    "tip_px_unoccluded": 2596
    },
    "1.78": {
     "muzzle_screen": [
-     0.575,
-     0.668
+     0.586,
+     0.609
     ],
-    "bore_deg": 14.6,
-    "tip_px": 93,
-    "tip_px_unoccluded": 2661
+    "bore_deg": 16.3,
+    "tip_px": 99,
+    "tip_px_unoccluded": 2639
    }
   },
   "hands": true,
   "fails": [],
-  "warnings": [
-   "hip: bore 14.6 deg on 1.78:1 (target 15)"
-  ],
+  "warnings": [],
   "self_test_missed": []
  },
  "turntable": "docs/art/quality_gate/bastion12_turntable.jpg",
@@ -423,11 +421,10 @@
   "bake error area 1.86% > 0.50%",
   "lumpy: all median residual 1.43 deg > 0.80",
   "lumpy: all 74% of the area in the lump band [0.5, 4.0] deg > 30%",
-  "lumpy: fp_seen median residual 1.48 deg > 0.80",
-  "lumpy: fp_seen 54% of the area in the lump band [0.5, 4.0] deg > 30%"
+  "lumpy: fp_seen median residual 1.52 deg > 0.80",
+  "lumpy: fp_seen 55% of the area in the lump band [0.5, 4.0] deg > 30%"
  ],
- "warnings": [
-  "muzzle: hip: bore 14.6 deg on 1.78:1 (target 15)"
- ],
- "pass": false
+ "warnings": [],
+ "pass": false,
+ "muzzle_pass": true
 }
