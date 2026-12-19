@@ -247,7 +247,8 @@ def x_RfButton(a):
     shown_sub = reason if disabled and reason else sub
     n = Node("RfButton", "rf-btn")
     row = el(n, "rf-btn__row")
-    icon(row, "warn" if destructive else ic, 0, "rf-btn__icon rf-ic-40")
+    shown_ic = "warn" if destructive else ic
+    icon(row, shown_ic, 0, "rf-btn__icon rf-ic-40").cls("rf-ic--dir", shown_ic in DIRECTIONAL)
     label(row, caps(text), "rf-btn__label rf-t-label")
     label(n, caps(shown_sub), "rf-btn__sub rf-t-label").hide(not shown_sub)
     for v in ("Primary", "Secondary", "Tertiary", "Paper"):

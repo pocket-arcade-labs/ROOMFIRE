@@ -23,8 +23,9 @@
 .rtl .rf-gal-row { flex-direction: row-reverse; }
 .rf-gal-wrap { flex-direction: row; flex-wrap: wrap; }
 .rf-gal-row.rf-gal-wrap > * { margin-bottom: 16px; }
-.rf-gal-row > .rf-gal-modes { width: 1232px; margin-right: 0; } /* 4 cards a row; 3 at LARGE and LARGEST */
-.rf-gal-modes .rf-mode { margin-right: 16px; margin-bottom: 16px; }
+.rf-gal-row > .rf-gal-modesbox { width: 1232px; margin-right: 0; flex-shrink: 0; } /* 4 cards a row; 3 at LARGE and LARGEST */
+.rf-gal-modesbox .rf-mode { margin-right: 16px; margin-bottom: 16px; }
+.rf-gal-modesbox .rf-scrollfade { right: 16px; --rf-fade-color: #171718; } /* the page ground: the cards fade into it */
 .rf-gal-col { flex-direction: column; }
 .rf-gal-util { margin-right: 12px; }
 .rf-gal-cap { margin-top: 24px; margin-bottom: 12px; }
@@ -33,7 +34,7 @@
 .rf-gal-grow { flex-grow: 1; flex-shrink: 1; min-width: 0; }
 .rf-gal-pad { padding: 16px; }
 .rf-gal-sync { min-height: 52px; }
-.rf-gal-pair { align-items: flex-start; }
+.rf-gal-pair { align-items: flex-start; flex-wrap: wrap; }
 .rf-gal-capsm { margin-bottom: 12px; }
 .rf-gal-plates { flex-direction: row; flex-wrap: wrap; }
 .rf-gal-plates > * { margin-right: 32px; margin-bottom: 24px; align-items: flex-start; }

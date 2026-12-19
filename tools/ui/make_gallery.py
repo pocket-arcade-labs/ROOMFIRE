@@ -213,7 +213,8 @@ def mode_page(name, title, guest):
     utils = '<ui:Label class="rf-t-eyebrow rf-gal-util" text="ONLY THE HOST CHANGES THIS" />' if guest else ""
     page(name, title, f"""
 <ui:VisualElement class="rf-gal-row rf-gal-top">
-  <ui:ScrollView class="rf-gal-modes rf-gal-scroll" vertical-scroller-visibility="Hidden">
+  <ui:VisualElement class="rf-gal-modesbox">
+  <ui:ScrollView class="rf-gal-scroll" vertical-scroller-visibility="Hidden">
   <ui:VisualElement class="rf-gal-wrap">
     <rf:RfModeCard icon="tdm" mode="Team&#10;deathmatch" rule="First to 30" current="true" />
     <rf:RfModeCard icon="ffa" mode="Free&#10;for all" rule="First to 10" />
@@ -225,6 +226,8 @@ def mode_page(name, title, guest):
     <rf:RfModeCard icon="refresh" mode="Party mix" rule="Rotates modes" />
   </ui:VisualElement>
   </ui:ScrollView>
+  <rf:RfScrollFade />
+  </ui:VisualElement>
   <ui:VisualElement class="{w(4)} rf-gal-detailbox">
     <ui:ScrollView class="rf-plate rf-gal-detail rf-gal-fit" vertical-scroller-visibility="Hidden">
       <ui:Label class="rf-t-title" text="CAPTURE THE FLAG" />
@@ -267,7 +270,7 @@ page("armoury", "Armoury", f"""
     <rf:RfStatBar stat="Damage" value="70" delta="+40" fill="0.67" tick="0.29" />
     <rf:RfStatBar stat="Fire rate" value="220" unit="rpm" delta="−480" fill="0.26" tick="0.82" />
     <rf:RfStatBar stat="Magazine" value="10" delta="−20" fill="0.13" tick="0.4" />
-    <rf:RfStatBar stat="Reload speed" value="2.6" unit="s" delta="−0.4" fill="0.54" tick="0.64" />
+    <rf:RfStatBar stat="Reload time" value="2.6" unit="s" delta="+0.4" fill="0.54" tick="0.64" />
   </ui:VisualElement>
   <ui:VisualElement class="{w(3)} rf-gal-col rf-plate rf-gal-detail rf-gal-keep">
     <ui:VisualElement class="rf-gal-badge">
