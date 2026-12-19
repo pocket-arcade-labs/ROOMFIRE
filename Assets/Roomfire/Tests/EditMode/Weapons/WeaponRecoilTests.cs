@@ -96,7 +96,8 @@ namespace Roomfire.Tests
 
         /// <summary>
         /// One shot at the hip (19.5:9 framing) or aimed: the largest on-screen move of the muzzle against
-        /// that of every vertex behind the trigger on screen at rest (in front of the near plane).
+        /// that of every vertex behind the trigger on screen at rest (in front of the near plane), or of the
+        /// rear quarter of what is on screen when nothing behind the trigger is.
         /// </summary>
         private static void OneShot(string name, bool aimed)
         {
@@ -125,13 +126,28 @@ namespace Roomfire.Tests
             float aimScale = aimed ? 0.6f : 1f;
             Vector3 muzzle = V(rig.muzzle);
 
-            // The back of the weapon: every vertex behind the trigger that is on screen at rest.
+            // The back of the weapon: every vertex behind the trigger that is on screen at rest. A hip that
+            // leaves all of that under the screen's edge (Bastion12 and TallowDMR at their nose-up hips) has
+            // no back on screen to lead the muzzle, so there the back is the rear quarter of what shows,
+            // from its rearmost point to the muzzle.
             var rear = new List<Vector3>();
             var rearRest = new List<Vector2>();
+            var shown = new List<Vector3>();
+            float zMin = float.MaxValue;
             foreach (var v in verts)
             {
                 Vector3 p = basePos + baseRot * v;
-                if (v.z < 0f && OnScreen(p)) { rear.Add(v); rearRest.Add(ScreenPx(p)); }
+                if (!OnScreen(p)) continue;
+                shown.Add(v);
+                zMin = Mathf.Min(zMin, v.z);
+                if (v.z < 0f) { rear.Add(v); rearRest.Add(ScreenPx(p)); }
+            }
+            Assert.That(shown.Count, Is.GreaterThan(0), name + ": nothing of the weapon on screen");
+            if (rear.Count == 0)
+            {
+                float zCut = zMin + 0.25f * (muzzle.z - zMin);
+                foreach (var v in shown)
+                    if (v.z < zCut) { rear.Add(v); rearRest.Add(ScreenPx(basePos + baseRot * v)); }
             }
             Assert.That(rear.Count, Is.GreaterThan(0), name + ": nothing behind the trigger on screen");
 

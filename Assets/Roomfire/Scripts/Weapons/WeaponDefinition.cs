@@ -171,9 +171,9 @@ namespace Roomfire.Weapons
         [Tooltip("Hands + weapon prefab. Null uses the procedural placeholder.")]
         public GameObject ViewModelPrefab;
         [Tooltip("Camera space, metres, where the trigger sits, framed for a 19.5:9 landscape phone, 30 degrees top to bottom: the trigger is below the bottom edge on the right, so the weapon comes up from the lower right corner seen mostly from its left side (fp_camera.py solves it from a place on the screen; rig files carry each weapon's). The default is fp_camera's long-gun target.")]
-        public Vector3 HipPosition = new Vector3(0.2299f, -0.1533f, 0.44f);
-        [Tooltip("Euler degrees (pitch, yaw, roll) at the hip: turned in about 9 degrees so the barrel and handguard read side-on and the muzzle points in towards the crosshair. Blends to AimRotation when aiming.")]
-        public Vector3 HipRotation = new Vector3(-1.5f, -9f, 4f);
+        public Vector3 HipPosition = new Vector3(0.2427f, -0.1651f, 0.44f);
+        [Tooltip("Euler degrees (pitch, yaw, roll) at the hip: turned in about 9 degrees so the barrel and handguard read side-on, and nose up about 5 so the barrel's line on the screen runs through the crosshair and the tracer leaves the muzzle along it. Blends to AimRotation when aiming.")]
+        public Vector3 HipRotation = new Vector3(-5.5f, -9f, 4f);
         public Vector3 AimPosition = new Vector3(0f, -0.065f, 0.20f);
         [Tooltip("Euler degrees when aiming: a small pitch that lines the rear and front sights up on the eye.")]
         public Vector3 AimRotation = Vector3.zero;
@@ -219,7 +219,7 @@ namespace Roomfire.Weapons
             if (d.Stats.Class == WeaponClass.Sidearm)
             {
                 d.HipPosition = new Vector3(0.1268f, -0.0766f, 0.52f);
-                d.HipRotation = new Vector3(-1f, -11f, 4f);
+                d.HipRotation = new Vector3(-3f, -11f, 4f);
                 d.MuzzleOffset = new Vector3(0f, 0.03f, 0.2f);
                 d.EjectionPortOffset = new Vector3(0.014f, 0.035f, 0.05f);
             }

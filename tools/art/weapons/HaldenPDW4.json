@@ -7,9 +7,9 @@
   "trigger_y_mm": 344.0,
   "bore_z_mm": 216.6,
   "default_material": "blued",
-  "_hip_note": "Turned further in than the long-gun target (yaw -12, roll 6) and a little higher, so the magazine and the muzzle device both show at hip and the drum sight stays in frame (Phase A framing).",
+  "_hip_note": "Turned further in than the long-gun target (yaw -10, roll 6) and a little higher, so the magazine and the muzzle device both show at hip and the drum sight stays in frame (Phase A framing); nose up 6 degrees so the barrel's screen line runs through the crosshair and the tracer leaves along it (yaw -12 with the nose level bent it 19-28 degrees, DECISIONS 105).",
   "hip_screen": [0.732, -1.125, 0.44],
-  "hip_rot": [-1.5, -12, 6],
+  "hip_rot": [-6, -10, 6],
   "_support_note": "Support hand 30 mm further back on the handguard than the generated mesh's middle, so its fingers leave the muzzle device in sight at hip (muzzle gate).",
   "regions": [
     {"name": "rear_sight", "material": "blued", "box": [270, 316, 247.5, 290], "detail": 1, "wear": 0.8},

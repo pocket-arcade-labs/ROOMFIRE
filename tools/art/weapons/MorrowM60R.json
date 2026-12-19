@@ -7,6 +7,9 @@
   "trigger_y_mm": 376.0,
   "bore_z_mm": 166.0,
   "default_material": "steel",
+  "_hip_note": "Higher and a little further out than the long-gun target, nose up 4.5 and turned in 10 degrees: the LMG's deep forearm sat on the bottom edge with the support hand under it, off screen (Phase A review). The support hand moved forward to the front of the forearm (landmark support 676) so it shows at hip; the barrel's screen line still runs through the crosshair (DECISIONS 105).",
+  "hip_screen": [1.0, -1.15, 0.46],
+  "hip_rot": [-4.5, -10, 4],
   "regions": [
     {"name": "rear_sight", "material": "steel", "box": [419, 449, 187, 221], "wear": 1.3, "detail": 1},
     {"name": "front_sight", "material": "steel", "box": [944, 996, 179, 260], "wear": 1.3, "detail": 1},
@@ -50,6 +53,6 @@
     "rear_sight": [440, 255],
     "front_sight": [978, 256],
     "grip": [318, 50],
-    "support": [590, 120]
+    "support": [676, 120]
   }
 }

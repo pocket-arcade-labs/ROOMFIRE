@@ -31,14 +31,17 @@ NARROW_SIZE = (1920, 1080)            # the 16:9 check renders: same height, so 
 # yaw, roll) degrees. Side-on hip framing (Phase A, framing audit): the weapon is turned about 9
 # degrees in and seen mostly from its left side, so the barrel line runs at 13 to 24 degrees on the
 # screen instead of 35 to 39, the handguard reads along its length and the muzzle ends lower right of
-# the crosshair (about 15 to 27 % of the half width right of centre), never under it. The trigger is
+# the crosshair (about 20 to 30 % of the half width right of centre), never under it. The trigger is
 # below the bottom edge; deeper (0.44 m) than before (0.32) so the whole weapon, sights included,
-# stays in frame. Per weapon configs adjust it (HaldenPDW4 turns further in; CorvinAR7 sits nearer).
+# stays in frame. The nose is up about 5 degrees so the barrel's line on the screen runs through the
+# crosshair: the tracer leaves the muzzle along the barrel (2 to 4 degrees off it on both aspects,
+# 16 to 30 with the nose level) and the bore stays 15 degrees or more off the eye's ray on 16:9
+# (DECISIONS 105). Per weapon configs adjust it (HaldenPDW4 turns further in; CorvinAR7 sits nearer).
 HIP_TARGETS = {
-    "long": ((0.90, -1.30, 0.44), (-1.5, -9.0, 4.0)),
+    "long": ((0.95, -1.40, 0.44), (-5.5, -9.0, 4.0)),
     # The pistol further out and higher, turned in: the slide's side, the muzzle and both hands show
     # (the gun hand's knuckles, the support thumb), not the back of the slide.
-    "pistol": ((0.42, -0.55, 0.52), (-1.0, -11.0, 4.0)),
+    "pistol": ((0.42, -0.55, 0.52), (-3.0, -11.0, 4.0)),
 }
 
 
