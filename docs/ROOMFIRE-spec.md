@@ -192,8 +192,10 @@ contact shadows on detected planes.
 - Safety notice before every session: play indoors with friends, clear the
   space, mind obstacles, stairs and windows, do not point phones at strangers.
 - Age rating: violence (fantasy/realistic), no blood. Hit feedback uses sparks
-  and shield-flicker effects. Target 12+ (App Store) / PEGI 12 / ESRB T
-  (DECISIONS 93).
+  and shield-flicker effects. Target 13+ (App Store; its tiers since 2025
+  are 4+, 9+, 13+, 16+, 18+) / PEGI 12 / ESRB T (DECISIONS 93, 107). The
+  age questionnaire will need: camera recording, clip sharing, and
+  realistic violence without blood.
 - Camera permission text (iOS `NSCameraUsageDescription`, Android rationale):
   "ROOMFIRE uses the camera to show your room and the players in it. Everything
   is processed on your phone and never uploaded."

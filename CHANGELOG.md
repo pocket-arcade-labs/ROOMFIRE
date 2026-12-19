@@ -58,6 +58,15 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   that runs into the top band or the action bar, `tools/ui/diff_renders.py`
   diffs a render set against the last accepted one, and the filmstrips show
   30 and 60 fps frames, the veil over a room and label crossfades.
+- UI v2 review round 3: seats put the player's name first (everyday names
+  up to 12 letters show whole), names in Vietnamese and Romanian come out
+  in capitals, Hebrew names lay out right to left, and names in titles are
+  shortened, never broken. A dialog or sheet now dims the whole screen under
+  it, takes no tap until it has arrived, and a tap can no longer start a
+  match the player didn't aim at. Screens and labels fade through instead of
+  showing two at once, a disabled control says why at once, and the gallery
+  has twenty-one pages, including the lobby under a dialog and the pause
+  sheet and every name and state seen whole.
 - A performance and light log on the phone, in every build: hold four
   fingers on the screen for 1.5 s (F10 in the editor) to see the frame
   rate, CPU and GPU time and every value the AR light estimate reports,

@@ -2589,3 +2589,110 @@ Format: date — decision — why.
        positions belong to the screens; reading text size and reduce motion on
        iOS (native bridge); the iOS universal build (store step, iPhone-only
        stands, DECISIONS 93); a width tween for merged toasts.
+
+107. **2026-12-19 — UI v2 review round 3: the name comes first, one scrim over
+     the UI, motion that fades through, and no press that commits the wrong
+     thing.**
+     - Seats put the name first (amends 106's "the seat ellipsises"). After
+       layout `RfSeat` keeps the mock (name and face/REC marks on line 1, tag
+       and kit on line 2); if the name doesn't fit beside the marks, the marks
+       move beside the tag; if neither fits, the name steps down to the label
+       size with no tracking; only then does it ellipsise. At DEFAULT a 12-letter
+       name in typical letters shows whole beside SYNCED, HOST, AT BASE or the
+       sync meter (KONSTANTINOS, CHRISTOPHER, Hebrew, Vietnamese); beside the
+       wide NEEDS SYNC and OFFLINE tags it can still ellipsise at 8 to 9
+       letters, because a 276 seat can't hold 12 letters, both marks and that
+       tag at the 32 floor. Seat padding is 24/16 (on the scale) and the kit is
+       a fixed 56x20 box shown only where it fits whole, never wrapped and
+       clipped. The gate fails a seat name that ellipsises at DEFAULT outside
+       the captioned stress seats.
+     - Names: `UiText.Caps` uses any letter's one-character capital that is a
+       name character, so a name the filter lets through is never mixed case;
+       `make_name_charset.py` drops letters whose capital the fonts can't draw
+       (ƒ). Names compose to NFC before filtering, and geresh and gershayim
+       are allowed. A name alone in its label sets the label's
+       `languageDirection` from its first strong letter (6000.3 lays a label out
+       as LTR otherwise, putting a Hebrew name's ellipsis by its first letter).
+       A name inside a title is clipped to 10 letters with a word joiner and
+       an ellipsis (`UiText.ClipName`), never broken.
+     - Overlays (amends 106's "one veil goes to focus"): the veil sits under
+       the screens, so it only ever dimmed the camera and left the screen's UI
+       and the dead primary at full strength under a dialog. Now the veil
+       keeps the top screen's scrim, and an overlay's layer is the focus scrim
+       (.72) over everything under it, its colour fading 200 ms linear; the
+       camera under a Room screen ends at about .84. The layer's opacity never
+       animates (it multiplied the card's motion); only the card moves, and it
+       takes no tap until its entrance ends. Open and close cues play once, on
+       the frame the card starts to move, whatever closed it. A Pop-policy
+       sheet closes on a tap outside it (no system back on iPhone).
+     - Accidental commits: a press commits only the action it began on (the
+       button's label and icon, stamped at PointerDown) and never when it began
+       disabled; the persistent primary takes no press for 350 ms after its
+       action changes (`UiMotionSpec.PrimaryArm`). The nav lock stays 160 ms
+       and now lets pointer-up through.
+     - Reasons are immediate (spec 3R): a reason toast replaces whatever is on
+       screen at once and is never queued behind or dropped; the toast it
+       displaced returns unless it had been readable for 1 s. A list row
+       whose control is disabled shows the reason in its description line. A
+       guest's mode sheet shows the host's values read-only (full ink, no
+       squares) with "Set by NOA (host)", not dimmed controls. A stepper at its
+       limit ticks (ui.press), it does not reject.
+     - The persistent primary is a label and one sub-line: a sub-line that
+       doesn't fit takes `RfPrimary.SubShort` ("Waiting for 2") and only then
+       ellipsises; the shell publishes the primary's measured top.
+     - Spec 4 amended: push and pop fade through on a shared axis instead of
+       crossing. Both screens travel from the same frame; the leaving one is
+       gone after 90 ms (push) or 60 ms (pop) and only then does the arriving
+       one fade in. Pop is 180 ms, not 140: at the 30 fps floor (101) a 140 ms
+       pop was one blended frame. Text that changes in place (primary label,
+       band title, status slot, merged toast) fades through too: 60 ms out,
+       80 ms in, so two strings are never drawn over each other. The
+       filmstrip fails any 30 or 60 fps frame with both screens above .15.
+       Push, pop and the pause sheet mirror in RTL.
+     - The seat and plate status slot (tag, or meter and count) changes as
+       one form, so NEEDS SYNC to SYNCING to SYNCED never overprints or cuts.
+     - Cues land with their motion: `RfMotion.Show` reports its real start;
+       the bracket snap, toasts and overlays play their cues from there, and a
+       hero move's cue waits for its contact (`UiCues.ContactMs`: 60 ms into
+       the snap). The snap's from state is hidden until it moves. Spec 4's
+       "C# experimental.animation for hero moves" is not used: USS transitions
+       with a reported start give the same frame-accurate start without an
+       experimental API; revisit if a hero move needs a curve USS can't express.
+       Gallery bracket travel stays the instant picked inset (round 1's swap,
+       logged here); `.rf-br--travel` is kept for a later gallery screen.
+     - Audio: ui.select climbs the major pentatonic to the octave (no tritone);
+       tonal cues never take the per-phone detune (DECISIONS 53 applies to
+       noise-like cues); ui.reject maps to iOS .warning (spec 4: blocked
+       actions are Warning; .error stays for ui.error).
+     - Scroll fade: only over one plate (mode detail, licences), fading to the
+       plate's colour exactly at the clip line, and only when 16 or more units
+       are hidden. Over the camera or a stack of separate plates there is no
+       colour band: the clipped item's own edge is the cue; a seat that comes
+       to need the host scrolls itself into view.
+     - LARGE and LARGEST on the composed lobby: the strips collapse to one line
+       (MODE TEAM DEATHMATCH CHANGE), the tertiary band utilities go icon-only
+       at LARGEST, the eyebrow is one line, and the gate fails an AR plate on a
+       strip, a seat or another plate. World-anchored plates keep clear of the
+       strips and seats; a screen clamps a plate above them or leaves the
+       state to the seat.
+     - Age rating (amends 93): the App Store has had 4+, 9+, 13+, 16+ and 18+
+       since 2025, so the target is 13+ / PEGI 12 / ESRB T.
+     - Decided by default: BEST FOR n keeps the bold label role (the ok colour
+       carries it); the kit box is 56, not the 72-80 a reviewer suggested,
+       because SYNCED and a wider kit don't fit one line at DEFAULT.
+     - Not taken, and why: the real UI Toolkit render, the `[UxmlElement]`
+       generator and every new PlayMode test have still not run (no push from
+       this workflow; the first CI run decides them). The CI log size (about
+       20 MB of base64, twice, because game-ci prints the results XML) and
+       running the generator `--check`s in CI need `ci.yml` and
+       `repo_checks.py`, which this workflow doesn't edit. Turning the
+       Advanced Text Generator on in every device build (ICU data on every
+       PanelSettings, v1's too) stays; its size is measured on the first device
+       build, and failing `CiBuild` when it throws needs `CiBuild.cs`. iOS text
+       size and reduce motion still need the native bridge (the gallery's TEXT
+       SIZE copy no longer claims to follow the phone). A host-time
+       `IUiHaptics.Prepare`, ghost pooling, a slider tap tween, tweening the
+       bright-plate switch, the join stepper's slot balance, a stronger warning
+       toast, Android tablets and foldables (not excluded yet: a store-step
+       item), a ZXing.Net copyright line (upstream ships none) and a role-level
+       RTL text alignment are open.
