@@ -36,7 +36,10 @@ namespace Roomfire.Weapons
         private const float GlowNear = 0.05f;
         /// <summary>The sight burst shows from this much of the aim blend up (it fades in with it).</summary>
         private const float SightBurstMinAim = 0.05f;
-        private const float ShellLifetime = 2.5f;
+        /// <summary>Seconds a casing stays out. The pool (GameConfig.ShellPoolSize, 24) holds 1.7 s of the fastest
+        /// fire (850 rounds a minute); at 2.5 s it took 35 and casings were recycled in mid-air. A casing leaves
+        /// the view in about half a second and lands in under one.</summary>
+        private const float ShellLifetime = 1.6f;
         /// <summary>Tracer streak (speed and length: MuzzleFlash): width (m), where it starts in front
         /// of the world camera (m, along its view axis), how far it flies on a miss, and the shortest
         /// path drawn (a hit closer than this to the start is inside the flash anyway).</summary>
