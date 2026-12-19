@@ -17,7 +17,8 @@ namespace Roomfire.UI.V2
         private readonly Label _label, _text;
         private bool _compact;
 
-        [UxmlAttribute("icon")] public string IconName { get => _icon.Icon; set => _icon.Icon = value; }
+        /// <summary>info, base, hand, clearfloor, or rec (the red REC dot, the one danger fill).</summary>
+        [UxmlAttribute("icon")] public string IconName { get => _icon.Icon; set { _icon.Icon = value; RfDom.SetClass(_icon, "rf-notice__icon--rec", value == "rec"); } }
         [UxmlAttribute("label")] public string Label { get => _label.text; set { _label.text = UiText.Caps(value); RfDom.Show(_label, !string.IsNullOrEmpty(value)); } }
         [UxmlAttribute("text")] public string Text { get => _text.text; set { _text.text = value ?? ""; RfDom.Show(_text, !string.IsNullOrEmpty(value)); } }
         [UxmlAttribute("compact")]
@@ -86,8 +87,13 @@ namespace Roomfire.UI.V2
             RegisterCallback<DetachFromPanelEvent>(_ => { _tick?.Pause(); _tick = null; });
         }
 
+        /// <summary>
+        /// Posts a toast. A name subject (joined, left) is cleaned, capitalised and isolated here
+        /// (UiText.Name), so "מאיה joined" keeps its order whoever calls.
+        /// </summary>
         public UiToast Post(UiToastKind kind, string subject = null, string detail = null)
         {
+            if (kind != null && kind.SubjectsAreNames && !string.IsNullOrEmpty(subject)) subject = UiText.Name(UiText.CleanName(subject));
             var t = Queue.Post(kind, Clock(), subject, detail);
             Run();
             return t;

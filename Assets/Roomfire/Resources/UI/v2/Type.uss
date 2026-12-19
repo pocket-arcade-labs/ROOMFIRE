@@ -24,7 +24,7 @@
 .rf-t-title, .rf-t-ctitle {
     -unity-font: url("../../../Fonts/Saira/SairaSemiCondensed-ExtraBold.ttf");
 }
-.rf-t-title { font-size: 48px; letter-spacing: 1px; -unity-text-generator: advanced; }
+.rf-t-title { font-size: var(--rf-fs-title); letter-spacing: 1px; -unity-text-generator: advanced; }
 .rf-t-ctitle { font-size: var(--rf-fs-ctitle); letter-spacing: 0.5px; -unity-text-generator: advanced; }
 
 .rf-t-name, .rf-t-label, .rf-t-eyebrow, .rf-t-data, .rf-t-field {
@@ -44,4 +44,6 @@
 .rf-t-body { font-size: var(--rf-fs-body); color: var(--rf-ink-2); -unity-text-generator: advanced; }
 .rf-t-body--ink { color: var(--rf-ink); }
 .rf-t-unit { font-size: var(--rf-fs-label); color: var(--rf-ink-2); margin-left: var(--rf-sp-4); }
+/* a unit is max(.56 em, 32) of the data beside it: 32 beside data 32 and 48, 36 beside data 64 */
+.rf-t-unit--64 { font-size: 36px; }
 .rtl .rf-t-unit { margin-left: 0; margin-right: var(--rf-sp-4); }

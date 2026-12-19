@@ -78,6 +78,21 @@ namespace Roomfire.UI.V2
             return p;
         }
 
+        /// <summary>
+        /// Disabled with a reason, the RfButton pattern for any control: a tap on it plays the reject cue
+        /// once and toasts <paramref name="reason"/> through the shell the control is in.
+        /// </summary>
+        public void ExplainWhenDisabled(Func<bool> disabled, Func<string> reason)
+        {
+            RejectCue = () => disabled() ? UiCues.Reject : null;
+            Rejected = () =>
+            {
+                if (!disabled()) return;
+                string why = reason?.Invoke();
+                if (!string.IsNullOrEmpty(why)) RfShell.Of(_e)?.ShowReason(why);
+            };
+        }
+
         private void OnDown(PointerDownEvent evt)
         {
             if (evt.button != 0) return;
@@ -428,6 +443,8 @@ namespace Roomfire.UI.V2
         private readonly RfIcon _icon;
         private bool _secondary, _disabled, _pressed;
         public event Action clicked;
+        /// <summary>Why it is disabled, toasted on a tap; null when the state speaks for itself (a stepper at its limit).</summary>
+        [UxmlAttribute("disabled-reason")] public string DisabledReason { get; set; }
 
         [UxmlAttribute("icon")] public string IconName { get => _icon.Icon; set { _icon.Icon = value; RfDom.SetClass(_icon, "rf-ic--dir", RfIcon.IsDirectional(value)); } }
         [UxmlAttribute("secondary")] public bool Secondary { get => _secondary; set { _secondary = value; RfDom.SetClass(this, "rf-ibtn--sec", value); } }
@@ -440,7 +457,8 @@ namespace Roomfire.UI.V2
 
         /// <summary>
         /// The press plays ui.press; back and close play nothing on press, because the shell plays
-        /// ui.back once when the back actually moved something.
+        /// ui.back once when the back actually moved something. A stepper's squares are selection
+        /// controls (<paramref name="repeat"/>): one voice, the select its step plays.
         /// </summary>
         public RfIconButton(string icon, bool secondary = false, bool repeat = false)
         {
@@ -449,9 +467,10 @@ namespace Roomfire.UI.V2
             _icon = RfDom.Icon(this, icon, 0, "rf-ic-40");
             RfDom.SetClass(_icon, "rf-ic--dir", RfIcon.IsDirectional(icon));
             Secondary = secondary;
-            RfPress.Attach(this, () => _disabled, () => clicked?.Invoke(),
-                () => _icon.Icon == "back" || _icon.Icon == "close" ? null : UiCues.Press,
+            var press = RfPress.Attach(this, () => _disabled, () => clicked?.Invoke(),
+                () => repeat || _icon.Icon == "back" || _icon.Icon == "close" ? null : UiCues.Press,
                 repeat ? UiValueStepper.RepeatDelayMs : 0, repeat ? UiValueStepper.RepeatIntervalMs : 0);
+            press.ExplainWhenDisabled(() => _disabled, () => DisabledReason);
         }
     }
 

@@ -83,5 +83,8 @@ namespace Roomfire.UI.V2
         }
 
         public static void Show(VisualElement e, bool on) => e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+
+        /// <summary>Shows or hides an element but keeps its space (visibility), so nothing beside it moves.</summary>
+        public static void Visible(VisualElement e, bool on) => e.style.visibility = on ? Visibility.Visible : Visibility.Hidden;
     }
 }

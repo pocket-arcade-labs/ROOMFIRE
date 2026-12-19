@@ -10,8 +10,12 @@ namespace Roomfire.UI.V2
     [UxmlElement]
     public partial class RfToggle : VisualElement
     {
-        private bool _on;
+        private bool _on, _disabled;
         public event Action<bool> changed;
+        /// <summary>Disabled always says why (spec 3R): the control dims, and a tap toasts <see cref="DisabledReason"/>.</summary>
+        [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; RfDom.SetClass(this, "rf-off", value); } }
+        /// <summary>Why it is disabled ("Only the host changes this").</summary>
+        [UxmlAttribute("disabled-reason")] public string DisabledReason { get; set; }
 
         [UxmlAttribute("on")] public bool On { get => _on; set { _on = value; RfDom.SetClass(this, "rf-toggle--on", value); } }
         /// <summary>What a screen reader says for it (the row's label); kept for the accessibility pass (spec 7).</summary>
@@ -22,15 +26,23 @@ namespace Roomfire.UI.V2
             AddToClassList("rf-toggle");
             RfDom.El(this, "rf-toggle__knob").pickingMode = PickingMode.Ignore;
             RfDom.Hit(this, 96f, 52f);
-            RfPress.Attach(this, null, Flip, () => null);
+            RfPress.Attach(this, () => _disabled, Flip, () => null).ExplainWhenDisabled(() => _disabled, () => DisabledReason);
         }
 
-        /// <summary>Turns it over with the on or off cue (Android TOGGLE_ON / TOGGLE_OFF haptics).</summary>
+        /// <summary>Turns it over with the on or off cue (Android TOGGLE_ON / TOGGLE_OFF haptics); a disabled toggle explains instead.</summary>
         public void Flip()
         {
+            if (_disabled) { Reject(); return; }
             On = !_on;
             UiFeedback.Play(_on ? UiCues.ToggleOn : UiCues.ToggleOff);
             changed?.Invoke(_on);
+        }
+
+        // A row tap on a disabled toggle: the same answer as a tap on the toggle.
+        internal void Reject()
+        {
+            UiFeedback.Play(UiCues.Reject);
+            if (!string.IsNullOrEmpty(DisabledReason)) RfShell.Of(this)?.ShowReason(DisabledReason);
         }
     }
 
@@ -42,7 +54,19 @@ namespace Roomfire.UI.V2
         private string _options = "";
         // Nothing is preselected (-1) unless the caller says so: consent choices are a forced choice.
         private int _selected = -1;
+        private bool _disabled, _sizeSamples;
         public event Action<int> changed;
+        /// <summary>Disabled always says why (spec 3R): the control dims, and a tap toasts <see cref="DisabledReason"/>.</summary>
+        [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; RfDom.SetClass(this, "rf-off", value); } }
+        /// <summary>Why it is disabled ("Only the host changes this").</summary>
+        [UxmlAttribute("disabled-reason")] public string DisabledReason { get; set; }
+        /// <summary>
+        /// TEXT SIZE's own control: the items are samples ("Aa"), drawn at 32, 38 and 45 whatever the
+        /// current size, and not capitalised.
+        /// </summary>
+        [UxmlAttribute("size-samples")] public bool SizeSamples { get => _sizeSamples; set { _sizeSamples = value; Options = _options; } }
+        /// <summary>What a screen reader says for each item, "|"-separated ("Default|Large|Largest"); kept for the accessibility pass.</summary>
+        [UxmlAttribute("a11y-labels")] public string AccessibleNames { get; set; }
 
         /// <summary>Options separated by "|", in sentence case.</summary>
         [UxmlAttribute("options")]
@@ -59,10 +83,13 @@ namespace Roomfire.UI.V2
                 {
                     int index = k;
                     var item = RfDom.El(this, k == 0 ? "rf-seg__item rf-seg__item--first" : "rf-seg__item");
-                    RfDom.Caps(item, parts[k], "rf-seg__text rf-t-label");
+                    if (_sizeSamples) RfDom.Text(item, parts[k], "rf-seg__text rf-t-label rf-seg__text--s" + Math.Min(k, 2));
+                    else RfDom.Caps(item, parts[k], "rf-seg__text rf-t-label");
                     RfDom.El(item, "rf-seg__under").pickingMode = PickingMode.Ignore;
                     RfDom.HitBand(item, "rf-seg__hit");
-                    RfPress.Attach(item, null, () => Select(index, true));
+                    // A selection control has one voice: the select cue on a change, no press click before it.
+                    RfPress.Attach(item, () => _disabled, () => Select(index, true), () => null)
+                        .ExplainWhenDisabled(() => _disabled, () => DisabledReason);
                     _items.Add(item);
                 }
                 Select(_selected, false);
@@ -92,7 +119,12 @@ namespace Roomfire.UI.V2
         private readonly List<VisualElement> _tabs = new List<VisualElement>();
         private string _tabsSpec = "";
         private int _selected;
+        private bool _disabled;
         public event Action<int> changed;
+        /// <summary>Disabled always says why (spec 3R): the control dims, and a tap toasts <see cref="DisabledReason"/>.</summary>
+        [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; RfDom.SetClass(this, "rf-off", value); } }
+        /// <summary>Why it is disabled ("Only the host changes this").</summary>
+        [UxmlAttribute("disabled-reason")] public string DisabledReason { get; set; }
 
         /// <summary>Tabs separated by "|", each "Label" or "Label:icon".</summary>
         [UxmlAttribute("tabs")]
@@ -113,7 +145,8 @@ namespace Roomfire.UI.V2
                     RfDom.El(tab, "rf-rail");
                     RfDom.Icon(tab, bits.Length > 1 ? bits[1] : null, 0, "rf-ic-40");
                     RfDom.Caps(tab, bits[0], "rf-tab__text rf-t-label");
-                    RfPress.Attach(tab, null, () => Select(index, true));
+                    RfPress.Attach(tab, () => _disabled, () => Select(index, true), () => null)
+                        .ExplainWhenDisabled(() => _disabled, () => DisabledReason);
                     _tabs.Add(tab);
                 }
                 Select(_selected, false);
@@ -149,7 +182,12 @@ namespace Roomfire.UI.V2
         private readonly List<VisualElement> _tabs = new List<VisualElement>();
         private string _spec = "";
         private int _selected;
+        private bool _disabled;
         public event Action<int> changed;
+        /// <summary>Disabled always says why (spec 3R): the control dims, and a tap toasts <see cref="DisabledReason"/>.</summary>
+        [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; RfDom.SetClass(this, "rf-off", value); } }
+        /// <summary>Why it is disabled ("Only the host changes this").</summary>
+        [UxmlAttribute("disabled-reason")] public string DisabledReason { get; set; }
 
         [UxmlAttribute("tabs")]
         public string Tabs
@@ -168,7 +206,8 @@ namespace Roomfire.UI.V2
                     RfDom.Caps(tab, parts[k], "rf-btab__text rf-t-label");
                     RfDom.El(tab, "rf-btab__under").pickingMode = PickingMode.Ignore;
                     RfDom.HitBand(tab, "rf-btab__hit");
-                    RfPress.Attach(tab, null, () => Select(index, true));
+                    RfPress.Attach(tab, () => _disabled, () => Select(index, true), () => null)
+                        .ExplainWhenDisabled(() => _disabled, () => DisabledReason);
                     _tabs.Add(tab);
                 }
                 Select(_selected, false);
@@ -206,10 +245,14 @@ namespace Roomfire.UI.V2
         private readonly Label _readout;
         private float _value;
         private int _tickCount, _steps, _lastTick = int.MinValue;
-        private bool _showReadout, _tracking, _dragging;
+        private bool _showReadout, _tracking, _dragging, _disabled;
         private Vector2 _start;
         private int _pointer = -1;
         public event Action<float> changed;
+        /// <summary>Disabled always says why (spec 3R): the control dims, and a tap toasts <see cref="DisabledReason"/>.</summary>
+        [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; RfDom.SetClass(this, "rf-off", value); } }
+        /// <summary>Why it is disabled ("Only the host changes this").</summary>
+        [UxmlAttribute("disabled-reason")] public string DisabledReason { get; set; }
 
         [UxmlAttribute("value")] public float Value { get => _value; set { _value = Snap(Mathf.Clamp01(value)); Layout(); } }
         /// <summary>Number of ticks (0 for none), evenly spread including both ends.</summary>
@@ -277,6 +320,7 @@ namespace Roomfire.UI.V2
                 if (d.sqrMagnitude < DragSlop * DragSlop) return;
                 if (Mathf.Abs(d.y) > Mathf.Abs(d.x)) { _tracking = false; return; } // a scroll, not a drag
                 _dragging = true;
+                if (_disabled) return;
                 this.CapturePointer(e.pointerId);
             }
             SetFromWorld(e.position.x);
@@ -285,6 +329,16 @@ namespace Roomfire.UI.V2
         private void OnUp(PointerUpEvent e)
         {
             if (!_tracking || e.pointerId != _pointer) return;
+            if (_disabled)
+            {
+                // A tap on a disabled slider explains; a drag over it (a scroll) says nothing.
+                _tracking = false;
+                _pointer = -1;
+                if (_dragging) return;
+                UiFeedback.Play(UiCues.Reject);
+                if (!string.IsNullOrEmpty(DisabledReason)) RfShell.Of(this)?.ShowReason(DisabledReason);
+                return;
+            }
             if (!_dragging) SetFromWorld(e.position.x);
             _tracking = _dragging = false;
             if (this.HasPointerCapture(e.pointerId)) this.ReleasePointer(e.pointerId);
@@ -326,10 +380,12 @@ namespace Roomfire.UI.V2
     }
 
     /// <summary>
-    /// Field, 96 tall (128 hit), 40/700, with a message line under it: an error (warn icon and text,
-    /// in ink; danger is never a fill) or a character counter. The hint shows while it is empty.
-    /// Tapping anywhere on the hit area focuses the input. Names: no autocorrect, and the OS input bar
-    /// is hidden because the field itself shows the text.
+    /// Field, 96 tall (128 hit), 40/700, with a message line under it: an error (the warn icon in
+    /// danger and the reason as body copy in ink; danger is never a fill or a frame, and the ink frame
+    /// means focus) or a character counter. The hint shows while it is empty. Tapping anywhere on the
+    /// hit area focuses the input. Names (<see cref="NameField"/>): what the fonts can't draw is dropped
+    /// as it is typed and the field says why; no autocorrect, and the OS input bar is hidden because the
+    /// field itself shows the text.
     /// </summary>
     [UxmlElement]
     public partial class RfField : VisualElement
@@ -347,6 +403,8 @@ namespace Roomfire.UI.V2
         [UxmlAttribute("counter")] public bool Counter { get => _showCount; set { _showCount = value; Refresh(); } }
         /// <summary>An error under the field; empty clears it.</summary>
         [UxmlAttribute("error")] public string Error { get => _error.text; set { _error.text = value ?? ""; Refresh(); } }
+        /// <summary>A player name: typing keeps only what UiNameCharset allows, at most 12, and shows the reason for anything dropped.</summary>
+        [UxmlAttribute("name-field")] public bool NameField { get; set; }
         /// <summary>Shows the focused state without a keyboard (the component gallery).</summary>
         [UxmlAttribute("focused")] public bool Focused { set => RfDom.SetClass(_box, "rf-field--focus", value); get => _box.ClassListContains("rf-field--focus"); }
         public TextField Input => _input;
@@ -368,9 +426,18 @@ namespace Roomfire.UI.V2
             _hit = hit;
             _msg = RfDom.El(this, "rf-field__msg");
             _errorIcon = RfDom.Icon(_msg, "warn", 0, "rf-ic-32");
-            _error = RfDom.Text(_msg, "", "rf-field__error rf-t-label");
+            _error = RfDom.Text(_msg, "", "rf-field__error rf-t-body");
             _count = RfDom.Text(_msg, "", "rf-field__count rf-t-data");
-            _input.RegisterValueChangedCallback(_ => Refresh());
+            _input.RegisterValueChangedCallback(e =>
+            {
+                if (NameField)
+                {
+                    string kept = UiText.FilterName(e.newValue, out string problem);
+                    if (kept != e.newValue) _input.SetValueWithoutNotify(kept);
+                    _error.text = problem == null ? "" : RfStrings.Get(UiText.NameProblemKey(problem));
+                }
+                Refresh();
+            });
             _input.RegisterCallback<FocusInEvent>(_ => { _box.AddToClassList("rf-field--focus"); RfDom.Show(_hit, false); });
             _input.RegisterCallback<FocusOutEvent>(_ => { _box.RemoveFromClassList("rf-field--focus"); RfDom.Show(_hit, true); });
             Refresh();
@@ -384,6 +451,7 @@ namespace Roomfire.UI.V2
             bool err = !string.IsNullOrEmpty(_error.text);
             bool count = _showCount && _input.maxLength > 0;
             RfDom.SetClass(_box, "rf-field--error", err);
+            RfDom.SetClass(this, "rf-fieldc--error", err);
             RfDom.Show(_errorIcon, err);
             RfDom.Show(_error, err);
             RfDom.Show(_count, count);
@@ -426,16 +494,21 @@ namespace Roomfire.UI.V2
             Description = null;
             // A row with a toggle is one big switch: press feedback on the row, the toggle's cue on release.
             // Only toggle rows take presses, so a slider or segmented control in a row keeps its pointer.
-            RegisterCallback<AttachToPanelEvent>(_ =>
-            {
-                if (_pressWired || _ctl.Q<RfToggle>() == null) return;
-                _pressWired = true;
-                AddToClassList("rf-lrow--toggle");
-                RegisterCallback<PointerDownEvent>(e => _pressOnCtl = _ctl.Contains(e.target as VisualElement), TrickleDown.TrickleDown);
-                RfPress.Attach(this, null, () => { if (!_pressOnCtl) _ctl.Q<RfToggle>()?.Flip(); }, () => null);
-            });
+            // Checked on attach and on every layout, so a toggle added in code after attaching is wired too.
+            RegisterCallback<AttachToPanelEvent>(_ => WireToggle());
+            RegisterCallback<GeometryChangedEvent>(_ => WireToggle());
         }
 
         private bool _pressWired, _pressOnCtl;
+
+        private void WireToggle()
+        {
+            if (_pressWired || _ctl.Q<RfToggle>() == null) return;
+            _pressWired = true;
+            AddToClassList("rf-lrow--toggle");
+            RegisterCallback<PointerDownEvent>(e => _pressOnCtl = _ctl.Contains(e.target as VisualElement), TrickleDown.TrickleDown);
+            RfPress.Attach(this, () => _ctl.Q<RfToggle>()?.Disabled == true, () => { if (!_pressOnCtl) _ctl.Q<RfToggle>()?.Flip(); }, () => null)
+                .ExplainWhenDisabled(() => !_pressOnCtl && _ctl.Q<RfToggle>()?.Disabled == true, () => _ctl.Q<RfToggle>()?.DisabledReason);
+        }
     }
 }

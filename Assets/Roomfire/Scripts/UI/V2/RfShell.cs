@@ -205,7 +205,8 @@ namespace Roomfire.UI.V2
             RfDom.Show(PrimaryButton, false);
         }
 
-        private static readonly UiToastKind ReasonKind = new UiToastKind("toast.reason", RfStrings.Get("toast.reason"));
+        // The reason toast's wording follows the language in use (built per call: a language switch applies at once).
+        private static UiToastKind ReasonKind => new UiToastKind("toast.reason", RfStrings.Get("toast.reason"), subjectsAreNames: false);
 
         /// <summary>The shell whose frame holds <paramref name="e"/>, or null (a gallery page, a test panel).</summary>
         public static RfShell Of(VisualElement e)

@@ -65,16 +65,19 @@
     --rf-fs-name: 34px;
     --rf-fs-ctitle: 40px;
     --rf-fs-field: 40px;
+    --rf-fs-title: 48px;      /* title 48 stays above card title 40 at every size: 48, 56, 64 */
     --rf-tag-h: 52px;
     --rf-seat-h: 120px;
     --rf-row-h: 128px;
     --rf-ic-32: 32px;         /* icons beside 32 text; beside 40 text */
     --rf-ic-40: 40px;
     --rf-lvl-fs: 34px;        /* level badge digits */
+    --rf-lvl-box: 64px;       /* level badge: 64, 76, 88 */
     --rf-mode-w: 288px;       /* mode card: 4 a row; 3 a row at LARGE and LARGEST */
     --rf-weapon-w: 281px;
     --rf-seat-w: 276px;       /* lobby team column: cols 1-2; cols 1-3 at LARGE and LARGEST */
     --rf-stepper-value-w: 132px;
+    --rf-ctl-w: 400px;        /* settings control column (segmented, slider, field) */
 
     /* spacing: the 4-unit scale. Values off it in Components.uss are optical and say so where used. */
     --rf-sp-4: 4px;
@@ -97,11 +100,13 @@
     --rf-fs-name: 41px;
     --rf-fs-ctitle: 48px;
     --rf-fs-field: 48px;
+    --rf-fs-title: 56px;
     --rf-tag-h: 60px;
     --rf-seat-h: 136px;
     --rf-ic-32: 38px;
     --rf-ic-40: 48px;
     --rf-lvl-fs: 41px;
+    --rf-lvl-box: 76px;
     --rf-mode-w: 392px;
     --rf-weapon-w: 340px;
     --rf-seat-w: 430px;
@@ -114,21 +119,25 @@
     --rf-fs-name: 48px;
     --rf-fs-ctitle: 56px;
     --rf-fs-field: 56px;
+    --rf-fs-title: 64px;
     --rf-tag-h: 68px;
     --rf-seat-h: 152px;
     --rf-ic-32: 45px;
     --rf-ic-40: 56px;
     --rf-lvl-fs: 48px;
+    --rf-lvl-box: 88px;
     --rf-mode-w: 392px;
     --rf-weapon-w: 392px;
     --rf-seat-w: 430px;
     --rf-stepper-value-w: 184px;
 }
 
-/* bright room: plates rise to .92 so ink-3 and ally hold contrast over white (spec 2.2). On the
-   root, or on one subtree under it (it then keeps the root's text size). */
+/* bright room: plates rise to .92 so ink-3 and ally hold contrast over white (spec 2.2), and the
+   OPEN seat's .6 plate to .8 (ink-2 OPEN / LOCKED at 5.6:1 over white). On the root, or on one
+   subtree under it (it then keeps the root's text size). */
 .rf-v2.rf-bright, .rf-v2 .rf-bright {
     --rf-s1: rgba(17, 18, 20, 0.92);
+    --rf-s1-open: rgba(17, 18, 20, 0.8);
 }
 
 /* TEAM MARKERS BOLD: marks 1.5x, rails 12, outlines 4, no hue change */

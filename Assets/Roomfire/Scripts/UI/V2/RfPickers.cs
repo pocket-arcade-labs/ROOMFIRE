@@ -7,8 +7,9 @@ namespace Roomfire.UI.V2
 {
     /// <summary>
     /// Mode card, 288x272: icon 64, name 40 on up to two lines, and a bottom line with the short rule
-    /// or "BEST FOR n" in ok. Current mode: ink rail. Viewing: picked. Unavailable: dimmed, the
-    /// reason on the bottom line.
+    /// or "BEST FOR n" in ok. Current mode: ink rail. Viewing: picked (s2 and a 2u ink inset drawn by a
+    /// child, so picking never moves the contents). Unavailable: dimmed, the reason on the bottom line,
+    /// and a tap toasts it. One voice: the select cue on a tap that changes the view.
     /// </summary>
     [UxmlElement]
     public partial class RfModeCard : VisualElement
@@ -33,6 +34,7 @@ namespace Roomfire.UI.V2
         {
             AddToClassList("rf-mode");
             _rail = RfDom.El(this, "rf-rail");
+            RfDom.El(this, "rf-inset").pickingMode = PickingMode.Ignore;
             _icon = RfDom.Icon(this, null, 64, "rf-mode__icon");
             _name = RfDom.Text(this, "", "rf-mode__name rf-t-ctitle");
             var foot = RfDom.El(this, "rf-mode__foot");
@@ -44,7 +46,7 @@ namespace Roomfire.UI.V2
             {
                 if (!_picked) UiFeedback.Play(UiCues.Select);
                 clicked?.Invoke();
-            });
+            }, () => null).ExplainWhenDisabled(() => _unavailable.Length > 0, () => _unavailable);
             Refresh();
         }
 
@@ -64,7 +66,9 @@ namespace Roomfire.UI.V2
 
     /// <summary>
     /// Weapon card: class eyebrow, render on the stage, name. Picked: s2 and a 2u ink inset. Equipped:
-    /// 6u ink rail on the left edge. No locked state: weapons are never gated.
+    /// 6u ink rail on the left edge. No locked state: weapons are never gated. Renders share one scale
+    /// across the set: <see cref="Length"/> sizes the render as a share of the stage, so a pistol never
+    /// fills the stage the way a rifle does.
     /// </summary>
     [UxmlElement]
     public partial class RfWeaponCard : VisualElement
@@ -85,6 +89,17 @@ namespace Roomfire.UI.V2
             set { _image = value; Render = string.IsNullOrEmpty(value) ? null : Resources.Load<Texture2D>(value); }
         }
         public Texture2D Render { set => _img.style.backgroundImage = value; }
+        /// <summary>
+        /// The gun's length against the longest in the set, 0 to 1 (default 1): the render's width as a
+        /// share of the stage. The armoury fills it from the weapon definitions.
+        /// </summary>
+        [UxmlAttribute("length")]
+        public float Length
+        {
+            get => _length;
+            set { _length = Mathf.Clamp(value, 0.2f, 1f); _img.style.width = UnityEngine.UIElements.Length.Percent(_length * 100f); }
+        }
+        private float _length = 1f;
         [UxmlAttribute("picked")] public bool Picked { get => _picked; set { _picked = value; RfDom.SetClass(this, "rf-picked", value); } }
         [UxmlAttribute("equipped")] public bool Equipped { get => _equipped; set { _equipped = value; RfDom.Show(_rail, value); } }
 
@@ -92,6 +107,7 @@ namespace Roomfire.UI.V2
         {
             AddToClassList("rf-weapon");
             _rail = RfDom.El(this, "rf-rail");
+            RfDom.El(this, "rf-inset").pickingMode = PickingMode.Ignore;
             _class = RfDom.Text(this, "", "rf-weapon__class rf-t-eyebrow");
             _img = RfDom.El(this, "rf-weapon__img");
             _name = RfDom.Text(this, "", "rf-weapon__name rf-t-label");
@@ -99,8 +115,9 @@ namespace Roomfire.UI.V2
             {
                 if (!_picked) UiFeedback.Play(UiCues.Select);
                 clicked?.Invoke();
-            });
+            }, () => null);
             Equipped = false;
+            Length = 1f;
         }
     }
 
@@ -130,6 +147,11 @@ namespace Roomfire.UI.V2
         [UxmlAttribute("value")] public int Value { get => _model.Value; set { _raw = value; Rebuild(); } }
         [UxmlAttribute("format")] public RfValueFormat Format { get => _format; set { _format = value; Refresh(); } }
         [UxmlAttribute("auto")] public bool Auto { get => _model.Auto; set { _model.SetAuto(value); Refresh(); } }
+        /// <summary>Not yours to change (a client on the mode sheet): both squares disabled, a tap toasts <see cref="DisabledReason"/>.</summary>
+        [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; Refresh(); } }
+        [UxmlAttribute("disabled-reason")] public string DisabledReason { get => _reason; set { _reason = value; Refresh(); } }
+        private bool _disabled;
+        private string _reason;
 
         public UiValueStepper Model => _model;
 
@@ -169,9 +191,12 @@ namespace Roomfire.UI.V2
         private void Refresh()
         {
             _value.text = FormatValue(_model.Value, _format);
-            _minus.Disabled = !_model.CanDecrement;
-            _plus.Disabled = !_model.CanIncrement;
+            _minus.Disabled = _disabled || !_model.CanDecrement;
+            _plus.Disabled = _disabled || !_model.CanIncrement;
+            // At a limit the state speaks for itself; disabled as a whole, the tap says why.
+            _minus.DisabledReason = _plus.DisabledReason = _disabled ? _reason : null;
             RfDom.SetClass(this, "rf-stepper--auto", _model.Auto);
+            RfDom.SetClass(this, "rf-off", _disabled);
         }
     }
 }

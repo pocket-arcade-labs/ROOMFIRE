@@ -13,8 +13,9 @@ namespace Roomfire.UI.V2
     internal static class RfStatus
     {
         /// <summary>
-        /// The status vocabulary, the same tag on AR plate and roster. Syncing says how far
-        /// ("SYNCING 7/12"); a seat, 226 wide inside, shows the meter and "7/12" instead. Reconnecting
+        /// The status vocabulary, the same tag on AR plate and roster. Syncing is never a tag on screen:
+        /// seat and plate show the compact 12-segment meter and "7/12" (spec 2.5: the meter is the only
+        /// sync-progress form); the "SYNCING 7/12" string stays for screen readers. Reconnecting
         /// (the room holds the seat while the phone comes back) reads OFFLINE in the warn tag: at the
         /// 32 floor RECONNECTING needs 291 with its icon and box, and it never fits a seat.
         /// </summary>
@@ -68,6 +69,7 @@ namespace Roomfire.UI.V2
             {
                 _navKind = value;
                 _nav.IconName = value == RfNav.Close ? "close" : "back";
+                _nav.AccessibleName = RfStrings.Get(value == RfNav.Close ? "common.close" : "common.back");
                 RfDom.Show(_nav, value != RfNav.None);
                 RfDom.SetClass(this, "rf-topband--no-nav", value == RfNav.None);
             }
@@ -129,9 +131,13 @@ namespace Roomfire.UI.V2
     }
 
     /// <summary>
-    /// Seat (spec 2.5): 120 tall, a fixed slot that never reflows. Name 34, one status tag (or the
-    /// compact 12-segment meter while syncing), face glyph, REC dot, kit silhouette at .55. Your seat
-    /// has tight ink brackets. OPEN seats show a plus and "OPEN" in ink-2 and switch team on tap.
+    /// Seat (spec 2.5): 120 tall, a fixed slot that never reflows. Name 34 (ellipsised: a 12-letter
+    /// name can be wider than the seat; the AR plate shows it whole), one status tag (or the compact
+    /// 12-segment meter and count while syncing), face glyph, REC dot, kit silhouette in a fixed 96x24
+    /// box at .55 (hidden, never shrunk, when the tag leaves no room). Your seat has tight ink brackets.
+    /// OPEN seats show a plus and "OPEN" in ink-2; a tap invites (host) or moves you to that team
+    /// (client), unless the host locked teams: then the seat reads LOCKED and a tap says why
+    /// (<see cref="LockedReason"/>). A filled seat takes taps only when it is <see cref="Interactive"/>.
     /// </summary>
     [UxmlElement]
     public partial class RfSeat : VisualElement
@@ -145,19 +151,28 @@ namespace Roomfire.UI.V2
         private RfBrackets _brackets;
         private RfSeatStatus _status;
         private RfFace _faceState = RfFace.Shown;
-        private bool _you, _isOpen, _recording, _locked;
+        private bool _you, _isOpen, _recording, _locked, _interactive;
         private string _kitClass;
         private RfSeatStatus _shownStatus;
         private readonly Label _openText;
         private readonly RfIcon _openIcon;
-        /// <summary>An OPEN seat was tapped (invite).</summary>
+        /// <summary>An OPEN seat was tapped: the host invites, a client moves to that team.</summary>
         public event Action openClicked;
         /// <summary>A filled seat was tapped (the host's seat sheet: move team, remove).</summary>
         public event Action seatClicked;
 
-        [UxmlAttribute("player")] public string Player { get => _name.text; set => _name.text = UiText.Caps(value); }
+        /// <summary>
+        /// The player's name as received: cleaned of what the fonts can't draw, capitalised. Alone in its
+        /// label, so no isolates: the name sets its own paragraph direction and a long Hebrew name keeps
+        /// its start when it ellipsises.
+        /// </summary>
+        [UxmlAttribute("player")] public string Player { get => _name.text; set => _name.text = UiText.NameAlone(value); }
         [UxmlAttribute("status")] public RfSeatStatus Status { get => _status; set { _status = value; Refresh(); } }
         [UxmlAttribute("face")] public RfFace Face { get => _faceState; set { _faceState = value; Refresh(); } }
+        /// <summary>Why a LOCKED seat can't be taken ("Host locked teams", "Mode takes 3 a side"): toasted on a tap.</summary>
+        [UxmlAttribute("locked-reason")] public string LockedReason { get; set; }
+        /// <summary>A filled seat answers taps only when the viewer can act on it (the host; your own seat). Default off.</summary>
+        [UxmlAttribute("interactive")] public bool Interactive { get => _interactive; set { _interactive = value; RfDom.SetClass(this, "rf-seat--static", !value); } }
         [UxmlAttribute("rec")] public bool Recording { get => _recording; set { _recording = value; Refresh(); } }
         [UxmlAttribute("you")]
         public bool You
@@ -190,13 +205,12 @@ namespace Roomfire.UI.V2
             }
         }
 
-        /// <summary>The kit silhouette (render alpha), at most 96 wide.</summary>
+        /// <summary>The kit silhouette (render alpha), fitted into the seat's fixed 96x24 box.</summary>
         public Texture2D Kit
         {
             set
             {
                 _kit.style.backgroundImage = value;
-                _kit.style.width = value == null ? 0f : Mathf.Min(96f, 20f * value.width / Mathf.Max(1, value.height));
                 RfDom.Show(_kit, value != null);
             }
         }
@@ -225,11 +239,19 @@ namespace Roomfire.UI.V2
             _openIcon = RfDom.Icon(_open, "plus", 0, "rf-ic-32");
             _openText = RfDom.Caps(_open, RfStrings.Get("seat.open"), "rf-t-label");
             RfDom.HitBand(this, "rf-seat__hit");
-            RfPress.Attach(this, () => _isOpen && _locked, () =>
+            // A LOCKED seat says why on a tap; a filled seat the viewer can't act on takes no press at all
+            // (no look, no cue): a dead tap must not look live.
+            var press = RfPress.Attach(this, () => (_isOpen && _locked) || (!_isOpen && !_interactive), () =>
             {
                 if (_isOpen) openClicked?.Invoke();
                 else seatClicked?.Invoke();
             });
+            press.RejectCue = () => _isOpen && _locked ? UiCues.Reject : null;
+            press.Rejected = () =>
+            {
+                if (_isOpen && _locked && !string.IsNullOrEmpty(LockedReason)) RfShell.Of(this)?.ShowReason(LockedReason);
+            };
+            Interactive = false;
             Refresh();
         }
 
@@ -276,8 +298,10 @@ namespace Roomfire.UI.V2
     }
 
     /// <summary>
-    /// AR status plate (lobby only): 68 tall, team mark, name 34, status tag and a 2u stem to the head.
-    /// The MVP variant shows the ink MVP tag and an ink crown with a dark keyline above the plate.
+    /// AR status plate (lobby only): 68 tall (the tag plus 16, so it grows with TEXT SIZE), team mark,
+    /// name 34, status tag (while syncing the compact meter and "7/12", as on the seat) and a 2u stem
+    /// with a dark keyline to the head. The MVP variant shows the ink MVP tag and an ink crown with a
+    /// dark keyline floating under the plate, and no stem.
     /// </summary>
     [UxmlElement]
     public partial class RfArPlate : VisualElement
@@ -285,6 +309,8 @@ namespace Roomfire.UI.V2
         private readonly RfIcon _crown, _mark;
         private readonly Label _name;
         private readonly RfTag _tag, _mvpTag;
+        private readonly RfMeter _meter;
+        private readonly Label _count;
         private readonly VisualElement _stem;
         private RfTeam _team = RfTeam.Ally;
         private RfSeatStatus _status;
@@ -293,10 +319,10 @@ namespace Roomfire.UI.V2
         private RfSeatStatus _shownStatus;
         private readonly VisualElement _plate;
 
-        [UxmlAttribute("player")] public string Player { get => _name.text; set => _name.text = UiText.Caps(value); }
+        [UxmlAttribute("player")] public string Player { get => _name.text; set => _name.text = UiText.NameAlone(value); }
         [UxmlAttribute("team")] public RfTeam Team { get => _team; set { _team = value; Refresh(); } }
         [UxmlAttribute("status")] public RfSeatStatus Status { get => _status; set { _status = value; Refresh(); } }
-        /// <summary>Sync samples (0 to 12) while Syncing: "SYNCING 7/12".</summary>
+        /// <summary>Sync samples (0 to 12) while Syncing: the compact meter and "7/12".</summary>
         [UxmlAttribute("sync")] public int Sync { get => _sync; set { _sync = value; Refresh(); } }
         [UxmlAttribute("mvp")] public bool Mvp { get => _mvp; set { _mvp = value; Refresh(); } }
         [UxmlAttribute("stem")] public float Stem { get => _stem.resolvedStyle.height; set { _stem.style.height = value; RfDom.Show(_stem, value > 0f); } }
@@ -313,6 +339,10 @@ namespace Roomfire.UI.V2
             _name = RfDom.Text(plate, "", "rf-arplate__name rf-t-name");
             _tag = new RfTag();
             plate.Add(_tag);
+            _meter = new RfMeter { Compact = true };
+            _meter.AddToClassList("rf-arplate__meter");
+            plate.Add(_meter);
+            _count = RfDom.Text(plate, "", "rf-arplate__count rf-t-data");
             _mvpTag = new RfTag(RfStrings.Get("plate.mvp"), RfTagVariant.Ink);
             plate.Add(_mvpTag);
             _stem = RfDom.El(this, "rf-arplate__stem");
@@ -326,9 +356,14 @@ namespace Roomfire.UI.V2
             _mark.Icon = RfStatus.MarkIcon(_team);
             RfDom.SetClass(_mark, "rf-mark--ally", _team == RfTeam.Ally);
             RfDom.SetClass(_mark, "rf-mark--enemy", _team == RfTeam.Enemy);
-            var shown = _mvp ? RfSeatStatus.None : _status;
+            bool syncing = !_mvp && _status == RfSeatStatus.Syncing;
+            var shown = _mvp || syncing ? RfSeatStatus.None : _status;
             RfStatus.Change(_tag, _shownStatus, shown, _sync);
             _shownStatus = shown;
+            _meter.Value = Mathf.Clamp(_sync, 0, 12);
+            RfDom.Show(_meter, syncing);
+            RfDom.Show(_count, syncing);
+            if (syncing) _count.text = RfStrings.Format("seat.sync_count", Mathf.Clamp(_sync, 0, 12));
             RfDom.Show(_mvpTag, _mvp);
             RfDom.Show(_crown, _mvp);
             RfDom.SetClass(this, "rf-arplate--mvp", _mvp);
@@ -336,7 +371,11 @@ namespace Roomfire.UI.V2
         }
     }
 
-    /// <summary>Join progress: FOUND - JOINED - SYNCING (12-segment meter) - READY.</summary>
+    /// <summary>
+    /// Join progress: FOUND - JOINED - SYNCING (12-segment meter) - READY. Every step keeps its check slot
+    /// and the meter is always there (empty before SYNCING, filling during it, full after), so a step
+    /// changes colour and mark, never position.
+    /// </summary>
     [UxmlElement]
     public partial class RfProgressStepper : VisualElement
     {
@@ -348,7 +387,8 @@ namespace Roomfire.UI.V2
 
         /// <summary>Current step: 0 FOUND, 1 JOINED, 2 SYNCING, 3 READY; 4 means all done.</summary>
         [UxmlAttribute("step")] public int Step { get => _step; set { _step = value; Refresh(); } }
-        [UxmlAttribute("sync")] public int Sync { get => _meter.Value; set { _meter.Value = value; Refresh(); } }
+        [UxmlAttribute("sync")] public int Sync { get => _sync; set { _sync = value; Refresh(); } }
+        private int _sync;
 
         public RfProgressStepper()
         {
@@ -373,9 +413,9 @@ namespace Roomfire.UI.V2
                 RfDom.SetClass(_steps[k], "rf-pstep__step--done", k < _step);
                 RfDom.SetClass(_steps[k], "rf-pstep__step--now", k == _step);
                 RfDom.SetClass(_steps[k], "rf-pstep__step--todo", k > _step);
-                RfDom.Show(_checks[k], k < _step);
+                RfDom.Visible(_checks[k], k < _step);
             }
-            RfDom.Show(_meter, _step == 2);
+            _meter.Value = _step < 2 ? 0 : _step == 2 ? Mathf.Clamp(_sync, 0, 12) : 12;
         }
     }
 }

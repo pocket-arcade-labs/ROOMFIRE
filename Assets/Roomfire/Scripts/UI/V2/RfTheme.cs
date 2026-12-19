@@ -46,8 +46,48 @@ namespace Roomfire.UI.V2
         public static void SetBright(VisualElement root, bool bright) => RfDom.SetClass(root, "rf-bright", bright);
         public static void SetReduceMotion(VisualElement root, bool on) => RfDom.SetClass(root, "rf-reduce-motion", on);
         public static void SetBoldMarkers(VisualElement root, bool on) => RfDom.SetClass(root, "rf-markers--bold", on);
-        /// <summary>Right-to-left layout (Hebrew UI, v1.1): Components.uss mirrors rows, rails, knobs and fills under .rtl.</summary>
-        public static void SetRtl(VisualElement root, bool on) => RfDom.SetClass(root, "rtl", on);
+        /// <summary>
+        /// Right-to-left (Hebrew UI, v1.1): Components.uss mirrors rows, rails, knobs and fills under .rtl,
+        /// and the root's language direction tells the text generator the paragraph runs right to left
+        /// (ellipsis on the left end, neutral punctuation such as "?" and "..." on the reading end).
+        /// </summary>
+        public static void SetRtl(VisualElement root, bool on)
+        {
+            RfDom.SetClass(root, "rtl", on);
+            root.languageDirection = on ? LanguageDirection.RTL : LanguageDirection.Inherit;
+        }
+
+        /// <summary>
+        /// The phone's own text size and reduce-motion settings, for the first launch (spec 7: TEXT SIZE
+        /// and REDUCE MOTION start from the phone). Android reads Configuration.fontScale and
+        /// Settings.Global ANIMATOR_DURATION_SCALE through JNI; iOS needs a small native bridge
+        /// (preferredContentSizeCategory, UIAccessibilityIsReduceMotionEnabled) that is not built yet, so
+        /// it reports DEFAULT and off. Settings saved by the player win over these.
+        /// </summary>
+        public static void FromOs(out UiTextSize size, out bool reduceMotion)
+        {
+            size = UiTextSize.Default;
+            reduceMotion = false;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var res = activity.Call<AndroidJavaObject>("getResources"))
+                using (var config = res.Call<AndroidJavaObject>("getConfiguration"))
+                    size = UiText.FromAndroidFontScale(config.Get<float>("fontScale"));
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var resolver = activity.Call<AndroidJavaObject>("getContentResolver"))
+                using (var global = new AndroidJavaClass("android.provider.Settings$Global"))
+                    reduceMotion = global.CallStatic<float>("getFloat", resolver, "animator_duration_scale", 1f) == 0f;
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("RfTheme.FromOs: " + e.Message);
+            }
+#endif
+        }
 
         public static bool Rtl(VisualElement e)
         {

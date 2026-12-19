@@ -75,6 +75,8 @@
 .rf-btn__label { white-space: normal; -unity-text-align: middle-center; flex-shrink: 1; }
 .rf-btn__sub { white-space: normal; letter-spacing: 1px; margin-top: 6px; -unity-text-align: middle-center; }
 .rf-btn--start { align-items: flex-start; }
+/* LARGE and LARGEST: 24 a side, so a 3-column bar button keeps its label on one line */
+.rf-text--l .rf-btn, .rf-text--xl .rf-btn { padding-left: var(--rf-sp-24); padding-right: var(--rf-sp-24); }
 .rf-btn--start .rf-btn__row { justify-content: flex-start; }
 
 .rf-btn--primary { background-color: var(--rf-accent); color: var(--rf-on-accent); }
@@ -114,7 +116,7 @@
 .rf-btn--primary .rf-btn__bar-fill { background-color: var(--rf-on-accent); }
 
 /* progress variant: a 6u accent underline inside a secondary */
-.rf-btn--progress { overflow: hidden; }
+.rf-btn--progress { overflow: hidden; border-bottom-width: 0; padding-bottom: 18px; } /* 18: 16 + the 2u border the underline replaces */
 .rf-btn__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; }
 .rf-btn__bar-fill {
     position: absolute; left: 0; top: 0; bottom: 0; right: 0;
@@ -159,24 +161,24 @@
 .rf-topband__title { white-space: normal; font-size: var(--rf-fs-ctitle); letter-spacing: 1px; }
 .rf-topband__utils { flex-grow: 1; flex-direction: row; align-items: center; justify-content: flex-end; }
 .rf-topband__utils > * { margin-left: var(--rf-sp-16); flex-shrink: 0; }
-.rf-topband__utils .rf-btn__hit { top: -30px; bottom: -30px; }
-.rf-topband__utils .rf-btn--secondary.rf-btn--inline { height: 72px; }
+.rf-topband__utils .rf-btn--inline { min-height: 72px; } /* a 72 visual, 12 clear of the band's edges */
+.rf-topband__utils .rf-btn__hit { top: -30px; bottom: -30px; } /* 68 inside a 2u border + 60 = 128 */
 
 /* ---- tags: 52 tall, 32/700 ---- */
 .rf-tag {
     min-height: var(--rf-tag-h); flex-direction: row; align-items: center; flex-shrink: 0;
-    padding: 0 14px; border-radius: var(--rf-r-s); border-color: rgba(0, 0, 0, 0);
+    padding: 0 var(--rf-sp-16); border-radius: var(--rf-r-s); border-color: rgba(0, 0, 0, 0);
 }
 .rf-tag__icon { margin-right: var(--rf-sp-8); }
 .rf-tag__text { letter-spacing: 1.5px; white-space: nowrap; }
 .rf-tag--line { border-width: var(--rf-stroke); border-color: var(--rf-line-2); color: var(--rf-ink); }
 .rf-tag--ok { color: var(--rf-ok); padding-left: 4px; }
 .rf-tag--ink { background-color: var(--rf-ink); color: var(--rf-bg); }
-.rf-tag--warn { color: var(--rf-ink); padding-left: 10px; border-width: var(--rf-stroke); border-color: var(--rf-line-2); }
+.rf-tag--warn { color: var(--rf-ink); padding-left: var(--rf-sp-12); border-width: var(--rf-stroke); border-color: var(--rf-line-2); }
 
 /* ---- level badge: s3, no stroke; 64 and 256 ---- */
 .rf-lvl {
-    min-width: 64px; min-height: 64px; padding: 0 8px; flex-shrink: 0;
+    min-width: var(--rf-lvl-box); min-height: var(--rf-lvl-box); padding: 0 var(--rf-sp-8); flex-shrink: 0;
     align-items: center; justify-content: center;
     background-color: var(--rf-s3); border-radius: var(--rf-r-s);
 }
@@ -186,7 +188,7 @@
 
 /* ---- team header (lobby column head) ---- */
 .rf-thd {
-    min-height: 48px; flex-direction: row; align-items: center; padding: 0 16px; margin-bottom: 8px;
+    min-height: 48px; flex-direction: row; align-items: center; padding: 0 var(--rf-sp-16); margin-bottom: var(--rf-sp-8);
     background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
 }
 .rf-thd__name { margin-left: var(--rf-sp-12); flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
@@ -200,19 +202,29 @@
 
 /* ---- seat: 120 tall, 8 gap, pitch 128; fixed slots ---- */
 .rf-seat {
-    min-height: var(--rf-seat-h); margin-bottom: 8px; padding: 14px 20px 0 28px; flex-shrink: 0;
+    min-height: var(--rf-seat-h); margin-bottom: var(--rf-sp-8); padding: var(--rf-sp-12) var(--rf-sp-24) 0 var(--rf-sp-32); flex-shrink: 0;
     background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
 }
 .rf-seat__l1 { flex-direction: row; align-items: center; min-height: 40px; }
-.rf-seat__name { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
-.rf-seat__marks { flex-direction: row; align-items: center; margin-left: auto; padding-left: 12px; }
+.rf-seat__name { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* 12 letters may not fit: the name ellipsises, the plate shows it whole */
+.rf-seat__marks { flex-direction: row; align-items: center; margin-left: auto; padding-left: var(--rf-sp-12); flex-shrink: 0; }
 .rf-seat__face { color: var(--rf-ink-2); }
-.rf-seat__marks > .rf-recdot { margin-left: 10px; }
-.rf-seat__l2 { flex-direction: row; align-items: center; justify-content: space-between; min-height: var(--rf-tag-h); margin-top: var(--rf-sp-4); }
-/* one line: the kit scales down first, then the tag gives way (ellipsis) before it leaves the seat */
+.rf-seat__marks > .rf-recdot { margin-left: var(--rf-sp-12); }
+.rf-seat__l2 {
+    flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    height: var(--rf-tag-h); overflow: hidden;
+}
+/* one line, the tag first: it gives way (ellipsis) before it leaves the seat. The kit silhouette is
+   one fixed 64x20 box at .55 (the lobby mock's size; 96 at most, spec 2.5), the render fitted in it;
+   when the tag leaves no room it wraps onto a second line, which the fixed height clips, so it is
+   hidden rather than shrunk to noise. An ok tag has no box, so it needs no trailing padding here. */
 .rf-seat__l2 > .rf-tag { flex-shrink: 1; min-width: 0; }
 .rf-seat__l2 > .rf-tag .rf-tag__text { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
-.rf-seat__kit { max-width: 96px; height: 20px; margin-left: var(--rf-sp-12); flex-shrink: 100; min-width: 0; opacity: 0.55; -unity-background-scale-mode: scale-to-fit; }
+.rf-seat__kit {
+    width: 64px; height: 20px; margin-left: var(--rf-sp-8); flex-shrink: 0; opacity: 0.55;
+    -unity-background-scale-mode: scale-to-fit;
+}
+.rf-seat__l2 > .rf-tag--ok { padding-right: 0; }
 .rf-seat__meter { width: 96px; flex-shrink: 0; }
 .rf-seat__count { margin-left: var(--rf-sp-12); margin-right: auto; flex-shrink: 0; }
 .rf-seat--open {
@@ -220,7 +232,7 @@
     flex-direction: row; align-items: center; justify-content: center; color: var(--rf-ink-2);
 }
 .rf-seat--open .rf-icon { margin-right: var(--rf-sp-12); }
-.rf-seat--locked { color: var(--rf-ink-3); }
+.rf-seat--locked { color: var(--rf-ink-2); } /* LOCKED says why a tap does nothing: information, so ink-2 like OPEN */
 .rf-seat--no-kit .rf-seat__kit { display: none; }
 .rf-seat__hit { top: -6px; bottom: -6px; } /* 120 + the hairline border inside: 128 or more */
 .rf-seat.rf-is-pressed, .rf-seat.rf-pin-pressed { background-color: var(--rf-s2); }
@@ -229,24 +241,30 @@
 /* ---- AR status plate (lobby) and AR MVP plate ---- */
 .rf-arplate { align-items: center; }
 .rf-arplate__plate {
-    height: 68px; flex-direction: row; align-items: center; padding: 0 18px 0 16px;
+    min-height: 68px; flex-direction: row; align-items: center; padding: var(--rf-sp-8) var(--rf-sp-16); /* tag-h + 16: grows with TEXT SIZE */
     background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
 }
-.rf-arplate__name { margin-left: 14px; margin-right: 14px; }
-.rf-arplate__stem { width: 2px; height: 48px; background-color: var(--rf-ink-2); }
+.rf-arplate__name { margin-left: var(--rf-sp-12); margin-right: var(--rf-sp-12); }
+.rf-arplate__meter { width: 96px; flex-shrink: 0; }
+.rf-arplate__count { margin-left: var(--rf-sp-12); flex-shrink: 0; }
+/* a 2u ink-2 line in a 1u dark keyline (4 wide in all), as the crown has: it reads on a dark room and on a white wall */
+.rf-arplate__stem {
+    width: 4px; height: 48px; background-color: rgba(242, 241, 236, 0.8);
+    border-left-width: 1px; border-right-width: 1px; border-color: rgba(14, 15, 16, 0.8);
+}
 /* MVP: the crown floats 32 under the plate (mvp_v2), ink with a dark keyline, no stem */
 .rf-arplate__crown { margin-top: var(--rf-sp-32); color: var(--rf-ink); }
 
 /* ---- mode card: 288x272 ---- */
 .rf-mode {
-    width: var(--rf-mode-w); min-height: 272px; padding: 24px 24px 20px 24px; flex-shrink: 0;
+    width: var(--rf-mode-w); min-height: 272px; padding: var(--rf-sp-24) var(--rf-sp-16) 20px var(--rf-sp-24); flex-shrink: 0; /* bottom 20: optical, the foot sits on the mock's baseline */
     background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
 }
-.rf-mode__name { margin-top: 18px; min-height: 88px; }
+.rf-mode__name { margin-top: var(--rf-sp-16); min-height: 88px; }
 .rf-mode__foot { margin-top: auto; min-height: 52px; flex-direction: row; align-items: center; }
 .rf-mode__rule { white-space: normal; }
 .rf-mode__best { color: var(--rf-ok); flex-direction: row; align-items: center; }
-.rf-mode__best .rf-icon { margin-right: 8px; }
+.rf-mode__best .rf-icon { margin-right: var(--rf-sp-8); }
 .rf-mode--unavailable .rf-mode__icon, .rf-mode--unavailable .rf-mode__name { color: var(--rf-ink-3); }
 .rf-mode--unavailable .rf-mode__rule { color: var(--rf-ink-2); }
 .rf-mode .rf-rail { top: 16px; bottom: 16px; }
@@ -254,20 +272,24 @@
 
 /* ---- weapon card: class eyebrow, render, name ---- */
 .rf-weapon {
-    width: var(--rf-weapon-w); min-height: 224px; padding: 16px 14px 14px 18px; flex-shrink: 0;
+    width: var(--rf-weapon-w); min-height: 224px; padding: var(--rf-sp-16); flex-shrink: 0;
     background-color: var(--rf-stage); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
 }
 .rf-weapon__class { white-space: nowrap; letter-spacing: 1.5px; }
-.rf-weapon__img { flex-grow: 1; min-height: 120px; -unity-background-scale-mode: scale-to-fit; margin: var(--rf-sp-8) 0; }
+/* renders keep one scale per set: RfWeaponCard.Length is the gun's length against the longest, as a share of the stage */
+.rf-weapon__img { flex-grow: 1; min-height: 120px; align-self: center; -unity-background-scale-mode: scale-to-fit; margin: var(--rf-sp-8) 0; }
 .rf-weapon__name { white-space: normal; letter-spacing: 1px; }
 .rf-weapon .rf-rail { top: 16px; bottom: 16px; }
 
 /* ---- value stepper: 96 squares in a 128 row ---- */
 .rf-stepper {
-    min-height: var(--rf-row-h); flex-direction: row; align-items: center; flex-wrap: wrap;
+    min-height: var(--rf-row-h); flex-direction: row; align-items: center;
     border-bottom-width: var(--rf-hair); border-color: var(--rf-line);
 }
-.rf-stepper__name { flex-grow: 1; flex-shrink: 1; min-width: 200px; }
+.rf-stepper__name { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+/* LARGE and LARGEST: the name keeps a 200 minimum, so the controls wrap under it as one group */
+.rf-text--l .rf-stepper, .rf-text--xl .rf-stepper { flex-wrap: wrap; }
+.rf-text--l .rf-stepper__name, .rf-text--xl .rf-stepper__name { min-width: 200px; padding-top: var(--rf-sp-16); }
 .rf-stepper__ctl { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: auto; padding: var(--rf-sp-16) 0; }
 .rf-stepper__value { width: var(--rf-stepper-value-w); -unity-text-align: middle-center; margin: 0 var(--rf-sp-16); }
 .rf-stepper--auto .rf-stepper__value { color: var(--rf-ink-2); }
@@ -278,13 +300,13 @@
     background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
 }
 .rf-pstep__step { flex-direction: row; align-items: center; }
-.rf-pstep__step .rf-icon { margin-right: var(--rf-sp-8); color: var(--rf-ok); }
+.rf-pstep__step .rf-icon { margin-right: var(--rf-sp-8); color: var(--rf-ok); } /* the check slot is held (visibility) on every step */
 .rf-pstep__text { letter-spacing: 1.5px; white-space: nowrap; }
 .rf-pstep__step--done { color: var(--rf-ink-2); }
 .rf-pstep__step--todo { color: var(--rf-ink-3); }
 .rf-pstep__step--now { color: var(--rf-ink); }
-.rf-pstep__sep { width: 32px; height: 2px; background-color: var(--rf-line-2); margin: 0 20px; }
-.rf-pstep__meter { width: 216px; margin-left: 20px; }
+.rf-pstep__sep { width: 32px; height: 2px; background-color: var(--rf-line-2); margin: 0 var(--rf-sp-24); }
+.rf-pstep__meter { width: 216px; margin-left: var(--rf-sp-24); } /* always shown: empty, filling, full */
 
 /* ---- 12-segment meter: the ONLY sync-progress form ---- */
 .rf-meter { flex-direction: row; height: 12px; flex-shrink: 0; }
@@ -304,10 +326,13 @@
 }
 .rf-bar--stat .rf-bar__fill { background-color: var(--rf-ink); }
 .rf-bar__tick { position: absolute; top: -8px; width: 4px; height: 24px; margin-left: -2px; background-color: var(--rf-ink-2); }
-.rf-stat { margin-bottom: 30px; }
-.rf-stat__hd { flex-direction: row; flex-wrap: wrap; align-items: center; margin-bottom: 12px; } /* value and delta take a 2nd line at LARGEST */
+.rf-stat { margin-bottom: var(--rf-sp-32); }
+.rf-stat__hd { flex-direction: row; flex-wrap: wrap; align-items: center; margin-bottom: var(--rf-sp-12); }
 .rf-stat__name { letter-spacing: 1px; flex-shrink: 1; white-space: normal; }
-.rf-stat__value { margin-left: 12px; flex-direction: row; align-items: center; flex-shrink: 0; }
+.rf-stat__value { margin-left: var(--rf-sp-12); flex-direction: row; align-items: center; flex-shrink: 0; }
+/* one rule at LARGE and LARGEST: the name has line 1, value and delta always line 2 at the name's edge */
+.rf-text--l .rf-stat__name, .rf-text--xl .rf-stat__name { width: 100%; }
+.rf-text--l .rf-stat__value, .rf-text--xl .rf-stat__value { margin-left: 0; }
 .rf-stat__delta { margin-left: auto; padding-left: var(--rf-sp-12); flex-direction: row; align-items: center; flex-shrink: 0; color: var(--rf-ink-2); }
 .rf-stat__delta .rf-icon { margin-right: var(--rf-sp-4); }
 .rf-stat--better .rf-stat__delta { color: var(--rf-ink); }
@@ -333,15 +358,18 @@
     border-width: var(--rf-hair); border-color: var(--rf-line);
 }
 .rf-seg__item {
-    flex-grow: 1; flex-basis: 0; min-width: 122px; align-items: center; justify-content: center; margin-left: 6px;
-    border-radius: 4px; color: var(--rf-ink-2); padding: var(--rf-sp-8) var(--rf-sp-8);
+    flex-grow: 1; flex-basis: 0; min-width: 122px; align-items: center; justify-content: center; margin-left: 6px; /* 6: optical, the inner corners nest in the plate's 6 radius */
+    border-radius: 4px; color: var(--rf-ink-2); padding: var(--rf-sp-8) var(--rf-sp-24);
 }
-/* each item is 84 tall inside the 96 plate; its hit area reaches 128 */
 /* items are 82 inside the 96 control and at least 122 wide; picks also take half of each 6 gap: 128 or more */
 .rf-seg__hit { top: -24px; bottom: -24px; left: -3px; right: -3px; }
 .rf-seg__item.rf-is-pressed, .rf-seg__item.rf-pin-pressed { background-color: var(--rf-wash); }
 .rf-seg__item--first { margin-left: 0; }
 .rf-seg__text { letter-spacing: 1.5px; white-space: normal; -unity-text-align: middle-center; }
+/* TEXT SIZE's own control shows the three sizes ("Aa" at 32, 38, 45), whatever the current size */
+.rf-seg__text.rf-seg__text--s0 { font-size: 32px; letter-spacing: 0; }
+.rf-seg__text.rf-seg__text--s1 { font-size: 38px; letter-spacing: 0; }
+.rf-seg__text.rf-seg__text--s2 { font-size: 45px; letter-spacing: 0; }
 .rf-seg__under {
     position: absolute; left: 12px; right: 12px; bottom: 8px; height: var(--rf-bracket);
     background-color: var(--rf-ink); opacity: 0;
@@ -396,13 +424,13 @@
     border-width: var(--rf-stroke); border-color: var(--rf-line-2);
 }
 .rf-field--focus { border-color: var(--rf-ink); }
-.rf-field--error { border-color: var(--rf-ink); }
+.rf-fieldc--error .rf-field__msg > .rf-icon { color: var(--rf-danger); } /* danger is icon + text: the frame stays as it is (focus owns the ink frame) */
 .rf-field__input { flex-grow: 1; }
 .rf-field__hint { color: var(--rf-ink-3); position: absolute; left: var(--rf-sp-24); }
-.rf-field__hit { top: -18px; bottom: -18px; } /* offsets start inside the 2 border: 92 + 36 = 128 */
-.rf-field__msg { flex-direction: row; align-items: center; margin-top: var(--rf-sp-12); min-height: 40px; }
-.rf-field__msg .rf-icon { margin-right: var(--rf-sp-8); }
-.rf-field__error { flex-shrink: 1; white-space: normal; }
+.rf-field__hit { top: -18px; bottom: -18px; } /* offsets start inside the 2 border: 92 + 36 = 128 (optical: 18 makes the floor exactly) */
+.rf-field__msg { flex-direction: row; align-items: flex-start; margin-top: var(--rf-sp-12); min-height: 40px; }
+.rf-field__msg .rf-icon { margin-right: var(--rf-sp-8); margin-top: var(--rf-sp-4); } /* on the first line's centre when the reason wraps */
+.rf-field__error { flex-shrink: 1; white-space: normal; color: var(--rf-ink); }
 .rf-field__count { margin-left: auto; color: var(--rf-ink-2); padding-left: var(--rf-sp-16); }
 
 /* ---- list row: at least 128, label 32 caps + 32 description ---- */
@@ -412,9 +440,9 @@
 }
 .rf-lrow__text { flex-grow: 1; flex-shrink: 1; min-width: 0; }
 .rf-lrow__name { letter-spacing: 2px; white-space: normal; }
-.rf-lrow__desc { margin-top: 6px; white-space: normal; }
+.rf-lrow__desc { margin-top: var(--rf-sp-4); white-space: normal; }
 .rf-lrow__ctl { flex-direction: row; align-items: center; justify-content: flex-end; margin-left: var(--rf-sp-32); flex-shrink: 0; }
-.rf-lrow--wide .rf-lrow__ctl { width: 400px; }
+.rf-lrow--wide .rf-lrow__ctl { width: var(--rf-ctl-w); } /* one control column: segmented, slider and field share its left edge */
 .rf-lrow__ctl > .rf-seg { flex-grow: 1; }
 .rf-lrow--wide .rf-lrow__ctl > * { flex-shrink: 1; } /* a field's error line wraps inside the 400 column */
 .rf-lrow__ctl > .rf-slider { flex-grow: 1; }
@@ -432,6 +460,7 @@
 .rf-notice__text { color: var(--rf-ink); white-space: normal; }
 .rf-notice__label { letter-spacing: 2px; white-space: normal; }
 .rf-notice--compact { min-height: 80px; padding: 0 var(--rf-sp-24); }
+.rf-notice__icon--rec { color: var(--rf-danger); width: 24px; height: 24px; margin: 0 var(--rf-sp-8); } /* the REC dot: the one danger fill */
 
 /* ---- toast: 96-tall plate, top centre under the top band ---- */
 .rf-toasts { position: absolute; left: 0; right: 0; top: 160px; align-items: center; }
@@ -463,21 +492,21 @@
 .rf-dialog__body { margin-top: var(--rf-sp-16); white-space: normal; }
 .rf-dialog__actions { flex-direction: row; align-items: center; margin-top: 40px; flex-wrap: wrap; }
 .rf-dialog__actions .rf-btn--tertiary { margin-left: -8px; }
-/* a start-aligned tertiary hangs its label on the card's text edge (the inline padding is 20) */
-.rf-ecard__actions .rf-btn--tertiary.rf-btn--start { margin-left: -20px; }
+/* a start-aligned tertiary hangs its label on the card's text edge (the action's padding is 24) */
+.rf-ecard__actions .rf-btn--tertiary.rf-btn--start { margin-left: -24px; }
 .rf-dialog__spacer { flex-grow: 1; }
 
 /* ---- error card: icon 48 + kind, title 40, body 32, one action ---- */
 .rf-ecard {
-    width: 430px; min-height: 388px; padding: 26px 28px 24px 28px; flex-shrink: 0;
+    width: 430px; min-height: 388px; padding: var(--rf-sp-24) var(--rf-sp-32); flex-shrink: 0;
     background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
 }
 .rf-ecard__hd { min-height: 48px; flex-direction: row; align-items: center; justify-content: space-between; }
-.rf-ecard__kind { color: var(--rf-ink-3); white-space: normal; flex-shrink: 1; margin-left: var(--rf-sp-16); -unity-text-align: upper-right; }
+.rf-ecard__kind { color: var(--rf-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 0; margin-left: var(--rf-sp-16); -unity-text-align: middle-right; }
 .rf-ecard__title { margin-top: var(--rf-sp-16); white-space: normal; }
 .rf-ecard__body { margin-top: var(--rf-sp-8); white-space: normal; }
 .rf-ecard__actions { margin-top: auto; padding-top: var(--rf-sp-24); flex-direction: row; }
-.rf-ecard__actions .rf-btn { min-height: 96px; flex-grow: 1; padding: var(--rf-sp-8) 20px; }
+.rf-ecard__actions .rf-btn { min-height: 96px; flex-grow: 1; padding: var(--rf-sp-8) var(--rf-sp-24); }
 .rf-ecard__progress {
     position: absolute; left: 0; top: 0; right: 0; height: 6px;
     background-color: var(--rf-accent); transform-origin: left;
@@ -493,14 +522,33 @@
     transition-property: opacity; transition-duration: 200ms; transition-timing-function: linear; /* spec: Veil */
 }
 .rf-seat__open { flex-grow: 1; align-self: stretch; justify-content: center; }
+/* "more below": RfScrollFade draws clear to --rf-fade-color over the viewport's bottom 64 */
+.rf-scrollfade { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; --rf-fade-color: rgba(17, 18, 20, 0.86); }
+.rf-bright .rf-scrollfade { --rf-fade-color: rgba(17, 18, 20, 0.92); }
 .rf-slider__ticks { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 
 /* viewing in a gallery: s2 + 2u ink inset (never brackets). Last, and two classes, so it wins over
    the card's own surface. */
-.rf-mode.rf-picked, .rf-weapon.rf-picked, .rf-plate.rf-picked {
-    background-color: var(--rf-s2);
-    border-width: var(--rf-stroke); border-color: var(--rf-ink);
+.rf-mode.rf-picked, .rf-weapon.rf-picked, .rf-plate.rf-picked { background-color: var(--rf-s2); border-color: rgba(0, 0, 0, 0); }
+.rf-inset {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none;
+    border-width: var(--rf-stroke); border-color: var(--rf-ink); border-radius: 5px; /* inside the hairline: 6 - 1 */
 }
+.rf-picked > .rf-inset { display: flex; }
+
+/* ---- disabled with a reason (.rf-off): not yours to change, or not now. The control dims to ink-3
+   and its current choice to a quiet wash; a tap answers with the reason as a toast (spec 3R). ---- */
+.rf-seg.rf-off .rf-seg__item { color: var(--rf-ink-3); }
+.rf-seg.rf-off .rf-seg__item--on { background-color: var(--rf-wash); }
+.rf-seg.rf-off .rf-seg__under { background-color: var(--rf-ink-3); }
+.rf-toggle.rf-off { background-color: var(--rf-track); }
+.rf-toggle.rf-off .rf-toggle__knob { background-color: var(--rf-ink-3); }
+.rf-toggle--on.rf-off { background-color: var(--rf-ink-3); }
+.rf-toggle--on.rf-off .rf-toggle__knob { background-color: var(--rf-bg); }
+.rf-slider.rf-off .rf-slider__fill, .rf-slider.rf-off .rf-slider__thumb { background-color: var(--rf-ink-3); }
+.rf-slider.rf-off .rf-slider__readout { color: var(--rf-ink-3); }
+.rf-tabs.rf-off .rf-tab, .rf-btabs.rf-off .rf-btab { color: var(--rf-ink-3); }
+.rf-stepper.rf-off .rf-stepper__value { color: var(--rf-ink-3); }
 
 /* ---- right to left (.rtl on the root; Hebrew UI, v1.1) ----
    Rows run right to left, the start-side margins swap, rails and knobs move to the other edge,
@@ -520,33 +568,36 @@
 .rtl .rf-topband__utils { justify-content: flex-start; }
 .rtl .rf-topband__utils > * { margin-left: 0; margin-right: var(--rf-sp-16); }
 .rtl .rf-tag__icon { margin-right: 0; margin-left: var(--rf-sp-8); }
-.rtl .rf-tag--ok { padding-left: 14px; padding-right: 4px; }
-.rtl .rf-tag--warn { padding-left: 14px; padding-right: 10px; }
+.rtl .rf-tag--ok { padding-left: var(--rf-sp-16); padding-right: var(--rf-sp-4); }
+.rtl .rf-tag--warn { padding-left: var(--rf-sp-16); padding-right: var(--rf-sp-12); }
 .rtl .rf-thd__name { margin-left: 0; margin-right: var(--rf-sp-12); }
 .rtl .rf-thd__count { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-12); }
-.rtl .rf-seat { padding: 14px 28px 0 20px; }
-.rtl .rf-seat__marks { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: 12px; }
-.rtl .rf-seat__marks > .rf-recdot { margin-left: 0; margin-right: 10px; }
-.rtl .rf-seat__kit { margin-left: 0; margin-right: var(--rf-sp-12); }
+.rtl .rf-seat { padding: var(--rf-sp-12) var(--rf-sp-32) 0 var(--rf-sp-24); }
+.rtl .rf-seat__marks { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-12); }
+.rtl .rf-seat__marks > .rf-recdot { margin-left: 0; margin-right: var(--rf-sp-12); }
+.rtl .rf-seat__kit { margin-left: 0; margin-right: var(--rf-sp-8); }
+.rtl .rf-seat__l2 > .rf-tag--ok { padding-left: 0; }
 .rtl .rf-seat__count { margin-left: auto; margin-right: var(--rf-sp-12); }
 .rtl .rf-seat--open { padding: 0; }
 .rtl .rf-seat--open .rf-icon { margin-right: 0; margin-left: var(--rf-sp-12); }
-.rtl .rf-arplate__plate { padding: 0 16px 0 18px; }
-.rtl .rf-mode__best .rf-icon { margin-right: 0; margin-left: 8px; }
+.rtl .rf-arplate__count { margin-left: 0; margin-right: var(--rf-sp-12); }
+.rtl .rf-mode__best .rf-icon { margin-right: 0; margin-left: var(--rf-sp-8); }
 .rtl .rf-stepper__ctl { margin-left: 0; margin-right: auto; }
 .rtl .rf-pstep__step .rf-icon { margin-right: 0; margin-left: var(--rf-sp-8); }
-.rtl .rf-pstep__meter { margin-left: 0; margin-right: 20px; }
+.rtl .rf-pstep__meter { margin-left: 0; margin-right: var(--rf-sp-24); }
 .rtl .rf-meter__seg { margin-left: 0; margin-right: 4px; }
 .rtl .rf-meter__seg--first { margin-right: 0; }
 .rtl .rf-meter--compact .rf-meter__seg { margin-left: 0; margin-right: 2px; }
 .rtl .rf-meter--compact .rf-meter__seg--first { margin-right: 0; }
-.rtl .rf-stat__value { margin-left: 0; margin-right: 12px; }
+.rtl .rf-stat__value { margin-left: 0; margin-right: var(--rf-sp-12); }
+.rtl.rf-text--l .rf-stat__value, .rtl.rf-text--xl .rf-stat__value { margin-right: 0; }
 .rtl .rf-stat__delta { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-12); }
 .rtl .rf-stat__delta .rf-icon { margin-right: 0; margin-left: var(--rf-sp-4); }
 .rtl .rf-seg__item { margin-left: 0; margin-right: 6px; }
 .rtl .rf-seg__item--first { margin-right: 0; }
 .rtl .rf-tab__text { margin-left: 0; margin-right: var(--rf-sp-16); }
 .rtl .rf-field__hint { left: auto; right: var(--rf-sp-24); }
+.rtl .rf-field__input { -unity-text-align: middle-right; } /* typed text starts at the right edge */
 .rtl .rf-field__msg .rf-icon { margin-right: 0; margin-left: var(--rf-sp-8); }
 .rtl .rf-field__count { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-16); }
 .rtl .rf-lrow__ctl { margin-left: 0; margin-right: var(--rf-sp-32); justify-content: flex-start; }
@@ -555,7 +606,7 @@
 .rtl .rf-toast { padding: 0 24px 0 32px; }
 .rtl .rf-toast__text { margin-left: 0; margin-right: var(--rf-sp-16); }
 .rtl .rf-dialog__actions .rf-btn--tertiary { margin-left: 0; margin-right: -8px; }
-.rtl .rf-ecard__actions .rf-btn--tertiary.rf-btn--start { margin-left: 0; margin-right: -20px; }
+.rtl .rf-ecard__actions .rf-btn--tertiary.rf-btn--start { margin-left: 0; margin-right: -24px; }
 .rtl .rf-slider__readout { margin-left: 0; margin-right: var(--rf-sp-24); -unity-text-align: middle-left; }
 .rtl .rf-slider__area { scale: -1 1; }
 .rtl .rf-rail { left: auto; right: 0; }
