@@ -59,8 +59,11 @@ namespace Roomfire.Core
 
         /// <summary>
         /// Upper-cases Latin letters only (spec 2.1: strings are stored in sentence case and capitalised at
-        /// runtime, because USS has no text-transform). Hebrew has no case and is left alone, and so is any
-        /// script whose capitals would change the name a player typed. Culture-invariant, so a Turkish
+        /// runtime, because USS has no text-transform). A letter outside ASCII takes its one-character
+        /// invariant capital when that capital is a name character the fonts draw (UiNameCharset), so
+        /// every letter a name may hold comes out in caps: Vietnamese "Nguyễn" is NGUYỄN, Romanian
+        /// "Ionuț" IONUȚ, "ÿ" Ÿ. Hebrew has no case and is left alone, and so is any letter whose capital
+        /// the fonts can't draw or that has no one-character capital ("ß"). Culture-invariant, so a Turkish
         /// phone still turns "i" into "I". A unit right after a number keeps its case ("6 s", "120 ms",
         /// "1.4x", "-18 dB"), because "6 S" and "120 MS" read as different units.
         /// </summary>
@@ -82,8 +85,11 @@ namespace Roomfire.Core
                 if (k > keepUntil)
                 {
                     if (c >= 'a' && c <= 'z') u = (char)(c - 32);
-                    else if (c >= '\u00E0' && c <= '\u00FE' && c != '\u00F7') u = (char)(c - 32);
-                    else if (c >= '\u0100' && c <= '\u017F') u = char.ToUpperInvariant(c);
+                    else if (c >= '\u00DF')
+                    {
+                        char up = char.ToUpperInvariant(c);
+                        if (up != c && UiNameCharset.Allowed(up)) u = up;
+                    }
                 }
                 if (u != c)
                 {
@@ -228,6 +234,86 @@ namespace Roomfire.Core
         /// the data beside it ("מאיה 8/12"). Use when a name has to share a text element with other text.
         /// </summary>
         public static string IsolateName(string name) => string.IsNullOrEmpty(name) ? name : "\u2068" + name + "\u2069";
+
+        /// <summary>A name inside a title keeps at most this many letters (the title wraps; a name never breaks).</summary>
+        public const int TitleNameBudget = 10;
+
+        /// <summary>
+        /// A name cut to <paramref name="max"/> letters with an ellipsis, for a name inside a title or a
+        /// sentence that wraps ("BARTHOLOMEW…'S PHONE LEFT"): a name is never hyphenated or split across
+        /// lines, so a long one is shortened instead. Cleaned, capitalised and isolated like
+        /// <see cref="Name"/>; the ellipsis sits inside the isolate, at the name's own end.
+        /// </summary>
+        public static string ClipName(string name, int max = TitleNameBudget)
+        {
+            if (string.IsNullOrEmpty(name)) return name;
+            string n = Caps(CleanName(name));
+            // A word joiner keeps the ellipsis on the name's line (a line may break before "…"); every
+            // name face draws it as nothing.
+            if (max > 0 && n.Length > max) n = n.Substring(0, max).TrimEnd() + "\u2060\u2026";
+            n = n.Replace(' ', '\u00A0'); // a two-word name never breaks between its words either
+            return HasRtl(n) ? IsolateName(n) : n;
+        }
+
+        /// <summary>
+        /// A licence as the app shows it: paragraphs reflowed (the source's hard 70-column wrap joined back
+        /// into lines), rules of dashes or equals signs dropped, one blank line between paragraphs. A line
+        /// that starts a list item ("1.", "-", "a)") or is indented keeps its own line.
+        /// </summary>
+        public static string[] ReflowLicence(string text)
+        {
+            var paras = new System.Collections.Generic.List<string>();
+            if (string.IsNullOrEmpty(text)) return paras.ToArray();
+            var cur = new StringBuilder();
+            void Flush()
+            {
+                string p = cur.ToString().Trim();
+                cur.Clear();
+                if (p.Length == 0) return;
+                bool rule = true;
+                foreach (char c in p) if (c != '-' && c != '=' && c != '_' && c != '*' && c != ' ') { rule = false; break; }
+                if (!rule) paras.Add(p);
+            }
+            foreach (var raw in text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
+            {
+                string line = raw.TrimEnd();
+                string t = line.Trim();
+                if (t.Length == 0) { Flush(); continue; }
+                bool isRule = true;
+                foreach (char c in t) if (c != '-' && c != '=' && c != '_' && c != '*') { isRule = false; break; }
+                if (isRule && t.Length >= 3) { Flush(); continue; }
+                bool item = line.StartsWith("  ") || t.StartsWith("- ") || t.StartsWith("* ") || StartsNumbered(t);
+                if (item) Flush();
+                if (cur.Length > 0) cur.Append(' ');
+                cur.Append(t);
+            }
+            Flush();
+            return paras.ToArray();
+        }
+
+        private static bool StartsNumbered(string t)
+        {
+            int k = 0;
+            while (k < t.Length && (char.IsDigit(t[k]) || (k == 0 && char.IsLetter(t[k]) && t.Length > 1 && (t[1] == ')' || t[1] == '.')))) k++;
+            return k > 0 && k < t.Length && (t[k] == '.' || t[k] == ')') && k + 1 < t.Length && t[k + 1] == ' ';
+        }
+
+        /// <summary>
+        /// The direction of the first strong character (Unicode bidi P2/P3): +1 left to right (a Latin
+        /// letter), -1 right to left (Hebrew), 0 none (digits and punctuation only). A name alone in its
+        /// label sets the label's language direction from this, because UI Toolkit lays out a label as an
+        /// LTR paragraph unless told otherwise: a long Hebrew name would put its ellipsis by its first letter.
+        /// </summary>
+        public static int FirstStrong(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return 0;
+            foreach (char c in s)
+            {
+                if ((c >= '\u0590' && c <= '\u05FF') || (c >= '\uFB1D' && c <= '\uFB4F')) return -1;
+                if (char.IsLetter(c)) return 1;
+            }
+            return 0;
+        }
 
         /// <summary>True when the text has a right-to-left letter (Hebrew block or its presentation forms).</summary>
         public static bool HasRtl(string s)

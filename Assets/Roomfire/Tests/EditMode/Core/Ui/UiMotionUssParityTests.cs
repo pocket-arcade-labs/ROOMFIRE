@@ -87,25 +87,28 @@ namespace Roomfire.Tests
             return list.ToArray();
         }
 
-        /// <summary>Push and pop stagger their fades: the leaving screen fades out fast while it travels; the
-        /// arriving one waits, then travels and fades together, so none of its travel is spent invisible
-        /// and the two never sit on top of each other at full strength. Both end together.</summary>
+        /// <summary>
+        /// Push and pop fade through on a shared axis: both screens start travelling on the same frame for
+        /// the whole move, the leaving screen is transparent after its fade, and the arriving one's opacity
+        /// waits exactly that long, so the two are never both visible; both end together.
+        /// </summary>
         [Test]
-        public void PushAndPopFadesAreStaggeredAsUiMotionSpecSays()
+        public void PushAndPopFadeThroughAsUiMotionSpecSays()
         {
             const string M = Sheet;
-            CollectionAssert.AreEqual(new[] { UiMotionSpec.PushInTravel, UiMotionSpec.PushInTravel },
-                Ms(RuleLine(M, ".rf-m--push-in"), "transition-duration"));
-            CollectionAssert.AreEqual(new[] { UiMotionSpec.PushInDelay, UiMotionSpec.PushInDelay }, Ms(RuleLine(M, ".rf-m--push-in"), "transition-delay"));
-            CollectionAssert.AreEqual(new[] { UiMotionSpec.PushIn, UiMotionSpec.PushOutFade },
-                Ms(RuleLine(M, ".rf-m--push-out"), "transition-duration"));
-            CollectionAssert.AreEqual(new[] { UiMotionSpec.PopInTravel, UiMotionSpec.PopInTravel },
-                Ms(RuleLine(M, ".rf-m--pop-in"), "transition-duration"));
-            CollectionAssert.AreEqual(new[] { UiMotionSpec.PopInDelay, UiMotionSpec.PopInDelay }, Ms(RuleLine(M, ".rf-m--pop-in"), "transition-delay"));
-            CollectionAssert.AreEqual(new[] { UiMotionSpec.Pop, UiMotionSpec.PopOutFade },
-                Ms(RuleLine(M, ".rf-m--pop-out"), "transition-duration"));
-            Assert.AreEqual(UiMotionSpec.PushIn, UiMotionSpec.PushInDelay + UiMotionSpec.PushInTravel, "the push ends together");
-            Assert.AreEqual(UiMotionSpec.Pop, UiMotionSpec.PopInDelay + UiMotionSpec.PopInTravel, "the pop ends together");
+            CollectionAssert.AreEqual(new[] { UiMotionSpec.PushIn, UiMotionSpec.PushInFade }, Ms(RuleLine(M, ".rf-m--push-in"), "transition-duration"));
+            CollectionAssert.AreEqual(new[] { 0, UiMotionSpec.PushInDelay }, Ms(RuleLine(M, ".rf-m--push-in"), "transition-delay"));
+            CollectionAssert.AreEqual(new[] { UiMotionSpec.PushIn, UiMotionSpec.PushOutFade }, Ms(RuleLine(M, ".rf-m--push-out"), "transition-duration"));
+            CollectionAssert.AreEqual(new[] { UiMotionSpec.Pop, UiMotionSpec.PopInFade }, Ms(RuleLine(M, ".rf-m--pop-in"), "transition-duration"));
+            CollectionAssert.AreEqual(new[] { 0, UiMotionSpec.PopInDelay }, Ms(RuleLine(M, ".rf-m--pop-in"), "transition-delay"));
+            CollectionAssert.AreEqual(new[] { UiMotionSpec.Pop, UiMotionSpec.PopOutFade }, Ms(RuleLine(M, ".rf-m--pop-out"), "transition-duration"));
+            Assert.AreEqual(UiMotionSpec.PushOutFade, UiMotionSpec.PushInDelay, "the arriving push fades in once the leaving one is gone");
+            Assert.AreEqual(UiMotionSpec.PopOutFade, UiMotionSpec.PopInDelay, "the same for pop");
+            Assert.AreEqual(UiMotionSpec.PushIn, UiMotionSpec.PushInDelay + UiMotionSpec.PushInFade, "the push ends together");
+            Assert.AreEqual(UiMotionSpec.Pop, UiMotionSpec.PopInDelay + UiMotionSpec.PopInFade, "the pop ends together");
+            Assert.GreaterOrEqual(UiMotionSpec.Pop, 180, "a pop has at least five frames at the 30 fps floor (DECISIONS 107)");
+            // Text in place: the new words wait for the old ones to go.
+            CollectionAssert.AreEqual(new[] { UiMotionSpec.TextOut }, Ms(RuleLine(M, ".rf-m--text-in"), "transition-delay"));
         }
 
         /// <summary>
@@ -116,8 +119,8 @@ namespace Roomfire.Tests
         [Test]
         public void ExitsEaseInAndEntersEaseOut()
         {
-            string[] exits = { ".rf-m--sheet-out", ".rf-m--dialog-out", ".rf-m--leave" };
-            string[] enters = { ".rf-m--push-in", ".rf-m--pop-in", ".rf-m--sheet", ".rf-m--dialog", ".rf-m--join" };
+            string[] exits = { ".rf-m--sheet-out", ".rf-m--dialog-out", ".rf-m--leave", ".rf-m--text-out" };
+            string[] enters = { ".rf-m--push-in", ".rf-m--pop-in", ".rf-m--sheet", ".rf-m--dialog", ".rf-m--join", ".rf-m--text-in" };
             var easing = new Regex(@"transition-timing-function:\s*([^;]+);");
             foreach (string sel in exits)
                 foreach (string k in easing.Match(RuleLine(Sheet, sel)).Groups[1].Value.Split(','))

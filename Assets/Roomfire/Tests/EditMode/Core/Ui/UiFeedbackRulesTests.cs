@@ -87,8 +87,15 @@ namespace Roomfire.Tests
             for (int k = 0; k < 20; k++) last = run.Next(400 + 100 * k, +1);
             Assert.That(last, Is.EqualTo(UiSelectRun.MaxSteps), "a held plus never climbs out of the octave");
             Assert.That(run.Next(400 + 100 * 19 + 700, +1), Is.EqualTo(0), "600 ms of quiet starts a new run");
-            Assert.That(UiSelectRun.PitchOf(UiSelectRun.MaxSteps), Is.LessThan(2f));
-            Assert.That(UiSelectRun.PitchOf(-1), Is.EqualTo(System.Math.Pow(2, -2 / 12.0)).Within(1e-5));
+            Assert.That(UiSelectRun.PitchOf(UiSelectRun.MaxSteps), Is.EqualTo(2f).Within(1e-5), "at most the octave");
+            Assert.That(UiSelectRun.PitchOf(-1), Is.EqualTo(System.Math.Pow(2, -3 / 12.0)).Within(1e-5));
+            // In key: every step is a degree of the major pentatonic (no tritone, no augmented fifth).
+            var degrees = new[] { 0, 2, 4, 7, 9 };
+            for (int step = -UiSelectRun.MaxSteps; step <= UiSelectRun.MaxSteps; step++)
+            {
+                int pc = ((UiSelectRun.SemitonesOf(step) % 12) + 12) % 12;
+                Assert.That(degrees, Does.Contain(pc), "step " + step);
+            }
         }
 
         [Test]
@@ -212,6 +219,62 @@ namespace Roomfire.Tests
             Assert.That(UiText.Caps("ALREADY"), Is.SameAs("ALREADY").Or.EqualTo("ALREADY"));
             Assert.That(UiText.Caps(""), Is.EqualTo(""));
             Assert.That(UiText.Caps(null), Is.Null);
+        }
+
+        [Test]
+        public void CapsCoverEveryLetterANameMayHold()
+        {
+            // Vietnamese (stacked marks), Romanian comma-below, y with diaeresis: names that the name
+            // filter lets through must come out in caps, never mixed case.
+            Assert.That(UiText.Caps("Nguyễn"), Is.EqualTo("NGUYỄN"));
+            Assert.That(UiText.Caps("Đặng Thị Ấn"), Is.EqualTo("ĐẶNG THỊ ẤN"));
+            Assert.That(UiText.Caps("Ionuț Ștefan"), Is.EqualTo("IONUȚ ȘTEFAN"));
+            Assert.That(UiText.Caps("ÿvonne"), Is.EqualTo("ŸVONNE"));
+            Assert.That(UiText.Caps("straße"), Is.EqualTo("STRAßE"), "no one-character capital: kept");
+            for (int c = 0; c <= 0xFFFF; c++)
+            {
+                char ch = (char)c;
+                if (!UiNameCharset.Allowed(ch)) continue;
+                char up = char.ToUpperInvariant(ch);
+                if (up == ch) continue;
+                Assert.That(UiNameCharset.Allowed(up), Is.True, $"U+{c:X4}: its capital U+{(int)up:X4} is drawable too");
+                Assert.That(UiText.Caps(ch.ToString()), Is.EqualTo(up.ToString()), $"U+{c:X4} caps to U+{(int)up:X4}");
+            }
+        }
+
+        [Test]
+        public void FirstStrongSetsANamesOwnDirection()
+        {
+            Assert.That(UiText.FirstStrong("מאיה"), Is.EqualTo(-1));
+            Assert.That(UiText.FirstStrong("12 מאיה"), Is.EqualTo(-1), "digits are weak");
+            Assert.That(UiText.FirstStrong("NOA."), Is.EqualTo(1));
+            Assert.That(UiText.FirstStrong("ĐẶNG"), Is.EqualTo(1));
+            Assert.That(UiText.FirstStrong("_-12"), Is.EqualTo(0));
+            Assert.That(UiText.FirstStrong(null), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ANameInATitleIsClippedNeverBroken()
+        {
+            Assert.That(UiText.ClipName("Bartholomews"), Is.EqualTo("BARTHOLOME\u2060\u2026"));
+            Assert.That(UiText.ClipName("Noa"), Is.EqualTo("NOA"));
+            Assert.That(UiText.ClipName("Nguyễn Thành"), Is.EqualTo("NGUYỄN\u00A0THÀ\u2060\u2026"), "no break between a name's words");
+            Assert.That(UiText.ClipName("שמואליקובסקי"), Is.EqualTo("\u2068שמואליקובס\u2060\u2026\u2069"), "the ellipsis inside the isolate");
+        }
+
+        [Test]
+        public void LicencesReflowIntoParagraphs()
+        {
+            string src = "Copyright 2016 The Saira Project Authors\n\nThis Font Software is licensed under the SIL Open Font License,\nVersion 1.1.\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE\n-----------------------------------------------------------\n\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n2) Original or Modified Versions of the Font Software may be bundled.";
+            var p = UiText.ReflowLicence(src);
+            Assert.That(p, Is.EqualTo(new[]
+            {
+                "Copyright 2016 The Saira Project Authors",
+                "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
+                "SIL OPEN FONT LICENSE",
+                "1) Neither the Font Software nor any of its individual components, in Original or Modified Versions, may be sold by itself.",
+                "2) Original or Modified Versions of the Font Software may be bundled.",
+            }));
         }
 
         [Test]

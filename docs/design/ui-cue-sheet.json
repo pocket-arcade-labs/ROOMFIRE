@@ -5,7 +5,7 @@
     "trigger": "Press feedback fires on PointerDown (80 ms late inside a ScrollView, cancelled when the finger leaves); the action fires on release. Moments fire on the state change, never on a timer guess.",
     "entry_point": "UiFeedback.Play(id) for personal and host cues; UiFeedback.PlayAt(id, hostTime, step) for room cues, which RoomAudio schedules with AudioSource.PlayScheduled.",
     "levels": "UI 18 dB under the gun; room stings 10 dB under.",
-    "pitch": "Personal cues keep the per-phone pitch offset (DECISIONS 53); room cues never do, so the room sums to one chord.",
+    "pitch": "Personal cues keep the per-phone pitch offset (DECISIONS 53) except tonal ones (ui.select, ui.confirm, origin.locked, level.up, lobby.synced: UiCues.IsTonal), which stay in the UI key; room cues never take it, so the room sums to one chord.",
     "haptic_rate_limit_ms": 50,
     "haptic_yield_to_weapon_ms": 30,
     "haptic_defer_max_ms": 120,
@@ -14,7 +14,9 @@
     "scrim": "room .42 to .65 by light level, focus .72 (any open overlay), solid .93; one persistent veil tweens alpha over 200 ms linear.",
     "reduce_motion": "opacity only, 120 ms, everywhere; no travel, scale, count-ups, stagger or overshoot.",
     "banned": "glow pulses, shimmer, confetti, UI shake, number pops.",
-    "screens": "push: the leaving screen travels -16 x over 240 ms (PushIn, ease-out-cubic) and fades in 100 ms (PushOutFade, ease-in); the arriving one waits 40 ms (PushInDelay), then travels from +32 x and fades in together over 200 ms (PushInTravel, ease-out-cubic). pop mirrors it in 140 ms (ui.back). Both start on the same frame; input is held 160 ms (NavInputLock). Reduce motion: the leaving screen fades in 60 ms (ReducedOut), the arriving one fades in 120 ms after it."
+    "screens": "push: both screens travel from the same frame on one 240 ms ease-out-cubic curve (PushIn: the leaving one to -16 x, the arriving one from +32 x) and fade through: the leaving one is gone after 90 ms (PushOutFade, ease-in), and only then does the arriving one fade in over 150 ms (PushInDelay, PushInFade, ease-out), so no frame at 30 or 60 fps shows two screens. pop mirrors it in 180 ms (Pop; amended from 140 in DECISIONS 107 so back has five frames at 30 fps): out in 60 ms, in over 120 ms. RTL mirrors the axis. Input is held 160 ms (NavInputLock); the persistent primary also refuses a press for 350 ms after its action changes (PrimaryArm). Reduce motion: the leaving screen fades in 60 ms (ReducedOut), the arriving one fades in 120 ms after it.",
+    "text_in_place": "a label that changes in place (primary, top band title, status slot, merged toast) fades through: the old words out in 60 ms (TextOut, ease-in), the new ones in over 80 ms after them (TextIn, ease-out); two strings are never drawn over each other.",
+    "contact": "A cue tied to a hero move starts from the move's real start (RfMotion's started callback, two ticks after the call) plus its contact offset (UiCues.ContactMs): the bracket snap's corners first reach rest 60 ms into their 160 ms ease-out-back (BracketSnapContact), so bracket.snap, qr.found, origin.locked and level.up land there. Every other cue plays as its motion starts."
   },
   "cues": [
     {
@@ -102,7 +104,7 @@
         "name": "ui_select",
         "length_ms": 30,
         "level_db": -24,
-        "description": "tick, two semitones above the last"
+        "description": "tick, one major-pentatonic degree above (or below) the last, at most the octave"
       },
       "haptic": {
         "tier": "Selection",
@@ -113,7 +115,7 @@
       },
       "coalesce_ms": 0,
       "reduce_motion": "opacity only, 120 ms linear",
-      "one_voice": "Selection controls play only this cue, on a change; no ui.press before it. Step direction: +1 up the set (or +), -1 down (or -); the pitch climbs two semitones per step in a run, at most 5 steps (10 semitones) either way, and resets after 600 ms without a select."
+      "one_voice": "Selection controls play only this cue, on a change; no ui.press before it. Step direction: +1 up the set (or +), -1 down (or -); the pitch climbs one degree of the major pentatonic per step in a run (0 2 4 7 9 12 up, 0 -3 -5 -8 -10 -12 down), at most 5 steps (the octave) either way, and resets after 600 ms without a select."
     },
     {
       "id": "ui.toggle.on",
@@ -179,10 +181,10 @@
       "scope": "Personal",
       "trigger": "the shell moved back (back, close, system back), played once by the shell when something moved",
       "motion": {
-        "property": "translate, opacity (pop: the leaving screen +32 x, the arriving one from -16 x)",
+        "property": "translate, opacity (pop: the leaving screen +32 x, the arriving one from -16 x, from the same frame)",
         "from": "0",
         "to": "+32 x",
-        "ms": 140,
+        "ms": 180,
         "easing": "ease-out-cubic",
         "spec": "Pop",
         "fade": {
@@ -191,10 +193,10 @@
           "spec": "PopOutFade"
         },
         "arrive": {
-          "ms": 110,
-          "easing": "ease-out-cubic",
-          "spec": "PopInTravel",
-          "delay_ms": 30,
+          "ms": 120,
+          "easing": "ease-out",
+          "spec": "PopInFade",
+          "delay_ms": 60,
           "delay_spec": "PopInDelay"
         }
       },
@@ -218,7 +220,7 @@
       "id": "ui.sheet",
       "owner": "front-end",
       "scope": "Personal",
-      "trigger": "the pause sheet or another sheet opens",
+      "trigger": "the pause sheet, another sheet or a dialog opens: played once, on the frame its card starts to move",
       "motion": {
         "property": "translate, opacity",
         "from": "+48 x, 0",
@@ -247,7 +249,7 @@
       "id": "ui.sheet.close",
       "owner": "front-end",
       "scope": "Personal",
-      "trigger": "a sheet closes",
+      "trigger": "a sheet or a dialog closes, whatever closed it (back, CANCEL, the action, a tap outside a sheet): played once, by the shell",
       "motion": {
         "property": "translate, opacity",
         "from": "0, 1",
@@ -276,7 +278,7 @@
       "id": "ui.reject",
       "owner": "front-end",
       "scope": "Personal",
-      "trigger": "a tap on a disabled action, once per press (never during a hold that began enabled); repeats inside 1.5 s are silent",
+      "trigger": "a tap on a disabled action that says why, once per press (never during a hold that began enabled); repeats inside 1.5 s are silent. A stepper at its limit is not a mistake: one ui.press tick, no reject.",
       "motion": null,
       "sound": {
         "name": "ui_reject",
@@ -286,7 +288,7 @@
       },
       "haptic": {
         "tier": "Warning",
-        "ios": "UINotificationFeedbackGenerator .error",
+        "ios": "UINotificationFeedbackGenerator .warning (spec 4: blocked actions are Warning; .error stays for ui.error)",
         "android": "REJECT (API 30+), LONG_PRESS fallback",
         "tier_c": "one 40 ms pulse",
         "every": 1
@@ -867,9 +869,10 @@
       "id": "bracket.snap",
       "owner": "front-end",
       "scope": "Personal",
-      "trigger": "a bracket snap without its own cue (gallery selection, your results row)",
+      "trigger": "a bracket snap without its own cue (gallery selection, your results row); its corners are hidden until they start moving, and the cue lands at contact, 60 ms after they start (contact_ms)",
+      "contact_ms": 60,
       "motion": {
-        "property": "bracket corners translate",
+        "property": "bracket corners translate (opacity 0 until the travel starts)",
         "from": "24 out",
         "to": "rest",
         "ms": 160,

@@ -133,7 +133,35 @@ namespace Roomfire.Core
 
         private static readonly Dictionary<string, UiCue> Table = Build();
 
+        /// <summary>
+        /// How long after its motion starts a cue lands (spec 4: sound and haptic on the frame of contact).
+        /// A cue tied to a hero move is scheduled from the move's real start (RfMotion's started callback),
+        /// plus this offset: the bracket snap's corners first reach rest about 60 ms into their 160 ms
+        /// ease-out-back (UiMotionSpec.BracketSnapContact), so the lock-on tick and haptic land there.
+        /// Every other cue plays when its motion starts (0).
+        /// </summary>
+        public static int ContactMs(string id)
+        {
+            switch (id)
+            {
+                case BracketSnap:
+                case QrFound:
+                case Synced:
+                case LevelUp:
+                    return UiMotionSpec.BracketSnapContact;
+                default:
+                    return 0;
+            }
+        }
+
         public static IEnumerable<UiCue> All => Table.Values;
+
+        /// <summary>
+        /// Cues with a pitched sound in the UI key (the select run, confirm, the SYNCED motif, level-up).
+        /// They never take the per-phone pitch offset (DECISIONS 53): a quarter-tone detune would put one
+        /// phone's SYNCED motif out of key with the host's lobby.synced, a second apart.
+        /// </summary>
+        public static bool IsTonal(string id) => id == Select || id == Confirm || id == Synced || id == LevelUp || id == LobbySynced;
 
         public static bool TryGet(string id, out UiCue cue)
         {
@@ -286,20 +314,23 @@ namespace Roomfire.Core
     }
 
     /// <summary>
-    /// ui.select's pitch (cue sheet): a run of selects climbs or falls two semitones per step in the
-    /// direction of the change (+1 up a set or on a stepper's plus, -1 down or minus), at most five steps
-    /// either way; 600 ms without a select starts a new run at the root. Bounded, so a held stepper never
-    /// climbs out of the octave, and directional, so minus never sounds like plus.
+    /// ui.select's pitch (cue sheet): a run of selects climbs or falls one degree of the major pentatonic
+    /// per step in the direction of the change (+1 up a set or on a stepper's plus, -1 down or minus), at
+    /// most five steps either way, which is the octave; 600 ms without a select starts a new run at the
+    /// root. In the key of every other tonal cue (spec 4: "all tonal cues in one key"), bounded, so a held
+    /// stepper never climbs out of the octave, and directional, so minus never sounds like plus.
     /// </summary>
     public sealed class UiSelectRun
     {
-        public const int SemitonesPerStep = 2;
+        /// <summary>Semitones from the root for steps 0 to 5 up (major pentatonic, to the octave); down mirrors it.</summary>
+        public static readonly int[] Up = { 0, 2, 4, 7, 9, 12 };
+        public static readonly int[] Down = { 0, -3, -5, -8, -10, -12 };
         public const int MaxSteps = 5;
         public const double ResetMs = 600;
         private int _step;
         private double _last = double.NegativeInfinity;
 
-        /// <summary>The step of this select in its run (-5 to 5); its pitch is 2^(2 step / 12).</summary>
+        /// <summary>The step of this select in its run (-5 to 5).</summary>
         public int Next(double nowMs, int direction)
         {
             if (nowMs - _last > ResetMs) _step = 0;
@@ -308,6 +339,13 @@ namespace Roomfire.Core
             return _step;
         }
 
-        public static float PitchOf(int step) => (float)Math.Pow(2.0, step * SemitonesPerStep / 12.0);
+        /// <summary>The semitones of a step: a scale degree, never between them.</summary>
+        public static int SemitonesOf(int step)
+        {
+            int k = Math.Min(MaxSteps, Math.Abs(step));
+            return step >= 0 ? Up[k] : Down[k];
+        }
+
+        public static float PitchOf(int step) => (float)Math.Pow(2.0, SemitonesOf(step) / 12.0);
     }
 }

@@ -18,22 +18,40 @@ namespace Roomfire.Core
         public const int ScrollPressDelay = 80;
         public const int ToggleKnob = 120;
         public const int SegmentUnderline = 140;
-        /// <summary>A push ends this long after it starts (the leaving screen's travel; the arriving one's ends with it).</summary>
+        /// <summary>
+        /// A push: both screens travel on one decelerating curve for this long from the same frame (the
+        /// shared axis: +32 in, -16 out), and their opacities fade through instead of crossing: the leaving
+        /// screen is gone after <see cref="PushOutFade"/> (ease-in) and only then does the arriving one fade
+        /// in (<see cref="PushInDelay"/>, then <see cref="PushInFade"/>, ease-out), so no frame at 30 or 60
+        /// fps shows two screens of text over each other.
+        /// </summary>
         public const int PushIn = 240;
-        /// <summary>The arriving screen's travel and fade, after its <see cref="PushInDelay"/>: one decelerating move.</summary>
-        public const int PushInTravel = PushIn - PushInDelay;
         public const float PushInFrom = 32f;
         public const float PushOutTo = -16f;
-        /// <summary>The leaving screen fades out in this long (ease-in) while it travels, so the two never sit
-        /// on top of each other at full strength; the arriving screen starts its fade <see cref="PushInDelay"/> late.</summary>
-        public const int PushOutFade = 100;
-        public const int PushInDelay = 40;
-        public const int Pop = 140;
-        /// <summary>Pop staggers its fades like the push: the leaving screen is transparent after this long,
-        /// and the arriving one starts its fade <see cref="PopInDelay"/> late (ending at <see cref="Pop"/>).</summary>
+        public const int PushOutFade = 90;
+        public const int PushInDelay = PushOutFade;
+        public const int PushInFade = PushIn - PushInDelay;
+        /// <summary>
+        /// A pop: the reverse travel, the same fade-through. 180 ms (spec 4 said 140; amended in DECISIONS
+        /// 107): at the 30 fps floor a 140 ms pop had one blended frame, so the direction of back was never
+        /// seen. The leaving screen is gone after <see cref="PopOutFade"/>, the arriving one fades in after it.
+        /// </summary>
+        public const int Pop = 180;
         public const int PopOutFade = 60;
-        public const int PopInDelay = 30;
-        public const int PopInTravel = Pop - PopInDelay;
+        public const int PopInDelay = PopOutFade;
+        public const int PopInFade = Pop - PopInDelay;
+        /// <summary>
+        /// Text that changes in place (the primary's label, the top band's title, a status, a merged toast)
+        /// fades through: the old words out in this long (ease-in), then the new ones in over
+        /// <see cref="TextIn"/> (ease-out), so two strings are never drawn over each other.
+        /// </summary>
+        public const int TextOut = 60;
+        public const int TextIn = 80;
+        /// <summary>
+        /// After the persistent primary's action changes (its label or icon: SHOW SYNC CODE becomes START
+        /// MATCH) it takes no press for this long, so a tap aimed at the old action never commits the new one.
+        /// </summary>
+        public const int PrimaryArm = 350;
         /// <summary>The pause sheet and dialogs leave faster than they arrive, with ease-in.</summary>
         public const int SheetOut = 160;
         public const int DialogOut = 140;
@@ -56,6 +74,11 @@ namespace Roomfire.Core
         public const int StaggerMaxItems = 8;
         public const int BracketSnap = 160;
         public const float BracketSnapFrom = 24f;
+        /// <summary>
+        /// The snap's corners (ease-out-back) first reach their rest position this long after they start
+        /// moving: the moment of contact, where its tick and haptic land (UiCues.ContactMs).
+        /// </summary>
+        public const int BracketSnapContact = 60;
         public const int BracketTravel = 180;
         public const int LobbyJoin = 160;
         public const int StatusCrossfade = 120;

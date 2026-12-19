@@ -32,29 +32,28 @@ def cmap(rel):
     return set(TTFont(os.path.join(FONTS, rel)).getBestCmap())
 
 
-def caps(c):
-    """UiText.Caps for one character."""
-    o = ord(c)
-    if 0x61 <= o <= 0x7A or (0xE0 <= o <= 0xFE and o != 0xF7):
-        return chr(o - 32)
-    if 0x100 <= o <= 0x17F:
-        u = c.upper()
-        return u if len(u) == 1 else c
-    return c
+def upper1(c):
+    """The one-character capital of c (.NET char.ToUpperInvariant), or c when it has none ("ß")."""
+    u = c.upper()
+    return u if len(u) == 1 else c
 
 
 def allowed():
+    """Policy and fonts first, then every lower-case letter must have its capital in the set too:
+    UiText.Caps upper-cases a letter only to a capital in this set, so a letter whose capital is
+    missing would show in lower case inside a name in caps."""
     latin = set.intersection(*(cmap(f) for f in SAIRA))
     hebrew = set.intersection(*(cmap(f) for f in RUBIK))
-    out = set()
+    cand = set()
     for o in list(range(0x20, 0x250)) + list(range(0x1E00, 0x1F00)):
         c = chr(o)
         letter = unicodedata.category(c) in ("Lu", "Ll", "Lt") and o != 0xB5  # not the micro sign
         if not (letter or c.isdigit() and o < 0x80 or c in PUNCT):
             continue
-        if o not in latin or ord(caps(c)) not in latin:
+        if o not in latin:
             continue
-        out.add(o)
+        cand.add(o)
+    out = {o for o in cand if ord(upper1(chr(o))) in cand}
     for o in range(0x05D0, 0x05EB):
         if o in hebrew:
             out.add(o)

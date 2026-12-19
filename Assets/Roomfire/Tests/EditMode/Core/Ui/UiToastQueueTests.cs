@@ -120,7 +120,7 @@ namespace Roomfire.Tests
             Assert.That(changes, Is.EqualTo(new[] { UiToastChange.Shown }), "nothing to redraw");
         }
 
-        private static readonly UiToastKind Reason = new UiToastKind("toast.reason", "{0}");
+        private static readonly UiToastKind Reason = new UiToastKind("toast.reason", "{0}", subjectsAreNames: false, isReason: true);
 
         [Test]
         public void ARepeatedReasonRefreshesTheToastOnScreenWithinTheTotalCap()
@@ -138,10 +138,11 @@ namespace Roomfire.Tests
         public void ARepeatOfAWaitingToastIsIgnored()
         {
             var q = new UiToastQueue();
+            var note = new UiToastKind("note", "{0}", subjectsAreNames: false);
             q.Post(Joined, 0, "DANA");
-            var w = q.Post(Reason, 0.1, "Only the host can start");
-            Assert.That(q.Post(Reason, 0.2, "Only the host can start"), Is.SameAs(w));
-            Assert.That(q.Post(Reason, 0.3, "Needs 4 players"), Is.Not.SameAs(w), "different words are a different toast");
+            var w = q.Post(note, 0.1, "Only the host can start");
+            Assert.That(q.Post(note, 0.2, "Only the host can start"), Is.SameAs(w));
+            Assert.That(q.Post(note, 0.3, "Needs 4 players"), Is.Not.SameAs(w), "different words are a different toast");
             Assert.That(q.WaitingCount, Is.EqualTo(2));
         }
 
@@ -234,6 +235,61 @@ namespace Roomfire.Tests
             Assert.That(q.Current, Is.Null);
             Assert.That(q.WaitingCount, Is.EqualTo(0));
             Assert.That(q.Dismiss(2), Is.EqualTo(UiToastChange.None));
+        }
+            [Test]
+        public void AReasonShowsAtOnceDuringAMergingJoinToast()
+        {
+            var q = new UiToastQueue();
+            var shown = new List<string>();
+            q.Changed += (c, t) => { if (c == UiToastChange.Shown) shown.Add(t.Text); };
+            var join = q.Post(Joined, 0.0, "DANA");
+            q.Post(Joined, 0.5, "NOA");
+            q.Post(Joined, 0.6, "ITAI");
+            // The host taps the LOCKED seat 0.1 s after the last join: no 1 s floor, no queue.
+            var why = q.Post(Reason, 0.7, "Host locked teams");
+            Assert.That(q.Current, Is.SameAs(why), "the reason is on screen in the same call");
+            Assert.That(shown, Is.EqualTo(new[] { "DANA joined", "Host locked teams" }));
+            Assert.That(q.WaitingCount, Is.EqualTo(1), "the join toast it cut short comes back after it");
+            Assert.That(q.Tick(0.7 + why.Duration + 1e-6), Is.EqualTo(UiToastChange.Shown));
+            Assert.That(q.Current, Is.SameAs(join));
+            Assert.That(join.Text, Is.EqualTo("DANA and 2 others joined"));
+        }
+
+        [Test]
+        public void AReasonIsNeverDroppedByABurst()
+        {
+            var q = new UiToastQueue();
+            var why = q.Post(Reason, 0.0, "Needs 1 more player");
+            for (int k = 0; k < 10; k++) q.Post(new UiToastKind("k" + k, "Toast " + k), 0.1 + k * 0.01);
+            Assert.That(q.Current, Is.SameAs(why), "plain toasts wait behind it, never over it");
+            Assert.That(q.WaitingCount, Is.EqualTo(UiToastQueue.MaxWaiting));
+        }
+
+        [Test]
+        public void AToastReadForASecondIsNotShownAgainAfterAReason()
+        {
+            var q = new UiToastQueue();
+            q.Post(Joined, 0.0, "DANA");
+            q.Post(Reason, 1.5, "Only the host changes this");
+            Assert.That(q.WaitingCount, Is.EqualTo(0), "it was up 1.5 s: read, so it does not come back");
+            var hot = q.Post(Hot, 2.0);
+            Assert.That(q.Current.Kind.IsReason, Is.True, "a warning waits its 1 s behind a reason like any plain toast");
+            q.Post(Reason, 2.1, "Needs 1 more player");
+            Assert.That(q.Current.Text, Is.EqualTo("Needs 1 more player"), "a newer reason replaces the older one at once");
+            Assert.That(q.WaitingCount, Is.EqualTo(1));
+            q.Tick(10);
+            Assert.That(q.Current, Is.SameAs(hot), "the warning still comes");
+        }
+
+        [Test]
+        public void AWarningOnScreenComesBackAfterAReason()
+        {
+            var q = new UiToastQueue();
+            var hot = q.Post(Hot, 0.0);
+            q.Post(Reason, 3.0, "Needs 1 more player");
+            Assert.That(q.WaitingCount, Is.EqualTo(1), "a warning is never lost to a reason");
+            q.Tick(20);
+            Assert.That(q.Current, Is.SameAs(hot));
         }
     }
 }

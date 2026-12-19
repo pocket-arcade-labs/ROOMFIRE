@@ -21,7 +21,14 @@ namespace Roomfire.Core
         /// <summary>The subjects are player names (joined, left): the host cleans, capitalises and isolates them. A reason toast's subject is copy.</summary>
         public readonly bool SubjectsAreNames;
 
-        public UiToastKind(string key, string single, string pair = null, string many = null, bool isWarning = false, double fixedSeconds = 0, bool subjectsAreNames = true)
+        /// <summary>
+        /// The answer to the player's own tap on a disabled control (the reason it is disabled). It is
+        /// feedback to a direct touch, so it never waits: it replaces whatever is on screen at once and
+        /// can never be dropped by a burst (see <see cref="UiToastQueue.Post"/>).
+        /// </summary>
+        public readonly bool IsReason;
+
+        public UiToastKind(string key, string single, string pair = null, string many = null, bool isWarning = false, double fixedSeconds = 0, bool subjectsAreNames = true, bool isReason = false)
         {
             if (string.IsNullOrEmpty(key)) throw new ArgumentException("A toast kind needs a key.", nameof(key));
             Key = key;
@@ -31,6 +38,7 @@ namespace Roomfire.Core
             IsWarning = isWarning;
             FixedSeconds = fixedSeconds;
             SubjectsAreNames = subjectsAreNames;
+            IsReason = isReason;
         }
 
         /// <summary>Same-kind toasts merge only when the wording can name more than one subject.</summary>
@@ -131,6 +139,10 @@ namespace Roomfire.Core
     /// repeat of a waiting toast is ignored, so repeated taps never build a backlog. Warnings wait
     /// ahead of plain toasts and are the last to be dropped when a burst overflows the queue, and a
     /// warning cuts the plain toast on screen short once it has been up <see cref="PreemptAfterSeconds"/>.
+    /// A reason (<see cref="UiToastKind.IsReason"/>: why the control the player just tapped is disabled)
+    /// shows at once, in place of whatever is on screen; the toast it displaced comes back after it,
+    /// unless it was a reason or had already been readable for <see cref="PreemptAfterSeconds"/> (a
+    /// warning always comes back). Nothing ever waits behind a reason or drops one.
     /// Time is passed in (seconds on any monotonic clock), so the rules are tested without a frame loop.
     /// </summary>
     public sealed class UiToastQueue
@@ -195,6 +207,20 @@ namespace Roomfire.Core
                 }
             }
             var toast = new UiToast(_nextId++, kind, subject, detail);
+            if (kind.IsReason && Current != null)
+            {
+                var gone = Current;
+                Current = null;
+                bool back = !gone.Kind.IsReason && (gone.IsWarning || now - gone.FirstShownAt < PreemptAfterSeconds);
+                if (back)
+                {
+                    gone.ShownAt = gone.FirstShownAt = double.NaN;
+                    gone.CutAt = double.PositiveInfinity;
+                    Enqueue(gone, front: true);
+                }
+                Show(toast, now);
+                return toast;
+            }
             if (Current == null)
             {
                 Show(toast, now);
@@ -246,15 +272,16 @@ namespace Roomfire.Core
             return UiToastChange.Hidden;
         }
 
-        // Warnings go after the last waiting warning (ahead of every plain toast); plain toasts go last.
-        // Over MaxWaiting, the oldest plain toast is dropped; only a queue of warnings drops a warning.
-        private void Enqueue(UiToast toast)
+        // Warnings go after the last waiting warning (ahead of every plain toast); plain toasts go last, or
+        // first among the plain ones when a reason displaced them (front). Over MaxWaiting, the oldest
+        // plain toast is dropped; only a queue of warnings drops a warning.
+        private void Enqueue(UiToast toast, bool front = false)
         {
             int at = _waiting.Count;
-            if (toast.IsWarning)
+            if (toast.IsWarning || front)
             {
                 at = 0;
-                while (at < _waiting.Count && _waiting[at].IsWarning) at++;
+                while (at < _waiting.Count && _waiting[at].IsWarning && !(front && toast.IsWarning)) at++;
             }
             _waiting.Insert(at, toast);
             if (_waiting.Count <= MaxWaiting) return;
