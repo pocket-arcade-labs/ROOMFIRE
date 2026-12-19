@@ -21,6 +21,9 @@ namespace Roomfire.Core
     /// later, Pixel 6 to 9); Adreno 640 and later; Samsung Xclipse; PowerVR D-Series (Pixel 10).
     /// Older or smaller families are Low; an unknown name falls back to the memory rule. Nothing here
     /// allocates beyond the call's own locals.
+    /// Known gaps (Phase A review): Arm's 2025 names ("Mali-G1-Ultra") read as G1 and fall to Low unless
+    /// the memory rule lifts them; Adreno numbers do not track speed across tiers, so the mid-range
+    /// 710/720 count as High. Revisit with the device telemetry (its header logs the GPU and the tier).
     /// </summary>
     public static class ShadingTierRules
     {
