@@ -224,3 +224,90 @@ def arc_to_cubics(p0, rx, ry, phi_deg, large, sweep, p1):
 def fmt(v):
     s = f"{v:.3f}".rstrip("0").rstrip(".")
     return "0" if s in ("-0", "") else s
+
+
+# ---------------------------------------------------------------- copy
+
+NBSP = "\u00a0"
+KEEP_LAST_WORDS = 11  # UiText.KeepLastWords
+_MARKS = "\u2066\u2067\u2068\u2069\u200e\u200f\u2060"
+
+
+def keep(s):
+    """UiText.Keep: no-break spaces before a middle dot, between a number and the word after it, and
+    between the last two words of a paragraph of three or more (at most 11 letters together). Rich-text
+    tags and isolate marks are skipped; idempotent. Both renderers' copy and the gallery's lint use it."""
+    if not s or " " not in s:
+        return s
+    c = list(s)
+    visible = [False] * len(c)
+    in_tag = False
+    for k, ch in enumerate(c):
+        if ch == "<" and s.find(">", k) > k:
+            in_tag = True
+        visible[k] = not in_tag and ch not in _MARKS
+        if ch == ">":
+            in_tag = False
+
+    def prev(k):
+        for j in range(k - 1, -1, -1):
+            if visible[j]:
+                return j
+        return -1
+
+    def nxt(k):
+        for j in range(k + 1, len(c)):
+            if visible[j]:
+                return j
+        return -1
+
+    for k, ch in enumerate(c):
+        if ch != " " or not visible[k]:
+            continue
+        p, n = prev(k), nxt(k)
+        if p < 0 or n < 0 or c[p] == "\n" or c[n] == "\n":
+            continue
+        if c[n] == "\u00b7":
+            c[k] = NBSP
+        elif c[p].isdigit() and c[n].isalpha():
+            c[k] = NBSP
+    start = 0
+    while start <= len(c):
+        end = start
+        while end < len(c) and c[end] != "\n":
+            end += 1
+        _keep_last(c, visible, start, end)
+        start = end + 1
+    return "".join(c)
+
+
+def _keep_last(c, visible, start, end):
+    words = letters = last_letters = gap_spaces = 0
+    gap = -1
+    in_word = False
+    for k in range(end - 1, start - 1, -1):
+        if not visible[k]:
+            continue
+        if c[k] in (" ", NBSP):
+            if in_word:
+                words += 1
+                in_word = False
+                if words == 1:
+                    last_letters = letters
+            if words == 1:
+                gap = k
+                gap_spaces += 1
+            continue
+        if not in_word and words == 2:
+            words = 3
+            break
+        in_word = True
+        if words < 2:
+            letters += 1
+    if in_word:
+        words += 1
+    if words < 3 or gap < 0 or gap_spaces != 1 or c[gap] != " ":
+        return
+    if letters > KEEP_LAST_WORDS or last_letters == 0:
+        return
+    c[gap] = NBSP

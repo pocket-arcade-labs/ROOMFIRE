@@ -76,6 +76,17 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   read from the right in Hebrew; the MVP crown has the mock's weight; and
   error titles keep the name on one line. Four seats fit the lobby on a
   2340 x 1080 phone. The preview now does what Unity does in each of these.
+- UI v2 after the review of the real render: scroll views stop between
+  items instead of cutting through words; the top band wraps its title
+  instead of drawing its buttons over it at LARGE, and keeps its button
+  labels at LARGEST; mode steppers at LARGE and LARGEST stack the name over
+  the control, so AUTO shows; in Hebrew every text sits at the right edge,
+  start-aligned buttons and typed text included, "220 rpm" keeps its
+  order, licences stay left to right and FIRE HAND keeps LEFT on the left;
+  a line never ends on a "·" and no closing word stands alone; the dialog
+  is one step lighter and the pause sheet's RESUME is the primary. The
+  snapshot test also renders Hebrew at LARGE and LARGEST, the small phone
+  at LARGE and every overflowing page scrolled to its end.
 - A performance and light log on the phone, in every build: hold four
   fingers on the screen for 1.5 s (F10 in the editor) to see the frame
   rate, CPU and GPU time and every value the AR light estimate reports,

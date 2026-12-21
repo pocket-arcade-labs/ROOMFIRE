@@ -92,7 +92,7 @@ namespace Roomfire.UI.V2
 
         /// <summary>Glyphs that point along the reading direction; .rtl mirrors them (.rf-ic--dir).</summary>
         public static bool IsDirectional(string icon) =>
-            icon == "back" || icon == "next" || icon == "arrowr" || icon == "exit" || icon == "external";
+            icon == "back" || icon == "next" || icon == "arrowr" || icon == "exit" || icon == "external" || icon == "undo";
 
         public static SvgPath Get(string icon)
         {

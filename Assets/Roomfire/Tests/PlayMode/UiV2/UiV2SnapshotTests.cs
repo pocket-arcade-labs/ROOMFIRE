@@ -24,8 +24,10 @@ namespace Roomfire.Tests.UiV2
     ///   RFSNAP1 END gallery_lobby_2340x1080.png
     ///
     /// The numbers after the file name are the base64 length and the PNG byte count, so a truncated log
-    /// is caught. The 2340x1080 phone is also rendered at LARGE and LARGEST text and in RTL
-    /// (gallery_lobby_2340x1080_xl.png), and the 1334x750 phone at LARGEST, the tightest fit. The test
+    /// is caught. The 2340x1080 phone is also rendered at LARGE and LARGEST text, in RTL and in RTL at
+    /// LARGE and LARGEST (gallery_lobby_2340x1080_xl_rtl.png), and the 1334x750 phone at LARGE and
+    /// LARGEST, the tightest fits. At LARGEST each page whose scroll views overflow is captured a second
+    /// time scrolled to the end (gallery_modes_2340x1080_xl_end.png), so the rows below the fold are seen. The test
     /// fails only if the gallery can't load, renders nothing at all, or a page stops advancing frames
     /// (a watchdog, not the 15-minute timeout); without a graphics device it is inconclusive.
     /// </summary>
@@ -45,11 +47,17 @@ namespace Roomfire.Tests.UiV2
             ("_l", g => RfTheme.SetTextSize(g, Roomfire.Core.UiTextSize.Large)),
             ("_xl", g => RfTheme.SetTextSize(g, Roomfire.Core.UiTextSize.Largest)),
             ("_rtl", g => RfTheme.SetRtl(g, true)),
+            ("_l_rtl", g => { RfTheme.SetTextSize(g, Roomfire.Core.UiTextSize.Large); RfTheme.SetRtl(g, true); }),
+            ("_xl_rtl", g => { RfTheme.SetTextSize(g, Roomfire.Core.UiTextSize.Largest); RfTheme.SetRtl(g, true); }),
         };
 
-        /// <summary>What is rendered: (size index, variant index). Every variant on the wide phone; the
-        /// default and LARGEST on the small one.</summary>
-        private static readonly (int Size, int Variant)[] Plan = { (0, 0), (0, 1), (0, 2), (0, 3), (1, 0), (1, 2) };
+        /// <summary>What is rendered: (size index, variant index, also scrolled to the end). Every variant
+        /// on the wide phone; the default, LARGE and LARGEST on the small one; scrolled at LARGEST.</summary>
+        private static readonly (int Size, int Variant, bool Scrolled)[] Plan =
+        {
+            (0, 0, false), (0, 1, false), (0, 2, true), (0, 3, false), (0, 4, false), (0, 5, true),
+            (1, 0, false), (1, 1, false), (1, 2, true),
+        };
 
         /// <summary>Builds the v2 font assets in the editor first, if they are missing (reflection: the editor assembly is not referenced).</summary>
         public void Setup()
@@ -76,7 +84,7 @@ namespace Roomfire.Tests.UiV2
             try
             {
                 bool dumped = false;
-                foreach (var (si, vi) in Plan)
+                foreach (var (si, vi, scrolled) in Plan)
                 {
                     var size = Sizes[si];
                     {
@@ -93,6 +101,12 @@ namespace Roomfire.Tests.UiV2
                             yield return shot.Show(page);
                             var png = shot.Capture(out bool blank);
                             string file = "gallery_" + page.name.Replace("page-", "") + "_" + size.x + "x" + size.y + Variants[vi].Suffix + ".png";
+                            Print(file, png);
+                            if (!blank) rendered.Add(file);
+                            if (!scrolled || !ScrollToEnd(page)) continue;
+                            yield return shot.Settle(page.name);
+                            png = shot.Capture(out blank);
+                            file = file.Replace(".png", "_end.png");
                             Print(file, png);
                             if (!blank) rendered.Add(file);
                         }
@@ -160,15 +174,20 @@ namespace Roomfire.Tests.UiV2
             public IEnumerator Show(VisualElement page)
             {
                 foreach (var p in Pages) p.EnableInClassList("rf-gal-page--hidden", p != page);
+                return Settle(page.name);
+            }
+
+            /// <summary>Layout, then a repaint into the texture; the later frames also let dynamic font
+            /// atlases settle. Plain frames, not WaitForEndOfFrame, which never comes back in some batch modes.</summary>
+            public IEnumerator Settle(string name)
+            {
                 Gallery.MarkDirtyRepaint();
-                // Layout, then a repaint into the texture; the later frames also let dynamic font atlases
-                // settle. Plain frames, not WaitForEndOfFrame, which never comes back in some batch modes.
                 float until = Time.realtimeSinceStartup + PageWatchdogSeconds;
                 int start = Time.frameCount;
                 while (Time.frameCount < start + 5)
                 {
                     if (Time.realtimeSinceStartup > until)
-                        Assert.Fail("UiV2SnapshotTests: " + page.name + " did not render within " + PageWatchdogSeconds + " s");
+                        Assert.Fail("UiV2SnapshotTests: " + name + " did not render within " + PageWatchdogSeconds + " s");
                     yield return null;
                 }
             }
@@ -207,6 +226,22 @@ namespace Roomfire.Tests.UiV2
                 _rt.Release();
                 Object.Destroy(_rt);
             }
+        }
+
+        /// <summary>Scrolls every shown scroll view on the page whose content runs past its viewport to the
+        /// end; false if none does (nothing below the fold, no second capture).</summary>
+        public static bool ScrollToEnd(VisualElement page)
+        {
+            bool moved = false;
+            page.Query<ScrollView>().ForEach(sv =>
+            {
+                if (sv.resolvedStyle.display == DisplayStyle.None) return;
+                float end = sv.contentContainer.layout.height - sv.contentViewport.layout.height;
+                if (float.IsNaN(end) || end < 1f) return;
+                sv.scrollOffset = new Vector2(sv.scrollOffset.x, end);
+                moved = true;
+            });
+            return moved;
         }
 
         /// <summary>Prints a file to the log as base64 lines between BEGIN and END markers.</summary>

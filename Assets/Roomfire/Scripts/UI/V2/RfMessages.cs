@@ -38,13 +38,13 @@ namespace Roomfire.UI.V2
             _line1.text = _text.text;
             _icon2.Icon = _icon2Name;
             RfDom.SetClass(_icon2, "rf-notice__icon--rec", _icon2Name == "rec");
-            _line2.text = _text2;
+            _line2.text = UiText.Keep(_text2);
         }
 
         /// <summary>info, base, hand, clearfloor, or rec (the red REC dot, the one danger fill).</summary>
         [UxmlAttribute("icon")] public string IconName { get => _icon.Icon; set { _icon.Icon = value; RfDom.SetClass(_icon, "rf-notice__icon--rec", value == "rec"); RefreshLines(); } }
         [UxmlAttribute("label")] public string Label { get => _label.text; set { _label.text = UiText.Caps(value); RfDom.Show(_label, !string.IsNullOrEmpty(value)); } }
-        [UxmlAttribute("text")] public string Text { get => _text.text; set { _text.text = value ?? ""; RfDom.Show(_text, !string.IsNullOrEmpty(value)); RefreshLines(); } }
+        [UxmlAttribute("text")] public string Text { get => _text.text; set { _text.text = UiText.Keep(value ?? ""); RfDom.Show(_text, !string.IsNullOrEmpty(value)); RefreshLines(); } }
         [UxmlAttribute("compact")]
         public bool Compact
         {
@@ -151,8 +151,8 @@ namespace Roomfire.UI.V2
 
         private void Fill(string title, string detail, bool warn, bool show)
         {
-            _title.text = UiText.Caps(title ?? "");
-            _detail.text = detail ?? "";
+            _title.text = UiText.Keep(UiText.Caps(title ?? ""));
+            _detail.text = UiText.Keep(detail ?? "");
             RfDom.Show(_detail, !string.IsNullOrEmpty(detail));
             _icon.Icon = warn ? "warn" : "info";
             RfDom.SetClass(_toast, "rf-toast--warn", warn);
@@ -260,8 +260,8 @@ namespace Roomfire.UI.V2
         // Back on a UiBackPolicy.Pop dialog: the stack already closed it; the CANCEL handler still runs.
         internal void NotifyClosedByBack() => cancelled?.Invoke();
 
-        [UxmlAttribute("title")] public string Title { get => _title.text; set => _title.text = UiText.Caps(value); }
-        [UxmlAttribute("body")] public string Body { get => _body.text; set => _body.text = value ?? ""; }
+        [UxmlAttribute("title")] public string Title { get => _title.text; set => _title.text = UiText.Keep(UiText.Caps(value)); }
+        [UxmlAttribute("body")] public string Body { get => _body.text; set => _body.text = UiText.Keep(value ?? ""); }
         [UxmlAttribute("action")] public string Action { get => _action.Text; set => _action.Text = value; }
         [UxmlAttribute("cancel")] public string Cancel { get => _cancel.Text; set => _cancel.Text = value; }
         [UxmlAttribute("action-kind")]
@@ -323,14 +323,14 @@ namespace Roomfire.UI.V2
         /// <summary>A player name for the title's "{0}" ("{0}'s phone left"): never broken across lines, clipped instead.</summary>
         [UxmlAttribute("title-name")] public string TitleName { get => _titleName; set { _titleName = value; RefreshTitle(); } }
         private string _titleText = "", _titleName;
-        [UxmlAttribute("body")] public string Body { get => _body.text; set => _body.text = value ?? ""; }
+        [UxmlAttribute("body")] public string Body { get => _body.text; set => _body.text = UiText.Keep(value ?? ""); }
         [UxmlAttribute("action")] public string Action { get => _action.Text; set => _action.Text = value; }
 
         private int _nameBudget = UiText.TitleNameBudget;
 
         private void RefreshTitle()
         {
-            string t = UiText.Caps(_titleText);
+            string t = UiText.Keep(UiText.Caps(_titleText)); // typeset before the name goes in: the name is never joined
             if (_titleName != null && t.Contains("{0}")) t = t.Replace("{0}", UiText.ClipName(_titleName, _nameBudget));
             _title.text = t;
             FitTitle();
@@ -347,7 +347,7 @@ namespace Roomfire.UI.V2
         private void FitTitle()
         {
             if (_titleName == null || _title.panel == null) return;
-            string caps = UiText.Caps(_titleText);
+            string caps = UiText.Keep(UiText.Caps(_titleText)); // a no-break space joins the name's word to the next
             int at = caps.IndexOf("{0}", StringComparison.Ordinal);
             if (at < 0) return;
             float line = _title.contentRect.width;

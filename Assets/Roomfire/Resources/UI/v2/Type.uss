@@ -54,4 +54,4 @@
 .rf-t-unit { font-size: var(--rf-fs-label); color: var(--rf-ink-2); margin-left: var(--rf-sp-4); }
 /* a unit is max(.56 em, 32) of the data beside it: 32 beside data 32 and 48, 36 beside data 64 */
 .rf-t-unit--64 { font-size: 36px; }
-.rtl .rf-t-unit { margin-left: 0; margin-right: var(--rf-sp-4); }
+/* RTL keeps the unit after its number (220 rpm): a value and its unit are one LTR run */

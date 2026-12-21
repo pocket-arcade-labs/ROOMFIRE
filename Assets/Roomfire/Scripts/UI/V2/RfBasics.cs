@@ -409,13 +409,13 @@ namespace Roomfire.UI.V2
         private void FitSub()
         {
             if (!_subOneLine || string.IsNullOrEmpty(_subShort) || _sub.panel == null) return;
-            string full = UiText.Caps(CurrentSub());
+            string full = UiText.Keep(UiText.Caps(CurrentSub()));
             float room = _sub.contentRect.width;
             if (room <= 0f || float.IsNaN(room)) return;
             bool shortNow = _sub.MeasureTextSize(full, 0f, MeasureMode.Undefined, 0f, MeasureMode.Undefined).x > room + 0.5f;
             if (shortNow == _usingShort) return;
             _usingShort = shortNow;
-            _sub.text = UiText.Caps(shortNow ? _subShort : CurrentSub());
+            _sub.text = UiText.Keep(UiText.Caps(shortNow ? _subShort : CurrentSub()));
         }
 
         private string CurrentSub() => _disabled && !string.IsNullOrEmpty(_disabledReason) ? _disabledReason : _subText;
@@ -444,9 +444,10 @@ namespace Roomfire.UI.V2
             RfDom.SetClass(this, "rf-pin-pressed", _pressed);
             string sub = CurrentSub();
             RfDom.SetClass(this, "rf-btn--two", sub.Length > 0);
-            _label.text = UiText.Caps(_text);
+            // typeset (UiText.Keep): a wrapped label never leaves one short word on its own line
+            _label.text = UiText.Keep(UiText.Caps(_text));
             _usingShort = false;
-            _sub.text = UiText.Caps(sub);
+            _sub.text = UiText.Keep(UiText.Caps(sub));
             FitSub();
             RfDom.Show(_sub, sub.Length > 0);
             string icon = _destructive ? "warn" : _iconName;

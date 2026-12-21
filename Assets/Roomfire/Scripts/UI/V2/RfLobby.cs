@@ -80,7 +80,7 @@ namespace Roomfire.UI.V2
         public override VisualElement contentContainer => _utils;
 
         [UxmlAttribute("eyebrow")] public string Eyebrow { get => _eyebrow.text; set { _eyebrow.text = UiText.Caps(value); RfDom.Show(_eyebrow, !string.IsNullOrEmpty(value)); } }
-        [UxmlAttribute("title")] public string Title { get => _title.text; set => _title.text = UiText.Caps(value); }
+        [UxmlAttribute("title")] public string Title { get => _title.text; set => _title.text = UiText.Keep(UiText.Caps(value)); }
         [UxmlAttribute("nav")]
         public RfNav Nav
         {
@@ -111,6 +111,27 @@ namespace Roomfire.UI.V2
             hierarchy.Add(_utils);
             Nav = RfNav.Back;
             Eyebrow = null;
+            _titles = titles;
+            RegisterCallback<GeometryChangedEvent>(_ => FitWrap());
+            _utils.RegisterCallback<GeometryChangedEvent>(_ => FitWrap());
+        }
+
+        private readonly VisualElement _titles;
+
+        /// <summary>
+        /// The band wraps (USS flex-wrap) when its utilities can't sit beside a 360 title at LARGE and
+        /// LARGEST: they keep their labels and take a second line at the band's end. Wrapped, they get 12
+        /// of air under them (.rf-topband--wrapped), as the band's row has above them.
+        /// </summary>
+        public bool Wrapped { get; private set; }
+
+        private void FitWrap()
+        {
+            bool wrapped = _utils.childCount > 0 && _utils.resolvedStyle.display != DisplayStyle.None
+                           && _utils.layout.yMin >= _titles.layout.yMax - 1f;
+            if (wrapped == Wrapped) return;
+            Wrapped = wrapped;
+            RfDom.SetClass(this, "rf-topband--wrapped", wrapped);
         }
     }
 

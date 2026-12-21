@@ -24,6 +24,7 @@
     --rf-s3: #2A2C31;                          /* current choice, level badge */
     --rf-stage: #24262A;                       /* weapon render stage */
     --rf-solid: #141518;
+    --rf-raised: #1F2125;                      /* a dialog card: one step above the focus-scrimmed screen */
     --rf-scrim-room: rgba(14, 15, 16, 0.42);   /* raised to .65 by light estimation (UiLegibility) */
     --rf-scrim-focus: rgba(14, 15, 16, 0.72);
     --rf-scrim-solid: rgba(14, 15, 16, 0.93);

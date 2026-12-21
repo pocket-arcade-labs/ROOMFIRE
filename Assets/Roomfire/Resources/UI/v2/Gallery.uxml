@@ -10,25 +10,25 @@
             <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 1 of 21" title="Actions"><rf:RfButton variant="Tertiary" inline="true" icon="swap" text="Balance" /><rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" /></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-caps">
-                  <ui:VisualElement class="rf-gal-st rf-w-3"><rf:RfButton variant="Primary" icon="arrowr" text="Join NOA&apos;s room" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PRIMARY" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-st rf-w-4"><rf:RfButton variant="Primary" text="Play again" sub="Waiting for &#x2068;מאיה&#x2069;, Yoav" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SUB-LINE · HEBREW NAME" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-st rf-w-3"><rf:RfButton variant="Primary" text="Resume" pressed="true" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PRESSED" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-st rf-w-2"><rf:RfButton variant="Primary" text="Ready" loading="true" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="LOADING" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st rf-w-3"><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Primary" icon="arrowr" text="Join NOA&apos;s room" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PRIMARY" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st rf-w-4"><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Primary" text="Play again" sub="Waiting for &#x2068;מאיה&#x2069;, Yoav" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SUB-LINE&#160;· HEBREW&#160;NAME" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st rf-w-3 rf-gal-st--pressed"><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Primary" text="Resume" pressed="true" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PRESSED" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st rf-w-2"><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Primary" text="Ready" loading="true" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="LOADING" /></ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement class="rf-gal-row rf-gal-caps">
-                  <ui:VisualElement class="rf-gal-st rf-w-3"><rf:RfButton variant="Secondary" text="Host a room" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SECONDARY" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-st rf-w-3"><rf:RfButton variant="Secondary" icon="clips" text="Recap" sub="Building 64%" progress="0.64" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PROGRESS" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-st rf-w-3"><rf:RfButton variant="Primary" text="Start match" disabled="true" disabled-reason="Need 1 more player" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="DISABLED · REASON" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-st rf-w-3"><ui:VisualElement class="rf-plate rf-gal-on"><rf:RfButton variant="Tertiary" icon="exit" text="Leave room" align-start="true" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="TERTIARY" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st rf-w-3"><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Secondary" text="Host a room" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SECONDARY" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st rf-w-3"><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Secondary" icon="clips" text="Recap" sub="Building 64%" progress="0.64" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PROGRESS" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st rf-w-3"><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Primary" text="Start match" disabled="true" disabled-reason="Need 1 more player" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="DISABLED&#160;·&#160;REASON" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st rf-w-3"><ui:VisualElement class="rf-gal-st__s"><ui:VisualElement class="rf-plate rf-gal-on"><rf:RfButton variant="Tertiary" icon="exit" text="Leave room" align-start="true" /></ui:VisualElement></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="TERTIARY" /></ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement class="rf-gal-row rf-gal-caps rf-plate rf-gal-strip">
-                  <ui:VisualElement class="rf-gal-st "><rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="INLINE" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-st "><rf:RfButton variant="Tertiary" inline="true" icon="edit" text="Trim" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="INLINE TERTIARY" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-st "><rf:RfIconButton icon="back" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="BACK" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-st "><rf:RfIconButton icon="close" pressed="true" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PRESSED" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-st "><rf:RfIconButton icon="minus" secondary="true" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SECONDARY" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-st "><rf:RfIconButton icon="plus" secondary="true" disabled="true" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="AT LIMIT" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-st "><ui:VisualElement class="rf-gal-paper"><rf:RfButton variant="Paper" inline="true" text="Done" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PAPER" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st "><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="INLINE" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st "><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Tertiary" inline="true" icon="edit" text="Trim" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="INLINE TERTIARY" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st "><ui:VisualElement class="rf-gal-st__s"><rf:RfIconButton icon="back" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="BACK" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st "><ui:VisualElement class="rf-gal-st__s"><rf:RfIconButton icon="close" pressed="true" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PRESSED" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st "><ui:VisualElement class="rf-gal-st__s"><rf:RfIconButton icon="minus" secondary="true" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SECONDARY" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st "><ui:VisualElement class="rf-gal-st__s"><rf:RfIconButton icon="plus" secondary="true" disabled="true" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="AT LIMIT" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st "><ui:VisualElement class="rf-gal-st__s"><ui:VisualElement class="rf-gal-paper"><rf:RfButton variant="Paper" inline="true" text="Done" /></ui:VisualElement></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PAPER" /></ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
@@ -98,6 +98,7 @@
                     <rf:RfSeat player="Yoav" status="Synced" rec="true" kit="rf-gal-kit--halden" />
                     <rf:RfSeat open="true" />
                       </ui:ScrollView>
+                      <rf:RfScrollClip />
                     </ui:VisualElement>
                     <ui:VisualElement class="rf-gal-arena">
                       <ui:VisualElement class="rf-gal-plates-area">
@@ -115,7 +116,7 @@
                                   <ui:Label class="rf-t-ctitle" text="TEAM DEATHMATCH" />
                                   <rf:RfButton class="rf-gal-strip__act" variant="Tertiary" inline="true" icon="next" icon-end="true" text="Change" />
                                 </ui:VisualElement>
-                                <ui:Label class="rf-t-body rf-gal-strip__rule" text="First team to &lt;b&gt;30&lt;/b&gt; downs · &lt;b&gt;6:00&lt;/b&gt;&#160;cap" />
+                                <ui:Label class="rf-t-body rf-gal-strip__rule" text="First team to &lt;b&gt;30&lt;/b&gt;&#160;downs&#160;· &lt;b&gt;6:00&lt;/b&gt;&#160;cap" />
                               </ui:VisualElement>
                             </ui:VisualElement>
                             <ui:VisualElement class="rf-plate rf-gal-strip-arena">
@@ -123,11 +124,12 @@
                               <ui:VisualElement class="rf-gal-strip__col">
                                 <ui:Label class="rf-t-eyebrow" text="ARENA" />
                                 <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
-                                <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart · fits&#160;6" />
+                                <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart&#160;· fits&#160;&lt;b&gt;6&lt;/b&gt;" />
                               </ui:VisualElement>
                             </ui:VisualElement>
                           </ui:VisualElement>
                         </ui:ScrollView>
+                        <rf:RfScrollClip />
                       </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement class="rf-gal-team">
@@ -138,6 +140,7 @@
                     <rf:RfSeat player="Gal" status="Synced" kit="rf-gal-kit--corvin" />
                     <rf:RfSeat open="true" />
                       </ui:ScrollView>
+                      <rf:RfScrollClip />
                     </ui:VisualElement>
                   </ui:VisualElement>
                   <ui:VisualElement class="rf-gal-bar rf-gal-chrome">
@@ -168,6 +171,7 @@
                     <rf:RfSeat player="Yoav" status="Synced" rec="true" kit="rf-gal-kit--halden" />
                     <rf:RfSeat open="true" />
                       </ui:ScrollView>
+                      <rf:RfScrollClip />
                     </ui:VisualElement>
                     <ui:VisualElement class="rf-gal-arena">
                       <ui:VisualElement class="rf-gal-plates-area">
@@ -185,7 +189,7 @@
                                   <ui:Label class="rf-t-ctitle" text="TEAM DEATHMATCH" />
                                   <rf:RfButton class="rf-gal-strip__act" variant="Tertiary" inline="true" icon="next" icon-end="true" text="Change" />
                                 </ui:VisualElement>
-                                <ui:Label class="rf-t-body rf-gal-strip__rule" text="First team to &lt;b&gt;30&lt;/b&gt; downs · &lt;b&gt;6:00&lt;/b&gt;&#160;cap" />
+                                <ui:Label class="rf-t-body rf-gal-strip__rule" text="First team to &lt;b&gt;30&lt;/b&gt;&#160;downs&#160;· &lt;b&gt;6:00&lt;/b&gt;&#160;cap" />
                               </ui:VisualElement>
                             </ui:VisualElement>
                             <ui:VisualElement class="rf-plate rf-gal-strip-arena">
@@ -193,11 +197,12 @@
                               <ui:VisualElement class="rf-gal-strip__col">
                                 <ui:Label class="rf-t-eyebrow" text="ARENA" />
                                 <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
-                                <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart · fits&#160;6" />
+                                <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart&#160;· fits&#160;&lt;b&gt;6&lt;/b&gt;" />
                               </ui:VisualElement>
                             </ui:VisualElement>
                           </ui:VisualElement>
                         </ui:ScrollView>
+                        <rf:RfScrollClip />
                       </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement class="rf-gal-team">
@@ -208,6 +213,7 @@
                     <rf:RfSeat player="Gal" status="Synced" kit="rf-gal-kit--corvin" />
                     <rf:RfSeat open="true" />
                       </ui:ScrollView>
+                      <rf:RfScrollClip />
                     </ui:VisualElement>
                   </ui:VisualElement>
                   <ui:VisualElement class="rf-gal-bar rf-gal-chrome">
@@ -239,6 +245,7 @@
                     <rf:RfSeat player="Yoav" status="Synced" rec="true" kit="rf-gal-kit--halden" />
                     <rf:RfSeat open="true" />
                       </ui:ScrollView>
+                      <rf:RfScrollClip />
                     </ui:VisualElement>
                     <ui:VisualElement class="rf-gal-arena">
                       <ui:VisualElement class="rf-gal-plates-area">
@@ -256,7 +263,7 @@
                                   <ui:Label class="rf-t-ctitle" text="TEAM DEATHMATCH" />
                                   <rf:RfButton class="rf-gal-strip__act" variant="Tertiary" inline="true" icon="next" icon-end="true" text="Change" />
                                 </ui:VisualElement>
-                                <ui:Label class="rf-t-body rf-gal-strip__rule" text="First team to &lt;b&gt;30&lt;/b&gt; downs · &lt;b&gt;6:00&lt;/b&gt;&#160;cap" />
+                                <ui:Label class="rf-t-body rf-gal-strip__rule" text="First team to &lt;b&gt;30&lt;/b&gt;&#160;downs&#160;· &lt;b&gt;6:00&lt;/b&gt;&#160;cap" />
                               </ui:VisualElement>
                             </ui:VisualElement>
                             <ui:VisualElement class="rf-plate rf-gal-strip-arena">
@@ -264,11 +271,12 @@
                               <ui:VisualElement class="rf-gal-strip__col">
                                 <ui:Label class="rf-t-eyebrow" text="ARENA" />
                                 <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
-                                <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart · fits&#160;6" />
+                                <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart&#160;· fits&#160;&lt;b&gt;6&lt;/b&gt;" />
                               </ui:VisualElement>
                             </ui:VisualElement>
                           </ui:VisualElement>
                         </ui:ScrollView>
+                        <rf:RfScrollClip />
                       </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement class="rf-gal-team">
@@ -279,6 +287,7 @@
                     <rf:RfSeat player="Gal" status="Synced" kit="rf-gal-kit--corvin" />
                     <rf:RfSeat open="true" />
                       </ui:ScrollView>
+                      <rf:RfScrollClip />
                     </ui:VisualElement>
                   </ui:VisualElement>
                   <ui:VisualElement class="rf-gal-bar rf-gal-chrome">
@@ -297,9 +306,9 @@
             </ui:VisualElement>
             <ui:VisualElement class="rf-sheet-layer rf-overlay--on">
               <ui:VisualElement class="rf-plate rf-plate--solid rf-gal-pause">
-                <ui:Label class="rf-t-eyebrow" text="TEAM DEATHMATCH · 4:12 LEFT" />
+                <ui:Label class="rf-t-eyebrow" text="TEAM DEATHMATCH&#160;· 4:12&#160;LEFT" />
                 <ui:Label class="rf-t-title rf-gal-pause__title" text="PAUSED" />
-                <rf:RfButton variant="Secondary" icon="play" text="Resume" />
+                <rf:RfButton variant="Primary" icon="play" text="Resume" />
                 <rf:RfButton class="rf-gal-mt" variant="Secondary" icon="settings" text="Settings" />
                 <rf:RfButton class="rf-gal-mt" variant="Tertiary" icon="exit" text="Leave match" />
               </ui:VisualElement>
@@ -322,11 +331,12 @@
                     <rf:RfModeCard icon="refresh" mode="Party mix" rule="Rotates modes" />
                   </ui:VisualElement>
                   </ui:ScrollView>
+                  <rf:RfScrollClip />
                   </ui:VisualElement>
                   <ui:VisualElement class="rf-w-4 rf-gal-detailbox">
                     <ui:ScrollView class="rf-plate rf-gal-detail rf-gal-fit" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
-                      <ui:Label class="rf-t-title" text="CAPTURE THE FLAG" />
-                      <ui:Label class="rf-t-body rf-t-body--ink rf-gal-para" text="Bring their flag to your base. Yours must be home to score." />
+                      <ui:Label class="rf-t-title" text="CAPTURE THE&#160;FLAG" />
+                      <ui:Label class="rf-t-body rf-t-body--ink rf-gal-para" text="Bring their flag to your base. Yours must be home to&#160;score." />
                       
                       <ui:VisualElement class="rf-gal-steppers">
                         <rf:RfValueStepper label="Captures" min="1" max="10" value="10" />
@@ -358,12 +368,13 @@
                     <rf:RfModeCard icon="refresh" mode="Party mix" rule="Rotates modes" />
                   </ui:VisualElement>
                   </ui:ScrollView>
+                  <rf:RfScrollClip />
                   </ui:VisualElement>
                   <ui:VisualElement class="rf-w-4 rf-gal-detailbox">
                     <ui:ScrollView class="rf-plate rf-gal-detail rf-gal-fit" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
-                      <ui:Label class="rf-t-title" text="CAPTURE THE FLAG" />
-                      <ui:Label class="rf-t-body rf-t-body--ink rf-gal-para" text="Bring their flag to your base. Yours must be home to score." />
-                      <ui:VisualElement class="rf-row rf-gal-setby"><rf:RfIcon icon="host" size="32" /><ui:Label class="rf-t-body rf-gal-ml12" text="Set by NOA (host)" /></ui:VisualElement>
+                      <ui:Label class="rf-t-title" text="CAPTURE THE&#160;FLAG" />
+                      <ui:Label class="rf-t-body rf-t-body--ink rf-gal-para" text="Bring their flag to your base. Yours must be home to&#160;score." />
+                      <ui:VisualElement class="rf-row rf-gal-setby"><rf:RfIcon icon="host" size="32" /><ui:Label class="rf-t-body rf-gal-ml12" text="Set by NOA&#160;(host)" /></ui:VisualElement>
                       <ui:VisualElement class="rf-gal-steppers">
                         <rf:RfValueStepper label="Captures" min="1" max="10" value="10" read-only="true" />
                         <rf:RfValueStepper label="Time cap" min="120" max="900" step="60" value="480" format="MinutesSeconds" read-only="true" />
@@ -388,7 +399,7 @@
                       <rf:RfWeaponCard weapon-class="Assault rifle" weapon="Corvin LQ-37" image="UI/v2/Gallery/weapon_corvin" length="0.95" equipped="true" />
                       <rf:RfWeaponCard weapon-class="Shotgun" weapon="Bastion 12" image="UI/v2/Gallery/weapon_bastion" length="1" />
                     </ui:VisualElement>
-                    <ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="DEV PLACEHOLDER RENDERS, NOT FINAL ART" />
+                    <ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="DEV PLACEHOLDER RENDERS, NOT FINAL&#160;ART" />
                   </ui:VisualElement>
                   <ui:VisualElement class="rf-w-5 rf-plate rf-gal-detail">
                     <rf:RfStatBar stat="Damage" value="70" delta="+40" fill="0.67" tick="0.29" />
@@ -400,16 +411,16 @@
                     <ui:VisualElement class="rf-gal-badge">
                       <rf:RfLevelBadge level="24" large="true" />
                     </ui:VisualElement>
-                    <ui:Label class="rf-t-eyebrow rf-gal-cap" text="XP TO LEVEL 25" />
+                    <ui:Label class="rf-t-eyebrow rf-gal-cap" text="XP TO LEVEL&#160;25" />
                     <rf:RfBar value="0.64" />
                     <ui:Label class="rf-t-eyebrow rf-gal-cap" text="SYNC" />
                     <rf:RfMeter value="8" />
                     <ui:VisualElement class="rf-row rf-gal-cap rf-gal-pair">
-                      <ui:VisualElement class="rf-gal-col">
-                        <ui:Label class="rf-t-eyebrow rf-gal-capsm" text="SYNC · ROSTER" />
-                        <ui:VisualElement class="rf-row"><rf:RfMeter compact="true" value="5" /><ui:Label class="rf-t-data rf-gal-ml12" text="5/12" /></ui:VisualElement>
+                      <ui:VisualElement class="rf-gal-col rf-gal-mr">
+                        <ui:Label class="rf-t-eyebrow rf-gal-capsm" text="SYNC&#160;·&#160;ROSTER" />
+                        <ui:VisualElement class="rf-row rf-gal-lvlrow"><rf:RfMeter compact="true" value="5" /><ui:Label class="rf-t-data rf-gal-ml12" text="5/12" /></ui:VisualElement>
                       </ui:VisualElement>
-                      <ui:VisualElement class="rf-gal-col rf-gal-ml">
+                      <ui:VisualElement class="rf-gal-col">
                         <ui:Label class="rf-t-eyebrow rf-gal-capsm" text="LEVEL" />
                         <rf:RfLevelBadge level="7" />
                       </ui:VisualElement>
@@ -426,7 +437,7 @@
                   <ui:VisualElement class="rf-w-9 rf-gal-scrollbox">
                     <ui:ScrollView class="rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                       <rf:RfListRow label="Fire hand" desc="The fire button sits under this thumb." wide="true">
-                        <rf:RfSegmented options="Left|Right" selected="1" />
+                        <rf:RfSegmented options="Left|Right" selected="1" physical="true" />
                       </rf:RfListRow>
                       <rf:RfListRow label="Aim smoothing" desc="Steadies small hand shake." wide="true">
                         <rf:RfSlider value="0.4" ticks="11" steps="10" readout="true" />
@@ -441,6 +452,7 @@
                         <rf:RfSegmented options="Standard|Bold" selected="0" />
                       </rf:RfListRow>
                     </ui:ScrollView>
+                    <rf:RfScrollClip />
                   </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
@@ -463,10 +475,11 @@
                       <rf:RfToggle a11y-label="Mic audio" disabled="true" disabled-reason="Only in Cam Mode" />
                     </rf:RfListRow>
                   </ui:ScrollView>
+                  <rf:RfScrollClip />
                   <ui:VisualElement class="rf-w-4 rf-gal-col">
-                    <ui:VisualElement class="rf-gal-st "><rf:RfButton variant="Primary" text="Continue" disabled="true" disabled-reason="Answer both first" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="DISABLED UNTIL ANSWERED" /></ui:VisualElement>
-                    <ui:VisualElement class="rf-gal-st rf-gal-mt"><ui:VisualElement class="rf-plate rf-gal-pad"><rf:RfSegmented options="Off|UI|All" selected="1" disabled="true" disabled-reason="This phone can&apos;t vibrate" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SEGMENTED · DISABLED" /></ui:VisualElement>
-                    <ui:VisualElement class="rf-gal-st rf-gal-mt"><ui:VisualElement class="rf-plate rf-gal-pad"><rf:RfSlider value="0.6" ticks="11" steps="10" readout="true" disabled="true" disabled-reason="Set by the host" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SLIDER · DISABLED" /></ui:VisualElement>
+                    <ui:VisualElement class="rf-gal-st "><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Primary" text="Continue" disabled="true" disabled-reason="Answer both first" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="DISABLED UNTIL ANSWERED" /></ui:VisualElement>
+                    <ui:VisualElement class="rf-gal-st rf-gal-mt"><ui:VisualElement class="rf-gal-st__s"><ui:VisualElement class="rf-plate rf-gal-pad"><rf:RfSegmented options="Off|UI|All" selected="1" disabled="true" disabled-reason="This phone can&apos;t vibrate" /></ui:VisualElement></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SEGMENTED&#160;·&#160;DISABLED" /></ui:VisualElement>
+                    <ui:VisualElement class="rf-gal-st rf-gal-mt"><ui:VisualElement class="rf-gal-st__s"><ui:VisualElement class="rf-plate rf-gal-pad"><rf:RfSlider value="0.6" ticks="11" steps="10" readout="true" disabled="true" disabled-reason="Set by the host" /></ui:VisualElement></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SLIDER&#160;·&#160;DISABLED" /></ui:VisualElement>
                   </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
@@ -476,7 +489,7 @@
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <ui:VisualElement class="rf-w-8">
-                    <rf:RfListRow label="Your face in clips" desc="Blurred is blurred on every phone." wide="true">
+                    <rf:RfListRow label="Your face in clips" desc="Blurred on every phone, in every clip." wide="true">
                       <rf:RfSegmented options="Show|Blur" icons="face|faceblur" />
                     </rf:RfListRow>
                     <rf:RfListRow label="Record your view" desc="For your recap. Clips stay on your phone." wide="true" class="rf-gal-last">
@@ -484,7 +497,7 @@
                     </rf:RfListRow>
                   </ui:VisualElement>
                   <ui:VisualElement class="rf-w-4 rf-gal-col">
-                    <ui:VisualElement class="rf-gal-st "><rf:RfButton variant="Primary" text="Continue" disabled="true" disabled-reason="Answer both first" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="DISABLED UNTIL ANSWERED" /></ui:VisualElement>
+                    <ui:VisualElement class="rf-gal-st "><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Primary" text="Continue" disabled="true" disabled-reason="Answer both first" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="DISABLED UNTIL ANSWERED" /></ui:VisualElement>
                   </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
@@ -559,11 +572,11 @@
                     <rf:RfSeat player="ÿvonne" status="Synced" rec="true" kit="rf-gal-kit--corvin" />
                   </ui:VisualElement>
                   <ui:VisualElement class="rf-gal-col rf-gal-grow">
-                    <ui:VisualElement class="rf-gal-st "><ui:VisualElement class="rf-gal-seats rf-gal-seatcol">
+                    <ui:VisualElement class="rf-gal-st "><ui:VisualElement class="rf-gal-st__s"><ui:VisualElement class="rf-gal-seats rf-gal-seatcol">
                     <rf:RfSeat class="rf-gal-may-clip" player="Bartholomews" status="NeedsSync" rec="true" />
                     <rf:RfSeat class="rf-gal-may-clip" player="Christopher" status="Reconnecting" rec="true" />
                     <rf:RfSeat class="rf-gal-may-clip" player="WWWWWWWWWWWW" status="Synced" rec="true" />
-                  </ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="MAY ELLIPSISE: WIDE TAG, OR A RUN OF W" /></ui:VisualElement>
+                  </ui:VisualElement></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="MAY ELLIPSISE: WIDE TAG, OR A RUN OF&#160;W" /></ui:VisualElement>
                   </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
@@ -583,9 +596,10 @@
                     <rf:RfToastHost class="rf-gal-inline" preview-text="Konstantinos and 2 others joined" />
                     <rf:RfToastHost class="rf-gal-inline rf-gal-mt" preview-text="&#x2068;שמואליקובסקי&#x2069; joined" />
                   </ui:ScrollView>
+                  <rf:RfScrollClip />
                   <ui:VisualElement class="rf-gal-col rf-w-4">
                     <rf:RfErrorCard icon="host" kind="Sheet" title="{0}'s phone left" title-name="Bartholomews" body="Holding the room for &lt;b&gt;0:38&lt;/b&gt;. Stay in place." action="Leave room" action-kind="Secondary" />
-                    <ui:VisualElement class="rf-gal-st rf-gal-mt rf-w-3"><rf:RfButton variant="Primary" text="Play again" sub="Waiting for Bartholomews, &#x2068;שמואליקובסקי&#x2069;" sub-short="Waiting for 2" sub-one-line="true" /><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SUB-LINE AT THE CAP: ITS SHORT FORM" /></ui:VisualElement>
+                    <ui:VisualElement class="rf-gal-st rf-gal-mt rf-w-3"><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Primary" text="Play again" sub="Waiting for Bartholomews, &#x2068;שמואליקובסקי&#x2069;" sub-short="Waiting for 2" sub-one-line="true" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SUB-LINE AT THE CAP: ITS SHORT&#160;FORM" /></ui:VisualElement>
                   </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>

@@ -2940,3 +2940,57 @@ Format: date — decision — why.
        SDF atlas is too small for its sampling point size; the Hebrew renders
        whole, and the atlas is to be sized with the first device build's
        measurements.
+
+110. **2026-12-21 — UI v2 review of the real render: clip between items,
+     wrap rather than overlap, the reading edge for every text role,
+     typeset copy.** Amends 107 and 109.
+     The round-1 reviews of the CI snapshots (b694635) found text sliced
+     at scroll edges, a band whose utilities drew over its title at LARGE,
+     and RTL details the first pass missed. The game's USS and C# were
+     changed; the preview was then made to do the same and its gate to
+     catch each case.
+     - Scroll edges (amends 109's kept clip): an `RfScrollClip` after a
+       ScrollView moves the viewport's bottom edge up to the top of any
+       label, icon or control frame it would cut, recomputed on geometry
+       changes, never above half the viewport. The lobby's "+ OPEN" and
+       fourth seat, the mode grid, settings, choices and names now stop
+       between items; scrolling still reaches everything. The gate fails an
+       edge through a glyph run or icon with no fade over it.
+     - Top band: the utilities never shrink and the title wraps first; when
+       they no longer fit beside it they drop to their own line
+       (`rf-topband--wrapped`). LARGEST keeps the tertiary labels (no
+       icon-only band; amends 109's hidden labels).
+     - Mode steppers at LARGE and LARGEST stack the name over the control
+       (a wrapping row left about 65 of dead space and hid AUTO); the value
+       is title size, so it grows with TEXT SIZE.
+     - RTL: every text role (label, name, card title, title, data) aligns
+       to the right edge; centred labels stay centred; start-aligned
+       tertiaries (LEAVE ROOM, the error OK) sit at the right; a value keeps
+       its unit after it ("220 rpm"); Latin licence text stays LTR at a
+       1120 measure (about 70 characters); a field's typed text sits right
+       (the rule targets the inner `unity-base-text-field__input`, and the
+       gate checks it); FIRE HAND keeps its physical order (`physical` on
+       `RfSegmented`); undo mirrors with the other directional icons; at
+       LARGE and LARGEST a wide list row stacks its control under its text
+       as it does left to right (the row-reverse rule had won).
+     - Copy: `UiText.Keep` (with `rfline.keep` for the gallery) joins a "·"
+       to the word before it, a number to its unit and a paragraph's last
+       two words when they hold 11 letters or fewer, so no line ends on a dot
+       and no closing word stands alone; `make_gallery.py --check` fails
+       untypeset copy.
+     - Smaller: the dialog is one step raised (`--rf-raised`) with even side
+       padding; the pause sheet's RESUME is the accent primary; LARGEST
+       error buttons share one height; the gallery's lobby strips keep their
+       rules and one layout at LARGE and LARGEST, its captions sit centred
+       under their samples, the armoury's LEVEL box is flush with its
+       caption and the large badge steps down at LARGE and LARGEST so its
+       plate ends inside the panel.
+     - Snapshots: the test also renders RTL at LARGE and LARGEST, the
+       1334 x 750 phone at LARGE, and at LARGEST each page whose scroll
+       views overflow a second time scrolled to the end (`_end`).
+     - Kept: seat marks and name steps follow 107 (the name first, the mark
+       beside it), not the review's single column. The chevron at the RTL
+       gallery's band end is the band's Back, mirrored as 106 sets. The
+       seat ellipsis is the engine's own; its look is for the font assets
+       (Editor setup, not this change), as is the RubikHebrew-Bold atlas
+       warning, still open from 109.

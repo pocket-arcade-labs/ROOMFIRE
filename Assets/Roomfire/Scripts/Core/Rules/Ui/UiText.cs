@@ -258,6 +258,90 @@ namespace Roomfire.Core
             return HasRtl(n) ? IsolateName(n) : n;
         }
 
+        /// <summary>Most letters the last two words of a paragraph may hold together and still be kept on one line by <see cref="Keep"/>.</summary>
+        public const int KeepLastWords = 11;
+
+        /// <summary>
+        /// Typesets copy so a line never breaks where it reads badly (spec 2.1), with no-break spaces
+        /// (U+00A0) in place of three kinds of space:
+        /// <list type="bullet">
+        /// <item>before a middle dot: the "·" stays with the word before it ("TEAM DEATHMATCH ·", never a
+        /// line that starts with the dot or a dot left alone);</item>
+        /// <item>between a number and the word after it: a value keeps its unit or noun ("4:12 LEFT",
+        /// "30 downs", "4.2 m");</item>
+        /// <item>between the last two words of a paragraph of three or more words, when they hold at most
+        /// <see cref="KeepLastWords"/> letters together: no orphan ("CAPTURE / THE FLAG", "at the end of the
+        /// / match.").</item>
+        /// </list>
+        /// Rich-text tags ("&lt;b&gt;30&lt;/b&gt; downs") and isolate marks are skipped when the words are
+        /// read, and every paragraph ("\n") is set on its own. Idempotent: typeset copy comes back unchanged
+        /// (the gallery's copy lint, tools/ui/make_gallery.py --check, holds its copy to that).
+        /// </summary>
+        public static string Keep(string s)
+        {
+            if (string.IsNullOrEmpty(s) || s.IndexOf(' ') < 0) return s;
+            var c = s.ToCharArray();
+            // Visible characters: outside <...> tags, and not an isolate or a joiner.
+            var visible = new bool[c.Length];
+            bool inTag = false;
+            for (int k = 0; k < c.Length; k++)
+            {
+                if (c[k] == '<' && s.IndexOf('>', k) > k) inTag = true;
+                visible[k] = !inTag && !IsMark(c[k]);
+                if (c[k] == '>') inTag = false;
+            }
+            int Prev(int k) { for (k--; k >= 0; k--) if (visible[k]) return k; return -1; }
+            int Next(int k) { for (k++; k < c.Length; k++) if (visible[k]) return k; return -1; }
+            for (int k = 0; k < c.Length; k++)
+            {
+                if (c[k] != ' ' || !visible[k]) continue;
+                int p = Prev(k), n = Next(k);
+                if (p < 0 || n < 0 || c[p] == '\n' || c[n] == '\n') continue;
+                if (c[n] == '\u00B7') c[k] = '\u00A0';
+                else if (char.IsDigit(c[p]) && char.IsLetter(c[n])) c[k] = '\u00A0';
+            }
+            // Orphans, per paragraph: the last space between words (a plain or a no-break one).
+            int start = 0;
+            while (start <= c.Length)
+            {
+                int end = start;
+                while (end < c.Length && c[end] != '\n') end++;
+                KeepLast(c, visible, start, end);
+                start = end + 1;
+            }
+            return new string(c);
+        }
+
+        private static bool IsMark(char ch) =>
+            ch == '\u2066' || ch == '\u2067' || ch == '\u2068' || ch == '\u2069' || ch == '\u200E' || ch == '\u200F' || ch == '\u2060';
+
+        private static bool IsSpace(char ch) => ch == ' ' || ch == '\u00A0';
+
+        // Joins the last two words of c[start, end) when the paragraph has three or more and they are short.
+        // Words are runs of visible characters between spaces (plain or no-break).
+        private static void KeepLast(char[] c, bool[] visible, int start, int end)
+        {
+            int words = 0, letters = 0, lastLetters = 0, gap = -1, gapSpaces = 0;
+            bool inWord = false;
+            for (int k = end - 1; k >= start; k--)
+            {
+                if (!visible[k]) continue;
+                if (IsSpace(c[k]))
+                {
+                    if (inWord) { words++; inWord = false; if (words == 1) lastLetters = letters; }
+                    if (words == 1) { gap = k; gapSpaces++; }
+                    continue;
+                }
+                if (!inWord && words == 2) { words = 3; break; } // a third word from the end: enough to know
+                inWord = true;
+                if (words < 2) letters++;
+            }
+            if (inWord) words++;
+            if (words < 3 || gap < 0 || gapSpaces != 1 || c[gap] != ' ') return;
+            if (letters > KeepLastWords || lastLetters == 0) return;
+            c[gap] = '\u00A0';
+        }
+
         /// <summary>
         /// A licence as the app shows it: paragraphs reflowed (the source's hard 70-column wrap joined back
         /// into lines), rules of dashes or equals signs dropped, one blank line between paragraphs. A line

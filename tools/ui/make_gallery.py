@@ -7,7 +7,9 @@ tools/ui/uxml_preview.py (HTML review). Text is in sentence case; the controls c
   python3 tools/ui/make_gallery.py           write
   python3 tools/ui/make_gallery.py --check   fail if Gallery.uxml is out of date
 """
+import html
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -39,8 +41,10 @@ def page(name, title, body, utils="", cls="", overlay=""):
 
 
 def st(item, caption, cls=""):
-    """A component with its state caption under it (PRESSED, LOADING, AT LIMIT...)."""
-    return (f'<ui:VisualElement class="rf-gal-st {cls}">{item}'
+    """A component with its state caption under it (PRESSED, LOADING, AT LIMIT...). The sample sits in
+    rf-gal-st__s, which takes the cell's height above the caption: a row's samples share one centre line
+    (and its buttons one height), and its captions one baseline."""
+    return (f'<ui:VisualElement class="rf-gal-st {cls}"><ui:VisualElement class="rf-gal-st__s">{item}</ui:VisualElement>'
             f'<ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="{caption}" /></ui:VisualElement>')
 
 
@@ -50,7 +54,7 @@ page("actions", "Actions", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-caps">
   {st(f'<rf:RfButton variant="Primary" icon="arrowr" text="Join NOA&apos;s room" />', "PRIMARY", w(3))}
   {st(f'<rf:RfButton variant="Primary" text="Play again" sub="Waiting for {MAYA}, Yoav" />', "SUB-LINE · HEBREW NAME", w(4))}
-  {st('<rf:RfButton variant="Primary" text="Resume" pressed="true" />', "PRESSED", w(3))}
+  {st('<rf:RfButton variant="Primary" text="Resume" pressed="true" />', "PRESSED", w(3) + " rf-gal-st--pressed")}
   {st('<rf:RfButton variant="Primary" text="Ready" loading="true" />', "LOADING", w(2))}
 </ui:VisualElement>
 <ui:VisualElement class="rf-gal-row rf-gal-caps">
@@ -157,6 +161,7 @@ def lobby_screen(primary='<rf:RfButton class="rf-w-3 rf-gal-primary rf-gal-chrom
     '<rf:RfSeat player="Yoav" status="Synced" rec="true" kit="rf-gal-kit--halden" />',
     '<rf:RfSeat open="true" />'])}
       </ui:ScrollView>
+      <rf:RfScrollClip />
     </ui:VisualElement>
     <ui:VisualElement class="rf-gal-arena">
       <ui:VisualElement class="rf-gal-plates-area">
@@ -182,11 +187,12 @@ def lobby_screen(primary='<rf:RfButton class="rf-w-3 rf-gal-primary rf-gal-chrom
               <ui:VisualElement class="rf-gal-strip__col">
                 <ui:Label class="rf-t-eyebrow" text="ARENA" />
                 <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
-                <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart · fits&#160;6" />
+                <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart · fits&#160;&lt;b&gt;6&lt;/b&gt;" />
               </ui:VisualElement>
             </ui:VisualElement>
           </ui:VisualElement>
         </ui:ScrollView>
+        <rf:RfScrollClip />
       </ui:VisualElement>
     </ui:VisualElement>
     <ui:VisualElement class="rf-gal-team">
@@ -197,6 +203,7 @@ def lobby_screen(primary='<rf:RfButton class="rf-w-3 rf-gal-primary rf-gal-chrom
     '<rf:RfSeat player="Gal" status="Synced" kit="rf-gal-kit--corvin" />',
     '<rf:RfSeat open="true" />'])}
       </ui:ScrollView>
+      <rf:RfScrollClip />
     </ui:VisualElement>
   </ui:VisualElement>
   <ui:VisualElement class="rf-gal-bar rf-gal-chrome">
@@ -228,7 +235,7 @@ page("lobby-sheet", "Noa's room · the pause sheet", lobby_screen(), utils=LOBBY
   <ui:VisualElement class="rf-plate rf-plate--solid rf-gal-pause">
     <ui:Label class="rf-t-eyebrow" text="TEAM DEATHMATCH · 4:12 LEFT" />
     <ui:Label class="rf-t-title rf-gal-pause__title" text="PAUSED" />
-    <rf:RfButton variant="Secondary" icon="play" text="Resume" />
+    <rf:RfButton variant="Primary" icon="play" text="Resume" />
     <rf:RfButton class="rf-gal-mt" variant="Secondary" icon="settings" text="Settings" />
     <rf:RfButton class="rf-gal-mt" variant="Tertiary" icon="exit" text="Leave match" />
   </ui:VisualElement>
@@ -258,6 +265,7 @@ def mode_page(name, title, guest):
     <rf:RfModeCard icon="refresh" mode="Party mix" rule="Rotates modes" />
   </ui:VisualElement>
   </ui:ScrollView>
+  <rf:RfScrollClip />
   </ui:VisualElement>
   <ui:VisualElement class="{w(4)} rf-gal-detailbox">
     <ui:ScrollView class="rf-plate rf-gal-detail rf-gal-fit" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
@@ -313,11 +321,11 @@ page("armoury", "Armoury", f"""
     <ui:Label class="rf-t-eyebrow rf-gal-cap" text="SYNC" />
     <rf:RfMeter value="8" />
     <ui:VisualElement class="rf-row rf-gal-cap rf-gal-pair">
-      <ui:VisualElement class="rf-gal-col">
+      <ui:VisualElement class="rf-gal-col rf-gal-mr">
         <ui:Label class="rf-t-eyebrow rf-gal-capsm" text="SYNC · ROSTER" />
-        <ui:VisualElement class="rf-row"><rf:RfMeter compact="true" value="5" /><ui:Label class="rf-t-data rf-gal-ml12" text="5/12" /></ui:VisualElement>
+        <ui:VisualElement class="rf-row rf-gal-lvlrow"><rf:RfMeter compact="true" value="5" /><ui:Label class="rf-t-data rf-gal-ml12" text="5/12" /></ui:VisualElement>
       </ui:VisualElement>
-      <ui:VisualElement class="rf-gal-col rf-gal-ml">
+      <ui:VisualElement class="rf-gal-col">
         <ui:Label class="rf-t-eyebrow rf-gal-capsm" text="LEVEL" />
         <rf:RfLevelBadge level="7" />
       </ui:VisualElement>
@@ -334,7 +342,7 @@ page("settings", "Settings", f"""
   <ui:VisualElement class="{w(9)} rf-gal-scrollbox">
     <ui:ScrollView class="rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
       <rf:RfListRow label="Fire hand" desc="The fire button sits under this thumb." wide="true">
-        <rf:RfSegmented options="Left|Right" selected="1" />
+        <rf:RfSegmented options="Left|Right" selected="1" physical="true" />
       </rf:RfListRow>
       <rf:RfListRow label="Aim smoothing" desc="Steadies small hand shake." wide="true">
         <rf:RfSlider value="0.4" ticks="11" steps="10" readout="true" />
@@ -349,6 +357,7 @@ page("settings", "Settings", f"""
         <rf:RfSegmented options="Standard|Bold" selected="0" />
       </rf:RfListRow>
     </ui:ScrollView>
+    <rf:RfScrollClip />
   </ui:VisualElement>
 </ui:VisualElement>
 """, utils='<rf:RfButton variant="Tertiary" inline="true" icon="undo" text="Reset tab" /><rf:RfButton variant="Tertiary" inline="true" icon="info" text="About" />')
@@ -372,6 +381,7 @@ page("choices", "Fields and choices", f"""
       <rf:RfToggle a11y-label="Mic audio" disabled="true" disabled-reason="Only in Cam Mode" />
     </rf:RfListRow>
   </ui:ScrollView>
+  <rf:RfScrollClip />
   <ui:VisualElement class="{w(4)} rf-gal-col">
     {st('<rf:RfButton variant="Primary" text="Continue" disabled="true" disabled-reason="Answer both first" />', "DISABLED UNTIL ANSWERED")}
     {st('<ui:VisualElement class="rf-plate rf-gal-pad"><rf:RfSegmented options="Off|UI|All" selected="1" disabled="true" disabled-reason="This phone can&apos;t vibrate" /></ui:VisualElement>', "SEGMENTED · DISABLED", "rf-gal-mt")}
@@ -384,7 +394,7 @@ page("choices", "Fields and choices", f"""
 page("consent", "Consent choices", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-top">
   <ui:VisualElement class="{w(8)}">
-    <rf:RfListRow label="Your face in clips" desc="Blurred is blurred on every phone." wide="true">
+    <rf:RfListRow label="Your face in clips" desc="Blurred on every phone, in every clip." wide="true">
       <rf:RfSegmented options="Show|Blur" icons="face|faceblur" />
     </rf:RfListRow>
     <rf:RfListRow label="Record your view" desc="For your recap. Clips stay on your phone." wide="true" class="rf-gal-last">
@@ -495,6 +505,7 @@ page("names-2", "Names on plates and in copy", f"""
     <rf:RfToastHost class="rf-gal-inline" preview-text="{LONG[0]} and 2 others joined" />
     <rf:RfToastHost class="rf-gal-inline rf-gal-mt" preview-text="{HE} joined" />
   </ui:ScrollView>
+  <rf:RfScrollClip />
   <ui:VisualElement class="rf-gal-col {w(4)}">
     <rf:RfErrorCard icon="host" kind="Sheet" title="{{0}}'s phone left" title-name="{LONG[1]}" body="Holding the room for &lt;b&gt;0:38&lt;/b&gt;. Stay in place." action="Leave room" action-kind="Secondary" />
     {st(f'<rf:RfButton variant="Primary" text="Play again" sub="Waiting for {LONG[1]}, {HE}" sub-short="Waiting for 2" sub-one-line="true" />', "SUB-LINE AT THE CAP: ITS SHORT FORM", "rf-gal-mt " + w(3))}
@@ -584,14 +595,47 @@ def build():
     return "\n".join(out) + "\n"
 
 
+LABEL_TEXT = re.compile(r'(<ui:Label\b[^>]*?\btext=")([^"]*)(")')
+
+
+def _escape(t):
+    return (t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+            .replace("\u00a0", "&#160;").replace("\n", "&#10;"))
+
+
+def typeset(xml):
+    """Sets every plain label's copy as the controls set theirs at runtime (UiText.Keep, rfline.keep): a
+    middle dot stays with the word before it, a number with its word, the last two short words together."""
+    def one(m):
+        raw = html.unescape(m.group(2))
+        kept = rfline.keep(raw)
+        return m.group(0) if kept == raw else m.group(1) + _escape(kept) + m.group(3)
+    return LABEL_TEXT.sub(one, xml)
+
+
+def lint(xml):
+    """The copy lint: every plain label in Gallery.uxml is typeset (keep is idempotent on it)."""
+    bad = []
+    for m in LABEL_TEXT.finditer(xml):
+        raw = html.unescape(m.group(2))
+        if rfline.keep(raw) != raw:
+            bad.append(raw.replace("\u00a0", "_"))
+    return bad
+
+
 def main():
-    text = build()
+    text = typeset(build())
     old = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else None
     if "--check" in sys.argv:
+        bad = lint(old or "")
+        for b in bad:
+            print("copy lint: a line may break badly in " + json_quote(b) + " (rfline.keep sets it; rerun make_gallery.py)")
         if old != text:
             print("Gallery.uxml is out of date: run python3 tools/ui/make_gallery.py")
             return 1
-        print("Gallery.uxml up to date")
+        if bad:
+            return 1
+        print("Gallery.uxml up to date; copy typeset")
         return 0
     if old != text:
         with open(OUT, "w", encoding="utf-8", newline="\n") as f:
@@ -599,6 +643,10 @@ def main():
         print("wrote", os.path.relpath(OUT, rfline.REPO))
     print(len(PAGES), "pages")
     return 0
+
+
+def json_quote(s):
+    return '"' + s.replace('"', '\\"') + '"'
 
 
 if __name__ == "__main__":

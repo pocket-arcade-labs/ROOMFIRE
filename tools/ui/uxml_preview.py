@@ -99,6 +99,9 @@ def name_charset():
     return _CHARSET
 
 
+keep = rfline.keep  # UiText.Keep: the controls typeset their copy
+
+
 def caps(s):
     """UiText.Caps: Latin capitals, except a unit right after a digit ("6 s", "220 rpm" stays as is). A letter
     past ASCII takes its one-character capital when that capital is a name character (UiNameCharset)."""
@@ -338,12 +341,12 @@ def x_RfButton(a):
     row = el(n, "rf-btn__row")
     shown_ic = "warn" if destructive else ic
     icon(row, shown_ic, 0, "rf-btn__icon rf-ic-40").cls("rf-ic--dir", shown_ic in DIRECTIONAL)
-    label(row, caps(text), "rf-btn__label rf-t-label")
-    sub_el = label(n, caps(shown_sub), "rf-btn__sub rf-t-label").hide(not shown_sub)
+    label(row, keep(caps(text)), "rf-btn__label rf-t-label")
+    sub_el = label(n, keep(caps(shown_sub)), "rf-btn__sub rf-t-label").hide(not shown_sub)
     one = b(a, "sub-one-line")
     n.cls("rf-btn--sub1", one)
     if one and a.get("sub-short"):
-        sub_el.attrs["data-sub-short"] = caps(a.get("sub-short"))  # the page script mirrors RfButton.FitSub
+        sub_el.attrs["data-sub-short"] = keep(caps(a.get("sub-short")))  # the page script mirrors RfButton.FitSub
     for v in ("Primary", "Secondary", "Tertiary", "Paper"):
         n.cls("rf-btn--" + v.lower(), v == variant)
     n.cls("rf-btn--inline", inline).cls("rf-btn--disabled", disabled).cls("rf-btn--loading", loading)
@@ -364,7 +367,7 @@ def x_RfButton(a):
     return n
 
 
-DIRECTIONAL = ("back", "next", "arrowr", "exit", "external")
+DIRECTIONAL = ("back", "next", "arrowr", "exit", "external", "undo")
 
 
 def x_RfIconButton(a):
@@ -433,7 +436,7 @@ def x_RfTopBand(a):
     n.add(x_RfIconButton({"icon": "close" if nav == "Close" else "back"})).hide(nav == "None")
     t = el(n, "rf-topband__titles")
     label(t, caps(a.get("eyebrow", "")), "rf-topband__eyebrow rf-t-eyebrow").hide(not a.get("eyebrow"))
-    label(t, caps(a.get("title", "")), "rf-topband__title rf-t-ctitle")
+    label(t, keep(caps(a.get("title", ""))), "rf-topband__title rf-t-ctitle")
     n.content = el(n, "rf-topband__utils")
     return n
 
@@ -556,9 +559,9 @@ def x_RfModeCard(a):
     el(n, "rf-rail").hide(not b(a, "current"))
     el(n, "rf-inset")
     icon(n, a.get("icon"), 64, "rf-mode__icon")
-    label(n, caps(a.get("mode", "")), "rf-mode__name rf-t-ctitle")
+    label(n, keep(caps(a.get("mode", ""))), "rf-mode__name rf-t-ctitle")
     foot = el(n, "rf-mode__foot")
-    label(foot, unavailable if off else a.get("rule", ""), "rf-mode__rule rf-t-body").hide(best)
+    label(foot, keep(unavailable if off else a.get("rule", "")), "rf-mode__rule rf-t-body").hide(best)
     bb = el(foot, "rf-mode__best").hide(not best)
     icon(bb, "check", 0, "rf-ic-32")
     label(bb, caps(S("mode.best_for", best_for)), "rf-t-label")
@@ -612,7 +615,7 @@ def x_RfSegmented(a):
     n = Node("RfSegmented", "rf-seg")
     sel = i(a, "selected", -1)  # nothing preselected unless asked (consent is a forced choice)
     samples = b(a, "size-samples")
-    n.cls("rf-off", b(a, "disabled"))
+    n.cls("rf-off", b(a, "disabled")).cls("rf-seg--physical", b(a, "physical"))
     icons = a.get("icons", "").split("|") if a.get("icons") else []
     for k, opt in enumerate(a.get("options", "").split("|")):
         it = el(n, "rf-seg__item rf-pressable" + (" rf-seg__item--first" if k == 0 else ""))
@@ -705,7 +708,7 @@ def x_RfListRow(a):
     n = Node("RfListRow", "rf-lrow")
     t = el(n, "rf-lrow__text")
     label(t, caps(a.get("label", "")), "rf-lrow__name rf-t-label")
-    n.desc = label(t, a.get("desc", ""), "rf-lrow__desc rf-t-body").hide(not a.get("desc"))
+    n.desc = label(t, keep(a.get("desc", "")), "rf-lrow__desc rf-t-body").hide(not a.get("desc"))
     n.content = el(n, "rf-lrow__ctl")
     n.cls("rf-lrow--wide", b(a, "wide"))
     return n
@@ -718,12 +721,12 @@ def x_RfNoticePlate(a):
     icon(n, ic, 0, "rf-notice__icon " + ("rf-ic-32" if compact else "rf-ic-40")).cls("rf-notice__icon--rec", ic == "rec").hide(two)
     col = el(n, "rf-notice__col").hide(two)
     label(col, caps(a.get("label", "")), "rf-notice__label rf-t-label").hide(not a.get("label"))
-    label(col, a.get("text", ""), "rf-notice__text rf-t-body rf-t-body--ink").hide(not a.get("text"))
+    label(col, keep(a.get("text", "")), "rf-notice__text rf-t-body rf-t-body--ink").hide(not a.get("text"))
     lines = el(n, "rf-notice__lines").hide(not two)
     for ln_icon, ln_text in ((ic, a.get("text", "")), (a.get("icon2"), a.get("text2", ""))):
         r = el(lines, "rf-notice__line")
         icon(r, ln_icon, 0, "rf-notice__lineicon rf-ic-32").cls("rf-notice__icon--rec", ln_icon == "rec")
-        label(r, ln_text, "rf-notice__text rf-t-body rf-t-body--ink")
+        label(r, keep(ln_text), "rf-notice__text rf-t-body rf-t-body--ink")
     n.cls("rf-notice--compact", compact).cls("rf-notice--lines", two)
     return n
 
@@ -734,8 +737,8 @@ def x_RfToastHost(a):
     t = el(n, "rf-toast").hide(not a.get("preview-text"))
     icon(t, "warn" if warn else "info", 0, "rf-toast__icon rf-ic-40")
     tx = el(t, "rf-toast__text")
-    label(tx, caps(a.get("preview-text", "")), "rf-toast__title rf-t-label")
-    label(tx, a.get("preview-detail", ""), "rf-toast__detail rf-t-body").hide(not a.get("preview-detail"))
+    label(tx, keep(caps(a.get("preview-text", ""))), "rf-toast__title rf-t-label")
+    label(tx, keep(a.get("preview-detail", "")), "rf-toast__detail rf-t-body").hide(not a.get("preview-detail"))
     t.cls("rf-toast--warn", warn)
     return n
 
@@ -744,8 +747,8 @@ def x_RfDialog(a):
     kind = a.get("action-kind", "Destructive")
     n = Node("RfDialog", "rf-dialog-layer")
     card = el(n, "rf-dialog")
-    label(card, caps(a.get("title", "")), "rf-dialog__title rf-t-title")
-    label(card, a.get("body", ""), "rf-dialog__body rf-t-body")
+    label(card, keep(caps(a.get("title", ""))), "rf-dialog__title rf-t-title")
+    label(card, keep(a.get("body", "")), "rf-dialog__body rf-t-body")
     acts = el(card, "rf-dialog__actions")
     acts.add(x_RfButton({"text": a.get("cancel", S("common.cancel")), "variant": "Tertiary"}))
     el(acts, "rf-dialog__spacer")
@@ -760,7 +763,7 @@ def x_RfErrorCard(a):
     hd = el(n, "rf-ecard__hd")
     icon(hd, a.get("icon"), 48, "rf-ecard__icon")
     label(hd, caps(a.get("kind", "")), "rf-ecard__kind rf-t-eyebrow")
-    title = caps(a.get("title", ""))
+    title = keep(caps(a.get("title", "")))  # typeset before the name goes in (RfErrorCard.RefreshTitle)
     fits = None
     if a.get("title-name") is not None and "{0}" in title:
         # RfErrorCard.FitTitle: the most letters (10 down to 3) for which the name's word fits the line;
@@ -775,7 +778,7 @@ def x_RfErrorCard(a):
     t = label(n, title, "rf-ecard__title rf-t-ctitle")
     if fits:
         t.attrs["data-title-fits"] = json.dumps(fits, ensure_ascii=False)
-    label(n, a.get("body", ""), "rf-ecard__body rf-t-body")
+    label(n, keep(a.get("body", "")), "rf-ecard__body rf-t-body")
     acts = el(n, "rf-ecard__actions")
     variant = {"Primary": "Primary", "Tertiary": "Tertiary"}.get(kind, "Secondary")
     acts.add(x_RfButton({"text": a.get("action", S("common.try_again")), "variant": variant, "inline": "true",
@@ -784,6 +787,11 @@ def x_RfErrorCard(a):
     pr = el(n, "rf-ecard__progress").hide(p < 0)
     pr.style["scale"] = f"{min(1, max(0, p)):g} 1"
     return n
+
+
+def x_RfScrollClip(a):
+    """RfScrollClip: no box; the page script moves its scroll view's clip line off ink, as RfScrollClip.Refresh does."""
+    return Node("RfScrollClip", "rf-scrollclip")
 
 
 def x_RfScrollFade(a):
@@ -1115,6 +1123,10 @@ html, body { margin: 0; padding: 0; background: #000; }
 :where(ut-label) { justify-content: var(--ut-valign, flex-start); direction: ltr; overflow-wrap: anywhere;
       unicode-bidi: var(--ut-bidi, bidi-override); font-variant-ligatures: var(--ut-liga, none); }
 ut-run { display: block; max-width: 100%; overflow: inherit; text-overflow: inherit; unicode-bidi: inherit; }
+/* The default theme sets the text input's own alignment, so a -unity-text-align on the TextField never
+   reaches the typed text (it is inherited, and the theme's rule on the input wins): only a rule on the
+   input, or on its text element, moves it. */
+:where(.unity-base-text-field__input) { text-align: left; }
 ut-label b { font-family: "RF-SairaSemiCondensed-Bold", "RF-RubikHebrew-Bold", sans-serif; font-weight: normal; }
 :where(ut-rficon) > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
 """
@@ -1215,6 +1227,8 @@ VARIANTS = {
     "xl": (("rf-text--xl",), ""),
     "bright": (("rf-bright",), ""),  # Gallery.uss sets the bright ground, as on a device
     "rtl": (("rtl",), ""),
+    "l_rtl": (("rf-text--l", "rtl"), ""),
+    "xl_rtl": (("rf-text--xl", "rtl"), ""),
     "room": (("rf-gal--room",), ".rf-gal-page { background-color: rgba(0, 0, 0, 0); }"),
     "reduce": (("rf-reduce-motion",), ""),
 }
@@ -1224,6 +1238,8 @@ VARIANT_CLASSES = sorted({c for classes, _ in VARIANTS.values() for c in classes
 # Runtime behaviour the C# controls run after layout, mirrored so the preview shows what the device shows:
 #  - RfSeat.Fit: the name comes first (marks to line 2, the name one step down, the kit only where it fits);
 #  - RfButton.FitSub: a one-line sub-line takes its short form when the full one doesn't fit;
+#  - RfTopBand.FitWrap: .rf-topband--wrapped when the utilities took a second line;
+#  - RfScrollClip.Refresh: a scroll view's clip line moves up off any line of text or glyph it would cut;
 #  - RfScrollFade.Refresh: the fade shows only while 16 or more units hide below the viewport (the last
 #    item's border box), and sits over the viewport, ending on its bottom edge.
 PAGE_SCRIPT = """
@@ -1368,6 +1384,63 @@ function pressScale(e) {
   void e.getBoundingClientRect();
   e.style.transition = '';
 }
+// RfTopBand.FitWrap: the band wraps (flex-wrap) when its utilities can't sit beside a 360 title; wrapped,
+// the utilities sit on a second line and get 12 under them.
+function bandWrap(band) {
+  const t = band.querySelector(':scope > .rf-topband__titles'), u = band.querySelector(':scope > .rf-topband__utils');
+  if (!t || !u) return;
+  const wrapped = u.children.length > 0 && shown(u) && u.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 1;
+  band.classList.toggle('rf-topband--wrapped', wrapped);
+}
+// RfScrollClip.Refresh: the viewport's bottom edge moves up off any ink it would cut (a label's text box,
+// a glyph, a picture, a control's frame), never by more than half the viewport.
+const CLIP_FRAMES = ['rf-toggle', 'rf-seg', 'rf-ibtn', 'rf-field', 'rf-tag', 'rf-meter', 'rf-slider',
+                     'rf-btn--primary', 'rf-btn--secondary', 'rf-btn--paper'];
+function inkSpans(cc, top) {
+  const out = [];
+  const walk = e => {
+    for (const c of e.children) {
+      const cs = getComputedStyle(c);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+      const tag = c.tagName.toLowerCase();
+      let ink = false, text = false;
+      if (tag === 'ut-label') { ink = text = c.textContent.trim().length > 0; }
+      else if (tag === 'ut-rficon') ink = true;
+      else if (cs.backgroundImage && cs.backgroundImage !== 'none') ink = true;
+      else ink = CLIP_FRAMES.some(k => c.classList.contains(k));
+      if (ink) {
+        const r = c.getBoundingClientRect();
+        let y0 = r.top, y1 = r.bottom;
+        if (text) { y0 += px(cs.paddingTop) + px(cs.borderTopWidth); y1 -= px(cs.paddingBottom) + px(cs.borderBottomWidth); }
+        if (y1 > y0) out.push([y0 - top, y1 - top]);
+      }
+      if (tag !== 'ut-label') walk(c);
+    }
+  };
+  walk(cc);
+  return out;
+}
+function scrollClip(c) {
+  let sv = c.previousElementSibling;
+  while (sv && !sv.classList.contains('unity-scroll-view')) sv = sv.previousElementSibling;
+  const vp = sv && sv.querySelector(':scope > .unity-scroll-view__content-viewport');
+  const cc = vp && vp.querySelector(':scope > .unity-scroll-view__content-container');
+  if (!cc) return;
+  const applied = parseFloat(c.dataset.applied || '0');
+  const vr = vp.getBoundingClientRect();
+  const natural = vr.height + applied;
+  if (!(natural > 0)) return;
+  const ink = inkSpans(cc, vr.top);
+  let y = natural, moved = true;
+  while (moved) {
+    moved = false;
+    for (const [a, b] of ink) if (a < y - 0.5 && b > y + 0.5) { y = a; moved = true; }
+  }
+  if (y < natural * 0.5) y = natural;
+  const margin = Math.max(0, natural - y);
+  c.dataset.applied = margin.toFixed(2);
+  vp.style.marginBottom = margin + 'px';
+}
 // RfErrorCard.FitTitle: the name keeps the most letters for which its word fits the title's line.
 function fitTitle(t) {
   const fits = JSON.parse(t.dataset.titleFits);
@@ -1379,10 +1452,12 @@ function fitTitle(t) {
   run.textContent = pick;
 }
 window.rfLayout = () => {
+  for (const b of document.querySelectorAll('.rf-topband')) bandWrap(b);
   for (const e of document.querySelectorAll('.rf-pressable')) pressScale(e);
   for (const t of document.querySelectorAll('[data-title-fits]')) fitTitle(t);
   for (let pass = 0; pass < 2; pass++) for (const s of document.querySelectorAll('.rf-seat')) seatFit(s);
   for (const s of document.querySelectorAll('.rf-btn__sub[data-sub-short]')) fitSub(s);
+  for (let pass = 0; pass < 2; pass++) for (const c of document.querySelectorAll('ut-rfscrollclip')) scrollClip(c);
   for (const sv of document.querySelectorAll('.unity-scroll-view')) scrollers(sv);
   for (const f of document.querySelectorAll('ut-rfscrollfade')) fade(f);
 };

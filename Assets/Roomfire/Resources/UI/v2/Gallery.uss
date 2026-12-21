@@ -35,6 +35,11 @@
 .rf-gal-cap { margin-top: 24px; margin-bottom: 12px; }
 .rf-gal-ml { margin-left: 24px; }
 .rtl .rf-gal-ml { margin-left: 0; margin-right: 24px; }
+/* the gap after a column of a wrapping pair: wrapped, the second column starts on the plate's text edge */
+.rf-gal-mr { margin-right: 24px; }
+.rtl .rf-gal-mr { margin-right: 0; margin-left: 24px; }
+/* the compact meter and its count, as tall as the level badge beside them: one centre line */
+.rf-gal-lvlrow { min-height: var(--rf-lvl-box); }
 .rf-gal-ml12 { margin-left: 12px; }
 .rtl .rf-gal-ml12 { margin-left: 0; margin-right: 12px; }
 .rf-gal-grow { flex-grow: 1; flex-shrink: 1; min-width: 0; }
@@ -65,7 +70,9 @@
 .rf-gal-at--dana { left: 4%; top: 136px; }
 .rf-gal-at--yoav { right: 2%; top: 16px; }
 .rf-text--l .rf-gal-at--dana, .rf-text--xl .rf-gal-at--dana { top: 16px; }
-.rf-text--l .rf-gal-at--yoav, .rf-text--xl .rf-gal-at--yoav { top: 150px; }
+.rf-text--l .rf-gal-at--yoav { top: 150px; }
+/* LARGEST: the strips keep their rule lines, so the room's middle holds one plate (two would touch) */
+.rf-text--xl .rf-gal-at--yoav { display: none; }
 
 /* modes and armoury detail plates */
 .rf-gal-detail { padding: 28px 28px 0 28px; min-height: 561px; }
@@ -88,6 +95,15 @@
 /* the caption wraps under the cards, not into their trailing 22 (in RTL that 22 lies past the band's edge) */
 .rf-gal-weaponscol > .rf-gal-st__cap { margin-right: 22px; }
 .rf-gal-badge { width: 256px; height: 256px; margin: 16px 0 8px 16px; }
+/* At LARGE and LARGEST the captions grow and the pair under SYNC wraps, so the plate ran past the
+   panel's bottom (LEVEL cut at LARGEST). The 256 badge here is a sample of the large badge, not a size
+   rule: it steps down, and at LARGEST the caption gaps close a step. */
+.rf-text--l .rf-gal-badge, .rf-text--l .rf-gal-badge > .rf-lvl--256 { width: 192px; height: 192px; }
+.rf-text--l .rf-gal-badge .rf-lvl--256 .rf-lvl__text { font-size: 96px; }
+.rf-text--xl .rf-gal-badge, .rf-text--xl .rf-gal-badge > .rf-lvl--256 { width: 160px; height: 160px; }
+.rf-text--xl .rf-gal-badge .rf-lvl--256 .rf-lvl__text { font-size: 80px; }
+.rf-text--xl .rf-gal-detail > .rf-gal-cap { margin-top: 16px; margin-bottom: 8px; }
+.rtl .rf-gal-badge { align-self: flex-end; margin: 16px 16px 8px 0; } /* the badge hugs the reading edge too */
 
 /* dialog sample on its focus scrim, over a mid-grey "room" so the scrim itself reads */
 .rf-gal-dialog { height: 680px; background-color: #6A6C70; border-radius: 6px; overflow: hidden; }
@@ -113,8 +129,20 @@
    bottom of its cell, so a row of cells (rf-gal-caps) puts every caption on one line. */
 .rf-gal-st { align-items: flex-start; }
 .rtl .rf-gal-st { align-items: flex-end; } /* a sample and its caption hug the reading edge */
+/* the sample takes the cell's height above the caption: a row's samples share one centre line */
+.rf-gal-st__s { flex-grow: 1; align-self: stretch; justify-content: center; align-items: flex-start; }
+.rtl .rf-gal-st__s { align-items: flex-end; }
 .rf-gal-st__cap { margin-top: auto; padding-top: 8px; color: var(--rf-ink-3); }
-.rf-gal-st > .rf-btn, .rf-gal-st > .rf-plate { align-self: stretch; }
+.rf-gal-st__s > .rf-btn, .rf-gal-st__s > .rf-plate { align-self: stretch; }
+/* a row of captioned buttons keeps one height when a label wraps (LARGEST): each fills its sample */
+.rf-gal-caps .rf-gal-st__s > .rf-btn { flex-grow: 1; }
+/* the inline strip: each sample over the middle of its caption, the icon buttons' and the tertiary's
+   visible marks included (their boxes are wider than the glyph) */
+.rf-gal-strip .rf-gal-st, .rf-gal-strip .rf-gal-st__s { align-items: center; }
+.rf-gal-strip .rf-gal-st__s > .rf-btn { flex-grow: 0; align-self: center; }
+/* the pressed sample is drawn at .97 about its centre: its caption starts on the drawn edge */
+.rf-gal-st--pressed > .rf-gal-st__cap { margin-left: 7px; }
+.rtl .rf-gal-st--pressed > .rf-gal-st__cap { margin-left: 0; margin-right: 7px; }
 /* over a room photo the captions get their own plate (nothing sits on the camera bare) */
 .rf-gal--room .rf-gal-st__cap { background-color: var(--rf-s1); padding: 4px 8px; border-radius: 3px; margin-top: auto; }
 .rf-gal--room .rf-gal-dialog, .rf-gal--room .rf-gal-stage { background-color: rgba(0, 0, 0, 0); }
@@ -186,13 +214,15 @@
 .rf-text--l .rf-gal-strip__icon, .rf-text--xl .rf-gal-strip__icon,
 .rf-text--l .rf-gal-basemap, .rf-text--xl .rf-gal-basemap { display: none; }
 .rf-text--l .rf-gal-strip__col, .rf-text--xl .rf-gal-strip__col { margin-left: 0; }
-/* ... and each collapses to one line (MODE  TEAM DEATHMATCH  CHANGE): the rule line goes, so the room
-   keeps its middle for the AR plates */
-.rf-text--l .rf-gal-strip__rule, .rf-text--xl .rf-gal-strip__rule { display: none; }
+/* ... and both cards take one layout of two lines: LARGE  MODE  TEAM DEATHMATCH ... CHANGE ›, LARGEST
+   TEAM DEATHMATCH ... CHANGE › (the title names its card), and the rule line under it, full width */
 .rf-text--l .rf-gal-strip__col, .rf-text--xl .rf-gal-strip__col { flex-direction: row; align-items: center; flex-wrap: wrap; }
-.rf-text--l .rf-gal-strip__col > .rf-t-eyebrow, .rf-text--xl .rf-gal-strip__col > .rf-t-eyebrow { margin-right: 16px; }
+.rf-text--l .rf-gal-strip__col > .rf-t-eyebrow { margin-right: 16px; }
+.rf-text--xl .rf-gal-strips .rf-gal-strip__col > .rf-t-eyebrow { display: none; }
+.rf-text--l .rf-gal-strip__titlerow, .rf-text--xl .rf-gal-strip__titlerow { flex-grow: 1; } /* CHANGE at the card's end, as at DEFAULT */
+.rf-text--l .rf-gal-strip__rule, .rf-text--xl .rf-gal-strip__rule { width: 100%; }
 .rtl.rf-text--l .rf-gal-strip__col, .rtl.rf-text--xl .rf-gal-strip__col { flex-direction: row-reverse; }
-.rtl.rf-text--l .rf-gal-strip__col > .rf-t-eyebrow, .rtl.rf-text--xl .rf-gal-strip__col > .rf-t-eyebrow { margin-right: 0; margin-left: 16px; }
+.rtl.rf-text--l .rf-gal-strip__col > .rf-t-eyebrow { margin-right: 0; margin-left: 16px; }
 .rf-text--l .rf-gal-strip-mode, .rf-text--xl .rf-gal-strip-mode,
 .rf-text--l .rf-gal-strip-arena, .rf-text--xl .rf-gal-strip-arena { min-height: 96px; }
 /* 24 above the bar: PanelSettings' match 0.5 is a linear blend, so the 2340 iPhone's panel is 2109x973.5 (not
@@ -225,4 +255,4 @@
 /* a guest's mode sheet: who sets the values, and a value shown as information */
 .rf-gal-setby { margin-top: 16px; }
 .rf-gal-setby .rf-icon { color: var(--rf-ink-2); }
-.rf-gal-ro { color: var(--rf-ink); }
+.rf-gal-ro { color: var(--rf-ink); font-size: var(--rf-fs-title); } /* at the stepper values' size: 10, 8:00, ON */

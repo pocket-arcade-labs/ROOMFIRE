@@ -23,7 +23,7 @@ namespace Roomfire.UI.V2
         public event Action clicked;
 
         [UxmlAttribute("icon")] public string IconName { get => _icon.Icon; set => _icon.Icon = value; }
-        [UxmlAttribute("mode")] public string ModeName { get => _name.text; set => _name.text = UiText.Caps(value); }
+        [UxmlAttribute("mode")] public string ModeName { get => _name.text; set => _name.text = UiText.Keep(UiText.Caps(value)); }
         [UxmlAttribute("rule")] public string Rule { get => _ruleText; set { _ruleText = value ?? ""; Refresh(); } }
         [UxmlAttribute("best-for")] public int BestFor { get => _bestFor; set { _bestFor = value; Refresh(); } }
         [UxmlAttribute("current")] public bool Current { get => _current; set { _current = value; Refresh(); } }
@@ -57,7 +57,7 @@ namespace Roomfire.UI.V2
             RfDom.SetClass(this, "rf-picked", _picked && !off);
             RfDom.Show(_rail, _current);
             bool best = !off && _bestFor > 0;
-            _rule.text = off ? _unavailable : _ruleText;
+            _rule.text = UiText.Keep(off ? _unavailable : _ruleText);
             _best.text = UiText.Caps(RfStrings.Format("mode.best_for", _bestFor));
             RfDom.Show(_rule, !best);
             RfDom.Show(_bestBox, best);

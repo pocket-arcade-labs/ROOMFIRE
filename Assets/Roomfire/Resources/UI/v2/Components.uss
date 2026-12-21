@@ -173,15 +173,20 @@
 
 /* ---- top band: one s1 plate, always ---- */
 .rf-topband {
-    min-height: 96px; flex-direction: row; align-items: center; flex-shrink: 0;
+    min-height: 96px; flex-direction: row; align-items: center; flex-shrink: 0; flex-wrap: wrap; align-content: center;
     padding: 0 var(--rf-sp-16) 0 0;
     background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
 }
-.rf-topband__titles { justify-content: center; margin-left: var(--rf-sp-24); flex-shrink: 1; min-width: 0; padding: var(--rf-sp-8) 0; }
+.rf-topband__titles {
+    justify-content: center; margin-left: var(--rf-sp-24); margin-right: var(--rf-sp-24); padding: var(--rf-sp-8) 0;
+    flex-grow: 1; flex-shrink: 1; flex-basis: 360px; min-width: 0; /* a 360 measure at least, or the utilities take a second line */
+}
 .rf-topband--no-nav .rf-topband__titles { margin-left: var(--rf-sp-32); }
 .rf-topband__eyebrow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line at every size: it never breaks inside the data */
 .rf-topband__title { white-space: normal; font-size: var(--rf-fs-ctitle); letter-spacing: 2.5px; } /* 1px at 40 (Type.uss: hundredths of an em) */
-.rf-topband__utils { flex-grow: 1; flex-direction: row; align-items: center; justify-content: flex-end; margin-left: var(--rf-sp-24); } /* 24 clear of the titles, in both directions */
+.rf-topband__utils { flex-grow: 0; flex-shrink: 0; flex-direction: row; align-items: center; justify-content: flex-end; margin-left: auto; } /* never shrinks under the title: 24 clear of it (the titles' margin), at the band's end */
+/* wrapped (RfTopBand sets it when the utilities sit on a second line): 12 under them, as above */
+.rf-topband--wrapped .rf-topband__utils { padding-bottom: var(--rf-sp-12); }
 /* The utilities are the band's children: __utils is its content container, and UI Toolkit matches a
    selector against the logical parent (the band), never __utils. So they are named through the band
    (.rf-topband .rf-btn), not as children of __utils (".rf-topband__utils > *" never matched: no gap,
@@ -190,10 +195,8 @@
 .rf-topband .rf-btn, .rf-topband .rf-btabs { margin-left: var(--rf-sp-16); flex-shrink: 0; }
 .rf-topband .rf-btn--inline { min-height: 72px; } /* a 72 visual, 12 clear of the band's edges */
 .rf-topband .rf-btn__hit { top: -30px; bottom: -30px; } /* 68 inside a 2u border + 60 = 128 */
-/* LARGEST: the band can't hold its title and four labelled utilities; the tertiary utilities go icon-only
-   (their 128 hit stays, the label stays their accessible name), so the title never runs under them */
-.rf-text--xl .rf-topband .rf-btn--tertiary .rf-btn__label { display: none; }
-.rf-text--xl .rf-topband .rf-btn--tertiary .rf-btn__icon { margin-right: 0; margin-left: 0; }
+/* LARGE and LARGEST: the utilities keep their labels (an icon alone is a guess); when the band can't hold
+   them beside a 360 title they wrap to a second line at its end, and the title never runs under them */
 
 /* ---- tags: 52 tall, 32/700 ---- */
 .rf-tag {
@@ -318,11 +321,13 @@
     border-bottom-width: var(--rf-hair); border-color: var(--rf-line);
 }
 .rf-stepper__name { flex-grow: 1; flex-shrink: 1; min-width: 0; }
-/* LARGE and LARGEST: the name keeps a 200 minimum, so the controls wrap under it as one group */
-.rf-text--l .rf-stepper, .rf-text--xl .rf-stepper { flex-wrap: wrap; }
-.rf-text--l .rf-stepper__name, .rf-text--xl .rf-stepper__name { min-width: 200px; padding-top: var(--rf-sp-16); }
 .rf-stepper__ctl { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: auto; padding: var(--rf-sp-16) 0; }
-.rf-stepper__value { width: var(--rf-stepper-value-w); -unity-text-align: middle-center; margin: 0 var(--rf-sp-16); }
+.rf-stepper__value { width: var(--rf-stepper-value-w); font-size: var(--rf-fs-title); -unity-text-align: middle-center; margin: 0 var(--rf-sp-16); } /* 48, 56, 64: the value grows with TEXT SIZE */
+/* LARGE and LARGEST: the name on its own line, the controls under it at the row's end. A column, not a
+   wrapping row: UI Toolkit's layout left about 65 units of dead space under a wrapped row's controls. */
+.rf-text--l .rf-stepper, .rf-text--xl .rf-stepper { flex-direction: column; align-items: stretch; }
+.rf-text--l .rf-stepper__name, .rf-text--xl .rf-stepper__name { padding-top: var(--rf-sp-16); white-space: normal; }
+.rf-text--l .rf-stepper__ctl, .rf-text--xl .rf-stepper__ctl { align-self: flex-end; margin-left: 0; padding: var(--rf-sp-8) 0 var(--rf-sp-16) 0; }
 .rf-stepper--auto .rf-stepper__value { color: var(--rf-ink-2); }
 /* read-only (a guest's sheet): the value in full ink at the row's end, no squares */
 .rf-stepper--ro .rf-stepper__value { width: auto; margin-right: 0; -unity-text-align: middle-right; color: var(--rf-ink); }
@@ -405,6 +410,7 @@
 .rf-seg__hit { top: -24px; bottom: -24px; left: -3px; right: -3px; }
 .rf-seg__item.rf-is-pressed, .rf-seg__item.rf-pin-pressed { background-color: var(--rf-wash); }
 .rf-seg__item--first { margin-left: 0; }
+/* physical (FIRE HAND: LEFT | RIGHT): the items name the phone's sides, so RTL keeps their order */
 .rf-seg__item--icon { flex-direction: row; }
 .rf-seg__icon { margin-right: var(--rf-sp-12); }
 .rf-seg__text { letter-spacing: 4.69px; white-space: normal; -unity-text-align: middle-center; }
@@ -546,8 +552,9 @@
 .rf-sheet-layer { align-items: flex-end; }
 .rtl .rf-sheet-layer { align-items: flex-start; } /* the pause sheet comes from the reading end, with the primary */
 .rf-dialog {
-    width: 760px; padding: 40px 40px var(--rf-sp-32) 40px; /* 40: optical, the dialog card gets more air than a plate */
-    background-color: var(--rf-solid); border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
+    width: 760px; padding: var(--rf-sp-32) 40px 40px 40px; /* 40: optical, the dialog card gets more air than a plate; 32 over the
+    title's line box (its caps sit 8 under its top) and 40 under the actions read as one margin */
+    background-color: var(--rf-raised); /* one step above the scrimmed screen it sits on */ border-width: var(--rf-hair); border-color: var(--rf-line); border-radius: var(--rf-r);
 }
 .rf-dialog__title { white-space: normal; }
 .rf-dialog__body { margin-top: var(--rf-sp-16); white-space: normal; }
@@ -568,6 +575,9 @@
 .rf-ecard__body { margin-top: var(--rf-sp-8); white-space: normal; }
 .rf-ecard__actions { margin-top: auto; padding-top: var(--rf-sp-24); flex-direction: row; }
 .rf-ecard__actions .rf-btn { min-height: 96px; flex-grow: 1; padding: var(--rf-sp-8) var(--rf-sp-24); }
+/* LARGEST: two-line labels (OPEN / SETTINGS) are the norm, so every card's action takes two lines' height
+   and the cards of a row keep one rhythm */
+.rf-text--xl .rf-ecard__actions .rf-btn { min-height: 136px; }
 .rf-ecard__progress {
     position: absolute; left: 0; top: 0; right: 0; height: 6px;
     background-color: var(--rf-accent); transform-origin: left;
@@ -586,13 +596,15 @@
 /* "more below" on one plate: RfScrollFade draws clear to the plate's colour over the viewport's bottom 64,
    reaching it at the clip line; only while 16 or more units are hidden, and never over the camera */
 .rf-scrollfade { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; --rf-fade-color: rgb(17, 18, 20); }
+/* RfScrollClip: no box of its own; it moves its scroll view's clip line off text and glyphs */
+.rf-scrollclip { position: absolute; width: 0; height: 0; }
 
 /* ---- licences (Settings > About > Licences): heading in label caps, the full text as body ---- */
 .rf-licences { flex-grow: 1; flex-shrink: 1; }
 .rf-licences__scroll { flex-grow: 1; flex-shrink: 1; }
 .rf-licences__item { margin-bottom: var(--rf-sp-48); }
-.rf-licences__head { margin-bottom: var(--rf-sp-16); letter-spacing: 6.25px; white-space: normal; }
-.rf-licences__text { white-space: normal; margin-bottom: var(--rf-sp-16); }
+.rf-licences__head { margin-bottom: var(--rf-sp-16); letter-spacing: 6.25px; white-space: normal; max-width: 1120px; }
+.rf-licences__text { white-space: normal; margin-bottom: var(--rf-sp-16); max-width: 1120px; } /* about 70 characters a line */
 .rf-slider__ticks { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 
 /* viewing in a gallery: s2 + 2u ink inset (never brackets). Last, and two classes, so it wins over
@@ -624,16 +636,17 @@
 .rtl .rf-row, .rtl .rf-btn__row, .rtl .rf-topband, .rtl .rf-topband__utils, .rtl .rf-tag, .rtl .rf-thd,
 .rtl .rf-seat__l1, .rtl .rf-seat__l2, .rtl .rf-seat__marks, .rtl .rf-arplate__plate, .rtl .rf-mode__foot,
 .rtl .rf-mode__best, .rtl .rf-stepper, .rtl .rf-stepper__ctl, .rtl .rf-pstep, .rtl .rf-pstep__step, .rtl .rf-meter,
-.rtl .rf-stat__hd, .rtl .rf-stat__value, .rtl .rf-stat__delta, .rtl .rf-seg, .rtl .rf-tab, .rtl .rf-btabs,
+.rtl .rf-stat__hd, .rtl .rf-stat__delta, .rtl .rf-seg, .rtl .rf-tab, .rtl .rf-btabs,
 .rtl .rf-field, .rtl .rf-field__msg, .rtl .rf-lrow, .rtl .rf-lrow__ctl, .rtl .rf-notice, .rtl .rf-toast,
 .rtl .rf-dialog__actions, .rtl .rf-ecard__hd, .rtl .rf-ecard__actions, .rtl .rf-slider, .rtl .rf-arplate__slot {
     flex-direction: row-reverse;
 }
 .rtl .rf-btn__icon { margin-right: 0; margin-left: var(--rf-sp-16); }
+.rtl .rf-btn--start { align-items: flex-end; } /* its row is row-reverse: flex-start packs it from the right */
 .rtl .rf-topband { padding: 0 0 0 var(--rf-sp-16); }
-.rtl .rf-topband__titles { margin-left: 0; margin-right: var(--rf-sp-24); }
+.rtl .rf-topband__titles { margin-left: var(--rf-sp-24); margin-right: var(--rf-sp-24); }
 .rtl .rf-topband--no-nav .rf-topband__titles { margin-right: var(--rf-sp-32); }
-.rtl .rf-topband__utils { margin-left: 0; margin-right: var(--rf-sp-24); } /* still packed at the far end: the left, mirrored */
+.rtl .rf-topband__utils { margin-left: 0; margin-right: auto; } /* still packed at the far end: the left, mirrored */
 .rtl .rf-topband__set { flex-direction: row-reverse; }
 .rtl .rf-topband .rf-btn, .rtl .rf-topband .rf-btabs { margin-left: 0; margin-right: var(--rf-sp-16); }
 .rtl .rf-tag__icon { margin-right: 0; margin-left: var(--rf-sp-8); }
@@ -658,26 +671,34 @@
 .rtl .rf-mode__icon { align-self: flex-end; }
 .rtl .rf-mode__name, .rtl .rf-weapon__name { -unity-text-align: upper-right; }
 .rtl .rf-stepper__ctl { margin-left: 0; margin-right: auto; }
+.rtl.rf-text--l .rf-stepper, .rtl.rf-text--xl .rf-stepper { flex-direction: column; }
+.rtl.rf-text--l .rf-stepper__ctl, .rtl.rf-text--xl .rf-stepper__ctl { align-self: flex-start; margin-right: 0; }
 .rtl .rf-pstep__step .rf-icon { margin-right: 0; margin-left: var(--rf-sp-8); }
 .rtl .rf-pstep__meter { margin-left: 0; margin-right: var(--rf-sp-24); }
 .rtl .rf-meter__seg { margin-left: 0; margin-right: 4px; }
 .rtl .rf-meter__seg--first { margin-right: 0; }
 .rtl .rf-meter--compact .rf-meter__seg { margin-left: 0; margin-right: 2px; } /* optical, as above */
 .rtl .rf-meter--compact .rf-meter__seg--first { margin-right: 0; }
-.rtl .rf-stat__value { margin-left: 0; margin-right: var(--rf-sp-12); }
+.rtl .rf-stat__value { margin-left: 0; margin-right: var(--rf-sp-12); } /* its number and unit stay one LTR run: 220 rpm */
 .rtl.rf-text--l .rf-stat__value, .rtl.rf-text--xl .rf-stat__value { margin-right: 0; }
 .rtl .rf-stat__delta { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-12); }
 .rtl .rf-stat__delta .rf-icon { margin-right: 0; margin-left: var(--rf-sp-4); }
 .rtl .rf-seg__item { margin-left: 0; margin-right: 6px; } /* optical, as above */
 .rtl .rf-seg__item--first { margin-right: 0; }
+.rtl .rf-seg.rf-seg--physical { flex-direction: row; }
+.rtl .rf-seg--physical .rf-seg__item { margin-right: 0; margin-left: 6px; } /* optical, as above */
+.rtl .rf-seg--physical .rf-seg__item--first { margin-left: 0; }
 .rtl .rf-seg__item--icon { flex-direction: row-reverse; }
 .rtl .rf-seg__icon { margin-right: 0; margin-left: var(--rf-sp-12); }
 .rtl .rf-tab__text { margin-left: 0; margin-right: var(--rf-sp-16); }
 .rtl .rf-field__hint { left: auto; right: var(--rf-sp-24); }
-.rtl .rf-field__input { -unity-text-align: middle-right; } /* typed text starts at the right edge */
+/* typed text starts at the right edge: on the inner input, where the default theme sets its own alignment
+   (a rule on the TextField never reached it: -unity-text-align is inherited, and the theme's rule wins) */
+.rtl .rf-field__input .unity-base-text-field__input, .rtl .rf-field__input .unity-text-element { -unity-text-align: middle-right; }
 .rtl .rf-field__erricon { margin-left: 0; margin-right: var(--rf-sp-16); }
 .rtl .rf-field__count { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-16); }
 .rtl .rf-lrow__ctl { margin-left: 0; margin-right: var(--rf-sp-32); } /* the control at the far end: the left, mirrored */
+.rtl.rf-text--l .rf-lrow--wide, .rtl.rf-text--xl .rf-lrow--wide { flex-direction: column; } /* stacked, as left to right (row-reverse above would win) */
 .rtl.rf-text--l .rf-lrow--wide .rf-lrow__ctl, .rtl.rf-text--xl .rf-lrow--wide .rf-lrow__ctl { margin-right: 0; }
 .rtl .rf-notice__col { margin-left: 0; margin-right: var(--rf-sp-16); }
 .rtl .rf-notice__line { flex-direction: row-reverse; }
@@ -699,9 +720,18 @@
 .rtl .rf-ecard__progress { transform-origin: right; }
 .rtl .rf-ecard__kind { margin-left: 0; margin-right: var(--rf-sp-16); -unity-text-align: upper-left; }
 .rtl .rf-ic--dir { scale: -1 1; }
-.rtl .rf-t-body, .rtl .rf-t-eyebrow, .rtl .rf-lrow__name, .rtl .rf-lrow__desc, .rtl .rf-dialog__title,
+.rtl .rf-t-body, .rtl .rf-t-eyebrow, .rtl .rf-t-label, .rtl .rf-t-name, .rtl .rf-t-ctitle, .rtl .rf-t-title, .rtl .rf-t-data,
+.rtl .rf-lrow__name, .rtl .rf-lrow__desc, .rtl .rf-dialog__title,
 .rtl .rf-ecard__title, .rtl .rf-ecard__body, .rtl .rf-stepper__name, .rtl .rf-topband__title,
 .rtl .rf-toast__title, .rtl .rf-notice__label, .rtl .rf-field__error, .rtl .rf-stat__name { -unity-text-align: upper-right; }
+/* ... except text that is centred in its control, at every direction */
+.rtl .rf-btn__label, .rtl .rf-btn__sub, .rtl .rf-seg__text, .rtl .rf-lvl__text, .rtl .rf-stepper__value { -unity-text-align: middle-center; }
+.rtl .rf-stepper--ro .rf-stepper__value, .rtl .rf-slider__readout { -unity-text-align: middle-right; }
+.rtl .rf-ecard__kind { -unity-text-align: middle-left; }
+/* ... and Latin prose that is not ours to set (the licences): its own direction, from the left */
+.rtl .rf-licences__head, .rtl .rf-licences__text { -unity-text-align: upper-left; }
 /* columns of text keep stretch where they hold a row of actions (dialog, error card): flex-end shrank the
-   actions row to its buttons, so CANCEL sat against the primary; their text aligns right by itself above */
-.rtl .rf-topband__titles, .rtl .rf-notice__col, .rtl .rf-toast__text { align-items: flex-end; }
+   actions row to its buttons, so CANCEL sat against the primary; their text aligns right by itself above.
+   The band's titles keep stretch too: a one-line eyebrow ellipsises at the column's width only when it is
+   as wide as the column (flex-end sized it to its text, and it ran under the utilities). */
+.rtl .rf-notice__col, .rtl .rf-toast__text { align-items: flex-end; }

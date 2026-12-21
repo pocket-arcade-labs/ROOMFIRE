@@ -192,7 +192,7 @@ namespace Roomfire.Tests.UiV2
             Assert.AreEqual(0, host.Queue.WaitingCount, "three joins are one toast");
             Assert.AreEqual("DANA and 2 others joined", host.Queue.Current.Text, "names are composed in caps (DECISIONS 107)");
             var title = host.Q<Label>(className: "rf-toast__title");
-            Assert.AreEqual("DANA AND 2 OTHERS JOINED", title.text);
+            Assert.AreEqual("DANA AND 2 OTHERS JOINED", title.text.Replace('\u00A0', ' '), "typeset with no-break spaces (UiText.Keep)");
         }
         [UnityTest]
         public IEnumerator APushMidTravelIsNeverDropped()

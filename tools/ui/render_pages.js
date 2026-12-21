@@ -18,7 +18,10 @@
 //    (rf-gal-may-clip);
 //  - the scroll fade: drawn while less than 16 units are hidden, or over the accent primary;
 //  - scrollers: a ScrollView that would show UI Toolkit's default scroller (uxml_preview's page script
-//    works out what a device shows: Auto shows one for any content past the viewport, hit boxes too).
+//    works out what a device shows: Auto shows one for any content past the viewport, hit boxes too);
+//  - the clip line: a scroll view's viewport that cuts through a line of text or a glyph (RfScrollClip
+//    moves it off them), unless a scroll fade is drawn over the cut;
+//  - right to left: a text field whose typed text starts at the left edge.
 // Text clipped by an overflow-hidden box (an ellipsised name) is measured as drawn, inside the clip.
 const fs = require('fs');
 const path = require('path');
@@ -241,6 +244,40 @@ function audit(variant) {
   // 9. Scrollers: the default theme's scroller is never part of the design.
   for (const sv of document.querySelectorAll('.unity-scroll-view')) {
     if (visible(sv) && sv.dataset.scrollers) out.layout.push(`${name(sv)} shows a ${sv.dataset.scrollers === 'v' ? 'vertical' : 'horizontal'} scroller`);
+  }
+  // 10. The clip line: no glyph is cut through by a viewport's bottom edge (half-height letters).
+  for (const sv of document.querySelectorAll('.unity-scroll-view')) {
+    if (!visible(sv)) continue;
+    const fade = sv.parentElement.querySelector(':scope > ut-rfscrollfade');
+    if (fade && getComputedStyle(fade).visibility !== 'hidden' && visible(fade)) continue;
+    const vp = sv.querySelector(':scope > .unity-scroll-view__content-viewport');
+    if (!vp) continue;
+    const vb = vp.getBoundingClientRect().bottom;
+    let cut = null;
+    for (const l of vp.querySelectorAll('ut-label, ut-rficon')) {
+      if (l.tagName.toLowerCase() === 'ut-label' && !l.textContent.trim()) continue;
+      let hidden = false;
+      for (let p = l; p && p !== vp; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) { hidden = true; break; }
+      }
+      if (hidden) continue;
+      const rects = l.tagName.toLowerCase() === 'ut-label' ? [...l.querySelectorAll('ut-run')].flatMap(r => {
+        const out = [], w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+        for (let t = w.nextNode(); t; t = w.nextNode()) { const g = document.createRange(); g.selectNodeContents(t); out.push(...g.getClientRects()); }
+        return out;
+      }) : [l.getBoundingClientRect()];
+      if (rects.some(r => r.height > 0.5 && r.top < vb - 1 && r.bottom > vb + 1)) { cut = l; break; }
+    }
+    if (cut) out.layout.push(`${name(sv)} cuts through ${cut.tagName.toLowerCase() === 'ut-label' ? short(cut) : 'a glyph'} at its clip line`);
+  }
+  // 11. Right to left: typed text starts at the right edge.
+  if (document.querySelector('.rf-v2.rtl')) {
+    for (const l of document.querySelectorAll('.unity-base-text-field__input > ut-label')) {
+      if (!l.textContent.trim() || !visible(l)) continue;
+      const a = getComputedStyle(l).textAlign;
+      if (a !== 'right' && a !== 'end') out.layout.push(`field text starts at the left in RTL: ${short(l)}`);
+    }
   }
   const panel = document.getElementById('rf-panel').getBoundingClientRect();
   // Content scrolled inside a ScrollView may run past the panel: the viewport clips it, and the

@@ -115,6 +115,27 @@ Spec: section 9.
   descendant rule there.
 - Each label takes its direction from its own first strong letter
   (`RfDom.Direct`); `.rtl` mirrors the layout, the root never turns RTL.
+- Copy is typeset, not just capitalised: `UiText.Keep` puts a no-break space
+  before a "·", between a number and the word after it (220 rpm, 4.2 m) and
+  between a paragraph's last two words when they hold 11 letters or fewer
+  together, so a line never ends on a dot and a closing word never stands
+  alone. Controls apply it to their titles, bodies and button labels; the
+  gallery's own labels are typeset by `make_gallery.py`, whose `--check`
+  also lints the copy.
+- Scroll views clip between items, not through them: an `RfScrollClip`
+  placed after a ScrollView moves the viewport's bottom edge up to the top
+  of any text, icon or control frame it would cut (never above half the
+  viewport); scrolling still reaches everything. The preview gate fails a
+  scroll view whose edge cuts a glyph run or icon unless a scroll fade
+  covers it.
+- The top band wraps rather than overlap: its utilities never shrink, the
+  title shrinks and wraps first, and when the utilities drop to their own
+  line the band takes `rf-topband--wrapped` (`RfTopBand.Wrapped`).
+- In RTL the reading edge is the right one for every text role (`rf-t-*`),
+  but centred labels stay centred, Latin licence text stays LTR, a value
+  keeps its unit after it (220 rpm), a field's typed text sits right (the
+  inner `unity-base-text-field__input`) and a segmented control marked
+  `physical` keeps its physical order (FIRE HAND: LEFT stays left).
 - USS has no line-height, text-transform or font features. Line boxes,
   tabular digits and case forms are baked into the font files; capitals are
   applied in code for Latin text only (`UiText.Caps`).
@@ -192,7 +213,9 @@ review); never edit `Gallery.uxml` by hand. The weapon and kit images in
    leaving the panel (scrolled content is clipped, not out), and anything
    running into the top band or, on a composed screen, the action bar, the
    primary or the home-indicator inset (`rf-gal-chrome`), and an AR plate on
-   a strip, a seat or another plate. Also: a child partly visible inside an
+   a strip, a seat or another plate. Also: a scroll view whose clip line cuts
+   through a glyph run or icon with no fade over it; in RTL, a field whose
+   typed text is not right-aligned; a child partly visible inside an
    overflow-hidden row; at DEFAULT a gallery scroll view that hides a sample,
    and a seat name that ellipsises (except captioned stress seats,
    `rf-gal-may-clip`); a scroll fade drawn with less than 16 units hidden or
@@ -204,15 +227,15 @@ review); never edit `Gallery.uxml` by hand. The weapon and kit images in
        npm i -g playwright && npx playwright install chromium
        python3 tools/ui/uxml_preview.py --out Temp/ui_preview \
            --sizes 2340x1080,1334x750 [--pages lobby,modes] \
-           [--variants default,l,xl,bright,rtl,room,reduce] [--backdrop PHOTO]
+           [--variants default,l,xl,bright,rtl,l_rtl,xl_rtl,room,reduce] [--backdrop PHOTO]
 
    It needs Node and the Node `playwright` module (`PLAYWRIGHT_MODULE=<path>`
    for one outside the global modules); `CHROMIUM=<path to chrome>` uses a
    browser you already have.
 
    It writes `gallery_<page>_<WxH>.png` (with `_<variant>` for the
-   variants: LARGE, LARGEST, bright room, right to left, over a room photo,
-   REDUCE MOTION). `--backdrop` takes a local room photo for the room
+   variants: LARGE, LARGEST, bright room, right to left (also at LARGE and
+   LARGEST), over a room photo, REDUCE MOTION). `--backdrop` takes a local room photo for the room
    variant; room photos are never committed. `--dump-tree FILE` writes the
    element tree, `--html-only` writes the HTML and stops before the
    screenshots.
@@ -238,7 +261,10 @@ review); never edit `Gallery.uxml` by hand. The weapon and kit images in
 
 2. UI Toolkit itself, in CI. The PlayMode test `UiV2SnapshotTests` renders
    every page into a RenderTexture and prints the PNGs and a tree dump to the
-   log between `RFSNAP1` markers. Collect them with
+   log between `RFSNAP1` markers: the 2340x1080 phone at DEFAULT, LARGE,
+   LARGEST, RTL, RTL LARGE and RTL LARGEST, the 1334x750 phone at DEFAULT,
+   LARGE and LARGEST, and at LARGEST each page whose scroll views overflow
+   once more scrolled to the end (`_end`). Collect them with
 
        python3 tools/ui/fetch_snapshots.py --run <run id> --out Temp/ui_snapshots
        python3 tools/ui/fetch_snapshots.py --job <job id>   # or --log job.log

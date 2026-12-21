@@ -75,6 +75,12 @@ namespace Roomfire.UI.V2
         /// </summary>
         [UxmlAttribute("icons")] public string Icons { get => _icons; set { _icons = value; Options = _options; } }
         private string _icons;
+        /// <summary>
+        /// The items name the phone's physical sides (FIRE HAND: Left|Right), so right to left keeps their
+        /// order: LEFT stays on the left (.rf-seg--physical). Reading-order choices mirror as usual.
+        /// </summary>
+        [UxmlAttribute("physical")] public bool Physical { get => _physical; set { _physical = value; RfDom.SetClass(this, "rf-seg--physical", value); } }
+        private bool _physical;
 
         /// <summary>Options separated by "|", in sentence case.</summary>
         [UxmlAttribute("options")]
@@ -520,7 +526,7 @@ namespace Roomfire.UI.V2
             else if (sl != null && sl.Disabled) reason = sl.DisabledReason;
             _showingReason = !string.IsNullOrEmpty(reason);
             string text = _showingReason ? reason : _descText;
-            _desc.text = text ?? "";
+            _desc.text = UiText.Keep(text ?? "");
             RfDom.Show(_desc, !string.IsNullOrEmpty(text));
             RfDom.SetClass(this, "rf-lrow--reason", _showingReason);
             if (_ctl != null) RfDom.SetClass(this, "rf-lrow--top", _ctl.Q<RfField>() != null);
