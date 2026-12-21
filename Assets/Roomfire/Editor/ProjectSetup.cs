@@ -134,9 +134,10 @@ namespace Roomfire.EditorTools
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             // Draw under a side camera cutout too; SafeArea.cs keeps every control out of it.
             PlayerSettings.Android.renderOutsideSafeArea = true;
-            // Frame pacing (Swappy): presents each frame on a display slot, so a 60 fps game on a 90 or
-            // 120 Hz panel shows evenly instead of alternating one and two slots (judder a mean frame rate
-            // hides; telemetry's lateFrames and frameMsSd show it, DECISIONS 108).
+            // Frame pacing (Swappy), set here rather than left to the generated settings: frames are paced
+            // to whole display slots instead of alternating one and two (judder a mean frame rate hides;
+            // telemetry's lateFrames and frameMsSd show it, and refreshHz should read 60 or 120 in play,
+            // DECISIONS 108).
             PlayerSettings.Android.optimizedFramePacing = true;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
