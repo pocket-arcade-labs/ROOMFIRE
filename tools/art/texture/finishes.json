@@ -1741,6 +1741,563 @@
    },
    "tint_notes": "As sleeve_ripstop.",
    "why": "Knit scatters more than a woven ripstop: rougher."
+  },
+  "glove_stretch_coyote": {
+   "what": "Stretch woven softshell (polyester-elastane), coyote.",
+   "where": "back of the hand, finger backs between the pads, fourchettes (finger sides), thumb back",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.2,
+     0.14,
+     0.08
+    ],
+    "lum_range": [
+     0.12,
+     0.18
+    ],
+    "target_lum": 0.148,
+    "target_Lstar": 45.4,
+    "target_ab": [
+     3.6,
+     16.7
+    ],
+    "chroma": 17.1,
+    "srgb8_for_reference": [
+     124,
+     105,
+     80
+    ]
+   },
+   "roughness": {
+    "target": 0.84,
+    "range": [
+     0.76,
+     0.92
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "bi_stretch",
+     "cotton_jersey"
+    ],
+    "feature_mm": 0.2,
+    "hp_tilt_deg_p50": [
+     2.0,
+     6.0
+    ]
+   },
+   "wear": {
+    "abrasion": {
+     "albedo_mult": [
+      1.08,
+      1.2
+     ],
+     "rough_delta": [
+      0.02,
+      0.05
+     ],
+     "where": "knuckle line, finger backs: pilled and paler"
+    },
+    "grime": {
+     "albedo_mult": [
+      0.75,
+      0.9
+     ],
+     "where": "joint creases, along seams, between the knuckle-guard segments"
+    }
+   },
+   "tint_notes": "Coyote/tan: R/B 2.2 to 2.8, chroma C* 14 to 22 (table coyote variant). Never neutral grey.",
+   "source": "docs/art/reference/Hands/materials.json glove.glove_stretch (coyote scheme, brief.md)"
+  },
+  "glove_synthleather_coyote": {
+   "what": "Synthetic suede-finish leather (PU on microfibre), coyote, with a printed grip pattern.",
+   "where": "palm, finger fronts, wrapped over the fingertips (2 to 4 mm onto the back), thumb front and the index side",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.215,
+     0.16,
+     0.105
+    ],
+    "lum_range": [
+     0.14,
+     0.2
+    ],
+    "target_lum": 0.168,
+    "target_Lstar": 48.0,
+    "target_ab": [
+     3.1,
+     13.6
+    ],
+    "chroma": 14.0,
+    "srgb8_for_reference": [
+     128,
+     111,
+     91
+    ]
+   },
+   "roughness": {
+    "target": 0.64,
+    "range": [
+     0.55,
+     0.72
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "leather_white",
+     "leather_red_02"
+    ],
+    "feature_mm": 0.15,
+    "hp_tilt_deg_p50": [
+     1.5,
+     4.0
+    ],
+    "creases": "leather_red_02 crease network on the palm flexion lines and the finger joints"
+   },
+   "wear": {
+    "polish": {
+     "rough_delta": [
+      -0.2,
+      -0.1
+     ],
+     "albedo_mult": [
+      0.8,
+      0.9
+     ],
+     "where": "palm heel, thumb web, index pad: polished and darkened where the grip sits"
+    },
+    "creases": {
+     "albedo_mult": [
+      0.85,
+      0.95
+     ],
+     "where": "palm lines, finger flexion creases"
+    }
+   },
+   "tint_notes": "Same hue family as the stretch, a step lighter before the print; with the print the palm averages about 0.12 luminance.",
+   "source": "docs/art/reference/Hands/materials.json glove.glove_synthleather (coyote scheme, brief.md)"
+  },
+  "glove_tpr_darkearth": {
+   "what": "Moulded thermoplastic rubber knuckle guard and cuff pull tab, dark earth.",
+   "where": "knuckle guard (4 segments over the MCP joints + a bridge), cuff pull tab",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.085,
+     0.068,
+     0.05
+    ],
+    "lum_range": [
+     0.055,
+     0.09
+    ],
+    "target_lum": 0.07,
+    "target_Lstar": 31.9,
+    "target_ab": [
+     1.6,
+     7.6
+    ],
+    "chroma": 7.8,
+    "srgb8_for_reference": [
+     82,
+     74,
+     63
+    ]
+   },
+   "roughness": {
+    "target": 0.62,
+    "range": [
+     0.52,
+     0.72
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "rubberized_track"
+    ],
+    "feature_mm": 0.3,
+    "hp_tilt_deg_p50": [
+     1.0,
+     3.0
+    ]
+   },
+   "wear": {
+    "scuffs": {
+     "albedo_mult": [
+      1.2,
+      1.5
+     ],
+     "where": "segment crowns and edges"
+    }
+   },
+   "tint_notes": "A clear step darker than the coyote fabric (target dL* >= 8) and the same hue.",
+   "source": "docs/art/reference/Hands/materials.json glove.glove_tpr (coyote scheme, brief.md)"
+  },
+  "glove_pad_coyote": {
+   "what": "Foam-backed padded panels on the finger backs, coyote.",
+   "where": "proximal-phalanx pads on the four finger backs",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.23,
+     0.165,
+     0.095
+    ],
+    "lum_range": [
+     0.14,
+     0.2
+    ],
+    "target_lum": 0.174,
+    "target_Lstar": 48.7,
+    "target_ab": [
+     3.3,
+     17.2
+    ],
+    "chroma": 17.5,
+    "srgb8_for_reference": [
+     132,
+     113,
+     87
+    ]
+   },
+   "roughness": {
+    "target": 0.86,
+    "range": [
+     0.78,
+     0.92
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "bi_stretch"
+    ],
+    "feature_mm": 0.2,
+    "hp_tilt_deg_p50": [
+     2.0,
+     5.0
+    ]
+   },
+   "wear": {
+    "abrasion": {
+     "albedo_mult": [
+      1.1,
+      1.3
+     ],
+     "where": "pad faces"
+    }
+   },
+   "tint_notes": "A shade lighter than the stretch (table coyote variant).",
+   "source": "docs/art/reference/Hands/materials.json glove.glove_pad (coyote scheme, brief.md)"
+  },
+  "glove_neoprene_coyote": {
+   "what": "Neoprene cuff (laminated knit over closed-cell foam), coyote.",
+   "where": "short cuff 30 to 40 mm past the wrist crease",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.15,
+     0.11,
+     0.068
+    ],
+    "lum_range": [
+     0.09,
+     0.14
+    ],
+    "target_lum": 0.115,
+    "target_Lstar": 40.5,
+    "target_ab": [
+     2.7,
+     13.4
+    ],
+    "chroma": 13.7,
+    "srgb8_for_reference": [
+     108,
+     93,
+     74
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "scuba_suede"
+    ],
+    "feature_mm": 0.2,
+    "hp_tilt_deg_p50": [
+     1.5,
+     4.0
+    ]
+   },
+   "wear": {
+    "abrasion": {
+     "albedo_mult": [
+      1.1,
+      1.3
+     ],
+     "where": "cuff edge and the strap's leading edge"
+    }
+   },
+   "tint_notes": "A step darker than the back of the hand so the cuff reads as its own part.",
+   "source": "docs/art/reference/Hands/materials.json glove.glove_neoprene (coyote scheme, brief.md)"
+  },
+  "glove_hookloop_coyote": {
+   "what": "Hook-and-loop strap face, coyote.",
+   "where": "wrist strap over the cuff",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.13,
+     0.095,
+     0.06
+    ],
+    "lum_range": [
+     0.08,
+     0.12
+    ],
+    "target_lum": 0.1,
+    "target_Lstar": 37.8,
+    "target_ab": [
+     2.8,
+     12.4
+    ],
+    "chroma": 12.7,
+    "srgb8_for_reference": [
+     101,
+     87,
+     69
+    ]
+   },
+   "roughness": {
+    "target": 0.9,
+    "range": [
+     0.84,
+     0.96
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "bi_stretch"
+    ],
+    "feature_mm": 0.3,
+    "hp_tilt_deg_p50": [
+     3.0,
+     7.0
+    ],
+    "note": "plus procedural fuzz"
+   },
+   "wear": {
+    "lint": {
+     "albedo_add": [
+      0.01,
+      0.03
+     ],
+     "where": "the loop side, caught fibres and grit"
+    }
+   },
+   "tint_notes": "Same hue, darker and rougher than the neoprene.",
+   "source": "docs/art/reference/Hands/materials.json glove.glove_hookloop (coyote scheme, brief.md)"
+  },
+  "stitch_thread_coyote": {
+   "what": "Bonded nylon thread, tone on tone.",
+   "where": "every seam",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.25,
+     0.19,
+     0.12
+    ],
+    "lum_range": [
+     0.17,
+     0.23
+    ],
+    "target_lum": 0.198,
+    "target_Lstar": 51.6,
+    "target_ab": [
+     2.5,
+     15.2
+    ],
+    "chroma": 15.4,
+    "srgb8_for_reference": [
+     137,
+     121,
+     97
+    ]
+   },
+   "roughness": {
+    "target": 0.72,
+    "range": [
+     0.62,
+     0.82
+    ]
+   },
+   "micro_normal": {
+    "sources": [],
+    "note": "the stitch relief is in the normal map per seam: 3.0 to 3.5 mm stitch length, 0.3 mm thread"
+   },
+   "wear": {
+    "grime": {
+     "albedo_mult": [
+      0.75,
+      0.9
+     ]
+    }
+   },
+   "tint_notes": "dL* about +6 over the stretch, not more: a lighter thread turns the seams into dashed lines (seen on the current asset).",
+   "source": "docs/art/reference/Hands/materials.json glove.stitch_thread (coyote scheme, brief.md)"
+  },
+  "glove_grip_print_coyote": {
+   "what": "Printed silicone grip pattern on the synthetic leather.",
+   "where": "palm and finger fronts (not on the fourchettes or the fingertip caps)",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.06,
+     0.045,
+     0.032
+    ],
+    "lum_range": [
+     0.04,
+     0.08
+    ],
+    "target_lum": 0.047,
+    "target_Lstar": 25.9,
+    "target_ab": [
+     2.3,
+     7.6
+    ],
+    "chroma": 7.9,
+    "srgb8_for_reference": [
+     69,
+     60,
+     50
+    ]
+   },
+   "roughness": {
+    "target": 0.55,
+    "range": [
+     0.45,
+     0.65
+    ]
+   },
+   "micro_normal": {
+    "pattern": "rounded-square cells about 2 mm pitch (estimate +-0.5 mm from glove_coyote_grip_and_magazine.jpg), print lines 0.4 to 0.6 mm, coverage 30 to 40 percent",
+    "height_mm": 0.05
+   },
+   "wear": {
+    "wear": {
+     "where": "worn away to the leather at the index pad, palm heel, thumb tip",
+     "coverage_mult": [
+      0.4,
+      0.8
+     ]
+    }
+   },
+   "tint_notes": "Dark earth, same hue as the leather; it reads as texture, not as a second colour.",
+   "source": "docs/art/reference/Hands/materials.json glove.glove_grip_print (coyote scheme, brief.md)"
+  },
+  "sleeve_hookloop": {
+   "what": "Cuff-tab hook-and-loop, ranger green.",
+   "where": "the cuff tab's loop face",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.05,
+     0.058,
+     0.036
+    ],
+    "lum_range": [
+     0.04,
+     0.07
+    ],
+    "target_lum": 0.055,
+    "target_Lstar": 28.0,
+    "target_ab": [
+     -5.2,
+     8.3
+    ],
+    "chroma": 9.8,
+    "srgb8_for_reference": [
+     63,
+     68,
+     53
+    ]
+   },
+   "roughness": {
+    "target": 0.9,
+    "range": [
+     0.84,
+     0.96
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "bi_stretch"
+    ],
+    "feature_mm": 0.3,
+    "hp_tilt_deg_p50": [
+     3.0,
+     7.0
+    ]
+   },
+   "wear": {
+    "lint": {
+     "albedo_add": [
+      0.005,
+      0.02
+     ]
+    }
+   },
+   "tint_notes": "Same hue as the sleeve, darker and rougher.",
+   "source": "docs/art/reference/Hands/materials.json sleeve.sleeve_hookloop"
+  },
+  "sleeve_thread": {
+   "what": "Sleeve thread (finish table stitch_thread 'sleeve' variant).",
+   "where": "felled seam, cuff hem, tab edges",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.062,
+     0.072,
+     0.04
+    ],
+    "lum_range": [
+     0.05,
+     0.085
+    ],
+    "target_lum": 0.068,
+    "target_Lstar": 31.2,
+    "target_ab": [
+     -6.2,
+     10.9
+    ],
+    "chroma": 12.5,
+    "srgb8_for_reference": [
+     70,
+     76,
+     56
+    ]
+   },
+   "roughness": {
+    "target": 0.72,
+    "range": [
+     0.62,
+     0.82
+    ]
+   },
+   "micro_normal": {
+    "sources": []
+   },
+   "wear": {},
+   "tint_notes": "Tone on tone; the seams read by relief, not colour.",
+   "source": "docs/art/reference/Hands/materials.json sleeve.sleeve_thread"
   }
  },
  "pairs": [
@@ -2189,16 +2746,45 @@
   },
   "FPHands": {
    "parts": {
-    "back of hand and finger backs": "glove_stretch",
-    "palm, finger fronts, patches": "glove_synthleather",
-    "knuckle guard, tab": "glove_tpr",
-    "finger-back pads": "glove_pad",
+    "back": "glove_stretch_coyote",
+    "fourchette": "glove_stretch_coyote",
+    "palm": "glove_synthleather_coyote",
+    "tipwrap": "glove_synthleather_coyote",
+    "patch": "glove_synthleather_coyote",
+    "guard": "glove_tpr_darkearth",
+    "flange": "glove_tpr_darkearth",
+    "pad": "glove_pad_coyote",
+    "rib": "glove_pad_coyote",
+    "cuff": "glove_neoprene_coyote",
+    "strap": "glove_hookloop_coyote",
+    "tab": "glove_tpr_darkearth",
+    "sleeve": "sleeve_ripstop",
+    "sleeve_hem": "sleeve_ripstop",
+    "sleeve_tab": "sleeve_hookloop",
+    "hidden": "glove_neoprene_coyote"
+   },
+   "threads": {
+    "glove": "stitch_thread_coyote",
+    "sleeve": "sleeve_thread"
+   },
+   "print": "glove_grip_print_coyote",
+   "charcoal": {
+    "back": "glove_stretch",
+    "fourchette": "glove_stretch",
+    "palm": "glove_synthleather",
+    "tipwrap": "glove_synthleather",
+    "patch": "glove_synthleather",
+    "guard": "glove_tpr",
+    "flange": "glove_tpr",
+    "pad": "glove_pad",
+    "rib": "glove_pad",
     "cuff": "glove_neoprene",
     "strap": "glove_hookloop",
-    "seams": "stitch_thread",
-    "sleeve": "sleeve_ripstop"
+    "tab": "glove_tpr",
+    "hidden": "glove_neoprene"
    },
-   "owner_decision": "glove colour: charcoal (default, continues item 9) or the coyote variants"
+   "about": "Parts are the construction regions of FPHands v2 (tools/art/blender/v2/hands): build.py labels the high, labels.py turns the label bake into part_id for compose.py and textile.py. Default scheme coyote (brief.md, docs/art/reference/Hands/materials.json): the hands separate from every weapon finish by hue and value. 'charcoal' lists the fallback (make.py --scheme charcoal passes it as finish_override).",
+   "owner_decision": "glove colour: coyote (default since FPHands v2) or the charcoal fallback"
   }
  }
 }
