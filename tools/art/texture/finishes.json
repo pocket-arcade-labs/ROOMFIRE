@@ -10,7 +10,7 @@
   "coverage_pct": "percent of the finish's texels",
   "feature_mm": "physical size of the micro-detail's features on the weapon"
  },
- "contrast_rule": "Two finishes that meet on screen are separable when their target albedo L* differ by at least min_dLstar, or their roughness by at least min_dRough, or their CIELAB chroma (a*, b*) by at least min_dChroma. A 0 means that criterion is not used for the pair. Measured on medians of the composed maps by gate v2; 'at_targets' is the table checked against itself.",
+ "contrast_rule": "Two finishes that meet on screen are separable when their target albedo L* differ by at least min_dLstar, or their roughness by at least min_dRough, or their CIELAB chroma (a*, b*) by at least min_dChroma. A 0 means that criterion is not used for the pair; a judged pair needs at least one non-zero minimum. \"judged\": false marks a pair separated on screen by something the base maps do not carry (a shadow, rub lines): its numbers are reported, never passed or failed (passes null). Measured on medians of the composed maps by gate v2; 'at_targets' is the table checked against itself with the same function (tools/art/texture/finish_map.py contrast(); --check fails on a stale entry, --update rewrites them).",
  "references": [
   "Published physically based albedo charts (DONTNOD, Unreal Engine and Substance PBR guides): dielectrics 0.02 (charcoal, black rubber) to 0.8 (fresh snow, white paint) linear; nothing natural below about 0.012.",
   "Real-Time Rendering (4th ed.) F0 table: iron (0.56, 0.57, 0.58), aluminium (0.91, 0.92, 0.92), chromium (0.55, 0.56, 0.55), brass about (0.91, 0.78, 0.42); dielectrics 0.02 to 0.05 (glass and plastics 0.04 to 0.05).",
@@ -20,7 +20,7 @@
  "shader_notes": [
   "RoomfireWeapon caps smoothness at 0.7 (roughness >= 0.30) until geometric specular AA replaces the cap (B1): bare_steel, brass and paint_baked targets below 0.30 are clamped on device today.",
   "URP's dielectric F0 is a fixed 0.04; anodised oxide is about 0.05: the difference is not worth a shader change.",
-  "The micro-normal ships as the tiling detail normal picked per texel by MetallicSmoothness.B (plan B1); hp_tilt targets are for the composed result, on all tiers once the detail runs on all tiers."
+  "The micro-normal ships composed into the 4K normal map (compose --micro map, DECISIONS: art pipeline v2 micro path); hp_tilt targets are judged on that map after the shipped ASTC block. The tiling detail normal picked per texel by MetallicSmoothness.B (plan B1) is game-side work not landed yet; the composer still writes the class into B."
  ],
  "layers": {
   "carbon": {
@@ -103,6 +103,8 @@
    "wear": {
     "edge_wear": {
      "to": "bare_aluminium",
+     "shape": "chips",
+     "shape_doc": "small separate chips on corners: each at least 0.6 mm wide and long and 2.5 texels, no outline",
      "coverage_pct": [
       0.5,
       3.0
@@ -131,8 +133,36 @@
       0.05,
       0.25
      ],
-     "albedo": "towards bare_aluminium at 15 to 40 percent",
-     "direction": "mostly along the bore; holster and sling drags on the sides"
+     "length_mm": {
+      "typical": [
+       20,
+       60
+      ],
+      "median": 35,
+      "max": 140,
+      "shape": "log-normal: most 20 to 60 mm, a few long drags up to the max"
+     },
+     "curvature_deg_per_10mm": [
+      0.0,
+      4.0
+     ],
+     "direction": "mostly along the bore; holster and sling drags on the sides",
+     "where": "clustered where gear and hands drag: the hand-contact and edge masks, the receiver's lower sides and the mag-well flare; faces nothing touches stay nearly clean",
+     "count_per_dm2": [
+      2.0,
+      5.0
+     ],
+     "cut_share": [
+      0.15,
+      0.25
+     ],
+     "cut": "a scratch through the coating shows bare_aluminium: metallic rises with the scratch's coverage of the texel, at that metal's F0, roughness about 0.3; the coating's own colour is not lightened (a sub-texel line of bare metal is metal, not a white dielectric dash)",
+     "burnish": "a scratch in the coating only: roughness changes by burnish_rough_delta, nothing else",
+     "burnish_rough_delta": [
+      -0.1,
+      -0.05
+     ],
+     "aim": "none where the aim view looks (the sight picture: rear-sight ears, charging handle, the top rail's rear)"
     },
     "carbon": {
      "where": "ejection port edges, forward-assist side of the port, under the dust cover",
@@ -193,6 +223,8 @@
    "wear": {
     "edge_wear": {
      "to": "bare_aluminium",
+     "shape": "chips",
+     "shape_doc": "small separate chips on corners: each at least 0.6 mm wide and long and 2.5 texels, no outline",
      "coverage_pct": [
       0.5,
       2.5
@@ -221,8 +253,36 @@
       0.05,
       0.2
      ],
-     "albedo": "towards bare_aluminium at 15 to 35 percent",
-     "direction": "holster direction (along the bore)"
+     "length_mm": {
+      "typical": [
+       20,
+       60
+      ],
+      "median": 35,
+      "max": 140,
+      "shape": "log-normal: most 20 to 60 mm, a few long drags up to the max"
+     },
+     "curvature_deg_per_10mm": [
+      0.0,
+      4.0
+     ],
+     "direction": "holster direction (along the bore)",
+     "where": "clustered on the frame's sides and dust cover where a holster drags, and under the hand; few elsewhere",
+     "count_per_dm2": [
+      2.0,
+      5.0
+     ],
+     "cut_share": [
+      0.15,
+      0.25
+     ],
+     "cut": "a scratch through the coating shows bare_aluminium: metallic rises with the scratch's coverage of the texel, at that metal's F0, roughness about 0.3; the coating's own colour is not lightened (a sub-texel line of bare metal is metal, not a white dielectric dash)",
+     "burnish": "a scratch in the coating only: roughness changes by burnish_rough_delta, nothing else",
+     "burnish_rough_delta": [
+      -0.1,
+      -0.05
+     ],
+     "aim": "none where the aim view looks (the sight picture: rear-sight ears, charging handle, the top rail's rear)"
     }
    },
    "tint_notes": "Faintly warm (R/B 1.02 to 1.08): thin type II on bead-blasted aluminium often reads brown-black next to a steel slide's coating. Must not match resin_coat exactly (see pairs).",
@@ -271,6 +331,8 @@
    "wear": {
     "edge_wear": {
      "to": "bare_steel",
+     "shape": "chips",
+     "shape_doc": "small separate chips on corners: each at least 0.6 mm wide and long and 2.5 texels, no outline",
      "coverage_pct": [
       1.0,
       4.0
@@ -352,6 +414,8 @@
    "wear": {
     "edge_wear": {
      "to": "phosphate then bare_steel",
+     "shape": "chips",
+     "shape_doc": "small separate chips on corners: each at least 0.6 mm wide and long and 2.5 texels, no outline",
      "coverage_pct": [
       1.0,
       4.0
@@ -430,6 +494,8 @@
    "wear": {
     "edge_wear": {
      "to": "bare_steel",
+     "shape": "burnish",
+     "shape_doc": "a soft rubbed band: the coating thins and polishes, the metal grows through it; no sharp-edged chips",
      "coverage_pct": [
       1.0,
       5.0
@@ -566,6 +632,8 @@
    "wear": {
     "edge_wear": {
      "to": "bare_steel",
+     "shape": "burnish",
+     "shape_doc": "a soft rubbed band: the coating thins and polishes, the metal grows through it; no sharp-edged chips",
      "coverage_pct": [
       2.0,
       8.0
@@ -704,6 +772,8 @@
    "wear": {
     "edge_wear": {
      "to": "bare_aluminium",
+     "shape": "streaks",
+     "shape_doc": "drag streaks along the part's long axis, broken, 0.3 to 2 mm wide",
      "coverage_pct": [
       2.0,
       6.0
@@ -721,8 +791,36 @@
       0.1,
       0.4
      ],
+     "length_mm": {
+      "typical": [
+       20,
+       60
+      ],
+      "median": 35,
+      "max": 140,
+      "shape": "log-normal: most 20 to 60 mm, a few long drags up to the max"
+     },
+     "curvature_deg_per_10mm": [
+      0.0,
+      4.0
+     ],
      "direction": "lengthwise drag marks from pouches",
-     "albedo": "towards bare_aluminium at 20 to 50 percent"
+     "where": "the body's flats and ribs' crowns where a pouch drags, densest near the floorplate",
+     "count_per_dm2": [
+      4.0,
+      9.0
+     ],
+     "cut_share": [
+      0.2,
+      0.35
+     ],
+     "cut": "a scratch through the coating shows bare_aluminium: metallic rises with the scratch's coverage of the texel, at that metal's F0, roughness about 0.3; the coating's own colour is not lightened (a sub-texel line of bare metal is metal, not a white dielectric dash)",
+     "burnish": "a scratch in the coating only: roughness changes by burnish_rough_delta, nothing else",
+     "burnish_rough_delta": [
+      -0.1,
+      -0.05
+     ],
+     "aim": "none where the aim view looks (the sight picture: rear-sight ears, charging handle, the top rail's rear)"
     },
     "dust": {
      "where": "floorplate and the lower body",
@@ -764,6 +862,7 @@
      0.8,
      2.0
     ],
+    "patterned": true,
     "panels": {
      "sources": [
       "white_stucco"
@@ -836,6 +935,7 @@
      1.0,
      2.5
     ],
+    "patterned": true,
     "checkering": "pyramids at 1.0 to 1.5 mm pitch, modelled or baked; their tops burnish first"
    },
    "wear": {
@@ -1692,12 +1792,13 @@
    "min_dLstar": 0.0,
    "min_dRough": 0.0,
    "min_dChroma": 6.0,
+   "judged": false,
    "where": "bolt carrier through the port: separated by the port's shadow and the carrier's rub lines, not by base values",
    "at_targets": {
     "dLstar": 1.0,
     "dRough": 0.06,
     "dChroma": 0.4,
-    "passes": true
+    "passes": null
    }
   },
   {
@@ -2026,9 +2127,11 @@
     "slide": "resin_coat",
     "frame (default)": "anod_type2",
     "barrel": "phosphate (hood and muzzle seen)",
+    "muzzle": "phosphate (the barrel's muzzle end, seen past the slide)",
     "grip_r / grip_l": "polymer_grip",
     "hammer, trigger, safety_r/l, slide_stop, takedown_lever, takedown_btn_r, trigger_bar, mag_catch_r/l": "phosphate",
     "screw_*": "black_oxide",
+    "trigger_pin_l": "black_oxide (pin head)",
     "lanyard_loop": "black_oxide",
     "mag_base": "polymer_furniture",
     "rear_sight": "phosphate (dovetailed steel, white dots sight_paint)",
