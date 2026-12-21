@@ -15,9 +15,9 @@ stages:
           not rebuilt); highs.json
   check   low against high per part, both ways (the bake cage must cover low -> high; high -> low
           shows the detail only the normal map carries); check.json
-  scene   UVs (kit/uv.py, one atlas), the bake scene <work>/bake.blend (the builders' working frame:
-          metres, -x right, y forward, z up, origin 35 mm under the bore), the game's files under
-          <work>/root/Assets/Roomfire/Art/Weapons/CorvinAR7/ (FBX: LOD0 parts under the root
+  scene   UVs (kit/uv.py, one atlas), the bake scene <work>/bake.blend (highs collapsed to BAKE_CAP;
+          the builders' working frame: metres, -x right, y forward, z up, origin 35 mm under the bore),
+          the game's files under <work>/root/Assets/Roomfire/Art/Weapons/CorvinAR7/ (FBX: LOD0 parts under the root
           CorvinAR7_LOD0, LOD1 and LOD2 merged; rig.json) and the bake / compose config
           <work>/chain_cfg.json (bake_masks.py / compose.py; the compose section is compose_cfg.json
           next to this file)
@@ -172,6 +172,11 @@ def high_key(part, e):
 DECIMATE = {}          # part -> target triangles (default by size below)
 HIGH_CAP = {"receiver_upper": 1200000, "receiver_lower": 1200000, "handguard": 1200000, "barrel": 600000, "stock": 400000,
             "magazine": 500000, "grip": 400000, "buffer_tube": 500000}
+# The bake scene's highs (scene stage): every high collapsed again to these, so the bake holds about
+# 3.9 M triangles (8.2 M at HIGH_CAP took 6 GB in bake_masks and was killed for memory mid-bake).
+BAKE_CAP = {"receiver_upper": 650000, "receiver_lower": 450000, "handguard": 550000, "barrel": 300000, "magazine": 220000,
+            "grip": 200000, "stock": 180000, "buffer_tube": 160000}
+BAKE_CAP_DEFAULT = 120000
 
 
 def stage_highs():
@@ -280,10 +285,10 @@ def rig_part(part, tris):
             p = np.array(m["test"][0], float)
             c = np.array(m["pivot"], float)
             want = c + rodrigues(m["axis"], m["travel"]) @ (p - c)
-            pu = np.array(unity_pt(p)) * 1000.0
-            cu = np.array(piv) * 1000.0
+            off = np.array([0.0, 35.0, 0.0])         # unity mm = M p + off (unrounded: unity_pt rounds to 0.01 mm)
+            pu, cu = M_PU @ p + off, M_PU @ c + off
             got = cu + rodrigues(ax, m["travel"]) @ (pu - cu)
-            err = float(np.linalg.norm(got - np.array(unity_pt(want)) * 1000.0))
+            err = float(np.linalg.norm(got - (M_PU @ want + off)))
             moved = want - p
             e["check"] = {"test_point_mm": m["test"][0], "pack_moves_mm": [round(v, 2) for v in moved], "expected": m["test"][1],
                           "unity_error_mm": round(err, 4)}
@@ -341,6 +346,13 @@ def stage_scene():
             log("uv layout at scale %.3f: %s" % (scale, ex))
             scale *= 0.94
     log("uv", json.dumps(info["uv"])[:400])
+    info["bake_highs"] = {}
+    for n, h in highs.items():
+        full, cap = core.tri_count(h), BAKE_CAP.get(n, BAKE_CAP_DEFAULT)
+        if full > cap:
+            H.decimate_collapse(h, ratio=cap / full)
+        info["bake_highs"][n] = [full, core.tri_count(h)]
+    log("bake highs", json.dumps(info["bake_highs"]))
     to_work = Matrix.Translation((0.0, 0.0, 0.035)) @ Matrix.Scale(0.001, 4) @ Matrix.Scale(-1.0, 4, (1, 0, 0))
     for n in names:
         for o, suffix in ((lows[n], "_low"), (highs[n], "_high")):
