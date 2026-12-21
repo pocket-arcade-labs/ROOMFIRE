@@ -11,7 +11,7 @@ Panels, top to bottom:
   1. Matched view: the reference pack's photo (docs/art/reference/<Name>/, quality_gate_v2.json "photo")
      next to a studio beauty render (v2/studio_view.py: orthographic from the right on the photo's own
      canvas, same mm per pixel), with the reference side silhouette's outline drawn on the render.
-     Below it a detail strip at 2x (570 x 300 canvas pixels round the receiver).
+     Below it a detail strip at 2x (570 x 300 canvas pixels round the side labels' receiver box).
   2. Silhouettes: gate v2's side, top and front overlays (grey both, red reference only = missing,
      blue model only = extra) with IoU, best-shift IoU and mean outline error; per-part box IoU.
   3. Finishes: per finish, the target albedo (finishes.json) next to the measured median, flat and at
@@ -21,16 +21,21 @@ Panels, top to bottom:
      2340 x 1080 review screen, iOS light estimate, the pinned room backdrop (quality_gate_v2.json
      "room", built by room_plate.py from a CC0 HDRI), hands on, each with the weapon's p90 / p50 L* and
      screen share; the gate's readability numbers on the hip frame.
-  5. Footer: triangles, degenerate triangles, bake error, texture memory, lumpiness, wear, LOD counts.
+  5. Close-ups at 2x where the eye goes: the aim view's sight picture and the hip view's ejection port
+     (the rig's eject point, gate v2 screen_points), with the pack's receiver close-up photos.
+  6. Flagged islands: the bake check's worst UV islands as crops of the ASTC-decoded normal map.
+  7. Footer: triangles, degenerate triangles, bake error, texture memory, lumpiness, wear, LOD counts.
 Outputs in <out>: <Name>_board.jpg, <Name>_board.json, the renders and gate v2's report
 (<out>/gate/<Name>_gate_v2.json; the hip frame's stats are its in-room measurement).
 
 Blender runs (studio view and four fp_preview frames a weapon) wait for a slot: at most
 $ROOMFIRE_BLENDER_MAX (2) Blender processes system-wide, checked under the lock file
-$ROOMFIRE_BLENDER_LOCK (quality_gate_v2.run_blender). Renders are reused when newer than the asset
-unless --force.
+$ROOMFIRE_BLENDER_LOCK (quality_gate_v2.run_blender). A render is reused only when the sha1 of its
+inputs (the asset's files, the render tools, the room plate, the command) matches the one it was made
+from (<render>.inputs), unless --force.
 """
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -72,8 +77,29 @@ def mark(ok):
     return {True: ("PASS", OK), False: ("FAIL", BAD), None: ("n/a", DIM)}[ok]
 
 
-def newer(out, *inputs):
-    return os.path.isfile(out) and all(os.path.getmtime(out) >= os.path.getmtime(i) for i in inputs if os.path.exists(i))
+def inputs_key(paths, cmd):
+    """sha1 of the inputs' bytes and the command line: a render is reused only when neither changed
+    (round 1 review: modification times miss a file copied back over a newer render)."""
+    h = hashlib.sha1(" ".join(map(str, cmd)).encode())
+    for p in sorted(paths):
+        h.update(os.path.basename(p).encode())
+        if os.path.isfile(p):
+            with open(p, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+    return h.hexdigest()
+
+
+def cached(out, key):
+    """True when out exists and was made from inputs with this key (written by remember)."""
+    k = out + ".inputs"
+    return os.path.isfile(out) and os.path.isfile(k) and open(k).read().strip() == key
+
+
+def remember(out, key):
+    if os.path.isfile(out):
+        with open(out + ".inputs", "w") as f:
+            f.write(key + "\n")
 
 
 # ============================================================================= renders
@@ -88,17 +114,21 @@ def renders(name, th, root, out, py, room, args):
     deps = [os.path.join(art, f) for f in os.listdir(art)]
     jobs = []
     studio = os.path.join(out, "%s_studio.png" % name)
-    if args["force"] or not newer(studio, *deps):
-        (u0, du, W), (v0, dv, H) = canvas
-        cmd = [os.path.join(HERE, "studio_view.py"), root, name, studio,
-               "--canvas", "%g,%g,%d,%g,%g,%d" % (u0, du, W, v0, dv, H),
-               "--frame", "%g,%g,%g,%g" % (fr["forward"][1], fr["forward"][2], fr["up"][1], fr["up"][2]),
-               "--samples", str(args["studio_samples"])] + (["--hdri", args["hdri"]] if args["hdri"] else [])
-        jobs.append(("studio", lambda c=cmd: gate.run_blender(py, c, studio[:-4] + ".log")))
+    (u0, du, W), (v0, dv, H) = canvas
+    cmd = [os.path.join(HERE, "studio_view.py"), root, name, studio,
+           "--canvas", "%g,%g,%d,%g,%g,%d" % (u0, du, W, v0, dv, H),
+           "--frame", "%g,%g,%g,%g" % (fr["forward"][1], fr["forward"][2], fr["up"][1], fr["up"][2]),
+           "--samples", str(args["studio_samples"])] + (["--hdri", args["hdri"]] if args["hdri"] else [])
+    tools = [os.path.join(HERE, "studio_view.py"), os.path.join(os.path.dirname(HERE), "fp_preview.py")]
+    key = inputs_key(deps + tools + ([room] if room else []), cmd)
+    if args["force"] or not cached(studio, key):
+        jobs.append(("studio", lambda c=cmd, k=key: (gate.run_blender(py, c, studio[:-4] + ".log"), remember(studio, k))))
     for tag, extra in FRAMES:
         jpg = os.path.join(out, "%s_room_%s.jpg" % (name, tag))
-        if args["force"] or not newer(jpg[:-4] + ".json", *deps):
-            jobs.append((tag, lambda j=jpg, e=extra: gate.fp_frame(REPO, root, name, j, e + ["--samples", str(args["samples"])], py, room)))
+        e = extra + ["--samples", str(args["samples"])]
+        k = inputs_key(deps + tools + ([room] if room else []), e)
+        if args["force"] or not cached(jpg[:-4] + ".json", k):
+            jobs.append((tag, lambda j=jpg, e=e, k=k: (gate.fp_frame(REPO, root, name, j, e, py, room), remember(j[:-4] + ".json", k))))
     t0 = time.time()
     with ThreadPoolExecutor(max_workers=2) as ex:
         list(ex.map(lambda j: j[1](), jobs))
@@ -151,6 +181,7 @@ def matched_view(name, th, out):
         meta = json.load(open(studio[:-4] + ".json"))
         x0, y0, x1, y1 = meta["card_px"]
         card = float(np.median(px[y0 + 2:y1 - 2, x0 + 2:x1 - 2, 1]))
+        meta["card_linear_g"] = round(card, 4)
         k = 0.18 / max(card, 1e-6)
         bg = gate.srgb_to_linear(np.array(STUDIO_BG) / 255.0)
         lin = px[..., :3] * k + bg * (1.0 - px[..., 3:4])
@@ -185,6 +216,101 @@ def matched_view(name, th, out):
 
 
 # ============================================================================= board
+
+
+def receiver_centre(ref, canvas, mk_canvas):
+    """(x, y) canvas pixel of the middle of the side labels' receiver region (silhouette_side_parts.png,
+    the label whose name has "receiver"), else of the side outline (round 1 review N5: a fixed 0.45 of
+    the width missed the receiver on a short weapon)."""
+    side = ref["views"]["side"]
+    (_, _, W), (_, _, H) = canvas
+    ids = [int(k) for k, v in (side.get("label_names") or {}).items() if "receiver" in v]
+    if side.get("labels") and ids:
+        lab = Image.open(os.path.join(REPO, ref["dir"], side["labels"]))
+        lab = lab.convert("L") if lab.mode not in ("L", "P", "I") else lab
+        coef = canvas_affine(canvas, (side["u"][1], side["u"][2]), (side["v"][1], side["v"][2]))
+        la = np.asarray(lab.transform((W, H), Image.AFFINE, coef, resample=Image.NEAREST))
+        yx = np.argwhere(np.isin(la, ids))
+        if len(yx):
+            return int((yx[:, 1].min() + yx[:, 1].max()) / 2), int((yx[:, 0].min() + yx[:, 0].max()) / 2)
+    yx = np.argwhere(np.asarray(mk_canvas))
+    return int(yx[:, 1].mean()), int(yx[:, 0].mean())
+
+
+def closeups_panel(name, rep, th, out, width):
+    """2x crops of the in-room frames where the eye goes (round 1 review techart M3 and S4): the aim
+    view's sight picture (the screen centre, the zone aim_clean judges) and the hip view's ejection port
+    (the rig's eject point projected by gate v2, screen_points), then the pack's close-up photos of the
+    receiver for the finish and the wear (compare by eye: other light, other side)."""
+    half = (width - 60) // 2
+    ch = int(half * 300 / 570)
+    pts = rep.get("screen_points") or {}
+    crops = []
+    for tag, centre, label in (("aim", None, "aim: the sight picture at 2x (aim_clean's zone is %.2f of the screen height round the centre)"
+                                % (rep.get("aim_clean") or {}).get("radius_frac", 0.18)),
+                               ("hip", tuple((pts.get("hip") or {}).get("eject", (1600, 800))), "hip: the ejection port at 2x (rig eject point)")):
+        jpg = os.path.join(out, "%s_room_%s.jpg" % (name, tag))
+        if not os.path.isfile(jpg):
+            continue
+        im = Image.open(jpg).convert("RGB")
+        centre = centre or (im.size[0] / 2.0, im.size[1] / 2.0)
+        x0 = int(np.clip(centre[0] - 285, 0, im.size[0] - 570))
+        y0 = int(np.clip(centre[1] - 150, 0, im.size[1] - 300))
+        crops.append((im.crop((x0, y0, x0 + 570, y0 + 300)).resize((half, ch), Image.LANCZOS), label))
+    refs = []
+    rdir = os.path.join(REPO, th["weapons"][name]["reference"]["dir"])
+    for fn, label in (("right_port_open_closeup.jpg", "pack: right side, port open (reference photo)"),
+                      ("left_receiver_closeup.jpg", "pack: left receiver (reference photo; wear and finish)")):
+        if os.path.isfile(os.path.join(rdir, fn)):
+            im = Image.open(os.path.join(rdir, fn)).convert("RGB")
+            sc = min(half / im.size[0], ch / im.size[1])
+            refs.append((im.resize((max(1, int(im.size[0] * sc)), max(1, int(im.size[1] * sc))), Image.LANCZOS), label))
+    rows = [r for r in (crops, refs) if r]
+    if not rows:
+        return None
+    img = Image.new("RGB", (width, 60 + len(rows) * (ch + 44)), BG)
+    d = ImageDraw.Draw(img)
+    d.text((20, 14), "Close-ups: where the eye goes in the game at 2x, and the pack's close-up photos", fill=INK, font=font(26, True))
+    for r, row in enumerate(rows):
+        y = 60 + r * (ch + 44)
+        for i, (im, label) in enumerate(row):
+            x = 20 + i * (half + 20)
+            img.paste(im, (x, y))
+            d.text((x, y + ch + 6), label, fill=DIM, font=font(21))
+    return img
+
+
+def islands_panel(name, rep, root, width, n=6):
+    """The worst flagged UV islands of gate v2's bake check (skewed projection on flat lows: low-pass
+    tilt over the limit) as crops of the ASTC-decoded normal map (round 1 review techart M7, nit: island
+    crops on the board), each with its part, area, seen share and tilt."""
+    rows = (rep.get("bake_error") or {}).get("flagged_islands") or []
+    nm = os.path.join(root, "Assets", "Roomfire", "Art", "Weapons", name, name + "_Normal.png")
+    if not rows or not os.path.isfile(nm):
+        return None
+    normal = Image.open(nm).convert("RGB")
+    S = normal.size[0]
+    cw, chh = (width - 20 - 20 * n) // n, 220
+    img = Image.new("RGB", (width, 60 + chh + 80), BG)
+    d = ImageDraw.Draw(img)
+    d.text((20, 14), "Flagged islands (bake check: flat low, low-passed normal tilted): %d flagged, %d failing; the worst %d, normal map after ASTC"
+           % (rep["bake_error"].get("flagged_count", len(rows)), rep["bake_error"].get("failing_islands", 0), min(n, len(rows))),
+           fill=INK, font=font(26, True))
+    for i, r in enumerate(rows[:n]):
+        u0, v0, u1, v1 = r["uv_box"]
+        pad = 0.15 * max(u1 - u0, v1 - v0) + 8.0 / S
+        box = [int(max(0, (u0 - pad) * S)), int(max(0, (v0 - pad) * S)), int(min(S, (u1 + pad) * S)), int(min(S, (v1 + pad) * S))]
+        cr = normal.crop(box)
+        sc = min(cw / max(1, cr.size[0]), chh / max(1, cr.size[1]))
+        cr = cr.resize((max(1, int(cr.size[0] * sc)), max(1, int(cr.size[1] * sc))), Image.NEAREST if sc > 1 else Image.LANCZOS)
+        x = 20 + i * (cw + 20)
+        img.paste(cr, (x, 60))
+        bx = [x + (u0 * S - box[0]) * sc, 60 + (v0 * S - box[1]) * sc, x + (u1 * S - box[0]) * sc, 60 + (v1 * S - box[1]) * sc]
+        d.rectangle(bx, outline=BAD if r["fails"] else WARN, width=2)
+        text_block(d, (x, 60 + chh + 6), ["%s #%d %s" % (r["part"], r["island"], "FAIL" if r["fails"] else "warn"),
+                                          "%.2f cm2, seen %.3f, tilt %.1f deg" % (r["area_cm2"], r["seen_share"], r["lf_tilt_mean_deg"])],
+                   size=18, colour=DIM, width=x + cw)
+    return img
 
 
 def fit(img, w):
@@ -427,9 +553,12 @@ def board(name, th, rep, out):
     mv.paste(p, (20, 60))
     mv.paste(r_, (40 + half, 60))
     panels.append(mv)
-    # detail: 570 x 300 canvas pixels round the receiver at 2x (left: photo, right: render without the outline)
-    cx, cy = int(photo.size[0] * 0.45), int(np.argwhere(np.asarray(mk_canvas))[:, 0].mean())
-    box = (max(0, cx - 285), max(0, cy - 150), max(0, cx - 285) + 570, max(0, cy - 150) + 300)
+    # detail: 570 x 300 canvas pixels round the receiver at 2x (left: photo, right: render without the outline),
+    # centred on the side labels' receiver box (else the outline's middle)
+    cx, cy = receiver_centre(th["weapons"][name]["reference"], render_canvas(th["weapons"][name]["reference"]), mk_canvas)
+    x0 = int(np.clip(cx - 285, 0, max(0, photo.size[0] - 570)))
+    y0 = int(np.clip(cy - 150, 0, max(0, photo.size[1] - 300)))
+    box = (x0, y0, x0 + 570, y0 + 300)
     cp = photo.crop(box).resize((half, int(half * 300 / 570)), Image.LANCZOS)
     cr = rend.crop(box).resize((half, int(half * 300 / 570)), Image.LANCZOS)
     cm = Image.new("RGB", (W, cp.size[1] + 50), BG)
@@ -444,6 +573,9 @@ def board(name, th, rep, out):
     panels.append(finish_swatches(rep, rep["_table"], W))
     rp, stats = room_panel(name, out, W)
     panels.append(rp)
+    for pn in (closeups_panel(name, rep, th, out, W), islands_panel(name, rep, rep.get("_root", ""), W)):
+        if pn is not None:
+            panels.append(pn)
     panels.append(footer(rep, W))
     H = sum(pn.size[1] for pn in panels) + 10 * len(panels)
     img = Image.new("RGB", (W, H), BG)
@@ -493,8 +625,10 @@ def main(argv):
         rep = gate.gate(REPO, name, th, os.path.join(out, "gate"), work, cache=cache,
                         fp_stats={v: p for v, p in fp.items() if os.path.isfile(p)}, asset_root=asset_root)
         rep["_table"] = json.load(open(os.path.join(REPO, "tools", "art", "texture", "finishes.json")))
+        rep["_root"] = root
         path, stats = board(name, th, rep, out)
         rep.pop("_table")
+        rep.pop("_root")
         results[name] = {"board": path, "pass": rep["pass"], "checks": rep["checks"], "room": stats}
         with open(os.path.join(out, "%s_board.json" % name), "w") as f:
             json.dump(results[name], f, indent=1)
