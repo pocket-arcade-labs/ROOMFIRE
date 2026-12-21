@@ -41,7 +41,7 @@ HandPoses.json schema (see DECISIONS 87):
     "weapons": {
       "<Weapon>": {
         "poses": {
-          "<pose>": {                     # grip_R, support_L, and on CorvinAR7 reload_magazine_L, reload_charge_L
+          "<pose>": {                     # grip_R, support_L, reload_magazine_L (long guns), and on CorvinAR7 reload_charge_L
             "hand": "R" | "L",
             "follows": null | "<part>",   # a part of the weapon's rig whose motion the pose rides with
             "wrist": {"position": [x, y, z], "rotation": [x, y, z, w]},
@@ -168,14 +168,21 @@ def load_weapon(name):
 # tilt: the grip's lean (deg from vertical, bottom towards the back); top: the back of the grip's top
 # (where the web of the hand sits) above gripHand along the grip axis, m; yaw: palm turned about the
 # grip axis (deg, + turns the fingers towards the left side); pitch: hand turned about its dorsal axis
-# (deg, + lifts the fingers); support: kind of support hold; sp_*: its placement.
+# (deg, + lifts the fingers); support: kind of support hold; sp_*: its placement; mag_anchor: on a
+# weapon whose magazine does not move, where the support hand closes in the reload (solve_magazine's
+# mp: the hand's palm centre lands 75 mm under it): the magazine's top (HaldenPDW4, TallowDMR), the
+# shotgun's loading port side (Bastion12), the LMG's feed tray side (MorrowM60R).
 CFG = {
     "WaspVK9": dict(tilt=18, top=0.019, yaw=-38, pitch=26, support="pistol", thumb=(-0.006, 0.000, 0.004)),
-    "HaldenPDW4": dict(tilt=24, top=0.016, yaw=-38, pitch=26, support="handguard", sp_roll=22, sp_yaw=28),
+    "HaldenPDW4": dict(tilt=24, top=0.016, yaw=-38, pitch=26, support="handguard", sp_roll=22, sp_yaw=28,
+                       mag_anchor=(0.0, -0.025, 0.114)),
     "CorvinAR7": dict(tilt=26, top=0.016, yaw=-38, pitch=26, support="handguard", sp_roll=22, sp_yaw=28),
-    "Bastion12": dict(tilt=58, top=0.024, yaw=-18, pitch=24, support="handguard", sp_roll=18, sp_yaw=30),
-    "TallowDMR": dict(tilt=55, top=0.024, yaw=-18, pitch=24, support="handguard", sp_roll=18, sp_yaw=30),
-    "MorrowM60R": dict(tilt=22, top=0.016, yaw=-38, pitch=26, support="handguard", sp_roll=22, sp_yaw=28),
+    "Bastion12": dict(tilt=58, top=0.024, yaw=-18, pitch=24, support="handguard", sp_roll=18, sp_yaw=30,
+                      mag_anchor=(0.0, 0.110, 0.100)),
+    "TallowDMR": dict(tilt=55, top=0.024, yaw=-18, pitch=24, support="handguard", sp_roll=18, sp_yaw=30,
+                      mag_anchor=(0.0, 0.000, 0.096)),
+    "MorrowM60R": dict(tilt=22, top=0.016, yaw=-38, pitch=26, support="handguard", sp_roll=22, sp_yaw=28,
+                       mag_anchor=(0.0, 0.105, -0.034)),
 }
 
 
@@ -842,25 +849,23 @@ def solve_support(H, sol, rig, cfg, name, right_pts=None):
     return dict(hand="L", D=D, P=P, pts=pts, metrics=m, follows=None)
 
 
-def solve_reload(H, sol, rig, name):
-    """CorvinAR7's reload hand: on the magazine, and on the charging handle."""
+def best_of(attempts):
+    best = None
+    for fn, q in attempts:
+        r = fn(q)
+        if best is None or r[0] < best[0]:
+            best = r + (q,)
+    return best
+
+
+def solve_magazine(H, sol, rig, name, mp):
+    """The support hand closed on the magazine (or what is loaded in its place: the shotgun's loading
+    port, the LMG's feed tray), palm on its left face, fingers round its front, the hand coming from below
+    and behind. mp: the magazine's top at the well (a rig part's pivot, or CFG's "mag_anchor" for a
+    weapon whose magazine does not move), model space metres."""
     h = H["L"]
-    out = {}
-    parts = rig["parts"]
-    if isinstance(parts, list):
-        parts = {p["name"]: p for p in parts}
     want = forearm_want(rig, "long", "L")
-
-    def best_of(attempts):
-        best = None
-        for fn, q in attempts:
-            r = fn(q)
-            if best is None or r[0] < best[0]:
-                best = r + (q,)
-        return best
-
-    # magazine: palm on its left face, fingers round its front, the hand coming from below and behind
-    mp = np.array(parts["magazine"]["pivot"], float)
+    mp = np.asarray(mp, float)
     ctx = Ctx(h, [sol])
 
     def mag(q):
@@ -889,7 +894,18 @@ def solve_reload(H, sol, rig, name):
     m, D, P, pts = metrics(ctx, R, t, ang, Rf, ["palm", "index", "middle"])
     m["wrist"] = wrist
     log(name, "reload_magazine_L", m)
-    out["reload_magazine_L"] = dict(hand="L", D=D, P=P, pts=pts, metrics=m, follows="magazine")
+    return dict(hand="L", D=D, P=P, pts=pts, metrics=m, follows="magazine")
+
+
+def solve_reload(H, sol, rig, name):
+    """CorvinAR7's reload hand: on the magazine, and on the charging handle."""
+    h = H["L"]
+    out = {}
+    parts = rig["parts"]
+    if isinstance(parts, list):
+        parts = {p["name"]: p for p in parts}
+    want = forearm_want(rig, "long", "L")
+    out["reload_magazine_L"] = solve_magazine(H, sol, rig, name, parts["magazine"]["pivot"])
 
     # charging handle: index and middle hook its left latch from behind, palm forward
     cp = np.array(parts["charging_handle"]["pivot"], float)
@@ -1011,6 +1027,12 @@ def main():
         poses["support_L"] = solve_support(H, sol, rig, cfg, name, right_pts=poses["grip_R"]["pts"])
         if name == "CorvinAR7":
             poses.update(solve_reload(H, sol, rig, name))
+        elif "mag_anchor" in cfg:
+            # A weapon whose magazine does not move: the support hand goes to it and closes on it
+            # (ViewModelHands blends to this pose while ReloadPose.HandAway is up, DECISIONS 108).
+            pose = solve_magazine(H, sol, rig, name, cfg["mag_anchor"])
+            pose["follows"] = None
+            poses["reload_magazine_L"] = pose
         weapons[name] = {"poses": {k: pose_json(H[p["hand"]], p) for k, p in poses.items()}}
         if RENDERS:
             os.makedirs(RENDERS, exist_ok=True)
