@@ -13,10 +13,11 @@ namespace Roomfire.Tests
     /// solver work in the rig's 'Unity model space of FPHands.fbx'; ViewModelHands puts each forearm at its
     /// pose's position and turns every bone from its bind pose, so the import's bones and skin must be where
     /// the rig says or every pose lands wrong. FPHands.fbx is a Blender export with the weapons' axes and
-    /// importer settings, so it is taken to have had the same half turn about y as them until build #11, and
-    /// ArtImportRules turns it back with them (DECISIONS 113); that is inferred, not measured: nothing else
-    /// tests the hands' import. Measured in the rest pose: the imported prefab's own transforms (the poses
-    /// are written to instances at runtime, never to the asset) and, independently, each skin's bind poses.
+    /// importer settings: Unity imported it with the same half turn about y as them until ArtImportRules
+    /// turned it back, as these tests measured on their first run (4aa7bd1: as built 0.0 mm, turned half
+    /// about y 979 mm; DECISIONS 113). Nothing else tests the hands' import. Measured in the rest pose: the
+    /// imported prefab's own transforms (the poses are written to instances at runtime, never to the asset)
+    /// and, independently, each skin's bind poses.
     /// Every message lists each candidate turn or mirror of the rig against the import and the ones that fit.
     /// </summary>
     public sealed class FPHandsImportTests

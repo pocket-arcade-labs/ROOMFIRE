@@ -75,9 +75,9 @@ rounds (DECISIONS 105, 108 and 111), and the owner is not asked to install
 it. The muzzle gate and the animation check passed on its tree before it
 was built. The weapon models are still the old ones; Phase B replaces them.
 
-Build #11 drew every weapon turned half round about the vertical, and most
-likely the hands too (DECISIONS 113): the barrels pointed back at the eye
-and the flash started behind the butt. On build #11, items 1, 2 and 10 are
+Build #11 drew every weapon and the hands turned half round about the
+vertical (DECISIONS 113): the barrels pointed back at the eye and the flash
+started behind the butt. On build #11, items 1, 2 and 10 are
 void and are run again on the first build with the turned-back import; in
 items 3 and 4 only the flash's timing and size count, not where it sits;
 and the parts of items 7 and 9 that look at the weapon (how bright it is,

@@ -3292,11 +3292,11 @@ Format: date — decision — why.
       the eye at the hip and 0.53 m aimed), the stock pointed away, and the
       flash and tracer started 0.02 to 0.44 m beyond the butt, where
       WeaponEffects puts the rig's muzzle. The CorvinAR7's parts moved about
-      pivots on the other side of the gun. The hands were most likely turned
-      the same way (inferred, see Guards), their bones about their forearms,
-      so the arms ran back towards the eye. The emulated work of 105, 108 and
-      111 is unaffected, but none of it was ever seen on a phone; build #11's
-      device check items 1, 2 and 10 are void.
+      pivots on the other side of the gun. The hands were turned the same
+      way (measured once the fix ran, below), their bones about their
+      forearms, so the arms ran back towards the eye. The emulated work of
+      105, 108 and 111 is unaffected, but none of it was ever seen on a
+      phone; build #11's device check items 1, 2 and 10 are void.
     - Fix: `ArtImportRules` turns every model under Art/ back after import,
       by conjugation with R: local positions and rotations below the root,
       vertices, normals, tangents, blend-shape deltas, bind poses (R B R),
@@ -3332,12 +3332,14 @@ Format: date — decision — why.
       parts tell them apart. `FPHandsImportTests` is the first check of the
       hands' import: every bone's rest position and every skin's bind pose
       within 2 mm of FPHands.rig.json's heads, and each hand's mesh on its
-      own side around its own bones. The hands' turn is inferred (same
-      exporter axes, same importer settings, and the file's rest and bind
-      poses match the rig to 5 microns), not measured.
-    - Not yet run in Unity when written: the fix and the new guards first
-      run on the next CI run (WeaponSocketTests with
-      `ImportFitsTheRigUnturned`, WeaponRecoilTests, FPHandsImportTests),
-      which also measures the hands. If FPHandsImportTests then finds the
-      hands fitting only "turned half about y", Unity never turned them, and
-      the turn must be limited to Art/Weapons/.
+      own side around its own bones.
+    - Checked in Unity: CI on 4aa7bd1 (job "Unity EditMode + PlayMode")
+      passed all 52 weapon and hands EditMode cases, the 11 that failed on
+      build #11 among them, and every other test (466 EditMode, 31
+      PlayMode, none failed). Every weapon fits its rig as built (worst
+      score 0.81: the HaldenPDW4's ejection port 12.1 mm from the receiver)
+      and turned half about y scores 7.7 to 145. FPHands' bones and bind
+      poses are 0.0 mm from the rig as built and 979.2 mm turned half about
+      y, and each hand's mesh holds all 18 of its heads: Unity had turned
+      the hands too, so the turn stays on all of Art/. No import root
+      warned. Not yet seen on a phone.
