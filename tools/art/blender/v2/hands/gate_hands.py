@@ -38,6 +38,12 @@ writes <out>/gate/gate_hands.json and the in-room frames. Exit status 1 on a har
   facets        brief section 8: the largest silhouette facet (sagitta, px) in the reference frames
                 (facets()) at most facet_px_max, 1.2.
   sleeve_end    fp_anim_check.py on a staged root with these hands: no open sleeve end on screen.
+  penetration   (round 2) the hand against the weapon in the acceptance poses (build.py's BVH overlap of
+                the posed low and the weapon's LOD0, build_report.json): the deepest vertex of an
+                intersecting triangle inside the other surface at most penetration_max_mm, 0.5.
+  in_room also reports (round 2) the glove's and the sleeve's own medians against the weapon (the
+                hand mask split by hue: coyote against ranger green), and posed the dihedral p99 of the
+                posed low (shading facets inside the outline), reported, not judged.
 """
 import argparse
 import json
@@ -86,6 +92,9 @@ TH = {
     "posed_frames": ["WaspVK9/grip_R", "WaspVK9/support_L", "Bastion12/grip_R", "Bastion12/reload_magazine_L",
                      "CorvinAR7/grip_R", "CorvinAR7/support_L", "MorrowM60R/grip_R", "MorrowM60R/support_L"],
     "thread_minus_panel_sleeve": [-4.0, 4.0],
+    # round 2 review: a finger through the trigger guard passed every check; the hand may not sink into the
+    # weapon by more than this in the acceptance poses
+    "penetration_max_mm": 0.5,
     "frames": "WaspVK9:hip,Bastion12:reload@0.35,CorvinAR7:hip,MorrowM60R:hip",
 }
 MAPS = ("_BaseColor", "_MetallicSmoothness", "_Normal")
@@ -286,8 +295,8 @@ def bake_error(m, regions):
     """v1's bake-health test (decoded normal z < 0.26: sideways or inward), judged on the raw share of
     covered texels (round 1: the first cut judged it with the floaters' outlines left out; that share is
     still reported, as floater_outline_share and bad_share_off_outlines)."""
-    cov = np.asarray(Image.open(os.path.join(regions, "coverage.png")).convert("L")) > 127
-    cov = G.erode(cov, 2)
+    cov_full = np.asarray(Image.open(os.path.join(regions, "coverage.png")).convert("L")) > 127
+    cov = G.erode(cov_full, 2)
     man = json.load(open(os.path.join(regions, "masks.json")))
     pid = np.asarray(Image.open(os.path.join(regions, "part_id.png")))
     flo = np.isin(pid, [i for i, p in enumerate(man["parts"]) if p in FLOATER_REGIONS])
@@ -299,10 +308,61 @@ def bake_error(m, regions):
     tilt = np.degrees(np.arccos(np.clip(z[cov], -1, 1)))
     raw = float(bad.sum()) / max(int(cov.sum()), 1)
     share = float((bad & ~band).sum()) / max(int(cov.sum()), 1)
+    full = float((cov_full & (z < 0.26)).sum()) / max(int(cov_full.sum()), 1)
     return {"bad_share": rnd(raw, 5), "bad_share_off_outlines": rnd(share, 5),
+            "bad_share_no_erosion": rnd(full, 5),
+            "definition": "bad_share is judged on coverage eroded by 2 texels (the islands' outer rims, which "
+                          "mip and filter into the gutter, left out); bad_share_no_erosion counts them too",
             "floater_outline_share": rnd(float((bad & band).sum()) / max(int(cov.sum()), 1), 5),
             "max": TH["bake_bad_share_max"], "tilt_p50_p95_deg": [rnd(np.percentile(tilt, q), 2) for q in (50, 95)],
             "pass": bool(raw <= TH["bake_bad_share_max"])}
+
+
+def penetration(rep):
+    P = rep.get("penetration", {})
+    acc = {k: P[k] for k in TH["posed_frames"] if k in P}
+    bad = {k: v["depth_mm"] for k, v in acc.items() if v["depth_mm"] > TH["penetration_max_mm"]}
+    return {"acceptance": acc, "all_poses_over": {k: v["depth_mm"] for k, v in P.items() if v["depth_mm"] > TH["penetration_max_mm"]},
+            "max": TH["penetration_max_mm"], "failing": bad, "pass": bool(acc) and not bad,
+            "note": "pose data (HandPoses.json): the hand mesh cannot clear the weapon by itself"}
+
+
+def lab_of(jpg):
+    im = np.asarray(Image.open(jpg).convert("RGB")).astype(np.float64) / 255.0
+    lin = np.where(im <= 0.04045, im / 12.92, ((im + 0.055) / 1.055) ** 2.4)
+    M = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]])
+    xyz = lin @ M.T / np.array([0.9505, 1.0, 1.089])
+    f = np.where(xyz > 216 / 24389, np.cbrt(xyz), (24389 / 27 * xyz + 16) / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+
+
+def glove_sleeve_split(jpg, hm):
+    """The hand mask split into glove (coyote) and sleeve (ranger green) by hue: the valley of the hand
+    pixels' hue histogram between the two finishes' peaks (the scene light shifts both, not their gap)."""
+    lab = lab_of(jpg)
+    h = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360
+    c = np.hypot(lab[..., 1], lab[..., 2])
+    sel = hm & (c > 2.0)
+    hist, edges = np.histogram(h[sel], bins=np.arange(30, 182, 2))
+    sm = np.convolve(hist, np.ones(5) / 5, mode="same")
+    pk = [i for i in range(1, len(sm) - 1) if sm[i] >= sm[i - 1] and sm[i] >= sm[i + 1] and sm[i] > 0.02 * sm.max()]
+    pk = sorted(pk, key=lambda i: -sm[i])
+    two = None
+    for i in pk:
+        for j in pk:
+            if j > i and edges[j] - edges[i] >= 16:
+                two = (i, j)
+                break
+        if two:
+            break
+    if not two:
+        return None, None, None
+    i, j = two
+    v = i + int(np.argmin(sm[i:j + 1]))
+    cut = float(edges[v] + 1.0)
+    glove = hm & ((h < cut) | (c <= 2.0))
+    sleeve = hm & (h >= cut) & (c > 2.0)
+    return glove, sleeve, cut
 
 
 def texture_memory(tex, blocks):
@@ -327,6 +387,8 @@ def posed(rep):
     return {"poses": len(P), "totals": tot, "p1_ratio_mean": rnd(np.mean([v["p1_ratio"] for v in P.values()]), 3) if P else None,
             "worst_flipped": {k: v["flipped"] for k, v in worst}, "acceptance_flipped": acc, "max": TH["posed_flipped_max"],
             "failing": bad, "pass": not bad,
+            "dihedral_p99_deg": {k: [P[k].get("dihedral_rest_p99_deg"), P[k].get("dihedral_p99_deg")] for k in TH["posed_frames"] if k in P},
+            "dihedral_note": "rest, posed p99 of the angle between neighbouring visible triangles (reported)",
             "note": "the flips sit at the solver's wrist limits in HandPoses.json (brief section 7 targets); see integration.md"}
 
 
@@ -455,8 +517,17 @@ def in_room(root, work, py, frames):
         h = np.percentile(L[hm], [10, 50, 90]) if hm.any() else [float("nan")] * 3
         w = np.percentile(L[wm], [10, 50, 90]) if wm.any() else [float("nan")] * 3
         d = h[1] - w[1]
+        gm, sm_, cut = glove_sleeve_split(jpg, hm)
+        split = {}
+        if gm is not None:
+            for k_, m_ in (("glove", gm), ("sleeve", sm_)):
+                if m_.sum() > 200:
+                    split[k_ + "_minus_weapon_p50"] = rnd(float(np.median(L[m_])) - w[1], 1)
+                    split[k_ + "_share_of_hands_pct"] = rnd(100.0 * m_.sum() / max(hm.sum(), 1), 1)
+            split["hue_cut_deg"] = rnd(cut, 1)
+            Image.fromarray((np.stack([sm_, gm, wm], -1) * 255).astype(np.uint8)).save(jpg[:-4] + ".split.png")
         rows[fr] = {"hands_L_p10_p50_p90": [rnd(v, 1) for v in h], "weapon_L_p10_p50_p90": [rnd(v, 1) for v in w],
-                    "hands_minus_weapon_p50": rnd(d, 1), "min": TH["hands_minus_weapon_min"],
+                    "hands_minus_weapon_p50": rnd(d, 1), "min": TH["hands_minus_weapon_min"], **split,
                     "hands_cover_pct": s["hands"].get("cover_pct"), "jpg": jpg,
                     "pass": bool(d >= TH["hands_minus_weapon_min"])}
     return {"frames": rows, "pass": all(v["pass"] for v in rows.values())}
@@ -497,7 +568,10 @@ def main(argv=None):
     rep["brief"] = brief(f["regions"], textile)
     rep["bake_error"] = bake_error(m, regions)
     rep["texture_memory"] = texture_memory(os.path.join(out, "tex"), blocks)
-    rep["posed"] = posed(json.load(open(os.path.join(out, "build_report.json"))))
+    br = json.load(open(os.path.join(out, "build_report.json")))
+    rep["posed"] = posed(br)
+    rep["penetration"] = penetration(br)
+    rep["mesh"]["open_edges_by_place"] = br.get("open_edges")
     root = stage(out, work, not a.no_astc)
     if not a.no_room:
         rep["in_room"] = in_room(root, work, a.blender, a.frames)
