@@ -7,7 +7,8 @@
 //  - hit areas at least 128 units, measured on the boxes that really take picks (the control and
 //    its rf-hit / rf-hitband children), never credited with the row around them;
 //  - layout: text that runs out of its component, text that overlaps other text or a control it is
-//    not part of, and components that leave the panel;
+//    not part of, a word broken inside (a line break between two letters), and components that leave
+//    the panel;
 //  - chrome: content that runs into the persistent chrome: the top band, and on a composed screen
 //    (rf-gal-chrome) the action bar, the persistent primary and the home-indicator inset; an AR plate on
 //    a composed screen that lands on a strip, a seat or another plate;
@@ -126,6 +127,30 @@ function audit(variant) {
     if (!c) continue;
     const cr = c.getBoundingClientRect();
     if (rects.some(r => !inside(r, cr, 2))) out.layout.push(`text out of ${name(c)}: ${short(e)}`);
+  }
+  // A word is never broken inside: TextCore breaks a word wider than its line between two letters
+  // (STANDAR / D in a segment), and so does the preview (overflow-wrap: anywhere).
+  for (const e of labels) {
+    if (e.closest('.rf-gal-ref')) continue;
+    const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    let prevTop = null, prevCh = ' ';
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+      if (t.parentElement.closest('ut-label') !== e) continue;
+      const text = t.textContent;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (/\s/.test(ch)) { prevCh = ' '; continue; }
+        const range = document.createRange();
+        range.setStart(t, i); range.setEnd(t, i + 1);
+        const r = range.getClientRects()[0];
+        if (!r || r.width === 0) continue;
+        if (prevTop !== null && r.top > prevTop + 2 && !/[\s\-\u2010-\u2014/\u00b7]/.test(prevCh)) {
+          out.layout.push(`word broken inside: ${short(e)}`);
+          i = text.length; break;
+        }
+        prevTop = r.top; prevCh = ch;
+      }
+    }
   }
   // A component inside another (a tag in a seat, a button in a card) stays inside it.
   for (const e of document.querySelectorAll('#rf-panel *')) {

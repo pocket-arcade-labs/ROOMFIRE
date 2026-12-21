@@ -67,6 +67,15 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   showing two at once, a disabled control says why at once, and the gallery
   has twenty-one pages, including the lobby under a dialog and the pause
   sheet and every name and state seen whole.
+- UI v2 matched to the real UI Toolkit render: in Hebrew, numbers like 6/8
+  and English words keep their order and each label reads from its own
+  side; letter spacing, wrapping and segment labels follow the mocks
+  (STANDARD no longer breaks inside the word); seat tags have room again;
+  INVITE is its intended size with its gaps; no scroll bars show; dialogs
+  are solid, with CANCEL at the far end in Hebrew; mode and weapon cards
+  read from the right in Hebrew; the MVP crown has the mock's weight; and
+  error titles keep the name on one line. Four seats fit the lobby on a
+  2340 x 1080 phone. The preview now does what Unity does in each of these.
 - A performance and light log on the phone, in every build: hold four
   fingers on the screen for 1.5 s (F10 in the editor) to see the frame
   rate, CPU and GPU time and every value the AR light estimate reports,

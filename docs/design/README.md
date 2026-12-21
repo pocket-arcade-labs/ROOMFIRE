@@ -105,7 +105,16 @@ Spec: section 9.
   `letter-spacing: 2.5px` on 40-unit text is 1 unit. Type.uss and
   Components.uss write each role's mock tracking that way.
 - Labels do not wrap unless a rule on the label itself sets `white-space:
-  normal` (Unity's default theme makes labels nowrap).
+  normal` (Unity's default theme makes labels nowrap). A wrapping label is
+  measured at most as wide as its parent's content box, and a word wider
+  than that breaks between its letters (STANDAR / D), so a wrapping label's
+  box must hold its longest word; the gate fails a word broken inside.
+- Selectors match the logical parent: a child of a ScrollView or of a
+  control's content container has the control as its parent, so `A > B`
+  across one never matches (the preview fails a dead selector). Use a
+  descendant rule there.
+- Each label takes its direction from its own first strong letter
+  (`RfDom.Direct`); `.rtl` mirrors the layout, the root never turns RTL.
 - USS has no line-height, text-transform or font features. Line boxes,
   tabular digits and case forms are baked into the font files; capitals are
   applied in code for Latin text only (`UiText.Caps`).

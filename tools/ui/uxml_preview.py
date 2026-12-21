@@ -1109,7 +1109,10 @@ html, body { margin: 0; padding: 0; background: #000; }
 :where(.unity-label) { white-space: pre; }
 .ut-hscroller { flex-shrink: 0; height: 26px; background: #d9d9d9; border: 2px solid #9a9a9a; box-sizing: border-box; }
 .ut-vscroller { position: absolute; right: 0; top: 0; bottom: 0; width: 26px; background: #d9d9d9; border: 2px solid #9a9a9a; box-sizing: border-box; }
-:where(ut-label) { justify-content: var(--ut-valign, flex-start); direction: ltr; overflow-wrap: break-word;
+/* Yoga measures a label at most as wide as its parent's content box (an align-center child too), and
+   TextCore then breaks a word that is wider than the line inside the word: overflow-wrap anywhere, so the
+   word's letters, not the whole word, are the label's min-content width (break-word let it overflow). */
+:where(ut-label) { justify-content: var(--ut-valign, flex-start); direction: ltr; overflow-wrap: anywhere;
       unicode-bidi: var(--ut-bidi, bidi-override); font-variant-ligatures: var(--ut-liga, none); }
 ut-run { display: block; max-width: 100%; overflow: inherit; text-overflow: inherit; unicode-bidi: inherit; }
 ut-label b { font-family: "RF-SairaSemiCondensed-Bold", "RF-RubikHebrew-Bold", sans-serif; font-weight: normal; }

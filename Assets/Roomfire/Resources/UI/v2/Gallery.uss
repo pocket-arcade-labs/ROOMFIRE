@@ -46,6 +46,7 @@
 .rf-gal-plates > * { margin-right: 32px; margin-bottom: 24px; }
 .rf-gal-mt { margin-top: 24px; }
 .rf-gal-inline { position: relative; top: 0; align-items: flex-start; }
+.rtl .rf-gal-inline { align-items: flex-end; }
 .rf-gal-on { padding: 0 20px; }
 .rf-gal-row.rf-gal-strip { align-self: flex-start; margin-right: 0; padding: 16px 0 12px 24px; }
 .rf-gal-paper { background-color: #FFFFFF; padding: 16px; border-radius: 6px; }
@@ -68,6 +69,7 @@
 
 /* modes and armoury detail plates */
 .rf-gal-detail { padding: 28px 28px 0 28px; min-height: 561px; }
+.rtl .rf-gal-detail .rf-t-title { -unity-text-align: upper-right; } /* the detail is a ScrollView: a descendant rule, not ">" */
 .rf-gal-detailbox { flex-shrink: 0; }
 .rf-gal-scrollbox { flex-shrink: 0; }
 .rf-gal-scrollbox.rf-gal-grow { flex-shrink: 1; }
@@ -110,6 +112,7 @@
 /* state captions under each sample: PRESSED, LOADING, AT LIMIT ... A caption is pinned to the
    bottom of its cell, so a row of cells (rf-gal-caps) puts every caption on one line. */
 .rf-gal-st { align-items: flex-start; }
+.rtl .rf-gal-st { align-items: flex-end; } /* a sample and its caption hug the reading edge */
 .rf-gal-st__cap { margin-top: auto; padding-top: 8px; color: var(--rf-ink-3); }
 .rf-gal-st > .rf-btn, .rf-gal-st > .rf-plate { align-self: stretch; }
 /* over a room photo the captions get their own plate (nothing sits on the camera bare) */

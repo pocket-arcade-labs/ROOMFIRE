@@ -2696,3 +2696,62 @@ Format: date — decision — why.
        toast, Android tablets and foldables (not excluded yet: a store-step
        item), a ZXing.Net copyright line (upstream ships none) and a role-level
        RTL text alignment are open.
+
+109. **2026-12-21 — UI v2 against the real UI Toolkit render: each label
+     its own direction, tracking in hundredths of an em, selectors that
+     match, words that break only between words.** Amends 106 and 107.
+     The first CI snapshots (Unity 6000.3, a37e618 and f3dafed) were the
+     first real render of UI v2; where it differed from the Chromium preview,
+     Unity is right, and the game's USS and C# were changed, then the preview
+     made to do what Unity does (read from the 6000.3 UIElementsModule and
+     measured in the snapshots).
+     - Panel: `ScaleWithScreenSize` at match 0.5 blends the width and height
+       ratios linearly (uGUI's `CanvasScaler` blends in log space), so a
+       2340 x 1080 phone is a 2109 x 973.5 panel (scale 1.109), not 2120 x
+       978, and the grid's columns there are 121. The lobby's bar sits 24, not
+       32, above the content so four seats fit whole at DEFAULT.
+     - Direction (amends 106's root `languageDirection` and 107's "a name
+       alone in its label"): an RTL root lays every label out RTL, so "6/8"
+       drew as "8/6" and English punctuation moved to the wrong end. The root
+       stays LTR; `.rtl` mirrors the layout, and every label takes its
+       paragraph direction from its own first strong letter (`RfDom.Direct`,
+       following text changes; `UiText.FirstStrong` skips isolated runs and
+       honours LRM, RLM and ALM).
+     - Tracking: `letter-spacing` is characterSpacing, in hundredths of an em
+       whatever its unit says (`2.5px` on 40-unit text is 1 unit). Every
+       role's mock tracking is converted; the MVP name and role lines follow.
+     - Selectors: a child added through a control's content container (a
+       ScrollView, a list row, the top band) has the control as its logical
+       parent, so `A > B` across one never matched. Those rules are
+       descendant rules now (top band utilities: INVITE 72 with the 16 gap,
+       LARGEST tertiary labels hidden; segs and sliders grow in list rows),
+       and the preview fails a selector that would be dead in Unity.
+     - Wrapping: the default theme makes labels nowrap, so only a rule on the
+       label itself (title, card title, eyebrow, body, seg text) wraps it. A
+       wrapping label is measured at most as wide as its parent's content box
+       and a word wider than its line breaks between letters: the settings
+       TEAM MARKERS seg read STANDAR / D. Seg items keep 12 of side padding,
+       not 24, and track 1 in a list row (settings_v2), so STANDARD takes
+       about 156 of a 190 item. The gate fails any word broken inside.
+     - `RfDom.Show(true)` clears the inline display instead of writing flex:
+       an inline value beats every class rule, so `.rf-seat--no-kit` could
+       never hide the kit and the seat tags had no room.
+     - ScrollViews hide Unity's default scrollers (the gallery, licences;
+       the gate fails a page that would show one). The dialog card is solid.
+       In RTL the dialog's and error card's CANCEL stays at the far end, and
+       mode and weapon cards read from the right edge (glyph, name and
+       padding), with the detail titles, gallery samples and captions;
+       this closes the card part of 107's open role-level RTL alignment.
+     - The MVP crown follows the mock: 132, a 6 stroke and a 3.6 keyline.
+       An error card's title keeps the name's word on one line, shortening
+       the name to at least 3 letters (`RfErrorCard.FitTitle`).
+     - Kept (107's scroll rule): at LARGE and LARGEST the lobby's fourth
+       seat, the third mode row, the settings seg and the armoury's LEVEL box
+       are clipped by their scroll at the edge; the clipped item's own edge is
+       the cue. PlayMode `Settle` waits two frames past its 0.5 s, as the
+       first test of the shell fixture once saw the 160 ms nav lock still
+       shut on a cold CI start.
+     - Open: during the snapshot test Unity warns that the RubikHebrew-Bold
+       SDF atlas is too small for its sampling point size; the Hebrew renders
+       whole, and the atlas is to be sized with the first device build's
+       measurements.

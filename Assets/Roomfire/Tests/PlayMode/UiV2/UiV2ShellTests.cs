@@ -95,11 +95,17 @@ namespace Roomfire.Tests.UiV2
             yield return null;
         }
 
-        /// <summary>Waits past the longest transition (240 ms push) and its fallback.</summary>
+        /// <summary>
+        /// Waits past the longest transition (240 ms push) and its fallback, then two more frames: the
+        /// panel's scheduler runs a timer on the first update after it is due, and a cold first frame in CI
+        /// can use up the whole wait (the first test once saw the 160 ms nav lock still shut).
+        /// </summary>
         private static IEnumerator Settle()
         {
             float until = Time.realtimeSinceStartup + 0.5f;
             while (Time.realtimeSinceStartup < until) yield return null;
+            yield return null;
+            yield return null;
         }
 
         private static bool Hidden(VisualElement e) => e.resolvedStyle.display == DisplayStyle.None;

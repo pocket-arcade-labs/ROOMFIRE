@@ -399,7 +399,7 @@
 }
 .rf-seg__item {
     flex-grow: 1; flex-basis: 0; min-width: 122px; align-items: center; justify-content: center; margin-left: 6px; /* 6: optical, the inner corners nest in the plate's 6 radius */
-    border-radius: 4px; color: var(--rf-ink-2); padding: var(--rf-sp-8) var(--rf-sp-24);
+    border-radius: 4px; color: var(--rf-ink-2); padding: var(--rf-sp-8) var(--rf-sp-12);
 }
 /* items are 82 inside the 96 control and at least 122 wide; picks also take half of each 6 gap: 128 or more */
 .rf-seg__hit { top: -24px; bottom: -24px; left: -3px; right: -3px; }
@@ -408,6 +408,9 @@
 .rf-seg__item--icon { flex-direction: row; }
 .rf-seg__icon { margin-right: var(--rf-sp-12); }
 .rf-seg__text { letter-spacing: 4.69px; white-space: normal; -unity-text-align: middle-center; }
+/* in a list row the labels track 1 (settings_v2), and the items keep 12 of side padding: Unity wraps a
+   word that is wider than its line inside the word, and STANDARD needs about 156 of a 190 item */
+.rf-lrow .rf-seg__text { letter-spacing: 3.125px; }
 /* TEXT SIZE's own control shows the three sizes ("Aa" at 32, 38, 45), whatever the current size */
 .rf-seg__text.rf-seg__text--s0 { font-size: 32px; letter-spacing: 0; }
 .rf-seg__text.rf-seg__text--s1 { font-size: 38px; letter-spacing: 0; }
@@ -648,6 +651,12 @@
 .rtl .rf-seat--open .rf-icon { margin-right: 0; margin-left: var(--rf-sp-12); }
 .rtl .rf-arplate__count { margin-left: 0; margin-right: var(--rf-sp-12); }
 .rtl .rf-mode__best .rf-icon { margin-right: 0; margin-left: var(--rf-sp-8); }
+/* cards read from the right edge too: the mode's glyph and name, the weapon's name (its class line is an
+   eyebrow, already right), the mode's padding mirrored; a left-aligned name over a right-aligned rule read
+   as two cards in one */
+.rtl .rf-mode { padding-left: var(--rf-sp-16); padding-right: var(--rf-sp-24); }
+.rtl .rf-mode__icon { align-self: flex-end; }
+.rtl .rf-mode__name, .rtl .rf-weapon__name { -unity-text-align: upper-right; }
 .rtl .rf-stepper__ctl { margin-left: 0; margin-right: auto; }
 .rtl .rf-pstep__step .rf-icon { margin-right: 0; margin-left: var(--rf-sp-8); }
 .rtl .rf-pstep__meter { margin-left: 0; margin-right: var(--rf-sp-24); }
