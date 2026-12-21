@@ -12,10 +12,16 @@ bakes or exports.
 """
 import math
 
+import os
+import sys
+
 import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "v2"))
+import meshcheck  # noqa: E402  (the gate's definition of degenerate and sliver triangles)
 
 TAU = 2.0 * math.pi
 
@@ -628,31 +634,13 @@ def tri_count(o):
     return sum(len(p.vertices) - 2 for p in o.data.polygons)
 
 
-def health(o, weld_mm=0.01, sliver_deg=1.0):
-    """Triangles, open and non-manifold edges after a weld, degenerate triangles (the gate's
-    definition: two corners weld at weld_mm) and slivers (smallest angle under sliver_deg). Coordinates
-    are taken in Blender units = mm (call before to_metres, or pass weld_mm in units)."""
+def health(o, weld_mm=0.01, sliver_deg=1.0, min_area_mm2=1e-4):
+    """Triangles, open and non-manifold edges after a weld, degenerate triangles and slivers, by gate
+    v2's own definitions (v2/meshcheck.py: shortest edge under weld_mm or area under min_area_mm2;
+    smallest angle under sliver_deg) and the sliver share. Coordinates are taken in Blender units = mm
+    (call before to_metres, or pass the limits in units)."""
     co, tri = arrays(o, world=False)
-    if len(tri) == 0:
-        return {"tris": 0, "open_edges": 0, "nonmanifold_edges": 0, "degenerate_tris": 0, "sliver_tris": 0}
-    key = np.round(co / weld_mm).astype(np.int64)
-    _, inv = np.unique(key, axis=0, return_inverse=True)
-    inv = inv.ravel()
-    t = inv[tri]
-    good = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 2] != t[:, 0])
-    tg = t[good]
-    e = np.sort(np.concatenate([tg[:, [0, 1]], tg[:, [1, 2]], tg[:, [2, 0]]]), axis=1)
-    _, cnt = np.unique(e, axis=0, return_counts=True)
-    p = co[tri]
-    a, b, c = p[:, 1] - p[:, 0], p[:, 2] - p[:, 1], p[:, 0] - p[:, 2]
-
-    def ang(u, v):
-        nu, nv = np.linalg.norm(u, axis=1), np.linalg.norm(v, axis=1)
-        cs = np.einsum("ij,ij->i", u, v) / np.maximum(nu * nv, 1e-30)
-        return np.degrees(np.arccos(np.clip(cs, -1, 1)))
-    mins = np.minimum(np.minimum(ang(a, -c), ang(b, -a)), ang(c, -b))
-    return {"tris": int(len(tri)), "open_edges": int((cnt == 1).sum()), "nonmanifold_edges": int((cnt > 2).sum()),
-            "degenerate_tris": int((~good).sum()), "sliver_tris": int((good & (mins < sliver_deg)).sum())}
+    return meshcheck.summary(co, tri, weld_mm, min_area_mm2, sliver_deg)
 
 
 def bbox(o):
