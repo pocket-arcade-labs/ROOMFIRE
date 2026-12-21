@@ -1748,25 +1748,25 @@
    "metallic": 0,
    "albedo_linear": {
     "target_rgb": [
-     0.2,
-     0.14,
-     0.08
+     0.2015,
+     0.1535,
+     0.1052
     ],
     "lum_range": [
      0.12,
      0.18
     ],
-    "target_lum": 0.148,
-    "target_Lstar": 45.4,
+    "target_lum": 0.1602,
+    "target_Lstar": 47.0,
     "target_ab": [
-     3.6,
-     16.7
+     2.8,
+     12.2
     ],
-    "chroma": 17.1,
+    "chroma": 12.5,
     "srgb8_for_reference": [
      124,
-     105,
-     80
+     109,
+     91
     ]
    },
    "roughness": {
@@ -1807,7 +1807,7 @@
      "where": "joint creases, along seams, between the knuckle-guard segments"
     }
    },
-   "tint_notes": "Coyote/tan: R/B 2.2 to 2.8, chroma C* 14 to 22 (table coyote variant). Never neutral grey.",
+   "tint_notes": "Coyote/tan, dusty: chroma C* about 12 (FPHands v2 round 1: the C* 17 first cut read ochre-orange under the warm room estimate against the grey-tan reference). Never neutral grey.",
    "source": "docs/art/reference/Hands/materials.json glove.glove_stretch (coyote scheme, brief.md)"
   },
   "glove_synthleather_coyote": {
@@ -1816,25 +1816,25 @@
    "metallic": 0,
    "albedo_linear": {
     "target_rgb": [
-     0.215,
-     0.16,
-     0.105
+     0.2163,
+     0.1746,
+     0.1266
     ],
     "lum_range": [
      0.14,
      0.2
     ],
-    "target_lum": 0.168,
-    "target_Lstar": 48.0,
+    "target_lum": 0.18,
+    "target_Lstar": 49.5,
     "target_ab": [
-     3.1,
-     13.6
+     1.9,
+     10.7
     ],
-    "chroma": 14.0,
+    "chroma": 10.9,
     "srgb8_for_reference": [
      128,
-     111,
-     91
+     116,
+     100
     ]
    },
    "roughness": {
@@ -1941,25 +1941,25 @@
    "metallic": 0,
    "albedo_linear": {
     "target_rgb": [
-     0.23,
-     0.165,
-     0.095
+     0.2238,
+     0.1787,
+     0.1218
     ],
     "lum_range": [
      0.14,
      0.2
     ],
-    "target_lum": 0.174,
-    "target_Lstar": 48.7,
+    "target_lum": 0.1842,
+    "target_Lstar": 50.0,
     "target_ab": [
-     3.3,
-     17.2
+     1.7,
+     12.5
     ],
-    "chroma": 17.5,
+    "chroma": 12.6,
     "srgb8_for_reference": [
-     132,
-     113,
-     87
+     130,
+     117,
+     98
     ]
    },
    "roughness": {
@@ -1997,25 +1997,25 @@
    "metallic": 0,
    "albedo_linear": {
     "target_rgb": [
-     0.15,
-     0.11,
-     0.068
+     0.1479,
+     0.1181,
+     0.0818
     ],
     "lum_range": [
      0.09,
      0.14
     ],
-    "target_lum": 0.115,
-    "target_Lstar": 40.5,
+    "target_lum": 0.1218,
+    "target_Lstar": 41.5,
     "target_ab": [
-     2.7,
-     13.4
+     1.6,
+     10.5
     ],
-    "chroma": 13.7,
+    "chroma": 10.7,
     "srgb8_for_reference": [
-     108,
-     93,
-     74
+     107,
+     96,
+     81
     ]
    },
    "roughness": {
@@ -2053,25 +2053,25 @@
    "metallic": 0,
    "albedo_linear": {
     "target_rgb": [
-     0.13,
-     0.095,
-     0.06
+     0.1268,
+     0.1003,
+     0.0697
     ],
     "lum_range": [
      0.08,
      0.12
     ],
-    "target_lum": 0.1,
-    "target_Lstar": 37.8,
+    "target_lum": 0.1037,
+    "target_Lstar": 38.5,
     "target_ab": [
-     2.8,
-     12.4
+     1.7,
+     10.0
     ],
-    "chroma": 12.7,
+    "chroma": 10.1,
     "srgb8_for_reference": [
-     101,
-     87,
-     69
+     100,
+     89,
+     75
     ]
    },
    "roughness": {
@@ -2110,25 +2110,25 @@
    "metallic": 0,
    "albedo_linear": {
     "target_rgb": [
-     0.25,
-     0.19,
-     0.12
+     0.2421,
+     0.2012,
+     0.1457
     ],
     "lum_range": [
      0.17,
      0.23
     ],
-    "target_lum": 0.198,
-    "target_Lstar": 51.6,
+    "target_lum": 0.2059,
+    "target_Lstar": 52.5,
     "target_ab": [
-     2.5,
-     15.2
+     1.2,
+     11.0
     ],
-    "chroma": 15.4,
+    "chroma": 11.1,
     "srgb8_for_reference": [
-     137,
-     121,
-     97
+     135,
+     124,
+     107
     ]
    },
    "roughness": {
@@ -2159,25 +2159,25 @@
    "metallic": 0,
    "albedo_linear": {
     "target_rgb": [
-     0.06,
-     0.045,
-     0.032
+     0.1557,
+     0.1242,
+     0.0881
     ],
     "lum_range": [
-     0.04,
-     0.08
+     0.108,
+     0.148
     ],
-    "target_lum": 0.047,
-    "target_Lstar": 25.9,
+    "target_lum": 0.1283,
+    "target_Lstar": 42.5,
     "target_ab": [
-     2.3,
-     7.6
+     1.8,
+     10.2
     ],
-    "chroma": 7.9,
+    "chroma": 10.3,
     "srgb8_for_reference": [
-     69,
-     60,
-     50
+     110,
+     99,
+     84
     ]
    },
    "roughness": {
@@ -2200,7 +2200,7 @@
      ]
     }
    },
-   "tint_notes": "Dark earth, same hue as the leather; it reads as texture, not as a second colour.",
+   "tint_notes": "The print's recessed cells: about 7 L* under the leather, same hue. The pattern reads mostly through relief and roughness (textile.py), not as dark ink lines.",
    "source": "docs/art/reference/Hands/materials.json glove.glove_grip_print (coyote scheme, brief.md)"
   },
   "sleeve_hookloop": {
@@ -2681,7 +2681,7 @@
   "WaspVK9": {
    "real_type": "M9-pattern service pistol",
    "parts": {
-    "slide": "resin_coat",
+    "slide": "resin_coat (batch: luminance x1.2; the baked resin reads a shade lighter and flatter than the anodised frame)",
     "frame (default)": "anod_type2",
     "barrel": "phosphate (hood and muzzle seen)",
     "muzzle": "phosphate (the barrel's muzzle end, seen past the slide)",
