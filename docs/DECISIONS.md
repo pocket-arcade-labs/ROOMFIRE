@@ -3648,11 +3648,15 @@ Format: date — decision — why.
       strap and tab, and a ranger-green ripstop sleeve. The sleeve now runs
       from inside the cuff to 262 mm with a rolled hem, a cuff tab and a
       closed end, so no cut end shows in any first-person pose
-      (fp_anim_check: 0 failing frames). Coyote is the default; the finish
-      names live in `tools/art/texture/finishes.json` (FPHands block).
-    - Why coyote: v1's dark gloves sat 2 to 4.5 L* off the black weapons in
-      the room and merged with them. On screen the v2 hands are 6.4 to 12.0
-      L* (median) above the weapon in the reference room.
+      (fp_anim_check: 0 failing frames). Coyote is proposed, pending the
+      owner's approval at checkpoint #12 (122): it is what the build makes
+      by default; `make.py --scheme charcoal` makes the old dark scheme.
+      The finish names live in `tools/art/texture/finishes.json` (FPHands
+      block).
+    - Why coyote is proposed: v1's dark gloves sat 2 to 4.5 L* off the
+      black weapons in the room and merged with them. On screen the v2
+      hands are 6.4 to 12.0 L* (median) above the weapon in the reference
+      room.
     - `gate_hands.py` holds the hands to the v2 gate's finish, pair and
       ASTC checks, plus their own: at most 8000 triangles; texture memory at
       most 10.2 MiB (119 counts the hands at 10.1); hands at least 6 L*
@@ -3671,3 +3675,46 @@ Format: date — decision — why.
       on black since 77234cc (its specular anti-aliasing pass reuses the
       name `back`). The light estimate and the L* stats are unaffected; the
       hands board composites the plate back from the mask for display.
+
+121. **2026-12-21 — CorvinAR7 v2: the M4-pattern carbine rebuilt on the v2
+    pipeline, shipped with gate v2 fails it cannot clear alone.** Plan B2's
+    rifle item; builds on the v2 pipeline (117) and its game side (119).
+    - Source: `tools/art/blender/v2/corvin/` (`make.py` runs build, bake,
+      seen, compose, gate, board and an opt-in ship from one entry point;
+      deterministic). Parts are recipes (`parts.py`) that one tree builds
+      as the SDF high and the budgeted low. 11990 of 15000 triangles, 0
+      degenerate, 0.7 % slivers; 6674 (56 %) on what the first-person
+      camera sees (upper receiver 2332, handguard 3352, rear sight 718,
+      charging handle 272). Silhouette IoU side 0.981, top 0.958, front
+      0.888. 4K maps, 40.3 MiB at the shipped ASTC blocks.
+    - Moving parts are separate nodes with pivots: charging handle, bolt
+      carrier, dust cover, magazine, trigger, selector, magazine release,
+      bolt catch, and the sights and stock (not driven). Socket changes:
+      muzzle on the flash hider's face (z 0.5166, was 0.5024, 14 mm short),
+      lengthM 0.8205; hip, aim, eject, hand and sight points unchanged. Rig
+      changes against v1: bolt catch axis sign (its top now lifts, per the
+      pack), dust cover hinge outboard of the wall with 175 degrees of
+      travel (was 110), trigger pivot on its pin, selector 180 degrees
+      (SAFE, SEMI at 90, AUTO at 180), magazine release pivot on the new
+      button.
+    - Lows keep their surface: a low variant whose area changes by more
+      than 0.1 % is rejected, and long thin faces are split by vertices on
+      their edges only. Kit `core.split_long_faces` joins its cuts across a
+      concave n-gon and had closed the lower 6 mm of the ejection port with
+      a zero-thickness double wall.
+    - The bake holds the highs collapsed to per-part caps (about 3.9 M
+      triangles): bake_masks at 8.2 M was killed for memory at about 6 GB.
+      Cycles time is the scene sync, about 3 min a pass at 1K and 4.5 to 7
+      min at 4K.
+    - Gate v2 at 4K: bake error 0.33 % (pass) with 7 failing flat islands
+      (magazine side 10 cm2 and handguard rail base 5 cm2 unseen, three thin
+      filleted strips on the upper); hf_normal phosphate 0.73 deg against
+      1.0 (the compose micro is capped at 0.05 mm at the barrel's 4 to 5
+      px/mm); wear in the hand contact 0.55 % but only 1.31x the rest
+      (1.5 needed); lumpiness 0.336 of the seen area (0.33 allowed); in
+      room the highlight span is 10.6 L* (12 needed) and anodize against
+      phosphate is 0.8 L* apart. Triangles, silhouette, rig, finishes,
+      contrast, aim view and memory pass. Shipped because it replaces a v1
+      model that is further from the type; the fails go to the next round
+      (texel density on the phosphate parts, the strips' fillets, the
+      finish table's anodize gloss).
