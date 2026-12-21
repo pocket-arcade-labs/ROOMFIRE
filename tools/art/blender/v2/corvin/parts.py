@@ -39,7 +39,11 @@ BC_PIN = (-12.8, -15.5)             # bolt-catch roll pin axis (x, z), along y
 # turned its 175 degrees would sit 2 mm inside the receiver; at 14.0 (1.2 mm off the pack, the gate
 # allows 3) it hangs outside the wall and the magazine well (x 13.2) as on the photo
 DC_HINGE_X = 14.0
-W_FCG, W_MW, W_FLARE = 11.2, 13.2, 14.3
+W_FCG, W_MW, W_FLARE = 11.2, 13.2, 15.4   # flare: a 2.2 mm lip round the well's mouth (round 1 review)
+# Edge breaks of the highs (round 1 review: the hip frame's highlight span was 10.6, the gate asks 12;
+# a 0.3 mm round is a pixel at hip and the specular AA swallows it). Machined hard-coat edges carry a
+# 0.4 to 0.6 mm break; the normal map carries them a little over that so they read on a phone.
+EB_BODY, EB_SMALL = 0.6, 0.45
 LOWER_REAR, TOWER_FRONT = -81.3, -77.0
 UPPER_REAR, UPPER_REAR_TOP, UPPER_FRONT = -77.0, -81.3, 114.72
 RAIL_REAR = -75.6                   # the receiver rail's rear end (mask: the ledge behind it is the charging handle)
@@ -185,7 +189,7 @@ def upper_recipe(L):
     rail = Solid("up_rail", lambda hi: rails.picatinny(RAIL_REAR, UPPER_FRONT, phase=RAIL_PHASE, top_z=RT, base_z=20.4, end_chamfer=1.0,
                                                        name="up_rail", slots=False))
     fa = Solid("fa", lambda hi: fa_fairing("fa", S(hi, 64, 3 + 2 * L), S(hi, 16, 2 + L), S(hi, 128, 8 + 4 * L)))
-    defl = Solid("defl", lambda hi: deflector("defl", S(hi, 6, max(1, L - 1))))
+    defl = Solid("defl", lambda hi: deflector("defl", S(hi, 8, 2)))
     lug_slot = Solid("lug_slot", lambda hi: core.box("lug_slot", -6.6, 6.6, 104.0, 130.0, -40.0, PARTING + 0.4))
     bore = Solid("bore", lambda hi: bolt_bore("bore", UPPER_REAR_TOP - 5, UPPER_FRONT + 5, S(hi, 48, 6 + 2 * L)))
     slots = Solid("slots", lambda hi: rails.picatinny_slot_cutters(RAIL_REAR, UPPER_FRONT, RAIL_PHASE, RT))
@@ -199,13 +203,13 @@ def upper_recipe(L):
     rod = hi_only(Solid("rod", lambda hi: cyl_y("rod", 1.0, 20.5, 108.0, DC_HINGE_X, 0.0, 24)))
     pivot_hole = hi_only(Solid("pivot_hole", lambda hi: cyl_x("pivot_hole", 3.2, -30, 30, PIVOT[0], PIVOT[1], 48)))
     tree = Union(Solid("up_body", body), rail, fillet=0.6)
-    tree = Union(tree, fa, Break(defl, 0.6), fillet=2.4)
+    tree = Union(tree, fa, Break(defl, 1.2), fillet=2.4)
     tree = Union(tree, hinge, fillet=0.5)
     tree = Sub(tree, lug_slot, bore, slots, notch)
     tree = Sub(tree, port, fa_bore, fillet=0.6)
     tree = Sub(tree, pivot_hole)
     tree = Union(tree, rod)
-    return Break(tree, 0.28)
+    return Break(tree, EB_BODY)
 
 
 # ============================================================================= lower receiver
@@ -238,8 +242,8 @@ def magwell_side(n):
 
 def magwell_section(n):
     """Section (x, z offset from the mouth): the flare lip at the mouth, the walls above."""
-    return core.rounded([(-W_FLARE, -64.5), (W_FLARE, -64.5), (W_FLARE, -62.0, 1.2), (W_MW, -58.0, 4.0), (W_MW, -20.0),
-                         (-W_MW, -20.0), (-W_MW, -58.0, 4.0), (-W_FLARE, -62.0, 1.2)], n)
+    return core.rounded([(-W_FLARE, -64.5), (W_FLARE, -64.5), (W_FLARE, -62.4, 1.2), (W_MW + 0.4, -59.0, 2.0), (W_MW, -55.0, 4.0), (W_MW, -20.0),
+                         (-W_MW, -20.0), (-W_MW, -55.0, 4.0), (-W_MW - 0.4, -59.0, 2.0), (-W_FLARE, -62.4, 1.2)], n)
 
 
 def guard_side(n):
@@ -259,8 +263,8 @@ def guard_opening(n):
 def fence_outline(n):
     """Magazine-release fence: a crescent rib round the button's lower half (right side)."""
     c = MAG_REL
-    outer = core.arc(c, 9.6, 160.0, 380.0, max(3, 3 * n))
-    inner = core.arc(c, 6.2, 380.0, 160.0, max(3, 3 * n))
+    outer = core.arc(c, 9.4, 150.0, 390.0, max(4, 3 * n))
+    inner = core.arc(c, 5.6, 390.0, 150.0, max(4, 3 * n))
     return core.dedupe(outer + inner)
 
 
@@ -273,7 +277,7 @@ def lower_recipe(L):
                                                       px("mw_side", magwell_side(S(hi, 8, L)), -30, 30)]))
     guard = Solid("guard", lambda hi: px("guard", guard_side(S(hi, 6, L)), -6.3, 6.3))
     opening = Solid("opening", lambda hi: px("opening", guard_opening(S(hi, 6, L)), -20.0, 20.0))
-    fence = Solid("fence", lambda hi: px("fence", fence_outline(S(hi, 6, L)), W_FCG - 0.5, W_FCG + 2.2))
+    fence = Solid("fence", lambda hi: px("fence", fence_outline(S(hi, 6, L)), W_FCG - 0.5, W_FCG + 2.8))
     ears = Solid("bc_ears", lambda hi: [core.prism("bc_ear%d" % k, core.rounded([(-10.0, -19.6), (-16.4, -19.6, 3.8), (-16.4, -11.4, 3.8),
                                                                                   (-10.0, -11.4)], S(hi, 8, 1)), y, y + 4.0, "y")
                                         for k, y in enumerate((19.0, 31.6))])
@@ -283,7 +287,7 @@ def lower_recipe(L):
                                                              (-62.4, core.rrect(-11.45, 11.45, 38.0, 105.6, 2.5, S(hi, 6, 1))),
                                                              (-55.0, core.rrect(-11.45, 11.45, 38.0, 105.6, 2.5, S(hi, 6, 1)))]))
     tslot = Solid("tslot", lambda hi: rbox("tslot", -3.4, 3.4, -6.0, 10.0, -60.0, -36.0, 1.2, S(hi, 4, 1)))
-    rpocket = hi_only(Solid("rel_pocket", lambda hi: core.box("rel_pocket", 12.6, 20.0, 29.0, 41.4, -33.0, -20.8)))
+    rpocket = hi_only(Solid("rel_pocket", lambda hi: cyl_x("rel_pocket", 5.0, W_FCG - 0.6, 20.0, MAG_REL[0], MAG_REL[1], 64)))
     # pin ends where nothing of the pins part covers them (the right side; the hip camera does not see it)
     def right_pins(hi):
         out = []
@@ -300,7 +304,7 @@ def lower_recipe(L):
     tree = Sub(tree, well, funnel, tslot, opening, rpocket)
     tree = Union(tree, ears, fillet=0.8)
     tree = Union(tree, pins)
-    return Break(tree, 0.3)
+    return Break(tree, EB_BODY)
 
 
 # ============================================================================= pins, screws, forward assist (black oxide)
@@ -317,25 +321,25 @@ def pins_recipe(L):
                 # the high's 6.35 shank 3.9 mm in: the low's inner end matches it (an inner face short of the
                 # shank cast its cage rays from inside the high and baked inverted)
                 o = lathe_x(tag, [(x0 + 3.9, 0.0), (x0 + 3.9, 3.175), (x0 - 0.1, 3.175), (x0 - 0.1, 4.7), (x0 - 1.25, 4.7),
-                                  (x0 - 1.6, 4.2), (x0 - 1.6, 0.0)], 10, y, z)
+                                  (x0 - 1.6, 4.2), (x0 - 1.6, 0.0)], 24, y, z)
             out.append(o)
         for (y, z), tag in ((HAMMER, "hammer"), (TRIGGER, "trigger_pin")):
             if hi:
                 o = fasteners.pin(3.91, 4.0, proud=0.3, name=tag, dimple=0.2 if tag == "trigger_pin" else 0.0)
                 core.place(o, (-W_FCG, y, z), (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
             else:
-                o = lathe_x(tag, [(-W_FCG + 3.7, 0.0), (-W_FCG + 3.7, 1.95), (-W_FCG - 0.3, 1.95), (-W_FCG - 0.3, 0.0)], 8, y, z)
+                o = lathe_x(tag, [(-W_FCG + 3.7, 0.0), (-W_FCG + 3.7, 1.95), (-W_FCG - 0.3, 1.95), (-W_FCG - 0.3, 0.0)], 16, y, z)
             out.append(o)
         # the selector shaft's end on the right (static: nothing in the game turns the selector)
         out.append(lathe_x("sel_end", [(W_FCG - 0.4, 0.0), (W_FCG - 0.4, 4.3), (W_FCG + 0.35, 4.3), (W_FCG + 0.55, 4.1), (W_FCG + 0.55, 0.0)],
-                           S(hi, 48, 8), SELECTOR[0], SELECTOR[1]))
+                           S(hi, 48, 20), SELECTOR[0], SELECTOR[1]))
         # forward assist button: the plunger's round face on the right side
-        fa = lathe_y("fa_button", [(-62.0, 0.0), (-62.0, 5.3), (-74.0, 5.3), (-74.5, 4.8), (-74.6, 0.0)], S(hi, 64, 12),
+        fa = lathe_y("fa_button", [(-62.0, 0.0), (-62.0, 5.3), (-75.6, 5.3), (-76.2, 4.7), (-76.4, 2.4), (-76.0, 0.0)], S(hi, 64, 24),
                      FA_AXIS[0], FA_AXIS[1])
         out.append(fa)
         return out
-    serr = hi_only(Solid("fa_serr", lambda hi: [cyl_y("fa_g%d" % k, 5.6, y, y + 0.7, FA_AXIS[0], FA_AXIS[1], 48)
-                                                for k, y in enumerate((-72.6, -71.2, -69.8))]))
+    serr = hi_only(Solid("fa_serr", lambda hi: [lathe_y("fa_g%d" % k, [(y, 4.75), (y + 0.7, 4.75), (y + 0.7, 6.5), (y, 6.5)], 64,
+                                                        FA_AXIS[0], FA_AXIS[1]) for k, y in enumerate((-75.0, -73.8, -72.6))]))
     return Sub(Solid("pins", heads), serr)
 
 
@@ -415,7 +419,7 @@ def charging_handle_recipe(L):
         return [T, body, shaft, latch]
     grip = hi_only(Solid("ch_grip", lambda hi: [core.box("chg%d" % k, -16.5 + 1.6 * k if k < 3 else 13.3 + 1.6 * (k - 3), -16.0 + 1.6 * k if k < 3 else 13.8 + 1.6 * (k - 3),
                                                          -84.6, -81.0, 12.0, 21.0) for k in range(5)]))
-    return Break(Sub(Solid("charging_handle", t), grip, fillet=0.2), 0.3)
+    return Break(Sub(Solid("charging_handle", t), grip, fillet=0.2), EB_SMALL)
 
 
 def dust_cover_recipe(L):
@@ -428,9 +432,12 @@ def dust_cover_recipe(L):
         sec = core.rounded(outer + inner, n)
         o = py("cover", sec, 25.5, 103.0)
         knuckle = cyl_y("knuckle", 1.9, 25.5, 103.0, DC_HINGE_X, 0.0, S(hi, 24, 6))
-        bump = rbox("latch", 13.8, 15.6, 29.0, 36.0, 9.0, 12.5, 0.8, S(hi, 4, 1))
-        return [o, knuckle, bump]
-    rib = hi_only(Solid("dc_rib", lambda hi: rbox("dc_rib", 14.2, 15.1, 44.0, 96.0, 4.8, 7.2, 1.0, 4)))
+        # the latch: a round stud standing out of the cover near its rear edge
+        latch = cyl_x("latch", 2.3, 13.6, 16.2, 31.0, 10.4, S(hi, 32, 10))
+        return [o, knuckle, latch]
+    # the pressed stiffening panel: a raised field with a rib along its middle
+    rib = hi_only(Solid("dc_rib", lambda hi: [rbox("dc_panel", 14.2, 15.0, 41.0, 98.0, 3.0, 9.2, 1.5, 6),
+                                              rbox("dc_rib", 14.6, 15.4, 44.0, 95.0, 5.4, 6.8, 0.7, 4)]))
     rod_hole = hi_only(Solid("dc_rod", lambda hi: cyl_y("dc_rod", 1.0, 20.0, 110.0, DC_HINGE_X, 0.0, 24)))
     return Break(Sub(Union(Solid("dust_cover", cover), rib, fillet=0.6), rod_hole), 0.25)
 
@@ -482,17 +489,19 @@ def _line_hits(poly, p, d):
     return out
 
 
-def grip_body(hi):
+def grip_body(hi, L=4):
     """A2 grip: sections across the slanted axis fitted to the side outline at each station (round
-    front strap, fuller back strap, 22.4 wide), lofted, then cut by the side outline itself."""
-    n = S(hi, 8, 1)
+    front strap, fuller back strap, 22.4 wide), lofted, then cut by the side outline itself. The low's
+    stations and corner rounds follow its level (round 1 review: 6 stations and square corners made
+    a 240-triangle grip with dents)."""
+    n = S(hi, 8, 1 + L // 2)
     side_pts = grip_side(n)
     av = (math.sin(GRIP_TILT), math.cos(GRIP_TILT))          # axis, up and forward (y, z)
     wv = (math.cos(GRIP_TILT), -math.sin(GRIP_TILT))         # across, toward the front strap
     rel = [((q[0] - GRIP_C[0]) * av[0] + (q[1] - GRIP_C[1]) * av[1], (q[0] - GRIP_C[0]) * wv[0] + (q[1] - GRIP_C[1]) * wv[1])
            for q in side_pts]
     u0, u1 = min(r[0] for r in rel) - 1.0, max(r[0] for r in rel) + 1.0
-    stations = S(hi, 40, 6)
+    stations = S(hi, 40, 6 + 4 * L)
     us = [u0 + (u1 - u0) * k / (stations - 1) for k in range(stations)]
     slab = 0.5 * (u1 - u0) / (stations - 1) + 0.5
     secs = []
@@ -508,7 +517,7 @@ def grip_body(hi):
         hw = 11.2 if u > 30 else 11.6 if u > -40 else 10.6
         rf = min(7.5, depth * 0.3, hw - 0.5)
         rb = min(9.0, depth * 0.35, hw - 0.5)
-        secs.append((u, core.rounded([(-hw, w0, rb), (hw, w0, rb), (hw, w1, rf), (-hw, w1, rf)], S(hi, 8, 1))))
+        secs.append((u, core.rounded([(-hw, w0, rb), (hw, w0, rb), (hw, w1, rf), (-hw, w1, rf)], S(hi, 8, 1 + L // 2))))
     o = core.loft("grip_loft", secs)
     m = Matrix(((1.0, 0.0, 0.0, 0.0), (0.0, wv[0], av[0], GRIP_C[0]), (0.0, wv[1], av[1], GRIP_C[1]), (0.0, 0.0, 0.0, 1.0)))
     o.data.transform(m)
@@ -517,8 +526,41 @@ def grip_body(hi):
     return core.intersect("grip", [o, side])
 
 
+def grip_checker(sgn):
+    """A2 side checkering: V grooves at +-45 degrees to the grip's axis, 1.4 mm pitch, 0.45 mm deep,
+    on both side panels (bake detail; the panel's outline is the intersection below)."""
+    out = []
+    av = (math.sin(GRIP_TILT), math.cos(GRIP_TILT))
+    wv = (math.cos(GRIP_TILT), -math.sin(GRIP_TILT))
+    d = (av[0] + sgn * wv[0], av[1] + sgn * wv[1])
+    ln = math.hypot(*d)
+    d = (d[0] / ln, d[1] / ln)
+    nrm = (-d[1], d[0])
+    for k in range(-26, 27):
+        c = (GRIP_C[0] + nrm[0] * 1.4 * k, GRIP_C[1] + nrm[1] * 1.4 * k)
+        a, b = (c[0] - d[0] * 60, c[1] - d[1] * 60), (c[0] + d[0] * 60, c[1] + d[1] * 60)
+        w = 0.28
+        q = [(a[0] - nrm[0] * w, a[1] - nrm[1] * w), (b[0] - nrm[0] * w, b[1] - nrm[1] * w),
+             (b[0] + nrm[0] * w, b[1] + nrm[1] * w), (a[0] + nrm[0] * w, a[1] + nrm[1] * w)]
+        for x0, x1 in ((10.75, 15.0), (-15.0, -10.75)):
+            out.append(px("gk", q, x0, x1))
+    return out
+
+
+def grip_panel(hi):
+    """The checkered field: the grip's side between the guard's hook and the bottom, short of the
+    front and back straps (the panel on the A2's sides, photo)."""
+    pts = core.rounded([(-24.0, -50.0, 3.0), (-36.0, -50.0, 3.0), (-52.0, -60.0, 4.0), (-96.0, -128.0, 5.0), (-84.0, -136.0, 5.0),
+                        (-62.0, -136.0, 5.0), (-49.0, -124.0, 4.0), (-35.0, -96.0, 4.0), (-28.0, -78.0, 4.0)], 4)
+    return px("g_panel", pts, -20.0, 20.0)
+
+
 def grip_recipe(L):
-    return Break(Solid("grip", grip_body), 1.8)
+    body = Solid("grip", lambda hi: grip_body(hi, L))
+    # one cutter per groove direction (the two sets cross: one exact union of both would be slow)
+    chk = [hi_only(Inter(Solid("g_checker%d" % (k + 1), lambda hi, sg=sg: grip_checker(sg)), Solid("g_panel%d" % (k + 1), grip_panel)))
+           for k, sg in enumerate((-1, 1))]
+    return Break(Sub(Break(body, 1.8), *chk, fillet=0.12), 0.15)
 
 
 def stock_side(n):
@@ -549,7 +591,14 @@ def stock_recipe(L):
                                                                       (-285.0, -29.0, 2.5)], S(hi, 6, 1)), -30, 30))
     butt_pad = hi_only(Solid("st_pad", lambda hi: [core.box("pd%d" % k, -21.5, 21.5, -305.0, -303.4, 10.0 - 4.0 * k, 11.6 - 4.0 * k)
                                                    for k in range(28)]))
-    tree = Sub(Solid("stock", body), bore, sling, butt_pad)
+    # the position lock's lever under the tube housing (round 1 review: the stock read as a slab)
+    lever = Solid("st_lever", lambda hi: [rbox("st_lever", -4.2, 4.2, -161.0, -139.0, -28.6, -23.0, 2.0, S(hi, 6, 1)),
+                                          cyl_x("st_lever_pin", 2.2, -5.0, 5.0, -141.5, -26.0, S(hi, 24, 8))])
+    # the cheek weld's flat and the housing's side panels (shallow, bake detail)
+    flats = hi_only(Solid("st_flats", lambda hi: [px("st_cheek%d" % k, core.rounded([(-236.0, 15.0, 3.0), (-172.0, 15.0, 3.0), (-172.0, 3.0, 3.0),
+                                                                                    (-236.0, 3.0, 3.0)], 4), x0, x1)
+                                                  for k, (x0, x1) in enumerate(((17.3, 30.0), (-30.0, -17.3)))]))
+    tree = Sub(Union(Solid("stock", body), lever, fillet=1.0), bore, sling, butt_pad, flats)
     return Break(Close(tree, 1.0), 2.0)
 
 
@@ -577,7 +626,7 @@ def buffer_recipe(L):
             out.append(c)
         return out
     holes = hi_only(Solid("pos_holes", lambda hi: [core.cylinder("ph%d" % k, 1.6, -18.0, -15.0, 24, "z", (0.0, -146.0 - 16.5 * k)) for k in range(6)]))
-    return Break(Sub(Solid("buffer", parts), Solid("notches", notches), holes), 0.3)
+    return Break(Sub(Solid("buffer", parts), Solid("notches", notches), holes), EB_SMALL)
 
 
 # ============================================================================= handguard, barrel, muzzle
@@ -620,8 +669,8 @@ def handguard_recipe(L):
                                                                HG_BOTTOM + 1.0, "z") for yc in HG_SLOTS[1:-1]]))
     tree = Union(Solid("hg_shell", shell), fillet=0.6)
     tree = Sub(tree, bore, slots)
-    tree = Sub(tree, Solid("hg_side_slots", side_slots), bottom, fillet=0.5)
-    return Break(tree, 0.3)
+    tree = Sub(tree, Solid("hg_side_slots", side_slots), bottom, fillet=0.8)
+    return Break(tree, EB_BODY)
 
 
 def flash_hider(hi, L):
@@ -654,7 +703,7 @@ def barrel_recipe(L):
         gas = rbox("gas_block", -10.0, 10.0, 296.0, 318.0, -2.0, 19.0, 3.0, S(hi, 4, 1))
         tube = cyl_y("gas_tube", 2.4, 118.0, 300.0, 0.0, 15.5, S(hi, 16, 6))
         return [b, gas, tube, flash_hider(hi, L)]
-    return Break(Solid("barrel", barrel), 0.25)
+    return Break(Solid("barrel", barrel), 0.4)
 
 
 # ============================================================================= sights
@@ -690,7 +739,7 @@ def sight_rear_recipe(L):
     aperture = Solid("rs_aperture", lambda hi: cyl_y("rs_ap", 2.6, -40.0, -20.0, 0.0, SIGHT_Z, S(hi, 48, 8 + 4 * L)))
     knurl = hi_only(Solid("rs_knurl", lambda hi: [turn(core.box("kn", 14.0, 16.0, -30.25, -29.75, 51.0, 54.0), 360.0 * k / 24, "X", (0.0, -30.0, 47.0))
                                                   for k in range(24)]))
-    return Break(Sub(Solid("sight_rear", parts), aperture, knurl, fillet=0.3), 0.3)
+    return Break(Sub(Solid("sight_rear", parts), aperture, knurl, fillet=0.3), EB_SMALL)
 
 
 def sight_front_recipe(L):
@@ -709,7 +758,7 @@ def sight_front_recipe(L):
                                           px("fs_post_p", [(336.6, 49.0), (339.4, 49.0), (339.4, 67.0), (336.6, 67.0)], -2, 2)])
         hinge = cyl_x("fs_hinge", 3.0, -10.8, 10.8, 343.5, 41.0 + 2.6, S(hi, 32, 8))
         return [base, leaf, post, hinge] + lugs
-    return Break(Solid("sight_front", parts), 0.3)
+    return Break(Solid("sight_front", parts), EB_SMALL)
 
 
 # ============================================================================= magazine
@@ -724,21 +773,12 @@ MAG_FLOOR = [(63.0, -170.0, 2.0), (133.5, -151.0, 2.0), (133.0, -161.0, 2.0), (1
              (72.4, -183.5, 3.0), (66.0, -181.0, 2.0)]
 
 
-def mag_side(n, floor=False):
-    """Body side outline. floor: the low's, running down round the floorplate 1 mm inside it (the
-    high's plate overhangs the body by 1 mm, a step whose 1 mm band a 1.2 mm edge break rounds
-    away: the normal map carries it)."""
+def mag_side(n):
+    """Body side outline (pack magazine_edges); the floorplate is its own prism over the bottom."""
     rear = [(p[0], p[1], 2.0) for p in MAG_REAR[1:-1]]
     front = [(p[0], p[1], 2.0) for p in MAG_FRONT[1:-1]][::-1]
-    if floor:
-        src = [(p[0], p[1]) for p in MAG_FLOOR]
-        fl = core.offset_poly(src, -1.0)          # (offset_poly may reverse the order: match by distance)
-        inner = [min(fl, key=lambda q: (q[0] - a) ** 2 + (q[1] - b) ** 2) for a, b in src]
-        bottom = [(inner[k][0], inner[k][1], MAG_FLOOR[k][2]) for k in (6, 5, 4, 3, 2)]
-        pts = [(38.5, MAG_TOP)] + rear + bottom + front + [(105.1, MAG_TOP)]
-    else:
-        pts = [(38.5, MAG_TOP)] + rear + [(MAG_REAR[-1][0], MAG_REAR[-1][1], 3.0), (MAG_FRONT[-1][0], MAG_FRONT[-1][1], 3.0)] + \
-            front + [(105.1, MAG_TOP)]
+    pts = [(38.5, MAG_TOP)] + rear + [(MAG_REAR[-1][0], MAG_REAR[-1][1], 3.0), (MAG_FRONT[-1][0], MAG_FRONT[-1][1], 3.0)] + \
+        front + [(105.1, MAG_TOP)]
     return core.rounded(pts, n)
 
 
@@ -749,16 +789,23 @@ def magazine_recipe(L):
     def body(hi):
         n = S(hi, 6, 1)
         rnd = lathe_y("m_round", [(42.0, 0.0), (42.0, 4.6), (90.0, 4.6), (96.0, 3.0), (104.0, 1.2), (104.5, 0.0)], S(hi, 32, 8), 0.0, MAG_TOP)
-        if not hi:
-            return [px("m_side", mag_side(n, floor=True), -11.2, 11.2), rnd]
         side = px("m_side", mag_side(n), -11.2, 11.2)
-        # floorplate: the body's bottom end grown 1 mm all round, cut on the curve's local frame
-        fp = px("m_floor", core.rounded(MAG_FLOOR, n), -12.2, 12.2)
+        # floorplate: the body's bottom end grown 1 mm all round, in the low too (round 1 review: the
+        # plate's lip and tabs read in the reload view)
+        fp = px("m_floor", core.rounded(MAG_FLOOR, S(hi, 6, 2)), -12.2, 12.2)
         return [side, fp, rnd]
-    ribs = hi_only(Solid("m_ribs", lambda hi: [px("rib%d" % k, core.rounded(
-        [(55.0 + 6.0 * k, -70.0), (61.0 + 6.0 * k, -70.0), (72.0 + 8.0 * k, -150.0), (66.0 + 8.0 * k, -150.0)], 2), sx * 11.2 - 0.3, sx * 11.2 + 0.3)
-        for k in range(2) for sx in (-1, 1)]))
-    return Union(Break(Solid("magazine", body), 1.2), ribs, fillet=0.8)
+
+    def ribs(hi):
+        # the stamped side ribs (round 1 review: three a side, 0.8 mm proud, following the body's curve),
+        # in the low as well so the silhouette and the bake carry them
+        out = []
+        for k in range(3):
+            q = core.rounded([(52.0 + 9.0 * k, -68.0, 1.5), (56.0 + 9.0 * k, -68.0, 1.5), (73.0 + 10.0 * k, -152.0, 1.5),
+                              (69.0 + 10.0 * k, -152.0, 1.5)], S(hi, 4, 1))
+            for x0, x1 in ((10.9, 12.0), (-12.0, -10.9)):
+                out.append(px("rib%d" % k, q, x0, x1))
+        return out
+    return Break(Union(Solid("magazine", body), Solid("m_ribs", ribs), fillet=0.8), 0.6)
 
 
 # ============================================================================= the part table
@@ -787,10 +834,10 @@ PARTS = [
     Part("receiver_upper", "CorvinAR7_LOD0", upper_recipe, 3400, chamfer=0.0, voxel=0.14, density=8.0,
          keep_sharp=rail_teeth(RAIL_REAR, UPPER_FRONT, RT - 3.0)),
     Part("receiver_lower", "ReceiverLower", lower_recipe, 1300, chamfer=0.0, voxel=0.14, density=7.0),
-    Part("pins_screws", "Pins", pins_recipe, 320, chamfer=0.0, voxel=0.06, density=8.0),
+    Part("pins_screws", "Pins", pins_recipe, 900, chamfer=0.0, voxel=0.06, density=8.0),
     Part("handguard", "Handguard", handguard_recipe, 3400, chamfer=0.0, voxel=0.15, density=6.0,
          keep_sharp=rail_teeth(HG_Y[0], HG_Y[1], RT - 3.0)),
-    Part("barrel", "Barrel", barrel_recipe, 1300, angle=40.0, chamfer=0.0, voxel=0.12, density=5.0),
+    Part("barrel", "Barrel", barrel_recipe, 1300, angle=40.0, chamfer=0.0, voxel=0.12, density=6.6),
     Part("charging_handle", "ChargingHandle", charging_handle_recipe, 650, chamfer=0.0, voxel=0.1, density=8.0,
          motion=motion("slide", [0.0, -85.0, 25.0], [0.0, -1.0, 0.0], 80.0, "mm", locked=None)),
     Part("sight_rear", "SightRear", sight_rear_recipe, 1300, chamfer=0.0, voxel=0.1, density=8.0,
@@ -799,8 +846,8 @@ PARTS = [
          motion=motion("rotate", [0.0, 343.5, 41.0], [1.0, 0.0, 0.0], 90.0, "deg", test=([0.0, 338.0, 66.0], "aft"))),
     Part("magazine", "Magazine", magazine_recipe, 700, chamfer=0.0, voxel=0.15, density=4.5,
          motion=motion("slide", [0.0, 71.0, -64.0], [0.0, 0.0, -1.0], 150.0, "mm")),
-    Part("grip", "Grip", grip_recipe, 450, chamfer=0.0, voxel=0.15, density=4.5),
-    Part("stock", "Stock", stock_recipe, 650, chamfer=0.0, voxel=0.2, density=3.0,
+    Part("grip", "Grip", grip_recipe, 1000, chamfer=0.0, voxel=0.1, density=5.0),
+    Part("stock", "Stock", stock_recipe, 800, chamfer=0.0, voxel=0.2, density=3.0,
          motion=motion("slide", [0.0, -200.0, 0.0], [0.0, -1.0, 0.0], 82.6, "mm", rest_mm=33.0)),
     Part("buffer_tube", "BufferTube", buffer_recipe, 600, angle=40.0, chamfer=0.0, voxel=0.15, density=4.0),
     Part("bolt_carrier", "BoltCarrier", bolt_carrier_recipe, 260, angle=50.0, chamfer=0.0, voxel=0.12, density=5.0,
