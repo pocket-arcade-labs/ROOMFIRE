@@ -133,6 +133,7 @@
      0.0
     ],
     "travel_deg": 13.3,
+    "confidence": "estimate: the 13.3 deg is the angle between the two photographed hammer positions (travel.measured), not a measured full-cock swing; gate v2 rig_parts reports this motion as unmeasured",
     "frame": "numbers: pivot mm [right (pack Y), forward (pack X), up (pack Z)], axis in the same order; for a slide any point on its path is a pivot",
     "words": "rotate; Y (lateral)"
    },
@@ -143,9 +144,10 @@
     -19.9
    ],
    "travel": {
-    "deg_down_to_full_cock": 55,
-    "confidence": "low (estimate; full cock not photographed)",
-    "measured": "spur-hole positions in two photos: X 15.2 Z 0.9 (DoD) and X 20.0 Z 4.3 (M9 Left/Right), 13.3 deg apart about the pivot at X 28 Z -19.9. The DoD trigger sits at the single-action rest (tip 3.2 mm behind the M9 Left one, trigger rest_double_action), so the DoD hammer is cocked and the M9 Left/Right hammer down: the build rotates 13.3 deg between them. Unresolved (round 1 review): a full-cock swing of this pattern is usually quoted far larger, so the DoD position may be a half-cock or the photographed angle foreshortened; deg_down_to_full_cock stays an estimate until a photo of the hammer at full cock with the slide's rear face in view is in the pack"
+    "deg_photographed_positions": 13.3,
+    "deg_down_to_full_cock": null,
+    "confidence": "low: full cock not photographed. The earlier 55 deg was a guess from no source and contradicted the photos (round 2 review), so it is gone; the photos bound the swing from below only",
+    "measured": "spur-hole positions in two photos: X 15.2 Z 0.9 (DoD) and X 20.0 Z 4.3 (M9 Left/Right), 13.3 deg apart about the pivot at X 28 Z -19.9. The DoD trigger sits at the single-action rest (tip 3.2 mm behind the M9 Left one, trigger rest_double_action), so the DoD hammer is cocked and the M9 Left/Right hammer down: the build rotates 13.3 deg between them. Unresolved (round 1 review): a full-cock swing of this pattern is usually quoted far larger, so the DoD position may be a half-cock or the photographed angle foreshortened. In the DoD photo (round2 crop, 2 mm grid) the hammer's face stands about 4 to 5 mm behind the slide's rear face at the bore, which a 13 deg swing at 20 mm radius closes: consistent with the photos, not proof of full cock. deg_down_to_full_cock stays open until a photo of the hammer at full cock with the slide's rear face in view is in the pack (a Commons search for one found none in round 2)"
    },
    "states": {
     "down": "decocked, spur against the slide's rear (M9 Left/Right photos)",
