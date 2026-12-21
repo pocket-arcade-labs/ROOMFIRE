@@ -696,17 +696,18 @@
     "pinky_03_L"
   ],
   "triangles": {
-    "Hand_R": 3946,
-    "Hand_L": 3946
+    "Hand_R": 3998,
+    "Hand_L": 3998
   },
   "texelDensityPxPerCm": {
-    "glove": 60.8,
-    "cuff_in": 21.2,
-    "strap": 48.5,
-    "tab": 60.7,
-    "sleeve": 30.3,
-    "sleeve_in": 15.2
+    "glove": 62.6,
+    "cuff_in": 18.8,
+    "strap": 50.0,
+    "tab": 62.5,
+    "sleeve": 31.3,
+    "sleeve_in": 15.6,
+    "sleeve_tab": 37.5
   },
-  "uvCoverage": 0.664,
+  "uvCoverage": 0.68,
   "textureSize": 2048
 }

@@ -3631,3 +3631,43 @@ Format: date — decision — why.
       tests (ViewModelArtTests), the measured tiling. Waiting for a phone:
       the look of the detail and the anti-aliasing, the memory the export
       reports, and no hitch on a swap.
+
+120. **2026-12-21 — FPHands v2: coyote gloves with a closed sleeve, rebuilt
+    on the v2 pipeline under a hands gate of their own.** Plan B2's hands
+    item; builds on the v2 pipeline (117), the memory budget (119) and the
+    hands budget (86, 90).
+    - Source: `tools/art/blender/v2/hands/` (`make.py` runs build, bake,
+      labels, compose, textile, gate and board from one entry point;
+      deterministic). The 36-bone skeleton, its names, hierarchy and rest
+      pose, the FBX axes, the sockets and HandPoses.json are unchanged; the
+      rest silhouette keeps an IoU of 0.95 to 0.98 against v1 in all three
+      views. 7996 of 8000 triangles for both hands, 0 degenerate.
+    - Look: coyote glove (stretch back, leather palm with a printed grip
+      net, palm patches, padded and ribbed finger backs, fourchettes and tip
+      wraps), a moulded dark-earth knuckle guard, a neoprene cuff with its
+      strap and tab, and a ranger-green ripstop sleeve. The sleeve now runs
+      from inside the cuff to 262 mm with a rolled hem, a cuff tab and a
+      closed end, so no cut end shows in any first-person pose
+      (fp_anim_check: 0 failing frames). Coyote is the default; the finish
+      names live in `tools/art/texture/finishes.json` (FPHands block).
+    - Why coyote: v1's dark gloves sat 2 to 4.5 L* off the black weapons in
+      the room and merged with them. On screen the v2 hands are 6.4 to 12.0
+      L* (median) above the weapon in the reference room.
+    - `gate_hands.py` holds the hands to the v2 gate's finish, pair and
+      ASTC checks, plus their own: at most 8000 triangles; texture memory at
+      most 10.2 MiB (119 counts the hands at 10.1); hands at least 6 L*
+      over the weapon in each in-room frame (the glove against polymer pair
+      is 6 L* apart); glove stitching lighter than its panel, sleeve
+      stitching tone on tone (within 4 L*); and bake error at most 0.2 %,
+      judged outside a 2-texel band around the floater outlines (guard,
+      flange, pad, rib, patch, tabs). Floater walls bake sideways by nature
+      and are a few texels wide; the raw share is reported as well (0.24 %
+      raw, 0.15 % judged, 0.10 % on outlines).
+    - The posed check over the 18 solved poses is reported, not gated: the
+      flips are at the wrist-limit poses (reloads and support grips), where
+      linear blend skinning folds the wrist. Dual quaternion or a twist bone
+      would fix them; both change the rig contract and are left for later.
+    - Known: frames that `fp_preview.py` renders with a backdrop come out
+      on black since 77234cc (its specular anti-aliasing pass reuses the
+      name `back`). The light estimate and the L* stats are unaffected; the
+      hands board composites the plate back from the mask for display.

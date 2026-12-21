@@ -208,6 +208,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Changed
+- The first-person hands are rebuilt (FPHands v2): coyote shooting gloves
+  with a moulded dark-earth knuckle guard (segments, flange, vents), padded
+  and ribbed finger backs, a printed grip net on the palm, palm patches,
+  curved seams with stitching, and a neoprene cuff with its strap and tab,
+  under a ranger-green sleeve that now ends in a rolled hem with a cuff tab
+  and is closed at the elbow, so no cut end shows. Same skeleton, poses and
+  triangle budget (7996 of 8000); the hands no longer merge with the dark
+  weapons (6 to 12 L* brighter on screen in the reference room).
 - The game now runs in landscape, either way up, on iPhone and Android.
   The HUD and every menu are laid out for the wide screen (FIRE bottom-right
   with AIM beside it, RELOAD bottom-left, menus in two columns), the weapon
