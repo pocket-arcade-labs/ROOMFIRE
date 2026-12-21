@@ -210,7 +210,8 @@ def slide_high(o):
         # the cutters' tops reach past the step: clip them to the flat face (z <= SL_STEP)
         core.boolean(c, [core.box("_clip", -30, 30, 0, 300, SL_STEP, 40.0)])
     dots = [rod("_fs_dot", (0.0, 197.6, 11.65), (0.0, 199.4, 11.65), 0.95, 32),      # front sight dot recess
-            rod("_fire_dot", (SL_W + 0.4, 38.3, -9.9), (SL_W - 0.25, 38.3, -9.9), 1.5, 32),
+            rod("_fire_dot_r", (SL_W + 0.4, 38.3, -9.9), (SL_W - 0.25, 38.3, -9.9), 1.5, 32),    # red fire dots, both
+            rod("_fire_dot_l", (-SL_W - 0.4, 38.3, -9.9), (-SL_W + 0.25, 38.3, -9.9), 1.5, 32),  # sides (ambi safety)
             rod("_lci", (13.4, 52.0, 6.9), (11.0, 52.0, 6.9), 1.25, 32)]          # pin ahead of the lever
     e = H.subtract(e, H.mesh(serr), fillet=0.08)
     e = H.subtract(e, H.mesh(dots), fillet=0.1)

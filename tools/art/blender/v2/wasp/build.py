@@ -126,6 +126,7 @@ def build_lows():
             core.triangulate(o)
             core.weighted_normals(o, keep_sharp=True, angle=35.0)
         fix_degenerate(o)
+        t0, t1 = region_normals(o)
         o.name = p.name
         o["part"] = p.name
         h = core.health(o)
@@ -133,9 +134,10 @@ def build_lows():
         total += n
         lows[p.name] = o
         stat(p.name, "low", {"tris": n, "open": h["open_edges"], "nonmanifold": h["nonmanifold_edges"],
-                             "degenerate": h["degenerate_tris"], "slivers": h["sliver_tris"]})
-        log("low %-15s %6d tris  open %d nonmanifold %d degenerate %d slivers %d" % (
-            p.name, n, h["open_edges"], h["nonmanifold_edges"], h["degenerate_tris"], h["sliver_tris"]))
+                             "degenerate": h["degenerate_tris"], "slivers": h["sliver_tris"],
+                             "flat_tilt_deg": [round(t0, 2), round(t1, 2)]})
+        log("low %-15s %6d tris  open %d nonmanifold %d degenerate %d slivers %d  flat tilt %.2f -> %.2f deg" % (
+            p.name, n, h["open_edges"], h["nonmanifold_edges"], h["degenerate_tris"], h["sliver_tris"], t0, t1))
     STATS["low_total"] = total
     log("LOW TOTAL %d (budget %d)" % (total, LOW_BUDGET))
     return lows
@@ -167,6 +169,129 @@ def fix_degenerate(o, passes=3):
         bm.free()
         o.data.update()
     return o
+
+
+def region_normals(o, coplanar_deg=0.5, power=2.0, split_deg=60.0):
+    """Vertex normals weighted by the area of the flat region each face belongs to, not by the face's
+    own area. hp_sdf.lowpoly ends with weighted normals over the triangulated mesh, where a big flat
+    is many thin triangles: at a chamfer's corner a sliver of the flat weighs no more than the chamfer
+    and the flat's normal tilts by up to 30 degrees, which the bake then has to undo in the normal map
+    (low-frequency gradients over flat islands: the gate's lumpiness, high-pass and skewed-island
+    tests). Here coplanar faces (within coplanar_deg, across smooth edges) form a region; each smooth
+    fan around a vertex sums its regions' normals x region area^power, so a flat stays flat up to its
+    chamfer, the chamfer carries the turn, and a round (strips of similar area) stays round. The
+    current splits (sharp edges, hard normals) are kept, and an edge turning more than split_deg
+    becomes one: lowpoly's tidy collapses chamfers the bevel clamped to nothing, which leaves a 90
+    degree edge neither chamfered nor sharp (the frame's rail edges), shaded round across the corner.
+    A one-segment chamfer on a right angle turns 45 degrees per edge and stays smooth. Returns the area-weighted mean tilt (degrees)
+    between corner and face normals on faces of regions over 20 mm^2, before and after."""
+    me = o.data
+    nl = len(me.loops)
+    if nl == 0:
+        return 0.0, 0.0
+    cn = np.empty(nl * 3)
+    me.corner_normals.foreach_get("vector", cn)
+    cn = cn.reshape(-1, 3)
+    ls = np.empty(len(me.polygons), dtype=np.int64)
+    me.polygons.foreach_get("loop_start", ls)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    nf = len(bm.faces)
+    fn = np.array([f.normal[:] for f in bm.faces])
+    fa = np.array([f.calc_area() for f in bm.faces])
+
+    def corner(f, v):
+        for k, lp in enumerate(f.loops):
+            if lp.vert is v:
+                return ls[f.index] + k
+        return -1
+
+    smooth = np.zeros(len(bm.edges), dtype=bool)
+    turned = np.zeros(len(bm.edges), dtype=bool)
+    cos_s = math.cos(math.radians(split_deg))
+    for e in bm.edges:
+        if len(e.link_faces) != 2:
+            continue
+        f1, f2 = e.link_faces
+        smooth[e.index] = all(np.dot(cn[corner(f1, v)], cn[corner(f2, v)]) > 0.9999 for v in e.verts)
+        if smooth[e.index] and np.dot(fn[f1.index], fn[f2.index]) < cos_s:
+            smooth[e.index] = False
+            turned[e.index] = True
+    # coplanar regions over smooth edges (union-find)
+    parent = np.arange(nf)
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    cos_c = math.cos(math.radians(coplanar_deg))
+    for e in bm.edges:
+        if smooth[e.index]:
+            f1, f2 = e.link_faces
+            if np.dot(fn[f1.index], fn[f2.index]) >= cos_c:
+                a, b = find(f1.index), find(f2.index)
+                if a != b:
+                    parent[a] = b
+    reg = np.array([find(i) for i in range(nf)])
+    racc = np.zeros((nf, 3))
+    np.add.at(racc, reg, fn * fa[:, None])
+    rarea = np.bincount(reg, weights=fa, minlength=nf)
+    rn = racc / (np.linalg.norm(racc, axis=1, keepdims=True) + 1e-30)
+    out = cn.copy()
+    for v in bm.verts:
+        faces = list(v.link_faces)
+        if not faces:
+            continue
+        # fans: faces around v joined by smooth edges at v
+        idx = {f.index: i for i, f in enumerate(faces)}
+        fp = list(range(len(faces)))
+
+        def ff(i):
+            while fp[i] != i:
+                i = fp[i]
+            return i
+        for e in v.link_edges:
+            if smooth[e.index]:
+                f1, f2 = e.link_faces
+                if f1.index in idx and f2.index in idx:
+                    a, b = ff(idx[f1.index]), ff(idx[f2.index])
+                    if a != b:
+                        fp[a] = b
+        fans = {}
+        for f in faces:
+            fans.setdefault(ff(idx[f.index]), []).append(f)
+        for fl in fans.values():
+            regs = {int(reg[f.index]) for f in fl}
+            n = sum(rn[r] * rarea[r] ** power for r in regs)
+            ln = np.linalg.norm(n)
+            if ln < 1e-12:
+                continue
+            n = n / ln
+            for f in fl:
+                out[corner(f, v)] = n
+    bm.free()
+    # face of each corner, for the report
+    lf = np.repeat(np.arange(nf), np.diff(np.append(ls, nl)))
+    big = rarea[reg[lf]] > 20.0
+    w = fa[lf] * big
+
+    def tilt(c):
+        d = np.degrees(np.arccos(np.clip((c * fn[lf]).sum(1), -1, 1)))
+        return float((d * w).sum() / max(w.sum(), 1e-12))
+    before = tilt(cn)
+    if turned.any():
+        a = me.attributes.get("sharp_edge") or me.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
+        sh = np.zeros(len(me.edges), dtype=bool)
+        a.data.foreach_get("value", sh)
+        a.data.foreach_set("value", sh | turned)
+    me.normals_split_custom_set([tuple(x) for x in out])
+    me.update()
+    after_c = np.empty(nl * 3)
+    me.corner_normals.foreach_get("vector", after_c)
+    return before, tilt(after_c.reshape(-1, 3))
 
 
 def expr_hash(e, h=None):
@@ -213,6 +338,12 @@ def npz_to_mesh(path, name):
     return o
 
 
+# Further collapse of the cached (0.25) SDF highs, per part, and of the checkering floaters (planar
+# pyramid facets on a 0.07 mm grid: nearly all of it collapses without error).
+HIGH_KEEP = {"frame": 0.4, "slide": 0.45, "barrel": 0.35, "magazine": 0.3, "grip_r": 0.5, "grip_l": 0.5}
+FLOATER_KEEP = 0.12
+
+
 def build_highs():
     cache = os.path.join(OUT, "cache")
     os.makedirs(cache, exist_ok=True)
@@ -247,18 +378,35 @@ def build_highs():
             H.decimate_collapse(o, ratio=0.25)
             mesh_to_npz(o, path)
             how = "sdf %.1fs, %d tris before decimation" % (info["seconds"], full)
+        keep = HIGH_KEEP.get(p.name, 1.0)
+        if keep < 1.0:
+            # the bake scene's size: Cycles syncs every high once per high object and pass, so the
+            # big parts' flat faces are collapsed further (quadric error: flats and fillets go first)
+            kpath = os.path.join(cache, "%s_%s_k%.2f.npz" % (p.name, key, keep))
+            if os.path.isfile(kpath):
+                core.remove([o])
+                o = npz_to_mesh(kpath, p.name + "_high")
+            else:
+                H.decimate_collapse(o, ratio=keep)
+                mesh_to_npz(o, kpath)
         o["part"] = p.name
         out = [o]
+        kept_floaters = []
         for i, f in enumerate(floaters):
-            fpath = os.path.join(cache, "%s_floater%d_%s.npz" % (p.name, i, key))
-            if not os.path.isfile(fpath):
+            fpath = os.path.join(cache, "%s_floater%d_%s_k%.2f.npz" % (p.name, i, key, FLOATER_KEEP))
+            if os.path.isfile(fpath):
+                core.remove([f])
+                f = npz_to_mesh(fpath, "floater")
+            else:
+                H.decimate_collapse(f, ratio=FLOATER_KEEP)
                 mesh_to_npz(f, fpath)
             f.name = "%s_%d_floater_high" % (p.name, i)
             f["part"] = p.name
             f["floater"] = True
             out.append(f)
+            kept_floaters.append(f)
         highs[p.name] = out
-        stat(p.name, "high", {"tris": core.tri_count(o), "voxel": voxel, "how": how, "floaters": [core.tri_count(f) for f in floaters],
+        stat(p.name, "high", {"tris": core.tri_count(o), "voxel": voxel, "how": how, "floaters": [core.tri_count(f) for f in kept_floaters],
                               "seconds": round(time.time() - t, 1)})
         log("high %-15s %8d tris  voxel %.3f  %s  (%.1fs)" % (p.name, core.tri_count(o), voxel, how, time.time() - t))
     return highs
@@ -320,64 +468,59 @@ def island_ids(me):
 
 
 def uv_layout(lows):
-    """Smart-project each low, scale each UV island to its density class (hidden islands low), pack
-    all into one atlas; when they do not fit, every density steps down 4 % and the pack runs again."""
+    """Smart-project each low, scale each UV island to its density class (hidden islands low), then
+    pack all into one atlas scaled to fill it (every class keeps its ratio to the others)."""
     from kit import uv as kuv
     order = [lows[p.name] for p in P.PARTS if p.name in lows]
-    scale = 1.0
-    for attempt in range(12):
-        for o in order:
-            kuv.unwrap(o, 55.0)
-            me = o.data
-            isl = island_ids(me)
-            uv = np.empty(len(me.loops) * 2)
-            me.uv_layers.active.data.foreach_get("uv", uv)
-            uv = uv.reshape(-1, 2)
-            part = P.BY_NAME[o["part"]]
-            target = DENSITY[part.density] * scale
-            # per island: surface area, UV area, hidden share
-            area3, area2, hid = {}, {}, {}
-            for poly in me.polygons:
-                i = isl[poly.index]
-                a3 = poly.area
-                ls = range(poly.loop_start, poly.loop_start + poly.loop_total)
-                pts = uv[list(ls)]
-                a2 = 0.5 * abs(np.sum(pts[:, 0] * np.roll(pts[:, 1], -1) - np.roll(pts[:, 0], -1) * pts[:, 1]))
-                area3[i] = area3.get(i, 0.0) + a3
-                area2[i] = area2.get(i, 0.0) + a2
-                if hidden_face(part.name, tuple(poly.center), tuple(poly.normal)):
-                    hid[i] = hid.get(i, 0.0) + a3
-            for i in area3:
-                dens = HIDDEN_DENSITY * scale if hid.get(i, 0.0) > 0.6 * area3[i] else target
-                cur = math.sqrt(area2[i] / max(area3[i], 1e-12)) * SIZE
-                f = dens / max(cur, 1e-12)
-                sel = np.isin(isl, [i])
-                loops = np.concatenate([np.arange(pl.loop_start, pl.loop_start + pl.loop_total) for pl, s in zip(me.polygons, sel) if s])
-                c = uv[loops].mean(0)
-                uv[loops] = (uv[loops] - c) * f + c
-            me.uv_layers.active.data.foreach_set("uv", uv.ravel())
-        kuv._select_only(order)
-        bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.uv.select_all(action="SELECT")
-        bpy.ops.uv.pack_islands(udim_source="CLOSEST_UDIM", rotate=True, rotate_method="AXIS_ALIGNED", scale=False,
-                                merge_overlap=False, margin_method="ADD", margin=8.0 / SIZE, shape_method="CONCAVE")
-        bpy.ops.object.mode_set(mode="OBJECT")
-        lo, hi = np.full(2, np.inf), np.full(2, -np.inf)
-        used = 0.0
-        for o in order:
-            uv = np.empty(len(o.data.loops) * 2)
-            o.data.uv_layers.active.data.foreach_get("uv", uv)
-            uv = uv.reshape(-1, 2)
-            lo, hi = np.minimum(lo, uv.min(0)), np.maximum(hi, uv.max(0))
-        fits = bool((lo >= -1e-6).all() and (hi <= 1 + 1e-6).all())
-        log("uv attempt %d scale %.3f fits %s bounds %s %s" % (attempt, scale, fits, lo.round(3), hi.round(3)))
-        if fits:
-            break
-        scale *= 0.96
-    rep = {"size": SIZE, "density_px_per_mm": {k: round(v * scale, 2) for k, v in DENSITY.items()},
-           "hidden_px_per_mm": round(HIDDEN_DENSITY * scale, 2), "fits": fits, "objects": {}}
+    for o in order:
+        kuv.unwrap(o, 55.0)
+        me = o.data
+        isl = island_ids(me)
+        uv = np.empty(len(me.loops) * 2)
+        me.uv_layers.active.data.foreach_get("uv", uv)
+        uv = uv.reshape(-1, 2)
+        part = P.BY_NAME[o["part"]]
+        target = DENSITY[part.density]
+        # per island: surface area, UV area, hidden share
+        area3, area2, hid = {}, {}, {}
+        for poly in me.polygons:
+            i = isl[poly.index]
+            a3 = poly.area
+            ls = range(poly.loop_start, poly.loop_start + poly.loop_total)
+            pts = uv[list(ls)]
+            a2 = 0.5 * abs(np.sum(pts[:, 0] * np.roll(pts[:, 1], -1) - np.roll(pts[:, 0], -1) * pts[:, 1]))
+            area3[i] = area3.get(i, 0.0) + a3
+            area2[i] = area2.get(i, 0.0) + a2
+            if hidden_face(part.name, tuple(poly.center), tuple(poly.normal)):
+                hid[i] = hid.get(i, 0.0) + a3
+        for i in area3:
+            dens = HIDDEN_DENSITY if hid.get(i, 0.0) > 0.6 * area3[i] else target
+            cur = math.sqrt(area2[i] / max(area3[i], 1e-12)) * SIZE
+            f = dens / max(cur, 1e-12)
+            sel = np.isin(isl, [i])
+            loops = np.concatenate([np.arange(pl.loop_start, pl.loop_start + pl.loop_total) for pl, s in zip(me.polygons, sel) if s])
+            c = uv[loops].mean(0)
+            uv[loops] = (uv[loops] - c) * f + c
+        me.uv_layers.active.data.foreach_set("uv", uv.ravel())
+    kuv._select_only(order)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    # 5 px of gutter round every island at 2048 (10 between neighbours): mips 0..2 stay clean, and the
+    # composer fills gutters from the nearest covered texel
+    bpy.ops.uv.pack_islands(udim_source="CLOSEST_UDIM", rotate=True, rotate_method="AXIS_ALIGNED", scale=True,
+                            merge_overlap=False, margin_method="FRACTION", margin=5.0 / SIZE, shape_method="CONCAVE")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    lo, hi = np.full(2, np.inf), np.full(2, -np.inf)
+    for o in order:
+        uv = np.empty(len(o.data.loops) * 2)
+        o.data.uv_layers.active.data.foreach_get("uv", uv)
+        uv = uv.reshape(-1, 2)
+        lo, hi = np.minimum(lo, uv.min(0)), np.maximum(hi, uv.max(0))
+    fits = bool((lo >= -1e-6).all() and (hi <= 1 + 1e-6).all())
+    rep = {"size": SIZE, "fits": fits, "bounds": [lo.round(4).tolist(), hi.round(4).tolist()], "objects": {}}
     used = 0.0
+    dens = {}
     for o in order:
         uv, a2, a3, vt = kuv._uv_and_area(o)
         d = np.sqrt(a2 / np.maximum(a3, 1e-12)) * SIZE
@@ -385,8 +528,11 @@ def uv_layout(lows):
         q = kuv._wquant(d[ok], a3[ok], [0.1, 0.5, 0.9])
         rep["objects"][o.name] = {"px_per_mm_p10_p50_p90": [round(v, 2) for v in q], "uv_share": round(float(a2.sum()), 4),
                                   "islands": kuv.islands(vt, uv)}
+        dens.setdefault(P.BY_NAME[o["part"]].density, []).append(q[2])
         used += float(a2.sum())
+    rep["density_px_per_mm_p90"] = {k: round(max(v), 2) for k, v in dens.items()}
     rep["atlas_used_share"] = round(used, 4)
+    log("uv " + json.dumps({k: rep[k] for k in ("size", "fits", "bounds", "density_px_per_mm_p90", "atlas_used_share")}))
     if not fits:
         raise RuntimeError("UV layout does not fit: %s" % rep)
     return rep
@@ -449,6 +595,17 @@ def export(lows, highs):
         if p.node in nodes and p.parent:
             nodes[p.node].parent = nodes[p.parent]
             nodes[p.node].matrix_parent_inverse = Matrix.Identity(4)
+    # Blender's FBX exporter (bake_space_transform) leaves the axis conversion as a local rotation on
+    # nodes two levels down (Slide > RearSight, Magazine > MagBase): it takes their parent's FBX local
+    # space without it. A basis of that same conversion cancels it, so every node is a pure
+    # translation (fbx_read, the game) and the mesh data is converted like every other node's. It goes
+    # in matrix_parent_inverse, a plain matrix with exact 0 / 1 entries (a basis would be stored as an
+    # euler and come back with 1e-6 degree residues).
+    from bpy_extras.io_utils import axis_conversion
+    conv = axis_conversion(to_forward="-Z", to_up="Y").to_4x4()
+    for o in nodes.values():
+        if o.parent is not None and o.parent.parent is not None:
+            o.matrix_parent_inverse = conv
     lods = []
     for i, r in ((1, 0.5), (2, 0.22)):
         cp = [core.duplicate(o) for o in nodes.values()]
