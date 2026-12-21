@@ -41,3 +41,24 @@ and `dimensions.json`, `finishes.json`, `parts.json` and `sources.json`. Every f
 the sources again. Where the pack and the 1024 px trace above differ, the pack wins: it measures on a
 perspective-rectified 3840 px photo, and the differences are listed under `discrepancies` in
 `CorvinAR7/dimensions.json`.
+
+## WaspVK9 reference pack (M9 pistol pattern, art pipeline v2)
+
+`WaspVK9/` is the v2 reference pack for the sidearm: six reference images (four public domain U.S.
+government photos and figures, two CC BY-SA), the side silhouette traced from a DoD studio photo and
+scaled to 0.2 mm per pixel by the published overall length (217 mm), a top silhouette traced from a
+museum photo with the grip constructed, a constructed front silhouette, and `dimensions.json`,
+`finishes.json`, `parts.json` and `sources.json`. Maker names, serial numbers and the grip medallion
+are blurred in the committed images. Every file is credited in `WaspVK9/CREDITS.md`;
+`python3 -I docs/art/reference/fetch_refs.py WaspVK9 <out dir>` downloads the sources again.
+
+## HaldenPDW4, Bastion12, TallowDMR and MorrowM60R reference packs (art pipeline v2)
+
+Lighter v2 packs for the other four weapons, in the same layout: `HaldenPDW4/` (MP5A3 pattern),
+`Bastion12/` (590A1 pattern), `TallowDMR/` (M14) and `MorrowM60R/` (M60). Each holds three reference
+images (public domain, CC BY 2.0 and CC BY-SA 4.0; every file credited in the pack's `CREDITS.md`), a
+side silhouette traced from a rectified, scaled photo, constructed top and front silhouettes (no top
+or front photographs exist on Commons for these guns: the gate should treat those two as warnings),
+and `dimensions.json`, `finishes.json`, `parts.json` and `sources.json`.
+`python3 -I docs/art/reference/fetch_refs.py <Pack> <out dir>` downloads the sources again. Scale
+sources and their uncertainty are in each `dimensions.json` (`scale`); open questions are under `gaps`.

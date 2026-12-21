@@ -1,0 +1,1059 @@
+{
+ "weapon": "WaspVK9",
+ "real_type": "M9-pattern 9 mm service pistol (92FS family): open-top slide, falling (oscillating) locking block, slide-mounted ambidextrous safety/decocker, fixed 3-dot sights, 15-round magazine, lanyard loop",
+ "configuration": {
+  "matches_game_config": "tools/art/weapons/WaspVK9.json: overall length 217, rear notch at X 43 and front blade at X 199.1 with 3 dots, plain dust cover (no rail), no muzzle device, flush 15-round magazine, lanyard loop, checkered grips, ambidextrous safety. This is the standard issued M9 configuration, so it is coherent and no substitute was needed.",
+  "photo_differs": "The DoD studio photo shows the hammer cocked and no magazine (the pistol stands on a block in the magazine well); the floorplate comes from M9_Right.jpg. The WTS top view is a 92F (commercial twin of the M9: same slide, sights, levers and frame). All maker roll marks, serials and the grip medallion are blurred in the committed photos; the model carries no maker marks (function marking: the red fire dot only).",
+  "config_differences_to_check_in_B1": [
+   "bore 123.9 mm over the floorplate bottom here vs bore_z_mm 130 in the config (about 4 mm higher relative to its floor)",
+   "slide top 9.6 mm over the bore here vs about 7.4 in the config's sight base",
+   "rear sight top 13.6 over the bore here vs 12.7"
+  ]
+ },
+ "frame": {
+  "origin": "rearmost point of the weapon (backstrap heel, X 0), projected onto the bore axis",
+  "X": "forward along the bore (mm)",
+  "Y": "to the weapon's right (mm)",
+  "Z": "up, 0 on the bore axis (mm); the floorplate's lowest point is Z -123.9",
+  "to_game_config": "tools/art/weapons/<Weapon>.json uses y_mm = X and z_mm = Z + bore_z_mm",
+  "masks": {
+   "side": "seen from the weapon's right, muzzle to the image right, Z up; pixel (u, v) -> X = X0 + (u + 0.5) * mm_per_px, Z = Z1 - (v + 0.5) * mm_per_px",
+   "top": "seen from above, X to the image right, weapon right (+Y) to the image bottom; Y = Y0 + (v + 0.5) * mm_per_px",
+   "front": "seen from the muzzle, weapon left (-Y) to the image right, Z up; -Y = Y0 + (u + 0.5) * mm_per_px"
+  }
+ },
+ "confidence_levels": {
+  "high": "published figure from a primary source, or two independent measurements within 1 %",
+  "medium": "measured on a scaled photo with a sharp edge, or a published figure from a secondary source",
+  "low": "soft edge, partly hidden, perspective-affected, or an estimate"
+ },
+ "scale": {
+  "method": "DoD studio photo levelled on the slide's front rail (top edge fit, residual 0.26 px) and scaled so that the overall length (muzzle crown to backstrap heel) is 217.0 mm",
+  "px_per_mm_source": 8.3733,
+  "rotation_deg": -0.11,
+  "cross_checks": {
+   "overall_height_mm": [
+    137.9,
+    "published 137 (+0.7 %)"
+   ],
+   "sight_radius_mm": [
+    156.3,
+    "published 155 (+0.8 %), definitional"
+   ],
+   "barrel_od_mm": [
+    14.5,
+    "no published figure"
+   ]
+  },
+  "uncertainty": "about +-1 %: the published length is quoted 215 to 217 mm"
+ },
+ "masks": {
+  "side": {
+   "file": "silhouette_side.png",
+   "kind": "traced",
+   "traced_from": "m9_right_studio_dod.jpg (+ floorplate from M9_Right.jpg)",
+   "mm_per_px": 0.2,
+   "X0": -5.1,
+   "Z1": 19.079,
+   "size_px": [
+    1135,
+    764
+   ],
+   "canvas_mm": {
+    "X": [
+     -5.1,
+     221.9
+    ],
+    "Z": [
+     -133.72,
+     19.079
+    ]
+   },
+   "bbox_mm": {
+    "X": [
+     0.0,
+     217.0
+    ],
+    "Z": [
+     -123.9,
+     14.0
+    ]
+   },
+   "area_mm2": 13392,
+   "constructed_area_mm2": 390,
+   "registration": {
+    "transform": "rotation + uniform scale + translation (photo px of the 1920 px rendition -> X, Z mm)",
+    "photo_px_to_mm": [
+     [
+      0.119427,
+      -0.000229,
+      -2.944108
+     ],
+     [
+      -0.000229,
+      -0.119427,
+      37.367587
+     ]
+    ],
+    "contour_to_photo_edge": {
+     "p50_px": 0.0,
+     "p90_px": 1.0,
+     "p50_mm": 0.0,
+     "p90_mm": 0.2,
+     "share_within_1mm": 1.0,
+     "meaning": "distance from the mask outline to the nearest Canny edge of the rectified photo, floorplate excluded"
+    },
+    "cross_photo": {
+     "M9_Right_similarity_icp": {
+      "median_px": 1.0,
+      "p90_px": 17.3,
+      "px_per_mm": 5.23,
+      "note": "p90 is the hammer (down in M9_Right) and the magazine the DoD photo lacks"
+     },
+     "M9_Left_cutout_affine_icp": {
+      "median_px": 1.0,
+      "p90_px": 5.9,
+      "px_per_mm": 5.39,
+      "anisotropy_pct": 3.2,
+      "on_canvas": {
+       "iou_with_side_mask": 0.94,
+       "outline_distance_p50_mm": 0.44,
+       "outline_distance_p90_mm": 1.9
+      },
+      "note": "the left photo is about 3 % taller than it is long relative to the DoD photo (oblique): left-side positions are corrected by the affine fit and kept low confidence"
+     }
+    }
+   },
+   "states_in_mask": "hammer as in the DoD photo (cocked); trigger single-action; slide in battery; magazine seated (floorplate)",
+   "gate_note": "the hammer spur and the trigger differ between hammer states: a gate may ignore X 8..30, Z 0..+8 (hammer) and the trigger blade if the model is posed hammer-down"
+  },
+  "top": {
+   "file": "silhouette_top.png",
+   "kind": "traced_and_constructed",
+   "traced_from": "top_view_wts.jpg",
+   "mm_per_px": 0.2,
+   "X0": -5.1,
+   "Y0": -30.0,
+   "size_px": [
+    1135,
+    300
+   ],
+   "canvas_mm": {
+    "X": [
+     -5.1,
+     221.9
+    ],
+    "Y": [
+     -30.0,
+     30.0
+    ]
+   },
+   "how": "slide, nose, barrel and safety levers from the photo, symmetric about the bore line; grip panels constructed (half-width 19, published width, rounded backstrap) because a hand covers them",
+   "registration": {
+    "length_map": {
+     "A": -9.21990396375459,
+     "B": 2022.5299902900326,
+     "C": 0.0004934099290563359,
+     "form": "x = (A y + B) / (C y + 1)",
+     "feature_residual_mm": [
+      -0.2,
+      -0.43,
+      0.79,
+      -0.12,
+      -0.07,
+      -0.47,
+      0.5
+     ]
+    },
+    "feature_residual_rms_mm": 0.43,
+    "lateral": {
+     "k_px_per_mm": 9.334,
+     "calibration": "barrel OD 14.5 at the muzzle",
+     "left_edge_photo_minus_outline_mm": {
+      "median": -0.89,
+      "p90_abs": 1.11
+     },
+     "right_edge_photo_outside_outline_mm": 2.19,
+     "note": "the camera sat slightly right of and behind the pistol: the right side face shows (1.3 mm) and lower parts shift forward; the outline splits the difference"
+    }
+   },
+   "gate_weight": "medium for X 60..217 (slide), warning only behind X 60 (constructed grip)"
+  },
+  "front": {
+   "file": "silhouette_front.png",
+   "kind": "constructed",
+   "mm_per_px": 0.2,
+   "Y0": -30.0,
+   "Z1": 19.079,
+   "size_px": [
+    300,
+    764
+   ],
+   "canvas_mm": {
+    "minusY": [
+     -30.0,
+     30.0
+    ],
+    "Z": [
+     -133.72,
+     19.079
+    ]
+   },
+   "how": "cross-sections at the side mask's heights: slide 27 wide with top bevels, sights, levers, dust cover, grip panels 38 wide, floorplate 25 wide, slide stop and magazine release on the left; no front or rear photograph exists on Commons that is usable",
+   "gate_weight": "warning only"
+  },
+  "width_table": [
+   {
+    "part": "slide",
+    "x": [
+     19.5,
+     195.0
+    ],
+    "half_width": [
+     13.5,
+     13.5
+    ],
+    "z": [
+     -13.9,
+     9.6
+    ],
+    "width_source": "top view",
+    "confidence": "low"
+   },
+   {
+    "part": "slide_nose",
+    "x": [
+     195.0,
+     208.1
+    ],
+    "half_width": [
+     10.0,
+     9.0
+    ],
+    "z": [
+     -13.9,
+     9.4
+    ],
+    "width_source": "top view",
+    "confidence": "low"
+   },
+   {
+    "part": "barrel",
+    "x": [
+     208.1,
+     216.8
+    ],
+    "half_width": [
+     7.25,
+     7.25
+    ],
+    "z": [
+     -7.3,
+     7.2
+    ],
+    "width_source": "side view (round)",
+    "confidence": "medium"
+   },
+   {
+    "part": "safety_levers",
+    "x": [
+     32.0,
+     52.0
+    ],
+    "half_width": [
+     17.0,
+     17.0
+    ],
+    "z": [
+     -5.4,
+     5.1
+    ],
+    "width_source": "top view (left lever)",
+    "confidence": "low"
+   },
+   {
+    "part": "rear_sight",
+    "x": [
+     38.2,
+     45.7
+    ],
+    "half_width": [
+     7.15,
+     7.15
+    ],
+    "z": [
+     9.4,
+     13.6
+    ],
+    "width_source": "top view",
+    "confidence": "low"
+   },
+   {
+    "part": "front_sight",
+    "x": [
+     197.9,
+     207.9
+    ],
+    "half_width": [
+     1.6,
+     1.6
+    ],
+    "z": [
+     9.4,
+     13.2
+    ],
+    "width_source": "game configuration",
+    "confidence": "low"
+   },
+   {
+    "part": "dust_cover",
+    "x": [
+     94.0,
+     207.9
+    ],
+    "half_width": [
+     13.0,
+     13.0
+    ],
+    "z": [
+     -29.9,
+     -13.9
+    ],
+    "width_source": "estimate: slightly inside the slide",
+    "confidence": "low"
+   },
+   {
+    "part": "grip_panels",
+    "x": [
+     0.0,
+     64.0
+    ],
+    "half_width": [
+     19.0,
+     19.0
+    ],
+    "z": [
+     -116.4,
+     -27.9
+    ],
+    "width_source": "published overall width 38",
+    "confidence": "low"
+   },
+   {
+    "part": "slide_stop_left",
+    "x": [
+     56.4,
+     100.0
+    ],
+    "half_width": [
+     15.15,
+     15.15
+    ],
+    "z": [
+     -24.3,
+     -12.9
+    ],
+    "y_side": "left",
+    "width_source": "top view",
+    "confidence": "low"
+   },
+   {
+    "part": "mag_release_left",
+    "x": [
+     60.0,
+     68.0
+    ],
+    "half_width": [
+     20.5,
+     20.5
+    ],
+    "z": [
+     -59.4,
+     -51.4
+    ],
+    "y_side": "left",
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "floorplate",
+    "x": [
+     13.0,
+     57.4
+    ],
+    "half_width": [
+     12.5,
+     12.5
+    ],
+    "z": [
+     -123.9,
+     -116.4
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   }
+  ]
+ },
+ "dimensions": [
+  {
+   "id": "overall_length",
+   "value_mm": 217.0,
+   "what": "muzzle crown to the rear of the frame (backstrap heel)",
+   "source": "published 217 mm (8.54 in) for the M9 / 92FS pattern; the WTS Koblenz placard for the 92F gives 215 mm. Used as the scale of the side photo",
+   "confidence": "medium",
+   "note": "game config overall_length_mm 217 agrees"
+  },
+  {
+   "id": "overall_height",
+   "value_mm": 137.9,
+   "what": "top of the sights to the lowest point of the magazine floorplate",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm; floorplate from M9_Right (the DoD pistol has no magazine). Published 137 mm (5.4 in, maker data for the 92FS)",
+   "confidence": "medium",
+   "Z_top": 14.0,
+   "Z_bottom": -123.9
+  },
+  {
+   "id": "barrel_length",
+   "value_mm": 125.0,
+   "what": "barrel, chamber mouth to crown",
+   "source": "published 125 mm (4.9 in); WTS Koblenz placard 125 mm",
+   "confidence": "high"
+  },
+  {
+   "id": "sight_radius",
+   "value_mm": 155.0,
+   "what": "rear notch to front blade",
+   "source": "published 155 mm (6.1 in); measured 156.3 (rear notch X 43.0 to front blade rear top edge X 199.3) on DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "high"
+  },
+  {
+   "id": "width_overall",
+   "value_mm": 38.0,
+   "what": "widest point across the grip panels",
+   "source": "published 38 mm (1.5 in, maker data); the top view cannot see the grips (hand); taken at the grip panels in the masks",
+   "confidence": "medium",
+   "note": "across the safety levers the top view gives about 34 mm (low)"
+  },
+  {
+   "id": "magazine_capacity_rounds",
+   "value_mm": 15,
+   "what": "rounds",
+   "source": "WTS Koblenz placard; FM 3-23.35",
+   "confidence": "high"
+  },
+  {
+   "id": "weight_g",
+   "value_mm": 970,
+   "what": "empty weapon with magazine",
+   "source": "WTS Koblenz placard (92F)",
+   "confidence": "medium",
+   "note": "not a length; for the recoil feel only"
+  },
+  {
+   "id": "bore_height_over_floorplate",
+   "value_mm": 123.9,
+   "what": "bore axis above the floorplate's lowest point (Z = 0 is the bore)",
+   "source": "barrel centre at the muzzle, DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "note": "game config bore_z_mm 130 sits about 4 mm higher relative to its floor (magazine base about 2): check in B1"
+  },
+  {
+   "id": "muzzle_X",
+   "value_mm": 216.8,
+   "what": "front of the barrel crown",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "high",
+   "X": 216.8,
+   "Z": 0.0
+  },
+  {
+   "id": "barrel_od_at_muzzle",
+   "value_mm": 14.5,
+   "what": "barrel outside diameter where it stands out of the slide",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "Z": [
+    -7.3,
+    7.2
+   ]
+  },
+  {
+   "id": "barrel_protrusion",
+   "value_mm": 8.7,
+   "what": "barrel ahead of the slide's front face",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": [
+    208.1,
+    216.8
+   ]
+  },
+  {
+   "id": "breech_face_X",
+   "value_mm": 92.0,
+   "what": "breech face in battery",
+   "source": "derived: muzzle X 216.8 minus barrel 125; agrees with the step in the slide top at X 94 and the extractor claw at X 92",
+   "confidence": "medium",
+   "X": 92.0
+  },
+  {
+   "id": "slide_front_face_X",
+   "value_mm": 208.1,
+   "what": "front face of the slide",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": 208.1
+  },
+  {
+   "id": "slide_rear_face_X",
+   "value_mm": 19.5,
+   "what": "rear face of the slide at its lower corner",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm; hammer and lever drum partly hide it",
+   "confidence": "low",
+   "X": 19.5,
+   "Z": -13.4
+  },
+  {
+   "id": "slide_length",
+   "value_mm": 188.6,
+   "what": "front face to rear face",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": [
+    19.5,
+    208.1
+   ]
+  },
+  {
+   "id": "slide_bottom_Z",
+   "value_mm": -13.9,
+   "what": "slide / frame parting line on the side (value is Z)",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "Z": -13.9
+  },
+  {
+   "id": "slide_top_rear_Z",
+   "value_mm": 9.6,
+   "what": "top of the slide behind the open top, X 48..92 (value is Z)",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": [
+    48,
+    92
+   ],
+   "Z": 9.6
+  },
+  {
+   "id": "slide_height_rear",
+   "value_mm": 23.5,
+   "what": "parting line to slide top, rear section",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium"
+  },
+  {
+   "id": "slide_nose",
+   "value_mm": 13.1,
+   "what": "front bridge of the slide around the barrel (full height, narrower in plan)",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm; nose width about 19.5 mm from top view (top_view_wts.jpg, a 92F: same slide and frame), projective length map and barrel-calibrated width scale",
+   "confidence": "medium",
+   "X": [
+    195.0,
+    208.1
+   ],
+   "Z_top": 9.4,
+   "width_mm": 19.5
+  },
+  {
+   "id": "open_top_length",
+   "value_mm": 101.0,
+   "what": "open-top cut exposing the barrel, breech end to the front bridge",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm and top view (top_view_wts.jpg, a 92F: same slide and frame), projective length map and barrel-calibrated width scale",
+   "confidence": "medium",
+   "X": [
+    94.0,
+    195.0
+   ],
+   "Z_barrel_top": 7.3,
+   "Z_right_wall_top": -2.1
+  },
+  {
+   "id": "slide_width",
+   "value_mm": 27.0,
+   "what": "across the slide flats",
+   "source": "top view (top_view_wts.jpg, a 92F: same slide and frame), projective length map and barrel-calibrated width scale; left half 13.0 and right half 15.5 less the 1.5 mm right-side-face exposure; raw apparent width 28.6",
+   "confidence": "low",
+   "note": "no front photo; +-1.5 mm"
+  },
+  {
+   "id": "serrations",
+   "value_mm": 38.5,
+   "what": "rear cocking serrations: 18 grooves at 2.0 mm pitch, slanted 17 deg (tops forward), full side-face height",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": [
+    52.0,
+    90.5
+   ],
+   "Z": [
+    -13.4,
+    -1.9
+   ],
+   "count": 18,
+   "pitch_mm": 2.0,
+   "slant_deg": 17
+  },
+  {
+   "id": "extractor",
+   "value_mm": 33.0,
+   "what": "extractor on the right of the slide, claw at the breech face (also the loaded-chamber indicator)",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": [
+    59.0,
+    92.0
+   ],
+   "Z": [
+    2.6,
+    6.1
+   ]
+  },
+  {
+   "id": "front_sight_height",
+   "value_mm": 3.8,
+   "what": "blade above the slide nose",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X_base": [
+    197.9,
+    207.9
+   ],
+   "X_top": [
+    199.3,
+    203.6
+   ],
+   "Z_top": 13.2
+  },
+  {
+   "id": "front_sight_blade_width",
+   "value_mm": 3.2,
+   "what": "blade thickness",
+   "source": "game configuration (tools/art/weapons/WaspVK9.json); top view too soft to measure",
+   "confidence": "low"
+  },
+  {
+   "id": "rear_sight_height",
+   "value_mm": 4.2,
+   "what": "rear sight top above the slide top",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X_base": [
+    38.2,
+    45.7
+   ],
+   "X_top": [
+    40.3,
+    43.3
+   ],
+   "Z_top": 13.6
+  },
+  {
+   "id": "rear_sight_width",
+   "value_mm": 14.3,
+   "what": "dovetailed rear sight block across",
+   "source": "top view (top_view_wts.jpg, a 92F: same slide and frame), projective length map and barrel-calibrated width scale",
+   "confidence": "low",
+   "note": "game configuration 14"
+  },
+  {
+   "id": "sight_line_over_bore",
+   "value_mm": 13.4,
+   "what": "mean of front (13.2) and rear (13.6) sight tops above the bore",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "note": "game config: front 13.3, rear 12.7 over its bore; its slide top is about 2 mm low relative to the bore"
+  },
+  {
+   "id": "three_dot_sights",
+   "value_mm": 1.8,
+   "what": "white dot diameter (two on the rear either side of the notch, one on the blade)",
+   "source": "game configuration dot_d 1.8; dots are white paint (sight_paint)",
+   "confidence": "low"
+  },
+  {
+   "id": "safety_lever_pivot",
+   "value_mm": [
+    35.0,
+    3.1
+   ],
+   "what": "ambidextrous safety/decocker drum axis (lateral); value is [X, Z]",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm; drum partly hidden",
+   "confidence": "low",
+   "X": 35.0,
+   "Z": 3.1,
+   "tol_mm": 3
+  },
+  {
+   "id": "safety_lever_paddle",
+   "value_mm": 10.3,
+   "what": "thumb paddle length (fire position, lever up)",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": [
+    41.0,
+    51.3
+   ],
+   "Z": [
+    -5.2,
+    1.1
+   ]
+  },
+  {
+   "id": "fire_dot",
+   "value_mm": 3.0,
+   "what": "red dot exposed on the slide when the lever is up (fire); function marking",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": 38.3,
+   "Z": -9.9
+  },
+  {
+   "id": "frame_front_X",
+   "value_mm": 207.9,
+   "what": "front of the dust cover",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": 207.9,
+   "Z": [
+    -27.2,
+    -13.9
+   ]
+  },
+  {
+   "id": "dust_cover_bottom_Z",
+   "value_mm": -29.6,
+   "what": "underside of the dust cover, X 130..190 (value is Z); X 191.6..207.9 steps up to Z -27.2",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium"
+  },
+  {
+   "id": "recoil_guide_end",
+   "value_mm": 4.5,
+   "what": "recoil spring guide end visible below the barrel at the frame front (diameter)",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "low",
+   "X": [
+    208.1,
+    208.9
+   ],
+   "Z": [
+    -22.4,
+    -17.9
+   ]
+  },
+  {
+   "id": "tang_tip",
+   "value_mm": 2.0,
+   "what": "beavertail (frame tang) tip X; Z range of the tip",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": 2.0,
+   "Z": [
+    -28.6,
+    -23.0
+   ]
+  },
+  {
+   "id": "grip_backstrap_angle_deg",
+   "value_mm": 21.1,
+   "what": "backstrap from vertical (bore horizontal), degrees",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm (line fit Z -99..-39)",
+   "confidence": "medium"
+  },
+  {
+   "id": "grip_frontstrap_angle_deg",
+   "value_mm": 13.2,
+   "what": "front strap from vertical, degrees (it curves)",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm (line fit Z -112..-72)",
+   "confidence": "medium"
+  },
+  {
+   "id": "grip_depth",
+   "value_mm": 56.0,
+   "what": "front to back at Z -93.9",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": [
+    2.0,
+    58.0
+   ]
+  },
+  {
+   "id": "grip_panel_width",
+   "value_mm": 38.0,
+   "what": "across both grip panels (same as width_overall)",
+   "source": "published overall width",
+   "confidence": "low"
+  },
+  {
+   "id": "grip_screws",
+   "value_mm": 8.0,
+   "what": "slotted grip-panel screw head diameter; two per side",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "upper": {
+    "X": 44.5,
+    "Z": -41.0
+   },
+   "lower": {
+    "X": 27.0,
+    "Z": -99.0
+   }
+  },
+  {
+   "id": "grip_medallion",
+   "value_mm": 17.0,
+   "what": "round medallion on each grip panel: model it plain (or an invented non-maker emblem), never the maker's logo",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": 37.0,
+   "Z": -61.0
+  },
+  {
+   "id": "grip_checkering_pitch",
+   "value_mm": 1.3,
+   "what": "diamond checkering on the panels",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm (counted)",
+   "confidence": "low"
+  },
+  {
+   "id": "lanyard_loop",
+   "value_mm": 11.0,
+   "what": "loop at the heel, left side (outer size as seen; ring is about 6.6 mm tall in side view)",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": [
+    2.4,
+    13.4
+   ],
+   "Z": [
+    -123.0,
+    -116.4
+   ]
+  },
+  {
+   "id": "frame_bottom_Z",
+   "value_mm": -116.4,
+   "what": "bottom of the grip frame (value is Z)",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium"
+  },
+  {
+   "id": "floorplate",
+   "value_mm": 44.4,
+   "what": "magazine floorplate length; front lip lowest (Z -123.9 at X 47.8..57), about 3.5 mm thick at the rear, 7.5 at the front",
+   "source": "M9_Right.jpg (registered onto the DoD frame)",
+   "confidence": "medium",
+   "X": [
+    13.0,
+    57.4
+   ],
+   "Z": [
+    -123.9,
+    -116.4
+   ]
+  },
+  {
+   "id": "trigger_guard_opening",
+   "value_mm": 47.6,
+   "what": "inside length of the trigger guard (height 29.4)",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": [
+    72.6,
+    120.2
+   ],
+   "Z": [
+    -60.8,
+    -31.4
+   ]
+  },
+  {
+   "id": "trigger_guard_outer",
+   "value_mm": [
+    123.5,
+    -65.1
+   ],
+   "what": "outer front X and outer bottom Z of the trigger guard; value is [X, Z]",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "Z_bottom": -65.1,
+   "X_front": 123.5,
+   "thickness_bottom": 4.3,
+   "thickness_front": 3.3
+  },
+  {
+   "id": "trigger_guard_front_grooves",
+   "value_mm": 0.9,
+   "what": "horizontal finger grooves on the front of the guard (pitch), about 15",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "low",
+   "Z": [
+    -57.9,
+    -44.4
+   ]
+  },
+  {
+   "id": "trigger_pivot",
+   "value_mm": 2.8,
+   "what": "trigger pin (diameter); pin centre",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm (right side); the left photo puts it 3 mm further forward",
+   "confidence": "medium",
+   "X": 90.6,
+   "Z": -29.1
+  },
+  {
+   "id": "trigger_tip_single_action",
+   "value_mm": [
+    103.6,
+    -57.9
+   ],
+   "what": "lowest tip of the trigger with the hammer cocked (DoD photo); value is [X, Z]",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": 103.6,
+   "Z": -57.9
+  },
+  {
+   "id": "trigger_tip_double_action",
+   "value_mm": [
+    106.8,
+    -56.3
+   ],
+   "what": "lowest tip of the trigger with the hammer down (M9 Left photo): 3.2 mm further forward, about 6.5 deg about the pin; value is [X, Z]",
+   "source": "M9 Left cutout (m9_left_cutout.jpg) mapped onto the DoD frame by affine ICP (about +-3 mm for parts not on the outline)",
+   "confidence": "low",
+   "X": 106.8,
+   "Z": -56.3
+  },
+  {
+   "id": "trigger_bar_right",
+   "value_mm": 22.0,
+   "what": "trigger bar plate on the right side above the trigger",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": [
+    77.0,
+    99.0
+   ],
+   "Z": [
+    -26.4,
+    -16.9
+   ]
+  },
+  {
+   "id": "mag_release",
+   "value_mm": 7.2,
+   "what": "magazine release button (left side, at the rear of the trigger guard), bezel 11.6",
+   "source": "M9 Left cutout (m9_left_cutout.jpg) mapped onto the DoD frame by affine ICP (about +-3 mm for parts not on the outline); right side shows the opposite end at X 62.8 Z -55.1",
+   "confidence": "low",
+   "X": 64.0,
+   "Z": -55.9
+  },
+  {
+   "id": "slide_stop_left",
+   "value_mm": [
+    56.4,
+    100.0
+   ],
+   "what": "slide stop lever, left side: thumb ledge X 56.4..70.8 at its rear, body forward to its pivot near X 96; value is its X range",
+   "source": "M9 Left cutout (m9_left_cutout.jpg) mapped onto the DoD frame by affine ICP (about +-3 mm for parts not on the outline); pivot at the front from the locked-back photo",
+   "confidence": "low",
+   "X": [
+    56.4,
+    100.0
+   ],
+   "Z": [
+    -24.3,
+    -12.9
+   ],
+   "pivot": {
+    "X": 96.0,
+    "Z": -19.9
+   }
+  },
+  {
+   "id": "takedown_lever_left",
+   "value_mm": [
+    112.0,
+    124.4
+   ],
+   "what": "takedown lever, left side, above the front of the trigger guard; value is its X range",
+   "source": "M9 Left cutout (m9_left_cutout.jpg) mapped onto the DoD frame by affine ICP (about +-3 mm for parts not on the outline)",
+   "confidence": "low",
+   "X": [
+    112.0,
+    124.4
+   ],
+   "Z": [
+    -26.9,
+    -14.9
+   ]
+  },
+  {
+   "id": "takedown_button_right",
+   "value_mm": 8.0,
+   "what": "takedown-lever release button, right side (diameter)",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X": 116.0,
+   "Z": -19.5
+  },
+  {
+   "id": "hammer_spur_hole",
+   "value_mm": 3.5,
+   "what": "hole in the hammer spur (diameter)",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "low",
+   "cocked_like": {
+    "X": 15.2,
+    "Z": 0.9,
+    "photo": "DoD"
+   },
+   "down": {
+    "X": 20.0,
+    "Z": 4.3,
+    "photo": "M9 Left/Right"
+   }
+  },
+  {
+   "id": "hammer_top_Z",
+   "value_mm": 6.4,
+   "what": "top of the spur in the DoD photo (value is Z); about 1 mm higher with the hammer down",
+   "source": "DoD studio photo (m9_right_studio_dod.jpg), levelled and scaled by the overall length 217 mm",
+   "confidence": "medium",
+   "X_rearmost": 11.2
+  },
+  {
+   "id": "slide_travel",
+   "value_mm": 43.0,
+   "what": "slide rearward travel to the slide-stop lock (empty magazine)",
+   "source": "170617 locked-back photo (m9_slide_locked_back_navy.jpg): 1-D projective fit on 4 slide and 2 frame landmarks, RMS 7 px; leave-one-out 37..44",
+   "confidence": "low"
+  },
+  {
+   "id": "barrel_unlock_travel",
+   "value_mm": 8.0,
+   "what": "barrel's straight rearward travel with the slide before the locking block drops",
+   "source": "estimate (not visible in any photo)",
+   "confidence": "low"
+  }
+ ],
+ "gaps": [
+  "No front or rear photograph usable for widths: slide width (27 +-1.5), grip width (published 38) and every part width are low confidence; the front mask is constructed.",
+  "The DoD photo has no magazine and a cocked hammer; the floorplate comes from another photo (seated on the frame, 0.2 mm/px canvas).",
+  "Safety lever travel (fire to safe/decock), hammer pivot and full-cock angle, magazine release travel and takedown lever travel are not measured (estimates in parts.json).",
+  "Slide travel 43 mm is from a perspective photo (+-5 mm); barrel unlock travel is an estimate.",
+  "FM 3-23.35 (PDF) was not fetched (Commons rate limit); published values are maker figures and the WTS Koblenz placard."
+ ]
+}

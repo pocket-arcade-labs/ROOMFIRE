@@ -1,0 +1,444 @@
+{
+ "pack": "WaspVK9",
+ "fetch": "python3 -I docs/art/reference/fetch_refs.py WaspVK9 <out dir>",
+ "committed_images": [
+  {
+   "file": "m9_right_studio_dod.jpg",
+   "source_id": "dod_right_studio",
+   "size_px": [
+    1920,
+    1406
+   ],
+   "crop_of_source_px": null,
+   "shows": "right side, studio, hammer cocked, no magazine (primary reference; side mask traced from it)",
+   "changes": "resized to the fetched rendition, maker markings blurred",
+   "blurred_rects_px": [
+    [
+     997,
+     339,
+     1616,
+     414
+    ],
+    [
+     1047,
+     431,
+     1650,
+     510
+    ]
+   ],
+   "blurred_circles_px": [
+    [
+     336,
+     823,
+     84
+    ]
+   ]
+  },
+  {
+   "file": "m9_left_cutout.jpg",
+   "source_id": "m9_left_cutout",
+   "size_px": [
+    1280,
+    881
+   ],
+   "crop_of_source_px": null,
+   "shows": "left side, hammer down, magazine seated, on a grey background: slide stop, takedown lever, magazine release, left safety lever, lanyard loop",
+   "changes": "resized to the fetched rendition, maker markings blurred (composited on grey 200)",
+   "blurred_rects_px": [
+    [
+     265,
+     145,
+     645,
+     190
+    ],
+    [
+     280,
+     203,
+     430,
+     240
+    ]
+   ],
+   "blurred_circles_px": [
+    [
+     995,
+     470,
+     64
+    ]
+   ]
+  },
+  {
+   "file": "top_view_wts.jpg",
+   "source_id": "wts_top",
+   "size_px": [
+    1920,
+    484
+   ],
+   "crop_of_source_px": null,
+   "shows": "from above (92F, a hand on the grip): slide and nose widths, open top, locking-block lugs, levers, rear sight (top mask traced from it)",
+   "changes": "resized to the fetched rendition, maker markings blurred",
+   "blurred_rects_px": [
+    [
+     280,
+     116,
+     1000,
+     144
+    ]
+   ],
+   "blurred_circles_px": []
+  },
+  {
+   "file": "m9_field_strip_fm.jpg",
+   "source_id": "fm_main_parts",
+   "size_px": [
+    960,
+    705
+   ],
+   "crop_of_source_px": null,
+   "shows": "field-stripped groups (the lower right part is mislabelled in the source: it is the barrel and locking block)",
+   "changes": "resized to the fetched rendition, maker markings blurred",
+   "blurred_rects_px": [],
+   "blurred_circles_px": [
+    [
+     118,
+     282,
+     32
+    ]
+   ]
+  },
+  {
+   "file": "m9_parts_dod.jpg",
+   "source_id": "dod_parts",
+   "size_px": [
+    1920,
+    2003
+   ],
+   "crop_of_source_px": null,
+   "shows": "close-up of a disassembled pistol: locking block, barrel, slide, frame and small parts",
+   "changes": "resized to the fetched rendition, maker markings blurred",
+   "blurred_rects_px": [
+    [
+     700,
+     160,
+     1250,
+     240
+    ]
+   ],
+   "blurred_circles_px": [
+    [
+     840,
+     1520,
+     72
+    ]
+   ]
+  },
+  {
+   "file": "m9_slide_locked_back_navy.jpg",
+   "source_id": "navy_locked_back",
+   "size_px": [
+    1920,
+    1278
+   ],
+   "crop_of_source_px": null,
+   "shows": "slide locked back on the slide stop, three-quarter left view",
+   "changes": "resized to the fetched rendition, maker markings blurred",
+   "blurred_rects_px": [
+    [
+     635,
+     360,
+     1175,
+     402
+    ],
+    [
+     455,
+     440,
+     585,
+     476
+    ]
+   ],
+   "blurred_circles_px": [
+    [
+     1262,
+     658,
+     66
+    ]
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "dod_right_studio",
+   "title": "DA-SC-92-01299.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:DA-SC-92-01299.jpg",
+   "licence": "Public domain",
+   "licence_note": "work of a U.S. military or Department of Defense employee taken or made as part of official duties (DoD photo, 1991)",
+   "author": "Lou Rivera (DoD)",
+   "credit": "DoD media DA-SC-92-01299",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/DA-SC-92-01299.jpg/1920px-DA-SC-92-01299.jpg",
+   "fetched_as": "DA-SC-92-01299.jpg",
+   "sha256": "6934bfc95f3bdcf3bb0ed96ab43eaf17217de056aa2b4cf8c1c94d9a0f6bdbf6",
+   "size_px": [
+    1920,
+    1406
+   ],
+   "committed_as": [
+    "m9_right_studio_dod.jpg"
+   ],
+   "used_for": "primary reference: side mask, scale (overall length), every side-view measurement, relative finish luminance"
+  },
+  {
+   "id": "m9_left_cutout",
+   "title": "Berretta M9 (no background).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Berretta_M9_(no_background).png",
+   "licence": "CC BY-SA 3.0",
+   "licence_note": "derivative of File:M9_Left.jpg by the same author",
+   "author": "Curiosandrelics",
+   "credit": "own work (cut-out of M9_Left.jpg)",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Berretta_M9_%28no_background%29.png/1280px-Berretta_M9_%28no_background%29.png",
+   "fetched_as": "Berretta_M9_no_background_.png",
+   "sha256": "b8d239b77f971f0aa79043574449893b231bd40597412eb7e2ccb10519acd009",
+   "size_px": [
+    1280,
+    881
+   ],
+   "committed_as": [
+    "m9_left_cutout.jpg"
+   ],
+   "used_for": "left-side controls (slide stop, takedown lever, magazine release, lanyard loop), hammer-down and double-action trigger state; registered to the side mask (IoU 0.94)"
+  },
+  {
+   "id": "wts_top",
+   "title": "Pistole Beretta F 92 Waffe oben in der WTS-Koblenz cropped.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pistole_Beretta_F_92_Waffe_oben_in_der_WTS-Koblenz_cropped.jpg",
+   "licence": "CC BY-SA 4.0",
+   "licence_note": "cropped from the WTS Koblenz original by Commons users",
+   "author": "Archiv WTS-Koblenz",
+   "credit": "Archiv WTS-Koblenz (Wehrtechnische Studiensammlung Koblenz)",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Pistole_Beretta_F_92_Waffe_oben_in_der_WTS-Koblenz_cropped.jpg/1920px-Pistole_Beretta_F_92_Waffe_oben_in_der_WTS-Koblenz_cropped.jpg",
+   "fetched_as": "Pistole_Beretta_F_92_Waffe_oben_in_der_WTS-Koblenz_cropped.jpg",
+   "sha256": "e9567bc56253e5cf8b3f1cdc7f50333136eb46e38fc2ccc3948cf8b93f95cf3f",
+   "size_px": [
+    1920,
+    484
+   ],
+   "committed_as": [
+    "top_view_wts.jpg"
+   ],
+   "used_for": "top mask: slide and nose width, open top, locking-block lugs, levers, rear sight width"
+  },
+  {
+   "id": "fm_main_parts",
+   "title": "M9 main parts.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:M9_main_parts.jpg",
+   "licence": "Public domain",
+   "licence_note": "work of a U.S. military or Department of Defense employee taken or made as part of official duties (U.S. Army field manual FM 3-23.35, 2003)",
+   "author": "Headquarters, Department of the Army",
+   "credit": "FM 3-23.35 Combat Training with Pistols, M9 and M11",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/M9_main_parts.jpg/960px-M9_main_parts.jpg",
+   "fetched_as": "M9_main_parts.jpg",
+   "sha256": "68b68a655ffe581609ba011d879cc3e7a790e7d660cc836a29bd4b9d726b1043",
+   "size_px": [
+    960,
+    705
+   ],
+   "committed_as": [
+    "m9_field_strip_fm.jpg"
+   ],
+   "used_for": "field-strip groups: slide, barrel with locking block, recoil spring and guide, frame, magazine. Note: the source labels the barrel with locking block (lower right) as SLIDE & BARREL ASSEMBLY; it is the barrel and locking block"
+  },
+  {
+   "id": "dod_parts",
+   "title": "M9 DA-SN-91-11017.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:M9_DA-SN-91-11017.jpg",
+   "licence": "Public domain",
+   "licence_note": "work of a U.S. military or Department of Defense employee taken or made as part of official duties (DoD photo, 1987)",
+   "author": "SPEC Harry Cecan (U.S. Army)",
+   "credit": "DoD media DA-SN-91-11017",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/42/M9_DA-SN-91-11017.jpg/1920px-M9_DA-SN-91-11017.jpg",
+   "fetched_as": "M9_DA-SN-91-11017.jpg",
+   "sha256": "1ee25f3a84affe23f4bb3befe707e1df1701a30711fb076066713a6c2f7f2ff6",
+   "size_px": [
+    1920,
+    2003
+   ],
+   "committed_as": [
+    "m9_parts_dod.jpg"
+   ],
+   "used_for": "disassembled pistol close-up: locking block, barrel lugs, slide underside, hammer and trigger group shapes"
+  },
+  {
+   "id": "navy_locked_back",
+   "title": "170617-N-FQ994-026 (35363961296).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:170617-N-FQ994-026_(35363961296).jpg",
+   "licence": "Public domain",
+   "licence_note": "work of a U.S. military or Department of Defense employee taken or made as part of official duties (U.S. Navy photo, 2017)",
+   "author": "Commander, U.S. Naval Forces Europe-Africa/U.S. 6th Fleet",
+   "credit": "U.S. Navy 170617-N-FQ994-026",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/170617-N-FQ994-026_%2835363961296%29.jpg/1920px-170617-N-FQ994-026_%2835363961296%29.jpg",
+   "fetched_as": "170617-N-FQ994-026_35363961296_.jpg",
+   "sha256": "d0b69782b3f1c502f9a41c1fdb854578052a4a47804678799e108439159d5e3f",
+   "size_px": [
+    1920,
+    1278
+   ],
+   "committed_as": [
+    "m9_slide_locked_back_navy.jpg"
+   ],
+   "used_for": "slide locked back on the slide stop (slide travel estimate, slide stop raised), finish wear"
+  },
+  {
+   "id": "m9_right_relics",
+   "title": "M9 Right.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:M9_Right.jpg",
+   "licence": "CC BY-SA 3.0",
+   "licence_note": "",
+   "author": "Curiosandrelics",
+   "credit": "own work",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b0/M9_Right.jpg/1280px-M9_Right.jpg",
+   "fetched_as": "M9_Right.jpg",
+   "sha256": "c5a731c8bb980656fa83237388b0d940e93520d75baec2187b17f0c06c55e8db",
+   "size_px": [
+    1280,
+    856
+   ],
+   "committed_as": [],
+   "used_for": "magazine floorplate traced into the side mask (the DoD pistol has no magazine); hammer-down state; registration cross-check (similarity ICP median 1 px)"
+  },
+  {
+   "id": "m9_left_relics",
+   "title": "M9 Left.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:M9_Left.jpg",
+   "licence": "CC BY-SA 3.0",
+   "licence_note": "",
+   "author": "Curiosandrelics",
+   "credit": "own work",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/M9_Left.jpg/1280px-M9_Left.jpg",
+   "fetched_as": "M9_Left.jpg",
+   "sha256": "5a5b72d58be5ccb95d7a9fd1ab0dab81757821a39697a0cbf120b89608ec31ea",
+   "size_px": [
+    1280,
+    896
+   ],
+   "committed_as": [],
+   "used_for": "original of the cut-out; left-side detail"
+  },
+  {
+   "id": "wts_placard",
+   "title": "Pistole Beretta F 92 Tafel in der WTS-Koblenz.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pistole_Beretta_F_92_Tafel_in_der_WTS-Koblenz.jpg",
+   "licence": "CC BY-SA 4.0",
+   "licence_note": "",
+   "author": "Archiv WTS-Koblenz",
+   "credit": "Archiv WTS-Koblenz",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/ba/Pistole_Beretta_F_92_Tafel_in_der_WTS-Koblenz.jpg/1920px-Pistole_Beretta_F_92_Tafel_in_der_WTS-Koblenz.jpg",
+   "fetched_as": "Pistole_Beretta_F_92_Tafel_in_der_WTS-Koblenz.jpg",
+   "sha256": "b5086bbc7bec36028fac3f2e7686bfb805e167d4e731f44f11d7e5adfcc58d45",
+   "size_px": [
+    1920,
+    1546
+   ],
+   "committed_as": [],
+   "used_for": "museum placard: length 215 mm, barrel 125 mm, weight 970 g, 15 rounds, 6 grooves right-hand"
+  },
+  {
+   "id": "locking_scheme",
+   "title": "Beretta 92 Verschluss-Schema.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Beretta_92_Verschluss-Schema.jpg",
+   "licence": "CC BY-SA 3.0",
+   "licence_note": "",
+   "author": "Hmaag",
+   "credit": "own work",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/70/Beretta_92_Verschluss-Schema.jpg/500px-Beretta_92_Verschluss-Schema.jpg",
+   "fetched_as": "Beretta_92_Verschluss-Schema.jpg",
+   "sha256": "9209a1ef041fde6034b9003b81178fcb29959dffb7b69f84726cb1e3b0176ed6",
+   "size_px": [
+    500,
+    341
+   ],
+   "committed_as": [],
+   "used_for": "mechanism: short recoil with a falling (oscillating) locking block; parts.json barrel and locking block"
+  },
+  {
+   "id": "retract_slide",
+   "title": "Retract Slide of Beretta 92FS.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Retract_Slide_of_Beretta_92FS.jpg",
+   "licence": "CC BY-SA 2.0",
+   "licence_note": "",
+   "author": "Tim Dobbelaere from Ieper, Belgium",
+   "credit": "Flickr: Retract Slide To See If Loaded",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Retract_Slide_of_Beretta_92FS.jpg/1280px-Retract_Slide_of_Beretta_92FS.jpg",
+   "fetched_as": "Retract_Slide_of_Beretta_92FS.jpg",
+   "sha256": "5c501b79a3fdee43ebd2f2373f8549ad9d8f5db9ca820101e74e754e669bf716",
+   "size_px": [
+    1280,
+    1748
+   ],
+   "committed_as": [],
+   "used_for": "close-up of the slide nose, open top and barrel (look only; not committed: legible maker text)"
+  },
+  {
+   "id": "army_mags",
+   "title": "650th MI Group M9 Qualification (5806889).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:650th_MI_Group_M9_Qualification_(5806889).jpg",
+   "licence": "Public domain",
+   "licence_note": "work of a U.S. military or Department of Defense employee taken or made as part of official duties (U.S. Army photo, 2019)",
+   "author": "Pierre-Etienne Courtejoie (U.S. Army)",
+   "credit": "U.S. Army 190924-A-BD610-1100",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/650th_MI_Group_M9_Qualification_%285806889%29.jpg/1920px-650th_MI_Group_M9_Qualification_%285806889%29.jpg",
+   "fetched_as": "650th_MI_Group_M9_Qualification_5806889_.jpg",
+   "sha256": "830c72d03ce7f0702e225bb6e692cfd2a0d57a66a26b9d715121f40ea5ba0f98",
+   "size_px": [
+    1920,
+    1280
+   ],
+   "committed_as": [],
+   "used_for": "loose magazines (body and floorplate finish), slide locked back with the magazine out"
+  }
+ ],
+ "considered_not_used": [
+  {
+   "title": "File:Pistole Beretta F 92 Waffe rechts in der WTS-Koblenz.jpg",
+   "licence": "CC BY-SA 4.0",
+   "why": "92F museum photo in perspective with a tag in front of the guard; the DoD studio photo is sharper and orthographic"
+  },
+  {
+   "title": "File:Pistole Beretta F 92 Waffe links in der WTS-Koblenz.jpg",
+   "licence": "CC BY-SA 4.0",
+   "why": "tilted, wood grips, museum tag over the trigger guard"
+  },
+  {
+   "title": "File:Pistole Beretta F 92 Waffe unten in der WTS-Koblenz.jpg",
+   "licence": "CC BY-SA 4.0",
+   "why": "strong perspective; not usable for widths"
+  },
+  {
+   "title": "File:Beretta 92FS seen from back.jpg",
+   "licence": "CC BY-SA 2.0",
+   "why": "oblique rear three-quarter view; not usable for widths"
+  },
+  {
+   "title": "File:650th MI Group M9 Qualification (5806881).jpg",
+   "licence": "Public domain",
+   "why": "pistol small and far from the camera"
+  },
+  {
+   "title": "File:USAG Benelux MPs M9 and M16A2 practice at TSC Benelux Firing Range 141114-A-BD610-050.jpg",
+   "licence": "Public domain",
+   "why": "seen from above at a distance; magazines only"
+  },
+  {
+   "title": "File:M1911A1 and M9 DA-SC-91-10188.jpg",
+   "licence": "Public domain",
+   "why": "arrived after the measurements were done; not needed"
+  },
+  {
+   "title": "File:SSD perform CID protective services qualification with M11 SIG P228 and H and K MP5 150114-A-BD610-146 cropped.jpg",
+   "licence": "Public domain",
+   "why": "shows other weapons"
+  },
+  {
+   "title": "File:FM 3-23.35 Combat Training with Pistols, M9 and M11 June 2003 (Change 4).pdf",
+   "licence": "Public domain",
+   "why": "not fetched: Commons rate limit (HTTP 429) on the PDF; FM specifications not cross-checked"
+  }
+ ]
+}

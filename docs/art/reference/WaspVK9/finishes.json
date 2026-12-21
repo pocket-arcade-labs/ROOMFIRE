@@ -1,0 +1,553 @@
+{
+ "weapon": "WaspVK9",
+ "values_from": "tools/art/texture/finishes.json (measured-PBR finish table); this file maps every part to a finish and records the photo evidence",
+ "note": "The photos are uncalibrated and differently lit; only relative observations (slide vs frame vs barrel) are used. Absolute albedo and roughness come from tools/art/texture/finishes.json.",
+ "parts": [
+  {
+   "part": "slide",
+   "process": "baked black resin coating over phosphated steel",
+   "finish_id": "resin_coat",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.031,
+     0.032,
+     0.033
+    ],
+    "luminance_range": [
+     0.025,
+     0.04
+    ]
+   },
+   "roughness": {
+    "target": 0.52,
+    "range": [
+     0.42,
+     0.6
+    ]
+   },
+   "colour_notes": "near black, satin; slightly darker and smoother than the frame; wear to bare steel on the nose edges, the serration crests, the safety-lever drum and the slide's lower edges",
+   "justification": "DoD studio photo: slide 0.049 vs frame 0.058 relative luminance (uncalibrated, same light), so the slide sits a step darker than the frame; issued M9 slides are coated steel"
+  },
+  {
+   "part": "front_sight",
+   "process": "integral to the slide (same coating)",
+   "finish_id": "resin_coat",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.031,
+     0.032,
+     0.033
+    ],
+    "luminance_range": [
+     0.025,
+     0.04
+    ]
+   },
+   "roughness": {
+    "target": 0.52,
+    "range": [
+     0.42,
+     0.6
+    ]
+   },
+   "colour_notes": "black blade with one white dot (sight_paint)",
+   "justification": "machined with the slide"
+  },
+  {
+   "part": "frame",
+   "process": "black type II anodised aluminium, bead-blasted",
+   "finish_id": "anod_type2",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.034,
+     0.033,
+     0.032
+    ],
+    "luminance_range": [
+     0.026,
+     0.042
+    ]
+   },
+   "roughness": {
+    "target": 0.44,
+    "range": [
+     0.38,
+     0.52
+    ]
+   },
+   "colour_notes": "black with a very slight warm/grey cast next to the slide; wear to bright aluminium on the dust-cover edges, trigger-guard front and the rail edges",
+   "justification": "aluminium-alloy frame; DoD photo frame/slide luminance ratio 1.18"
+  },
+  {
+   "part": "barrel",
+   "process": "phosphated steel (chamber hood and muzzle seen)",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey, matte, lighter than the slide; the chamber hood top and muzzle crown wear bright",
+   "justification": "DoD and locked-back photos: the barrel in the open top reads lighter and flatter than the slide"
+  },
+  {
+   "part": "hammer",
+   "process": "phosphated steel small part",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey matte; trigger face, hammer spur top and lever edges polished by use (bare_steel wear)",
+   "justification": "game finish map (tools/art/texture/finishes.json, WaspVK9); DoD photo: hammer brighter (0.15 relative, specular), small parts lighter than the slide"
+  },
+  {
+   "part": "trigger",
+   "process": "phosphated steel small part",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey matte; trigger face, hammer spur top and lever edges polished by use (bare_steel wear)",
+   "justification": "game finish map (tools/art/texture/finishes.json, WaspVK9); DoD photo: hammer brighter (0.15 relative, specular), small parts lighter than the slide"
+  },
+  {
+   "part": "safety_decocker_levers",
+   "process": "phosphated steel small part",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey matte; trigger face, hammer spur top and lever edges polished by use (bare_steel wear)",
+   "justification": "game finish map (tools/art/texture/finishes.json, WaspVK9); DoD photo: hammer brighter (0.15 relative, specular), small parts lighter than the slide"
+  },
+  {
+   "part": "slide_stop",
+   "process": "phosphated steel small part",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey matte; trigger face, hammer spur top and lever edges polished by use (bare_steel wear)",
+   "justification": "game finish map (tools/art/texture/finishes.json, WaspVK9); DoD photo: hammer brighter (0.15 relative, specular), small parts lighter than the slide"
+  },
+  {
+   "part": "takedown_lever",
+   "process": "phosphated steel small part",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey matte; trigger face, hammer spur top and lever edges polished by use (bare_steel wear)",
+   "justification": "game finish map (tools/art/texture/finishes.json, WaspVK9); DoD photo: hammer brighter (0.15 relative, specular), small parts lighter than the slide"
+  },
+  {
+   "part": "takedown_button",
+   "process": "phosphated steel small part",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey matte; trigger face, hammer spur top and lever edges polished by use (bare_steel wear)",
+   "justification": "game finish map (tools/art/texture/finishes.json, WaspVK9); DoD photo: hammer brighter (0.15 relative, specular), small parts lighter than the slide"
+  },
+  {
+   "part": "trigger_bar",
+   "process": "phosphated steel small part",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey matte; trigger face, hammer spur top and lever edges polished by use (bare_steel wear)",
+   "justification": "game finish map (tools/art/texture/finishes.json, WaspVK9); DoD photo: hammer brighter (0.15 relative, specular), small parts lighter than the slide"
+  },
+  {
+   "part": "mag_release_button",
+   "process": "phosphated steel small part",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey matte; trigger face, hammer spur top and lever edges polished by use (bare_steel wear)",
+   "justification": "game finish map (tools/art/texture/finishes.json, WaspVK9); DoD photo: hammer brighter (0.15 relative, specular), small parts lighter than the slide"
+  },
+  {
+   "part": "rear_sight",
+   "process": "dovetailed steel, phosphated",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey matte with two white dots (sight_paint)",
+   "justification": "game finish map; photos"
+  },
+  {
+   "part": "sight_dots",
+   "process": "matte paint",
+   "finish_id": "sight_paint",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.62,
+     0.62,
+     0.58
+    ],
+    "luminance_range": [
+     0.45,
+     0.75
+    ]
+   },
+   "roughness": {
+    "target": 0.65,
+    "range": [
+     0.55,
+     0.8
+    ]
+   },
+   "colour_notes": "rear two dots and front dot off-white",
+   "justification": "3-dot sights per configuration and in every photo"
+  },
+  {
+   "part": "fire_dot",
+   "process": "matte red paint in a drilled dot (function marking)",
+   "finish_id": "sight_paint",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.62,
+     0.62,
+     0.58
+    ],
+    "luminance_range": [
+     0.45,
+     0.75
+    ]
+   },
+   "roughness": {
+    "target": 0.65,
+    "range": [
+     0.55,
+     0.8
+    ]
+   },
+   "colour_notes": "red, not white: keep the sight_paint roughness and use a red albedo of about (0.30, 0.02, 0.02) linear; the table has no red paint, so the albedo here is an estimate",
+   "justification": "DoD photo (right) and M9 Left photo (left): red dot about 3 mm at X 38.3, Z -9.9, visible with the safety up (fire)"
+  },
+  {
+   "part": "grip_panels",
+   "process": "black moulded polymer, checkered",
+   "finish_id": "polymer_grip",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.026,
+     0.026,
+     0.027
+    ],
+    "luminance_range": [
+     0.02,
+     0.034
+    ]
+   },
+   "roughness": {
+    "target": 0.58,
+    "range": [
+     0.48,
+     0.7
+    ]
+   },
+   "colour_notes": "black, slightly greyer than the frame where the checkering catches light; plain round medallion (no logo)",
+   "justification": "DoD photo: grips 0.057 relative, close to the frame; checkering about 1.3 mm pitch"
+  },
+  {
+   "part": "grip_screws",
+   "process": "blued steel",
+   "finish_id": "black_oxide",
+   "metallic": 1,
+   "f0_linear": {
+    "target_rgb": [
+     0.1,
+     0.1,
+     0.108
+    ],
+    "luminance_range": [
+     0.08,
+     0.14
+    ]
+   },
+   "roughness": {
+    "target": 0.45,
+    "range": [
+     0.35,
+     0.55
+    ]
+   },
+   "colour_notes": "blue-black, slotted heads",
+   "justification": "small steel parts"
+  },
+  {
+   "part": "lanyard_loop",
+   "process": "blued steel",
+   "finish_id": "black_oxide",
+   "metallic": 1,
+   "f0_linear": {
+    "target_rgb": [
+     0.1,
+     0.1,
+     0.108
+    ],
+    "luminance_range": [
+     0.08,
+     0.14
+    ]
+   },
+   "roughness": {
+    "target": 0.45,
+    "range": [
+     0.35,
+     0.55
+    ]
+   },
+   "colour_notes": "blue-black ring",
+   "justification": "small steel part"
+  },
+  {
+   "part": "magazine_body",
+   "process": "blued (black) steel tube",
+   "finish_id": "black_oxide",
+   "metallic": 1,
+   "f0_linear": {
+    "target_rgb": [
+     0.1,
+     0.1,
+     0.108
+    ],
+    "luminance_range": [
+     0.08,
+     0.14
+    ]
+   },
+   "roughness": {
+    "target": 0.45,
+    "range": [
+     0.35,
+     0.55
+    ]
+   },
+   "colour_notes": "black with a slight sheen; witness holes on the back; feed lips edge-worn",
+   "justification": "650th MI Group photos show loose magazines with a satin black steel body; only visible during reloads"
+  },
+  {
+   "part": "magazine_floorplate",
+   "process": "black polymer",
+   "finish_id": "polymer_furniture",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.027,
+     0.027,
+     0.028
+    ],
+    "luminance_range": [
+     0.02,
+     0.035
+    ]
+   },
+   "roughness": {
+    "target": 0.66,
+    "range": [
+     0.55,
+     0.76
+    ]
+   },
+   "colour_notes": "black matte",
+   "justification": "game finish map (mag_base); photos show a black floorplate distinct from the body sheen"
+  },
+  {
+   "part": "extractor_edge_and_wear",
+   "process": "bare steel at wear points",
+   "finish_id": "bare_steel",
+   "metallic": 1,
+   "f0_linear": {
+    "target_rgb": [
+     0.54,
+     0.55,
+     0.56
+    ],
+    "luminance_range": [
+     0.45,
+     0.6
+    ]
+   },
+   "roughness": {
+    "target": 0.36,
+    "range": [
+     0.28,
+     0.5
+    ]
+   },
+   "colour_notes": "bright steel on edges, extractor claw, breech face, muzzle crown, trigger face",
+   "justification": "wear pattern seen on the DoD and locked-back photos"
+  }
+ ]
+}
