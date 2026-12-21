@@ -1,0 +1,765 @@
+{
+ "about": "CC0 material library for the weapon and hands art pipeline v2 (Phase B). The maps are sources for the texture composer: micro-normal and roughness detail, wood grain, and two HDRIs for look-development renders. Colour always comes from tools/art/texture/finishes.json; a source's own albedo is used, at most, as a luminance variation. Fetch with tools/art/texture/fetch_cc0.py (nothing here is committed or shipped).",
+ "source": {
+  "name": "Poly Haven",
+  "site": "https://polyhaven.com",
+  "api": "https://api.polyhaven.com",
+  "licence": "CC0-1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "cache": "fetch_cc0.py --out, else $ROOMFIRE_CC0, else $TMPDIR/roomfire-cc0",
+ "conventions": {
+  "mm_per_px": "scan width in millimetres over the fetched resolution's pixels (Poly Haven's 'dimensions')",
+  "maps": "Poly Haven map name -> file format. nor_gl is OpenGL (Y+), Unity's convention. Displacement PNG is 16-bit where Poly Haven provides it; micro-normals are built from it so their strength is ours, not JPEG noise.",
+  "detail_tile": "starting point for the composer's tiling detail maps: crop crop_px from the source and lay it over covers_mm of surface. To be calibrated by render in B1.",
+  "role": "micro_normal | micro_roughness | anisotropic | scratches | albedo_pattern | albedo_variation | lookdev",
+  "finishes": "finish ids in tools/art/texture/finishes.json that use the source"
+ },
+ "not_found": "Poly Haven has no scans of anodised aluminium, phosphate steel, gun polymer or synthetic leather gloves: the sources above are chosen for the statistics of their surface (grain size, isotropy, directionality), rescaled to the finish's real feature size, never for their look. No source matched ripstop: its grid is procedural over a plain weave.",
+ "textures": [
+  {
+   "id": "blue_metal_plate",
+   "name": "Blue Metal Plate",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "page": "https://polyhaven.com/a/blue_metal_plate",
+   "licence": "CC0-1.0",
+   "files_hash": "37d120553f33bcc1db86a58a32f9159f06dfe329",
+   "scan_mm": [
+    2500,
+    2500
+   ],
+   "resolution": "4k",
+   "mm_per_px": 0.6104,
+   "maps": {
+    "Rough": "jpg",
+    "Displacement": "png"
+   },
+   "role": [
+    "micro_roughness",
+    "scratches"
+   ],
+   "finishes": [
+    "anod_hardcoat",
+    "anod_type2",
+    "resin_coat",
+    "paint_baked",
+    "mag_dryfilm",
+    "phosphate_oiled"
+   ],
+   "intended_use": "Handling scuffs and fine random scratches for every coated metal: its roughness map (0.22 to 0.37, flat paint between) is high-passed and added at +-0.04 to +-0.08 to the finish's base roughness, masked by hand contact for the scuffs. Albedo is not used (it is blue paint).",
+   "seen": "Contact sheet: semi-gloss painted steel plate; roughness carries thin bright scratches and soft wipe marks, normal is almost flat (tilt p50 0.7 deg), which is what a hard coating looks like.",
+   "preview_1k": {
+    "normal_tilt_deg_p50_p90": [
+     0.71,
+     1.31
+    ],
+    "rough_p5_p50_p95": [
+     0.216,
+     0.282,
+     0.369
+    ],
+    "lum_lin_p5_p50_p95": [
+     0.0306,
+     0.0449,
+     0.0649
+    ]
+   },
+   "detail_tile": {
+    "covers_mm": 60.0,
+    "crop_px": 1024,
+    "note": "1024 px of the 4k map (0.61 mm/px) over 60 mm puts its scratches at about 0.06 mm wide"
+   }
+  },
+  {
+   "id": "plastered_wall_03",
+   "name": "Plastered Wall 03",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "page": "https://polyhaven.com/a/plastered_wall_03",
+   "licence": "CC0-1.0",
+   "files_hash": "cba0b6944694212a7e25801e7a9d8513894a2822",
+   "scan_mm": [
+    4000,
+    4000
+   ],
+   "resolution": "4k",
+   "mm_per_px": 0.9766,
+   "maps": {
+    "Rough": "jpg",
+    "Displacement": "png"
+   },
+   "role": [
+    "micro_normal"
+   ],
+   "finishes": [
+    "anod_hardcoat",
+    "anod_type2",
+    "bare_aluminium"
+   ],
+   "intended_use": "Bead-blast grain under anodising: the displacement is high-passed (features under 8 source px) and turned into a tiling micro-normal at very low strength (target median tilt 0.4 to 0.9 deg on the weapon). Isotropic, no features that read as a pattern.",
+   "seen": "Contact sheet: fine, even plaster grain, no cracks or stains at 1:1, normal tilt p50 1.0 deg / p90 2.2 deg; the most uniform isotropic grain in the catalogue.",
+   "preview_1k": {
+    "normal_tilt_deg_p50_p90": [
+     0.97,
+     2.2
+    ],
+    "rough_p5_p50_p95": [
+     0.894,
+     0.91,
+     0.925
+    ],
+    "lum_lin_p5_p50_p95": [
+     0.1665,
+     0.2118,
+     0.2582
+    ]
+   },
+   "detail_tile": {
+    "covers_mm": 12.0,
+    "crop_px": 1024,
+    "note": "grain at about 0.05 mm, below a 0.1 mm texel: it reads as sheen breakup, not bumps"
+   }
+  },
+  {
+   "id": "rubberized_track",
+   "name": "Rubberized Track",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "page": "https://polyhaven.com/a/rubberized_track",
+   "licence": "CC0-1.0",
+   "files_hash": "be19382801ca1303a220e5b762a9e82fca1cef19",
+   "scan_mm": [
+    2000,
+    2000
+   ],
+   "resolution": "4k",
+   "mm_per_px": 0.4883,
+   "maps": {
+    "Displacement": "png",
+    "nor_gl": "png"
+   },
+   "role": [
+    "micro_normal"
+   ],
+   "finishes": [
+    "phosphate",
+    "phosphate_oiled",
+    "rubber",
+    "glove_tpr"
+   ],
+   "intended_use": "Crystalline grit of manganese phosphate (scaled so the granules are 0.05 to 0.1 mm) and the fine stipple of rubber pads and the glove's knuckle guard (granules 0.3 to 0.6 mm). Normal and displacement only.",
+   "seen": "Contact sheet: bonded rubber granules, dense and isotropic, normal tilt p50 6.6 deg / p90 15.7 deg; strong enough that it must be scaled down hard on metal.",
+   "preview_1k": {
+    "normal_tilt_deg_p50_p90": [
+     6.63,
+     15.74
+    ],
+    "rough_p5_p50_p95": [
+     0.922,
+     0.925,
+     0.929
+    ],
+    "lum_lin_p5_p50_p95": [
+     0.0543,
+     0.0736,
+     0.0915
+    ]
+   },
+   "detail_tile": {
+    "covers_mm": 8.0,
+    "crop_px": 1024,
+    "note": "phosphate scale; for rubber use covers_mm 60"
+   }
+  },
+  {
+   "id": "brushed_concrete_03",
+   "name": "Brushed Concrete 03",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "page": "https://polyhaven.com/a/brushed_concrete_03",
+   "licence": "CC0-1.0",
+   "files_hash": "1c89b458ae4b06e5a879b1e3f29d8ae0c7266203",
+   "scan_mm": [
+    2000,
+    2000
+   ],
+   "resolution": "4k",
+   "mm_per_px": 0.4883,
+   "maps": {
+    "Displacement": "png"
+   },
+   "role": [
+    "micro_normal",
+    "anisotropic"
+   ],
+   "finishes": [
+    "bare_steel",
+    "phosphate",
+    "black_oxide",
+    "bare_aluminium"
+   ],
+   "intended_use": "Directional machining and turning marks, and the wipe direction of rub wear: the displacement's horizontal grooves are laid along each part's machining axis (circumferential on turned barrels, lengthwise on milled flats).",
+   "seen": "Contact sheet: long parallel brush grooves with broken ends, normal tilt p50 8.7 deg / p90 23.8 deg (strong, scale down); the only strongly directional fine texture in the catalogue.",
+   "preview_1k": {
+    "normal_tilt_deg_p50_p90": [
+     8.66,
+     23.77
+    ],
+    "rough_p5_p50_p95": [
+     0.824,
+     0.855,
+     0.886
+    ],
+    "lum_lin_p5_p50_p95": [
+     0.0761,
+     0.1117,
+     0.1788
+    ]
+   },
+   "detail_tile": {
+    "covers_mm": 20.0,
+    "crop_px": 1024,
+    "note": "grooves at about 0.1 to 0.3 mm pitch"
+   }
+  },
+  {
+   "id": "white_stucco",
+   "name": "White Stucco",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "page": "https://polyhaven.com/a/white_stucco",
+   "licence": "CC0-1.0",
+   "files_hash": "6130f832c1ced67099984a28a99031483624ce44",
+   "scan_mm": [
+    1998.1,
+    1998.1
+   ],
+   "resolution": "4k",
+   "mm_per_px": 0.4878,
+   "maps": {
+    "Rough": "jpg",
+    "Displacement": "png"
+   },
+   "role": [
+    "micro_normal"
+   ],
+   "finishes": [
+    "polymer_furniture",
+    "polymer_grip",
+    "phosphate"
+   ],
+   "intended_use": "Stipple panels on moulded polymer (grip and stock texture) at 0.3 to 0.8 mm bumps, and the pitting of cast or forged steel surfaces left unmachined (trigger guard insides, receiver bosses) at a finer scale.",
+   "seen": "Contact sheet: dense fine bumps and pits, roughness flat, normal tilt p50 3.2 deg / p90 7.9 deg.",
+   "preview_1k": {
+    "normal_tilt_deg_p50_p90": [
+     3.19,
+     7.89
+    ],
+    "rough_p5_p50_p95": [
+     0.875,
+     0.878,
+     0.894
+    ],
+    "lum_lin_p5_p50_p95": [
+     0.6081,
+     0.6629,
+     0.6841
+    ]
+   },
+   "detail_tile": {
+    "covers_mm": 25.0,
+    "crop_px": 1024
+   }
+  },
+  {
+   "id": "linoleum_brown",
+   "name": "Linoleum Brown",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "page": "https://polyhaven.com/a/linoleum_brown",
+   "licence": "CC0-1.0",
+   "files_hash": "d597a7e2c52e7bf11f849a60367e355fc9bb354a",
+   "scan_mm": [
+    2000,
+    2000
+   ],
+   "resolution": "4k",
+   "mm_per_px": 0.4883,
+   "maps": {
+    "Rough": "jpg",
+    "Displacement": "png"
+   },
+   "role": [
+    "micro_normal",
+    "micro_roughness"
+   ],
+   "finishes": [
+    "polymer_furniture",
+    "polymer_grip",
+    "resin_coat",
+    "paint_baked"
+   ],
+   "intended_use": "The matte moulded skin of glass-filled polyamide furniture (a fine uniform texture, not a stipple) and the slight orange peel of baked coatings, at very low strength.",
+   "seen": "Contact sheet: fine even mottle, roughness 0.61 to 0.69 with soft variation, normal tilt p50 1.2 deg / p90 2.6 deg.",
+   "preview_1k": {
+    "normal_tilt_deg_p50_p90": [
+     1.15,
+     2.56
+    ],
+    "rough_p5_p50_p95": [
+     0.612,
+     0.647,
+     0.69
+    ],
+    "lum_lin_p5_p50_p95": [
+     0.1757,
+     0.2166,
+     0.2507
+    ]
+   },
+   "detail_tile": {
+    "covers_mm": 30.0,
+    "crop_px": 1024
+   }
+  },
+  {
+   "id": "leather_white",
+   "name": "Leather White",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "page": "https://polyhaven.com/a/leather_white",
+   "licence": "CC0-1.0",
+   "files_hash": "f772dd6a44080e64a320989faeb12bae236109cf",
+   "scan_mm": [
+    300.0,
+    300.0
+   ],
+   "resolution": "2k",
+   "mm_per_px": 0.1465,
+   "maps": {
+    "Diffuse": "jpg",
+    "Rough": "jpg",
+    "nor_gl": "png",
+    "Displacement": "png"
+   },
+   "role": [
+    "micro_normal",
+    "micro_roughness",
+    "albedo_variation"
+   ],
+   "finishes": [
+    "glove_synthleather"
+   ],
+   "intended_use": "Grain of the glove's synthetic leather palm and finger fronts at 1:1 physical scale (2k over 300 mm is 0.15 mm/px, the glove's texel is about 0.17 mm). Albedo used only as a luminance variation (+-8%), recoloured by the finish table.",
+   "seen": "Contact sheet: smooth, even, fine-pored grain with no creases; roughness 0.58 to 0.66.",
+   "preview_1k": {
+    "normal_tilt_deg_p50_p90": [
+     3.19,
+     5.44
+    ],
+    "rough_p5_p50_p95": [
+     0.576,
+     0.616,
+     0.663
+    ],
+    "lum_lin_p5_p50_p95": [
+     0.2365,
+     0.2891,
+     0.3316
+    ]
+   }
+  },
+  {
+   "id": "leather_red_02",
+   "name": "Leather Red 02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "page": "https://polyhaven.com/a/leather_red_02",
+   "licence": "CC0-1.0",
+   "files_hash": "2651d8269cad06cc0407f69d572632d16493aa6e",
+   "scan_mm": [
+    600.0,
+    600.0
+   ],
+   "resolution": "2k",
+   "mm_per_px": 0.293,
+   "maps": {
+    "coll1": "jpg",
+    "Rough": "jpg",
+    "nor_gl": "png",
+    "Displacement": "png"
+   },
+   "role": [
+    "micro_normal",
+    "micro_roughness"
+   ],
+   "finishes": [
+    "glove_synthleather"
+   ],
+   "intended_use": "Pebbled grain with flex creases for the palm's worn and flexing zones (the knuckle line, palm heel, finger joints), blended into leather_white by the hand-contact and flex masks.",
+   "seen": "Contact sheet: pebbled cells with a network of creases, normal tilt p50 5.0 deg / p90 11.3 deg; roughness 0.40 to 0.59.",
+   "preview_1k": {
+    "normal_tilt_deg_p50_p90": [
+     4.95,
+     11.32
+    ],
+    "rough_p5_p50_p95": [
+     0.404,
+     0.514,
+     0.592
+    ],
+    "lum_lin_p5_p50_p95": [
+     0.0138,
+     0.036,
+     0.0714
+    ]
+   }
+  },
+  {
+   "id": "bi_stretch",
+   "name": "Bi Stretch",
+   "authors": [
+    "Rico Cilliers",
+    "colormass"
+   ],
+   "page": "https://polyhaven.com/a/bi_stretch",
+   "licence": "CC0-1.0",
+   "files_hash": "ca5f42cc7120e050c92b7285ee1de9a631897c6b",
+   "scan_mm": [
+    264.6,
+    264.4
+   ],
+   "resolution": "2k",
+   "mm_per_px": 0.1292,
+   "maps": {
+    "Diffuse": "jpg",
+    "Rough": "jpg",
+    "nor_gl": "png",
+    "Displacement": "png"
+   },
+   "role": [
+    "micro_normal",
+    "micro_roughness"
+   ],
+   "finishes": [
+    "glove_stretch",
+    "glove_pad"
+   ],
+   "intended_use": "Woven stretch softshell on the glove back and finger backs, 1:1 scale (0.13 mm/px at 2k).",
+   "seen": "Contact sheet: very fine bi-stretch polyester weave, normal tilt p50 2.6 deg / p90 5.7 deg; albedo is yellow and is not used.",
+   "preview_1k": {
+    "normal_tilt_deg_p50_p90": [
+     2.64,
+     5.71
+    ],
+    "rough_p5_p50_p95": [
+     0.831,
+     0.898,
+     0.937
+    ],
+    "lum_lin_p5_p50_p95": [
+     0.4482,
+     0.4926,
+     0.5374
+    ]
+   }
+  },
+  {
+   "id": "scuba_suede",
+   "name": "Scuba Suede",
+   "authors": [
+    "Rico Cilliers",
+    "colormass"
+   ],
+   "page": "https://polyhaven.com/a/scuba_suede",
+   "licence": "CC0-1.0",
+   "files_hash": "c66f1b428f65f5ba0e6097c9ae96fbf8e5cbd03d",
+   "scan_mm": [
+    285.2,
+    278.9
+   ],
+   "resolution": "2k",
+   "mm_per_px": 0.1393,
+   "maps": {
+    "Diffuse": "jpg",
+    "Rough": "jpg",
+    "nor_gl": "png",
+    "Displacement": "png"
+   },
+   "role": [
+    "micro_normal",
+    "micro_roughness"
+   ],
+   "finishes": [
+    "glove_neoprene"
+   ],
+   "intended_use": "The neoprene cuff: a fine knit face over foam, 1:1 scale.",
+   "seen": "Contact sheet: neoprene with a faint knit face, roughness 0.62 to 0.82, tilt p50 3.6 deg.",
+   "preview_1k": {
+    "normal_tilt_deg_p50_p90": [
+     3.63,
+     7.89
+    ],
+    "rough_p5_p50_p95": [
+     0.624,
+     0.71,
+     0.824
+    ],
+    "lum_lin_p5_p50_p95": [
+     0.0726,
+     0.0943,
+     0.114
+    ]
+   }
+  },
+  {
+   "id": "stretch_poplin",
+   "name": "Stretch Poplin",
+   "authors": [
+    "Rico Cilliers",
+    "colormass"
+   ],
+   "page": "https://polyhaven.com/a/stretch_poplin",
+   "licence": "CC0-1.0",
+   "files_hash": "040e1a500b3ee71a0b19c9df47054db76955fd82",
+   "scan_mm": [
+    291.0,
+    280.8
+   ],
+   "resolution": "2k",
+   "mm_per_px": 0.1421,
+   "maps": {
+    "Diffuse": "jpg",
+    "Rough": "jpg",
+    "nor_gl": "png",
+    "Displacement": "png"
+   },
+   "role": [
+    "micro_normal",
+    "micro_roughness"
+   ],
+   "finishes": [
+    "sleeve_ripstop"
+   ],
+   "intended_use": "Base weave of the ripstop sleeve; the ripstop grid (a heavier thread every 5 to 6 mm) is added procedurally on top. 1:1 scale (0.14 mm/px at 2k); the sleeve's texel is about 0.33 mm, so mostly roughness breakup.",
+   "seen": "Contact sheet: tight plain weave, even, tilt p50 2.1 deg; colour (lime) not used.",
+   "preview_1k": {
+    "normal_tilt_deg_p50_p90": [
+     2.08,
+     4.71
+    ],
+    "rough_p5_p50_p95": [
+     0.761,
+     0.808,
+     0.855
+    ],
+    "lum_lin_p5_p50_p95": [
+     0.548,
+     0.5795,
+     0.6082
+    ]
+   }
+  },
+  {
+   "id": "cotton_jersey",
+   "name": "Cotton Jersey",
+   "authors": [
+    "Rico Cilliers",
+    "colormass"
+   ],
+   "page": "https://polyhaven.com/a/cotton_jersey",
+   "licence": "CC0-1.0",
+   "files_hash": "de468d9c53b8a1aaa40a37664f778bb44f9effdf",
+   "scan_mm": [
+    263.6,
+    263.8
+   ],
+   "resolution": "2k",
+   "mm_per_px": 0.1287,
+   "maps": {
+    "Diffuse": "jpg",
+    "Rough": "jpg",
+    "nor_gl": "png",
+    "Displacement": "png"
+   },
+   "role": [
+    "micro_normal",
+    "micro_roughness"
+   ],
+   "finishes": [
+    "sleeve_knit",
+    "glove_stretch"
+   ],
+   "intended_use": "Knit alternative for the sleeve (combat-shirt style) and the stretch panels between the fingers.",
+   "seen": "Contact sheet: fine rib knit, roughness 0.72 to 0.89, tilt p50 2.6 deg.",
+   "preview_1k": {
+    "normal_tilt_deg_p50_p90": [
+     2.56,
+     4.76
+    ],
+    "rough_p5_p50_p95": [
+     0.722,
+     0.8,
+     0.886
+    ],
+    "lum_lin_p5_p50_p95": [
+     0.3925,
+     0.4303,
+     0.4637
+    ]
+   }
+  },
+  {
+   "id": "walnut_veneer",
+   "name": "Walnut Veneer",
+   "authors": [
+    "Jenelle van Heerden"
+   ],
+   "page": "https://polyhaven.com/a/walnut_veneer",
+   "licence": "CC0-1.0",
+   "files_hash": "ec8241081b595af3d65be98c1314d5df09394eba",
+   "scan_mm": [
+    1800.0,
+    1800.0
+   ],
+   "resolution": "4k",
+   "mm_per_px": 0.4395,
+   "maps": {
+    "Diffuse": "jpg",
+    "Rough": "jpg",
+    "Displacement": "png"
+   },
+   "role": [
+    "albedo_pattern",
+    "micro_roughness",
+    "micro_normal"
+   ],
+   "finishes": [
+    "walnut_oiled"
+   ],
+   "intended_use": "Grain figure of the marksman rifle's walnut stock (TallowDMR, later): the diffuse gives the grain's luminance pattern, regraded to the finish table's oiled-walnut colour; pores from the displacement.",
+   "seen": "Contact sheet: straight walnut grain with cathedral figure, unfinished colour lin (0.26, 0.14, 0.08), roughness 0.51 to 0.64.",
+   "preview_1k": {
+    "normal_tilt_deg_p50_p90": [
+     1.33,
+     3.02
+    ],
+    "rough_p5_p50_p95": [
+     0.506,
+     0.576,
+     0.643
+    ],
+    "lum_lin_p5_p50_p95": [
+     0.1354,
+     0.163,
+     0.1902
+    ]
+   }
+  },
+  {
+   "id": "european_walnut_veneer_04",
+   "name": "European Walnut Veneer 04",
+   "authors": [
+    "Jenelle van Heerden"
+   ],
+   "page": "https://polyhaven.com/a/european_walnut_veneer_04",
+   "licence": "CC0-1.0",
+   "files_hash": "b277761fb3a5773f4b94be188eb03e14525d1e55",
+   "scan_mm": [
+    1000,
+    1000
+   ],
+   "resolution": "4k",
+   "mm_per_px": 0.2441,
+   "maps": {
+    "Diffuse": "jpg",
+    "Rough": "jpg",
+    "Displacement": "png"
+   },
+   "role": [
+    "albedo_pattern",
+    "micro_roughness"
+   ],
+   "finishes": [
+    "walnut_oiled"
+   ],
+   "intended_use": "Plain straight-grain alternative for the forend and the stock's long flats, where a figured cathedral would read as decoration.",
+   "seen": "Contact sheet: straight, plain walnut grain, lighter and even.",
+   "preview_1k": {
+    "normal_tilt_deg_p50_p90": [
+     1.15,
+     2.13
+    ],
+    "rough_p5_p50_p95": [
+     0.545,
+     0.576,
+     0.69
+    ],
+    "lum_lin_p5_p50_p95": [
+     0.2449,
+     0.2768,
+     0.307
+    ]
+   }
+  }
+ ],
+ "hdris": [
+  {
+   "id": "anniversary_lounge",
+   "name": "Anniversary Lounge",
+   "authors": [
+    "Greg Zaal"
+   ],
+   "page": "https://polyhaven.com/a/anniversary_lounge",
+   "licence": "CC0-1.0",
+   "files_hash": "185de1e23d0df5735cbafea1993c63397a44a47d",
+   "resolution": "4k",
+   "format": "hdr",
+   "role": "lookdev",
+   "intended_use": "Warm living room for in-room look-development renders: weapon finishes must separate (finish table contrasts) and the weapon's p90 L* must clear the review bar under it. Mixed daylight from two windows and warm incandescent lamps, about the colour of the owner's rooms.",
+   "seen": "Tonemapped preview: a lived-in living room, two bright windows, chandelier and lamps, green sofas, patterned carpet; mean R/B 1.93 (warm), dynamic range p99.9/p50 152.",
+   "preview_1k": {
+    "mean_linear_rgb": [
+     1.0016,
+     0.7982,
+     0.5192
+    ],
+    "r_over_b": 1.929,
+    "lum_p999_over_p50": 151.6
+   }
+  },
+  {
+   "id": "studio_small_09",
+   "name": "Studio Small 09",
+   "authors": [
+    "Sergej Majboroda"
+   ],
+   "page": "https://polyhaven.com/a/studio_small_09",
+   "licence": "CC0-1.0",
+   "files_hash": "ffa1de6f4c30e34f97f33af13411c4b4a08543d1",
+   "resolution": "4k",
+   "format": "hdr",
+   "role": "lookdev",
+   "intended_use": "Neutral studio for finish look-dev: two octagonal softboxes and a white cyclorama against a dark half give clean, colour-neutral highlights, so roughness and albedo differences between finishes read without the room's tint.",
+   "seen": "Tonemapped preview: two large octa softboxes, white cyc on one side, dark studio on the other; mean R/B 1.02 (neutral), dynamic range 118.",
+   "preview_1k": {
+    "mean_linear_rgb": [
+     0.8694,
+     0.8473,
+     0.8493
+    ],
+    "r_over_b": 1.024,
+    "lum_p999_over_p50": 118.3
+   }
+  }
+ ]
+}
