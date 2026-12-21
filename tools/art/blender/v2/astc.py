@@ -17,10 +17,10 @@ How each map class is compressed. The block is read from Assets/Roomfire/Editor/
   *_BaseColor            sRGB (astcenc -ts: sRGB in, sRGB out), shipped 6x6
   *_MetallicSmoothness   linear RGBA (-tl), smoothness in alpha, shipped 6x6
   *_Occlusion            linear (-tl), shipped 6x6
-  *_Normal               linear, shipped 6x6; the plan's 4x4 (G21) is reported next to it until the
-                         import rule changes. XYZ encoding (the player setting's default: RGB stored as
-                         is). DXT5nm-style encoding would store X and Y only (astcenc -normal); the board
-                         can show it with mode "normal_ag".
+  *_Normal               linear, shipped 4x4 since DECISIONS 118 (critique G21; 6x6 before). XYZ
+                         encoding (the player setting's default: RGB stored as is). DXT5nm-style encoding
+                         would store X and Y only (astcenc -normal); the board can show it with mode
+                         "normal_ag".
 
     python3 -I astc.py <in.png> <out.png> <block 4x4|6x6|...> <srgb|linear|normal_ag> [--cache DIR]
     python3 -I astc.py --memory <w> <h> <block>      bytes of one map with its full mip chain
@@ -50,7 +50,7 @@ MAP_RULES = {                     # suffix: (mode, block today, block planned); 
     "_BaseColor": ("srgb", "6x6", "6x6"),
     "_MetallicSmoothness": ("linear", "6x6", "6x6"),
     "_Occlusion": ("linear", "6x6", "6x6"),
-    "_Normal": ("linear", "6x6", "4x4"),
+    "_Normal": ("linear", "4x4", "4x4"),
 }
 
 

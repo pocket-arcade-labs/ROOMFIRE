@@ -8,7 +8,10 @@ namespace Roomfire.EditorTools
     /// Import settings for everything under Assets/Roomfire/Art, so a fresh clone imports the
     /// Blender exports identically on every machine and in CI:
     /// textures named *_Normal are normal maps, *_MetallicSmoothness and *_Occlusion are linear,
-    /// all keep their full 4K source and compress to ASTC 6x6 on phones; models import at
+    /// all keep their full 4K source and compress on phones to ASTC 4x4 (normal maps: 6x6 smeared the
+    /// micro-normal and edge breaks of the v2 maps, critique G21) or ASTC 6x6 (the rest); the weapon
+    /// shader's tiling detail normals (<see cref="DetailNormalsArray"/>) import as a three-slice
+    /// Texture2DArray, linear, ASTC 4x4 (DECISIONS 118); models import at
     /// 1 unit = 1 m with the axis conversion baked in, no animation, no colliders, and then turned
     /// half a turn about y (<see cref="TurnHalfAboutY"/>, DECISIONS 113).
     /// The generated interior (Resources/Lighting, tools/lighting) imports as a cubemap with
@@ -45,12 +48,21 @@ namespace Roomfire.EditorTools
         public const string LightingRoot = "Assets/Roomfire/Resources/Lighting/";
 
         /// <summary>
+        /// tools/art/texture/detail_normals.py's strip: <see cref="DetailSlices"/> square tiles side by side
+        /// (grain, stipple, grit: compose.py's detail classes 1 to 3), one Texture2DArray slice each.
+        /// Default type, not NormalMap, so no platform swizzles it: RoomfireWeapon unpacks rgb * 2 - 1.
+        /// </summary>
+        public const string DetailNormalsArray = ArtRoot + "Shared/RoomfireDetail_Normals.png";
+        public const int DetailSlices = 3;
+
+        /// <summary>
         /// Bump whenever what these rules produce changes, so a local Library imports the art again:
         /// textures too, since this class also has OnPreprocessTexture. CI imports nearly every asset on
         /// every run anyway (no .meta files in git, so each checkout's GUIDs are new).
         /// 1: models turned half a turn about y (DECISIONS 113).
+        /// 2: normal maps ASTC 4x4 on phones, the detail normals a Texture2DArray (DECISIONS 118).
         /// </summary>
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         private void OnPreprocessTexture()
         {
@@ -61,6 +73,11 @@ namespace Roomfire.EditorTools
             }
             if (!assetPath.StartsWith(ArtRoot)) return;
             var ti = (TextureImporter)assetImporter;
+            if (assetPath == DetailNormalsArray)
+            {
+                ImportDetailArray(ti);
+                return;
+            }
             string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
             ti.textureType = file.EndsWith("_Normal") ? TextureImporterType.NormalMap : TextureImporterType.Default;
             ti.sRGBTexture = !(file.EndsWith("_MetallicSmoothness") || file.EndsWith("_Occlusion") || file.EndsWith("_Normal"));
@@ -73,7 +90,39 @@ namespace Roomfire.EditorTools
                 var s = ti.GetPlatformTextureSettings(platform);
                 s.overridden = true;
                 s.maxTextureSize = 4096;
-                s.format = TextureImporterFormat.ASTC_6x6;
+                // tools/art/blender/v2/astc.py (shipped_blocks) reads this line for gate v2 and the composer
+                s.format = file.EndsWith("_Normal") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
+                ti.SetPlatformTextureSettings(s);
+            }
+        }
+
+        /// <summary>
+        /// The detail strip as a Texture2DArray: one row of <see cref="DetailSlices"/> columns, linear,
+        /// repeating, trilinear with mips (the tiles are periodic, so their mips are too), ASTC 4x4 on
+        /// phones (256 px slices: 3 x 87 KB with mips).
+        /// </summary>
+        private static void ImportDetailArray(TextureImporter ti)
+        {
+            ti.textureType = TextureImporterType.Default;
+            ti.textureShape = TextureImporterShape.Texture2DArray;
+            ti.sRGBTexture = false;
+            ti.alphaSource = TextureImporterAlphaSource.None;
+            ti.mipmapEnabled = true;
+            ti.wrapMode = TextureWrapMode.Repeat;
+            ti.filterMode = FilterMode.Trilinear;
+            ti.anisoLevel = 4;
+            ti.maxTextureSize = 1024;
+            var settings = new TextureImporterSettings();
+            ti.ReadTextureSettings(settings);
+            settings.flipbookColumns = DetailSlices;
+            settings.flipbookRows = 1;
+            ti.SetTextureSettings(settings);
+            foreach (var platform in new[] { "Android", "iPhone" })
+            {
+                var s = ti.GetPlatformTextureSettings(platform);
+                s.overridden = true;
+                s.maxTextureSize = 1024;
+                s.format = TextureImporterFormat.ASTC_4x4;
                 ti.SetPlatformTextureSettings(s);
             }
         }
