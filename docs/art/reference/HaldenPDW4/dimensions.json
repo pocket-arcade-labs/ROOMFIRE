@@ -1,0 +1,892 @@
+{
+ "weapon": "HaldenPDW4",
+ "real_type": "MP5A3-pattern 9 mm roller-delayed submachine gun: retractable stock (extended), slim handguard with two checkered strips, ambidextrous trigger group, rotary drum rear sight, hooded front post, three-lug barrel, curved 30-round magazine, paddle and push-button magazine release",
+ "configuration": {
+  "matches_game_config": "tools/art/weapons/HaldenPDW4.json describes this configuration: retractable stock extended, slim handguard (upper and lower checkered panels), selector levers on both sides, rotary drum rear (diameter 18), hooded front post (hood 22 / 15.5), curved magazine, paddle release, cocking handle on the left.",
+  "coherent": "Yes. A3 with an ambidextrous ('Navy'-style) trigger group and the slim handguard is a real issued configuration. The Phase A slotted flash hider over the three-lug barrel is a real accessory for that barrel. The photo shows exactly this configuration (S/E/F housing with a right-side lever) apart from the flash hider.",
+  "photo_differs": "The traced gun has worn finish (bare metal on the receiver); the trigger-group close-up shows a four-position pictogram housing (a later variant of the same group): use it for shapes of the levers, pins and guard, not for markings. Markings on our weapon follow the owner default (function markings only, no maker marks)."
+ },
+ "frame": {
+  "origin": "rearmost point of the butt, projected onto the bore axis",
+  "X": "forward along the bore (mm)",
+  "Y": "to the weapon's right (mm)",
+  "Z": "up, 0 on the bore axis (mm)",
+  "to_game_config": "tools/art/weapons/<Weapon>.json uses y_mm = X and z_mm = Z + bore_z_mm",
+  "masks": {
+   "side": "seen from the weapon's right, muzzle to the image right, Z up; pixel (u, v) -> X = X0 + (u + 0.5) * mm_per_px, Z = Z1 - (v + 0.5) * mm_per_px",
+   "top": "seen from above, X to the image right, weapon right (+Y) to the image bottom; Y = Y0 + (v + 0.5) * mm_per_px",
+   "front": "seen from the muzzle, weapon left (-Y) to the image right, Z up; -Y = Y0 + (u + 0.5) * mm_per_px"
+  }
+ },
+ "confidence_levels": {
+  "high": "published figure from a primary source, or two independent measurements within 1 %",
+  "medium": "measured on a scaled photo with a sharp edge, or a published figure from a secondary source",
+  "low": "soft edge, partly hidden, perspective-affected, or an estimate"
+ },
+ "scale": {
+  "method": "two-point similarity along the bore line; scale from the published sight radius 340 mm (rear drum axis to front post: 577 photo px), rotation from the sight line (drum aperture to post, -0.1 deg)",
+  "px_per_mm_source": 1.697,
+  "rotation_deg": 0.1,
+  "uncertainty": "about +-3 %: the drum's aperture sits about 9 mm off its axis depending on the drum position, and the published overall length is quoted both as 660 mm (early maker data) and 700 mm (later literature). The photo gives 674 mm with this scale. Independent check: muzzle outside diameter 14.7 mm against the M15x1 thread (2 %). The source is 1200 px wide (0.59 mm per source pixel), so soft edges carry +-1 mm."
+ },
+ "masks": {
+  "side": {
+   "file": "silhouette_side.png",
+   "kind": "traced",
+   "traced_from": "mp5a3_right_mattes.jpg",
+   "mm_per_px": 0.5,
+   "canvas_mm": {
+    "X": [
+     -10,
+     700
+    ],
+    "Z": [
+     -250,
+     80
+    ]
+   },
+   "size_px": [
+    1420,
+    660
+   ],
+   "bbox_mm": {
+    "X": [
+     -1.5,
+     676.5
+    ],
+    "Z": [
+     -204.5,
+     66.0
+    ]
+   },
+   "area_mm2": 52018,
+   "constructed_area_mm2": 0,
+   "registration": {
+    "transform": "similarity",
+    "photo_px_to_mm": [
+     [
+      0.58924645,
+      -0.00103015,
+      -24.59794887
+     ],
+     [
+      -0.00103015,
+      -0.58924645,
+      86.07324816
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "fit_residual_mm": [
+     0.0,
+     0.0
+    ],
+    "check_landmarks": [
+     {
+      "name": "rear_drum_axis",
+      "predicted_mm": [
+       289.4,
+       54.3
+      ],
+      "expected_mm": [
+       289.3,
+       53.6
+      ],
+      "error_mm": 0.7
+     },
+     {
+      "name": "front_post_centre",
+      "predicted_mm": [
+       629.4,
+       54.3
+      ],
+      "expected_mm": [
+       629.3,
+       54.2
+      ],
+      "error_mm": 0.14
+     }
+    ],
+    "contour_to_photo_edge": {
+     "p50_px": 0.95,
+     "p90_px": 3.28,
+     "p50_mm": 0.48,
+     "p90_mm": 1.64,
+     "share_within_1mm": 0.853
+    },
+    "meaning": "contour_to_photo_edge: distance from the mask outline to the nearest photo edge in the rectified photo (how well the outline follows the photo); scale accuracy is in scale.uncertainty and the check landmarks."
+   }
+  },
+  "top": {
+   "file": "silhouette_top.png",
+   "kind": "constructed",
+   "mm_per_px": 0.5,
+   "canvas_mm": {
+    "X": [
+     -10,
+     700
+    ],
+    "Y": [
+     -40,
+     40
+    ]
+   },
+   "how": "lengths from the traced side mask, widths from the part table below; gate weight: warning only"
+  },
+  "front": {
+   "file": "silhouette_front.png",
+   "kind": "constructed",
+   "mm_per_px": 0.5,
+   "canvas_mm": {
+    "minusY": [
+     -40,
+     40
+    ],
+    "Z": [
+     -250,
+     80
+    ]
+   },
+   "how": "cross-sections of the part table at the side mask's heights; gate weight: warning only"
+  },
+  "width_table": [
+   {
+    "part": "butt_cap",
+    "x": [
+     0,
+     48
+    ],
+    "half_width": [
+     20,
+     20
+    ],
+    "y": 0.0,
+    "z": [
+     -92.5,
+     25.5
+    ],
+    "width_source": "estimate: butt cap about 40 mm wide",
+    "confidence": "low"
+   },
+   {
+    "part": "stock_struts",
+    "x": [
+     48,
+     185
+    ],
+    "half_width": [
+     18,
+     18
+    ],
+    "y": 0.0,
+    "z": [
+     -12,
+     4
+    ],
+    "width_source": "estimate: two struts, outside width about 36 mm (front view shows them as one box)",
+    "confidence": "low"
+   },
+   {
+    "part": "end_cap_stock_housing",
+    "x": [
+     185,
+     212
+    ],
+    "half_width": [
+     17,
+     17
+    ],
+    "y": 0.0,
+    "z": [
+     -15,
+     13
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "receiver",
+    "x": [
+     212,
+     485
+    ],
+    "half_width": [
+     16,
+     16
+    ],
+    "y": 0.0,
+    "z": [
+     -20,
+     40
+    ],
+    "width_source": "estimate: pressed receiver about 32 mm wide",
+    "confidence": "low"
+   },
+   {
+    "part": "rear_drum",
+    "x": [
+     280,
+     300
+    ],
+    "half_width": [
+     9,
+     9
+    ],
+    "y": 0.0,
+    "z": [
+     40,
+     59
+    ],
+    "width_source": "configuration (tools/art/weapons/HaldenPDW4.json): drum diameter 18 mm",
+    "confidence": "medium"
+   },
+   {
+    "part": "trigger_housing",
+    "x": [
+     212,
+     395
+    ],
+    "half_width": [
+     16,
+     16
+    ],
+    "y": 0.0,
+    "z": [
+     -45,
+     -20
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "selector_levers",
+    "x": [
+     295,
+     325
+    ],
+    "half_width": [
+     21,
+     21
+    ],
+    "y": 0.0,
+    "z": [
+     -35,
+     -20
+    ],
+    "width_source": "estimate: ambidextrous levers stand about 5 mm off each side",
+    "confidence": "low"
+   },
+   {
+    "part": "grip",
+    "x": [
+     235,
+     330
+    ],
+    "half_width": [
+     15,
+     15
+    ],
+    "y": 0.0,
+    "z": [
+     -158,
+     -45
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "trigger_guard",
+    "x": [
+     320,
+     372
+    ],
+    "half_width": [
+     8,
+     8
+    ],
+    "y": 0.0,
+    "z": [
+     -100,
+     -45
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "magazine_well",
+    "x": [
+     390,
+     422
+    ],
+    "half_width": [
+     14,
+     14
+    ],
+    "y": 0.0,
+    "z": [
+     -45,
+     -20
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "magazine",
+    "x": [
+     395,
+     475
+    ],
+    "half_width": [
+     12,
+     12
+    ],
+    "y": 0.0,
+    "z": [
+     -203,
+     -45
+    ],
+    "width_source": "estimate: double-stack 9 mm magazine about 24 mm wide",
+    "confidence": "low"
+   },
+   {
+    "part": "handguard",
+    "x": [
+     485,
+     605
+    ],
+    "half_width": [
+     22,
+     22
+    ],
+    "y": 0.0,
+    "z": [
+     -18,
+     22
+    ],
+    "width_source": "estimate: slim handguard about 44 mm wide",
+    "confidence": "low"
+   },
+   {
+    "part": "cocking_tube",
+    "x": [
+     485,
+     618
+    ],
+    "half_width": [
+     11,
+     11
+    ],
+    "y": 0.0,
+    "z": [
+     22,
+     40
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "front_sight_base",
+    "x": [
+     600,
+     638
+    ],
+    "half_width": [
+     12,
+     12
+    ],
+    "y": 0.0,
+    "z": [
+     -10,
+     45
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "front_hood",
+    "x": [
+     616,
+     638
+    ],
+    "half_width": [
+     11,
+     11
+    ],
+    "y": 0.0,
+    "z": [
+     42,
+     64
+    ],
+    "width_source": "configuration: hood outer diameter 22 mm",
+    "confidence": "medium"
+   },
+   {
+    "part": "barrel_muzzle",
+    "x": [
+     638,
+     676
+    ],
+    "half_width": [
+     7.5,
+     7.5
+    ],
+    "y": 0.0,
+    "z": [
+     -7.5,
+     7.5
+    ],
+    "width_source": "published: muzzle thread M15x1; photo OD 14.7 mm",
+    "confidence": "medium"
+   }
+  ]
+ },
+ "dimensions": [
+  {
+   "id": "sight_radius",
+   "value_mm": 340,
+   "what": "rear drum axis to front post",
+   "source": "published maker data (secondary sources); used as the scale",
+   "confidence": "medium"
+  },
+  {
+   "id": "overall_length_stock_extended",
+   "value_mm": 674,
+   "what": "butt cap to muzzle (no flash hider)",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius; published 660 (early) / 700 (later); game config 700 (+3.9 %)",
+   "confidence": "medium"
+  },
+  {
+   "id": "overall_length_stock_collapsed",
+   "value_mm": 550,
+   "what": "not photographed",
+   "source": "published (later literature); early data 490",
+   "confidence": "low"
+  },
+  {
+   "id": "barrel_length",
+   "value_mm": 225,
+   "what": "chamber to muzzle (not visible)",
+   "source": "published",
+   "confidence": "high"
+  },
+  {
+   "id": "width_overall",
+   "value_mm": 50,
+   "what": "across the selector levers",
+   "source": "published maker data (secondary sources)",
+   "confidence": "medium"
+  },
+  {
+   "id": "bore_diameter",
+   "value_mm": 9.0,
+   "what": "9x19 mm",
+   "source": "published",
+   "confidence": "high"
+  },
+  {
+   "id": "muzzle_od",
+   "value_mm": 14.7,
+   "what": "three-lug barrel end (M15x1 thread)",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "barrel_protrusion_x",
+   "value_mm": [
+    638,
+    674
+   ],
+   "what": "barrel visible ahead of the front sight",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "three_lug_section_x",
+   "value_mm": [
+    640,
+    656
+   ],
+   "what": "locking lugs for muzzle devices",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "low"
+  },
+  {
+   "id": "sight_height_over_bore",
+   "value_mm": 54,
+   "what": "rear aperture and front post over the bore",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius; game config 53.4",
+   "confidence": "medium"
+  },
+  {
+   "id": "rear_drum_axis_x",
+   "value_mm": 289,
+   "what": "rotary drum axis",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius; game config 298",
+   "confidence": "medium"
+  },
+  {
+   "id": "rear_drum_diameter",
+   "value_mm": 20,
+   "what": "drum outside diameter seen from the side",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius; game config 18",
+   "confidence": "low"
+  },
+  {
+   "id": "rear_sight_base_x",
+   "value_mm": [
+    268,
+    305
+   ],
+   "what": "drum base on the receiver",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "rear_drum_top_z",
+   "value_mm": 59.5,
+   "what": "top of the drum",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "front_post_x",
+   "value_mm": 629,
+   "what": "front post / hood centre",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius; game config 645",
+   "confidence": "medium"
+  },
+  {
+   "id": "front_hood_outer_diameter",
+   "value_mm": 22,
+   "what": "hood ring outside diameter",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius; game config 22",
+   "confidence": "medium"
+  },
+  {
+   "id": "front_hood_top_z",
+   "value_mm": 65,
+   "what": "hood top over the bore",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "front_sight_base_x",
+   "value_mm": [
+    585,
+    632
+   ],
+   "what": "front sight base / barrel trunnion",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "receiver_rear_x",
+   "value_mm": 212,
+   "what": "rear of the receiver (end cap joint)",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "receiver_top_z",
+   "value_mm": 40.5,
+   "what": "top of the receiver and cocking tube",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "receiver_bottom_front_z",
+   "value_mm": -17.5,
+   "what": "receiver bottom ahead of the magazine well",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "ejection_port",
+   "x_mm": [
+    378,
+    410
+   ],
+   "z_mm": [
+    12,
+    27
+   ],
+   "what": "ejection port on the right (32 x 15)",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "handguard_x",
+   "value_mm": [
+    485,
+    605
+   ],
+   "what": "slim handguard (120 long)",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "handguard_z",
+   "value_mm": [
+    -18,
+    22
+   ],
+   "what": "handguard bottom/top (40 high)",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "handguard_checker_upper_z",
+   "value_mm": [
+    5,
+    20
+   ],
+   "what": "upper checkered strip",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "low"
+  },
+  {
+   "id": "handguard_checker_lower_z",
+   "value_mm": [
+    -17,
+    -10
+   ],
+   "what": "lower checkered strip",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "low"
+  },
+  {
+   "id": "butt_cap_z",
+   "value_mm": [
+    -93,
+    23
+   ],
+   "what": "butt cap toe/heel (115 high)",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "butt_cap_depth_x",
+   "value_mm": [
+    0,
+    48
+   ],
+   "what": "butt cap depth at the top; about 25 at the toe",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "stock_struts_x",
+   "value_mm": [
+    48,
+    185
+   ],
+   "what": "visible strut length with the stock extended",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "stock_struts_z",
+   "value_mm": [
+    -11,
+    8
+   ],
+   "what": "strut band in the side view (both struts overlap)",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "low"
+  },
+  {
+   "id": "end_cap_x",
+   "value_mm": [
+    185,
+    212
+   ],
+   "what": "receiver end cap / stock housing",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "stock_release_lever",
+   "x_mm": [
+    205,
+    222
+   ],
+   "z_mm": [
+    -38,
+    -15
+   ],
+   "what": "lever under the end cap",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "low"
+  },
+  {
+   "id": "rear_push_pin",
+   "value_mm": [
+    244,
+    -26
+   ],
+   "what": "trigger-group rear pin (X, Z)",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "low"
+  },
+  {
+   "id": "selector_pivot",
+   "value_mm": [
+    323,
+    -32
+   ],
+   "what": "selector lever pivot (X, Z), right side",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "low"
+  },
+  {
+   "id": "selector_lever_length",
+   "value_mm": 25,
+   "what": "pivot to tip",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "low"
+  },
+  {
+   "id": "trigger_face_x",
+   "value_mm": 344,
+   "what": "trigger blade centre (blade X 338..351)",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius; game config 344",
+   "confidence": "medium"
+  },
+  {
+   "id": "trigger_guard_x",
+   "value_mm": [
+    320,
+    381
+   ],
+   "what": "inside of the guard: front of grip to guard front",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "trigger_guard_bottom_z",
+   "value_mm": -96,
+   "what": "lowest point of the guard",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "grip_bottom_z",
+   "value_mm": -158,
+   "what": "lowest point of the grip",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "grip_rake_deg",
+   "unit": "deg",
+   "value": 30,
+   "what": "grip rear edge angle from the vertical (28..33)",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "low"
+  },
+  {
+   "id": "magazine_well_x",
+   "value_mm": [
+    395,
+    420
+   ],
+   "what": "magazine well",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "magazine_bottom_z",
+   "value_mm": -203,
+   "what": "magazine floor plate",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "magazine_depth",
+   "value_mm": 32,
+   "what": "front-to-back, perpendicular to its axis",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "magazine_rake_deg",
+   "unit": "deg",
+   "value": 22,
+   "what": "magazine axis from the vertical (between Z -100 and -180)",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "mag_release_paddle",
+   "x_mm": [
+    380,
+    386
+   ],
+   "z_mm": [
+    -78,
+    -58
+   ],
+   "what": "paddle release in front of the guard",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "low"
+  },
+  {
+   "id": "mag_release_button",
+   "value_mm": [
+    384,
+    -47
+   ],
+   "what": "push button on the right (X, Z)",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "low"
+  },
+  {
+   "id": "front_push_pin",
+   "value_mm": [
+    384,
+    -32
+   ],
+   "what": "trigger-group front pin (X, Z)",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "low"
+  },
+  {
+   "id": "height_overall",
+   "value_mm": 268,
+   "what": "hood top to magazine floor plate",
+   "source": "MP5A3 right-side photo (mp5a3_right_mattes.jpg), scaled by the published sight radius",
+   "confidence": "medium"
+  },
+  {
+   "id": "receiver_width",
+   "value_mm": 32,
+   "what": "pressed receiver",
+   "source": "estimate (no top photo)",
+   "confidence": "low"
+  },
+  {
+   "id": "handguard_width",
+   "value_mm": 44,
+   "what": "slim handguard",
+   "source": "estimate (no top photo)",
+   "confidence": "low"
+  },
+  {
+   "id": "magazine_width",
+   "value_mm": 24,
+   "what": "double-stack 9 mm magazine",
+   "source": "estimate (no top photo)",
+   "confidence": "low"
+  }
+ ],
+ "gaps": [
+  "No top or front photograph: top and front masks are constructed from the side mask and a width table (mostly estimates).",
+  "Scale rests on one published figure (sight radius 340 mm); the overall length it gives (674 mm) sits between the two published figures. The game model is 3.9 % longer; decide in B1 which figure to build to, then rescale or re-trace.",
+  "The flash hider (Phase A accessory) is not in any photo: it is not in the side mask (the mask ends at the bare muzzle, X 674).",
+  "Source resolution is low (1200 px for 674 mm): edges are good to about +-1 mm; small parts (pins, paddle, lever) are identified from the close-ups, not measured precisely.",
+  "Cocking handle (left side) is only in the left-side photo, which is not scaled: travel and position in parts.json are estimates."
+ ]
+}

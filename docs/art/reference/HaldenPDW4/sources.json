@@ -1,0 +1,138 @@
+{
+ "pack": "HaldenPDW4",
+ "fetch": "python3 -I docs/art/reference/fetch_refs.py HaldenPDW4 <out dir>",
+ "committed_images": [
+  {
+   "file": "mp5a3_right_mattes.jpg",
+   "source_id": "mp5a3_mattes",
+   "size_px": [
+    1200,
+    504
+   ],
+   "crop_of_source_px": null,
+   "shows": "right side, full gun, stock extended (primary reference; side mask traced from it)"
+  },
+  {
+   "file": "mp5_trigger_group_closeup_stumpf.jpg",
+   "source_id": "mp5_closeup_stumpf",
+   "size_px": [
+    1920,
+    1228
+   ],
+   "crop_of_source_px": null,
+   "shows": "close-up of the trigger group from the right: selector lever, pictogram housing, guard, push pins, magazine-release button, ejection side of the receiver"
+  },
+  {
+   "file": "mp5_left_rizuan.jpg",
+   "source_id": "mp5_left_rizuan",
+   "size_px": [
+    1920,
+    842
+   ],
+   "crop_of_source_px": null,
+   "shows": "left side (stock collapsed): cocking handle and its slot, left of the handguard, front sight, drum, trigger group pictograms, end cap"
+  }
+ ],
+ "sources": [
+  {
+   "id": "mp5a3_mattes",
+   "title": "MP5A3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:MP5A3.jpg",
+   "licence": "Public domain",
+   "licence_note": "released into the public domain by the author",
+   "author": "User:Mattes",
+   "credit": "own work",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/e/ec/MP5A3.jpg",
+   "fetched_as": "mp5a3.jpg",
+   "sha256": "3fbcbc3d4541d581f45120cd29e3689ff00f343d0f6162ea215d6ec3afeeedb3",
+   "size_px": [
+    1200,
+    504
+   ],
+   "committed_as": [
+    "mp5a3_right_mattes.jpg"
+   ],
+   "used_for": "side mask, all photo measurements"
+  },
+  {
+   "id": "mp5_closeup_stumpf",
+   "title": "HK MP5 (6110432280).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:HK_MP5_(6110432280).jpg",
+   "licence": "CC BY 2.0",
+   "licence_url": "https://creativecommons.org/licenses/by/2.0",
+   "author": "Andre Gustavo Stumpf Filho (Flickr)",
+   "credit": "",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/28/HK_MP5_%286110432280%29.jpg/1920px-HK_MP5_%286110432280%29.jpg",
+   "fetched_as": "mp5_closeup_1920.jpg",
+   "sha256": "5d25081329016a0f311d5b7b47bfabe166da39faaa498b7885ffaab16b1d5f0e",
+   "size_px": [
+    1920,
+    1228
+   ],
+   "committed_as": [
+    "mp5_trigger_group_closeup_stumpf.jpg"
+   ],
+   "used_for": "trigger-group shapes and surface texture (not markings)"
+  },
+  {
+   "id": "mp5_left_rizuan",
+   "title": "HK MP5 of PASKAL.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:HK_MP5_of_PASKAL.JPG",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "Rizuan",
+   "credit": "own work",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bc/HK_MP5_of_PASKAL.JPG/1920px-HK_MP5_of_PASKAL.JPG",
+   "fetched_as": "mp5_left_1920.jpg",
+   "sha256": "48fb55f0d9ae71e051de6310f67b3b9a073d05e957a2c084ccff3cb724c51d3c",
+   "size_px": [
+    1920,
+    842
+   ],
+   "committed_as": [
+    "mp5_left_rizuan.jpg"
+   ],
+   "used_for": "left-side detail (cocking handle, handguard left), finish"
+  },
+  {
+   "id": "mp5_left_oblique_silvennoinen",
+   "title": "Heckler & Koch MP5.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Heckler_%26_Koch_MP5.jpg",
+   "licence": "CC BY-SA 3.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/3.0",
+   "author": "Samuli Silvennoinen",
+   "credit": "self-photographed",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/Heckler_%26_Koch_MP5.jpg/1280px-Heckler_%26_Koch_MP5.jpg",
+   "fetched_as": "mp5_left_oblique_1280.jpg",
+   "sha256": "bd1952f03fdee7aa4ca5830c50e3d8656ac21c665cc0793b1ec4ac67ea62f85c",
+   "size_px": [
+    1280,
+    960
+   ],
+   "committed_as": [],
+   "used_for": "left three-quarter view: cocking handle at rest, slim handguard section, satin black paint (not committed: carries legible maker text on the magazine)"
+  }
+ ],
+ "considered_not_used": [
+  {
+   "title": "File:HK MP5 noBG.png",
+   "licence": "CC BY-SA 3.0",
+   "why": "cut-out, queued; throttled"
+  },
+  {
+   "title": "File:MP5t.png",
+   "licence": "Public domain",
+   "why": "drawing, not a measurement source"
+  },
+  {
+   "title": "File:HK MP5 at Wehrtechnische Studiensammlung Koblenz.jpg",
+   "licence": "CC BY-SA 4.0",
+   "why": "924 px; queued for a second calibration; throttled"
+  },
+  {
+   "title": "File:Police Heckler & Koch MP5 (33507069243).jpg",
+   "licence": "CC BY 2.0",
+   "why": "queued; throttled"
+  }
+ ]
+}

@@ -1,0 +1,87 @@
+{
+ "pack": "TallowDMR",
+ "fetch": "python3 -I docs/art/reference/fetch_refs.py TallowDMR <out dir>",
+ "committed_images": [
+  {
+   "file": "m14_right_usmc.jpg",
+   "source_id": "usmc_m14",
+   "size_px": [
+    2048,
+    450
+   ],
+   "crop_of_source_px": null,
+   "shows": "right side, full rifle on a grey studio background (primary reference; side mask traced from it)"
+  },
+  {
+   "file": "m14_receiver_closeup_usmc.jpg",
+   "source_id": "usmc_m14",
+   "size_px": [
+    820,
+    540
+   ],
+   "crop_of_source_px": [
+    1000,
+    60,
+    1820,
+    600
+   ],
+   "shows": "receiver, rear sight, op-rod handle, trigger guard and magazine at the source's full resolution"
+  },
+  {
+   "file": "m14_front_closeup_usmc.jpg",
+   "source_id": "usmc_m14",
+   "size_px": [
+    1100,
+    310
+   ],
+   "crop_of_source_px": [
+    2680,
+    90,
+    3780,
+    400
+   ],
+   "shows": "front band, gas cylinder, front sight and flash suppressor at full resolution"
+  }
+ ],
+ "sources": [
+  {
+   "id": "usmc_m14",
+   "title": "M14 rifle.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:M14_rifle.jpg",
+   "licence": "Public domain",
+   "licence_note": "PD-USGov-Military-Marines",
+   "author": "U.S. Marine Corps photo illustration by Sgt. James Stanfield (ID 250703-M-BD822-1012)",
+   "credit": "",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/M14_rifle.jpg/3840px-M14_rifle.jpg",
+   "fetched_as": "m14_rifle_3840.jpg",
+   "sha256": "80cd152429e746d5f8c774a12aa6ce4762c4224549a3f2bf5160fb93b1194286",
+   "size_px": [
+    3840,
+    843
+   ],
+   "committed_as": [
+    "m14_right_usmc.jpg",
+    "m14_receiver_closeup_usmc.jpg",
+    "m14_front_closeup_usmc.jpg"
+   ],
+   "used_for": "side mask, all photo measurements, photometric ratios"
+  }
+ ],
+ "considered_not_used": [
+  {
+   "title": "File:TM-9-1005-223-10.pdf",
+   "licence": "Public domain (US Government)",
+   "why": "fetched page 8 of the Commons PDF: it is the authentication page; the tabulated data was not located in this pass"
+  },
+  {
+   "title": "File:M14 rifle - USA - 7,62x51mm - Armémuseum.jpg",
+   "licence": "Public domain",
+   "why": "queued as a second calibration source; throttled"
+  },
+  {
+   "title": "File:SA M1A NM.jpg",
+   "licence": "Public domain",
+   "why": "civilian match rifle, fibreglass-free walnut; queued; throttled"
+  }
+ ]
+}

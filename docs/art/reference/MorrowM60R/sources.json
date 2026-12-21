@@ -1,0 +1,138 @@
+{
+ "pack": "MorrowM60R",
+ "fetch": "python3 -I docs/art/reference/fetch_refs.py MorrowM60R <out dir>",
+ "committed_images": [
+  {
+   "file": "m60_left_usaf.jpg",
+   "source_id": "usaf_m60",
+   "size_px": [
+    1920,
+    788
+   ],
+   "crop_of_source_px": null,
+   "shows": "left side, full gun on white (bipod deployed, handle raised; side mask traced from it after mirroring)"
+  },
+  {
+   "file": "m60_right_quarter_navy.jpg",
+   "source_id": "navy_m60",
+   "size_px": [
+    1280,
+    853
+   ],
+   "crop_of_source_px": null,
+   "shows": "right rear three-quarter view on a flight deck: right side of the receiver and forearm, bipod, front sight"
+  },
+  {
+   "file": "m60_rear_sight_cover_closeup_army.jpg",
+   "source_id": "army_m60_closeup",
+   "size_px": [
+    480,
+    850
+   ],
+   "crop_of_source_px": [
+    880,
+    450,
+    1360,
+    1300
+   ],
+   "shows": "crop of a front-left view: rear sight leaf raised, feed cover, belt of rounds (cropped to the gun, no face)"
+  }
+ ],
+ "sources": [
+  {
+   "id": "usaf_m60",
+   "title": "M60 Medium Machine Gun (7414626098).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:M60_Medium_Machine_Gun_(7414626098).jpg",
+   "licence": "Public domain",
+   "licence_note": "PD-USGov-Military-Air Force",
+   "author": "U.S. Air Force (via Flickr)",
+   "credit": "",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/16/M60_Medium_Machine_Gun_%287414626098%29.jpg/1920px-M60_Medium_Machine_Gun_%287414626098%29.jpg",
+   "fetched_as": "m60_left_1920.jpg",
+   "sha256": "24682161913cd338b43e804475f827e99f05ff4c02f8e2065cd028f44f9884e6",
+   "size_px": [
+    1920,
+    788
+   ],
+   "committed_as": [
+    "m60_left_usaf.jpg"
+   ],
+   "used_for": "side mask and all photo measurements"
+  },
+  {
+   "id": "navy_m60",
+   "title": "M60 machine gun.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:M60_machine_gun.jpg",
+   "licence": "Public domain",
+   "licence_note": "PD-USGov-Military-Navy (navy.mil image 39336)",
+   "author": "Sheldon Rowley, U.S. Navy",
+   "credit": "http://www.navy.mil/view_image.asp?id=39336",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/M60_machine_gun.jpg/1280px-M60_machine_gun.jpg",
+   "fetched_as": "m60_right_quarter_1280.jpg",
+   "sha256": "5f4d5bb3c56d9d7ecfba4149f8115bbc4a17917d82f9e5dc3018e566f8708040",
+   "size_px": [
+    1280,
+    853
+   ],
+   "committed_as": [
+    "m60_right_quarter_navy.jpg"
+   ],
+   "used_for": "right-side detail, finish"
+  },
+  {
+   "id": "army_m60_closeup",
+   "title": "M60 Machine Gun.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:M60_Machine_Gun.jpg",
+   "licence": "CC BY 2.0",
+   "licence_url": "https://creativecommons.org/licenses/by/2.0",
+   "author": "U.S. Army Europe Images (Flickr)",
+   "credit": "https://www.flickr.com/photos/usarmyeurope_images/7315633248/",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/M60_Machine_Gun.jpg/1920px-M60_Machine_Gun.jpg",
+   "fetched_as": "m60_front_left_1920.jpg",
+   "sha256": "2bd82dbe487716c5ad6e2d02e70ec95049688a94a39dfaa8370b7f41d58238e4",
+   "size_px": [
+    1920,
+    1358
+   ],
+   "committed_as": [
+    "m60_rear_sight_cover_closeup_army.jpg"
+   ],
+   "used_for": "rear sight leaf raised, feed cover, belt (crop excludes the soldier's face)"
+  },
+  {
+   "id": "tm_9_1005_224_10",
+   "title": "TM-9-1005-224-10.pdf (operator's manual, machine gun 7.62 mm M60)",
+   "page": "https://commons.wikimedia.org/wiki/File:TM-9-1005-224-10.pdf",
+   "licence": "Public domain",
+   "licence_note": "US Government work",
+   "author": "U.S. Department of the Army",
+   "credit": "",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/TM-9-1005-224-10.pdf/page23-960px-TM-9-1005-224-10.pdf.jpg",
+   "fetched_as": "tm_9_1005_224_10_page23.jpg",
+   "sha256": "25c2d69973a8e891718820ae9ab2fda224ed9ac308ce806d5da8472be731e36e",
+   "size_px": [
+    960,
+    720
+   ],
+   "committed_as": [],
+   "used_for": "equipment data (overall length 43.5 in, weight 23 lb: PDF page 23); component nomenclature and the oblique component figures (PDF pages 16..21, same URL pattern with the page number changed)"
+  }
+ ],
+ "considered_not_used": [
+  {
+   "title": "File:Machine Gun, M60.jpg",
+   "licence": "Public domain",
+   "why": "900 px original; Commons refused originals (HTTP 429, 600 s) all session"
+  },
+  {
+   "title": "File:130607-N-YU572-007 (8978141813).jpg and series",
+   "licence": "CC BY-SA 2.0",
+   "why": "queued; throttled"
+  },
+  {
+   "title": "File:M60 machine gun - ID 061022-N-4207M-016.jpg",
+   "licence": "Public domain",
+   "why": "queued; throttled"
+  }
+ ]
+}

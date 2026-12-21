@@ -58,7 +58,8 @@ Lighter v2 packs for the other four weapons, in the same layout: `HaldenPDW4/` (
 `Bastion12/` (590A1 pattern), `TallowDMR/` (M14) and `MorrowM60R/` (M60). Each holds three reference
 images (public domain, CC BY 2.0 and CC BY-SA 4.0; every file credited in the pack's `CREDITS.md`), a
 side silhouette traced from a rectified, scaled photo, constructed top and front silhouettes (no top
-or front photographs exist on Commons for these guns: the gate should treat those two as warnings),
-and `dimensions.json`, `finishes.json`, `parts.json` and `sources.json`.
+or front photographs of these guns were found on Commons: the gate should treat those two as
+warnings), and `dimensions.json`, `finishes.json`, `parts.json` and `sources.json`. The shotgun's
+model stamp and serial number are blurred in its committed images.
 `python3 -I docs/art/reference/fetch_refs.py <Pack> <out dir>` downloads the sources again. Scale
 sources and their uncertainty are in each `dimensions.json` (`scale`); open questions are under `gaps`.

@@ -1,0 +1,683 @@
+{
+ "weapon": "TallowDMR",
+ "real_type": "M14 7.62 mm rifle, walnut stock with wooden upper handguard, 20-round box magazine, closed-prong flash suppressor",
+ "configuration": {
+  "matches_game_config": "tools/art/weapons/TallowDMR.json (OAL 1126, trigger 345, bore 175.5, rear aperture X 361, front blade X 1028)",
+  "photo_differs": "The photo is the standard rifle in exactly this configuration (walnut stock, wooden handguard, short 20-round magazine, flash suppressor). It has the selector shaft on the right of the receiver without the selector lever fitted, as on most issued rifles."
+ },
+ "frame": {
+  "origin": "rearmost point of the butt, projected onto the bore axis",
+  "X": "forward along the bore (mm)",
+  "Y": "to the weapon's right (mm)",
+  "Z": "up, 0 on the bore axis (mm)",
+  "to_game_config": "tools/art/weapons/<Weapon>.json uses y_mm = X and z_mm = Z + bore_z_mm",
+  "masks": {
+   "side": "seen from the weapon's right, muzzle to the image right, Z up; pixel (u, v) -> X = X0 + (u + 0.5) * mm_per_px, Z = Z1 - (v + 0.5) * mm_per_px",
+   "top": "seen from above, X to the image right, weapon right (+Y) to the image bottom; Y = Y0 + (v + 0.5) * mm_per_px",
+   "front": "seen from the muzzle, weapon left (-Y) to the image right, Z up; -Y = Y0 + (u + 0.5) * mm_per_px"
+  }
+ },
+ "confidence_levels": {
+  "high": "published figure from a primary source, or two independent measurements within 1 %",
+  "medium": "measured on a scaled photo with a sharp edge, or a published figure from a secondary source",
+  "low": "soft edge, partly hidden, perspective-affected, or an estimate"
+ },
+ "scale": {
+  "method": "two-point similarity: muzzle centre and the butt's rearmost point on the bore axis, set 1121 mm apart (published overall length with flash suppressor 44.14 in); bore direction from the barrel and suppressor centres (slope 0.0104 in the photo)",
+  "px_per_mm_source": 3.21,
+  "rotation_deg": -0.6,
+  "uncertainty": "about +-0.5 %: the independent sight-radius check reads 679 mm against the published 26.75 in (679.5 mm). Rotation uncertainty about +-0.17 deg (Z error up to +-1.6 mm at the ends)."
+ },
+ "masks": {
+  "side": {
+   "file": "silhouette_side.png",
+   "kind": "traced",
+   "traced_from": "m14_right_usmc.jpg",
+   "mm_per_px": 0.6,
+   "canvas_mm": {
+    "X": [
+     -10,
+     1131
+    ],
+    "Z": [
+     -185,
+     55
+    ]
+   },
+   "size_px": [
+    1902,
+    400
+   ],
+   "bbox_mm": {
+    "X": [
+     0.8,
+     1121.6
+    ],
+    "Z": [
+     -159.8,
+     32.2
+    ]
+   },
+   "area_mm2": 73849,
+   "constructed_area_mm2": 0,
+   "registration": {
+    "transform": "similarity",
+    "photo_px_to_mm": [
+     [
+      0.31152832,
+      0.00323823,
+      -41.45817997
+     ],
+     [
+      0.00323823,
+      -0.31152832,
+      61.91260813
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "fit_residual_mm": [
+     0.0,
+     0.0
+    ],
+    "check_landmarks": [],
+    "contour_to_photo_edge": {
+     "p50_px": 0.0,
+     "p90_px": 0.95,
+     "p50_mm": 0.0,
+     "p90_mm": 0.57,
+     "share_within_1mm": 0.999
+    },
+    "meaning": "contour_to_photo_edge: distance from the mask outline to the nearest photo edge in the rectified photo (how well the outline follows the photo); scale accuracy is in scale.uncertainty and the check landmarks."
+   }
+  },
+  "top": {
+   "file": "silhouette_top.png",
+   "kind": "constructed",
+   "mm_per_px": 0.6,
+   "canvas_mm": {
+    "X": [
+     -10,
+     1131
+    ],
+    "Y": [
+     -45,
+     45
+    ]
+   },
+   "how": "lengths from the traced side mask, widths from the part table below; gate weight: warning only"
+  },
+  "front": {
+   "file": "silhouette_front.png",
+   "kind": "constructed",
+   "mm_per_px": 0.6,
+   "canvas_mm": {
+    "minusY": [
+     -45,
+     45
+    ],
+    "Z": [
+     -185,
+     55
+    ]
+   },
+   "how": "cross-sections of the part table at the side mask's heights; gate weight: warning only"
+  },
+  "width_table": [
+   {
+    "part": "butt_plate",
+    "x": [
+     0,
+     8
+    ],
+    "half_width": [
+     22,
+     22
+    ],
+    "y": 0.0,
+    "z": [
+     -143.6,
+     -39.8
+    ],
+    "width_source": "estimate: steel butt plate about 44 mm wide",
+    "confidence": "low"
+   },
+   {
+    "part": "stock_butt",
+    "x": [
+     8,
+     200
+    ],
+    "half_width": [
+     22,
+     19
+    ],
+    "y": 0.0,
+    "z": [
+     -159.8,
+     -32.6
+    ],
+    "width_source": "estimate from typical walnut rifle stocks",
+    "confidence": "low"
+   },
+   {
+    "part": "stock_wrist",
+    "x": [
+     200,
+     297
+    ],
+    "half_width": [
+     17,
+     17
+    ],
+    "y": 0.0,
+    "z": [
+     -108.8,
+     -2.6
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "receiver",
+    "x": [
+     297,
+     480
+    ],
+    "half_width": [
+     16,
+     16
+    ],
+    "y": 0.0,
+    "z": [
+     -15,
+     13
+    ],
+    "width_source": "estimate: receiver about 32 mm wide",
+    "confidence": "low"
+   },
+   {
+    "part": "rear_sight",
+    "x": [
+     328,
+     362
+    ],
+    "half_width": [
+     11,
+     11
+    ],
+    "y": 0.0,
+    "z": [
+     8,
+     22
+    ],
+    "width_source": "estimate: sight base with knobs about 22 mm wide",
+    "confidence": "low"
+   },
+   {
+    "part": "stock_action_area",
+    "x": [
+     297,
+     480
+    ],
+    "half_width": [
+     19,
+     19
+    ],
+    "y": 0.0,
+    "z": [
+     -45,
+     -15
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "trigger_guard",
+    "x": [
+     300,
+     352
+    ],
+    "half_width": [
+     9,
+     9
+    ],
+    "y": 0.0,
+    "z": [
+     -97,
+     -45
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "magazine",
+    "x": [
+     400,
+     476
+    ],
+    "half_width": [
+     13,
+     13
+    ],
+    "y": 0.0,
+    "z": [
+     -155,
+     -40
+    ],
+    "width_source": "estimate: 20-round 7.62 mm box magazine about 26 mm wide",
+    "confidence": "low"
+   },
+   {
+    "part": "stock_forend",
+    "x": [
+     480,
+     830
+    ],
+    "half_width": [
+     19,
+     16
+    ],
+    "y": 0.0,
+    "z": [
+     -45,
+     -5
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "handguard",
+    "x": [
+     490,
+     815
+    ],
+    "half_width": [
+     15,
+     14
+    ],
+    "y": 0.0,
+    "z": [
+     -5,
+     14
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "gas_cylinder_front_band",
+    "x": [
+     830,
+     900
+    ],
+    "half_width": [
+     13,
+     13
+    ],
+    "y": 0.0,
+    "z": [
+     -37,
+     -8
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "barrel",
+    "x": [
+     815,
+     1003
+    ],
+    "half_width": [
+     7.5,
+     7.5
+    ],
+    "y": 0.0,
+    "z": [
+     -7.5,
+     7.5
+    ],
+    "width_source": "photo: OD about 15 mm at the gas cylinder",
+    "confidence": "medium"
+   },
+   {
+    "part": "flash_suppressor",
+    "x": [
+     1003,
+     1121
+    ],
+    "half_width": [
+     9,
+     9
+    ],
+    "y": 0.0,
+    "z": [
+     -9,
+     9
+    ],
+    "width_source": "photo: OD about 18 mm",
+    "confidence": "medium"
+   },
+   {
+    "part": "front_sight",
+    "x": [
+     1012,
+     1026
+    ],
+    "half_width": [
+     6,
+     6
+    ],
+    "y": 0.0,
+    "z": [
+     9,
+     29.5
+    ],
+    "width_source": "estimate: front sight ears about 12 mm apart outside",
+    "confidence": "low"
+   }
+  ]
+ },
+ "dimensions": [
+  {
+   "id": "overall_length",
+   "value_mm": 1121,
+   "what": "butt plate to the end of the flash suppressor",
+   "source": "published: 44.14 in (the figure quoted by the U.S. Army manuals for the rifle with flash suppressor; quoted from the record, not re-read from a fetched page); used as the scale, and confirmed by the independent sight-radius check",
+   "confidence": "high"
+  },
+  {
+   "id": "barrel_length_nominal",
+   "value_mm": 559,
+   "what": "bolt face to muzzle, without suppressor (not visible)",
+   "source": "published: 22 in",
+   "confidence": "high"
+  },
+  {
+   "id": "sight_radius",
+   "value_mm": 679,
+   "what": "rear aperture to front blade",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length; published 26.75 in = 679.5 mm (independent check: 0.1 %)",
+   "confidence": "high"
+  },
+  {
+   "id": "bore_diameter",
+   "value_mm": 7.62,
+   "source": "published",
+   "confidence": "high"
+  },
+  {
+   "id": "butt_plate_heel_z",
+   "value_mm": -41,
+   "what": "butt plate top",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "butt_plate_toe_z",
+   "value_mm": -160,
+   "what": "butt plate bottom (height 119)",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "comb_z",
+   "value_mm": -34,
+   "what": "comb line, X 50..210",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "grip_bottom_z",
+   "value_mm": -108,
+   "what": "lowest point of the semi-pistol grip, at X 235",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "receiver_heel_x",
+   "value_mm": 297,
+   "what": "rear end of the receiver",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "rear_sight_knob_center",
+   "value_mm": [
+    342,
+    14
+   ],
+   "what": "windage knob centre (X, Z); elevation knob on the left at the same X",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "rear_sight_knob_diameter",
+   "value_mm": 14,
+   "what": "knob diameter",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "low"
+  },
+  {
+   "id": "rear_aperture_plate_top_z",
+   "value_mm": 27,
+   "what": "top of the aperture plate",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "rear_sight_ears_top_z",
+   "value_mm": 22,
+   "what": "protective ears",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "low"
+  },
+  {
+   "id": "clip_guide_x",
+   "value_mm": [
+    376,
+    400
+   ],
+   "what": "stripper-clip guide on the receiver bridge, top Z +21",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "trigger_guard_x",
+   "value_mm": [
+    300,
+    352
+   ],
+   "what": "trigger guard front/rear",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "trigger_guard_bottom_z",
+   "value_mm": -97,
+   "what": "lowest point of the guard",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "trigger_face_x",
+   "value_mm": 345,
+   "what": "trigger face at mid-height",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length; game config 345",
+   "confidence": "medium"
+  },
+  {
+   "id": "magazine_x",
+   "value_mm": [
+    400,
+    476
+   ],
+   "what": "magazine front/rear (76 long)",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "magazine_bottom_z",
+   "value_mm": -155,
+   "what": "magazine floor plate",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "magazine_catch_x",
+   "value_mm": [
+    390,
+    397
+   ],
+   "what": "magazine catch lever, front of the guard",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "low"
+  },
+  {
+   "id": "op_rod_handle_x",
+   "value_mm": [
+    455,
+    505
+   ],
+   "what": "operating rod handle at rest (right side)",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "low"
+  },
+  {
+   "id": "handguard_x",
+   "value_mm": [
+    490,
+    815
+   ],
+   "what": "wooden upper handguard",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "handguard_top_z",
+   "value_mm": 13.5,
+   "what": "handguard top",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "stock_forend_bottom_z",
+   "value_mm": [
+    -45,
+    -40
+   ],
+   "what": "stock bottom at X 480 / X 800",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "stock_front_x",
+   "value_mm": [
+    815,
+    830
+   ],
+   "what": "front end of the stock (ferrule)",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "lower_sling_swivel_x",
+   "value_mm": 720,
+   "what": "front sling swivel on the stock",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "low"
+  },
+  {
+   "id": "front_band_x",
+   "value_mm": [
+    860,
+    880
+   ],
+   "what": "front band",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "gas_cylinder_axis_z",
+   "value_mm": -24,
+   "what": "gas cylinder axis below the bore",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "gas_cylinder_plug_x",
+   "value_mm": 900,
+   "what": "front of the gas cylinder plug",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "barrel_od",
+   "value_mm": 15,
+   "what": "barrel outside diameter at the gas cylinder",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "flash_suppressor_x",
+   "value_mm": [
+    1003,
+    1121
+   ],
+   "what": "flash suppressor with front sight base",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "flash_suppressor_od",
+   "value_mm": 18,
+   "what": "suppressor outside diameter",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "front_sight_blade_x",
+   "value_mm": 1019,
+   "what": "front sight blade",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length; game config 1028",
+   "confidence": "medium"
+  },
+  {
+   "id": "front_sight_blade_top_z",
+   "value_mm": 29.5,
+   "what": "front sight blade top over the bore",
+   "source": "USMC photo (m14_right_usmc.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "stock_width_butt",
+   "value_mm": 44,
+   "what": "butt width at the plate",
+   "source": "estimate (no top photo)",
+   "confidence": "low"
+  },
+  {
+   "id": "receiver_width",
+   "value_mm": 32,
+   "what": "receiver width",
+   "source": "estimate (no top photo)",
+   "confidence": "low"
+  },
+  {
+   "id": "magazine_width",
+   "value_mm": 26,
+   "what": "magazine width",
+   "source": "estimate (no top photo)",
+   "confidence": "low"
+  }
+ ],
+ "gaps": [
+  "No top or front photograph: top and front masks are constructed from the side mask and a width table (mostly estimates).",
+  "The left side (bolt stop, elevation knob, receiver markings area) is not photographed in this pack.",
+  "Published figures (overall length, barrel, sight radius) are quoted from the record; the manual on Commons was opened but the tabulated-data page was not reached in this pass. The two figures agree with each other on the photo to 0.1 %.",
+  "Game configuration differs from the measurement: OAL 1126 vs 1121, rear aperture X 361 vs about 342 (knob axis), front blade X 1028 vs 1019."
+ ]
+}

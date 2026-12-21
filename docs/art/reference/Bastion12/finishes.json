@@ -1,0 +1,344 @@
+{
+ "weapon": "Bastion12",
+ "values_from": "tools/art/texture/finishes.json (measured-PBR finish table); this file maps every part to a finish and records the photo evidence",
+ "note": "The PEO photo is sky-lit and overexposed, so only ratios and chromaticity are used; absolute albedo and roughness come from tools/art/texture/finishes.json.",
+ "parts": [
+  {
+   "part": "receiver",
+   "process": "hard-coat anodised aluminium, flat black",
+   "finish_id": "anod_hardcoat",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.044,
+     0.045,
+     0.046
+    ],
+    "luminance_range": [
+     0.035,
+     0.055
+    ]
+   },
+   "roughness": {
+    "target": 0.52,
+    "range": [
+     0.45,
+     0.6
+    ]
+   },
+   "colour_notes": "neutral black with a faint blue cast in sky light; slightly rougher batch (+0.05) than rifle receivers",
+   "justification": "PEO photo: receiver reflects the sky (B/R 1.89) much more than the phosphated barrel (1.47) and magazine tube (1.10), so it is smoother and less diffuse than phosphate; relative luminance 1.0 (reference)"
+  },
+  {
+   "part": "barrel",
+   "process": "manganese phosphate (parkerised) steel",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey, faintly green-grey",
+   "justification": "PEO photo: relative luminance 0.83 of the receiver, matte"
+  },
+  {
+   "part": "magazine_tube",
+   "process": "manganese phosphate steel",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey",
+   "justification": "PEO photo: relative luminance 0.79, least sky reflection of the metal parts"
+  },
+  {
+   "part": "heat_shield",
+   "process": "phosphate steel, perforated",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey",
+   "justification": "same tone as the barrel in the photo"
+  },
+  {
+   "part": "bayonet_lug_ring",
+   "process": "phosphate steel",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey",
+   "justification": "same tone as the barrel"
+  },
+  {
+   "part": "muzzle_clamp_and_magazine_cap",
+   "process": "phosphate steel",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey",
+   "justification": "same tone as the barrel"
+  },
+  {
+   "part": "action_bars",
+   "process": "oiled phosphate steel",
+   "finish_id": "phosphate_oiled",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.041,
+     0.042,
+     0.042
+    ],
+    "luminance_range": [
+     0.032,
+     0.055
+    ]
+   },
+   "roughness": {
+    "target": 0.58,
+    "range": [
+     0.5,
+     0.66
+    ]
+   },
+   "colour_notes": "darker, slight sheen",
+   "justification": "finish table; partly hidden in the photo"
+  },
+  {
+   "part": "trigger_guard_and_safety",
+   "process": "anodised aluminium",
+   "finish_id": "anod_hardcoat",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.044,
+     0.045,
+     0.046
+    ],
+    "luminance_range": [
+     0.035,
+     0.055
+    ]
+   },
+   "roughness": {
+    "target": 0.52,
+    "range": [
+     0.45,
+     0.6
+    ]
+   },
+   "colour_notes": "as the receiver",
+   "justification": "finish table"
+  },
+  {
+   "part": "ghost_ring_sights",
+   "process": "phosphate steel",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey",
+   "justification": "finish table (not in the photo)"
+  },
+  {
+   "part": "stock_and_forend",
+   "process": "glass-filled polymer, moulded matte",
+   "finish_id": "polymer_furniture",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.027,
+     0.027,
+     0.028
+    ],
+    "luminance_range": [
+     0.02,
+     0.035
+    ]
+   },
+   "roughness": {
+    "target": 0.66,
+    "range": [
+     0.55,
+     0.76
+    ]
+   },
+   "colour_notes": "black, a touch lighter than the receiver where it faces the sky",
+   "justification": "PEO photo: stock 1.12 and forend 0.58 of the receiver (the forend faces down, out of the sky light)"
+  },
+  {
+   "part": "recoil_pad",
+   "process": "black rubber",
+   "finish_id": "rubber",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.024,
+     0.024,
+     0.024
+    ],
+    "luminance_range": [
+     0.018,
+     0.03
+    ]
+   },
+   "roughness": {
+    "target": 0.84,
+    "range": [
+     0.75,
+     0.92
+    ]
+   },
+   "colour_notes": "dead matte black",
+   "justification": "PEO photo: relative luminance 1.21 (overexposed, sky-lit top edge)"
+  },
+  {
+   "part": "pins_and_screws",
+   "process": "black-oxide steel",
+   "finish_id": "black_oxide",
+   "metallic": 1,
+   "f0_linear": {
+    "target_rgb": [
+     0.1,
+     0.1,
+     0.108
+    ],
+    "luminance_range": [
+     0.08,
+     0.14
+    ]
+   },
+   "roughness": {
+    "target": 0.45,
+    "range": [
+     0.35,
+     0.55
+    ]
+   },
+   "justification": "finish table"
+  },
+  {
+   "part": "shells",
+   "process": "plastic hull with brass head",
+   "finish_id": "shell_hull",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.3,
+     0.04,
+     0.03
+    ],
+    "luminance_range": [
+     0.06,
+     0.12
+    ]
+   },
+   "roughness": {
+    "target": 0.48,
+    "range": [
+     0.38,
+     0.6
+    ]
+   },
+   "colour_notes": "red hull",
+   "justification": "finish table; not in the photo"
+  }
+ ]
+}

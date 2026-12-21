@@ -1,0 +1,117 @@
+{
+ "pack": "Bastion12",
+ "fetch": "python3 -I docs/art/reference/fetch_refs.py Bastion12 <out dir>",
+ "committed_images": [
+  {
+   "file": "590a1_left_peo.jpg",
+   "source_id": "peo_590a1",
+   "size_px": [
+    2048,
+    763
+   ],
+   "crop_of_source_px": null,
+   "shows": "left side, full gun (primary reference; side mask traced from it, mirrored)",
+   "blurred_source_px": [
+    [
+     2350,
+     588,
+     2520,
+     638
+    ],
+    [
+     2655,
+     643,
+     2760,
+     675
+    ]
+   ],
+   "blurred_why": "model stamp and serial number"
+  },
+  {
+   "file": "590a1_receiver_closeup_peo.jpg",
+   "source_id": "peo_590a1",
+   "size_px": [
+    1250,
+    650
+   ],
+   "crop_of_source_px": [
+    1900,
+    380,
+    3150,
+    1030
+   ],
+   "shows": "receiver, trigger guard, stock wrist and the rear of the heat shield and forend, native resolution (left side)",
+   "blurred_source_px": [
+    [
+     2350,
+     588,
+     2520,
+     638
+    ],
+    [
+     2655,
+     643,
+     2760,
+     675
+    ]
+   ],
+   "blurred_why": "model stamp and serial number"
+  },
+  {
+   "file": "590a1_front_closeup_peo.jpg",
+   "source_id": "peo_590a1",
+   "size_px": [
+    810,
+    440
+   ],
+   "crop_of_source_px": [
+    90,
+    400,
+    900,
+    840
+   ],
+   "shows": "muzzle, bayonet-lug ring, barrel clamp and magazine cap, native resolution (left side)"
+  }
+ ],
+ "sources": [
+  {
+   "id": "peo_590a1",
+   "title": "PEO Mossberg 590A1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:PEO_Mossberg_590A1.jpg",
+   "licence": "Public domain",
+   "licence_note": "PD-USGov-Military-Army",
+   "author": "Photo courtesy of PEO Soldier (U.S. Army)",
+   "credit": "https://www.flickr.com/photos/peosoldier/4639041243/",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/d/dd/PEO_Mossberg_590A1.jpg",
+   "fetched_as": "peo_590a1.jpg",
+   "sha256": "e4699d31f59db5660ef75d9c1afbac33c7a3f3cf939a196c18ba01c2361869b7",
+   "size_px": [
+    4100,
+    1528
+   ],
+   "committed_as": [
+    "590a1_left_peo.jpg",
+    "590a1_receiver_closeup_peo.jpg",
+    "590a1_front_closeup_peo.jpg"
+   ],
+   "used_for": "side mask, all photo measurements, photometric ratios"
+  }
+ ],
+ "considered_not_used": [
+  {
+   "title": "File:Mossberg M590A1.JPG",
+   "licence": "CC BY-SA 3.0",
+   "why": "tactical configuration (rails, different stock), not ours"
+  },
+  {
+   "title": "File:Shotgun Mossberg 590.jpg",
+   "licence": "Public domain",
+   "why": "right side, 640 px; queued but Commons throttled the download"
+  },
+  {
+   "title": "File:590a1 001.jpg",
+   "licence": "Public domain",
+   "why": "queued; throttled"
+  }
+ ]
+}

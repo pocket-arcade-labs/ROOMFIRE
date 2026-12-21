@@ -1,0 +1,257 @@
+{
+ "weapon": "TallowDMR",
+ "frame": "see dimensions.json (X forward from the butt, Y right, Z up from the bore)",
+ "parts": [
+  {
+   "id": "receiver",
+   "moves": false,
+   "confidence": "medium"
+  },
+  {
+   "id": "barrel",
+   "moves": false,
+   "confidence": "medium"
+  },
+  {
+   "id": "operating_rod",
+   "moves": true,
+   "motion": "slide",
+   "axis": "-X (rearward when cycling or pulled)",
+   "pivot_or_path_mm": "rail along the right of the receiver; handle at X 455..505",
+   "travel": {
+    "mm": 110,
+    "confidence": "low (estimate)"
+   },
+   "states": {
+    "rest": "forward, bolt closed",
+    "locked_back": "rear, held by the bolt stop on an empty magazine"
+   },
+   "confidence": "low",
+   "note": "handle on the right side, in the shooter's view"
+  },
+  {
+   "id": "bolt",
+   "moves": true,
+   "motion": "rotate then slide",
+   "axis": "X",
+   "pivot_or_path_mm": "rides on the receiver rails, driven by the op rod",
+   "travel": {
+    "mm": 110
+   },
+   "states": {
+    "rest": "closed, locked",
+    "open": "back"
+   },
+   "confidence": "low",
+   "note": "visible from above in the receiver opening"
+  },
+  {
+   "id": "bolt_stop",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Y",
+   "pivot_or_path_mm": "left side of the receiver",
+   "travel": {
+    "deg": 15
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "safety",
+   "moves": true,
+   "motion": "slide",
+   "axis": "X",
+   "pivot_or_path_mm": "front of the trigger guard, inside it",
+   "travel": {
+    "mm": 6
+   },
+   "states": {
+    "safe": "rear (into the guard)",
+    "fire": "forward"
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "selector_shaft",
+   "moves": false,
+   "pivot_or_path_mm": "right side of the receiver; lever not fitted",
+   "confidence": "low"
+  },
+  {
+   "id": "trigger",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Y",
+   "pivot_or_path_mm": [
+    345,
+    0,
+    -52
+   ],
+   "travel": {
+    "mm_at_face": 5
+   },
+   "states": {
+    "rest": "forward",
+    "pulled": "rear"
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "trigger_guard",
+   "moves": true,
+   "motion": "hinge",
+   "axis": "Y at its front",
+   "pivot_or_path_mm": [
+    352,
+    0,
+    -60
+   ],
+   "travel": {
+    "deg": 90
+   },
+   "states": {
+    "rest": "closed (locks the trigger group)",
+    "open": "swung down for takedown"
+   },
+   "confidence": "low",
+   "note": "takedown only"
+  },
+  {
+   "id": "magazine",
+   "moves": true,
+   "motion": "rock-in",
+   "axis": "front lug first, then rotate up about Y",
+   "pivot_or_path_mm": "front catch at the magazine's front top",
+   "travel": {
+    "deg": 10
+   },
+   "states": {
+    "rest": "seated",
+    "out": "tilted forward and down"
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "magazine_catch",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Y",
+   "pivot_or_path_mm": [
+    393,
+    0,
+    -50
+   ],
+   "travel": {
+    "deg": 12
+   },
+   "states": {
+    "rest": "back",
+    "pressed": "forward"
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "rear_sight_windage_knob",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Y",
+   "pivot_or_path_mm": [
+    342,
+    6,
+    14
+   ],
+   "travel": {
+    "clicks": "1 MOA"
+   },
+   "confidence": "medium",
+   "note": "right side"
+  },
+  {
+   "id": "rear_sight_elevation_knob",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Y",
+   "pivot_or_path_mm": [
+    342,
+    -6,
+    14
+   ],
+   "travel": {
+    "clicks": "1 MOA"
+   },
+   "confidence": "medium",
+   "note": "left side"
+  },
+  {
+   "id": "rear_aperture",
+   "moves": true,
+   "motion": "slide",
+   "axis": "Z",
+   "pivot_or_path_mm": "between the knobs",
+   "travel": {
+    "mm": 10,
+    "confidence": "low"
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "front_sight",
+   "moves": false,
+   "pivot_or_path_mm": [
+    1019,
+    0,
+    29.5
+   ],
+   "confidence": "medium",
+   "note": "with protective ears"
+  },
+  {
+   "id": "flash_suppressor",
+   "moves": false,
+   "confidence": "medium"
+  },
+  {
+   "id": "gas_cylinder_and_plug",
+   "moves": false,
+   "confidence": "medium"
+  },
+  {
+   "id": "stock",
+   "moves": false,
+   "confidence": "medium"
+  },
+  {
+   "id": "handguard",
+   "moves": false,
+   "confidence": "medium"
+  },
+  {
+   "id": "butt_plate",
+   "moves": false,
+   "confidence": "medium"
+  },
+  {
+   "id": "butt_plate_trap",
+   "moves": true,
+   "motion": "hinge",
+   "axis": "Y",
+   "pivot_or_path_mm": "top of the butt plate",
+   "travel": {
+    "deg": 90
+   },
+   "states": {
+    "rest": "closed"
+   },
+   "confidence": "low",
+   "note": "storage trap; static in play"
+  },
+  {
+   "id": "sling_swivels",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Y",
+   "confidence": "low",
+   "note": "under the butt and on the stock forend (X 720)"
+  }
+ ]
+}

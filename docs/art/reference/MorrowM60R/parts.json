@@ -1,0 +1,234 @@
+{
+ "weapon": "MorrowM60R",
+ "frame": "see dimensions.json (X forward from the butt, Y right, Z up from the bore)",
+ "parts": [
+  {
+   "id": "receiver",
+   "moves": false,
+   "confidence": "low"
+  },
+  {
+   "id": "feed_cover",
+   "moves": true,
+   "motion": "hinge",
+   "axis": "Y (lateral) at the cover's front",
+   "pivot_or_path_mm": "front edge of the cover, about X 420, Z +45",
+   "travel": {
+    "deg": 85,
+    "confidence": "low"
+   },
+   "states": {
+    "rest": "closed, latched at the rear",
+    "open": "raised for loading"
+   },
+   "confidence": "low",
+   "note": "latch at the rear of the cover"
+  },
+  {
+   "id": "feed_tray",
+   "moves": false,
+   "motion": "lifts out when the cover is open",
+   "pivot_or_path_mm": {
+    "x": [
+     300,
+     420
+    ]
+   },
+   "confidence": "low",
+   "note": "belt enters from the left, links leave on the right"
+  },
+  {
+   "id": "cocking_handle",
+   "moves": true,
+   "motion": "slide",
+   "axis": "-X (right side)",
+   "pivot_or_path_mm": "slot on the right of the receiver, ahead of the grip",
+   "travel": {
+    "mm": 150,
+    "confidence": "low (estimate)"
+   },
+   "states": {
+    "rest": "forward",
+    "pulled": "rear, then pushed forward again by hand"
+   },
+   "confidence": "low",
+   "note": "not visible in the left-side photo"
+  },
+  {
+   "id": "bolt_and_operating_rod",
+   "moves": true,
+   "motion": "slide",
+   "axis": "-X",
+   "pivot_or_path_mm": "inside the receiver",
+   "travel": {
+    "mm": 150
+   },
+   "states": {
+    "ready": "held back on the sear (fires from an open bolt)",
+    "fired_empty": "forward"
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "safety",
+   "moves": true,
+   "motion": "push-through",
+   "axis": "Y",
+   "pivot_or_path_mm": "trigger housing above the trigger",
+   "travel": {
+    "mm": 5
+   },
+   "states": {
+    "safe": "pushed to one side",
+    "fire": "pushed to the other"
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "trigger",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Y",
+   "pivot_or_path_mm": "above the grip front, hidden behind the left bracket in the photo",
+   "travel": {
+    "mm_at_face": 6
+   },
+   "confidence": "low",
+   "note": "game config trigger X 376"
+  },
+  {
+   "id": "barrel",
+   "moves": true,
+   "motion": "remove",
+   "axis": "+X",
+   "pivot_or_path_mm": "barrel socket at the receiver front (X 440)",
+   "states": {
+    "rest": "locked"
+   },
+   "confidence": "low",
+   "note": "quick-change barrel, carried by its handle"
+  },
+  {
+   "id": "barrel_lock_lever",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Z",
+   "pivot_or_path_mm": "receiver front, right side",
+   "travel": {
+    "deg": 90
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "carrying_handle",
+   "moves": true,
+   "motion": "fold",
+   "axis": "X (folds to the side)",
+   "pivot_or_path_mm": "clamp on the barrel at X about 560",
+   "travel": {
+    "deg": 90
+   },
+   "states": {
+    "rest": "folded down (it must be folded down to use the rear sight: TM WP 0002 00-4)",
+    "carry": "up"
+   },
+   "confidence": "low",
+   "note": "raised in the photo"
+  },
+  {
+   "id": "rear_sight_leaf",
+   "moves": true,
+   "motion": "hinge",
+   "axis": "Y",
+   "pivot_or_path_mm": "base at X about 440",
+   "travel": {
+    "deg": 90
+   },
+   "states": {
+    "folded": "down, forward",
+    "raised": "up for range settings"
+   },
+   "confidence": "low",
+   "note": "elevation slider on the leaf, windage knob at the base"
+  },
+  {
+   "id": "front_sight",
+   "moves": false,
+   "pivot_or_path_mm": [
+    980,
+    0,
+    84
+   ],
+   "confidence": "low"
+  },
+  {
+   "id": "bipod_legs",
+   "moves": true,
+   "motion": "fold and extend",
+   "axis": "Y at the yoke pivot; legs telescope",
+   "pivot_or_path_mm": [
+    980,
+    0,
+    -52
+   ],
+   "travel": {
+    "deg": 90,
+    "extend_mm": 100,
+    "confidence": "low"
+   },
+   "states": {
+    "folded": "legs along the gas cylinder",
+    "deployed": "down and splayed"
+   },
+   "confidence": "low",
+   "note": "deployed in the photo, folded in the game"
+  },
+  {
+   "id": "shoulder_rest",
+   "moves": true,
+   "motion": "hinge",
+   "axis": "Y",
+   "pivot_or_path_mm": "butt plate",
+   "travel": {
+    "deg": 120
+   },
+   "states": {
+    "rest": "folded down against the butt plate",
+    "up": "over the butt top"
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "belt",
+   "moves": true,
+   "motion": "feed",
+   "axis": "+Y (left to right)",
+   "pivot_or_path_mm": "through the feed tray under the cover",
+   "confidence": "low",
+   "note": "links eject right, cases eject down"
+  },
+  {
+   "id": "sling_swivels",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Y",
+   "pivot_or_path_mm": "forearm left side (X about 650) and butt",
+   "confidence": "low"
+  },
+  {
+   "id": "butt",
+   "moves": false,
+   "confidence": "low"
+  },
+  {
+   "id": "forearm",
+   "moves": false,
+   "confidence": "low"
+  },
+  {
+   "id": "flash_hider",
+   "moves": false,
+   "confidence": "low"
+  }
+ ]
+}

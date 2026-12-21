@@ -1,0 +1,240 @@
+{
+ "weapon": "MorrowM60R",
+ "values_from": "tools/art/texture/finishes.json (measured-PBR finish table); this file maps every part to a finish and records the photo evidence",
+ "note": "Uncalibrated photos (museum cut-out on white, outdoor deck, outdoor forest); only qualitative observations. Absolute albedo and roughness come from tools/art/texture/finishes.json.",
+ "parts": [
+  {
+   "part": "receiver_feed_cover_feed_tray",
+   "process": "manganese phosphate steel (darker variant x0.85)",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey-black; edges worn bright",
+   "justification": "photos: dark grey, matte where clean, glossy where oiled (the museum gun is oiled: strong highlights on the receiver top and feed cover)"
+  },
+  {
+   "part": "barrel_and_flash_hider",
+   "process": "phosphate steel with heat tint",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "grey-brown near the gas cylinder and muzzle (heat discolouration)",
+   "justification": "USAF photo: barrel noticeably browner and lighter than the receiver"
+  },
+  {
+   "part": "gas_cylinder_and_bipod",
+   "process": "phosphate steel",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "grey; bipod legs show a bright leg-extension label plate",
+   "justification": "photos"
+  },
+  {
+   "part": "carrying_handle",
+   "process": "phosphate steel frame, polymer grip",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "grip black ribbed",
+   "justification": "photos"
+  },
+  {
+   "part": "butt_forearm_grip",
+   "process": "black polymer (fibre-filled), ribbed panels",
+   "finish_id": "polymer_furniture",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.027,
+     0.027,
+     0.028
+    ],
+    "luminance_range": [
+     0.02,
+     0.035
+    ]
+   },
+   "roughness": {
+    "target": 0.66,
+    "range": [
+     0.55,
+     0.76
+    ]
+   },
+   "colour_notes": "black; ribbed areas read as fine highlight lines",
+   "justification": "photos: ribbed butt sides, ribbed forearm and grip"
+  },
+  {
+   "part": "butt_plate_and_shoulder_rest",
+   "process": "phosphate steel",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey",
+   "justification": "photos show metal; the finish table's 'rubber' mapping is questioned in gaps"
+  },
+  {
+   "part": "belt_rounds",
+   "process": "cartridge brass",
+   "finish_id": "brass",
+   "metallic": 1,
+   "f0_linear": {
+    "target_rgb": [
+     0.88,
+     0.74,
+     0.42
+    ],
+    "luminance_range": [
+     0.55,
+     0.8
+    ]
+   },
+   "roughness": {
+    "target": 0.32,
+    "range": [
+     0.22,
+     0.45
+    ]
+   },
+   "colour_notes": "yellow brass, tips darker",
+   "justification": "Army photo: belt of brass rounds with dark links"
+  },
+  {
+   "part": "belt_links",
+   "process": "phosphate steel links",
+   "finish_id": "phosphate",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "luminance_range": [
+     0.05,
+     0.08
+    ]
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "colour_notes": "dark grey",
+   "justification": "Army photo"
+  },
+  {
+   "part": "pins",
+   "process": "black-oxide steel",
+   "finish_id": "black_oxide",
+   "metallic": 1,
+   "f0_linear": {
+    "target_rgb": [
+     0.1,
+     0.1,
+     0.108
+    ],
+    "luminance_range": [
+     0.08,
+     0.14
+    ]
+   },
+   "roughness": {
+    "target": 0.45,
+    "range": [
+     0.35,
+     0.55
+    ]
+   },
+   "justification": "finish table"
+  }
+ ]
+}

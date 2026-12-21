@@ -1,0 +1,230 @@
+{
+ "weapon": "Bastion12",
+ "frame": "see dimensions.json (X forward from the butt, Y right, Z up from the bore)",
+ "parts": [
+  {
+   "id": "receiver",
+   "moves": false,
+   "confidence": "medium"
+  },
+  {
+   "id": "barrel",
+   "moves": false,
+   "confidence": "medium",
+   "note": "removable for service, static in play"
+  },
+  {
+   "id": "magazine_tube",
+   "moves": false,
+   "confidence": "medium"
+  },
+  {
+   "id": "magazine_cap",
+   "moves": false,
+   "motion": "unscrews (service only)",
+   "axis": "+X",
+   "pivot_or_path_mm": [
+    1031,
+    0,
+    -29.5
+   ],
+   "confidence": "low"
+  },
+  {
+   "id": "heat_shield",
+   "moves": false,
+   "confidence": "medium"
+  },
+  {
+   "id": "forend",
+   "moves": true,
+   "motion": "slide",
+   "axis": "-X (rearward to open)",
+   "pivot_or_path_mm": "along the magazine tube",
+   "travel": {
+    "mm": 100,
+    "confidence": "low (estimate: about 4 in of stroke)"
+   },
+   "states": {
+    "rest": "forward, action closed and locked",
+    "open": "fully rearward, bolt open, elevator up"
+   },
+   "confidence": "low",
+   "note": "moves together with the action bars and the bolt"
+  },
+  {
+   "id": "action_bars",
+   "moves": true,
+   "motion": "slide with the forend",
+   "axis": "-X",
+   "travel": {
+    "mm": 100
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "bolt",
+   "moves": true,
+   "motion": "slide with the forend",
+   "axis": "-X",
+   "travel": {
+    "mm": 100
+   },
+   "states": {
+    "rest": "closed",
+    "open": "back, ejection port fully open"
+   },
+   "confidence": "low",
+   "note": "visible through the ejection port on the right"
+  },
+  {
+   "id": "ejection_port",
+   "moves": false,
+   "pivot_or_path_mm": {
+    "x": [
+     400,
+     470
+    ],
+    "z": [
+     -5,
+     12
+    ]
+   },
+   "confidence": "low",
+   "note": "right side of the receiver; estimate"
+  },
+  {
+   "id": "elevator",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Y (lateral)",
+   "pivot_or_path_mm": "rear of the elevator, inside the receiver bottom",
+   "travel": {
+    "deg": 30,
+    "confidence": "low"
+   },
+   "states": {
+    "rest": "down",
+    "open": "up, presenting a shell"
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "loading_port",
+   "moves": false,
+   "pivot_or_path_mm": {
+    "x": [
+     370,
+     470
+    ],
+    "z": [
+     -45,
+     -40
+    ]
+   },
+   "confidence": "low",
+   "note": "underside of the receiver"
+  },
+  {
+   "id": "trigger",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Y",
+   "pivot_or_path_mm": [
+    362,
+    0,
+    -42
+   ],
+   "travel": {
+    "mm_at_face": 4
+   },
+   "states": {
+    "rest": "forward",
+    "pulled": "rear"
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "safety",
+   "moves": true,
+   "motion": "slide",
+   "axis": "X",
+   "pivot_or_path_mm": "top tang behind the receiver, about X 300, Z +10",
+   "travel": {
+    "mm": 6
+   },
+   "states": {
+    "safe": "rear",
+    "fire": "forward (red dot exposed)"
+   },
+   "confidence": "low",
+   "note": "tang safety on top of the receiver: ambidextrous, visible from the shooter's eye"
+  },
+  {
+   "id": "action_release",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Y",
+   "pivot_or_path_mm": "left side behind the trigger guard",
+   "travel": {
+    "deg": 15
+   },
+   "states": {
+    "rest": "up",
+    "pressed": "down/forward, unlocks the forend"
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "rear_ghost_ring",
+   "moves": false,
+   "pivot_or_path_mm": [
+    392,
+    0,
+    29.7
+   ],
+   "confidence": "low",
+   "note": "adjustable for windage and elevation (screws), static in play"
+  },
+  {
+   "id": "front_blade",
+   "moves": false,
+   "pivot_or_path_mm": [
+    1012,
+    0,
+    29.7
+   ],
+   "confidence": "low"
+  },
+  {
+   "id": "stock",
+   "moves": false,
+   "confidence": "medium"
+  },
+  {
+   "id": "recoil_pad",
+   "moves": false,
+   "confidence": "medium"
+  },
+  {
+   "id": "sling_studs",
+   "moves": false,
+   "confidence": "low",
+   "note": "rear under the butt (X 78), front on the magazine cap"
+  },
+  {
+   "id": "bayonet_lug",
+   "moves": false,
+   "confidence": "medium"
+  },
+  {
+   "id": "shell",
+   "moves": true,
+   "motion": "feed",
+   "axis": "-X then up",
+   "pivot_or_path_mm": "from the magazine tube onto the elevator, then forward into the chamber",
+   "confidence": "low",
+   "note": "red hull, brass head"
+  }
+ ]
+}

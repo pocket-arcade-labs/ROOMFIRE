@@ -1,0 +1,720 @@
+{
+ "weapon": "Bastion12",
+ "real_type": "590A1-pattern 12 gauge pump-action shotgun, 20 in heavy-wall barrel, synthetic stock and ribbed forend, full-length magazine tube with bayonet lug, ghost-ring sights",
+ "configuration": {
+  "matches_game_config": "tools/art/weapons/Bastion12.json (OAL 1041, trigger 356, bore 170.3 over the model floor, ghost-ring rear at X 392, blade-on-ramp front at X 1012)",
+  "photo_differs": "The U.S. Army photo shows a bead front sight and no rear sight (the military contract gun); the ghost-ring rear and the blade front of the game configuration are a real factory option of the same model, so the configuration is coherent. Their outline is drawn into the side mask from the configuration (magenta on the board, listed as constructed)."
+ },
+ "frame": {
+  "origin": "rearmost point of the butt, projected onto the bore axis",
+  "X": "forward along the bore (mm)",
+  "Y": "to the weapon's right (mm)",
+  "Z": "up, 0 on the bore axis (mm)",
+  "to_game_config": "tools/art/weapons/<Weapon>.json uses y_mm = X and z_mm = Z + bore_z_mm",
+  "masks": {
+   "side": "seen from the weapon's right, muzzle to the image right, Z up; pixel (u, v) -> X = X0 + (u + 0.5) * mm_per_px, Z = Z1 - (v + 0.5) * mm_per_px",
+   "top": "seen from above, X to the image right, weapon right (+Y) to the image bottom; Y = Y0 + (v + 0.5) * mm_per_px",
+   "front": "seen from the muzzle, weapon left (-Y) to the image right, Z up; -Y = Y0 + (u + 0.5) * mm_per_px"
+  }
+ },
+ "confidence_levels": {
+  "high": "published figure from a primary source, or two independent measurements within 1 %",
+  "medium": "measured on a scaled photo with a sharp edge, or a published figure from a secondary source",
+  "low": "soft edge, partly hidden, perspective-affected, or an estimate"
+ },
+ "scale": {
+  "method": "two-point similarity: muzzle centre and the butt's rearmost point on the bore axis, set 1041 mm apart (published overall length 41.0 in)",
+  "px_per_mm_source": 3.667,
+  "rotation_deg": 0.0,
+  "uncertainty": "about +-3 %: the photo's length of pull comes out 2.3 % over the published 13.875 in, and the visible barrel (receiver front to muzzle, 526 mm) is longer than a 20 in barrel measured from the bolt face should show; one of the published figures belongs to a different stock or barrel variant. Needs a second calibrated photo."
+ },
+ "masks": {
+  "side": {
+   "file": "silhouette_side.png",
+   "kind": "traced",
+   "traced_from": "590a1_left_peo.jpg (mirrored to a right-side view)",
+   "mm_per_px": 0.55,
+   "canvas_mm": {
+    "X": [
+     -10,
+     1055
+    ],
+    "Z": [
+     -180,
+     50
+    ]
+   },
+   "size_px": [
+    1936,
+    418
+   ],
+   "bbox_mm": {
+    "X": [
+     -0.1,
+     1051.5
+    ],
+    "Z": [
+     -166.7,
+     37.4
+    ]
+   },
+   "area_mm2": 71866,
+   "constructed_area_mm2": 906,
+   "registration": {
+    "transform": "similarity",
+    "photo_px_to_mm": [
+     [
+      0.27272727,
+      0.0,
+      -35.45454545
+     ],
+     [
+      0.0,
+      -0.27272727,
+      154.63636364
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "fit_residual_mm": [
+     0.0,
+     0.0
+    ],
+    "check_landmarks": [],
+    "contour_to_photo_edge": {
+     "p50_px": 0.0,
+     "p90_px": 0.95,
+     "p50_mm": 0.0,
+     "p90_mm": 0.53,
+     "share_within_1mm": 1.0
+    },
+    "meaning": "contour_to_photo_edge: distance from the mask outline to the nearest photo edge in the rectified photo (how well the outline follows the photo); scale accuracy is in scale.uncertainty and the check landmarks."
+   }
+  },
+  "top": {
+   "file": "silhouette_top.png",
+   "kind": "constructed",
+   "mm_per_px": 0.55,
+   "canvas_mm": {
+    "X": [
+     -10,
+     1055
+    ],
+    "Y": [
+     -40,
+     40
+    ]
+   },
+   "how": "lengths from the traced side mask, widths from the part table below; gate weight: warning only"
+  },
+  "front": {
+   "file": "silhouette_front.png",
+   "kind": "constructed",
+   "mm_per_px": 0.55,
+   "canvas_mm": {
+    "minusY": [
+     -40,
+     40
+    ],
+    "Z": [
+     -180,
+     50
+    ]
+   },
+   "how": "cross-sections of the part table at the side mask's heights; gate weight: warning only"
+  },
+  "width_table": [
+   {
+    "part": "recoil_pad",
+    "x": [
+     0,
+     25
+    ],
+    "half_width": [
+     21,
+     21.5
+    ],
+    "y": 0.0,
+    "z": [
+     -166.7,
+     -41.3
+    ],
+    "width_source": "estimate: butt pad 42-44 mm wide (typical synthetic shotgun stock)",
+    "confidence": "low"
+   },
+   {
+    "part": "stock_butt",
+    "x": [
+     25,
+     160
+    ],
+    "half_width": [
+     21.5,
+     19
+    ],
+    "y": 0.0,
+    "z": [
+     -162.3,
+     -30.3
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "stock_wrist",
+    "x": [
+     160,
+     315
+    ],
+    "half_width": [
+     19,
+     17
+    ],
+    "y": 0.0,
+    "z": [
+     -109.0,
+     -2.8
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "receiver",
+    "x": [
+     315,
+     515
+    ],
+    "half_width": [
+     17.5,
+     17.5
+    ],
+    "y": 0.0,
+    "z": [
+     -45,
+     14.5
+    ],
+    "width_source": "estimate: receiver about 35 mm wide",
+    "confidence": "low"
+   },
+   {
+    "part": "trigger_guard",
+    "x": [
+     345,
+     400
+    ],
+    "half_width": [
+     6,
+     6
+    ],
+    "y": 0.0,
+    "z": [
+     -73,
+     -45
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "rear_ghost_ring",
+    "x": [
+     372,
+     412
+    ],
+    "half_width": [
+     9.5,
+     9.5
+    ],
+    "y": 0.0,
+    "z": [
+     14.0,
+     37.0
+    ],
+    "width_source": "configuration (tools/art/weapons/Bastion12.json): ears 14 mm apart, 2.5 mm thick",
+    "confidence": "low"
+   },
+   {
+    "part": "barrel",
+    "x": [
+     515,
+     1041
+    ],
+    "half_width": [
+     12.25,
+     12.25
+    ],
+    "y": 0.0,
+    "z": [
+     -12.5,
+     12.0
+    ],
+    "width_source": "photo: OD 24.5 mm (round)",
+    "confidence": "medium"
+   },
+   {
+    "part": "heat_shield",
+    "x": [
+     515,
+     873
+    ],
+    "half_width": [
+     14,
+     14
+    ],
+    "y": 0.0,
+    "z": [
+     2,
+     15
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "action_bars",
+    "x": [
+     515,
+     617
+    ],
+    "half_width": [
+     14,
+     14
+    ],
+    "y": 0.0,
+    "z": [
+     -30,
+     -10
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "magazine_tube",
+    "x": [
+     515,
+     1041
+    ],
+    "half_width": [
+     12.5,
+     12.5
+    ],
+    "y": 0.0,
+    "z": [
+     -42,
+     -17
+    ],
+    "width_source": "photo: OD 25 mm (round)",
+    "confidence": "medium"
+   },
+   {
+    "part": "forend",
+    "x": [
+     617,
+     830
+    ],
+    "half_width": [
+     24,
+     24
+    ],
+    "y": 0.0,
+    "z": [
+     -57,
+     -10
+    ],
+    "width_source": "photo height 47 mm; round section assumed",
+    "confidence": "low"
+   },
+   {
+    "part": "bayonet_lug_ring",
+    "x": [
+     888,
+     912
+    ],
+    "half_width": [
+     14,
+     14
+    ],
+    "y": 0.0,
+    "z": [
+     -57,
+     -6
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "muzzle_clamp",
+    "x": [
+     1000,
+     1022
+    ],
+    "half_width": [
+     14,
+     14
+    ],
+    "y": 0.0,
+    "z": [
+     -46,
+     -5
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   },
+   {
+    "part": "front_blade",
+    "x": [
+     997,
+     1026
+    ],
+    "half_width": [
+     1.4,
+     1.4
+    ],
+    "y": 0.0,
+    "z": [
+     11.5,
+     29.7
+    ],
+    "width_source": "configuration: blade 2.8 mm wide",
+    "confidence": "low"
+   },
+   {
+    "part": "magazine_cap",
+    "x": [
+     1022,
+     1052
+    ],
+    "half_width": [
+     13,
+     5
+    ],
+    "y": 0.0,
+    "z": [
+     -42,
+     -17
+    ],
+    "width_source": "estimate",
+    "confidence": "low"
+   }
+  ]
+ },
+ "dimensions": [
+  {
+   "id": "overall_length",
+   "value_mm": 1041,
+   "what": "butt to muzzle",
+   "source": "published: 41.0 in (maker's catalogue figure for the 20 in 590A1); used as the scale",
+   "confidence": "medium"
+  },
+  {
+   "id": "barrel_length_nominal",
+   "value_mm": 508,
+   "what": "bolt face to muzzle (not visible)",
+   "source": "published: 20 in",
+   "confidence": "high"
+  },
+  {
+   "id": "length_of_pull",
+   "value_mm": 360,
+   "what": "butt to trigger face",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length; published 13.875 in = 352 mm (+2.3 %)",
+   "confidence": "medium"
+  },
+  {
+   "id": "bore_diameter",
+   "value_mm": 18.5,
+   "what": "12 gauge bore",
+   "source": "published: 0.729 in",
+   "confidence": "high"
+  },
+  {
+   "id": "barrel_od_muzzle",
+   "value_mm": 24.5,
+   "what": "barrel outside diameter (heavy wall)",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length, Z -12.5..+12",
+   "confidence": "medium"
+  },
+  {
+   "id": "magazine_tube_od",
+   "value_mm": 25.0,
+   "what": "magazine tube outside diameter",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length, Z -42..-17",
+   "confidence": "medium"
+  },
+  {
+   "id": "magazine_tube_axis_z",
+   "value_mm": -29.5,
+   "what": "magazine tube axis below the bore",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "receiver_x",
+   "value_mm": [
+    315,
+    515
+   ],
+   "what": "receiver rear and front faces (length 200)",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "receiver_top_z",
+   "value_mm": 14.5,
+   "what": "receiver top over the bore",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "receiver_bottom_z",
+   "value_mm": -45.0,
+   "what": "receiver bottom (height 59.5)",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "trigger_face_x",
+   "value_mm": 360,
+   "what": "trigger face at mid-height",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length; game config 356",
+   "confidence": "medium"
+  },
+  {
+   "id": "trigger_guard_x",
+   "value_mm": [
+    345,
+    400
+   ],
+   "what": "trigger guard front/rear",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "trigger_guard_bottom_z",
+   "value_mm": -73,
+   "what": "lowest point of the guard",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "heat_shield_x",
+   "value_mm": [
+    515,
+    873
+   ],
+   "what": "ventilated heat shield over the barrel",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "heat_shield_top_z",
+   "value_mm": 15.0,
+   "what": "heat shield top",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "forend_x",
+   "value_mm": [
+    617,
+    830
+   ],
+   "what": "forend at rest (action closed)",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "forend_z",
+   "value_mm": [
+    -57,
+    -10
+   ],
+   "what": "forend bottom and top",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "forend_rib_count",
+   "unit": "count",
+   "value": 12,
+   "what": "transverse grip ribs (count, not mm)",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "low"
+  },
+  {
+   "id": "action_bars_visible_x",
+   "value_mm": [
+    515,
+    617
+   ],
+   "what": "action bars between receiver and forend",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "low"
+  },
+  {
+   "id": "bayonet_lug_ring_x",
+   "value_mm": [
+    888,
+    912
+   ],
+   "what": "barrel/magazine ring with bayonet lug",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "bayonet_lug_bottom_z",
+   "value_mm": -57,
+   "what": "lug bottom",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "low"
+  },
+  {
+   "id": "muzzle_clamp_x",
+   "value_mm": [
+    1000,
+    1022
+   ],
+   "what": "barrel-to-magazine clamp at the muzzle",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "magazine_cap_x",
+   "value_mm": [
+    1022,
+    1041
+   ],
+   "what": "magazine cap; sling nub to X 1052",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "magazine_cap_nub_tip_x",
+   "value_mm": 1052,
+   "what": "sling nub on the cap (forward of the muzzle)",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "low"
+  },
+  {
+   "id": "butt_heel_z",
+   "value_mm": -44,
+   "what": "butt top at the pad",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "butt_toe_z",
+   "value_mm": -166,
+   "what": "butt bottom at the pad (pad height 122)",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "recoil_pad_thickness",
+   "value_mm": 24,
+   "what": "rubber pad thickness at mid-height",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "low"
+  },
+  {
+   "id": "comb_z_at_x200",
+   "value_mm": -27,
+   "what": "stock comb height at X 200",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "grip_swell_bottom_z",
+   "value_mm": -104,
+   "what": "lowest point of the pistol-grip swell, at X 255",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "medium"
+  },
+  {
+   "id": "rear_sling_stud_x",
+   "value_mm": 78,
+   "what": "rear sling stud under the butt",
+   "source": "PEO photo (590a1_left_peo.jpg), scaled by the published overall length",
+   "confidence": "low"
+  },
+  {
+   "id": "rear_ghost_ring_x",
+   "value_mm": [
+    372,
+    412
+   ],
+   "what": "ghost-ring rear sight with ears (constructed)",
+   "source": "game configuration (ears 14 mm apart, 2.5 mm thick, top Z 37); not in the photo",
+   "confidence": "low"
+  },
+  {
+   "id": "rear_aperture_z",
+   "value_mm": 29.7,
+   "what": "ghost-ring aperture centre over the bore",
+   "source": "game configuration: z 200 - bore 170.3",
+   "confidence": "low"
+  },
+  {
+   "id": "rear_aperture_diameters",
+   "value_mm": [
+    11.0,
+    6.4
+   ],
+   "what": "ring outer / inner diameter",
+   "source": "game configuration",
+   "confidence": "low"
+  },
+  {
+   "id": "front_blade_x",
+   "value_mm": [
+    997,
+    1026
+   ],
+   "what": "blade on ramp (constructed)",
+   "source": "game configuration; not in the photo",
+   "confidence": "low"
+  },
+  {
+   "id": "front_blade_top_z",
+   "value_mm": 29.7,
+   "what": "front blade top over the bore",
+   "source": "game configuration",
+   "confidence": "low"
+  },
+  {
+   "id": "sight_radius",
+   "value_mm": 620,
+   "what": "rear aperture to front blade",
+   "source": "game configuration (1012 - 392); no published figure found",
+   "confidence": "low"
+  },
+  {
+   "id": "stock_width_butt",
+   "value_mm": 43,
+   "what": "butt width at the pad",
+   "source": "estimate (no top photo)",
+   "confidence": "low"
+  },
+  {
+   "id": "receiver_width",
+   "value_mm": 35,
+   "what": "receiver width",
+   "source": "estimate (no top photo)",
+   "confidence": "low"
+  },
+  {
+   "id": "forend_width",
+   "value_mm": 48,
+   "what": "forend width",
+   "source": "estimate from its 47 mm height, assuming a round section",
+   "confidence": "low"
+  }
+ ],
+ "gaps": [
+  "No top or front photograph found on Commons: silhouette_top.png and silhouette_front.png are constructed from the side mask and a width table (mostly estimates). Weight them as warnings in the gate.",
+  "Ghost-ring rear and blade front are not in the photo; their outline comes from the game configuration.",
+  "Scale conflict of about 3 % between the published overall length, length of pull and barrel length (see scale.uncertainty).",
+  "No close photo of the receiver top, the tang safety or the action-release lever: their shapes in parts.json come from general knowledge of the type and are low confidence."
+ ]
+}

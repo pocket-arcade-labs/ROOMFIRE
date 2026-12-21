@@ -1,0 +1,230 @@
+{
+ "weapon": "HaldenPDW4",
+ "frame": "see dimensions.json (X forward from the butt, Y right, Z up from the bore)",
+ "parts": [
+  {
+   "id": "receiver",
+   "moves": false,
+   "confidence": "medium"
+  },
+  {
+   "id": "cocking_handle",
+   "moves": true,
+   "motion": "slide",
+   "axis": "-X in the cocking-tube slot (left side)",
+   "pivot_or_path_mm": "slot on the left of the cocking tube, ahead of the ejection port",
+   "travel": {
+    "mm": 85,
+    "confidence": "low (estimate)"
+   },
+   "states": {
+    "rest": "forward",
+    "pulled": "rear",
+    "locked_back": "rotated up into the notch at the rear of the slot (bolt held open)"
+   },
+   "confidence": "low",
+   "note": "left side; position at rest about X 560..580"
+  },
+  {
+   "id": "bolt_carrier_and_bolt",
+   "moves": true,
+   "motion": "slide",
+   "axis": "-X",
+   "pivot_or_path_mm": "inside the receiver, seen through the ejection port",
+   "travel": {
+    "mm": 85
+   },
+   "states": {
+    "rest": "closed",
+    "locked_back": "open"
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "selector_levers",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Y (lateral)",
+   "pivot_or_path_mm": [
+    323,
+    "+-25",
+    -32
+   ],
+   "travel": {
+    "deg_per_step": 45,
+    "confidence": "low"
+   },
+   "states": {
+    "positions": "safe / semi / full (three positions)"
+   },
+   "confidence": "low",
+   "note": "levers on both sides (ambidextrous)"
+  },
+  {
+   "id": "trigger",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Y",
+   "pivot_or_path_mm": [
+    344,
+    0,
+    -55
+   ],
+   "travel": {
+    "mm_at_face": 5
+   },
+   "states": {
+    "rest": "forward",
+    "pulled": "rear"
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "magazine",
+   "moves": true,
+   "motion": "slide",
+   "axis": "along its own axis (22 deg from vertical, top forward)",
+   "pivot_or_path_mm": "magazine well X 395..420",
+   "travel": {
+    "mm": 40,
+    "note": "distance until the magazine clears the well"
+   },
+   "states": {
+    "rest": "seated",
+    "out": "below the well"
+   },
+   "confidence": "medium"
+  },
+  {
+   "id": "mag_release_paddle",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Y",
+   "pivot_or_path_mm": "top of the paddle, X 383 Z -58",
+   "travel": {
+    "deg": 15
+   },
+   "states": {
+    "rest": "back",
+    "pressed": "forward"
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "mag_release_button",
+   "moves": true,
+   "motion": "push",
+   "axis": "-Y (right to left)",
+   "pivot_or_path_mm": [
+    384,
+    25,
+    -47
+   ],
+   "travel": {
+    "mm": 3
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "stock",
+   "moves": true,
+   "motion": "slide",
+   "axis": "X",
+   "pivot_or_path_mm": "struts slide through the end-cap housing",
+   "travel": {
+    "mm": 124,
+    "note": "674 - 550 published; estimate"
+   },
+   "states": {
+    "rest": "extended",
+    "collapsed": "struts forward along the receiver"
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "stock_release_lever",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Y",
+   "pivot_or_path_mm": "under the end cap, X 205..222",
+   "travel": {
+    "deg": 15
+   },
+   "confidence": "low"
+  },
+  {
+   "id": "rear_drum",
+   "moves": true,
+   "motion": "rotate",
+   "axis": "Z (vertical)",
+   "pivot_or_path_mm": [
+    289,
+    0,
+    54
+   ],
+   "travel": {
+    "deg_per_step": 90,
+    "positions": 4
+   },
+   "states": {
+    "positions": "open V notch and three apertures"
+   },
+   "confidence": "medium"
+  },
+  {
+   "id": "front_sight_post_and_hood",
+   "moves": false,
+   "pivot_or_path_mm": [
+    629,
+    0,
+    54
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "handguard",
+   "moves": false,
+   "confidence": "medium",
+   "note": "held by a cross pin"
+  },
+  {
+   "id": "trigger_housing",
+   "moves": false,
+   "confidence": "medium",
+   "note": "held by two push pins"
+  },
+  {
+   "id": "push_pins",
+   "moves": false,
+   "confidence": "low",
+   "note": "front X 384 Z -32, rear X 244 Z -26"
+  },
+  {
+   "id": "barrel",
+   "moves": false,
+   "confidence": "medium"
+  },
+  {
+   "id": "flash_hider",
+   "moves": false,
+   "confidence": "low",
+   "note": "Phase A accessory over the three lugs"
+  },
+  {
+   "id": "ejection_port",
+   "moves": false,
+   "pivot_or_path_mm": {
+    "x": [
+     378,
+     410
+    ],
+    "z": [
+     12,
+     27
+    ]
+   },
+   "confidence": "medium",
+   "note": "no cover; brass ejects to the right"
+  }
+ ]
+}
