@@ -95,6 +95,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   band's eyebrow wraps instead of cutting off; copy keeps "a" with the next
   word and a "·" with the word after it; licences read as paragraphs and
   their web addresses never break; a wrapped button label keeps its icon.
+  The mode's detail panel shows each setting whole with the MORE chevron
+  (a label no longer sits over its half-hidden switch), and the licences,
+  scrolled to their end, start on a whole line.
 - A performance and light log on the phone, in every build: hold four
   fingers on the screen for 1.5 s (F10 in the editor) to see the frame
   rate, CPU and GPU time and every value the AR light estimate reports,
