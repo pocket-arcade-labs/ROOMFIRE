@@ -177,7 +177,8 @@ def maps_panel(rep, work, width):
         im = Image.open(os.path.join(astc_dir, "FPHands%s.png" % s))
         im = im.getchannel("A").convert("RGB") if s == "_MetallicSmoothness" else im.convert("RGB")
         ims.append((im.resize((700, 700), Image.LANCZOS), tag))
-    sw = Image.new("RGB", (width - 3 * 710, 700), RB.BG)
+    n = len(rep["finish"]["regions"])
+    sw = Image.new("RGB", (width, 38 * n + 50), RB.BG)
     d = ImageDraw.Draw(sw)
     f = RB.font(22)
     table = finish_map.load()
@@ -193,7 +194,11 @@ def maps_panel(rep, work, width):
         d.text((118, y + 2), txt, fill=RB.OK if ok else RB.BAD, font=f)
         y += 38
     d.text((4, y + 6), "left swatch: finish target, right: measured median (ASTC-decoded)", fill=RB.DIM, font=f)
-    return row(ims + [sw], width, 700)
+    maps = row(ims, width, 700)
+    out = Image.new("RGB", (width, maps.height + sw.height + 10), RB.BG)
+    out.paste(maps, (0, 0))
+    out.paste(sw, (0, maps.height + 10))
+    return out
 
 
 def footer(rep, width):
