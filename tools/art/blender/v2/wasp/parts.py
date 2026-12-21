@@ -207,8 +207,12 @@ def slide_high(o):
                                        x_face=side * SL_W, outward=side, count=18, name="_serr%d" % (side > 0))
             for side in (1.0, -1.0)]
     for c in serr:
-        # the cutters' tops reach past the step: clip them to the flat face (z <= SL_STEP)
-        core.boolean(c, [core.box("_clip", -30, 30, 0, 300, SL_STEP, 40.0)])
+        # the cutters' tops reach past the step: stop them at the flat face (z <= SL_STEP). A vertex
+        # clamp, not a boolean: the exact boolean of the joined V prisms against a box came out empty,
+        # and with no cutter left the slide had no serrations at all.
+        for v in c.data.vertices:
+            v.co.z = min(v.co.z, SL_STEP - 0.05)
+        c.data.update()
     dots = [rod("_fs_dot", (0.0, 197.6, 11.65), (0.0, 199.4, 11.65), 0.95, 32),      # front sight dot recess
             rod("_fire_dot_r", (SL_W + 0.4, 38.3, -9.9), (SL_W - 0.25, 38.3, -9.9), 1.5, 32),    # red fire dots, both
             rod("_fire_dot_l", (-SL_W - 0.4, 38.3, -9.9), (-SL_W + 0.25, 38.3, -9.9), 1.5, 32),  # sides (ambi safety)
@@ -422,14 +426,18 @@ def panel_high_fn(side):
         keep = [core.cylinder("_k_med", MEDALLION[1] + 1.3, PANEL_OUT - 1.0, PANEL_OUT + 3.0, 96, "x", MEDALLION[0])]
         keep += [core.cylinder("_k_scr", 5.1, PANEL_OUT - 1.0, PANEL_OUT + 3.0, 64, "x", s) for s in SCREWS]
         keep += [core.cylinder("_k_notch", 9.0, PANEL_OUT - 1.0, PANEL_OUT + 3.0, 64, "x", (63.2, -55.7))]
-        core.boolean(field, keep)
+        # the kept islands (medallion, screws, the thumb notch) come off the field as SDFs: the exact
+        # boolean of the field prism and the cylinders came out empty, which left the high without its
+        # pocket and the checkering buried under the flat face (only the pyramid tips showed)
         groove = core.lathe("_med_groove", [(PANEL_OUT - 0.35, MEDALLION[1]), (PANEL_OUT + 2.0, MEDALLION[1]),
                                             (PANEL_OUT + 2.0, MEDALLION[1] + 0.6), (PANEL_OUT - 0.35, MEDALLION[1] + 0.6)],
                             128, "x", MEDALLION[0])
         if sx < 0:
             mirror_x(field)
             mirror_x(groove)
-        e = H.subtract(e, H.mesh([field]), fillet=0.25)
+            for k in keep:
+                mirror_x(k)
+        e = H.subtract(e, H.subtract(H.mesh([field]), H.mesh(keep)), fillet=0.25)
         e = H.subtract(e, H.mesh([groove]), fillet=0.1)
         fl = checker_floater(sx, "grip_%s" % ("r" if sx > 0 else "l"))
         return e, 0.1, [fl]
