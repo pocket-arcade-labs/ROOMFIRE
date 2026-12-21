@@ -51,9 +51,46 @@ jobs:
           if [ -n "$ASC_KEY" ] && [ -n "$TEAM" ]; then echo "apple=true" >> "$GITHUB_OUTPUT"; else echo "apple=false" >> "$GITHUB_OUTPUT"; fi
           [ -n "$UNITY_LICENSE" ] || echo "::notice::UNITY_LICENSE not set: device builds skipped."
 
+  # Device builds wait for Unity's own EditMode and PlayMode tests on the same tree (DECISIONS 115).
+  # Build #11 shipped with the weapon import tests already red in CI because nothing made the
+  # builds wait for them. Same steps and check name as ci.yml's unity-tests (keep the two in step);
+  # ci.yml skips its copy on a [device-build] head, and this workflow never cancels a run.
+  unity-tests:
+    name: Unity EditMode + PlayMode
+    needs: secrets-check
+    if: needs.secrets-check.outputs.unity == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-tests-${{ hashFiles('Packages/packages-lock.json', 'Packages/manifest.json') }}
+          restore-keys: Library-tests-
+      - uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          testMode: all
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: Unity test results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unity-test-results-${{ github.run_number }}
+          path: artifacts
+
   android:
     name: Android (APK or AAB)
-    needs: secrets-check
+    needs: [secrets-check, unity-tests]
     if: needs.secrets-check.outputs.unity == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -128,7 +165,7 @@ jobs:
 
   ios-xcode:
     name: iOS (Xcode project)
-    needs: secrets-check
+    needs: [secrets-check, unity-tests]
     if: needs.secrets-check.outputs.unity == 'true'
     runs-on: ubuntu-latest
     steps:

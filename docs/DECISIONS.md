@@ -3403,3 +3403,21 @@ Format: date — decision — why.
        the seat's kit art and names stay 107's; danger in a field is an icon,
        not a red border; the pause sheet's LEAVE MATCH takes no sub-line (it
        ran out of the sheet at LARGEST).
+
+115. **2026-12-21 — Device builds wait for the Unity tests on the same
+    tree.** Follows 113, which records how build #11 was cut from a tree
+    whose Unity tests were already red.
+    - build.yml gains a `unity-tests` job with the same steps and check name
+      as ci.yml's ("Unity EditMode + PlayMode", results check "Unity test
+      results"). The Android and iOS jobs need it, so a red EditMode or
+      PlayMode test stops every device build, the store runs (tags, manual
+      upload) included, and the iOS compile check and TestFlight with them.
+    - ci.yml skips its own Unity job when the head commit message holds
+      [device-build], so one push runs Unity's tests once. Run in build.yml,
+      they cannot be cancelled by a later push (build.yml has
+      cancel-in-progress off; ci.yml has it on).
+    - Cost: a device build now finishes about ten minutes later (the test
+      job, with its Library cache, then the builds). Accepted: a build the
+      owner installs must be one Unity's own tests passed.
+    - The two copies of the job must stay in step (same Unity version, test
+      mode and cache key); each carries a comment saying so.

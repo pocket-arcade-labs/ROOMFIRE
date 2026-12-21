@@ -107,7 +107,11 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   actions page mirrors in Hebrew; the band's eyebrow breaks only between
   its parts (YOU ARE HOSTING / ROOM K7Q 2PX); START MATCH at the largest
   text says "1 MORE PLAYER"; the join steps read SYNCED once done; copy
-  fixes on the consent, mode and pause pages.
+  fixes on the consent, mode and pause pages. After its own real render: a
+  mode sheet ends level with the mode cards, a list row's reason carries
+  the lock too, the armoury's tabs fill the band at larger text, and the
+  pause sheet's LEAVE MATCH keeps its distance from RESUME at the largest
+  text.
 - A performance and light log on the phone, in every build: hold four
   fingers on the screen for 1.5 s (F10 in the editor) to see the frame
   rate, CPU and GPU time and every value the AR light estimate reports,
@@ -362,3 +366,6 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   import now turns them back. The editor tests now check every imported
   weapon and the hands against their rig files and name any turn or mirror
   they find; they pass in Unity. Not yet seen on a phone.
+- Device builds start only once Unity's own editor and play-mode tests pass
+  on the same tree, so a build sent for testing can no longer carry a
+  failure those tests already found.
