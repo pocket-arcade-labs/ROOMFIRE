@@ -12,20 +12,24 @@ The zip is fetched once into <cache>/astcenc-5.7.1/ (default $ROOMFIRE_TOOLS_CAC
 ~/.cache/roomfire/tools), its sha256 checked before anything is extracted, then the binary's. Nothing
 else is downloaded or run. -medium is the stand-in for Unity's default (Normal) compressor quality.
 
-How each map class is compressed (Assets/Roomfire/Editor/ArtImportRules.cs, and the plan's change):
-  *_BaseColor            sRGB, ASTC 6x6 (astcenc -ts: sRGB in, sRGB out)
-  *_MetallicSmoothness   linear RGBA, ASTC 6x6 (-tl), smoothness in alpha
-  *_Occlusion            linear, ASTC 6x6 (-tl)
-  *_Normal               linear, ASTC 4x4 (the plan, G21) or 6x6 (today's rule); XYZ encoding (the
-                         player setting's default: RGB stored as is). DXT5nm-style encoding would store
-                         X and Y only (astcenc -normal); the board can show it with mode "normal_ag".
+How each map class is compressed. The block is read from Assets/Roomfire/Editor/ArtImportRules.cs
+(shipped_blocks: what the phone build gets today); MAP_RULES keeps the plan's block next to it:
+  *_BaseColor            sRGB (astcenc -ts: sRGB in, sRGB out), shipped 6x6
+  *_MetallicSmoothness   linear RGBA (-tl), smoothness in alpha, shipped 6x6
+  *_Occlusion            linear (-tl), shipped 6x6
+  *_Normal               linear, shipped 6x6; the plan's 4x4 (G21) is reported next to it until the
+                         import rule changes. XYZ encoding (the player setting's default: RGB stored as
+                         is). DXT5nm-style encoding would store X and Y only (astcenc -normal); the board
+                         can show it with mode "normal_ag".
 
     python3 -I astc.py <in.png> <out.png> <block 4x4|6x6|...> <srgb|linear|normal_ag> [--cache DIR]
     python3 -I astc.py --memory <w> <h> <block>      bytes of one map with its full mip chain
+    python3 -I astc.py --shipped <repo>              the blocks ArtImportRules.cs sets, per map
 """
 import hashlib
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -41,12 +45,41 @@ ASTCENC_BIN_SHA256 = {
     "bin/astcenc-sse2": "8a29b9e8f4bde32c9cb3abf25a62f56fb83613c16de871c32e9c76e361c323f1",
 }
 QUALITY = "-medium"
-MAP_RULES = {                     # suffix: (mode, block today, block planned)
+MAP_RULES = {                     # suffix: (mode, block today, block planned); today is checked against
+                                  # ArtImportRules.cs by shipped_blocks()
     "_BaseColor": ("srgb", "6x6", "6x6"),
     "_MetallicSmoothness": ("linear", "6x6", "6x6"),
     "_Occlusion": ("linear", "6x6", "6x6"),
     "_Normal": ("linear", "6x6", "4x4"),
 }
+
+
+IMPORT_RULES = os.path.join("Assets", "Roomfire", "Editor", "ArtImportRules.cs")
+
+
+def shipped_blocks(repo):
+    """{suffix: "6x6"} as ArtImportRules.OnPreprocessTexture sets the phone format of the weapon and hand
+    maps. Understands a plain `s.format = TextureImporterFormat.ASTC_6x6;` and per-suffix choices written
+    as `file.EndsWith("_Normal") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6`.
+    Raises when the rule is written some other way, so the gate never measures a block that does not ship."""
+    path = os.path.join(repo, IMPORT_RULES)
+    src = open(path, encoding="utf-8").read()
+    i = src.find("void OnPreprocessTexture")
+    j = src.find("\n        }\n", i)
+    body = src[i:j]
+    m = re.search(r"\.format\s*=\s*([^;]+);", body)
+    if i < 0 or not m:
+        raise ValueError("%s: no `.format = ...;` in OnPreprocessTexture" % path)
+    expr = m.group(1)
+    per = dict(re.findall(r'EndsWith\("(_\w+)"\)\s*\?\s*TextureImporterFormat\.ASTC_(\d+x\d+)', expr))
+    tail = re.findall(r"TextureImporterFormat\.ASTC_(\d+x\d+)\s*$", expr.strip())
+    if not tail:
+        raise ValueError("%s: phone format %r is not ASTC" % (path, expr))
+    out = {sfx: per.get(sfx, tail[0]) for sfx in MAP_RULES}
+    left = set(per) - set(MAP_RULES)
+    if left:
+        raise ValueError("%s: format rule for unknown suffixes %s" % (path, sorted(left)))
+    return out
 
 
 def sha256(path):
@@ -89,6 +122,7 @@ def encoder(cache=None):
             raise RuntimeError("astcenc zip sha256 %s, expected %s: not used" % (got, ASTCENC_ZIP_SHA256))
         with open(zpath, "wb") as f:
             f.write(data)
+    os.makedirs(os.path.dirname(exe), exist_ok=True)      # bin/ does not exist in an empty cache
     with zipfile.ZipFile(zpath) as z:
         with z.open(member) as src, open(exe + ".part", "wb") as dst:
             shutil.copyfileobj(src, dst)
@@ -180,7 +214,9 @@ def decode_dir(src_dir, dst_dir, normal_block="4x4", cache=None, prefix=None):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if a and a[0] == "--memory":
+    if a and a[0] == "--shipped":
+        print(shipped_blocks(a[1] if len(a) > 1 else "."))
+    elif a and a[0] == "--memory":
         w, h, b = int(a[1]), int(a[2]), a[3]
         n = memory_bytes(w, h, b)
         print("%d bytes = %.2f MiB" % (n, n / 2 ** 20))
