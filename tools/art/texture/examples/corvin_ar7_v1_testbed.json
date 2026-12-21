@@ -1,0 +1,512 @@
+{
+ "name": "CorvinAR7",
+ "about": "Test bed only, not a shipping config: the current (v1) CorvinAR7's lows and highs, used to prove bake_masks.py and compose.py. Make the scene with: python -I tools/art/blender/build_corvin_ar7.py <repo> --stage geo --no-render --save-blend --out-root <dir>, then set CORVIN_V1_GEO_BLEND=<dir>/geo/geo.blend. Its lows have the shipped FBX's UVs, so the composed maps fit CorvinAR7.fbx. Points are model frame mm (Unity: x right, y up, z forward, origin on the trigger blade); the zones were placed from the v1 builder's constants and need re-placing for a rebuilt weapon.",
+ "low": {
+  "path": "${CORVIN_V1_GEO_BLEND}",
+  "objects": "_low",
+  "to_model": [
+   [
+    -1,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    1
+   ],
+   [
+    0,
+    1,
+    0
+   ]
+  ],
+  "offset_mm": [
+   0,
+   0,
+   0
+  ]
+ },
+ "high": {
+  "path": "${CORVIN_V1_GEO_BLEND}",
+  "objects": "_high",
+  "to_low": "none"
+ },
+ "rig": "Assets/Roomfire/Art/Weapons/CorvinAR7/CorvinAR7.rig.json",
+ "finishes": "tools/art/texture/finishes.json",
+ "hands": {
+  "poses": "Assets/Roomfire/Art/Hands/HandPoses.json",
+  "fbx": "Assets/Roomfire/Art/Hands/FPHands.fbx",
+  "rig": "Assets/Roomfire/Art/Hands/FPHands.rig.json",
+  "weights": {
+   "grip_R": 1.0,
+   "support_L": 1.0,
+   "reload_magazine_L": 0.5,
+   "reload_charge_L": 0.5
+  },
+  "near_mm": 1.5,
+  "far_mm": 7.0
+ },
+ "bake": {
+  "cage_mm": 0.6,
+  "max_ray_mm": 6.0,
+  "ao_mm": [
+   1.5,
+   6.0,
+   25.0
+  ],
+  "thickness_mm": 10.0,
+  "edge_deg": 20.0,
+  "edge_max_mm": 8.0
+ },
+ "compose": {
+  "seed": 7,
+  "axes": {
+   "default": [
+    0,
+    0,
+    1
+   ],
+   "magazine": [
+    0,
+    -0.96,
+    0.28
+   ],
+   "grip": [
+    0,
+    -0.9,
+    -0.44
+   ],
+   "trigger": [
+    0,
+    -1,
+    0
+   ],
+   "selector": [
+    0,
+    1,
+    0
+   ],
+   "bolt_catch": [
+    0,
+    1,
+    0
+   ],
+   "mag_release": [
+    1,
+    0,
+    0
+   ]
+  },
+  "zones": [],
+  "carbon": [
+   {
+    "name": "ejection port and deflector",
+    "a": [
+     14,
+     39,
+     2
+    ],
+    "b": [
+     14,
+     39,
+     100
+    ],
+    "radius_mm": 16,
+    "strength": 1.0
+   },
+   {
+    "name": "bolt face",
+    "a": [
+     0,
+     35,
+     96
+    ],
+    "b": [
+     0,
+     35,
+     112
+    ],
+    "radius_mm": 10,
+    "strength": 1.0
+   },
+   {
+    "name": "muzzle device",
+    "a": [
+     0,
+     35,
+     452
+    ],
+    "b": [
+     0,
+     35,
+     504
+    ],
+    "radius_mm": 15,
+    "strength": 1.0
+   }
+  ],
+  "oil": [
+   {
+    "name": "bolt carrier",
+    "a": [
+     0,
+     38,
+     -80
+    ],
+    "b": [
+     0,
+     38,
+     110
+    ],
+    "radius_mm": 16,
+    "strength": 0.8
+   },
+   {
+    "name": "fire control",
+    "a": [
+     0,
+     0,
+     -10
+    ],
+    "b": [
+     0,
+     4,
+     14
+    ],
+    "radius_mm": 9,
+    "strength": 0.5
+   },
+   {
+    "name": "charging handle",
+    "a": [
+     0,
+     60,
+     -90
+    ],
+    "b": [
+     0,
+     60,
+     20
+    ],
+    "radius_mm": 7,
+    "strength": 0.4
+   }
+  ],
+  "rub": [
+   {
+    "name": "magazine well mouth",
+    "a": [
+     0,
+     -41,
+     33
+    ],
+    "b": [
+     0,
+     -35.4,
+     107
+    ],
+    "radius_mm": 10,
+    "strength": 0.8
+   },
+   {
+    "name": "charging handle latch",
+    "a": [
+     -10,
+     60,
+     -92
+    ],
+    "b": [
+     -4,
+     60,
+     -80
+    ],
+    "radius_mm": 7,
+    "strength": 0.9
+   },
+   {
+    "name": "takedown pin bosses",
+    "a": [
+     -16,
+     1.8,
+     -60.9
+    ],
+    "b": [
+     16,
+     1.8,
+     -60.9
+    ],
+    "radius_mm": 6,
+    "strength": 0.7
+   },
+   {
+    "name": "pivot pin bosses",
+    "a": [
+     -16,
+     13.6,
+     100.5
+    ],
+    "b": [
+     16,
+     13.6,
+     100.5
+    ],
+    "radius_mm": 6,
+    "strength": 0.7
+   },
+   {
+    "name": "top rail and its slot edges (optics, sling, rests)",
+    "a": [
+     0,
+     66,
+     -85
+    ],
+    "b": [
+     0,
+     66,
+     370
+    ],
+    "radius_mm": 5,
+    "strength": 0.45,
+    "parts": [
+     "receiver_upper",
+     "handguard"
+    ]
+   },
+   {
+    "name": "rear sight ears",
+    "parts": [
+     "sight_rear"
+    ],
+    "strength": 0.6
+   },
+   {
+    "name": "front sight ears and post",
+    "parts": [
+     "sight_front"
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "muzzle device and crown",
+    "a": [
+     0,
+     35,
+     455
+    ],
+    "b": [
+     0,
+     35,
+     503
+    ],
+    "radius_mm": 14,
+    "strength": 0.9
+   },
+   {
+    "name": "trigger face",
+    "parts": [
+     "trigger"
+    ],
+    "strength": 0.6
+   },
+   {
+    "name": "selector, worked by the thumb",
+    "parts": [
+     "selector"
+    ],
+    "strength": 0.5
+   },
+   {
+    "name": "bolt catch and magazine release, pressed",
+    "parts": [
+     "bolt_catch",
+     "mag_release"
+    ],
+    "strength": 0.6
+   },
+   {
+    "name": "magazine floorplate (dropped, dragged)",
+    "a": [
+     0,
+     -145,
+     60
+    ],
+    "b": [
+     0,
+     -141,
+     118
+    ],
+    "radius_mm": 10,
+    "strength": 0.9
+   },
+   {
+    "name": "magazine feed lips and top",
+    "a": [
+     0,
+     -30,
+     30
+    ],
+    "b": [
+     0,
+     -30,
+     101
+    ],
+    "radius_mm": 8,
+    "strength": 0.7,
+    "parts": [
+     "magazine"
+    ]
+   },
+   {
+    "name": "receiver lower rear corners (gear, slings)",
+    "a": [
+     -16,
+     -30,
+     -96
+    ],
+    "b": [
+     16,
+     -30,
+     -96
+    ],
+    "radius_mm": 12,
+    "strength": 0.5
+   },
+   {
+    "name": "magazine front corners below the well (pouch drag)",
+    "a": [
+     0,
+     -45,
+     101
+    ],
+    "b": [
+     0,
+     -140,
+     120
+    ],
+    "radius_mm": 9,
+    "strength": 0.6,
+    "parts": [
+     "magazine"
+    ]
+   },
+   {
+    "name": "magazine rear corners below the well (pouch drag)",
+    "a": [
+     0,
+     -45,
+     30
+    ],
+    "b": [
+     0,
+     -140,
+     55
+    ],
+    "radius_mm": 9,
+    "strength": 0.6,
+    "parts": [
+     "magazine"
+    ]
+   }
+  ],
+  "markings": [
+   {
+    "text": "SAFE",
+    "center": [
+     -12.2,
+     4.0,
+     -8.5
+    ],
+    "right": [
+     0,
+     0,
+     -1
+    ],
+    "up": [
+     0,
+     1,
+     0
+    ],
+    "height_mm": 2.2,
+    "depth_mm": 0.05,
+    "parts": [
+     "receiver_lower"
+    ],
+    "reach_mm": 3
+   },
+   {
+    "text": "SEMI",
+    "center": [
+     -12.2,
+     13.4,
+     -37.0
+    ],
+    "right": [
+     0,
+     0,
+     -1
+    ],
+    "up": [
+     0,
+     1,
+     0
+    ],
+    "height_mm": 2.2,
+    "depth_mm": 0.05,
+    "parts": [
+     "receiver_lower"
+    ],
+    "reach_mm": 3
+   },
+   {
+    "text": "CAL 5.56",
+    "center": [
+     -13.4,
+     -12.5,
+     76.0
+    ],
+    "right": [
+     0,
+     0,
+     -1
+    ],
+    "up": [
+     0,
+     1,
+     0
+    ],
+    "height_mm": 1.8,
+    "depth_mm": 0.04,
+    "parts": [
+     "receiver_lower"
+    ],
+    "reach_mm": 3
+   },
+   {
+    "text": "RF7-0418",
+    "center": [
+     -13.4,
+     -16.5,
+     76.0
+    ],
+    "right": [
+     0,
+     0,
+     -1
+    ],
+    "up": [
+     0,
+     1,
+     0
+    ],
+    "height_mm": 1.8,
+    "depth_mm": 0.04,
+    "parts": [
+     "receiver_lower"
+    ],
+    "reach_mm": 3
+   }
+  ],
+  "font": "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf"
+ }
+}
