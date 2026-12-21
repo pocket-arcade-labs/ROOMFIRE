@@ -1,0 +1,1179 @@
+"""
+Weapon quality gate v2 (art pipeline v2, plan Phase B): measures what the phone shows, the exported FBX
+and its maps after ASTC compression, against the reference pack (docs/art/reference/<Name>/) and the
+measured finish table (tools/art/texture/finishes.json). Numpy, Pillow and the standard library only,
+so it runs with a plain python3 and needs no Blender slot; only the in-room check renders, through
+fp_preview.py, and only when no render stats are handed in.
+
+    python3 -I tools/art/blender/quality_gate_v2.py <repo> <Name ...|all> [--asset-root DIR] [--out DIR]
+        [--work DIR] [--thresholds quality_gate_v2.json] [--tools-cache DIR] [--no-astc]
+        [--fp-stats <Name>=<hip stats.json> ...] [--blender <blender python> --room <room.jpg>]
+        [--contact-masks DIR]
+
+<asset-root> (default: the repo) holds Assets/Roomfire/Art/Weapons/<Name>/. Reports go to <out>
+(default docs/art/quality_gate_v2): <Name>_gate_v2.json and gate_v2_summary.json; heavy files (ASTC
+decodes, silhouette overlays, the in-room render) to <work> (default <out>/work). Exit status 1 when
+any weapon fails a hard check. tools/art/blender/review_board.py-style boards: v2/review_board.py.
+Thresholds and their reasons: quality_gate_v2.json next to this file.
+
+Everything is measured on the maps as the phone decodes them: each PNG is compressed and decompressed
+with Arm's astcenc (v2/astc.py: base colour sRGB 6x6, metallic-smoothness and occlusion linear 6x6,
+normals 4x4 as planned (critique G21); the normal metrics are also reported at today's 6x6 and on the
+PNG, to show what the block size costs). --no-astc measures the PNGs (no encoder needed).
+
+Metrics (all on LOD0; "seen" weights every texel by the screen pixels it covers in the game's hip and
+aim views, from fp_camera's view-model camera and the rig's poses, with a z-buffer so hidden faces
+count zero; hands are not occluders here, the in-room render has them):
+
+  triangles        LOD0 triangles (budget 15000); degenerate triangles: two corners within 0.01 mm
+                   (they collapse on weld) or an area under 0.0001 mm^2; none allowed. LOD1+ counts
+                   are reported.
+  silhouette       orthographic side, top and front masks of the LOD0 mesh rasterised on the canvas of
+                   the reference pack's silhouette_<view>.png (same mm per pixel, same frame, mapped
+                   from Unity model space by the weapon's "frame" entry in the thresholds), and
+                   IoU = |model AND reference| / |model OR reference| outside the entry's ignore boxes.
+                   Diagnostics, not gated: the IoU after the best translation within +-max_shift_mm
+                   (a high best-shift IoU with a low IoU is a placement or frame error, not a shape
+                   error), the mean outline error (XOR area / reference outline length, mm) and, where
+                   the pack has a part label map, the IoU inside each labelled part's box.
+  hf_normal        micro-detail strength where the player looks: the angle between each texel's
+                   tangent-space normal and its own local mean (a Gaussian of sigma_mm on the surface
+                   inside the same part; finishes.json's hp_tilt definition), median over the seen
+                   texels of each finish, which must reach the finish's hp_tilt_deg_p50 lower bound
+                   (finishes covering under min_seen_share of the seen pixels are reported only).
+                   Above the upper bound is a warning (noise). Measured at the mip level where the map
+                   is gate res (2048) wide: about what a 2340 x 1080 screen samples at hip.
+  finish           per part (rig.json parts, else the weapon config's regions) the finish from
+                   finishes.json's "weapons" map, and the part's median linear albedo, its luminance and
+                   L*, median roughness (1 - smoothness), metallic: luminance inside the finish's
+                   lum_range, roughness inside its range, dielectric finishes with at most
+                   dielectric_metal_share_max of metal texels (edge wear) and metal finishes metallic.
+                   Worn texels (metal on a dielectric) are left out of the albedo and roughness medians.
+                   Hard per finish (pooled) over finish_hard_area_cm2 and per part over
+                   part_hard_area_cm2; smaller ones are warnings.
+  contrast         finishes.json's "pairs" present on the weapon: CIELAB dL*, chroma distance and
+                   roughness difference of the measured finish medians; a pair passes when any of its
+                   non-zero minimums is met (the table's contrast_rule).
+  wear             the hand-contact zone: texels within the posed glove (HandPoses.json grip_R and
+                   support_L bones as capsules, radius per bone class plus contact_margin_mm, the
+                   surface facing the bone), or bake_masks.py's contact.png (in <contact-masks>/<Name>/
+                   or <contact-masks>/; R grip_R or G support_L over 0.5) when given. Needs, over the contact texels of finishes that
+                   define wear: worn texels (metal on a dielectric, or base luminance over
+                   worn_lum_ratio x its part's median) at least worn_share_min of them and at least
+                   enrichment_min times their share outside the zone (wear goes where hands go), and a
+                   handling polish: median roughness inside minus outside at most polish_delta_max.
+  lumpiness        clay-like waviness only, micro detail excluded: the normal map is low-passed
+                   (Gaussian lowpass_sigma_mm inside each part), composed with the mesh's interpolated
+                   normal and the FBX's own tangents and binormals into a world-space shading normal on
+                   a res x res texel grid, and fitted as an affine function of the 3D position over a
+                   window_mm window round each texel (v1's measure: flats and evenly curved rounds leave
+                   no residual). Seen-weighted median and the share over lumpy_deg.
+  bake_error       share of the surface whose decoded normal points sideways or inwards (z < 0.26,
+                   blue < 0.63: v1's bake-health test).
+  texture_memory   the weapon's maps at ASTC (normals 4x4, the others 6x6) with full mip chains, MiB.
+  in_room_hip      weapon p90 L* in the in-room hip shot: fp_preview.py (the game's shader maths, iOS
+                   estimate, the room backdrop, hands on) on the ASTC-decoded maps; from
+                   --fp-stats, or rendered here with --blender and --room. Not measured = fail.
+"""
+import fnmatch
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "v2"))
+sys.path.insert(0, HERE)
+import astc  # noqa: E402
+import fbx_read  # noqa: E402
+import fp_camera  # noqa: E402  (numpy-free: the game's view-model camera)
+import muzzle_gate  # noqa: E402  (numpy z-buffer)
+
+Image.MAX_IMAGE_PIXELS = None
+LUMA = np.array([0.2126, 0.7152, 0.0722])
+MAP_SUFFIXES = ("_BaseColor", "_MetallicSmoothness", "_Normal", "_Occlusion")
+
+
+def log(*a):
+    print("[gate_v2]", *a, flush=True)
+
+
+# ============================================================================= colour and statistics
+
+
+def srgb_to_linear(c):
+    c = np.asarray(c, dtype=np.float64)
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def lstar(y):
+    y = np.asarray(y, dtype=np.float64)
+    return np.where(y > 216 / 24389, 116 * np.cbrt(y) - 16, y * 24389 / 27)
+
+
+def lab(rgb):
+    """CIELAB (D65) of a linear sRGB colour."""
+    r, g, b = (float(v) for v in rgb)
+    X = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047
+    Y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    Z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+    f = lambda t: t ** (1 / 3) if t > 216 / 24389 else (24389 / 27 * t + 16) / 116
+    return 116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))
+
+
+def wquant(v, w, qs):
+    v, w = np.asarray(v, dtype=np.float64).ravel(), np.asarray(w, dtype=np.float64).ravel()
+    keep = np.isfinite(v) & (w > 0)
+    v, w = v[keep], w[keep]
+    if len(v) == 0:
+        return [float("nan")] * len(qs)
+    o = np.argsort(v)
+    v, c = v[o], np.cumsum(w[o])
+    c = c / c[-1]
+    return [float(np.interp(q, c, v)) for q in qs]
+
+
+def rnd(v, n=3):
+    if v is None:
+        return None
+    v = float(v)
+    return None if math.isnan(v) else round(v, n)
+
+
+# ============================================================================= image helpers
+
+
+def load_png(path):
+    im = Image.open(path)
+    if im.mode not in ("RGB", "RGBA", "L"):
+        im = im.convert("RGBA")
+    a = np.asarray(im)
+    if a.dtype == np.uint16:
+        return a.astype(np.float32) / 65535.0
+    return a.astype(np.float32) / 255.0
+
+
+def block_mean(img, res):
+    """(S, S, C) -> (res, res, C) by block means (S a multiple of res)."""
+    s = img.shape[0]
+    if s == res:
+        return img
+    if s % res == 0:
+        k = s // res
+        return img.reshape(res, k, res, k, img.shape[2]).mean(axis=(1, 3))
+    idx = ((np.arange(res) + 0.5) * s / res).astype(int)
+    return img[idx][:, idx]
+
+
+def box1d(a, r, axis):
+    if r <= 0:
+        return a
+    pad = [(0, 0)] * a.ndim
+    pad[axis] = (r + 1, r)
+    c = np.cumsum(np.pad(a, pad), axis=axis)
+    n = a.shape[axis]
+    return np.take(c, np.arange(2 * r + 1, 2 * r + 1 + n), axis=axis) - np.take(c, np.arange(0, n), axis=axis)
+
+
+def gauss(a, sigma):
+    """Gaussian blur (three box passes) over the first two axes, zero outside."""
+    if sigma < 0.3:
+        return a
+    w = math.sqrt(12.0 * sigma * sigma / 3.0 + 1.0)
+    r = max(1, int(round((w - 1) / 2)))
+    for _ in range(3):
+        a = box1d(box1d(a, r, 0), r, 1) / float((2 * r + 1) ** 2)
+    return a
+
+
+def masked_mean(vec, mask, sigma):
+    """Gaussian mean of vec (H, W, C) over mask only (normalised by the blurred mask)."""
+    m = mask.astype(vec.dtype)
+    num = gauss(vec * m[..., None], sigma)
+    den = gauss(m, sigma)[..., None]
+    return num / np.maximum(den, 1e-9)
+
+
+def erode(mask, r=1):
+    if r <= 0:
+        return mask
+    k = 2 * r + 1
+    s = box1d(box1d(mask.astype(np.int32), r, 0), r, 1)
+    return mask & (s == k * k)
+
+
+# ============================================================================= rasterisers
+
+
+def raster(xy, shape, bary=False, ids=None, out=None):
+    """Triangles (T, 3, 2) in pixel coordinates (pixel centres at integers, x = column, y = row).
+    Coverage (bool), or with bary=True the first triangle id per pixel and its barycentrics."""
+    H, W = shape
+    if bary:
+        tid = np.full(shape, -1, dtype=np.int32)
+        bc = np.zeros(shape + (3,), dtype=np.float32)
+    else:
+        cov = out if out is not None else np.zeros(shape, dtype=bool)
+    lo = np.floor(xy.min(axis=1)).astype(np.int64)
+    hi = np.ceil(xy.max(axis=1)).astype(np.int64)
+    a, b, c = xy[:, 0], xy[:, 1], xy[:, 2]
+    den = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
+    keep = (np.abs(den) > 1e-12) & (hi[:, 0] >= 0) & (lo[:, 0] < W) & (hi[:, 1] >= 0) & (lo[:, 1] < H)
+    for f in np.nonzero(keep)[0]:
+        x0, y0 = max(lo[f, 0], 0), max(lo[f, 1], 0)
+        x1, y1 = min(hi[f, 0], W - 1), min(hi[f, 1], H - 1)
+        if x1 < x0 or y1 < y0:
+            continue
+        xs = np.arange(x0, x1 + 1, dtype=np.float64)[None, :]
+        ys = np.arange(y0, y1 + 1, dtype=np.float64)[:, None]
+        A, B, C, d = a[f], b[f], c[f], den[f]
+        w0 = ((B[1] - C[1]) * (xs - C[0]) + (C[0] - B[0]) * (ys - C[1])) / d
+        w1 = ((C[1] - A[1]) * (xs - C[0]) + (A[0] - C[0]) * (ys - C[1])) / d
+        w2 = 1.0 - w0 - w1
+        inside = (w0 >= -1e-6) & (w1 >= -1e-6) & (w2 >= -1e-6)
+        if not inside.any():
+            continue
+        if bary:
+            sub = tid[y0:y1 + 1, x0:x1 + 1]
+            free = inside & (sub < 0)
+            if not free.any():
+                continue
+            sub[free] = f if ids is None else ids[f]
+            bsub = bc[y0:y1 + 1, x0:x1 + 1]
+            bsub[free] = np.stack([np.broadcast_to(w0, inside.shape)[free], np.broadcast_to(w1, inside.shape)[free],
+                                   np.broadcast_to(w2, inside.shape)[free]], axis=1)
+        else:
+            cov[y0:y1 + 1, x0:x1 + 1] |= inside
+    return (tid, bc) if bary else cov
+
+
+# ============================================================================= loading
+
+
+class Asset:
+    pass
+
+
+def parse_finish_map(table, name):
+    """finishes.json weapons[name].parts -> (list of (glob pattern, finish id), default finish or None)."""
+    w = table.get("weapons", {}).get(name)
+    if not w:
+        return [], None
+    finishes = set(table["finishes"])
+    rules, default = [], None
+    for key, val in w.get("parts", {}).items():
+        m = re.match(r"[a-z0-9_]+", val.strip())
+        fin = m.group(0) if m else None
+        if fin not in finishes:
+            continue
+        is_default = "(default)" in key
+        key = re.sub(r"\([^)]*\)", "", key)
+        for tok in re.split(r",|\s/\s", key):
+            tok = tok.strip()
+            if not tok:
+                continue
+            mm = re.match(r"^(\w+_)([a-z0-9]+)/([a-z0-9]+)$", tok)
+            pats = [mm.group(1) + mm.group(2), mm.group(1) + mm.group(3)] if mm else [tok]
+            for p in pats:
+                rules.append((p, fin))
+                if is_default:
+                    default = (p, fin)
+    return rules, default
+
+
+def finish_of(part, rules, default):
+    for pat, fin in rules:
+        if fnmatch.fnmatchcase(part, pat):
+            return fin
+    return default[1] if default else None
+
+
+def in_poly(y, z, poly):
+    inside = np.zeros(len(y), dtype=bool)
+    n = len(poly)
+    for i in range(n):
+        y0, z0 = poly[i]
+        y1, z1 = poly[(i + 1) % n]
+        if z0 == z1:
+            continue
+        inside ^= ((z0 > z) != (z1 > z)) & (y < (y1 - y0) * (z - z0) / (z1 - z0) + y0)
+    return inside
+
+
+def part_names(a):
+    """Part name per triangle: rig.json parts by node for a weapon built in parts, else the weapon
+    config's regions by face centroid in its measure frame (first match wins, as the builder)."""
+    nodes = a.mesh.node
+    rig_parts = (a.rig or {}).get("parts") or []
+    if rig_parts and len(set(nodes)) > 1:
+        by_node = {p["node"]: p["name"] for p in rig_parts}
+        return np.array([by_node.get(n, n) for n in nodes], dtype=object)
+    default = a.finish_default[0] if a.finish_default else "body"
+    names = np.full(len(a.mesh.tri), default, dtype=object)
+    cfg = a.cfg or {}
+    if not cfg.get("regions"):
+        return names
+    co = a.mesh.co
+    cen = co[a.mesh.tri].mean(axis=1)
+    lo = co.min(axis=0)
+    xm, ym, zm = cen[:, 0] * 1000.0, (cen[:, 2] - lo[2]) * 1000.0, (cen[:, 1] - lo[1]) * 1000.0
+    todo = np.ones(len(cen), dtype=bool)
+    for reg in cfg["regions"]:
+        if "box" in reg:
+            y0, y1, z0, z1 = reg["box"]
+            poly = [[y0, z0], [y1, z0], [y1, z1], [y0, z1]]
+        else:
+            poly = reg["poly"]
+        m = in_poly(ym, zm, poly) & todo
+        if "x" in reg:
+            m &= (xm >= reg["x"][0]) & (xm <= reg["x"][1])
+        names[m] = reg["name"]
+        todo &= ~m
+    return names
+
+
+def load_asset(repo, asset_root, name, work, th, use_astc, cache):
+    a = Asset()
+    a.name = name
+    a.art = os.path.join(asset_root, "Assets", "Roomfire", "Art", "Weapons", name)
+    a.fbx = os.path.join(a.art, name + ".fbx")
+    a.mesh = fbx_read.load_lod(a.fbx, 0)
+    assert a.mesh.uv is not None and a.mesh.normal is not None, "%s: FBX has no UVs or normals" % name
+    rp = os.path.join(a.art, name + ".rig.json")
+    a.rig = json.load(open(rp)) if os.path.isfile(rp) else None
+    cp = os.path.join(repo, "tools", "art", "weapons", name + ".json")
+    a.cfg = json.load(open(cp)) if os.path.isfile(cp) else None
+    a.table = json.load(open(os.path.join(repo, "tools", "art", "texture", "finishes.json")))
+    a.finish_rules, a.finish_default = parse_finish_map(a.table, name)
+    a.part = part_names(a)
+    a.finish = np.array([finish_of(p, a.finish_rules, a.finish_default) for p in a.part], dtype=object)
+    a.parts = sorted(set(a.part))
+    a.pid = np.array([a.parts.index(p) for p in a.part], dtype=np.int32)
+    a.part_finish = [finish_of(p, a.finish_rules, a.finish_default) for p in a.parts]
+    a.fins = sorted(set(f for f in a.part_finish if f))
+    a.fid = np.array([a.fins.index(f) if f else -1 for f in a.finish], dtype=np.int32)
+    a.part_area = {}
+    a.wcfg = th["weapons"].get(name, {})
+    # Maps: the PNGs, and their ASTC round trips (normals at the planned 4x4 and at today's 6x6).
+    a.png = {s: os.path.join(a.art, name + s + ".png") for s in MAP_SUFFIXES
+             if os.path.isfile(os.path.join(a.art, name + s + ".png"))}
+    assert "_Normal" in a.png and "_BaseColor" in a.png and "_MetallicSmoothness" in a.png, "%s: maps missing" % name
+    a.decoded = {"png": a.png}
+    if use_astc:
+        for tag, nb in (("astc", "4x4"), ("astc_today", "6x6")):
+            d = os.path.join(work, "astc_%s" % nb, "Assets", "Roomfire", "Art", "Weapons", name)
+            t0 = time.time()
+            astc.decode_dir(a.art, d, normal_block=nb, cache=cache, prefix=name)
+            a.decoded[tag] = {s: os.path.join(d, name + s + ".png") for s in a.png}
+            log("%s: ASTC round trip (normals %s) %.1f s -> %s" % (name, nb, time.time() - t0, d))
+    a.measure = "astc" if use_astc else "png"
+    return a
+
+
+# ============================================================================= texel grid
+
+
+def texel_grid(a, res):
+    """Triangle id, barycentrics and interpolated surface attributes per texel of a res x res grid over
+    the UV atlas (row 0 = the top of the PNG = v 1)."""
+    m = a.mesh
+    uv = m.uv[m.corner]                                    # (T, 3, 2)
+    xy = np.stack([uv[..., 0] * res - 0.5, (1.0 - uv[..., 1]) * res - 0.5], axis=-1)
+    t0 = time.time()
+    tid, bc = raster(xy, (res, res), bary=True)
+    g = {"res": res, "tid": tid, "cov": tid >= 0}
+    f = np.where(g["cov"], tid, 0)
+    b = bc.astype(np.float64)[..., None]
+
+    def interp(per_corner):
+        v = per_corner[m.corner[f]]                        # (res, res, 3, C)
+        return (v * b).sum(axis=2)
+
+    def unit(v):
+        return v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-12)
+
+    g["pos"] = (m.co[m.tri[f]] * b).sum(axis=2)
+    g["nrm"] = unit(interp(m.normal))
+    if m.tangent is not None and m.binormal is not None:
+        g["tan"] = unit(interp(m.tangent))
+        g["bin"] = unit(interp(m.binormal))
+    else:                                                 # per-triangle frame from the UV derivatives
+        P = m.co[m.tri]
+        e1, e2 = P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]
+        d1, d2 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+        r = 1.0 / np.where(np.abs(d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]) < 1e-12, 1e-12, d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1])
+        T = (e1 * d2[:, 1:2] - e2 * d1[:, 1:2]) * r[:, None]
+        B = (e2 * d1[:, 0:1] - e1 * d2[:, 0:1]) * r[:, None]
+        g["tan"], g["bin"] = unit(T[f]), unit(B[f])
+    n = g["nrm"]
+    g["tan"] = unit(g["tan"] - n * (g["tan"] * n).sum(-1, keepdims=True))
+    P = m.co[m.tri]
+    area = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) / 2.0          # m^2
+    e1, e2 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+    uva = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) / 2.0                                 # atlas share
+    texels = uva * res * res
+    g["area"] = np.where(g["cov"], (area / np.maximum(texels, 1e-12))[f], 0.0)                       # m^2 per texel
+    g["px_per_mm_tri"] = np.sqrt(uva / np.maximum(area * 1e6, 1e-18))                                  # at size 1
+    g["pid"] = np.where(g["cov"], a.pid[f], -1)
+    g["fid"] = np.where(g["cov"], a.fid[f], -1)
+    log("%s: texel grid %d^2, %.1f%% of the atlas, %.1f s" % (a.name, res, 100 * g["cov"].mean(), time.time() - t0))
+    return g
+
+
+def part_density(a, g, i, size):
+    """Area-weighted median texel density (px per mm) of part id i at a map size."""
+    sel = a.pid == i
+    if not sel.any():
+        return float("nan")
+    P = a.mesh.co[a.mesh.tri[sel]]
+    area = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) / 2.0
+    d = g["px_per_mm_tri"][sel] * size
+    return wquant(d, area, [0.5])[0]
+
+
+# ============================================================================= what the player sees
+
+
+def euler(rot):
+    return muzzle_gate.euler(*rot)
+
+
+def view_weights(a, g, zb_cache, size=None):
+    """Screen pixels each texel covers in the hip and the aim view (0 where hidden or off screen), on the
+    19.5:9 review screen. A texel is visible when its depth is within 1.5 mm (+0.4 %) of the z-buffer
+    of the posed LOD0 at its pixel. Returns {"hip": w, "aim": w}."""
+    rig = a.rig or {}
+    W, H = size or fp_camera.REVIEW_SIZE
+    f_full = (H / 2.0) / fp_camera.half_v()
+    zs = 2                                                   # z-buffer at half the screen size
+    zW, zH = W // zs, H // zs
+    out = {}
+    for view in ("hip", "aim"):
+        if view not in rig:
+            continue
+        R = euler(rig.get(view + "Rot", [0, 0, 0]))
+        pos = np.array(rig[view], float)
+        if view == "hip":
+            pos = np.array(fp_camera.hip_on_screen(list(pos), W / H))
+        key = (a.name, view, W, H)
+        if key not in zb_cache:
+            pc = a.mesh.co @ R.T + pos
+            sv, z = muzzle_gate.project(pc, (zW, zH), fp_camera.VIEW_MODEL_FOV)
+            ids, depth = muzzle_gate.zbuffer(sv, z, a.mesh.tri, (0, 0, zW, zH), 0.01, z)
+            zb_cache[key] = depth
+        depth = zb_cache[key]
+        cov = g["cov"]
+        p = g["pos"][cov] @ R.T + pos
+        n = g["nrm"][cov] @ R.T
+        sv, z = muzzle_gate.project(p, (zW, zH), fp_camera.VIEW_MODEL_FOV)
+        px, py = np.floor(sv[:, 0]).astype(np.int64), np.floor(sv[:, 1]).astype(np.int64)
+        inside = (z > 0.01) & (px >= 0) & (px < zW) & (py >= 0) & (py < zH)
+        dz = np.full(len(z), np.inf)
+        dz[inside] = depth[py[inside], px[inside]]
+        visible = inside & np.isfinite(dz) & (z <= dz * 1.004 + 0.0015)
+        cosv = np.clip(-(n * p).sum(1) / (np.linalg.norm(p, axis=1) + 1e-12), 0.0, 1.0)
+        w = np.zeros(g["cov"].shape)
+        w[cov] = np.where(visible, g["area"][cov] * cosv / np.maximum(z, 1e-3) ** 2 * f_full ** 2, 0.0)
+        out[view] = w
+    return out
+
+
+# ============================================================================= metrics
+
+
+def mesh_metrics(a, th):
+    co, tri = a.mesh.co, a.mesh.tri
+    weld = th["degenerate"]["weld_mm"] / 1000.0
+    key = np.round(co / weld).astype(np.int64)
+    _, inv = np.unique(key, axis=0, return_inverse=True)
+    t = inv.ravel()[tri]
+    collapsed = (t[:, 0] == t[:, 1]) | (t[:, 1] == t[:, 2]) | (t[:, 2] == t[:, 0])
+    P = co[tri]
+    area_mm2 = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) / 2.0 * 1e6
+    zero = area_mm2 < th["degenerate"]["min_area_mm2"]
+    bad = collapsed | zero
+    lods = fbx_read.lod_triangle_counts(a.fbx)
+    by_part = {}
+    for p in sorted(set(a.mesh.node)):
+        sel = a.mesh.node == p
+        by_part[str(p)] = {"tris": int(sel.sum()), "degenerate": int((bad & sel).sum())}
+    return {"lod0_tris": int(len(tri)), "lod_tris": {str(k): v for k, v in lods.items()},
+            "degenerate_tris": int(bad.sum()), "collapsed_tris": int(collapsed.sum()), "zero_area_tris": int(zero.sum()),
+            "by_node": by_part,
+            "pass": bool(len(tri) <= th["lod0_tris_max"] and bad.sum() <= th["degenerate_tris_max"])}
+
+
+# ----------------------------------------------------------------------------- silhouettes
+
+AXES = ("forward", "right", "up")
+
+
+def to_ref(a, p):
+    """Unity model metres (V, 3) -> the reference pack's frame (mm), {"forward", "right", "up"}."""
+    fr = a.wcfg["reference"]["frame"]
+    src = {"x": p[:, 0] * 1000.0, "y": p[:, 1] * 1000.0, "z": p[:, 2] * 1000.0}
+    return {ax: src[fr[ax][0]] * fr[ax][1] + fr[ax][2] for ax in AXES}
+
+
+def silhouettes(a, th, work):
+    ref = a.wcfg.get("reference")
+    if not ref:
+        return None
+    rdir = os.path.join(a.repo, ref["dir"])
+    q = to_ref(a, a.mesh.co)
+    res = {}
+    for view, spec in ref["views"].items():
+        path = os.path.join(rdir, spec["file"])
+        R = np.asarray(Image.open(path).convert("L")) > 127
+        H, W = R.shape
+        (ua, u0, du), (va, v0, dv) = spec["u"], spec["v"]
+        px = (q[ua] - u0) / du - 0.5
+        py = (q[va] - v0) / dv - 0.5
+        xy = np.stack([px, py], axis=-1)[a.mesh.tri]
+        M = raster(xy, (H, W))
+        ign = np.zeros((H, W), dtype=bool)
+        for box in spec.get("ignore", []):
+            ua0, ua1, va0, va1 = box
+            c0, c1 = sorted([(ua0 - u0) / du - 0.5, (ua1 - u0) / du - 0.5])
+            r0, r1 = sorted([(va0 - v0) / dv - 0.5, (va1 - v0) / dv - 0.5])
+            ign[max(int(math.floor(r0)), 0):int(math.ceil(r1)) + 1, max(int(math.floor(c0)), 0):int(math.ceil(c1)) + 1] = True
+        Rm, Mm = R & ~ign, M & ~ign
+        inter, union = (Rm & Mm).sum(), (Rm | Mm).sum()
+        iou = inter / max(union, 1)
+        mmpp = abs(du)
+        # best translation (diagnostic): FFT correlation of the two masks
+        ms = th["silhouette"]["max_shift_mm"]
+        k = int(round(ms / mmpp))
+        Fa = np.fft.rfft2(Rm.astype(np.float32), s=(H + k, W + k))
+        Fb = np.fft.rfft2(Mm.astype(np.float32), s=(H + k, W + k))
+        corr = np.fft.irfft2(Fa * np.conj(Fb), s=(H + k, W + k))
+        best = (0, 0, iou)
+        na, nb = Rm.sum(), Mm.sum()
+        for sy in range(-k, k + 1):
+            for sx in range(-k, k + 1):
+                ov = corr[sy % (H + k), sx % (W + k)]
+                v = ov / max(na + nb - ov, 1)
+                if v > best[2] + 1e-9:
+                    best = (sx, sy, v)
+        edges = R ^ erode(R, 1)
+        perim_mm = edges.sum() * mmpp
+        xor_mm2 = (Rm ^ Mm).sum() * mmpp * mmpp
+        out = {"iou": rnd(iou, 4), "model_area_mm2": rnd(Mm.sum() * mmpp * mmpp, 0), "ref_area_mm2": rnd(na * mmpp * mmpp, 0),
+               "missing_mm2": rnd((Rm & ~Mm).sum() * mmpp * mmpp, 0), "extra_mm2": rnd((Mm & ~Rm).sum() * mmpp * mmpp, 0),
+               "mean_outline_error_mm": rnd(xor_mm2 / max(perim_mm, 1e-9), 2),
+               "best_shift_mm": {ua: rnd(best[0] * -du, 2), va: rnd(best[1] * -dv, 2)},
+               "best_shift_iou": rnd(best[2], 4), "weight": spec.get("weight", "hard"),
+               "confidence": spec.get("confidence", "high")}
+        lim = th["silhouette"]["%s_iou_min" % view]
+        out["min"] = lim
+        out["pass"] = bool(iou >= lim)
+        # per labelled part (side view of packs with a label map)
+        lab_file = spec.get("labels")
+        if lab_file:
+            L = np.asarray(Image.open(os.path.join(rdir, lab_file)))
+            if L.ndim == 3:
+                L = L[..., 0]
+            names = spec.get("label_names", {})
+            parts = {}
+            pad = int(round(3.0 / mmpp))
+            for lv in sorted(set(np.unique(L)) - {0}):
+                ys, xs = np.nonzero(L == lv)
+                y0, y1 = max(ys.min() - pad, 0), min(ys.max() + pad, H - 1)
+                x0, x1 = max(xs.min() - pad, 0), min(xs.max() + pad, W - 1)
+                rr, mm_ = Rm[y0:y1 + 1, x0:x1 + 1], Mm[y0:y1 + 1, x0:x1 + 1]
+                parts[names.get(str(lv), str(lv))] = {
+                    "box_iou": rnd((rr & mm_).sum() / max((rr | mm_).sum(), 1), 3),
+                    "missing_mm2": rnd((rr & ~mm_).sum() * mmpp * mmpp, 0), "extra_mm2": rnd((mm_ & ~rr).sum() * mmpp * mmpp, 0)}
+            out["parts"] = parts
+        # overlay: grey both, red reference only (missing), cyan model only (extra), olive ignored
+        img = np.zeros((H, W, 3), dtype=np.uint8)
+        img[:] = (16, 16, 18)
+        img[R & M] = (190, 190, 190)
+        img[R & ~M] = (230, 60, 50)
+        img[M & ~R] = (40, 180, 235)
+        img[ign] = (img[ign] * 0.5 + np.array([90, 90, 20]) * 0.5).astype(np.uint8)
+        op = os.path.join(work, "%s_silhouette_%s.png" % (a.name, view))
+        Image.fromarray(img).save(op)
+        out["overlay"] = op
+        res[view] = out
+        log("%s: silhouette %s IoU %.4f (best shift %s -> %.4f), outline error %.2f mm" % (
+            a.name, view, iou, out["best_shift_mm"], best[2], out["mean_outline_error_mm"]))
+    hard = [v for v in res.values() if v["weight"] == "hard"]
+    return {"views": res, "pass": all(v["pass"] for v in hard)}
+
+
+# ----------------------------------------------------------------------------- normals
+
+
+def normal_ts(path, res):
+    n = block_mean(load_png(path)[..., :3], res) * 2.0 - 1.0
+    return n / (np.linalg.norm(n, axis=-1, keepdims=True) + 1e-12)
+
+
+def per_part_filter(a, g, n, sigma_mm):
+    """Masked Gaussian mean of a tangent-space normal field (sigma_mm on the surface). Parts are grouped
+    by their texel density (sigma in 0.5 texel bins) and each group is filtered over its own texels, so
+    the background and the other groups' islands never bleed in (islands of one group can, within a
+    texel or two of where they touch in the atlas)."""
+    out = np.zeros(n.shape, dtype=np.float32)
+    res = g["res"]
+    groups = {}
+    for i in np.unique(g["pid"][g["cov"]]):
+        sig = part_density(a, g, i, res) * sigma_mm
+        if np.isfinite(sig):
+            groups.setdefault(round(sig * 2) / 2, []).append(i)
+    for sig, ids in groups.items():
+        m = np.isin(g["pid"], ids)
+        ys, xs = np.nonzero(m)
+        pad = int(4 * sig) + 2
+        y0, y1, x0, x1 = max(ys.min() - pad, 0), min(ys.max() + pad, res - 1), max(xs.min() - pad, 0), min(xs.max() + pad, res - 1)
+        sl = (slice(y0, y1 + 1), slice(x0, x1 + 1))
+        sub = masked_mean(n[sl].astype(np.float32), m[sl], sig)
+        out[sl][m[sl]] = sub[m[sl]]
+    return out / (np.linalg.norm(out, axis=-1, keepdims=True) + 1e-12)
+
+
+def hf_normal(a, g, seen, th):
+    """High-pass tilt per finish over the seen texels, for each decoded normal variant."""
+    T = th["hf_normal"]
+    total_seen = seen[g["cov"]].sum()
+    res = {}
+    for tag in [t for t in ("astc", "astc_today", "png") if t in a.decoded]:
+        n = normal_ts(a.decoded[tag]["_Normal"], g["res"])
+        mean = per_part_filter(a, g, n, T["sigma_mm"])
+        hp = np.degrees(np.arccos(np.clip((n * mean).sum(-1), -1, 1)))
+        fins = {}
+        for k in np.unique(g["fid"][g["fid"] >= 0]):
+            fin = a.fins[k]
+            m = g["fid"] == k
+            w = seen[m]
+            share = w.sum() / max(total_seen, 1e-12)
+            tgt = a.table["finishes"][fin].get("micro_normal", {}).get("hp_tilt_deg_p50")
+            p50_seen, p90_seen = wquant(hp[m], w, [0.5, 0.9]) if w.sum() > 0 else (float("nan"), float("nan"))
+            p50_all = wquant(hp[m], g["area"][m], [0.5])[0]
+            e = {"seen_share": rnd(share, 4), "hp_tilt_p50_seen": rnd(p50_seen, 2), "hp_tilt_p90_seen": rnd(p90_seen, 2),
+                 "hp_tilt_p50_all": rnd(p50_all, 2), "target": tgt}
+            if tgt and share >= T["min_seen_share"]:
+                e["pass"] = bool(p50_seen >= tgt[0])
+                e["warn_over"] = bool(p50_seen > tgt[1])
+            fins[fin] = e
+        gated = [e for e in fins.values() if "pass" in e]
+        seen_ok = sum(e["seen_share"] for e in gated if e["pass"])
+        res[tag] = {"finishes": fins, "seen_share_meeting_min": rnd(seen_ok, 3),
+                    "pass": bool(gated) and all(e["pass"] for e in gated)}
+        if tag == a.measure:
+            hp_keep = hp
+    out = res.get(a.measure, {})
+    out = dict(out)
+    out["variants"] = {k: {"seen_share_meeting_min": v["seen_share_meeting_min"],
+                           "hp_tilt_p50_seen": {f: e["hp_tilt_p50_seen"] for f, e in v["finishes"].items()}}
+                       for k, v in res.items()}
+    out["sigma_mm"] = T["sigma_mm"]
+    return out, hp_keep
+
+
+def lumpiness_map(n, valid, h, pos):
+    """v1's measure (quality_gate.py): RMS residual angle of an affine fit of the normal field to the 3D
+    position over a (2h+1)^2 window; NaN where the window leaves the valid texels."""
+    def box_sum(x, hh):
+        return box1d(box1d(x, hh, 0), hh, 1)
+    v = valid.astype(np.float64)
+    k = 2 * h + 1
+    full = box_sum(v, h) > k * k - 0.5
+    cnt = float(k * k)
+    pw = pos * v[..., None]
+    nw = n * v[..., None]
+    mp = box_sum(pw, h) / cnt
+    mn = box_sum(nw, h) / cnt
+    cpp = np.empty(pos.shape[:2] + (3, 3))
+    cnp = np.empty(pos.shape[:2] + (3, 3))
+    for i in range(3):
+        for j in range(i, 3):
+            cpp[..., i, j] = box_sum(pw[..., i] * pos[..., j] * v, h) / cnt - mp[..., i] * mp[..., j]
+            cpp[..., j, i] = cpp[..., i, j]
+        for j in range(3):
+            cnp[..., i, j] = box_sum(nw[..., i] * pos[..., j] * v, h) / cnt - mn[..., i] * mp[..., j]
+    snn = box_sum((nw * n).sum(axis=2), h) / cnt - (mn * mn).sum(axis=2)
+    cpp += np.eye(3) * (0.02e-3) ** 2
+    out = np.full(valid.shape, np.nan)
+    sel = full & valid
+    if sel.any():
+        c, x = cpp[sel], cnp[sel]
+        coef = np.linalg.solve(c, np.transpose(x, (0, 2, 1)))
+        explained = np.einsum("mij,mji->m", x, coef)
+        out[sel] = np.sqrt(np.maximum(snn[sel] - explained, 0.0))
+    return out
+
+
+def lumpiness(a, gl, seen_l, th):
+    T = th["lumpiness"]
+    res = gl["res"]
+    n = normal_ts(a.decoded[a.measure]["_Normal"], res)
+    lp = per_part_filter(a, gl, n, T["lowpass_sigma_mm"])
+    shade = gl["tan"] * lp[..., 0:1] + gl["bin"] * lp[..., 1:2] + gl["nrm"] * lp[..., 2:3]
+    shade /= np.linalg.norm(shade, axis=-1, keepdims=True) + 1e-12
+    shade[~gl["cov"]] = 0
+    dens = np.zeros((res, res))
+    for i in np.unique(gl["pid"][gl["cov"]]):
+        dens[gl["pid"] == i] = part_density(a, gl, i, res)
+    half = np.clip(np.round(T["window_mm"] / 2.0 * dens), 1, 24)
+    lump = np.full((res, res), np.nan)
+    for h in sorted(set(int(v) for v in np.unique(half[gl["cov"]]))):
+        sel = gl["cov"] & (half == h)
+        if sel.any():
+            lump[sel] = lumpiness_map(shade, gl["cov"], h, gl["pos"])[sel]
+    deg = np.degrees(lump)
+    m = gl["cov"] & np.isfinite(deg)
+    w = seen_l[m]
+    p50, p75 = wquant(deg[m], w, [0.5, 0.75]) if w.sum() > 0 else (float("nan"), float("nan"))
+    lumpy = (w * (deg[m] > T["lumpy_deg"])).sum() / max(w.sum(), 1e-12)
+    by_finish = {}
+    for k in np.unique(gl["fid"][m & (gl["fid"] >= 0)]):
+        fin = a.fins[k]
+        mm = m & (gl["fid"] == k)
+        ww = seen_l[mm]
+        if ww.sum() <= 0:
+            continue
+        by_finish[fin] = {"p50_deg": rnd(wquant(deg[mm], ww, [0.5])[0], 2),
+                          "lumpy_area": rnd((ww * (deg[mm] > T["lumpy_deg"])).sum() / ww.sum(), 3)}
+    measured = w.sum() / max(seen_l[gl["cov"]].sum(), 1e-12)
+    return {"p50_deg_seen": rnd(p50, 2), "p75_deg_seen": rnd(p75, 2), "lumpy_area_seen": rnd(lumpy, 3),
+            "measured_share_of_seen": rnd(measured, 3), "by_finish": by_finish,
+            "pass": bool(p50 <= T["p50_deg_max"] and lumpy <= T["lumpy_area_max"])}, deg
+
+
+# ----------------------------------------------------------------------------- finishes and wear
+
+
+def map_arrays(a, g):
+    res = g["res"]
+    d = a.decoded[a.measure]
+    base = load_png(d["_BaseColor"])[..., :3]
+    lin = block_mean(srgb_to_linear(base).astype(np.float32), res)
+    ms = block_mean(load_png(d["_MetallicSmoothness"]), res)
+    return lin, ms[..., 0], 1.0 - ms[..., 3]
+
+
+def finishes(a, g, lin, metal, rough, th):
+    T = th["finish"]
+    F = a.table["finishes"]
+    cov = erode(g["cov"], T["erode_px"])
+    lum = lin @ LUMA
+    parts, fins = {}, {}
+
+    def measure(mask, fin):
+        f = F[fin]
+        dielectric = f["metallic"] == 0
+        w = g["area"][mask]
+        if w.sum() <= 0:
+            return None
+        metal_share = (w * (metal[mask] > 0.5)).sum() / w.sum()
+        keep = mask & (metal < 0.5) if dielectric else mask
+        if g["area"][keep].sum() < 0.3 * w.sum():
+            keep = mask
+        wk = g["area"][keep]
+        rgb = [wquant(lin[keep][:, c], wk, [0.5])[0] for c in range(3)]
+        y = wquant(lum[keep], wk, [0.05, 0.5, 0.95])
+        rr = wquant(rough[keep], wk, [0.05, 0.5, 0.95])
+        alb = f.get("albedo_linear") or f.get("f0_linear")
+        lo, hi = alb["lum_range"]
+        r0, r1 = f["roughness"]["range"]
+        e = {"area_cm2": rnd(w.sum() * 1e4, 2), "albedo_rgb": [rnd(v, 4) for v in rgb], "lum_p5_p50_p95": [rnd(v, 4) for v in y],
+             "Lstar": rnd(float(lstar(y[1])), 1), "rough_p5_p50_p95": [rnd(v, 3) for v in rr],
+             "metallic_mean": rnd((w * metal[mask]).sum() / w.sum(), 3), "metal_share": rnd(metal_share, 4),
+             "target": {"lum_range": [lo, hi], "Lstar": rnd(float(lstar(alb["target_lum"])), 1), "rough_range": [r0, r1],
+                        "metallic": f["metallic"]},
+             "lum_ok": bool(lo <= y[1] <= hi), "rough_ok": bool(r0 <= rr[1] <= r1)}
+        if dielectric:
+            e["metal_ok"] = bool(metal_share <= T["dielectric_metal_share_max"])
+        else:
+            e["metal_ok"] = bool(e["metallic_mean"] >= T["metal_metallic_min"])
+        e["ok"] = e["lum_ok"] and e["rough_ok"] and e["metal_ok"]
+        e["_rgb"] = rgb
+        return e
+
+    for i in np.unique(g["pid"][cov]):
+        part, fin = a.parts[i], a.part_finish[i]
+        m = cov & (g["pid"] == i)
+        if fin is None:
+            parts[part] = {"finish": None, "note": "no finish in finishes.json for this part"}
+            continue
+        e = measure(m, fin)
+        if e:
+            e["finish"] = fin
+            e["hard"] = bool(e["area_cm2"] >= T["part_hard_area_cm2"])
+            parts[part] = e
+    for k in np.unique(g["fid"][cov & (g["fid"] >= 0)]):
+        fin = a.fins[k]
+        e = measure(cov & (g["fid"] == k), fin)
+        if e:
+            e["parts"] = sorted(p for p, v in parts.items() if v.get("finish") == fin)
+            e["hard"] = bool(e["area_cm2"] >= T["finish_hard_area_cm2"])
+            fins[fin] = e
+    hard_fail = [("part " + k) for k, v in parts.items() if v.get("hard") and not v["ok"]] + \
+                [("finish " + k) for k, v in fins.items() if v.get("hard") and not v["ok"]]
+    return {"parts": parts, "finishes": fins, "hard_failures": hard_fail, "pass": not hard_fail}
+
+
+def contrast(a, fins, th):
+    out = []
+    for p in a.table.get("pairs", []):
+        A, B = fins.get(p["a"]), fins.get(p["b"])
+        if not A or not B or min(A["area_cm2"], B["area_cm2"]) < th["contrast"]["min_area_cm2"]:
+            continue
+        la, lb = lab(A["_rgb"]), lab(B["_rgb"])
+        dL = abs(la[0] - lb[0])
+        dC = math.hypot(la[1] - lb[1], la[2] - lb[2])
+        dR = abs(A["rough_p5_p50_p95"][1] - B["rough_p5_p50_p95"][1])
+        mins = (p["min_dLstar"], p["min_dRough"], p["min_dChroma"])
+        ok = (mins[0] > 0 and dL >= mins[0]) or (mins[1] > 0 and dR >= mins[1]) or (mins[2] > 0 and dC >= mins[2]) \
+            or mins == (0, 0, 0)
+        out.append({"a": p["a"], "b": p["b"], "dLstar": rnd(dL, 1), "dRough": rnd(dR, 3), "dChroma": rnd(dC, 1),
+                    "min": list(mins), "where": p.get("where"), "pass": bool(ok)})
+    return {"pairs": out, "pass": all(p["pass"] for p in out)}
+
+
+BONE_CLASS_RADIUS = {"wrist": "heel", "palm": "palm", "thumb": "thumb"}
+
+
+def hand_segments(a, th):
+    """Capsules (p0, p1, radius m) of the posed glove from HandPoses.json bone heads."""
+    W = th["wear"]
+    path = os.path.join(a.repo, "Assets", "Roomfire", "Art", "Hands", "HandPoses.json")
+    if not os.path.isfile(path):
+        return []
+    poses = json.load(open(path)).get("weapons", {}).get(a.name, {}).get("poses", {})
+    rad = {k: v / 1000.0 for k, v in W["radii_mm"].items()}
+    segs = []
+    for pname in W["poses"]:
+        p = poses.get(pname)
+        if not p or p.get("follows"):
+            continue
+        s = p["hand"]
+        b = {k: np.array(v["position"], float) for k, v in p["bones"].items()}
+
+        def B(n):
+            return b.get("%s_%s" % (n, s))
+        if B("wrist") is not None and B("palm") is not None:
+            segs.append((B("wrist"), B("palm"), rad["heel"]))
+        for fng in ("thumb", "index", "middle", "ring", "pinky"):
+            j = [B("%s_0%d" % (fng, i)) for i in (1, 2, 3)]
+            if any(v is None for v in j):
+                continue
+            tip = j[2] + 0.8 * (j[2] - j[1])
+            r = rad["thumb"] if fng == "thumb" else rad["finger"]
+            if B("palm") is not None:
+                segs.append((B("palm"), j[0], rad["palm"] if fng != "thumb" else rad["thumb"]))
+            segs += [(j[0], j[1], r), (j[1], j[2], r), (j[2], tip, r)]
+    return segs
+
+
+def contact_mask(a, g, th, masks_dir):
+    if masks_dir:
+        # bake_masks.py's contact.png (R grip_R, G support_L, the poses the gate asks about), in
+        # <masks>/<Name>/ or <masks>/ itself
+        for p in (os.path.join(masks_dir, a.name, "contact.png"), os.path.join(masks_dir, "contact.png")):
+            if os.path.isfile(p):
+                img = block_mean(load_png(p)[..., :2], g["res"])
+                return (img.max(axis=-1) > 0.5) & g["cov"], "bake_masks " + p
+    segs = hand_segments(a, th)
+    cov = g["cov"]
+    P, N = g["pos"][cov], g["nrm"][cov]
+    hit = np.zeros(len(P), dtype=bool)
+    margin = th["wear"]["contact_margin_mm"] / 1000.0
+    for p0, p1, r in segs:
+        d = p1 - p0
+        L2 = max(float(d @ d), 1e-12)
+        t = np.clip(((P - p0) @ d) / L2, 0, 1)
+        c = p0 + t[:, None] * d
+        v = c - P
+        dist = np.linalg.norm(v, axis=1)
+        hit |= (dist <= r + margin) & ((v * N).sum(1) > 0)
+    m = np.zeros(cov.shape, dtype=bool)
+    m[cov] = hit
+    return m, "HandPoses capsules (%d)" % len(segs)
+
+
+def wear(a, g, lin, metal, rough, contact, th):
+    W = th["wear"]
+    F = a.table["finishes"]
+    cov = erode(g["cov"], th["finish"]["erode_px"])
+    lum = lin @ LUMA
+    worn = np.zeros(cov.shape, dtype=bool)
+    for i in np.unique(g["pid"][cov]):
+        m = cov & (g["pid"] == i)
+        worn[m] = lum[m] > W["worn_lum_ratio"] * np.median(lum[m])
+    dielectric = [k for k, f in enumerate(a.fins) if F[f]["metallic"] == 0]
+    worn |= cov & (metal > 0.5) & np.isin(g["fid"], dielectric)
+    defines = [k for k, f in enumerate(a.fins) if isinstance(F[f].get("wear"), dict) and
+               (F[f]["wear"].get("edge_wear") or F[f]["wear"].get("handling_polish"))]
+    zone = cov & np.isin(g["fid"], defines)
+    ci, co_ = zone & contact, zone & ~contact
+    A = g["area"]
+    if A[ci].sum() <= 0:
+        return {"pass": False, "note": "no contact texels on finishes that define wear", "contact_cm2": 0.0}, worn
+    sh_in = (A[ci] * worn[ci]).sum() / A[ci].sum()
+    sh_out = (A[co_] * worn[co_]).sum() / max(A[co_].sum(), 1e-12)
+    pol, wts, per = [], [], {}
+    for k in np.unique(g["fid"][ci]):
+        fin = a.fins[k]
+        fk = g["fid"] == k
+        mi, mo = ci & fk & ~worn, co_ & fk & ~worn
+        if A[mi].sum() * 1e4 < W["polish_min_area_cm2"] or A[mo].sum() <= 0:
+            continue
+        dr = wquant(rough[mi], A[mi], [0.5])[0] - wquant(rough[mo], A[mo], [0.5])[0]
+        per[fin] = {"contact_cm2": rnd(A[mi].sum() * 1e4, 2), "rough_delta": rnd(dr, 3),
+                    "worn_share_in": rnd((A[ci & fk] * worn[ci & fk]).sum() / max(A[ci & fk].sum(), 1e-12), 4)}
+        pol.append(dr)
+        wts.append(A[mi].sum())
+    polish = float(np.average(pol, weights=wts)) if pol else float("nan")
+    enrich = sh_in / max(sh_out, 1e-6)
+    ok = (sh_in >= W["worn_share_min"]) and (enrich >= W["enrichment_min"]) and (not math.isnan(polish)) and \
+        (polish <= W["polish_delta_max"])
+    return {"contact_cm2": rnd(A[contact & cov].sum() * 1e4, 1), "worn_share_contact": rnd(sh_in, 4),
+            "worn_share_elsewhere": rnd(sh_out, 4), "enrichment": rnd(enrich, 2), "polish_rough_delta": rnd(polish, 3),
+            "by_finish": per, "pass": bool(ok)}, worn
+
+
+def bake_error(a, g):
+    res = g["res"]
+    out = {}
+    for tag in [t for t in ("astc", "astc_today", "png") if t in a.decoded]:
+        n = load_png(a.decoded[tag]["_Normal"])[..., 2:3]
+        bad = block_mean((n < 0.63).astype(np.float32), res)[..., 0]
+        A = g["area"]
+        out[tag] = rnd((A * bad).sum() / A.sum(), 5)
+    return out
+
+
+def texture_memory(a, th):
+    rows, total = {}, 0
+    for s, p in a.png.items():
+        w, h = Image.open(p).size
+        _, today, planned = astc.MAP_RULES[s]
+        b = astc.memory_bytes(w, h, planned)
+        rows[s] = {"size": [w, h], "block": planned, "mib": rnd(b / 2 ** 20, 2),
+                   "mib_today": rnd(astc.memory_bytes(w, h, today) / 2 ** 20, 2)}
+        total += b
+    mib = total / 2 ** 20
+    return {"maps": rows, "total_mib": rnd(mib, 2),
+            "total_mib_today": rnd(sum(v["mib_today"] for v in rows.values()), 2),
+            "pass": bool(mib <= th["texture_memory_mib_max"])}
+
+
+# ----------------------------------------------------------------------------- in-room hip shot
+
+
+def blender_count(py):
+    """Blender (Python module) processes running anywhere: argv[0] ends like the given interpreter."""
+    tail = "/".join(os.path.abspath(py).split("/")[-3:])
+    n = 0
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open("/proc/%s/cmdline" % pid, "rb") as f:
+                argv0 = f.read().split(b"\0")[0].decode(errors="replace")
+        except OSError:
+            continue
+        if argv0.endswith(tail):
+            n += 1
+    return n
+
+
+def run_blender(py, args, log_path, max_procs=None):
+    """Run a Blender python script once fewer than max_procs (default $ROOMFIRE_BLENDER_MAX or 2) Blender
+    processes run anywhere; the check and the start hold the lock file $ROOMFIRE_BLENDER_LOCK (shared
+    with other tools that use it) so two waiters do not start together."""
+    import fcntl
+    max_procs = max_procs or int(os.environ.get("ROOMFIRE_BLENDER_MAX", "2"))
+    lock = os.environ.get("ROOMFIRE_BLENDER_LOCK") or os.path.join(astc.default_cache(), "blender.lock")
+    os.makedirs(os.path.dirname(lock), exist_ok=True)
+    with open(lock, "a") as lk:
+        while True:
+            fcntl.flock(lk, fcntl.LOCK_EX)
+            if blender_count(py) < max_procs:
+                with open(log_path, "w") as lf:
+                    proc = subprocess.Popen([py, "-I"] + args, stdout=lf, stderr=subprocess.STDOUT)
+                time.sleep(3)
+                fcntl.flock(lk, fcntl.LOCK_UN)
+                return proc.wait()
+            fcntl.flock(lk, fcntl.LOCK_UN)
+            time.sleep(10)
+
+
+def astc_root(repo, asset_root, name, work, cache, normal_block="4x4"):
+    """A folder laid out as the repository's Art folder whose maps (weapon and hands) went through ASTC,
+    for fp_preview (which reads <root>/Assets/Roomfire/Art/...; hands from <root> first)."""
+    root = os.path.join(work, "astc_%s" % normal_block)
+    for sub, prefix in (("Weapons/" + name, name), ("Hands", None)):
+        src = os.path.join(asset_root if sub.startswith("Weapons") else repo, "Assets", "Roomfire", "Art", sub)
+        astc.decode_dir(src, os.path.join(root, "Assets", "Roomfire", "Art", sub), normal_block=normal_block,
+                        cache=cache, prefix=prefix)
+    return root
+
+
+def fp_frame(repo, root, name, out_jpg, args, py, room):
+    """fp_preview.py frame on the ASTC root at the review size, iOS estimate, the room backdrop; returns stats."""
+    stats = out_jpg[:-4] + ".json"
+    cmd = [os.path.join(repo, "tools", "art", "blender", "fp_preview.py"), root, name, out_jpg,
+           "--size", "%dx%d" % fp_camera.REVIEW_SIZE, "--backdrop", room, "--estimate", "ios",
+           "--stats", stats, "--mask", out_jpg[:-4] + ".mask.png"] + list(args)
+    t0 = time.time()
+    rc = run_blender(py, cmd, out_jpg[:-4] + ".log")
+    log("%s: fp_preview %s rc %d, %.0f s" % (name, " ".join(args), rc, time.time() - t0))
+    return json.load(open(stats)) if os.path.isfile(stats) else None
+
+
+def in_room(a, th, stats_path, py, room, work, cache):
+    T = th["in_room_hip"]
+    s = None
+    src = None
+    if stats_path and os.path.isfile(stats_path):
+        s, src = json.load(open(stats_path)), stats_path
+    elif py and room:
+        root = astc_root(a.repo, a.asset_root, a.name, work, cache)
+        jpg = os.path.join(work, "%s_room_hip.jpg" % a.name)
+        s, src = fp_frame(a.repo, root, a.name, jpg, ["--pose", "hip"], py, room), jpg
+    if not s or "weapon" not in s:
+        return {"pass": False, "note": "not measured: pass --fp-stats or --blender and --room"}
+    wv = s["weapon"]
+    return {"weapon_L_p90": wv["L_p90"], "weapon_L_p50": wv["L_p50"], "weapon_cover_pct": wv["cover_pct"],
+            "hands_L_p50": (s.get("hands") or {}).get("L_p50"), "feed_ring_L": s.get("feed_ring_L"),
+            "source": src, "min": T["p90_Lstar_min"], "pass": bool(wv["L_p90"] >= T["p90_Lstar_min"])}
+
+
+# ============================================================================= driver
+
+
+def gate(repo, name, th, out, work, use_astc=True, cache=None, fp_stats=None, py=None, room=None,
+         masks_dir=None, asset_root=None):
+    t0 = time.time()
+    asset_root = asset_root or repo
+    os.makedirs(work, exist_ok=True)
+    a = load_asset(repo, asset_root, name, work, th, use_astc, cache)
+    a.repo, a.asset_root = repo, asset_root
+    rep = {"name": name, "gate": "quality_gate_v2", "measured_on": a.measure,
+           "astcenc": astc.ASTCENC_VERSION if use_astc else None, "thresholds": os.path.basename(th["_path"])}
+    rep["triangles"] = mesh_metrics(a, th)
+    rep["silhouette"] = silhouettes(a, th, work)
+    res = min(th["res"], max(Image.open(a.png["_Normal"]).size))
+    g = texel_grid(a, res)
+    zb = {}
+    vw = view_weights(a, g, zb)
+    seen = sum(vw.values()) if vw else g["area"]
+    rep["seen"] = {v: rnd(w.sum(), 0) for v, w in vw.items()}
+    rep["seen"]["note"] = "screen pixels of the LOD0's visible texels (no hands) on the 2340 x 1080 review screen"
+    rep["hf_normal"], hp = hf_normal(a, g, seen, th)
+    lin, metal, rough = map_arrays(a, g)
+    fin = finishes(a, g, lin, metal, rough, th)
+    rep["contrast"] = contrast(a, fin["finishes"], th)
+    contact, csrc = contact_mask(a, g, th, masks_dir)
+    rep["wear"], worn = wear(a, g, lin, metal, rough, contact, th)
+    rep["wear"]["contact_source"] = csrc
+    for e in list(fin["parts"].values()) + list(fin["finishes"].values()):
+        e.pop("_rgb", None)
+    rep["finish"] = fin
+    lres = min(th["lumpiness"]["res"], res)
+    gl = texel_grid(a, lres) if lres != res else g
+    vwl = view_weights(a, gl, zb) if lres != res else vw
+    seen_l = sum(vwl.values()) if vwl else gl["area"]
+    rep["lumpiness"], lump = lumpiness(a, gl, seen_l, th)
+    be = bake_error(a, g)
+    rep["bake_error"] = {"area": be, "max": th["bake_error_area_max"],
+                         "pass": bool(be[a.measure] is not None and be[a.measure] <= th["bake_error_area_max"])}
+    rep["texture_memory"] = texture_memory(a, th)
+    rep["in_room_hip"] = in_room(a, th, fp_stats, py, room, work, cache)
+    checks = ["triangles", "silhouette", "hf_normal", "finish", "contrast", "wear", "lumpiness", "bake_error",
+              "texture_memory", "in_room_hip"]
+    rep["checks"] = {k: (bool(rep[k]["pass"]) if isinstance(rep.get(k), dict) and "pass" in rep[k] else None) for k in checks}
+    rep["pass"] = all(v is True for v in rep["checks"].values() if v is not None) and rep["checks"]["silhouette"] is not None
+    rep["warnings"] = warnings(rep)
+    rep["seconds"] = round(time.time() - t0, 1)
+    # texel maps for the board (seen weights, high-pass tilt, contact and wear)
+    np.savez_compressed(os.path.join(work, "%s_texel_maps.npz" % name), seen=seen.astype(np.float32),
+                        hp=hp.astype(np.float32), contact=contact, worn=worn, cov=g["cov"], lump=lump.astype(np.float32))
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, "%s_gate_v2.json" % name), "w") as f:
+        json.dump(rep, f, indent=1)
+    log("%s: %s %s (%.0f s)" % (name, "PASS" if rep["pass"] else "FAIL",
+                                 " ".join("%s=%s" % (k, {True: "ok", False: "FAIL", None: "-"}[v]) for k, v in rep["checks"].items()),
+                                 rep["seconds"]))
+    return rep
+
+
+def warnings(rep):
+    """What does not fail the gate but a reviewer should see: views judged on constructed masks below
+    their bar, micro-normal above the finish's range (noise or a lumpy bake passing the minimum), parts
+    and finishes too small to gate that are off their finish."""
+    out = []
+    for v, e in (rep.get("silhouette") or {}).get("views", {}).items():
+        if e.get("weight") != "hard" and not e.get("pass"):
+            out.append("%s silhouette IoU %.3f < %.2f (constructed mask)" % (v, e["iou"], e["min"]))
+    for fin, e in rep["hf_normal"].get("finishes", {}).items():
+        if e.get("warn_over"):
+            out.append("%s high-pass tilt %.2f deg over its %s range" % (fin, e["hp_tilt_p50_seen"], e["target"]))
+    for kind in ("parts", "finishes"):
+        for k, e in rep["finish"][kind].items():
+            if "ok" in e and not e["ok"] and not e.get("hard"):
+                out.append("%s %s off its finish (%.1f cm2, not gated)" % (kind[:-1], k, e["area_cm2"]))
+    return out
+
+
+def load_thresholds(path):
+    th = json.load(open(path))
+    th["_path"] = path
+    return th
+
+
+def main(argv):
+    def opt(flag, default=None):
+        return argv[argv.index(flag) + 1] if flag in argv else default
+
+    flags_with_value = {"--asset-root", "--out", "--work", "--thresholds", "--tools-cache", "--blender", "--room",
+                        "--contact-masks"}
+    pos, skip, fp = [], False, {}
+    for i, x in enumerate(argv):
+        if skip:
+            skip = False
+            continue
+        if x == "--fp-stats":
+            k, v = argv[i + 1].split("=", 1)
+            fp[k] = v
+            skip = True
+            continue
+        if x in flags_with_value:
+            skip = True
+            continue
+        if x.startswith("--"):
+            continue
+        pos.append(x)
+    repo = os.path.abspath(pos[0])
+    names = pos[1:]
+    th = load_thresholds(opt("--thresholds", os.path.join(HERE, "quality_gate_v2.json")))
+    if names == ["all"]:
+        names = sorted(th["weapons"])
+    out = os.path.abspath(opt("--out", os.path.join(repo, "docs", "art", "quality_gate_v2")))
+    work = os.path.abspath(opt("--work", os.path.join(out, "work")))
+    reps = [gate(repo, n, th, out, work, use_astc="--no-astc" not in argv, cache=opt("--tools-cache"),
+                 fp_stats=fp.get(n), py=opt("--blender"), room=opt("--room"), masks_dir=opt("--contact-masks"),
+                 asset_root=os.path.abspath(opt("--asset-root", repo))) for n in names]
+    summary = {}
+    for f in sorted(os.listdir(out)):
+        if f.endswith("_gate_v2.json"):
+            r = json.load(open(os.path.join(out, f)))
+            summary[r["name"]] = {"pass": r["pass"], "checks": r["checks"]}
+    with open(os.path.join(out, "gate_v2_summary.json"), "w") as f:
+        json.dump(summary, f, indent=1)
+    return 0 if all(r["pass"] for r in reps) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

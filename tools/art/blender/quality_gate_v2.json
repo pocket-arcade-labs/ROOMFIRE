@@ -1,0 +1,174 @@
+{
+ "_doc": "Thresholds for tools/art/blender/quality_gate_v2.py (art pipeline v2). Every number has its reason next to it (keys starting with _why). Lengths in mm, areas as shares of the measured surface or in cm^2, angles in degrees, memory in MiB (2^20 bytes). The gate measures the maps after an ASTC round trip (normals 4x4, the rest 6x6). Calibration: the current CorvinAR7 (scripted, smooth, the best of the six) and WaspVK9 (generated mesh), baseline in the Phase B foundation run; see the _why entries for what each threshold had to separate.",
+ "res": 2048,
+ "_why_res": "Gate texel grid: 2048 is the mip a 2340 x 1080 screen samples on a 4K weapon at hip (receiver about 5 texels per mm at 2048, 4 to 6 screen pixels per mm at 0.3 to 0.45 m); a 2K map is measured at its own size.",
+ "lod0_tris_max": 15000,
+ "_why_lod0_tris_max": "First-person weapon LOD0 budget (owner's art bar, DECISIONS 41 budget kept from v1).",
+ "degenerate_tris_max": 0,
+ "degenerate": {
+  "weld_mm": 0.01,
+  "min_area_mm2": 0.0001,
+  "_why": "A triangle with two corners within 0.01 mm collapses when Unity welds vertices; one under 0.0001 mm^2 has no usable normal or tangent and shades as a speck. The owner's bar is none (v1 counted 698 on CorvinAR7)."
+ },
+ "silhouette": {
+  "side_iou_min": 0.9,
+  "top_iou_min": 0.8,
+  "front_iou_min": 0.8,
+  "max_shift_mm": 12.0,
+  "_why": "Side IoU 0.90 is the plan's starting bar (critique Phase B), calibrated on CorvinAR7. The scale of IoU: moving the reference outline itself out by 0.5, 1 and 2 mm all round gives 0.977, 0.955 and 0.915 on the CorvinAR7 side mask (outline 2866 mm, area 61243 mm^2) and 0.975, 0.938 and 0.884 on the WaspVK9 (858 mm, 13392 mm^2); a 1 mm slide along the bore gives 0.979 and 0.969. So 0.90 is a mean outline error near 2 mm, which leaves room for the reference mask's own error (rectification 0.06 mm rms on the rails, +-8 mm extrapolated to the muzzle, the stock registered at p90 2.45 mm) and still fails a wrong stock, grip angle, muzzle or magazine: the current CorvinAR7 is 0.80 (outline error 4.0 mm), the WaspVK9 0.88 (0.93 after its best 2.4 mm shift). Top and front masks are constructed from estimated widths in every pack (gate_advice: gross-error bounds only), so they warn at 0.80 and never fail. max_shift_mm bounds the diagnostic best-translation search."
+ },
+ "hf_normal": {
+  "sigma_mm": 1.0,
+  "min_seen_share": 0.03,
+  "_why": "Minimum micro-normal strength per finish where the player looks: the seen-weighted median high-pass tilt must reach the finish's hp_tilt_deg_p50 lower bound in tools/art/texture/finishes.json (anodise 0.4, phosphate 1.0, polymer 0.8 to 1.0 degrees, measured on the CC0 micro-detail sources at 1 mm). sigma_mm 1.0 is the table's own definition. A finish under 3 % of the seen pixels (pins, small levers) is reported, not gated: its median is noise. Measured on the 4x4 ASTC normal, the plan's block (G21); the 6x6 and PNG figures are in the report."
+ },
+ "finish": {
+  "erode_px": 1,
+  "part_hard_area_cm2": 10.0,
+  "finish_hard_area_cm2": 2.0,
+  "dielectric_metal_share_max": 0.05,
+  "metal_metallic_min": 0.5,
+  "_why": "Finish values come from finishes.json (measured PBR ranges). One texel of UV-island border is left out (padding and bake bleed). A part of 10 cm^2 or more (receivers, handguard, slide, magazine, stock) is gated on its own because it reads as one surface on screen; a finish pooled over its parts is gated from 2 cm^2. Edge wear to bare metal is at most 3 % in the table; 5 % allows wear plus bake bleed on a dielectric before it reads as metal."
+ },
+ "contrast": {
+  "min_area_cm2": 1.0,
+  "_why": "Pairs and minimums are finishes.json's 'pairs' (dL*, dRough, dChroma; any one met). Pairs with a finish under 1 cm^2 on this weapon are not judged."
+ },
+ "wear": {
+  "poses": ["grip_R", "support_L"],
+  "contact_margin_mm": 3.0,
+  "radii_mm": {
+   "finger": 10.0,
+   "thumb": 11.0,
+   "palm": 16.0,
+   "heel": 20.0
+  },
+  "worn_lum_ratio": 1.8,
+  "worn_share_min": 0.005,
+  "enrichment_min": 1.5,
+  "polish_delta_max": -0.03,
+  "polish_min_area_cm2": 0.5,
+  "_why": "Hand contact from the solved grips (HandPoses.json bone heads as capsules: gloved finger 10 mm, thumb 11, palm 16, heel of the hand 20, plus 3 mm), surface facing the bone; a bake_masks.py contact map replaces it when given. finishes.json puts 0.5 to 3 % edge wear on coated finishes with at least 70 % of it in contact or rub zones, and a handling polish of -0.06 to -0.12 roughness: the gate asks for half the low end of each after blur and ASTC (0.5 % worn texels in the zone, -0.03 roughness) and for wear concentrated there (1.5 x its share elsewhere), which noise-thresholded wear spread over the whole gun (v1, DECISIONS 76) does not have."
+ },
+ "lumpiness": {
+  "res": 1024,
+  "lowpass_sigma_mm": 1.5,
+  "window_mm": 6.0,
+  "lumpy_deg": 2.0,
+  "p50_deg_max": 0.45,
+  "lumpy_area_max": 0.18,
+  "_why": "v1's affine-residual measure (6 mm window, 2 degree lumpy level) on a normal map low-passed at 1.5 mm first, so stipple, grain and checkering (features under 2 mm) no longer count as lumps (weapon-art.md root cause 5: v1 punished micro detail). Seen-weighted (hip plus aim). Calibrated on the baseline: the smooth scripted CorvinAR7 measures p50 0.14 degrees and 12.7 % lumpy area, the generated WaspVK9's clay surface p50 0.73 and 20.8 %. p50 0.45 sits between them with room on both sides (v1's 0.8 passed the Wasp); 18 % lumpy area allows the Corvin's machined steps and bevels plus 40 % and still fails the Wasp. Either bound fails."
+ },
+ "bake_error_area_max": 0.01,
+ "_why_bake_error_area_max": "The plan's done criterion (bake error under 1 %): share of the surface whose decoded normal points sideways or inwards (blue < 0.63), v1's bake-health test.",
+ "texture_memory_mib_max": 41.0,
+ "_why_texture_memory_mib_max": "A 4K weapon with BaseColor and MetallicSmoothness at ASTC 6x6 (9.5 MiB each with mips) and the normal at 4x4 (21.3 MiB) is 40.3 MiB: no fourth 4K map (occlusion goes in MetallicSmoothness.G, DECISIONS 75) and no 8K. With view-model art loaded on equip (critique G22) two weapons resident stay near 80 MiB.",
+ "in_room_hip": {
+  "p90_Lstar_min": 30.0,
+  "_why": "The plan's done criterion: weapon p90 L* at least 30 in the in-room hip shot (fp_preview, the game's shader maths, iOS estimate, the reference room photo, hands on, ASTC-decoded maps). Phase A round 2 measured 10 to 15 on every weapon: a near-black cut-out."
+ },
+ "weapons": {
+  "CorvinAR7": {
+   "reference": {
+    "dir": "docs/art/reference/CorvinAR7",
+    "frame": {
+     "forward": ["z", 1.0, 0.0],
+     "right": ["x", 1.0, 0.0],
+     "up": ["y", 1.0, -35.0],
+     "_why": "dimensions.json frame: y forward from the build's trigger reference (Unity z, same origin), z up from the bore (Unity y 0.035, the rig's muzzle height), x right (Unity x)."
+    },
+    "views": {
+     "side": {
+      "file": "silhouette_side.png",
+      "u": ["forward", -340.0, 0.25],
+      "v": ["up", 80.0, -0.25],
+      "weight": "hard",
+      "confidence": "high (76 % photo, 24 % constructed)",
+      "labels": "silhouette_side_parts.png",
+      "label_names": {
+       "1": "receiver_set",
+       "2": "pistol_grip",
+       "3": "trigger_guard",
+       "4": "magazine",
+       "5": "castle_nut",
+       "6": "barrel",
+       "7": "flash_hider",
+       "8": "stock",
+       "9": "buffer_tube",
+       "10": "handguard",
+       "11": "barrel_nut",
+       "12": "rear_sight",
+       "13": "front_sight"
+      }
+     },
+     "top": {
+      "file": "silhouette_top.png",
+      "u": ["forward", -340.0, 0.25],
+      "v": ["right", -45.0, 0.25],
+      "weight": "warn",
+      "confidence": "low (constructed widths)"
+     },
+     "front": {
+      "file": "silhouette_front.png",
+      "u": ["right", 45.0, -0.25],
+      "v": ["up", 80.0, -0.25],
+      "weight": "warn",
+      "confidence": "low (constructed widths)"
+     }
+    },
+    "photo": {
+     "file": "side_right_rectified_0p5mm.jpg",
+     "u": ["forward", -340.0, 0.5],
+     "v": ["up", 80.0, -0.5],
+     "_why": "The rectified PEO photo on the side mask's canvas at 0.5 mm per pixel, for the board's matched view."
+    }
+   }
+  },
+  "WaspVK9": {
+   "reference": {
+    "dir": "docs/art/reference/WaspVK9",
+    "frame": {
+     "forward": ["z", 1.0, 97.0],
+     "right": ["x", 1.0, 0.0],
+     "up": ["y", 1.0, -35.0],
+     "_why": "dimensions.json frame: X forward from the rearmost point (Unity z + the config's trigger_y_mm 97), Z up from the bore (Unity y 0.035, the rig's muzzle height), Y right (Unity x)."
+    },
+    "views": {
+     "side": {
+      "file": "silhouette_side.png",
+      "u": ["forward", -5.1, 0.2],
+      "v": ["up", 19.079, -0.2],
+      "weight": "hard",
+      "confidence": "high (traced, 390 of 13392 mm^2 constructed)",
+      "ignore": [
+       [8.0, 30.0, 0.0, 8.0]
+      ],
+      "_why_ignore": "The pack's gate_note: the hammer spur differs between hammer states (the photo's is cocked)."
+     },
+     "top": {
+      "file": "silhouette_top.png",
+      "u": ["forward", -5.1, 0.2],
+      "v": ["right", -30.0, 0.2],
+      "weight": "warn",
+      "confidence": "medium in front of X 60, constructed behind"
+     },
+     "front": {
+      "file": "silhouette_front.png",
+      "u": ["right", 30.0, -0.2],
+      "v": ["up", 19.079, -0.2],
+      "weight": "warn",
+      "confidence": "low (constructed)"
+     }
+    },
+    "photo": {
+     "file": "m9_right_studio_dod.jpg",
+     "px_to_mm": [
+      [0.119427, -0.000229, -2.944108],
+      [-0.000229, -0.119427, 37.367587]
+     ],
+     "_why": "dimensions.json masks.side.registration.photo_px_to_mm: photo pixel (u, v, 1) -> (X, Z) mm, for the board's matched view."
+    }
+   }
+  }
+ }
+}
