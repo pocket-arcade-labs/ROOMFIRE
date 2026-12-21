@@ -558,7 +558,11 @@ namespace Roomfire.Tests.UiV2
             box.style.top = 0f;
             box.style.width = 600f;
             box.style.height = 500f;
-            var sv = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden };
+            var sv = new ScrollView(ScrollViewMode.Vertical)
+            {
+                verticalScrollerVisibility = ScrollerVisibility.Hidden,
+                horizontalScrollerVisibility = ScrollerVisibility.Hidden,
+            };
             sv.style.flexGrow = 1f;
             var rows = new VisualElement[9];
             for (int k = 0; k < 9; k++)
@@ -581,9 +585,19 @@ namespace Roomfire.Tests.UiV2
             Assert.AreEqual(rows[2].layout.yMin, sv.contentViewport.layout.height, 2f, "two whole rows, never a third cut short, and the cue's band under them");
             Assert.IsFalse(clip.TopShown, "at the top nothing waits above");
             Assert.IsTrue(clip.HidesAtRest, "the rest view hides rows");
-            // The end is seen in the whole 500 view: 1300 less 500 puts row 5 (750 to 900) across the band's
-            // foot at 848, so the end pads 44 to put row 6's edge 56 under the view's top (the band and 8).
-            Assert.AreEqual(44f, clip.EndPad, 3f, "the end pads to the first row edge under the band");
+            // The end is seen in the whole view, the band to the natural bottom (500 in the box, less anything
+            // the panel's theme puts around the viewport): the row across the band's foot at the end goes by,
+            // and the end pads just enough to put the next row's edge 56 under the view's top (the band and 8).
+            // In a 500 view: 1300 less 500 puts row 5 (750 to 900) across 848, a pad of 44.
+            float natural = clip.Natural;
+            Assert.Greater(natural, 300f, "the viewport's natural box");
+            float content = rows[8].layout.yMax, max = content - natural, edge = max + RfScrollClip.TopBand;
+            float next = content;
+            foreach (var r in rows)
+                if (r.layout.yMin < edge - 0.5f && r.layout.yMax > edge + 0.5f) next = r.layout.yMax;
+                else if (r.layout.yMin >= edge - 0.5f) next = Mathf.Min(next, r.layout.yMin);
+            Assert.AreEqual(Mathf.Max(0f, next - RfScrollClip.CueBand - max), clip.EndPad, 3f,
+                $"the end pads to the first row edge under the band (natural {natural:0.0})");
             float end = sv.contentContainer.layout.height - sv.contentViewport.layout.height;
             sv.scrollOffset = new Vector2(0f, end);
             yield return null;
@@ -593,11 +607,18 @@ namespace Roomfire.Tests.UiV2
             Assert.AreEqual(0f, clip.Raised, 0.5f, "the end lets the clip go");
             Assert.AreEqual(clip.Natural, sv.contentViewport.layout.height, 2f, "so the view runs from the band to its natural bottom");
             float off = sv.scrollOffset.y;
-            float under = rows[6].layout.yMin - off;
-            Assert.IsTrue(under >= RfScrollClip.TopBand - 2f && under <= RfScrollClip.CueBand + 3f,
+            VisualElement first = null;
+            foreach (var r in rows)
+                if (r.layout.yMin - off >= RfScrollClip.TopBand - 2f) { first = r; break; }
+            Assert.IsNotNull(first, "a row starts under the band");
+            float under = first.layout.yMin - off;
+            Assert.IsTrue(under <= RfScrollClip.CueBand + 3f,
                 $"scrolled to its end, a row starts under the top band, within its air ({under:0.0} under the view's top)");
             Assert.LessOrEqual(rows[8].layout.yMax - off, sv.contentViewport.layout.height + 2f,
-                "and the rows after it are in view whole: three rows, where the rest clip left room for two");
+                "and the rows after it are in view whole, down to the view's natural bottom");
+            Assert.Greater(sv.contentViewport.layout.height - (rows[8].layout.yMax - off), -2f, "the last row whole");
+            Assert.Less(sv.contentViewport.layout.height - (rows[8].layout.yMax - off), 150f + 2f,
+                "and no room left under it for another row: the end shows as many as fit");
             Assert.IsTrue(clip.TopShown, "and the top band says rows wait above");
             Assert.IsFalse(clip.CueShown, "nothing waits below the end");
             sv.scrollOffset = new Vector2(0f, 600f);
@@ -622,7 +643,11 @@ namespace Roomfire.Tests.UiV2
             box.style.top = 0f;
             box.style.width = 600f;
             box.style.height = 500f;
-            var sv = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden };
+            var sv = new ScrollView(ScrollViewMode.Vertical)
+            {
+                verticalScrollerVisibility = ScrollerVisibility.Hidden,
+                horizontalScrollerVisibility = ScrollerVisibility.Hidden,
+            };
             sv.style.flexGrow = 1f;
             sv.contentContainer.style.paddingBottom = 28f;
             var rows = new VisualElement[3];
@@ -630,7 +655,7 @@ namespace Roomfire.Tests.UiV2
             {
                 var row = rows[k] = new VisualElement();
                 row.AddToClassList("rf-mode");
-                row.style.height = 160f;
+                row.style.height = 100f;
                 row.style.flexShrink = 0f;
                 row.style.marginBottom = k == 2 ? 12f : 0f;
                 row.Add(new Label("Mode " + k));
@@ -641,6 +666,13 @@ namespace Roomfire.Tests.UiV2
             box.Add(clip);
             _go.GetComponent<UIDocument>().rootVisualElement.Add(box);
             yield return Settle();
+            // The rows end 8 above the view's natural bottom; their trailing margin and the container's padding
+            // run 32 past it (500 in the box, less anything the panel's theme puts around the viewport).
+            float h = Mathf.Floor((clip.Natural - 8f) / 3f);
+            foreach (var r in rows) r.style.height = h;
+            yield return Settle();
+            Assert.Greater(sv.contentContainer.layout.height - sv.contentViewport.layout.height, RfScrollClip.MinHidden,
+                "the margin and padding make it scrollable");
             Assert.IsFalse(clip.HidesAtRest, "all three rows are in view at rest");
             Assert.IsFalse(clip.CueShown, "and no MORE cue says otherwise");
             Assert.AreEqual(0f, clip.EndPad, 0.5f, "a list that hides nothing takes no end padding");
@@ -767,7 +799,7 @@ namespace Roomfire.Tests.UiV2
             // control column, or its description takes more than two lines there, and a list's wide rows go
             // together, so their controls keep one column.
             yield return AtHome();
-            var root = _go.GetComponent<UIDocument>().rootVisualElement;
+            var root = _shell.Root; // the themed root: the v2 sheets apply under it
             var col = new VisualElement();
             col.AddToClassList("rf-v2");
             col.AddToClassList("rf-text--xl");
@@ -810,7 +842,7 @@ namespace Roomfire.Tests.UiV2
             // SYNCED is narrower than SYNCING: the READY plate was 14 units narrower and, right-anchored,
             // moved. The third step's label is as wide as its wider word in every state.
             yield return AtHome();
-            var root = _go.GetComponent<UIDocument>().rootVisualElement;
+            var root = _shell.Root; // the themed root: the v2 sheets apply under it
             var col = new VisualElement();
             col.style.position = Position.Absolute;
             col.style.alignItems = Align.FlexStart;
