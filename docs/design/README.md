@@ -127,8 +127,10 @@ Spec: section 9.
   of any text, icon or control frame it would cut (never above half the
   viewport), and never lands inside an item (a mode or weapon card, seat,
   list row or stepper): only the item's plate edge peeks. It walks the
-  hierarchy, so a control's own labels beside its content container count;
-  scrolling still reaches everything. The preview gate fails a
+  hierarchy, so a control's own labels beside its content container count,
+  and takes the viewport's natural height from its box, not from the
+  viewport (whose height already lost the margin it set); scrolling still
+  reaches everything. The preview gate fails a
   scroll view whose edge cuts a glyph run or icon unless a scroll fade
   covers it.
 - The top band wraps rather than overlap: its utilities never shrink, the

@@ -1434,9 +1434,11 @@ function scrollClip(c) {
   const vp = sv && sv.querySelector(':scope > .unity-scroll-view__content-viewport');
   const cc = vp && vp.querySelector(':scope > .unity-scroll-view__content-container');
   if (!cc) return;
-  const applied = parseFloat(c.dataset.applied || '0');
+  // Natural height from the viewport's box (here the scroll view itself), not its own height plus the
+  // margin last set: in Unity two geometry callbacks in one pass read a stale viewport that way.
   const vr = vp.getBoundingClientRect();
-  const natural = vr.height + applied;
+  const box = vp.parentElement, bs = getComputedStyle(box);
+  const natural = box.getBoundingClientRect().bottom - px(bs.borderBottomWidth) - px(bs.paddingBottom) - vr.top;
   if (!(natural > 0)) return;
   const ink = inkSpans(cc, vr.top);
   let y = natural, moved = true;

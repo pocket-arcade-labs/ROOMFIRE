@@ -80,7 +80,13 @@ namespace Roomfire.UI.V2
         {
             if (_scroll == null) return;
             var vp = _scroll.contentViewport;
-            float natural = vp.layout.height + _applied;
+            // The viewport's natural height is its box's, never its own height plus the margin last set:
+            // the scroll view and its content container both report a geometry change in one layout
+            // pass, and the second call would read the old height with the new margin (settings at
+            // LARGEST lost its clip that way). The box (the scroll view's content-and-scroller row) does
+            // not move with the viewport's margin.
+            var box = vp.hierarchy.parent ?? _scroll;
+            float natural = box.contentRect.yMax - vp.layout.yMin;
             if (float.IsNaN(natural) || natural <= 0f) return;
             float top = vp.worldBound.yMin;
             _ink.Clear();

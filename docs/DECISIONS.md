@@ -2998,6 +2998,13 @@ Format: date — decision — why.
        page's right column scrolls (its caption ran off the panel at
        LARGEST), and the gate fails text outside a scroll view that runs off
        the panel.
+     - Third render (450c855): settings at LARGEST still cut a description
+       because the clip read the viewport's natural height as its height plus
+       the margin it had set, and the scroll view and its content container
+       report a geometry change in the same pass, so the second call read the
+       old height with the new margin, landed between items and took the clip
+       off. The natural height now comes from the viewport's box (the scroll
+       view's content-and-scroller row), which the margin does not move.
      - Snapshots: the test also renders RTL at LARGE and LARGEST, the
        1334 x 750 phone at LARGE, and at LARGEST each page whose scroll
        views overflow a second time scrolled to the end (`_end`).
