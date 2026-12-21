@@ -358,6 +358,18 @@ def guard_gaps(x):
     return g
 
 
+def guard_bulk_footprint(p):
+    """The low's guard bulk (round 2): the footprint from 17.5 mm behind the knuckle line to the line itself,
+    so the bulk ramps up under the segments' back edge and is down to a third at the knuckle ring (the
+    segments' front, 4 mm past the line, stands proud in the normal map: a full-height bulk there made a
+    cliff and a spike over the little finger between the knuckle ring and the fingers' first rings)."""
+    x, y = p[:, 0], p[:, 1]
+    yr = y - knuckle_line(x) + 8.75
+    qx = np.abs(x + 2.0) - (37.0 - 5.0)
+    qy = np.abs(yr) - (8.75 - 5.0)
+    return np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qy, 0) ** 2) + np.minimum(np.maximum(qx, qy), 0) - 5.0
+
+
 def sd_glove(p, guard=True):
     base = sd_base(p)
     d = smin(base, sd_thumb(p), 7.0)
@@ -366,7 +378,12 @@ def sd_glove(p, guard=True):
     if guard:
         # the gaps only through the segments (in front of the bridge, kd > -11)
         gap = guard_gaps(p[:, 0]) * sstep_np(-13.0, -10.0, p[:, 1] - knuckle_line(p[:, 0]))
-        g = np.maximum(np.maximum(d - GUARD_T + gap, guard_footprint(p)), 3.0 - p[:, 2])
+        # round 2: the bulk ramps up over 5.5 mm at its back and its ends instead of standing on a 4.6 mm wall:
+        # the low's outline turned 45 degrees at the wall's top and foot (the guard-edge facets of 1.5 to 1.65
+        # px in the WaspVK9 and Bastion12 frames); the segments' crisp edges are the floaters' (normal map)
+        fp = guard_bulk_footprint(p)
+        ramp = sstep_np(2.0, -3.5, fp)
+        g = np.maximum(np.maximum(d - (GUARD_T - gap) * ramp, fp - 2.0), 3.0 - p[:, 2])
         d = smin(d, g, 1.2)
     return d
 
@@ -582,20 +599,22 @@ def side_of_col(col, n):
 
 
 log("cage: main loft")
-MAIN_Y = [-46.0, -37.0, -27.5, -17.0, -6.0, 3.0, 10.0, 21.0, 31.0, 42.0, 52.0, 63.0]
+MAIN_Y = [-46.0, -37.0, -27.5, -17.0, -6.0, 3.0, 10.0, 21.0, 31.0, 42.0, 52.0, 60.0]
 rings = []
 # round 1: the cuff's turned-in lip (two inner bands, 144 triangles) is gone. The sleeve's hem covers the cuff's
 # end by 13 mm and both are skinned 100 % to the forearm there, so the inside of the cuff is never seen; the cuff
 # ends in its rolled edge (one band) and the triangles go to the fingers and the sleeve's folds.
-lip = [main_ring(CUFF_END - 1.3, 0.0, -1.2)]
-lip[0][:, 1] = CUFF_END - 1.2
+# round 2: the rolled edge's band goes too (72 triangles to the guard's ramp): the cuff ends in an open
+# edge 13 mm up inside the sleeve's hem, never in view (listed in the gate's open-edge report)
+lip = []
 for i, pts in enumerate(lip):
     rings.append(add_ring(pts, chain="main", s=float(pts[:, 1].mean()), inner=True))
 for y in MAIN_Y:
     blend = float(np.clip((y - 10.0) / 45.0, 0, 1)) ** 0.8
     rings.append(add_ring(main_ring(y, blend), chain="main", s=y))
 # rings that follow the knuckle line: behind the guard, the guard's back edge, and the knuckle ring itself
-for back in (17.5, 13.0):
+# round 2: three rings over the bulk's ramp (its foot, middle and top), was two over a wall
+for back in (20.0, 16.5, 13.0):
     pts = main_ring(78.0 - back + 6.0, 1.0)
     shift = knuckle_line(pts[:, 0]) - back - pts[:, 1]
     pts[:, 1] += shift
@@ -719,7 +738,12 @@ for f, name in enumerate(FINGERS):
     # round 1: 16-sided rings at the stations that carry the shape (brief section 5): the slanted exit from
     # the palm, the proximal shaft's waist, three loops over the PIP (before, on the knuckle peak, after), the
     # middle shaft's waist, two over the DIP and a two-ring tip wrap before the domed cap
-    specs = [(8.0, 22.0), (0.55 * L1, 0.58 * L1), (L1 - 4.5, L1 - 4.0), (L1, L1), (L1 + 4.0, L1 + 4.5),
+    # round 2: the exit ring's palm side and the waist ring's are kept 4.5 mm apart: on the short pinky the
+    # waist (0.58 L1 = 19 mm) sat behind the exit (22 mm), four palm-side faces folded over (the 430-texel
+    # pinch in the bake at the pinky's palmar root)
+    b0 = min(22.0, 0.5 * L1 + 3.0)
+    b1 = max(0.58 * L1, b0 + 4.5)
+    specs = [(8.0, b0), (0.55 * L1, b1), (L1 - 4.5, L1 - 4.0), (L1, L1), (L1 + 4.0, L1 + 4.5),
              (L1 + 0.5 * L2, L1 + 0.5 * L2), (L1 + L2 - 3.5, L1 + L2 - 3.5), (L1 + L2 + 3.0, L1 + L2 + 3.0),
              (L1 + L2 + L3 - 1.25 * rtip, L1 + L2 + L3 - 1.25 * rtip),
              (L1 + L2 + L3 - 0.55 * rtip, L1 + L2 + L3 - 0.55 * rtip)]
@@ -802,7 +826,7 @@ for n in range(len(border)):
     CAGE.face((T_top[i1][j1], T_top[i0][j0], T_bot[i0][j0], T_bot[i1][j1]), col=n, part="tab", region="tab", side="tab", ring=9)
 
 
-SLEEVE_N = 28                           # round 1: 28 sides (was 24); the folds break the outline between them
+SLEEVE_N = 24                           # round 2: 24 sides again (28 in round 1): the triangles go to the folds' shoulders
 
 
 def sleeve_dirs():
@@ -884,7 +908,9 @@ SLEEVE_ANG = np.arctan2(sleeve_dirs()[:, 2], sleeve_dirs()[:, 0])
 # line), then each modelled fold's crest and trough line, the forearm, and a taper into a closed elbow end
 HEM_RINGS = ((SLEEVE_HEM[1] + 3.0, -3.6, "sleeve_in"), (SLEEVE_Y[0] - 1.2, -3.4, "sleeve_in"),
              (SLEEVE_Y[0] + 0.4, -1.7, "sleeve"), (SLEEVE_Y[0] - 1.6, 0.0, "sleeve"))
-SLEEVE_TAIL_Y = [-152.0, -246.0]
+SLEEVE_TAIL_Y = [-152.0]                # round 2: the -246 ring is gone (always out of frame, fp_anim_check)
+FOLD_SHOULDER = 2.2                     # round 2: each modelled fold's crest is two rings 4.4 mm apart (a crest
+                                        # on one ring turned the outline 35 to 41 degrees: 1.4 px facets)
 
 
 def sleeve_ring_specs(folds):
@@ -892,7 +918,8 @@ def sleeve_ring_specs(folds):
     out = [(np.full(SLEEVE_N, SLEEVE_HEM[1]), 0.0, 1.0)]
     for fold in folds[:N_FOLD_RINGS]:
         yc = fold_crest_y(fold, SLEEVE_ANG)
-        out.append((yc, 0.0, 1.0))
+        out.append((yc + FOLD_SHOULDER, 0.0, 1.0))
+        out.append((yc - FOLD_SHOULDER, 0.0, 1.0))
         out.append((yc - FOLD_TROUGH, 0.0, 1.0))
     for y in SLEEVE_TAIL_Y:
         out.append((np.full(SLEEVE_N, y), 0.0, 1.0))
@@ -1029,6 +1056,12 @@ d1 = flipped_faces()
 sg = np.sign(np.median(d1))
 log("cage folds: %d glove faces against the field before relaxing, %d after" % (int((np.sign(d0) != sg).sum()),
                                                                                int((np.sign(d1) != sg).sum())))
+_gl = [n for n, lab in enumerate(CAGE.flab) if lab["region"] == "glove"]
+for _k in np.nonzero(np.sign(d1) != sg)[0]:
+    _n = _gl[_k]
+    _lab = CAGE.flab[_n]
+    log("  folded face %d: part %s ring %s col %s at %s" % (_n, _lab["part"], _lab.get("ring"), _lab.get("col"),
+                                                          np.round(np.mean([CAGE.co[i] for i in CAGE.faces[_n]], 0), 1).tolist()))
 
 
 # ============================================================================= Blender objects
@@ -1067,6 +1100,21 @@ nonman = [e for e in bm.edges if len(e.link_faces) > 2]
 boundary = [e for e in bm.edges if len(e.link_faces) == 1]
 loose = [v for v in bm.verts if not v.link_faces]
 log("low: %d edges on >2 faces, %d boundary edges, %d loose vertices" % (len(nonman), len(boundary), len(loose)))
+# round 2 (review nit): every open edge by where it is; none may be on a visible border
+_rl = bm.faces.layers.int.get("region")
+_where = {}
+for e in boundary:
+    f = e.link_faces[0]
+    reg_ = REGIONS[f[_rl]]
+    y_ = 1000.0 * (e.verts[0].co.y + e.verts[1].co.y) / 2
+    key = {"glove": "cuff end, 13 mm inside the sleeve's hem" if y_ < CUFF_END + 2.0 else "glove (VISIBLE?)",
+           "strap": "strap edges, sunk 0.5 mm into the cuff", "tab": "strap tab underside, on the strap",
+           "sleeve_in": "sleeve hem's inner layer, free end inside the hem", "sleeve_tab": "sleeve tab underside, on the hem",
+           "sleeve": "sleeve (VISIBLE?)", "cuff_in": "cuff lip"}[reg_]
+    _where[key] = _where.get(key, 0) + 1
+OPEN_EDGES = _where
+log("open edges: %s" % _where)
+assert not any("VISIBLE" in k for k in _where), _where
 assert not nonman, "cage is not manifold"
 bmesh.ops.delete(bm, geom=loose, context="VERTS")
 bm.to_mesh(low.data)
@@ -1246,7 +1294,10 @@ def weights_for(lab, p):
             # v2: on the palm side the skin distal of the MCP joint follows the finger (0.85 at the knuckle
             # ring, 9 mm past the joint), not half of it: a gripping finger no longer pinches the palm
             pal_k = float(sstep(2.0, -8.0, p[2]))
-            fing = (0.5 * sstep(line - 20.0, line - 1.0, y) * (1 - pal_k)
+            # round 2: on the back the fingers take over only from 8 mm behind the knuckle line, so the guard's
+            # bulk (from 19.5 mm behind it) moves with the hand, rigid, and does not melt as the knuckles bend
+            # (review: the Bastion12 reload guard read wavy); was from 20 mm behind
+            fing = (0.5 * sstep(line - 8.0, line + 1.0, y) * (1 - pal_k)
                     + 0.85 * sstep(line - 16.0, line + 9.0, y) * pal_k)
             if fing > 0:
                 for f, s in finger_share(p[0]).items():
@@ -1360,7 +1411,7 @@ def tube_cut(o):
         # vertex nearest the -z direction of each ring: group by rounded y
         if rname == "sleeve":
             # round 1: the sleeve's fold rings are not at one y; every ring has a vertex straight under the
-            # arm (direction 21 of 28), so the cut runs through those
+            # arm (direction 18 of 24), so the cut runs through those
             chosen = set(v for v in verts if abs(math.atan2(v.co.x + 0.002, -(v.co.z + 0.001))) < 0.02)
         else:
             rows = {}
@@ -2008,6 +2059,23 @@ HIST = {}
 FLIPS = {}
 
 
+def edge_pairs(tri):
+    """Pairs of triangles that share an edge."""
+    e = np.concatenate([np.sort(tri[:, [0, 1]], 1), np.sort(tri[:, [1, 2]], 1), np.sort(tri[:, [2, 0]], 1)])
+    t = np.tile(np.arange(len(tri)), 3)
+    key = e[:, 0] * (int(tri.max()) + 1) + e[:, 1]
+    o = np.argsort(key, kind="stable")
+    k, t = key[o], t[o]
+    same = k[1:] == k[:-1]
+    return np.stack([t[:-1][same], t[1:][same]], 1)
+
+
+def dihedral(nrm, pairs, vis):
+    keep = vis[pairs[:, 0]] & vis[pairs[:, 1]]
+    p_ = pairs[keep]
+    return np.degrees(np.arccos(np.clip(np.einsum("ij,ij->i", nrm[p_[:, 0]], nrm[p_[:, 1]]), -1, 1)))
+
+
 def posed_check():
     """Per pose: triangles whose posed area falls under half (or a third) of the rest area, and those
     that turn over against their dominant bone's rotation (a collapsed joint)."""
@@ -2016,6 +2084,8 @@ def posed_check():
     low.data.attributes["region"].data.foreach_get("value", reg)
     vis = np.isin(reg[tpoly], [REGIONS.index(r) for r in ("glove", "strap", "tab", "sleeve", "sleeve_tab")])
     hands = {s: make_hand(s, co, tri) for s in "RL"}
+    global EDGE_PAIRS
+    EDGE_PAIRS = edge_pairs(hands["R"].faces)
     out = {}
     for wname, pname, pose in all_poses():
         h = hands[pose["hand"]]
@@ -2037,10 +2107,16 @@ def posed_check():
                 key = "%s %s|%s|%s" % (kind, dom[0][t][:-2], REGIONS[reg[tpoly[t]]], "pal" if palm_t[t] else "dor")
                 HIST[key] = HIST.get(key, 0) + 1
         FLIPS["%s/%s" % (wname, pname)] = flip | ((ratio < 0.33) & vis)
+        # round 2 (review: shading facets inside the outline are not measured): the angle between the posed
+        # normals of neighbouring visible triangles, p99 and the share over 40 degrees, against rest
+        dih = dihedral(n1, EDGE_PAIRS, vis)
+        dih0 = dihedral(n0, EDGE_PAIRS, vis)
         out["%s/%s" % (wname, pname)] = {
             "under_half": int(((ratio < 0.5) & vis).sum()), "under_third": int(((ratio < 0.33) & vis).sum()),
             "flipped": int(flip.sum()), "min_ratio": round(float(ratio[vis].min()), 3),
             "p1_ratio": round(float(np.percentile(ratio[vis], 1)), 3),
+            "dihedral_p99_deg": round(float(np.percentile(dih, 99)), 1), "dihedral_rest_p99_deg": round(float(np.percentile(dih0, 99)), 1),
+            "dihedral_over40_pct": round(100.0 * float((dih > 40).mean()), 2),
             "worst_bones": sorted(set(dom[0][(ratio < 0.5) & vis].tolist()))[:6]}
     return out
 
@@ -2078,7 +2154,45 @@ def weapon_surface(wname):
     for o in new:
         bpy.data.objects.remove(o, do_unlink=True)
     V, F = np.concatenate(V), np.concatenate(F)
+    WEAPON_MESH[wname] = (V, F)
     return BVHTree.FromPolygons([tuple(v) for v in V], [tuple(int(i) for i in f) for f in F])
+
+
+WEAPON_MESH = {}
+PENETRATION = {}
+
+
+def penetration(posed, faces, bvh_w, V, F):
+    """Hand against weapon in one pose (round 2, review: the WaspVK9 index went through the trigger guard
+    unseen by any check): the posed hand's and the weapon's triangles that intersect (BVH overlap), and the
+    depth (mm) of the deepest vertex of an intersecting triangle inside the other surface, both ways (a hand
+    vertex under the weapon's nearest face, a weapon vertex under the hand's). Depth is along the nearest
+    face's normal, so it is the clearance a fix has to make up."""
+    hb = BVHTree.FromPolygons([tuple(v) for v in posed], [tuple(int(i) for i in f) for f in faces])
+    pairs = bvh_w.overlap(hb)
+    if not pairs:
+        return {"tris": 0, "depth_mm": 0.0}
+    ih = sorted(set(p_[1] for p_ in pairs))
+    iw = sorted(set(p_[0] for p_ in pairs))
+    depth, where = 0.0, None
+    # sample points on each intersecting triangle (corners, edge midpoints, inner points): a thin part can
+    # cross a finger between its vertices with none of its own corners inside
+    bary = np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1], [.5, .5, 0], [0, .5, .5], [.5, 0, .5], [1 / 3, 1 / 3, 1 / 3],
+                     [2 / 3, 1 / 6, 1 / 6], [1 / 6, 2 / 3, 1 / 6], [1 / 6, 1 / 6, 2 / 3]])
+    # the weapon's triangles wind inwards in Unity numbers (the import's BM has determinant -1; glove_contact
+    # reads them the same way), the hand's outwards
+    for pts, tree, sgn, src in ((np.einsum("kj,tjc->tkc", bary, np.asarray(posed)[faces[ih]]).reshape(-1, 3), bvh_w, 1.0, "hand"),
+                                (np.einsum("kj,tjc->tkc", bary, np.asarray(V)[F[iw]]).reshape(-1, 3), hb, -1.0, "weapon")):
+        for q in pts:
+            loc, nn, _, _ = tree.find_nearest(Vector(q), 0.03)
+            if loc is not None:
+                d = sgn * float(np.dot(q - np.array(loc), np.array(nn)))
+                if d > depth:
+                    depth, where = d, (src, q)
+    out = {"tris": len(ih), "depth_mm": round(depth * 1000.0, 2)}
+    if where is not None:
+        out["deepest"] = {"from": where[0], "at_m": [round(float(c), 4) for c in where[1]]}
+    return out
 
 
 def glove_contact(near_mm=1.5, far_mm=6.0):
@@ -2108,6 +2222,7 @@ def glove_contact(near_mm=1.5, far_mm=6.0):
                     c[i] = float(np.clip((far_mm - d) / (far_mm - near_mm), 0, 1))
             ch = 0 if pname.startswith("grip") else (1 if pname.startswith("support") else 2)
             out[:, ch] = np.maximum(out[:, ch], c)
+            PENETRATION["%s/%s" % (wname, pname)] = penetration(posed, h.faces, bvh, *WEAPON_MESH[wname])
             per["%s/%s" % (wname, pname)] = int((c > 0.5).sum())
     return out, per
 
@@ -2401,7 +2516,7 @@ def floater_labels(o, label, f=None):
 
 BAKE_PARTS = {"main": "main", "strap": "main", "tab": "main", "thumb": "thumb", "sleeve": "sleeve",
               "sleeve_tab": "sleeve", **{f: f for f in FINGERS}}
-REPORT = {"name": NAME, "stage": STAGE}
+REPORT = {"name": NAME, "stage": STAGE, "open_edges": OPEN_EDGES}
 
 
 def triangulate(o):
@@ -2429,14 +2544,61 @@ def set_coords(o, co_m):
     o.data.update()
 
 
-def split_by_part(src, name_fmt, part_attr="part"):
-    """Copies of src, one per bake part, keeping only that part's faces."""
+def split_by_part(src, name_fmt, part_attr="part", keep_normals=False, overlap_mm=0.0):
+    """Copies of src, one per bake part, keeping only that part's faces.
+
+    keep_normals (the lows, round 2): each piece keeps the whole mesh's vertex normals as custom normals,
+    so its tangent frame and its cage rays at a part border are the shipped mesh's (a piece's own normals
+    at an open border lean outwards: the bake then disagreed with the game's shading along every finger
+    root, the thumb's root and the strap, the 'part-border creases' of the round 2 review).
+    overlap_mm (the highs, round 2): each piece also keeps the neighbouring parts' faces within overlap_mm
+    of the border it shares with them, so a cage ray from a low texel next to the border still meets the
+    high (round 1 left the high cut exactly at the border: misses and sideways normals at every finger
+    root and round the thumb, most of the 0.33 % bake error)."""
     me = src.data
     pa = np.empty(len(me.polygons), dtype=np.int64)
     me.attributes[part_attr].data.foreach_get("value", pa)
+    bp_of = {PARTS.index(q): b for q, b in BAKE_PARTS.items()}
+    fbp = np.array([bp_of.get(int(v), "") for v in pa])
+    if keep_normals:
+        nv = np.empty(len(me.vertices) * 3)
+        me.vertices.foreach_get("normal", nv)
+        if "n_full" in me.attributes:
+            me.attributes.remove(me.attributes["n_full"])
+        me.attributes.new("n_full", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", nv)
+    extra = {}
+    if overlap_mm > 0:
+        ls = np.empty(len(me.polygons), dtype=np.int64)
+        me.polygons.foreach_get("loop_start", ls)
+        lt = np.empty(len(me.polygons), dtype=np.int64)
+        me.polygons.foreach_get("loop_total", lt)
+        lv = np.empty(len(me.loops), dtype=np.int64)
+        me.loops.foreach_get("vertex_index", lv)
+        co = np.empty(len(me.vertices) * 3)
+        me.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3) * 1000.0
+        fv = np.repeat(np.arange(len(pa)), lt)
+        vparts = {}
+        for f_, v_ in zip(fbp[fv], lv):
+            vparts.setdefault(int(v_), set()).add(f_)
+        cen = np.add.reduceat(co[lv], ls) / lt[:, None]
+        from mathutils.kdtree import KDTree as _KD
+        for bp in sorted(set(BAKE_PARTS.values())):
+            border = [v for v, ps in vparts.items() if bp in ps and len(ps) > 1]
+            if not border:
+                continue
+            kd = _KD(len(border))
+            for i, v in enumerate(border):
+                kd.insert(Vector(co[v]), i)
+            kd.balance()
+            nbr = set(q for v in border for q in vparts[v]) - {bp}
+            cand = np.nonzero(np.isin(fbp, list(nbr)))[0]
+            extra[bp] = np.array([f for f in cand if kd.find(Vector(cen[f]))[2] <= overlap_mm], dtype=np.int64)
     out = {}
     for bp in sorted(set(BAKE_PARTS.values())):
-        keep = np.isin(pa, [PARTS.index(q) for q, b in BAKE_PARTS.items() if b == bp])
+        keep = fbp == bp
+        if bp in extra and len(extra[bp]):
+            keep[extra[bp]] = True
         o = src.copy()
         o.data = src.data.copy()
         o.name = o.data.name = name_fmt % bp
@@ -2448,8 +2610,17 @@ def split_by_part(src, name_fmt, part_attr="part"):
         bm_.to_mesh(o.data)
         bm_.free()
         o.data.update()
+        if keep_normals:
+            n_ = np.empty(len(o.data.vertices) * 3)
+            o.data.attributes["n_full"].data.foreach_get("vector", n_)
+            o.data.normals_split_custom_set_from_vertices([tuple(v) for v in n_.reshape(-1, 3)])
+            o.data.update()
         o["part"] = bp
         out[bp] = o
+    if keep_normals:
+        me.attributes.remove(me.attributes["n_full"])
+    log("split %s: %s" % (name_fmt % "*", ", ".join("%s %d faces (+%d overlap)" % (
+        bp, len(o.data.polygons), len(extra.get(bp, []))) for bp, o in out.items())))
     return out
 
 
@@ -2616,6 +2787,9 @@ if STAGE == "geo":
 # ---------------------------------------------------------------- floaters, contact, label bake, bake.blend
 FLO = floaters()
 CONTACT, REPORT["contact_vertices"] = glove_contact()
+REPORT["penetration"] = PENETRATION
+for k, v in PENETRATION.items():
+    log("penetration %-28s %4d hand triangles through the weapon, deepest %.2f mm" % (k, v["tris"], v["depth_mm"]))
 log("glove contact: %s" % REPORT["contact_vertices"])
 from mathutils.kdtree import KDTree  # noqa: E402
 kdt = KDTree(len(co_low_mm))
@@ -2639,8 +2813,10 @@ attr_float_color(high, "lab1", np.stack([HSEAM_A / 2000.0 + 0.5, hc[:, 0], hc[:,
 attr_float_color(high, "lab2", np.stack([hc[:, 2], np.zeros(len(hc)), np.zeros(len(hc))], 1))
 attr_float_color(high, "lab3", np.stack([HPU / 2000.0 + 0.5, HPV / 2000.0 + 0.5, HPW], 1))
 # pieces per bake part: the fabric high split by part, the floaters copied to every part they overlap
-LOWS = split_by_part(low, "%s_low")
-HIGHS = split_by_part(high, "%s_high")
+# round 2: the low is triangulated before the split, as it ships, so the bake's tangent frames are the game's
+triangulate(low)
+LOWS = split_by_part(low, "%s_low", keep_normals=True)
+HIGHS = split_by_part(high, "%s_high", overlap_mm=float(opt("--high-overlap", 5.0)))
 highs_of = {bp: [h] for bp, h in HIGHS.items()}
 for k, (fo, bp0, label) in enumerate(FLO):
     f = bp0 if label in ("pad", "rib") else None
