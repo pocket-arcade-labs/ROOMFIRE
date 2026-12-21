@@ -388,19 +388,46 @@ namespace Roomfire.EditorTools
         public const string HandsArt = Root + "/Art/Hands/";
         public const string HandRigPath = Root + "/Data/HandRig.asset";
 
-        /// <summary>Generated micro-surface normal (tools/lighting) for the weapon shader's high tier.</summary>
-        public const string WeaponDetailNormal = Root + "/Art/Shared/RoomfireMicroDetail_Normal.png";
+        /// <summary>
+        /// The weapon shader's tiling detail normals (tools/art/texture/detail_normals.py): grain, stipple
+        /// and grit, a three-slice Texture2DArray (ArtImportRules), picked per texel by the v2 maps'
+        /// MetallicSmoothness.B or per material on the v1 maps (DECISIONS 118).
+        /// </summary>
+        public const string WeaponDetailNormals = Root + "/Art/Shared/RoomfireDetail_Normals.png";
+        /// <summary>Surface one detail tile covers (detail_normals.json tile_mm; repo_checks compares them).</summary>
+        public const float DetailTileMm = 8f;
+        /// <summary>Per detail class (x grain, y stipple, z grit): the slope scale of each slice, as the
+        /// shader's _DetailStrengths default and detail_normals.json's shader_strength.</summary>
+        public static readonly Vector4 DetailStrengths = new Vector4(0.07f, 0.12f, 0.15f, 0f);
+        /// <summary>
+        /// The v1 maps' cap (_SmoothnessMax): no covered texel of a v1 map reaches it (p99 0.58), but their
+        /// uncovered gutters hold smoothness 1.0, which mips bleed into island edges. v2 maps (rig.json
+        /// "detailMask") are composed with filled gutters and run uncapped under the specular AA.
+        /// </summary>
+        public const float V1SmoothnessMax = 0.7f;
 
         /// <summary>
-        /// Roomfire/Weapon look values, the same as the shader's own defaults (DECISIONS 63), written
+        /// Roomfire/Weapon look values, the same as the shader's own defaults (DECISIONS 63, 118), written
         /// on every run so the materials are deterministic. Tune here, then re-run Setup Project.
         /// </summary>
         private static readonly (string Name, float Value)[] WeaponLook =
         {
-            ("_SmoothnessMax", 0.7f), ("_HighlightKnee", 0.55f), ("_RimStrength", 0.25f), ("_RimPower", 8f),
-            ("_GrainBright", 0.008f), ("_GrainDark", 0.035f), ("_DetailNormalMapScale", 0.35f), ("_DetailTiling", 8f),
+            ("_SmoothnessMax", 1f), ("_SpecularAAVariance", 0.15f), ("_SpecularAAThreshold", 0.2f),
+            ("_HighlightKnee", 0.55f), ("_RimStrength", 0.25f), ("_RimPower", 8f),
+            ("_GrainBright", 0.008f), ("_GrainDark", 0.035f), ("_DetailNormalMapScale", 1f),
             ("_SkyOcclusion", 0.4f), ("_OverheadOcclusion", 0.25f),
         };
+
+        /// <summary>
+        /// What a model's rig file says about its maps. "detailMask": true marks v2 maps (art pipeline v2,
+        /// compose.py): MetallicSmoothness.B is the detail class and the gutters are filled. Any other
+        /// rig file is v1: B holds something else, so the material picks one class for the whole model.
+        /// </summary>
+        [System.Serializable]
+        private sealed class ArtShadingFile
+        {
+            public bool detailMask;
+        }
 
         /// <summary>
         /// Hooks the Blender exports (tools/art/blender) into the weapon definitions: a material on the
@@ -418,10 +445,9 @@ namespace Roomfire.EditorTools
                 Debug.LogWarning("[ROOMFIRE] " + RuntimeMaterials.WeaponShader + " " + problem + "; weapon materials use URP Lit.");
                 weaponShader = Shader.Find(RuntimeMaterials.LitShader);
             }
-            float smoothnessCap = 1f;
-            foreach (var (name, value) in WeaponLook) if (name == "_SmoothnessMax") smoothnessCap = value;
-            var detail = AssetDatabase.LoadAssetAtPath<Texture2D>(WeaponDetailNormal);
-            var hands = HandRigAsset(weaponShader, onLit, smoothnessCap, detail);
+            var detail = AssetDatabase.LoadAssetAtPath<Texture2DArray>(WeaponDetailNormals);
+            if (detail == null) Debug.LogWarning("[ROOMFIRE] " + WeaponDetailNormals + " is not a Texture2DArray (ArtImportRules); weapons have no detail normal.");
+            var hands = HandRigAsset(weaponShader, onLit, detail);
 
             foreach (var (id, art) in WeaponArtFolders)
             {
@@ -430,7 +456,7 @@ namespace Roomfire.EditorTools
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
                 if (model == null) continue;
 
-                ArtMaterial(dir, art, fbx, weaponShader, onLit, smoothnessCap, detail);
+                ArtMaterial(dir, art, fbx, weaponShader, onLit, detail, 1f);
 
                 string defPath = $"{Root}/Data/Weapons/{WeaponCatalog.DisplayNames[id].Replace(' ', '_')}.asset";
                 var def = AssetDatabase.LoadAssetAtPath<WeaponDefinition>(defPath);
@@ -464,10 +490,15 @@ namespace Roomfire.EditorTools
         /// <summary>
         /// The material of one exported model (a weapon or the hands): Roomfire/Weapon (URP Lit inputs;
         /// stock Lit when <paramref name="onLit"/>) from the baked maps beside it, remapped onto the FBX
-        /// slot named <paramref name="art"/>.
+        /// slot named <paramref name="art"/>. The detail normals: the class from MetallicSmoothness.B on
+        /// v2 maps, else <paramref name="v1DetailClass"/> for the whole model; tiled so one tile covers
+        /// <see cref="DetailTileMm"/> of the model's surface (<see cref="DetailTiling"/>).
         /// </summary>
-        private static void ArtMaterial(string dir, string art, string fbx, Shader weaponShader, bool onLit, float smoothnessCap, Texture2D detail)
+        private static void ArtMaterial(string dir, string art, string fbx, Shader weaponShader, bool onLit, Texture2DArray detail, float v1DetailClass)
         {
+            string rigPath = dir + art + ".rig.json";
+            bool v2 = File.Exists(rigPath) && JsonUtility.FromJson<ArtShadingFile>(File.ReadAllText(rigPath)).detailMask;
+            float cap = v2 ? 1f : V1SmoothnessMax;
             string matPath = dir + art + ".mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
             if (mat == null)
@@ -489,17 +520,22 @@ namespace Roomfire.EditorTools
             // slot at that texture and ships no _Occlusion.png.
             var occlusion = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + art + "_Occlusion.png");
             mat.SetTexture("_OcclusionMap", occlusion != null ? occlusion : metallicSmoothness);
-            // Roomfire/Weapon: smoothness = min(map alpha, _SmoothnessMax). Lit has no cap, so on Lit
-            // the scale carries it (map alpha x cap), as in RuntimeMaterials.LitFallback.
-            mat.SetFloat("_Smoothness", onLit ? smoothnessCap : 1f);
+            // Roomfire/Weapon: smoothness = min(map alpha, _SmoothnessMax), then the specular AA. Lit has
+            // neither, so on Lit the scale carries both, as in RuntimeMaterials.LitFallback.
+            mat.SetFloat("_Smoothness", onLit ? Mathf.Min(cap, RuntimeMaterials.LitSmoothnessMax) : 1f);
             mat.SetFloat("_SmoothnessTextureChannel", 0f);
             mat.SetFloat("_OcclusionStrength", 1f);
             mat.EnableKeyword("_NORMALMAP");
             mat.EnableKeyword("_METALLICSPECGLOSSMAP");
             mat.EnableKeyword("_OCCLUSIONMAP");
             foreach (var (name, value) in WeaponLook) mat.SetFloat(name, value);
+            mat.SetFloat("_SmoothnessMax", cap);
             mat.SetColor("_RimColor", Color.white);
-            mat.SetTexture("_DetailNormalMap", detail);
+            mat.SetTexture("_DetailNormalArray", detail);
+            mat.SetVector("_DetailStrengths", DetailStrengths);
+            mat.SetFloat("_DetailMaskFromMap", v2 ? 1f : 0f);
+            mat.SetFloat("_DetailClass", v1DetailClass);
+            mat.SetFloat("_DetailTiling", DetailTiling(AssetDatabase.LoadAssetAtPath<GameObject>(fbx), art));
             if (detail != null) mat.EnableKeyword("_ROOMFIRE_DETAIL");
             else mat.DisableKeyword("_ROOMFIRE_DETAIL");
             EditorUtility.SetDirty(mat);
@@ -510,6 +546,62 @@ namespace Roomfire.EditorTools
             {
                 importer.AddRemap(slot, mat);
                 importer.SaveAndReimport();
+            }
+        }
+
+        /// <summary>
+        /// Detail repeats per UV unit so one tile covers <see cref="DetailTileMm"/> of the model: the
+        /// area-weighted median, over every triangle of every mesh in the imported model, of the surface
+        /// length a UV unit spans (sqrt(3D area / UV area), metres to millimetres), over the tile. The
+        /// v1 weapons measure 446 to 1005 mm per UV unit (tiling 56 to 126). Falls back to the shader's
+        /// default 90 when the model has no measurable triangles.
+        /// </summary>
+        internal static float DetailTiling(GameObject model, string art)
+        {
+            const float fallback = 90f;
+            if (model == null) return fallback;
+            var samples = new System.Collections.Generic.List<(float MmPerUv, float Area)>();
+            var root = model.transform.worldToLocalMatrix;
+            foreach (var mf in model.GetComponentsInChildren<MeshFilter>(true))
+                MeasureUvDensity(mf.sharedMesh, root * mf.transform.localToWorldMatrix, samples);
+            foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                MeasureUvDensity(smr.sharedMesh, root * smr.transform.localToWorldMatrix, samples);
+            if (samples.Count == 0)
+            {
+                Debug.LogWarning($"[ROOMFIRE] {art}: no triangles with UVs to measure; detail tiling {fallback}.");
+                return fallback;
+            }
+            samples.Sort((a, b) => a.MmPerUv.CompareTo(b.MmPerUv));
+            float total = 0f;
+            foreach (var x in samples) total += x.Area;
+            float half = total * 0.5f, run = 0f;
+            foreach (var x in samples)
+            {
+                run += x.Area;
+                if (run >= half) return Mathf.Round(x.MmPerUv / DetailTileMm * 10f) / 10f;
+            }
+            return fallback;
+        }
+
+        private static void MeasureUvDensity(Mesh mesh, Matrix4x4 toModel, System.Collections.Generic.List<(float, float)> samples)
+        {
+            if (mesh == null) return;
+            var v = mesh.vertices;
+            var uv = mesh.uv;
+            if (uv == null || uv.Length != v.Length) return;
+            for (int sub = 0; sub < mesh.subMeshCount; sub++)
+            {
+                if (mesh.GetTopology(sub) != MeshTopology.Triangles) continue;
+                var t = mesh.GetTriangles(sub);
+                for (int i = 0; i + 2 < t.Length; i += 3)
+                {
+                    Vector3 a = toModel.MultiplyPoint3x4(v[t[i]]), b = toModel.MultiplyPoint3x4(v[t[i + 1]]), c = toModel.MultiplyPoint3x4(v[t[i + 2]]);
+                    float area3 = 0.5f * Vector3.Cross(b - a, c - a).magnitude;
+                    Vector2 p = uv[t[i]], q = uv[t[i + 1]], r = uv[t[i + 2]];
+                    float areaUv = 0.5f * Mathf.Abs((q.x - p.x) * (r.y - p.y) - (r.x - p.x) * (q.y - p.y));
+                    if (area3 < 1e-12f || areaUv < 1e-12f) continue;
+                    samples.Add((Mathf.Sqrt(area3 / areaUv) * 1000f, area3));
+                }
             }
         }
 
@@ -560,14 +652,15 @@ namespace Roomfire.EditorTools
         /// bone list with parents, and every weapon's solved poses from HandPoses.json, so the game never
         /// parses JSON. Null when the hands are not built.
         /// </summary>
-        private static HandRig HandRigAsset(Shader weaponShader, bool onLit, float smoothnessCap, Texture2D detail)
+        private static HandRig HandRigAsset(Shader weaponShader, bool onLit, Texture2DArray detail)
         {
             string fbx = HandsArt + "FPHands.fbx";
             string posesPath = HandsArt + "HandPoses.json";
             string rigPath = HandsArt + "FPHands.rig.json";
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
             if (prefab == null || !File.Exists(posesPath) || !File.Exists(rigPath)) return null;
-            ArtMaterial(HandsArt, "FPHands", fbx, weaponShader, onLit, smoothnessCap, detail);
+            // v1 hands: one class, the stipple slice (leather and textile, compose.py's class 2)
+            ArtMaterial(HandsArt, "FPHands", fbx, weaponShader, onLit, detail, 2f);
             prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
 
             var hand = AssetDatabase.LoadAssetAtPath<HandRig>(HandRigPath);

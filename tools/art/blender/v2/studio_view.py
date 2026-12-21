@@ -4,7 +4,7 @@ the same millimetres per pixel and frame as the pack's rectified photo or side s
 can put it next to the photo pixel for pixel (v2/review_board.py). Run with Blender's Python (bpy):
 
     <blender python> -I studio_view.py <root> <Name> <out.png> --canvas u0,du,W,v0,dv,H
-        --frame fz,oz,fy,oy [--samples 64] [--hdri file.hdr|exr] [--smoothness-max 0.7]
+        --frame fz,oz,fy,oy [--samples 64] [--hdri file.hdr|exr] [--smoothness-max 1]
 
 <root> holds Assets/Roomfire/Art/Weapons/<Name>/ (the board passes its ASTC-decoded copy, so the render
 shows the maps as the phone decodes them). Canvas: column c is forward = u0 + du (c + 0.5) mm, row r is
@@ -12,8 +12,9 @@ up = v0 + dv (r + 0.5) mm, in the pack's frame; --frame maps it to Unity model s
 Unity z (mm) + oz, up = fy Unity y (mm) + oy (quality_gate_v2.json's "frame"). Light: a studio HDRI
 (--hdri, else Blender's bundled studio.exr) at low strength with a large soft key, a rim, a fill and a
 top light: the asset's best case, for judging shape and material against the photo. The game's
-smoothness cap (0.7) applies. An 18 % grey card (diffuse, facing the camera, in the canvas's bottom-right
-corner, outside the weapon) sets the exposure: the board scales the linear render so the card reads 0.18,
+smoothness cap is gone (DECISIONS 118: geometric specular AA instead, which acts on the normal's change
+within a pixel, and Cycles' pixel filter integrates that itself), so --smoothness-max defaults to 1. An
+18 % grey card (diffuse, facing the camera, in the canvas's bottom-right corner, outside the weapon) sets the exposure: the board scales the linear render so the card reads 0.18,
 which puts a diffuse surface at its albedo under the key, so a near-black finish reads near-black.
 Outputs: <out.png> (RGBA, Standard view, unscaled, for a quick look), <out>.npy (H x W x 4 float16,
 scene-linear, premultiplied alpha, rows top to bottom) and <out>.json (canvas, card box in pixels).
@@ -40,7 +41,7 @@ W, H = int(W), int(H)
 fz, oz, fy, oy = (float(v) for v in opt("--frame", "1,0,1,-35").split(","))
 SAMPLES = int(opt("--samples", 64))
 HDRI = opt("--hdri", None)
-SMAX = float(opt("--smoothness-max", 0.7))
+SMAX = float(opt("--smoothness-max", 1.0))
 ART = os.path.join(ROOT, "Assets", "Roomfire", "Art", "Weapons", NAME)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

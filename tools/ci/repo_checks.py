@@ -101,9 +101,12 @@ def palette_errors():
 WEAPON_SHADER = "Assets/Roomfire/Shaders/RoomfireWeapon.shader"
 PROJECT_SETUP_CS = "Assets/Roomfire/Editor/ProjectSetup.cs"
 LIGHT_MATH_CS = "Assets/Roomfire/Scripts/Core/Rules/LightMath.cs"
+RUNTIME_MATERIALS_CS = "Assets/Roomfire/Scripts/Core/RuntimeMaterials.cs"
 FP_PREVIEW = "tools/art/blender/fp_preview.py"
+DETAIL_RECIPE = "tools/art/texture/detail_normals.json"
 # Preview constant -> (shader property default, WeaponLook entry), for the material properties.
 PREVIEW_PROPERTIES = {"SMOOTHNESS_MAX": "_SmoothnessMax", "HIGHLIGHT_KNEE": "_HighlightKnee",
+                      "SPECULAR_AA_VARIANCE": "_SpecularAAVariance", "SPECULAR_AA_THRESHOLD": "_SpecularAAThreshold",
                       "RIM_STRENGTH": "_RimStrength", "RIM_POWER": "_RimPower",
                       "GRAIN_BRIGHT": "_GrainBright", "GRAIN_DARK": "_GrainDark",
                       "SKY_OCCLUSION": "_SkyOcclusion", "OVERHEAD_OCCLUSION": "_OverheadOcclusion"}
@@ -168,6 +171,45 @@ def preview_constant_errors():
             errors.append(f"{LIGHT_MATH_CS}: no const {name}")
         elif not same(pv(const), [float(m.group(1))]):
             errors.append(f"LightMath.{name} {m.group(1)} but {FP_PREVIEW} {const} {pv(const)}")
+
+    runtime = read_text(RUNTIME_MATERIALS_CS) or ""
+    m = re.search(r"const float LitSmoothnessMax\s*=\s*" + NUM + r"f\s*;", runtime)
+    if m is None:
+        errors.append(f"{RUNTIME_MATERIALS_CS}: no const LitSmoothnessMax")
+    elif not same(pv("LIT_SMOOTHNESS_MAX"), [float(m.group(1))]):
+        errors.append(f"RuntimeMaterials.LitSmoothnessMax {m.group(1)} but {FP_PREVIEW} LIT_SMOOTHNESS_MAX {pv('LIT_SMOOTHNESS_MAX')}")
+    return errors
+
+
+def detail_normal_errors():
+    """The detail normals' recipe, the shader's per-class strengths and ProjectSetup's tile size agree
+    (DECISIONS 118): detail_normals.json shader_strength per slice = _DetailStrengths' default =
+    ProjectSetup.DetailStrengths, and tile_mm = ProjectSetup.DetailTileMm."""
+    import json
+    shader, setup = read_text(WEAPON_SHADER), read_text(PROJECT_SETUP_CS)
+    try:
+        recipe = json.load(open(DETAIL_RECIPE))
+    except (OSError, ValueError) as e:
+        return [f"{DETAIL_RECIPE}: {e}"]
+    if shader is None or setup is None:
+        return [f"missing {WEAPON_SHADER} or {PROJECT_SETUP_CS}"]
+    errors = []
+    strengths = [float(sl["shader_strength"]) for sl in recipe.get("slices", [])]
+    m = re.search(r"_DetailStrengths\s*\(.*?\)\s*=\s*\(([^)]*)\)", shader)
+    if m is None:
+        errors.append(f"{WEAPON_SHADER}: no default for _DetailStrengths")
+    elif [round(v, 6) for v in _floats(m.group(1))[:len(strengths)]] != [round(v, 6) for v in strengths]:
+        errors.append(f"_DetailStrengths default ({m.group(1)}) but {DETAIL_RECIPE} shader_strength {strengths}")
+    m = re.search(r"DetailStrengths\s*=\s*new Vector4\(([^)]*)\)", setup)
+    if m is None:
+        errors.append(f"{PROJECT_SETUP_CS}: no DetailStrengths")
+    elif [round(v, 6) for v in _floats(m.group(1))[:len(strengths)]] != [round(v, 6) for v in strengths]:
+        errors.append(f"ProjectSetup.DetailStrengths ({m.group(1)}) but {DETAIL_RECIPE} shader_strength {strengths}")
+    m = re.search(r"const float DetailTileMm\s*=\s*" + NUM + r"f\s*;", setup)
+    if m is None:
+        errors.append(f"{PROJECT_SETUP_CS}: no const DetailTileMm")
+    elif abs(float(m.group(1)) - float(recipe.get("tile_mm", -1))) > 1e-6:
+        errors.append(f"ProjectSetup.DetailTileMm {m.group(1)} but {DETAIL_RECIPE} tile_mm {recipe.get('tile_mm')}")
     return errors
 
 
@@ -537,6 +579,7 @@ def main():
 
     errors.extend(palette_errors())
     errors.extend(preview_constant_errors())
+    errors.extend(detail_normal_errors())
     errors.extend(weapon_rig_errors())
     errors.extend(ui_query_errors())
     errors.extend(landscape_errors())

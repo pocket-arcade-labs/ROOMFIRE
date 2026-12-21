@@ -28,7 +28,7 @@ namespace Roomfire
         [Header("Weapon shading")]
         [Tooltip("Off: weapon materials render with stock URP Lit instead of Roomfire/Weapon. Also falls back by itself when the device cannot run the custom shader.")]
         public bool CustomWeaponShader = true;
-        [Tooltip("Auto picks High by GPU family (Apple A14 and later, Mali-G77/G78 and G710 on, Adreno 640 on, Xclipse; DECISIONS 100), else by memory (6 GB). High adds the weapon detail normal.")]
+        [Tooltip("Auto picks High by GPU family (Apple A14 and later, Mali-G77/G78 and G710 on, Adreno 640 on, Xclipse; DECISIONS 100), else by memory (6 GB). The weapon shader looks the same on both since DECISIONS 118 (its detail normals run on every tier); the tier stays for later tier-only features.")]
         public ShadingTier WeaponShadingTier = ShadingTier.Auto;
 
         [Header("Performance")]

@@ -12,9 +12,9 @@
    the camera frame of a normally lit room, and then its upper hemisphere is dimmed to 0.35
    (DECISIONS 71); the game scales it by the light level and tints it with part of the
    estimated light colour (ArLightEstimator, DECISIONS 67 and 71).
-2. Assets/Roomfire/Art/Shared/RoomfireMicroDetail_Normal.png
-   A 256 x 256 tileable micro-surface normal map (fine bead-blast grain with faint machining
-   streaks) for the weapon shader's detail normal on the high quality tier.
+   (Step 2, the procedural RoomfireMicroDetail_Normal.png the weapon shader's high tier tiled, was
+   retired by DECISIONS 118: the detail normals are now built from CC0 scans by
+   tools/art/texture/detail_normals.py and run on every tier.)
 
 Deterministic: the same script writes the same bytes. Needs numpy and Pillow.
 usage: python3 tools/lighting/make_lighting_assets.py [--preview out.png]
@@ -27,7 +27,6 @@ from PIL import Image
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 HDR_PATH = os.path.join(REPO, "Assets/Roomfire/Resources/Lighting/RoomfireInterior.hdr")
-DETAIL_PATH = os.path.join(REPO, "Assets/Roomfire/Art/Shared/RoomfireMicroDetail_Normal.png")
 
 # Room, Unity axes (+x right, +y up, +z forward), eye at the origin.
 EYE_H = 1.4
@@ -222,32 +221,6 @@ def write_hdr(path, img):
                 f.write(rle_channel(row[:, c].tobytes()))
 
 
-def tileable_noise(n, rng, falloff):
-    """Periodic noise: white noise filtered in the frequency domain (tiles by construction)."""
-    white = rng.standard_normal((n, n))
-    fx = np.fft.fftfreq(n)[None, :]
-    fy = np.fft.fftfreq(n)[:, None]
-    f = np.sqrt(fx * fx + fy * fy) + 1e-6
-    spectrum = np.fft.fft2(white) * falloff(f, fx, fy)
-    out = np.real(np.fft.ifft2(spectrum))
-    return (out - out.mean()) / (out.std() + 1e-9)
-
-
-def detail_normal(n=256):
-    rng = np.random.default_rng(7)
-    grain = tileable_noise(n, rng, lambda f, fx, fy: np.exp(-(f / 0.22) ** 2))          # bead-blast pits
-    streak = tileable_noise(n, rng, lambda f, fx, fy: np.exp(-(np.abs(fy) / 0.004) ** 2) *
-                            np.exp(-(np.abs(fx) / 0.12) ** 2))                          # machining lines along v
-    height = 0.75 * grain + 0.35 * streak
-    strength = 1.6 / n * 24.0
-    gx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * 0.5 * strength
-    gy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * 0.5 * strength
-    nrm = np.stack([-gx, gy, np.ones_like(gx)], axis=-1)   # +y up in tangent space (OpenGL/Unity)
-    nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
-    rgb = np.clip(np.round((nrm * 0.5 + 0.5) * 255.0), 0, 255).astype(np.uint8)
-    return rgb
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--preview", help="also write a tone-mapped PNG of the interior here")
@@ -258,10 +231,6 @@ def main():
     lum = room @ LUMA
     print(f"wrote {os.path.relpath(HDR_PATH, REPO)}: mean luminance {mean_luminance(room):.3f} over the sphere, "
           f"max {lum.max():.2f}")
-
-    os.makedirs(os.path.dirname(DETAIL_PATH), exist_ok=True)
-    Image.fromarray(detail_normal(), "RGB").save(DETAIL_PATH, optimize=True)
-    print(f"wrote {os.path.relpath(DETAIL_PATH, REPO)}")
 
     if args.preview:
         srgb = np.clip(room / (1.0 + room), 0, 1) ** (1 / 2.2)

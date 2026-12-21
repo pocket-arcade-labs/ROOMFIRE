@@ -62,11 +62,13 @@ backdrop photo, and composites the result over the photo in linear light as the 
     texturing; ArRig asks for automatic probes): the backdrop wrapped round the sphere through the
     camera's projection, edges extended, the back mirrored from the front, at its own linear values
     (reflectionIntensity does not scale probes, and the tint is white once a probe exists).
-  * BRDF, smoothness cap 0.7; reflection = env x EnvBRDFApprox(F0, p, N.V) (Karis' fit) x specular
+  * BRDF, geometric specular AA (alpha^2 += min(2 x 0.15 x |dN|^2, 0.2^2) from the G-buffer normal's
+    pixel-to-pixel change; the tiling detail normal is not emulated) and no smoothness cap (the shader
+    keeps one only as the v1 maps' gutter guard; --smoothness-max sets it); reflection = env x EnvBRDFApprox(F0, p, N.V) (Karis' fit) x specular
     occlusion saturate((N.V + AO)^(2^(-16 r - 1)) - 1 + AO) x horizon fade saturate(1 + 1.3 R.Ng)^2;
     highlight shoulder (knee 0.55) on the specular sum, rim 0.25 (1 - Ng.V)^8 SH(N) AO, and grain
     lerp(0.008, 0.035, 1 - L) in gamma-2 space, all as the shader writes them. --shader lit renders
-    the stock URP Lit fallback instead (smoothness = map alpha x 0.7, URP's own environment term
+    the stock URP Lit fallback instead (smoothness = map alpha x 0.7, LitSmoothnessMax; URP's own environment term
     lerp(F0, grazing, (1 - N.V)^4) / (r2 + 1) x AO, no reflection tint, shoulder, rim or grain).
   * --probe x,y;... prints, for a 9 x 9 pixel patch at each image point (top left origin), the
     output sRGB value and the shader's terms there (diffuse, reflection, rim, metallic, smoothness,
@@ -90,7 +92,7 @@ Stats (--model game): the weapon's and the hands' pixels (an object index pass, 
 are measured on the final image: CIE L* of their luminance (p10, mean, p50, p90), their share of
 the frame, and the L* of the camera feed in a 15 px ring round them and over the whole frame. One
 "[fp_preview] stats {...}" line, and --stats writes the same JSON to a file. The look-development
-switches --smoothness-max (the shader's cap, 0.7) and --reflection-scale (multiplies the fallback
+switches --smoothness-max (the shader's cap, default 1: none) and --reflection-scale (multiplies the fallback
 interior reflection) are for experiments; the defaults are the game's.
 
 Hands (--hands, on by default when Assets/Roomfire/Art/Hands/HandPoses.json has poses for the
@@ -161,8 +163,11 @@ assert REFLECTION in ("interior", "photo"), "--reflection is interior or photo"
 # The game's constants, as RoomfireWeapon.shader, ProjectSetup.WeaponLook and LightMath hold them.
 # tools/ci/repo_checks.py fails if any of these no longer matches the game's value.
 LUMA = np.array([0.2126, 0.7152, 0.0722])
-SMOOTHNESS_MAX = 0.7                          # _SmoothnessMax (the Lit copy scales smoothness by it)
+SMOOTHNESS_MAX = 1.0                          # _SmoothnessMax: no cap (v1 maps' materials set 0.7, a gutter guard)
 SMOOTHNESS_CAP = float(opt("--smoothness-max", SMOOTHNESS_MAX))   # look-development experiments only
+LIT_SMOOTHNESS_MAX = 0.7                      # RuntimeMaterials.LitSmoothnessMax: the Lit copy's smoothness scale
+SPECULAR_AA_VARIANCE = 0.15                   # _SpecularAAVariance (geometric specular AA, DECISIONS 118)
+SPECULAR_AA_THRESHOLD = 0.2                   # _SpecularAAThreshold
 REFLECTION_SCALE = float(opt("--reflection-scale", 1.0))          # x the fallback interior reflection
 STATS = opt("--stats", None)
 HIGHLIGHT_KNEE = 0.55                         # _HighlightKnee
@@ -824,7 +829,33 @@ def render_game():
     metallic = np.clip(msa[:, 0], 0, 1)
     smooth = np.clip(msa[:, 1], 0, 1)
     occlusion = np.clip(msa[:, 2], 0, 1)[:, None]
-    smooth = np.minimum(smooth, SMOOTHNESS_CAP) if SHADER == "weapon" else smooth * SMOOTHNESS_CAP
+    if SHADER == "weapon":
+        # Geometric specular AA as the shader's SpecularAntiAliasing: the shading normal's change to the
+        # next pixel (the GPU's per-quad differences, emulated by forward differences, backward at the
+        # coverage's edge, where the GPU's helper pixels would extrapolate instead) widens the lobe.
+        # The tiling detail normal is not in the G-buffer, so its share of the variance is not here.
+        nf = norm(get("nrm") @ SWAP.T)
+        inside = mask
+        var = np.zeros(mask.shape)
+        for ax in (0, 1):
+            fwd = np.zeros_like(nf)
+            ok = np.zeros(mask.shape, bool)
+            sl_a = [slice(None)] * 2
+            sl_b = [slice(None)] * 2
+            sl_a[ax], sl_b[ax] = slice(None, -1), slice(1, None)
+            pair = inside[tuple(sl_a)] & inside[tuple(sl_b)]
+            d = nf[tuple(sl_b)] - nf[tuple(sl_a)]
+            fwd[tuple(sl_a)] = np.where(pair[..., None], d, 0.0)       # forward difference
+            ok[tuple(sl_a)] = pair
+            back = np.zeros_like(nf)
+            back[tuple(sl_b)] = np.where(pair[..., None], d, 0.0)      # backward, where forward leaves
+            var += np.sum(np.where(ok[..., None], fwd, back) ** 2, -1)
+        kernel = np.minimum(2.0 * SPECULAR_AA_VARIANCE * var[mask], SPECULAR_AA_THRESHOLD ** 2)
+        smooth = np.minimum(smooth, SMOOTHNESS_CAP)
+        r = (1.0 - smooth) ** 2
+        smooth = 1.0 - np.clip(r * r + kernel, 0.0, 1.0) ** 0.25
+    else:                                                       # the Lit copy (RuntimeMaterials.LitFallback)
+        smooth = smooth * min(SMOOTHNESS_CAP, LIT_SMOOTHNESS_MAX)
 
     # Shadow: Cycles' white diffuse under a strength-1 sun is N.L / pi times the light that gets there.
     ngl = Ng @ to_light

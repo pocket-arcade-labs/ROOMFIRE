@@ -1258,7 +1258,9 @@ def main(argv=None):
 
     # ------------------------------------------------------------------ pack and write
     with Timer("write"):
-        rough = np.clip(rough, 0.3, 1.0)               # the shader's smoothness cap (0.7) until specular AA replaces it
+        # floor just under the finish table's smoothest range (brass 0.22): RoomfireWeapon has no smoothness
+        # cap since DECISIONS 118 (geometric specular AA keeps edges and sub-pixel detail from sparkling)
+        rough = np.clip(rough, 0.2, 1.0)
         alb = np.clip(alb, 0.012, 1.0)
         metal = np.clip(metal, 0, 1)
         occ = np.clip(ao[:, 0] ** 0.8 * ao[:, 1] ** 0.7 * ao[:, 2] ** 0.35, 0.2, 1.0)

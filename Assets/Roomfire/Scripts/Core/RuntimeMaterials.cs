@@ -20,8 +20,19 @@ namespace Roomfire
 
         /// <summary>Assets/Roomfire/Shaders/RoomfireWeapon.shader. Takes the URP Lit inputs, so either shader reads the same material.</summary>
         public const string WeaponShader = "Roomfire/Weapon";
-        /// <summary>Global keyword: the weapon shader samples its detail normal.</summary>
+        /// <summary>
+        /// Global keyword of the high shading tier. Roomfire/Weapon no longer reads it: the detail normal
+        /// it gated runs on every tier since DECISIONS 118 (one Texture2DArray sample). Kept as the
+        /// switch for a later tier-only feature, and the tier stays in the telemetry export.
+        /// </summary>
         public const string HighTierKeyword = "ROOMFIRE_TIER_HIGH";
+        /// <summary>
+        /// Smoothness scale of a weapon material's URP Lit copy (map alpha x this, at most the material's
+        /// _SmoothnessMax). Lit has neither the cap nor the weapon shader's geometric specular AA, so its
+        /// copy stays as satin as the 0.7 cap kept every weapon before DECISIONS 118. fp_preview's
+        /// LIT_SMOOTHNESS_MAX is checked against it (tools/ci/repo_checks.py).
+        /// </summary>
+        public const float LitSmoothnessMax = 0.7f;
         /// <summary>Generated interior (tools/lighting), the reflection metal falls back to; tinted by the light estimate.</summary>
         public const string InteriorCubemapResource = "Lighting/RoomfireInterior";
         /// <summary>Global 0..1: 0 in a well-lit room, 1 in a dark one. Drives the weapon grain.</summary>
@@ -144,7 +155,8 @@ namespace Roomfire
 
         /// <summary>
         /// A URP Lit copy of a weapon material. Lit reads the same textures and values; it has no
-        /// smoothness cap, so its smoothness scale takes the cap instead (map alpha x cap).
+        /// smoothness cap and no specular AA, so its smoothness scale takes the place of both (map alpha
+        /// x min(cap, <see cref="LitSmoothnessMax"/>)).
         /// </summary>
         public static Material LitFallback(Material source)
         {
@@ -153,7 +165,7 @@ namespace Roomfire
             lit = new Material(source) { name = source.name + " (Lit)" };
             lit.shader = _lit;
             float cap = source.HasProperty("_SmoothnessMax") ? source.GetFloat("_SmoothnessMax") : 1f;
-            if (source.HasProperty("_Smoothness")) lit.SetFloat("_Smoothness", source.GetFloat("_Smoothness") * cap);
+            if (source.HasProperty("_Smoothness")) lit.SetFloat("_Smoothness", source.GetFloat("_Smoothness") * Mathf.Min(cap, LitSmoothnessMax));
             SetKeyword(lit, "_NORMALMAP", lit.GetTexture("_BumpMap") != null);
             SetKeyword(lit, "_METALLICSPECGLOSSMAP", lit.GetTexture("_MetallicGlossMap") != null);
             SetKeyword(lit, "_OCCLUSIONMAP", lit.GetTexture("_OcclusionMap") != null);

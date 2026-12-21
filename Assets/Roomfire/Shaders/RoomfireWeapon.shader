@@ -8,7 +8,14 @@
 //
 // On top of URP's own BRDF (GGX direct specular, the same reflection probe blending) it adds these,
 // all on the virtual object only, never on the camera frame:
-//   1. Smoothness cap (_SmoothnessMax, 0.7): no mirror patches on a satin weapon finish.
+//   1. Geometric specular anti-aliasing (DECISIONS 118, in place of the 0.7 smoothness cap of
+//      DECISIONS 63): the screen-space change of the shading normal (geometry, normal map and detail)
+//      widens the GGX lobe, alpha^2 += min(2 * _SpecularAAVariance * (|ddx N|^2 + |ddy N|^2),
+//      _SpecularAAThreshold^2) (Kaplanyan et al. 2016, Tokuyoshi 2019; HDRP's NormalFiltering), so
+//      highlights on thin rails, edges and sub-pixel detail stop sparkling while flat smooth faces
+//      keep their sheen. _SmoothnessMax (default 1, no cap) is left only as a guard for the v1 maps,
+//      whose uncovered gutters hold smoothness 1.0 that mips bleed into island edges (ProjectSetup
+//      sets 0.7 there; no covered texel of a v1 map reaches it).
 //   2. Soft highlight shoulder on the specular sum: identity up to _HighlightKnee, then an exponential
 //      roll-off towards 1.0, so hot spots roll off instead of clipping (HDR and tone mapping are off).
 //   3. Thin rim: (1 - N.V)^_RimPower on the geometric normal, lit by the ambient probe at that normal,
@@ -26,8 +33,15 @@
 //      probe is scaled by lerp(1, _SkyOcclusion, saturate(N.y)) and the main light by
 //      lerp(1, _OverheadOcclusion, saturate(L.y)), so up-facing parts are lit less from above while
 //      side and down faces keep the room's light. Additional lights (the muzzle flash) are left as they are.
-// The detail normal (_DetailNormalMap) is only sampled on the high quality tier (ROOMFIRE_TIER_HIGH,
-// a global keyword set by RuntimeMaterials) and only when the material has one (_ROOMFIRE_DETAIL).
+//   7. Tiling detail normals on every quality tier (DECISIONS 118): one Texture2DArray sample
+//      (_DetailNormalArray: grain, stipple, grit, tools/art/texture/detail_normals.py) whose slice is
+//      the detail class, round(MetallicSmoothness.B * 3) on the v2 maps (_DetailMaskFromMap = 1;
+//      compose.py writes 0 none, 1/3 grain, 2/3 stipple, 1 grit) or the material's _DetailClass on
+//      maps whose B holds something else. Each class has its own strength (_DetailStrengths), class 0
+//      none; the sample is taken every pixel (no branch), blended onto the map's normal by RNM.
+//      Only when the material has the array (_ROOMFIRE_DETAIL) and a normal map (tangents).
+// ROOMFIRE_TIER_HIGH (the global quality-tier keyword RuntimeMaterials sets) no longer changes this
+// shader: the detail it gated now runs on every tier, so the tier variant is gone.
 //
 // docs/DECISIONS.md entries 63 and 67 write the full model out as formulas.
 Shader "Roomfire/Weapon"
@@ -49,12 +63,17 @@ Shader "Roomfire/Weapon"
         _OcclusionStrength("Occlusion Strength", Range(0.0, 1.0)) = 1.0
         _OcclusionMap("Occlusion (G)", 2D) = "white" {}
 
-        [Normal] _DetailNormalMap("Detail Normal (high tier)", 2D) = "bump" {}
-        _DetailNormalMapScale("Detail Normal Scale", Range(0.0, 2.0)) = 0.35
-        _DetailTiling("Detail Tiling", Float) = 8.0
+        [NoScaleOffset] _DetailNormalArray("Detail Normals (array: grain, stipple, grit)", 2DArray) = "" {}
+        _DetailNormalMapScale("Detail Normal Scale (all classes)", Range(0.0, 2.0)) = 1.0
+        _DetailStrengths("Detail Strength per class (x grain, y stipple, z grit)", Vector) = (0.07, 0.12, 0.15, 0)
+        _DetailTiling("Detail Tiling (repeats per UV unit)", Float) = 90.0
+        _DetailClass("Detail Class without a mask (0 none, 1 grain, 2 stipple, 3 grit)", Range(0.0, 3.0)) = 1.0
+        _DetailMaskFromMap("Detail Class from MetallicSmoothness.B (v2 maps)", Range(0.0, 1.0)) = 0.0
 
         [Header(ROOMFIRE look)]
-        _SmoothnessMax("Smoothness Cap", Range(0.0, 1.0)) = 0.7
+        _SmoothnessMax("Smoothness Cap (v1 maps' gutter guard)", Range(0.0, 1.0)) = 1.0
+        _SpecularAAVariance("Specular AA Screen-space Variance", Range(0.0, 1.0)) = 0.15
+        _SpecularAAThreshold("Specular AA Threshold", Range(0.0, 1.0)) = 0.2
         _HighlightKnee("Highlight Shoulder Knee", Range(0.2, 0.95)) = 0.55
         _RimColor("Rim Colour", Color) = (1,1,1,1)
         _RimStrength("Rim Strength", Range(0.0, 2.0)) = 0.25
@@ -95,9 +114,14 @@ Shader "Roomfire/Weapon"
             half _Metallic;
             half _BumpScale;
             half _OcclusionStrength;
+            half4 _DetailStrengths;
             half _DetailNormalMapScale;
             float _DetailTiling;
+            half _DetailClass;
+            half _DetailMaskFromMap;
             half _SmoothnessMax;
+            half _SpecularAAVariance;
+            half _SpecularAAThreshold;
             half _HighlightKnee;
             half _RimStrength;
             half _RimPower;
@@ -133,9 +157,6 @@ Shader "Roomfire/Weapon"
             #pragma shader_feature_local_fragment _OCCLUSIONMAP
             #pragma shader_feature_local_fragment _ROOMFIRE_DETAIL
 
-            // Quality tier (global, set once at start by RuntimeMaterials.ConfigureWeaponShading)
-            #pragma multi_compile_fragment _ ROOMFIRE_TIER_HIGH
-
             // URP lighting, as Lit declares it for the Forward and Forward+ paths
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
@@ -152,7 +173,7 @@ Shader "Roomfire/Weapon"
 
             TEXTURE2D(_MetallicGlossMap);   SAMPLER(sampler_MetallicGlossMap);
             TEXTURE2D(_OcclusionMap);       SAMPLER(sampler_OcclusionMap);
-            TEXTURE2D(_DetailNormalMap);    SAMPLER(sampler_DetailNormalMap);
+            TEXTURE2D_ARRAY(_DetailNormalArray); SAMPLER(sampler_DetailNormalArray);
 
             // 0 in a well-lit room, 1 in a dark one. Global, written by ArLightEstimator; 0 when unset.
             half _RoomfireDarkness;
@@ -254,6 +275,22 @@ Shader "Roomfire/Weapon"
                 return h * h;
             }
 
+            // Geometric specular anti-aliasing (Kaplanyan, Hill, Patney and Lefohn 2016; Tokuyoshi and
+            // Kaplanyan 2019; Core RP's NormalFiltering): the variance of the shading normal across the
+            // pixel, from its screen-space derivatives, added to the GGX alpha^2 and clamped. Float maths:
+            // a pixel's normal change can be under half's resolution near 1.
+            half SpecularAntiAliasing(half perceptualSmoothness, float3 normalWS)
+            {
+                float3 du = ddx(normalWS);
+                float3 dv = ddy(normalWS);
+                float variance = float(_SpecularAAVariance) * (dot(du, du) + dot(dv, dv));
+                float kernel = min(2.0 * variance, float(_SpecularAAThreshold) * float(_SpecularAAThreshold));
+                float perceptualRoughness = 1.0 - float(perceptualSmoothness);
+                float roughness = perceptualRoughness * perceptualRoughness;
+                float roughness2 = saturate(roughness * roughness + kernel);
+                return half(1.0 - sqrt(sqrt(roughness2)));
+            }
+
             void InitializeWeaponSurface(float2 uv, out SurfaceData s)
             {
                 s = (SurfaceData)0;
@@ -261,10 +298,12 @@ Shader "Roomfire/Weapon"
                 s.albedo = albedoAlpha.rgb * _BaseColor.rgb;
                 s.alpha = half(1.0);
 
+                half detailClass = _DetailClass;
             #if defined(_METALLICSPECGLOSSMAP)
                 half4 mg = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, uv);
                 s.metallic = mg.r;
                 s.smoothness = mg.a * _Smoothness;
+                detailClass = lerp(detailClass, round(mg.b * half(3.0)), _DetailMaskFromMap);
             #else
                 s.metallic = _Metallic;
                 s.smoothness = _Smoothness;
@@ -280,9 +319,15 @@ Shader "Roomfire/Weapon"
             #endif
 
                 s.normalTS = SampleNormal(uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
-            #if defined(_NORMALMAP) && defined(_ROOMFIRE_DETAIL) && defined(ROOMFIRE_TIER_HIGH)
-                half4 packedDetail = SAMPLE_TEXTURE2D(_DetailNormalMap, sampler_DetailNormalMap, uv * _DetailTiling);
-                half3 detailTS = UnpackNormalScale(packedDetail, _DetailNormalMapScale);
+            #if defined(_NORMALMAP) && defined(_ROOMFIRE_DETAIL)
+                // One array sample whatever the class (slice 0 for class 0, at strength 0): no branch,
+                // so the derivatives of uv stay valid and every pixel costs the same.
+                half3 classOf = saturate(half(1.0) - abs(detailClass.xxx - half3(1.0, 2.0, 3.0)));
+                half detailStrength = dot(_DetailStrengths.xyz, classOf) * _DetailNormalMapScale;
+                half slice = max(detailClass - half(1.0), half(0.0));
+                half3 packedDetail = SAMPLE_TEXTURE2D_ARRAY(_DetailNormalArray, sampler_DetailNormalArray, uv * _DetailTiling, slice).rgb;
+                // Default-type texture (no platform swizzle): xy = rgb * 2 - 1, slope scaled, z rebuilt
+                half3 detailTS = normalize(half3((packedDetail.xy * half(2.0) - half(1.0)) * detailStrength, half(1.0)));
                 s.normalTS = normalize(BlendNormalRNM(normalize(s.normalTS), detailTS));
             #endif
                 s.emission = half3(0.0, 0.0, 0.0);
@@ -326,6 +371,8 @@ Shader "Roomfire/Weapon"
                 inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
                 inputData.bakedGI = SampleSHPixel(input.vertexSH, inputData.normalWS);
                 inputData.shadowMask = half4(1, 1, 1, 1);
+
+                surfaceData.smoothness = SpecularAntiAliasing(surfaceData.smoothness, inputData.normalWS);
 
                 BRDFData brdfData;
                 InitializeBRDFData(surfaceData, brdfData);
