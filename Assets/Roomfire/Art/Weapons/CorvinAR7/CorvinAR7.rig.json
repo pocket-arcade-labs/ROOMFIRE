@@ -3,10 +3,10 @@
   "muzzle": [
     0.0,
     0.035,
-    0.5024
+    0.5166
   ],
-  "lengthM": 0.7745,
-  "triangles": 14690,
+  "lengthM": 0.8205,
+  "triangles": 11990,
   "hip": [
     0.1846,
     -0.1344,
@@ -56,65 +56,127 @@
     {
       "name": "receiver_upper",
       "node": "CorvinAR7_LOD0",
-      "finish": "anod",
-      "triangles": 1274
+      "finish": "anod_hardcoat (batch A)",
+      "triangles": 2332
     },
     {
       "name": "receiver_lower",
       "node": "ReceiverLower",
-      "finish": "anod",
-      "triangles": 2220
+      "finish": "anod_hardcoat (batch B: luminance x1.05, R-B +0.002)",
+      "triangles": 1154
     },
     {
-      "name": "grip",
-      "node": "Grip",
-      "finish": "polymer",
-      "triangles": 608
-    },
-    {
-      "name": "stock",
-      "node": "Stock",
-      "finish": "polymer",
-      "triangles": 988
-    },
-    {
-      "name": "buffer_tube",
-      "node": "BufferTube",
-      "finish": "anod",
-      "triangles": 1004
+      "name": "pins_screws",
+      "node": "Pins",
+      "finish": "black_oxide",
+      "triangles": 362
     },
     {
       "name": "handguard",
       "node": "Handguard",
-      "finish": "anod_dark",
-      "triangles": 3028
+      "finish": "anod_hardcoat (batch C: luminance x0.94)",
+      "triangles": 3352
     },
     {
       "name": "barrel",
       "node": "Barrel",
-      "finish": "blued",
-      "triangles": 1226
+      "finish": "phosphate (and the gas block and flash hider)",
+      "triangles": 1248
+    },
+    {
+      "name": "charging_handle",
+      "node": "ChargingHandle",
+      "finish": "anod_hardcoat (batch A)",
+      "triangles": 272,
+      "pivot": [
+        0.0,
+        0.06,
+        -0.085
+      ],
+      "move": "slide",
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "travel": 0.08,
+      "units": "metres"
     },
     {
       "name": "sight_rear",
       "node": "SightRear",
-      "finish": "anod",
-      "triangles": 912
+      "finish": "anod_hardcoat (batch A)",
+      "triangles": 718,
+      "pivot": [
+        0.0,
+        0.078,
+        -0.03
+      ],
+      "move": "rotate",
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "travel": 90.0,
+      "units": "degrees",
+      "check": {
+        "test_point_mm": [
+          0.0,
+          -30.0,
+          70.0
+        ],
+        "pack_moves_mm": [
+          0.0,
+          27.0,
+          -27.0
+        ],
+        "expected": "forward",
+        "unity_error_mm": 0.0
+      }
     },
     {
       "name": "sight_front",
       "node": "SightFront",
-      "finish": "anod",
-      "triangles": 672
+      "finish": "phosphate (post and base are steel)",
+      "triangles": 470,
+      "pivot": [
+        0.0,
+        0.076,
+        0.3435
+      ],
+      "move": "rotate",
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "travel": 90.0,
+      "units": "degrees",
+      "check": {
+        "test_point_mm": [
+          0.0,
+          338.0,
+          66.0
+        ],
+        "pack_moves_mm": [
+          0.0,
+          -19.5,
+          -30.5
+        ],
+        "expected": "aft",
+        "unity_error_mm": 0.0
+      }
     },
     {
       "name": "magazine",
       "node": "Magazine",
-      "finish": "mag",
+      "finish": "mag_dryfilm (follower polymer_follower)",
+      "triangles": 218,
       "pivot": [
         0.0,
-        -0.005,
-        0.065
+        -0.029,
+        0.071
       ],
       "move": "slide",
       "axis": [
@@ -123,13 +185,44 @@
         0.0
       ],
       "travel": 0.15,
-      "units": "metres",
-      "triangles": 828
+      "units": "metres"
+    },
+    {
+      "name": "grip",
+      "node": "Grip",
+      "finish": "polymer_furniture (checkered panel)",
+      "triangles": 240
+    },
+    {
+      "name": "stock",
+      "node": "Stock",
+      "finish": "polymer_furniture",
+      "triangles": 436,
+      "pivot": [
+        0.0,
+        0.035,
+        -0.2
+      ],
+      "move": "slide",
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "travel": 0.0826,
+      "units": "metres"
+    },
+    {
+      "name": "buffer_tube",
+      "node": "BufferTube",
+      "finish": "anod_hardcoat (batch B)",
+      "triangles": 348
     },
     {
       "name": "bolt_carrier",
       "node": "BoltCarrier",
-      "finish": "bare",
+      "finish": "phosphate_oiled (bolt face bare_steel)",
+      "triangles": 142,
       "pivot": [
         0.0,
         0.035,
@@ -142,36 +235,50 @@
         -1.0
       ],
       "travel": 0.082,
-      "units": "metres",
-      "triangles": 508
+      "units": "metres"
     },
     {
-      "name": "charging_handle",
-      "node": "ChargingHandle",
-      "finish": "anod",
+      "name": "dust_cover",
+      "node": "DustCover",
+      "finish": "phosphate",
+      "triangles": 314,
       "pivot": [
-        0.0,
-        0.06,
-        -0.08544
+        0.014,
+        0.035,
+        0.064
       ],
-      "move": "slide",
+      "move": "rotate",
       "axis": [
         0.0,
         0.0,
         -1.0
       ],
-      "travel": 0.08,
-      "units": "metres",
-      "triangles": 336
+      "travel": 175.0,
+      "units": "degrees",
+      "check": {
+        "test_point_mm": [
+          14.2,
+          64.0,
+          16.0
+        ],
+        "pack_moves_mm": [
+          1.0,
+          0.0,
+          -31.96
+        ],
+        "expected": "out_then_down",
+        "unity_error_mm": 0.0
+      }
     },
     {
       "name": "trigger",
       "node": "Trigger",
-      "finish": "steel",
+      "finish": "phosphate",
+      "triangles": 136,
       "pivot": [
         0.0,
-        0.004,
-        0.012
+        0.00326,
+        -0.00083
       ],
       "move": "rotate",
       "axis": [
@@ -181,16 +288,30 @@
       ],
       "travel": 12.0,
       "units": "degrees",
-      "triangles": 264
+      "check": {
+        "test_point_mm": [
+          0.0,
+          0.0,
+          -70.0
+        ],
+        "pack_moves_mm": [
+          0.0,
+          -7.97,
+          0.66
+        ],
+        "expected": "aft",
+        "unity_error_mm": 0.0
+      }
     },
     {
       "name": "selector",
       "node": "Selector",
-      "finish": "steel",
+      "finish": "phosphate (markings engraved on the receiver)",
+      "triangles": 120,
       "pivot": [
-        -0.014,
-        0.003,
-        -0.037
+        -0.0135,
+        0.00792,
+        -0.03014
       ],
       "move": "rotate",
       "axis": [
@@ -198,56 +319,32 @@
         0.0,
         0.0
       ],
-      "travel": 90.0,
+      "travel": 180.0,
       "units": "degrees",
-      "triangles": 242
-    },
-    {
-      "name": "dust_cover",
-      "node": "DustCover",
-      "finish": "steel",
-      "pivot": [
-        0.014,
-        0.02527,
-        0.02273
-      ],
-      "move": "rotate",
-      "axis": [
-        0.0,
-        0.0,
-        -1.0
-      ],
-      "travel": 110.0,
-      "units": "degrees",
-      "triangles": 344
-    },
-    {
-      "name": "bolt_catch",
-      "node": "BoltCatch",
-      "finish": "steel",
-      "pivot": [
-        -0.015,
-        0.021,
-        0.023
-      ],
-      "move": "rotate",
-      "axis": [
-        1.0,
-        0.0,
-        0.0
-      ],
-      "travel": 8.0,
-      "units": "degrees",
-      "triangles": 124
+      "check": {
+        "test_point_mm": [
+          -13.5,
+          -46.0,
+          -27.08
+        ],
+        "pack_moves_mm": [
+          0.0,
+          31.72,
+          -0.0
+        ],
+        "expected": "forward at AUTO (down at SEMI, 90)",
+        "unity_error_mm": 0.0
+      }
     },
     {
       "name": "mag_release",
       "node": "MagRelease",
-      "finish": "steel",
+      "finish": "phosphate",
+      "triangles": 56,
       "pivot": [
         0.014,
-        0.00098,
-        0.02848
+        0.00812,
+        0.03514
       ],
       "move": "slide",
       "axis": [
@@ -256,8 +353,26 @@
         0.0
       ],
       "travel": 0.003,
-      "units": "metres",
-      "triangles": 112
+      "units": "metres"
+    },
+    {
+      "name": "bolt_catch",
+      "node": "BoltCatch",
+      "finish": "phosphate",
+      "triangles": 72,
+      "pivot": [
+        -0.015,
+        0.021,
+        0.023
+      ],
+      "move": "rotate",
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "travel": 8.0,
+      "units": "degrees"
     }
   ]
 }
