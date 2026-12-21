@@ -152,6 +152,7 @@ namespace Roomfire.UI.V2
         [UxmlAttribute("disabled-reason")] public string DisabledReason { get => _reason; set { _reason = value; Refresh(); } }
         private bool _disabled;
         private string _reason;
+        private readonly RfReasonLine _reasonLine = new RfReasonLine();
         /// <summary>
         /// Read-only (a guest's mode sheet): the value is information, not a control, so it shows in full
         /// ink with no squares to tap (a dimmed control that only buzzes would misstate it). The sheet says
@@ -175,6 +176,8 @@ namespace Roomfire.UI.V2
             ctl.Add(_plus);
             _minus.clicked += () => { if (_model.Decrement()) { _raw = _model.Value; Changed(-1); } };
             _plus.clicked += () => { if (_model.Increment()) { _raw = _model.Value; Changed(+1); } };
+            // disabled says why without a tap: a reason line under the stepper (in a list row, the row says it)
+            _reasonLine.Follow(this, () => Refresh());
             Refresh();
         }
 
@@ -208,6 +211,7 @@ namespace Roomfire.UI.V2
             RfDom.SetClass(this, "rf-stepper--ro", _readOnly);
             RfDom.Show(_minus, !_readOnly);
             RfDom.Show(_plus, !_readOnly);
+            _reasonLine.Sync(this, _disabled && !_readOnly, _reason);
         }
     }
 }

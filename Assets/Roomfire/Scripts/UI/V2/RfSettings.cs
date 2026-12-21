@@ -13,10 +13,12 @@ namespace Roomfire.UI.V2
         private bool _on, _disabled;
         public event Action<bool> changed;
         /// <summary>Disabled always says why (spec 3R): the control dims, and a tap toasts <see cref="DisabledReason"/>.</summary>
-        [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; RfDom.SetClass(this, "rf-off", value); RfListRow.Notify(this); } }
+        [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; RfDom.SetClass(this, "rf-off", value); Explain(); } }
         /// <summary>Why it is disabled ("Only the host changes this").</summary>
-        [UxmlAttribute("disabled-reason")] public string DisabledReason { get => _disabledReason; set { _disabledReason = value; RfListRow.Notify(this); } }
+        [UxmlAttribute("disabled-reason")] public string DisabledReason { get => _disabledReason; set { _disabledReason = value; Explain(); } }
         private string _disabledReason;
+        private readonly RfReasonLine _reason = new RfReasonLine();
+        private void Explain() { RfListRow.Notify(this); _reason.Sync(this, _disabled, _disabledReason); }
 
         [UxmlAttribute("on")] public bool On { get => _on; set { _on = value; RfDom.SetClass(this, "rf-toggle--on", value); } }
         /// <summary>What a screen reader says for it (the row's label); kept for the accessibility pass (spec 7).</summary>
@@ -28,6 +30,7 @@ namespace Roomfire.UI.V2
             RfDom.El(this, "rf-toggle__knob").pickingMode = PickingMode.Ignore;
             RfDom.Hit(this, 96f, 52f);
             RfPress.Attach(this, () => _disabled, Flip, () => null).ExplainWhenDisabled(() => _disabled, () => DisabledReason);
+            _reason.Follow(this, () => Explain());
         }
 
         /// <summary>Turns it over with the on or off cue (Android TOGGLE_ON / TOGGLE_OFF haptics); a disabled toggle explains instead.</summary>
@@ -58,10 +61,12 @@ namespace Roomfire.UI.V2
         private bool _disabled, _sizeSamples;
         public event Action<int> changed;
         /// <summary>Disabled always says why (spec 3R): the control dims, and a tap toasts <see cref="DisabledReason"/>.</summary>
-        [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; RfDom.SetClass(this, "rf-off", value); RfListRow.Notify(this); } }
+        [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; RfDom.SetClass(this, "rf-off", value); Explain(); } }
         /// <summary>Why it is disabled ("Only the host changes this").</summary>
-        [UxmlAttribute("disabled-reason")] public string DisabledReason { get => _disabledReason; set { _disabledReason = value; RfListRow.Notify(this); } }
+        [UxmlAttribute("disabled-reason")] public string DisabledReason { get => _disabledReason; set { _disabledReason = value; Explain(); } }
         private string _disabledReason;
+        private readonly RfReasonLine _reason = new RfReasonLine();
+        private void Explain() { RfListRow.Notify(this); _reason.Sync(this, _disabled, _disabledReason); }
         /// <summary>
         /// TEXT SIZE's own control: the items are samples ("Aa"), drawn at 32, 38 and 45 whatever the
         /// current size, and not capitalised.
@@ -118,7 +123,11 @@ namespace Roomfire.UI.V2
 
         [UxmlAttribute("selected")] public int Selected { get => _selected; set => Select(value, false); }
 
-        public RfSegmented() { AddToClassList("rf-seg"); }
+        public RfSegmented()
+        {
+            AddToClassList("rf-seg");
+            _reason.Follow(this, () => Explain());
+        }
 
         /// <summary>Selects an item; with notify (a tap) the select cue and changed fire only on a change.</summary>
         public void Select(int index, bool notify)
@@ -143,9 +152,12 @@ namespace Roomfire.UI.V2
         private bool _disabled;
         public event Action<int> changed;
         /// <summary>Disabled always says why (spec 3R): the control dims, and a tap toasts <see cref="DisabledReason"/>.</summary>
-        [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; RfDom.SetClass(this, "rf-off", value); } }
-        /// <summary>Why it is disabled ("Only the host changes this").</summary>
-        [UxmlAttribute("disabled-reason")] public string DisabledReason { get; set; }
+        [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; RfDom.SetClass(this, "rf-off", value); Explain(); } }
+        /// <summary>Why it is disabled ("Only the host changes this"): a reason line under the list says it.</summary>
+        [UxmlAttribute("disabled-reason")] public string DisabledReason { get => _disabledReason; set { _disabledReason = value; Explain(); } }
+        private string _disabledReason;
+        private readonly RfReasonLine _reason = new RfReasonLine();
+        private void Explain() => _reason.Sync(this, _disabled, _disabledReason);
 
         /// <summary>Tabs separated by "|", each "Label" or "Label:icon".</summary>
         [UxmlAttribute("tabs")]
@@ -176,7 +188,7 @@ namespace Roomfire.UI.V2
 
         [UxmlAttribute("selected")] public int Selected { get => _selected; set => Select(value, false); }
 
-        public RfTabList() { AddToClassList("rf-tabs"); }
+        public RfTabList() { AddToClassList("rf-tabs"); _reason.Follow(this, () => Explain()); }
 
         public void Select(int index, bool notify)
         {
@@ -273,10 +285,12 @@ namespace Roomfire.UI.V2
         private int _pointer = -1;
         public event Action<float> changed;
         /// <summary>Disabled always says why (spec 3R): the control dims, and a tap toasts <see cref="DisabledReason"/>.</summary>
-        [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; RfDom.SetClass(this, "rf-off", value); RfListRow.Notify(this); } }
+        [UxmlAttribute("disabled")] public bool Disabled { get => _disabled; set { _disabled = value; RfDom.SetClass(this, "rf-off", value); Explain(); } }
         /// <summary>Why it is disabled ("Only the host changes this").</summary>
-        [UxmlAttribute("disabled-reason")] public string DisabledReason { get => _disabledReason; set { _disabledReason = value; RfListRow.Notify(this); } }
+        [UxmlAttribute("disabled-reason")] public string DisabledReason { get => _disabledReason; set { _disabledReason = value; Explain(); } }
         private string _disabledReason;
+        private readonly RfReasonLine _reason = new RfReasonLine();
+        private void Explain() { RfListRow.Notify(this); _reason.Sync(this, _disabled, _disabledReason); }
 
         [UxmlAttribute("value")] public float Value { get => _value; set { _value = Snap(Mathf.Clamp01(value)); Layout(); } }
         /// <summary>Number of ticks (0 for none), evenly spread including both ends.</summary>
@@ -321,6 +335,7 @@ namespace Roomfire.UI.V2
             RegisterCallback<PointerMoveEvent>(OnMove);
             RegisterCallback<PointerUpEvent>(OnUp);
             RegisterCallback<PointerCaptureOutEvent>(_ => { _tracking = _dragging = false; _pointer = -1; });
+            _reason.Follow(this, () => Explain());
             Layout();
         }
 
@@ -484,6 +499,59 @@ namespace Roomfire.UI.V2
             RfDom.Show(_count, count);
             if (count) _count.text = (_input.value?.Length ?? 0) + "/" + _input.maxLength;
             RfDom.Show(_msg, err || count);
+        }
+    }
+
+    /// <summary>
+    /// A disabled control always says why without a tap (spec P2, 2.5): in a list row the row's description
+    /// line gives the reason (<see cref="RfListRow"/>); a toggle, segmented control, slider, tab list or value
+    /// stepper standing on its own gets a reason line right under it instead (a lock glyph and the reason in body copy), as a
+    /// disabled button's sub-line does. The line is the control's next sibling in its parent: the control
+    /// keeps its own tree (a row of items, a track) and its frame, and the line never reads as part of it.
+    /// It is placed when the control is on a panel and hidden when the control leaves it.
+    /// </summary>
+    internal sealed class RfReasonLine
+    {
+        public const string UssClass = "rf-reason";
+        private VisualElement _line;
+        private Label _text;
+
+        /// <summary>The reason line now drawn for the control, if any (tests).</summary>
+        public VisualElement Line => _line;
+
+        /// <summary>Syncs on attach (UXML sets attributes before the control has a parent) and hides on detach.</summary>
+        public void Follow(VisualElement control, Action sync)
+        {
+            control.RegisterCallback<AttachToPanelEvent>(_ => sync());
+            control.RegisterCallback<DetachFromPanelEvent>(_ => { if (_line != null) RfDom.Show(_line, false); });
+        }
+
+        public void Sync(VisualElement control, bool disabled, string reason)
+        {
+            var p = control.hierarchy.parent;
+            bool show = disabled && !string.IsNullOrEmpty(reason) && p != null && control.panel != null
+                        && control.GetFirstAncestorOfType<RfListRow>() == null;
+            if (!show)
+            {
+                if (_line != null) RfDom.Show(_line, false);
+                return;
+            }
+            if (_line == null)
+            {
+                _line = new VisualElement { pickingMode = PickingMode.Ignore };
+                _line.AddToClassList(UssClass);
+                RfDom.Icon(_line, "lock", 0, "rf-reason__icon rf-ic-32").pickingMode = PickingMode.Ignore;
+                _text = RfDom.Text(_line, "", "rf-reason__text rf-t-body");
+            }
+            int at = p.hierarchy.IndexOf(control) + 1;
+            if (_line.hierarchy.parent != p || p.hierarchy.IndexOf(_line) != at)
+            {
+                _line.RemoveFromHierarchy();
+                p.hierarchy.Insert(p.hierarchy.IndexOf(control) + 1, _line);
+            }
+            _text.text = UiText.Keep(reason);
+            RfDom.Direct(_text);
+            RfDom.Show(_line, true);
         }
     }
 

@@ -578,14 +578,120 @@ namespace Roomfire.Tests.UiV2
             Assert.IsTrue(clip.CueShown, "and the MORE cue says so");
             // Layout snaps to the panel's pixels (1.44 units here), so edges are a unit or two off 150k.
             Assert.AreEqual(rows[2].layout.yMin, sv.contentViewport.layout.height, 2f, "two whole rows, never a third cut short, and the cue's band under them");
-            Assert.AreEqual(50f, clip.EndPad, 3f, "the 100-unit last row would leave the end's top edge inside a row");
+            Assert.IsFalse(clip.TopShown, "at the top nothing waits above");
+            // The end (1000 of 1300 in a 300 view) already puts row 7's edge 50 under the view's top: under
+            // the 48 band, within its 8 of air, so the end needs no padding.
+            Assert.AreEqual(0f, clip.EndPad, 2f, "an edge already under the band needs no padding");
             float end = sv.contentContainer.layout.height - sv.contentViewport.layout.height;
             sv.scrollOffset = new Vector2(0f, end);
             yield return null;
             yield return null;
-            Assert.AreEqual(rows[7].layout.yMin, sv.scrollOffset.y, 2f, "scrolled to its end, the view starts on a row's edge");
+            float under = rows[7].layout.yMin - sv.scrollOffset.y;
+            Assert.IsTrue(under >= RfScrollClip.TopBand - 2f && under <= RfScrollClip.CueBand + 2f,
+                $"scrolled to its end, a row starts under the top band, within its air ({under:0.0} under the view's top)");
+            Assert.IsTrue(clip.TopShown, "and the top band says rows wait above");
             Assert.IsFalse(clip.CueShown, "nothing waits below the end");
             box.RemoveFromHierarchy();
+        }
+
+        [UnityTest]
+        public IEnumerator AScrolledEndNeverStartsInsideACard()
+        {
+            // names-2 at LARGEST: the side column's sheet card, taller than the view under the band, was cut in
+            // half at the end where the pad snapped to a line of its text (and a pad over half the view was dropped).
+            yield return AtHome();
+            var box = new VisualElement();
+            box.style.position = Position.Absolute;
+            box.style.left = 0f;
+            box.style.top = 0f;
+            box.style.width = 600f;
+            box.style.height = 500f;
+            var sv = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden };
+            sv.style.flexGrow = 1f;
+            var card = new VisualElement();
+            card.AddToClassList("rf-ecard");
+            card.style.flexShrink = 0f;
+            card.style.height = 400f;
+            card.style.paddingTop = 16f;
+            for (int k = 0; k < 8; k++)
+            {
+                var line = new Label("Line " + k);
+                line.style.height = 40f;
+                line.style.marginTop = k == 0 ? 0f : 8f;
+                line.style.paddingTop = line.style.paddingBottom = 0f;
+                line.style.marginBottom = 0f;
+                card.Add(line);
+            }
+            sv.Add(card);
+            var after = new VisualElement();
+            after.style.flexShrink = 0f;
+            after.style.height = 200f;
+            after.style.marginTop = 24f;
+            var button = new Label("Play again");
+            button.style.height = 60f;
+            button.style.paddingTop = button.style.paddingBottom = 0f;
+            after.Add(button);
+            sv.Add(after);
+            box.Add(sv);
+            var clip = new RfScrollClip();
+            box.Add(clip);
+            _go.GetComponent<UIDocument>().rootVisualElement.Add(box);
+            yield return Settle();
+            float end = sv.contentContainer.layout.height - sv.contentViewport.layout.height;
+            Assert.Greater(end, RfScrollClip.MinHidden, "the column scrolls");
+            sv.scrollOffset = new Vector2(0f, end);
+            yield return null;
+            yield return null;
+            var vb = sv.contentViewport.worldBound;
+            var cb = card.worldBound;
+            float bandBottom = vb.yMin + (clip.TopShown ? RfScrollClip.TopBand : 0f);
+            Assert.IsTrue(cb.yMax <= bandBottom + 2f || cb.yMin >= bandBottom - 2f,
+                $"the card is whole or out of view at the end, never cut (card {cb.yMin - vb.yMin:0.0} to {cb.yMax - vb.yMin:0.0}, band to {bandBottom - vb.yMin:0.0})");
+            Assert.LessOrEqual(button.worldBound.yMax, vb.yMax + 1f, "and what follows it is in view");
+            box.RemoveFromHierarchy();
+        }
+
+        [UnityTest]
+        public IEnumerator AStandaloneDisabledControlSaysWhyUnderIt()
+        {
+            // A disabled segmented control or slider outside a list row drew no reason (spec P2: a disabled
+            // control always says why); in a row, the row's description says it and no second line is drawn.
+            yield return AtHome();
+            var root = _go.GetComponent<UIDocument>().rootVisualElement;
+            var col = new VisualElement();
+            col.style.position = Position.Absolute;
+            col.style.width = 600f;
+            var seg = new RfSegmented { Options = "Off|UI|All", Selected = 1, Disabled = true, DisabledReason = "This phone can't vibrate" };
+            var slider = new RfSlider { Value = 0.6f, Disabled = true, DisabledReason = "Set by the host" };
+            col.Add(seg);
+            col.Add(slider);
+            var row = new RfListRow { RowName = "Haptics" };
+            var inRow = new RfSegmented { Options = "Off|On", Selected = 0, Disabled = true, DisabledReason = "Only in Cam Mode" };
+            row.Add(inRow);
+            col.Add(row);
+            root.Add(col);
+            yield return Settle();
+            AssertReasonAfter(col, seg, "This phone can't vibrate");
+            AssertReasonAfter(col, slider, "Set by the host");
+            Assert.IsNull(row.Q(className: "rf-reason"), "in a list row the row's description gives the reason, once");
+            seg.Disabled = false;
+            yield return null;
+            var line = col[col.IndexOf(seg) + 1];
+            Assert.AreEqual(DisplayStyle.None, line.resolvedStyle.display, "enabled again, the reason line goes");
+            col.RemoveFromHierarchy();
+        }
+
+        private static void AssertReasonAfter(VisualElement parent, VisualElement control, string reason)
+        {
+            int at = parent.IndexOf(control) + 1;
+            Assert.Less(at, parent.childCount, "a reason line follows the control");
+            var line = parent[at];
+            Assert.IsTrue(line.ClassListContains("rf-reason"), "the control's next sibling is its reason line");
+            Assert.AreEqual(DisplayStyle.Flex, line.resolvedStyle.display, "and it is drawn");
+            var text = line.Q<Label>(className: "rf-reason__text");
+            Assert.IsNotNull(text, "with the reason in body copy");
+            Assert.AreEqual(UiText.Keep(reason), text.text, "the reason as given");
+            Assert.Greater(text.worldBound.height, 1f, "laid out, not empty");
         }
 
         [UnityTest]

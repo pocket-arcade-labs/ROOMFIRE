@@ -487,6 +487,11 @@
 .rf-field__msg { flex-direction: row; align-items: flex-start; margin-top: var(--rf-sp-12); min-height: 40px; }
 .rf-field__error { flex-shrink: 1; white-space: normal; color: var(--rf-ink); }
 .rf-field__count { margin-left: auto; color: var(--rf-ink-2); padding-left: var(--rf-sp-16); }
+/* a disabled control standing on its own (not in a list row) says why right under it (RfReasonLine): a lock
+   and the reason in body copy, in ink like a row's reason: the answer, not a hint */
+.rf-reason { flex-direction: row; align-items: flex-start; margin-top: var(--rf-sp-12); }
+.rf-reason__icon { color: var(--rf-ink-2); margin-top: 5px; margin-right: var(--rf-sp-12); flex-shrink: 0; } /* optical 5: the lock sits on the first line (body's line box is 1.3 of its size) */
+.rf-reason__text { flex-shrink: 1; white-space: normal; color: var(--rf-ink); }
 
 /* ---- list row: at least 128, label 32 caps + 32 description ---- */
 .rf-lrow {
@@ -606,13 +611,21 @@
    over the viewport's bottom 64, reaching it at the clip line; only while 16 or more units are hidden, and
    never over the camera. A plate of items (a mode's detail) takes RfScrollClip */
 .rf-scrollfade { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; --rf-fade-color: rgb(17, 18, 20); }
-/* RfScrollClip moves its scroll view's clip line off text and glyphs, and lays itself over the band it
-   frees under the last whole item: while content waits below, the MORE cue (a down chevron on a small
-   plate, never bare on the camera) sits 8 under that item, centred on the view */
-.rf-scrollclip { position: absolute; left: 0; top: 0; width: 0; height: 0; align-items: center; overflow: hidden; }
+/* RfScrollClip moves its scroll view's clip line off text and glyphs and lays itself over the viewport's
+   natural box: while content waits below, the MORE cue (a down chevron on a small plate, never bare on the
+   camera) sits in the band it freed under the last whole item; while the view is scrolled, the top band */
+.rf-scrollclip { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; }
+/* a hint, not a button: no frame (it takes no taps); it sits at the foot of the view, 8 above its natural
+   bottom, centred on the content (RfScrollClip.Place) */
 .rf-scrollclip__cue {
-    margin-top: var(--rf-sp-8); width: 96px; height: 40px; align-items: center; justify-content: center; flex-shrink: 0;
-    background-color: var(--rf-s1); border-width: var(--rf-hair); border-color: var(--rf-line-2); border-radius: var(--rf-r-s);
+    position: absolute; width: 96px; height: 40px; align-items: center; justify-content: center;
+    background-color: var(--rf-s1); border-radius: var(--rf-r-s);
+}
+/* scrolled: a solid band across the view's top with an up chevron; what scrolls under it is hidden, and
+   at the end the first whole item starts 8 under it */
+.rf-scrollclip__top {
+    position: absolute; left: 0; right: 0; top: 0; height: 48px; align-items: center; justify-content: center;
+    background-color: rgb(17, 18, 20); border-radius: var(--rf-r-s);
 }
 .rf-scrollclip__icon { color: var(--rf-ink-2); }
 
@@ -655,7 +668,8 @@
 .rtl .rf-mode__best, .rtl .rf-stepper, .rtl .rf-stepper__ctl, .rtl .rf-pstep, .rtl .rf-pstep__step, .rtl .rf-meter,
 .rtl .rf-stat__hd, .rtl .rf-stat__delta, .rtl .rf-seg, .rtl .rf-tab, .rtl .rf-btabs,
 .rtl .rf-field, .rtl .rf-field__msg, .rtl .rf-lrow, .rtl .rf-lrow__ctl, .rtl .rf-notice, .rtl .rf-toast,
-.rtl .rf-dialog__actions, .rtl .rf-ecard__hd, .rtl .rf-ecard__actions, .rtl .rf-slider, .rtl .rf-arplate__slot {
+.rtl .rf-dialog__actions, .rtl .rf-ecard__hd, .rtl .rf-ecard__actions, .rtl .rf-slider, .rtl .rf-arplate__slot,
+.rtl .rf-reason {
     flex-direction: row-reverse;
 }
 .rtl .rf-btn__icon { margin-right: 0; margin-left: var(--rf-sp-16); }
@@ -715,6 +729,7 @@
    (a rule on the TextField never reached it: -unity-text-align is inherited, and the theme's rule wins) */
 .rtl .rf-field__input .unity-base-text-field__input, .rtl .rf-field__input .unity-text-element { -unity-text-align: middle-right; }
 .rtl .rf-field__erricon { margin-left: 0; margin-right: var(--rf-sp-16); }
+.rtl .rf-reason__icon { margin-right: 0; margin-left: var(--rf-sp-12); }
 .rtl .rf-field__count { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-16); }
 .rtl .rf-lrow__ctl { margin-left: 0; margin-right: var(--rf-sp-32); } /* the control at the far end: the left, mirrored */
 .rtl.rf-text--l .rf-lrow--wide, .rtl.rf-text--xl .rf-lrow--wide { flex-direction: column; } /* stacked, as left to right (row-reverse above would win) */
@@ -742,7 +757,7 @@
 .rtl .rf-t-body, .rtl .rf-t-eyebrow, .rtl .rf-t-label, .rtl .rf-t-name, .rtl .rf-t-ctitle, .rtl .rf-t-title, .rtl .rf-t-data,
 .rtl .rf-lrow__name, .rtl .rf-lrow__desc, .rtl .rf-dialog__title,
 .rtl .rf-ecard__title, .rtl .rf-ecard__body, .rtl .rf-stepper__name, .rtl .rf-topband__title,
-.rtl .rf-toast__title, .rtl .rf-notice__label, .rtl .rf-field__error, .rtl .rf-stat__name { -unity-text-align: upper-right; }
+.rtl .rf-toast__title, .rtl .rf-notice__label, .rtl .rf-field__error, .rtl .rf-stat__name, .rtl .rf-reason__text { -unity-text-align: upper-right; }
 /* ... except text that is centred in its control, at every direction */
 .rtl .rf-btn__label, .rtl .rf-btn__sub, .rtl .rf-seg__text, .rtl .rf-lvl__text, .rtl .rf-stepper__value { -unity-text-align: middle-center; }
 .rtl .rf-stepper--ro .rf-stepper__value { -unity-text-align: middle-right; }

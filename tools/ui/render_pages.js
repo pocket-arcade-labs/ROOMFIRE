@@ -23,6 +23,14 @@
 //    moves it off them), unless a scroll fade is drawn over the cut;
 //  - hidden content: a scroll view that hides 16 or more units below with neither a scroll fade nor its
 //    RfScrollClip's MORE cue drawn;
+//  - whole items at the clip: an item (card, seat, list row, stepper, toast, error card, AR plate, plate) cut by a
+//    scroll view's clip line or its RfScrollClip's top band, more than 10 units of it in view and 16 or
+//    more hidden (an item taller than the view is cut on a line of its ink instead);
+//  - pinned headers: a team header inside a scroll view's content (it scrolls away with its seats);
+//  - reasons: a disabled control with a reason (data-reason) that draws no line with that reason (its
+//    sub-line, its list row's description or its own reason line);
+//  - mirroring: in RTL a sample row of the gallery that sits where it sat left to right instead of mirrored;
+//  - the bottom margin: on a page that is not a composed screen, content within 32 of the panel's bottom;
 //  - right to left: a text field whose typed text starts at the left edge.
 //  - the panel: text outside a scroll view that runs past the panel's edge (cut through its letters).
 // Text clipped by an overflow-hidden box (an ellipsised name) is measured as drawn, inside the clip.
@@ -38,11 +46,27 @@ if (!playwright) { console.error('render_pages: playwright is not installed (npm
 // Runs in the page.
 function audit(variant) {
   const out = { smallText: [], smallHit: [], layout: [] };
+  // A scroll view's RfScrollClip: the first one after it in its parent, before the next scroll view.
+  const clipOf = sv => {
+    for (let n = sv.nextElementSibling; n; n = n.nextElementSibling) {
+      if (n.classList.contains('unity-scroll-view')) return null;
+      if (n.tagName.toLowerCase() === 'ut-rfscrollclip') return n;
+    }
+    return null;
+  };
+  // The bottom of the solid top band over the scroll view that holds e, while it is drawn: what passes
+  // under it is hidden, as under the viewport's edge.
+  const bandBottom = e => {
+    const cc = e.closest('.unity-scroll-view__content-container');
+    const c = cc && clipOf(cc.closest('.unity-scroll-view'));
+    const band = c && c.querySelector(':scope > .rf-scrollclip__top');
+    return band && getComputedStyle(band).display !== 'none' ? band.getBoundingClientRect().bottom : -Infinity;
+  };
   // The box as drawn: cut to every overflow-hidden ancestor (a plate area squeezed to nothing at
-  // LARGEST hides its plates; a scroll view's viewport clips its content).
+  // LARGEST hides its plates; a scroll view's viewport clips its content) and to a scroll clip's top band.
   const drawn = e => {
     const r = e.getBoundingClientRect();
-    let l = r.left, t = r.top, rt = r.right, b = r.bottom;
+    let l = r.left, t = Math.max(r.top, bandBottom(e)), rt = r.right, b = r.bottom;
     for (let p = e.parentElement; p && p.id !== 'rf-panel'; p = p.parentElement) {
       if (getComputedStyle(p).overflow !== 'hidden' || p.tagName.toLowerCase() === 'ut-run') continue;
       const c = p.getBoundingClientRect();
@@ -108,6 +132,8 @@ function audit(variant) {
     const out = [];
     for (let p = e; p && p.id !== 'rf-panel'; p = p.parentElement)
       if (getComputedStyle(p).overflow === 'hidden' && p.tagName.toLowerCase() !== 'ut-run') out.push(p.getBoundingClientRect());
+    const bb = bandBottom(e);
+    if (bb > -Infinity) out.push({ left: -Infinity, right: Infinity, top: bb, bottom: Infinity });
     return out;
   };
   const textRects = e => {
@@ -285,9 +311,77 @@ function audit(variant) {
     for (const c of cc.children) if (getComputedStyle(c).display !== 'none') bottom = Math.max(bottom, c.getBoundingClientRect().bottom);
     const hidden = bottom - vp.getBoundingClientRect().bottom;
     if (hidden < 16) continue;
-    const cues = [...sv.parentElement.querySelectorAll(':scope > ut-rfscrollfade, :scope > ut-rfscrollclip')];
+    const clip = clipOf(sv);
+    const cues = [...sv.parentElement.querySelectorAll(':scope > ut-rfscrollfade')];
+    if (clip) cues.push(clip.querySelector(':scope > .rf-scrollclip__cue'));
     if (cues.some(f => getComputedStyle(f).visibility !== 'hidden' && visible(f))) continue;
     out.layout.push(`${name(sv)} hides ${hidden.toFixed(0)} below with no cue`);
+  }
+  // 13. Whole items at the clip (UiV2SnapshotTests asserts the same on the device's captures): an item
+  // in view is whole, or shows at most 10 units of paint (the air under the top band), or hides less than
+  // 16. Its paint is its box when it has a plate (a background), else its ink (a list row's padding and
+  // hairline are blank). The region is the viewport less the top band while RfScrollClip draws it; an item
+  // taller than the viewport less the cue's band (56) is cut on a line of its ink instead (rule 10).
+  const ITEM = '.rf-mode, .rf-weapon, .rf-seat, .rf-lrow, .rf-stepper, .rf-toast, .rf-ecard, .rf-arplate, .rf-plate';
+  const plated = e => { const c = getComputedStyle(e).backgroundColor.match(/[\d.]+/g); return c && (c.length < 4 || parseFloat(c[3]) > 0); };
+  const paint = it => {
+    if (plated(it)) return [it.getBoundingClientRect()];
+    return [...it.querySelectorAll('ut-label, ut-rficon, .rf-toggle, .rf-seg, .rf-field, .rf-slider, .rf-btn, .rf-ibtn, .rf-tag, .rf-plate')]
+      .filter(e => getComputedStyle(e).display !== 'none' && (e.tagName.toLowerCase() !== 'ut-label' || e.textContent.trim()))
+      .map(e => e.getBoundingClientRect()).filter(r => r.height > 0.5);
+  };
+  for (const sv of document.querySelectorAll('.unity-scroll-view')) {
+    if (!visible(sv)) continue;
+    const vp = sv.querySelector(':scope > .unity-scroll-view__content-viewport');
+    const cc = vp && vp.querySelector(':scope > .unity-scroll-view__content-container');
+    if (!cc) continue;
+    const vr = vp.getBoundingClientRect();
+    const clip = clipOf(sv);
+    const band = clip && clip.querySelector(':scope > .rf-scrollclip__top');
+    const top = band && getComputedStyle(band).display !== 'none' ? band.getBoundingClientRect().bottom : vr.top;
+    for (const it of cc.querySelectorAll(ITEM)) {
+      if (it.parentElement.closest(ITEM)) continue;
+      let gone = false;
+      for (let p = it; p && p !== cc; p = p.parentElement) if (getComputedStyle(p).display === 'none') { gone = true; break; }
+      if (gone) continue;
+      const r = it.getBoundingClientRect();
+      if (r.height > vr.height - 56 + 0.5) continue;
+      const hiddenPart = r.height - Math.max(0, Math.min(r.bottom, vr.bottom) - Math.max(r.top, top));
+      if (hiddenPart < 16) continue;
+      const rs = paint(it);
+      if (!rs.length) continue;
+      const lo = Math.max(top, Math.min(...rs.map(q => q.top))), hi = Math.min(vr.bottom, Math.max(...rs.map(q => q.bottom)));
+      const seen = rs.some(q => Math.min(q.bottom, vr.bottom) - Math.max(q.top, top) > 0.5) ? hi - lo : 0;
+      if (seen > 10) out.layout.push(`${name(it)} ${short(it)} cut at the clip (${seen.toFixed(0)} of its paint in view, ${hiddenPart.toFixed(0)} hidden)`);
+    }
+  }
+  // 14. A team header stays pinned over its seats: never inside the scroll view's content.
+  for (const h of document.querySelectorAll('.rf-thd')) {
+    if (visible(h) && h.closest('.unity-scroll-view__content-container')) out.layout.push(`team header ${short(h)} scrolls with its seats`);
+  }
+  // 15. A disabled control says why without a tap: its reason is drawn (its sub-line, its list row's
+  // description, or the reason line after it).
+  const norm = t => (t || '').replace(/[\u00a0\u2009\u202f]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+  for (const e of document.querySelectorAll('[data-reason]')) {
+    if (!visible(e)) continue;
+    const want = norm(e.dataset.reason);
+    const scope = e.closest('ut-rflistrow') || e.parentElement;
+    const said = [...scope.querySelectorAll('ut-label')].some(l => visible(l) && (norm(l.textContent) === want || (e.contains(l) && l.dataset.subShort)));
+    if (!said) out.layout.push(`disabled ${name(e)} does not say why ("${e.dataset.reason}")`);
+  }
+  // 16. The bottom margin: a page's content keeps 32 clear of the panel's bottom (a composed screen keeps
+  // its own inset, rule 4).
+  {
+    const pb = document.getElementById('rf-panel').getBoundingClientRect().bottom;
+    for (const pg of document.querySelectorAll('.rf-gal-page')) {
+      if (!visible(pg) || pg.querySelector('.rf-gal-screen')) continue;
+      for (const e of pg.querySelectorAll('.rf-plate, .rf-btn, .rf-seg, .rf-lrow, .rf-ecard, .rf-mode, .rf-weapon, .rf-seat, .rf-stepper, .unity-scroll-view, ut-label')) {
+        if (!visible(e) || e.closest('.unity-scroll-view__content-container, .rf-dialog-layer, .rf-sheet-layer, .rf-gal-band')) continue;
+        if (e.tagName.toLowerCase() === 'ut-label' && !e.textContent.trim()) continue;
+        const b = drawn(e).bottom;
+        if (b > pb - 32 + 1) { out.layout.push(`${name(e)} ${short(e)} within ${(pb - b).toFixed(0)} of the panel's bottom`); break; }
+      }
+    }
   }
   // 11. Right to left: typed text starts at the right edge.
   if (document.querySelector('.rf-v2.rtl')) {
@@ -312,6 +406,34 @@ function audit(variant) {
   return out;
 }
 
+// Runs in the page, right to left only: a gallery sample row mirrors its left-to-right place in its parent
+// (the inline strip kept its left edge in RTL). Measured with .rtl taken off and put back.
+function mirror() {
+  const root = document.querySelector('.rf-v2.rtl');
+  if (!root) return [];
+  const rows = [...document.querySelectorAll('.rf-gal-page:not(.rf-gal-page--hidden) .rf-gal-row')]
+    .filter(e => e.offsetParent !== null && !e.closest('.rf-gal-screen, .rf-arplate, .rf-gal-at'));
+  const place = () => rows.map(e => {
+    const r = e.getBoundingClientRect(), p = e.parentElement.getBoundingClientRect();
+    return { l: r.left - p.left, r: p.right - r.right, w: r.width };
+  });
+  const rtl = place();
+  root.classList.remove('rtl');
+  const ltr = place();
+  root.classList.add('rtl');
+  void root.getBoundingClientRect();
+  const out = [];
+  rows.forEach((e, k) => {
+    const a = ltr[k], b = rtl[k];
+    // a row as wide as its parent (or wider: the gallery rows' -32 for their last sample's gap) or centred
+    // mirrors through its own row-reverse; one that hugs an edge must hug the other
+    if (Math.abs(a.w - b.w) > 3 || (a.l <= 3 && a.r <= 3) || Math.abs(a.l - a.r) <= 3) return;
+    if (Math.abs(b.l - a.r) > 3 || Math.abs(b.r - a.l) > 3)
+      out.push(`${(e.className.split(' ').filter(c => c.startsWith('rf-')).join('.'))} not mirrored in RTL (left ${a.l.toFixed(0)} -> ${b.l.toFixed(0)})`);
+  });
+  return out;
+}
+
 (async () => {
   const jobs = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
   const exe = process.env.CHROMIUM || undefined;
@@ -322,7 +444,10 @@ function audit(variant) {
     await page.goto('file://' + j.html);
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => window.rfLayout && window.rfLayout());
+    // The _end capture: scrolled to the end as UiV2SnapshotTests does; a page with nothing to scroll has none.
+    if (j.end && !(await page.evaluate(() => window.rfScrollEnd && window.rfScrollEnd()))) { await page.close(); continue; }
     const report = await page.evaluate(audit, j.variant || 'default');
+    if (!j.end) report.layout.push(...await page.evaluate(mirror));
     await page.screenshot({ path: j.png });
     await page.close();
     const issues = report.smallText.length + report.smallHit.length + report.layout.length;

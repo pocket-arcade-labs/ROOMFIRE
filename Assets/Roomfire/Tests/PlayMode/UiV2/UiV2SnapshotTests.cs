@@ -28,9 +28,12 @@ namespace Roomfire.Tests.UiV2
     /// LARGE and LARGEST (gallery_lobby_2340x1080_xl_rtl.png), and the 1334x750 phone at LARGE, LARGEST
     /// and LARGEST in RTL, the tightest fits. At LARGE and LARGEST each page whose scroll views overflow is
     /// captured a second time scrolled to the end (gallery_modes_2340x1080_xl_end.png), so the rows below
-    /// the fold, and the top edge at the end, are seen. The test
-    /// fails only if the gallery can't load, renders nothing at all, or a page stops advancing frames
-    /// (a watchdog, not the 15-minute timeout); without a graphics device it is inconclusive.
+    /// the fold, and the top edge at the end, are seen. Every capture is also checked, as uxml_preview's
+    /// gate checks the preview: no item (card, seat, list row, stepper, toast, error card, AR plate) is cut
+    /// by a scroll view's clip line or its RfScrollClip's top band (<see cref="CutItems"/>), no team header
+    /// scrolls with its seats, and a disabled control with a reason draws it. The test fails if any check
+    /// does (after every PNG is printed), if the gallery can't load, renders nothing at all, or a page stops
+    /// advancing frames (a watchdog, not the 15-minute timeout); without a graphics device it is inconclusive.
     /// </summary>
     public sealed class UiV2SnapshotTests : IPrebuildSetup
     {
@@ -83,6 +86,7 @@ namespace Roomfire.Tests.UiV2
             var stack = Application.GetStackTraceLogType(LogType.Log);
             Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
             var rendered = new List<string>();
+            var defects = new List<string>();
             try
             {
                 bool dumped = false;
@@ -105,12 +109,14 @@ namespace Roomfire.Tests.UiV2
                             string file = "gallery_" + page.name.Replace("page-", "") + "_" + size.x + "x" + size.y + Variants[vi].Suffix + ".png";
                             Print(file, png);
                             if (!blank) rendered.Add(file);
+                            Check(page, file, defects);
                             if (!scrolled || !ScrollToEnd(page)) continue;
                             yield return shot.Settle(page.name);
                             png = shot.Capture(out blank);
                             file = file.Replace(".png", "_end.png");
                             Print(file, png);
                             if (!blank) rendered.Add(file);
+                            Check(page, file, defects);
                         }
                         shot.Close();
                     }
@@ -122,6 +128,119 @@ namespace Roomfire.Tests.UiV2
             }
             Debug.Log(Marker + " DONE " + rendered.Count + " rendered");
             Assert.IsNotEmpty(rendered, "every gallery page came out as the clear colour: UI Toolkit drew nothing");
+            Assert.IsEmpty(defects, "gallery captures with defects:\n" + string.Join("\n", defects));
+        }
+
+        /// <summary>The checks run on every capture; each defect is "file: what".</summary>
+        public static void Check(VisualElement page, string file, List<string> defects)
+        {
+            foreach (var d in CutItems(page)) defects.Add(file + ": " + d);
+            page.Query<RfTeamHeader>().ForEach(h =>
+            {
+                if (Shown(h) && h.GetFirstAncestorOfType<ScrollView>() != null)
+                    defects.Add(file + ": a team header scrolls with its seats (it is pinned over them)");
+            });
+            foreach (var d in UnsaidReasons(page)) defects.Add(file + ": " + d);
+        }
+
+        private static bool Shown(VisualElement e)
+        {
+            for (var p = e; p != null; p = p.hierarchy.parent)
+                if (p.resolvedStyle.display == DisplayStyle.None) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Items cut by a scroll view's clip line or the top band its RfScrollClip draws while scrolled: an
+        /// item in view is whole, shows at most 10 units of paint (the air under the band), or hides less
+        /// than <see cref="RfScrollClip.MinHidden"/>. Its paint is its box when it has a plate (a background
+        /// colour), else its ink (a list row's padding and hairline are blank). An item taller than the
+        /// viewport less <see cref="RfScrollClip.CueBand"/> is cut on a line of its ink, by design.
+        /// </summary>
+        public static List<string> CutItems(VisualElement page)
+        {
+            var found = new List<string>();
+            var clips = new Dictionary<ScrollView, RfScrollClip>();
+            page.Query<RfScrollClip>().ForEach(c => { if (c.Scroll != null) clips[c.Scroll] = c; });
+            page.Query<ScrollView>().ForEach(sv =>
+            {
+                if (!Shown(sv)) return;
+                var vb = sv.contentViewport.worldBound;
+                clips.TryGetValue(sv, out var clip);
+                float top = vb.yMin + (clip != null && clip.TopShown ? RfScrollClip.TopBand : 0f);
+                sv.contentContainer.Query<VisualElement>().ForEach(it =>
+                {
+                    if (!RfScrollClip.IsItem(it) || !Shown(it)) return;
+                    for (var p = it.hierarchy.parent; p != null && p != sv.contentContainer; p = p.hierarchy.parent)
+                        if (RfScrollClip.IsItem(p)) return;
+                    var r = it.worldBound;
+                    if (r.height > vb.height - RfScrollClip.CueBand + 0.5f) return;
+                    float hidden = r.height - Mathf.Max(0f, Mathf.Min(r.yMax, vb.yMax) - Mathf.Max(r.yMin, top));
+                    if (hidden < RfScrollClip.MinHidden) return;
+                    float lo = float.PositiveInfinity, hi = float.NegativeInfinity;
+                    if (it.resolvedStyle.backgroundColor.a > 0f) Extend(r, top, vb.yMax, ref lo, ref hi);
+                    else
+                        it.Query<VisualElement>().ForEach(e =>
+                        {
+                            if (e == it || !Shown(e)) return;
+                            bool ink = e is TextElement te ? !string.IsNullOrEmpty(te.text) : e is RfIcon || Framed(e);
+                            if (ink) Extend(e.worldBound, top, vb.yMax, ref lo, ref hi);
+                        });
+                    if (hi - lo > 10f)
+                        found.Add($"{Name(it)} cut at the clip ({hi - lo:0} of its paint in view, {hidden:0} hidden)");
+                });
+            });
+            return found;
+        }
+
+        private static readonly string[] Frames = { "rf-toggle", "rf-seg", "rf-field", "rf-slider", "rf-btn", "rf-ibtn", "rf-tag", "rf-plate" };
+
+        private static bool Framed(VisualElement e)
+        {
+            foreach (var f in Frames) if (e.ClassListContains(f)) return true;
+            return false;
+        }
+
+        private static void Extend(Rect r, float top, float bottom, ref float lo, ref float hi)
+        {
+            float a = Mathf.Max(r.yMin, top), b = Mathf.Min(r.yMax, bottom);
+            if (b - a <= 0.5f) return;
+            lo = Mathf.Min(lo, a);
+            hi = Mathf.Max(hi, b);
+        }
+
+        private static string Name(VisualElement e)
+        {
+            string cls = null;
+            foreach (var c in e.GetClasses()) if (c.StartsWith("rf-")) { cls = c; break; }
+            var label = e.Q<Label>();
+            return (cls ?? e.GetType().Name) + (label != null ? " \"" + label.text + "\"" : "");
+        }
+
+        /// <summary>Disabled controls with a reason that draw none: a standalone toggle, segmented control or
+        /// slider has a reason line after it; in a list row, the row's description says it.</summary>
+        public static List<string> UnsaidReasons(VisualElement page)
+        {
+            var found = new List<string>();
+            void Look(VisualElement c, bool disabled, string reason)
+            {
+                if (!disabled || string.IsNullOrEmpty(reason) || !Shown(c)) return;
+                var row = c.GetFirstAncestorOfType<RfListRow>();
+                if (row != null)
+                {
+                    if (!row.ShowsReason) found.Add($"{Name(c)} in a list row: the row does not say \"{reason}\"");
+                    return;
+                }
+                var p = c.hierarchy.parent;
+                int at = p == null ? -1 : p.hierarchy.IndexOf(c) + 1;
+                var line = at > 0 && at < p.hierarchy.childCount ? p.hierarchy[at] : null;
+                var text = line != null && line.ClassListContains("rf-reason") && Shown(line) ? line.Q<Label>() : null;
+                if (text == null || text.worldBound.height < 1f) found.Add($"{Name(c)} disabled without its reason \"{reason}\" drawn");
+            }
+            page.Query<RfToggle>().ForEach(t => Look(t, t.Disabled, t.DisabledReason));
+            page.Query<RfSegmented>().ForEach(g => Look(g, g.Disabled, g.DisabledReason));
+            page.Query<RfSlider>().ForEach(sl => Look(sl, sl.Disabled, sl.DisabledReason));
+            return found;
         }
 
         /// <summary>One panel rendering into a RenderTexture of the phone's size.</summary>

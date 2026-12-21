@@ -350,6 +350,8 @@ def x_RfButton(a):
     icon(row, shown_ic, 0, "rf-btn__icon rf-ic-40").cls("rf-ic--dir", shown_ic in DIRECTIONAL)
     label(row, keep(caps(text)), "rf-btn__label rf-t-label")
     sub_el = label(n, keep(caps(shown_sub)), "rf-btn__sub rf-t-label").hide(not shown_sub)
+    if disabled and reason:
+        n.attrs["data-reason"] = reason  # the gate checks a disabled control's reason is drawn
     one = b(a, "sub-one-line")
     n.cls("rf-btn--sub1", one)
     if one and a.get("sub-short"):
@@ -442,7 +444,10 @@ def x_RfTopBand(a):
     n.cls("rf-topband--no-nav", nav == "None")
     n.add(x_RfIconButton({"icon": "close" if nav == "Close" else "back"})).hide(nav == "None")
     t = el(n, "rf-topband__titles")
-    label(t, keep(caps(a.get("eyebrow", ""))), "rf-topband__eyebrow rf-t-eyebrow").hide(not a.get("eyebrow"))
+    eb = label(t, keep(caps(a.get("eyebrow", ""))), "rf-topband__eyebrow rf-t-eyebrow").hide(not a.get("eyebrow"))
+    groups = re.split("[ \u00a0]\u00b7[ \u00a0]", eb.text)
+    if len(groups) > 1:
+        eb.attrs["data-groups"] = json.dumps(groups)  # the page script mirrors RfTopBand.FitEyebrow
     label(t, keep(caps(a.get("title", ""))), "rf-topband__title rf-t-ctitle")
     n.content = el(n, "rf-topband__utils")
     return n
@@ -543,7 +548,8 @@ def x_RfArPlate(a):
 def x_RfProgressStepper(a):
     step = i(a, "step", 0)
     n = Node("RfProgressStepper", "rf-pstep")
-    for k, name in enumerate(S(f"join.step.{s}") for s in ("found", "joined", "syncing", "ready")):
+    sync_key = "synced" if step > 2 else "syncing"  # RfProgressStepper: done steps in the past tense
+    for k, name in enumerate(S(f"join.step.{s}") for s in ("found", "joined", sync_key, "ready")):
         if k > 0:
             el(n, "rf-pstep__sep")
         s = el(n, "rf-pstep__step")
@@ -605,6 +611,8 @@ def x_RfValueStepper(a):
     label(ctl, txt, "rf-stepper__value rf-t-data rf-t-data--48")
     ctl.add(x_RfIconButton({"icon": "plus", "secondary": "true", "disabled": str(off or not v < hi).lower()})).hide(ro)
     n.cls("rf-stepper--auto", b(a, "auto")).cls("rf-off", off and not ro).cls("rf-stepper--ro", ro)
+    if off and not ro:
+        n.disabled_reason = a.get("disabled-reason", "")
     return n
 
 
@@ -644,6 +652,8 @@ def x_RfSegmented(a):
 def x_RfTabList(a):
     n = Node("RfTabList", "rf-tabs")
     n.cls("rf-off", b(a, "disabled"))
+    if b(a, "disabled"):
+        n.disabled_reason = a.get("disabled-reason", "")
     sel = i(a, "selected", 0)
     for k, spec in enumerate(a.get("tabs", "").split("|")):
         bits = spec.split(":")
@@ -797,11 +807,15 @@ def x_RfErrorCard(a):
 
 
 def x_RfScrollClip(a):
-    """RfScrollClip: the page script moves its scroll view's clip line off ink and places the MORE cue (a down
-    chevron on a small plate) in the band it frees while content waits below, as RfScrollClip.Refresh does."""
+    """RfScrollClip: the page script moves its scroll view's clip line off ink, lays the clip over the viewport's
+    natural box and shows the MORE cue (a down chevron on a small plate at the view's foot, centred on the ink)
+    while content waits below and the top band (an up chevron on a solid band) while the view is scrolled, as
+    RfScrollClip.Refresh does."""
     n = Node("RfScrollClip", "rf-scrollclip")
-    n.style.update({"margin": "0", "visibility": "hidden"})
-    cue = el(n, "rf-scrollclip__cue")
+    n.style["margin"] = "0"
+    top = el(n, "rf-scrollclip__top").hide()
+    icon(top, "up", 0, "rf-ic-32 rf-scrollclip__icon")
+    cue = el(n, "rf-scrollclip__cue").hide()
     icon(cue, "down", 0, "rf-ic-32 rf-scrollclip__icon")
     return n
 
@@ -858,10 +872,20 @@ def _find(n, types):
     return None
 
 
-def attach_fixups(n):
+def reason_line(reason):
+    """RfReasonLine: a lock glyph and the reason in body copy, the control's next sibling."""
+    n = Node("VisualElement", "rf-reason")
+    icon(n, "lock", 0, "rf-reason__icon rf-ic-32")
+    label(n, keep(reason), "rf-reason__text rf-t-body")
+    return n
+
+
+def attach_fixups(n, in_row=False):
     """What the C# controls do on AttachToPanel: a list row holding a toggle toggles as a whole; a row whose
     control is disabled says why in its description (RfListRow.RefreshReason); a field row lines its label
-    up with the field (rf-lrow--top)."""
+    up with the field (rf-lrow--top); a disabled toggle, segmented control or slider outside a row gets a
+    reason line right after it (RfReasonLine). Every disabled control with a reason carries data-reason, so
+    the gate can check the reason is drawn."""
     if n.type == "RfListRow" and any(c.type == "RfToggle" for c in n.content.children):
         n.cls("rf-lrow--toggle").cls("rf-pressable")
     if n.type == "RfListRow":
@@ -872,8 +896,14 @@ def attach_fixups(n):
             n.desc.hide(False)
             n.cls("rf-lrow--reason")
         n.cls("rf-lrow--top", _find(n.content, ("RfField",)) is not None)
-    for c in n.children:
-        attach_fixups(c)
+    row = in_row or n.type == "RfListRow"
+    for c in list(n.children):
+        reason = getattr(c, "disabled_reason", None)
+        if reason:
+            c.attrs["data-reason"] = reason
+            if not row:
+                n.children.insert(n.children.index(c) + 1, reason_line(reason))
+        attach_fixups(c, row)
 
 
 EXPANDERS = {k[2:]: v for k, v in globals().items() if k.startswith("x_")}
@@ -1468,10 +1498,11 @@ function bandWrap(band) {
 // The preview is never scrolled (offset 0): the snapshot test's _end captures show the scrolled state.
 const CLIP_FRAMES = ['rf-toggle', 'rf-seg', 'rf-ibtn', 'rf-field', 'rf-tag', 'rf-meter', 'rf-slider',
                      'rf-btn--primary', 'rf-btn--secondary', 'rf-btn--paper'];
-const CLIP_ITEMS = ['rf-mode', 'rf-weapon', 'rf-seat', 'rf-lrow', 'rf-stepper', 'rf-toast', 'rf-ecard', 'rf-arplate'];
+const CLIP_ITEMS = ['rf-mode', 'rf-weapon', 'rf-seat', 'rf-lrow', 'rf-stepper', 'rf-toast', 'rf-ecard', 'rf-arplate', 'rf-plate'];
 const CLIP_MIN_HIDDEN = 16, CLIP_CUE_BAND = 56;
 function inkSpans(cc, top) {
   const ink = [], items = [], boxes = [];
+  let left = Infinity, right = -Infinity;
   const walk = e => {
     let lo = Infinity, hi = -Infinity;
     for (const c of e.children) {
@@ -1487,7 +1518,10 @@ function inkSpans(cc, top) {
         const r = c.getBoundingClientRect();
         let y0 = r.top, y1 = r.bottom;
         if (text) { y0 += px(cs.paddingTop) + px(cs.borderTopWidth); y1 -= px(cs.paddingBottom) + px(cs.borderBottomWidth); }
-        if (y1 > y0) { ink.push([y0 - top, y1 - top]); lo = Math.min(lo, y0 - top); hi = Math.max(hi, y1 - top); }
+        if (y1 > y0) {
+          ink.push([y0 - top, y1 - top]); lo = Math.min(lo, y0 - top); hi = Math.max(hi, y1 - top);
+          left = Math.min(left, r.left); right = Math.max(right, r.right);
+        }
       }
       if (tag === 'ut-label') continue;
       const [a, b] = walk(c);
@@ -1497,11 +1531,12 @@ function inkSpans(cc, top) {
       items.push([a, b]);
       const br = c.getBoundingClientRect();
       boxes.push([br.top - top, br.bottom - top]);
+      left = Math.min(left, br.left); right = Math.max(right, br.right);
     }
     return [lo, hi];
   };
   walk(cc);
-  return { ink, items, boxes };
+  return { ink, items, boxes, left, right };
 }
 function clipSnap(spans, from, natural) {
   let y = from, moved = true;
@@ -1511,6 +1546,22 @@ function clipSnap(spans, from, natural) {
   }
   return y < natural * 0.5 ? natural : y;
 }
+// RfScrollClip.Edge and Next: the first position at or after t that no span crosses, then on to where the
+// next span starts (the 8 of air under the top band shows the gap between items).
+function clipEdge(spans, t) {
+  let moved = true;
+  while (moved) {
+    moved = false;
+    for (const [a, b] of spans) if (a < t - 0.5 && b > t + 0.5) { t = b; moved = true; }
+  }
+  return t;
+}
+function clipNext(spans, t) {
+  let next = Infinity;
+  for (const [a] of spans) if (a >= t - 0.5 && a < next) next = a;
+  return next === Infinity ? t : Math.max(t, next);
+}
+const CLIP_TOP_BAND = 48, CLIP_CUE_W = 96, CLIP_CUE_H = 40, CLIP_CUE_AIR = 8;
 function scrollClip(c) {
   let sv = c.previousElementSibling;
   while (sv && !sv.classList.contains('unity-scroll-view')) sv = sv.previousElementSibling;
@@ -1523,49 +1574,109 @@ function scrollClip(c) {
   const box = vp.parentElement, bs = getComputedStyle(box);
   const natural = box.getBoundingClientRect().bottom - px(bs.borderBottomWidth) - px(bs.paddingBottom) - vr.top;
   if (!(natural > 0)) return;
-  const { ink, items, boxes } = inkSpans(cc, vr.top);
-  // The content's bottom: the last item's border box, in the content's own space.
+  const offset = vp.scrollTop || 0;
+  const { ink, items, boxes, left, right } = inkSpans(cc, vr.top - offset);
+  // The content's bottom: the last item's border box, in the content's own space; its end, margin in.
   const cr = cc.getBoundingClientRect();
-  let bottom = 0;
-  for (const k of cc.children) if (shown(k)) bottom = Math.max(bottom, k.getBoundingClientRect().bottom - cr.top);
+  let bottom = 0, end = 0;
+  for (const k of cc.children) {
+    if (!shown(k)) continue;
+    const kb = k.getBoundingClientRect().bottom - cr.top;
+    bottom = Math.max(bottom, kb);
+    end = Math.max(end, kb + px(getComputedStyle(k).marginBottom));
+  }
   let cut = clipSnap(ink.concat(items), natural, natural);
   const limit = natural - CLIP_CUE_BAND;
-  if (bottom - cut >= CLIP_MIN_HIDDEN && limit >= natural * 0.5) {
+  if (bottom - offset - cut >= CLIP_MIN_HIDDEN && limit >= natural * 0.5) {
     let whole = clipSnap(ink.concat(boxes), limit, natural);
     if (whole >= natural) whole = clipSnap(ink.concat(items), limit, natural);
     if (whole < natural) cut = whole;
   }
   const margin = Math.max(0, natural - cut);
   c.dataset.applied = margin.toFixed(2);
+  c.dataset.clip = cut.toFixed(2);
+  c.dataset.bottom = bottom.toFixed(2);
   vp.style.marginBottom = margin + 'px';
-  // The end pad: the last scroll position (content height - view) lands on an item's edge.
+  // The end pad: the last scroll position puts an item's edge under the top band, at most 8 below it, or,
+  // for a scroll too short for the band, on the top itself.
   const base = c.dataset.basePad !== undefined ? parseFloat(c.dataset.basePad) : px(getComputedStyle(cc).paddingBottom);
   c.dataset.basePad = base;
-  const height = cr.height - (parseFloat(c.dataset.endPad) || 0);
+  const height = end + base + px(getComputedStyle(cc).borderBottomWidth);
   const max = height - cut;
   let pad = 0;
-  if (max > 0.5 && cut > 0) {
-    let t = max, moved = true;
-    while (moved) {
-      moved = false;
-      for (const [a, b] of boxes.concat(ink)) if (a < t - 0.5 && b > t + 0.5) { t = b; moved = true; }
+  if (max > 0.5 && cut > CLIP_CUE_BAND) {
+    // Every item whole or out of view; only a last item taller than the view under the band is cut on ink.
+    const bandEnd = t => t < end - 0.5 && Math.max(max, t - CLIP_CUE_BAND) >= CLIP_MIN_HIDDEN;
+    let spans = boxes.concat(ink);
+    let t = clipNext(spans, clipEdge(spans, max + CLIP_TOP_BAND));
+    if (!bandEnd(t)) {
+      spans = boxes.filter(([a, b]) => b - a <= cut - CLIP_CUE_BAND + 0.5).concat(ink);
+      t = clipNext(spans, clipEdge(spans, max + CLIP_TOP_BAND));
     }
-    pad = t - max;
-    if (pad > cut * 0.5) pad = 0;
+    if (bandEnd(t)) pad = Math.max(0, t - CLIP_CUE_BAND - max);
+    else {
+      t = clipEdge(spans, max);
+      pad = t - max;
+      if (pad > cut * 0.5) pad = 0;
+    }
   }
   c.dataset.endPad = pad.toFixed(2);
   cc.style.paddingBottom = (base + pad) + 'px';
-  // The cue: over the freed band, shown while content waits below and the band holds it.
-  const more = bottom - cut >= CLIP_MIN_HIDDEN;
-  c.dataset.more = more ? '1' : '0';
-  const cue = more && margin >= CLIP_CUE_BAND - 0.5;
-  c.style.visibility = cue ? 'visible' : 'hidden';
+  // Laid over the viewport's natural box: the top band across its top, the cue at its foot on the ink's centre.
   const pr = c.parentElement.getBoundingClientRect(), pcs = getComputedStyle(c.parentElement);
   const v = vp.getBoundingClientRect();
   c.style.left = (v.left - pr.left - px(pcs.borderLeftWidth)) + 'px';
   c.style.width = v.width + 'px';
-  c.style.top = (v.top + cut - pr.top - px(pcs.borderTopWidth)) + 'px';
-  c.style.height = margin + 'px';
+  c.style.top = (v.top - pr.top - px(pcs.borderTopWidth)) + 'px';
+  c.style.height = natural + 'px';
+  const cueEl = c.querySelector(':scope > .rf-scrollclip__cue');
+  const centre = right > left ? (left + right) / 2 - v.left : v.width / 2;
+  cueEl.style.left = Math.min(Math.max(0, centre - CLIP_CUE_W / 2), Math.max(0, v.width - CLIP_CUE_W)) + 'px';
+  cueEl.style.top = (natural - CLIP_CUE_AIR - CLIP_CUE_H) + 'px';
+  clipCues(c);
+}
+// RfScrollClip.ShowCue: the MORE cue while content waits below (and the band holds it), the top band while
+// the view is scrolled at least 16.
+function clipCues(c) {
+  let sv = c.previousElementSibling;
+  while (sv && !sv.classList.contains('unity-scroll-view')) sv = sv.previousElementSibling;
+  const vp = sv && sv.querySelector(':scope > .unity-scroll-view__content-viewport');
+  if (!vp) return;
+  const offset = vp.scrollTop || 0;
+  const more = parseFloat(c.dataset.bottom) - offset - parseFloat(c.dataset.clip) >= CLIP_MIN_HIDDEN;
+  c.dataset.more = more ? '1' : '0';
+  const cue = more && parseFloat(c.dataset.applied) >= CLIP_CUE_BAND - 0.5;
+  c.querySelector(':scope > .rf-scrollclip__cue').style.display = cue ? '' : 'none';
+  c.querySelector(':scope > .rf-scrollclip__top').style.display = offset >= CLIP_MIN_HIDDEN ? '' : 'none';
+}
+// The snapshot test's _end captures: every scroll view whose content runs past its viewport, scrolled to its
+// end (UiV2SnapshotTests.ScrollToEnd), the cues following the scroll.
+window.rfScrollEnd = () => {
+  let moved = false;
+  for (const sv of document.querySelectorAll('.unity-scroll-view')) {
+    if (!shown(sv)) continue;
+    const vp = sv.querySelector(':scope > .unity-scroll-view__content-viewport');
+    const cc = vp && vp.querySelector(':scope > .unity-scroll-view__content-container');
+    if (!cc) continue;
+    const end = cc.getBoundingClientRect().height - vp.getBoundingClientRect().height;
+    if (!(end >= 1)) continue;
+    vp.scrollTop = end;
+    moved = true;
+  }
+  for (const c of document.querySelectorAll('ut-rfscrollclip')) clipCues(c);
+  for (const f of document.querySelectorAll('ut-rfscrollfade')) fade(f);
+  return moved;
+};
+// RfTopBand.FitEyebrow: an eyebrow of groups that does not fit on one line breaks only between its groups,
+// the dot going at the break.
+function fitEyebrow(l) {
+  const groups = JSON.parse(l.dataset.groups);
+  const run = l.querySelector('ut-run') || l;
+  if (l.dataset.full === undefined) l.dataset.full = run.textContent;
+  const full = l.dataset.full;
+  const cs = getComputedStyle(l);
+  const width = l.getBoundingClientRect().width - px(cs.paddingLeft) - px(cs.paddingRight);
+  run.textContent = textWidth(l, full) <= width + 0.5 ? full : groups.join('\\n');
 }
 // RfErrorCard.FitTitle: the name keeps the most letters for which its word fits the title's line.
 function fitTitle(t) {
@@ -1595,6 +1706,7 @@ function yogaClamp() {
 }
 window.rfLayout = () => {
   yogaClamp();
+  for (const l of document.querySelectorAll('.rf-topband__eyebrow[data-groups]')) fitEyebrow(l);
   for (const b of document.querySelectorAll('.rf-topband')) bandWrap(b);
   for (const e of document.querySelectorAll('.rf-pressable')) pressScale(e);
   for (const t of document.querySelectorAll('[data-title-fits]')) fitTitle(t);
@@ -1639,6 +1751,8 @@ def main():
     ap.add_argument("--backdrop", help="a room photo for the room variant (local only, never committed)")
     ap.add_argument("--html-only", action="store_true")
     ap.add_argument("--dump-tree")
+    ap.add_argument("--end", action="store_true",
+                    help="also capture each page scrolled to the end (_end), as the snapshot test does at LARGE and LARGEST")
     a = ap.parse_args()
 
     nodes, sheets = load_uxml(a.uxml)
@@ -1684,6 +1798,9 @@ def main():
                     fh.write(doc)
                 jobs.append({"html": hp, "png": os.path.join(a.out, base + ".png"), "width": pw, "height": ph, "scale": scale,
                              "variant": variant})
+                if a.end:
+                    jobs.append({"html": hp, "png": os.path.join(a.out, base + "_end.png"), "width": pw, "height": ph,
+                                 "scale": scale, "variant": variant, "end": True})
     if a.html_only:
         print(f"{len(jobs)} html files in {a.out}")
         return 0

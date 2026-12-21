@@ -18,7 +18,7 @@
                 <ui:VisualElement class="rf-gal-row rf-gal-caps">
                   <ui:VisualElement class="rf-gal-st rf-w-3"><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Secondary" text="Host a room" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SECONDARY" /></ui:VisualElement>
                   <ui:VisualElement class="rf-gal-st rf-w-3"><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Secondary" icon="clips" text="Recap" sub="Building 64%" progress="0.64" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="PROGRESS" /></ui:VisualElement>
-                  <ui:VisualElement class="rf-gal-st rf-w-3"><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Primary" text="Start match" disabled="true" disabled-reason="Need 1 more player" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="DISABLED ·&#160;REASON" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-st rf-w-3"><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Primary" text="Start match" disabled="true" disabled-reason="Need 1 more player" sub-short="1 more player" sub-one-line="true" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="DISABLED ·&#160;REASON" /></ui:VisualElement>
                   <ui:VisualElement class="rf-gal-st rf-w-3"><ui:VisualElement class="rf-gal-st__s"><ui:VisualElement class="rf-plate rf-gal-on"><rf:RfButton variant="Tertiary" icon="exit" text="Leave room" align-start="true" /></ui:VisualElement></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="TERTIARY" /></ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement class="rf-gal-row rf-gal-caps rf-plate rf-gal-strip">
@@ -91,12 +91,12 @@
                 <ui:VisualElement class="rf-gal-screen">
                   <ui:VisualElement class="rf-gal-screen__main">
                     <ui:VisualElement class="rf-gal-team">
+                      <rf:RfTeamHeader team="Ally" team-name="Alpha" count="3/4" />
                       <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
-                    <rf:RfTeamHeader team="Ally" team-name="Alpha" count="3/4" />
-                    <rf:RfSeat player="Noa" status="Host" rec="true" you="true" interactive="true" kit="rf-gal-kit--corvin" />
-                    <rf:RfSeat player="Itai" status="NeedsSync" rec="true" />
-                    <rf:RfSeat player="Yoav" status="Synced" rec="true" kit="rf-gal-kit--halden" />
-                    <rf:RfSeat open="true" />
+                        <rf:RfSeat player="Noa" status="Host" rec="true" you="true" interactive="true" kit="rf-gal-kit--corvin" />
+                        <rf:RfSeat player="Itai" status="NeedsSync" rec="true" />
+                        <rf:RfSeat player="Yoav" status="Synced" rec="true" kit="rf-gal-kit--halden" />
+                        <rf:RfSeat open="true" />
                       </ui:ScrollView>
                       <rf:RfScrollClip />
                     </ui:VisualElement>
@@ -133,12 +133,12 @@
                       </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement class="rf-gal-team">
+                      <rf:RfTeamHeader team="Enemy" team-name="Bravo" count="3/4" />
                       <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
-                    <rf:RfTeamHeader team="Enemy" team-name="Bravo" count="3/4" />
-                    <rf:RfSeat player="Dana" status="Synced" rec="true" kit="rf-gal-kit--halden" />
-                    <rf:RfSeat player="מאיה" status="Synced" face="Blurred" rec="true" kit="rf-gal-kit--bastion" />
-                    <rf:RfSeat player="Gal" status="Synced" kit="rf-gal-kit--corvin" />
-                    <rf:RfSeat open="true" />
+                        <rf:RfSeat player="Dana" status="Synced" rec="true" kit="rf-gal-kit--halden" />
+                        <rf:RfSeat player="מאיה" status="Synced" face="Blurred" rec="true" kit="rf-gal-kit--bastion" />
+                        <rf:RfSeat player="Gal" status="Synced" kit="rf-gal-kit--corvin" />
+                        <rf:RfSeat open="true" />
                       </ui:ScrollView>
                       <rf:RfScrollClip />
                     </ui:VisualElement>
@@ -164,12 +164,12 @@
                 <ui:VisualElement class="rf-gal-screen">
                   <ui:VisualElement class="rf-gal-screen__main">
                     <ui:VisualElement class="rf-gal-team">
+                      <rf:RfTeamHeader team="Ally" team-name="Alpha" count="3/4" />
                       <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
-                    <rf:RfTeamHeader team="Ally" team-name="Alpha" count="3/4" />
-                    <rf:RfSeat player="Noa" status="Host" rec="true" you="true" interactive="true" kit="rf-gal-kit--corvin" />
-                    <rf:RfSeat player="Itai" status="NeedsSync" rec="true" />
-                    <rf:RfSeat player="Yoav" status="Synced" rec="true" kit="rf-gal-kit--halden" />
-                    <rf:RfSeat open="true" />
+                        <rf:RfSeat player="Noa" status="Host" rec="true" you="true" interactive="true" kit="rf-gal-kit--corvin" />
+                        <rf:RfSeat player="Itai" status="NeedsSync" rec="true" />
+                        <rf:RfSeat player="Yoav" status="Synced" rec="true" kit="rf-gal-kit--halden" />
+                        <rf:RfSeat open="true" />
                       </ui:ScrollView>
                       <rf:RfScrollClip />
                     </ui:VisualElement>
@@ -206,12 +206,12 @@
                       </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement class="rf-gal-team">
+                      <rf:RfTeamHeader team="Enemy" team-name="Bravo" count="3/4" />
                       <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
-                    <rf:RfTeamHeader team="Enemy" team-name="Bravo" count="3/4" />
-                    <rf:RfSeat player="Dana" status="Synced" rec="true" kit="rf-gal-kit--halden" />
-                    <rf:RfSeat player="מאיה" status="Synced" face="Blurred" rec="true" kit="rf-gal-kit--bastion" />
-                    <rf:RfSeat player="Gal" status="Synced" kit="rf-gal-kit--corvin" />
-                    <rf:RfSeat open="true" />
+                        <rf:RfSeat player="Dana" status="Synced" rec="true" kit="rf-gal-kit--halden" />
+                        <rf:RfSeat player="מאיה" status="Synced" face="Blurred" rec="true" kit="rf-gal-kit--bastion" />
+                        <rf:RfSeat player="Gal" status="Synced" kit="rf-gal-kit--corvin" />
+                        <rf:RfSeat open="true" />
                       </ui:ScrollView>
                       <rf:RfScrollClip />
                     </ui:VisualElement>
@@ -238,12 +238,12 @@
                 <ui:VisualElement class="rf-gal-screen">
                   <ui:VisualElement class="rf-gal-screen__main">
                     <ui:VisualElement class="rf-gal-team">
+                      <rf:RfTeamHeader team="Ally" team-name="Alpha" count="3/4" />
                       <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
-                    <rf:RfTeamHeader team="Ally" team-name="Alpha" count="3/4" />
-                    <rf:RfSeat player="Noa" status="Host" rec="true" you="true" interactive="true" kit="rf-gal-kit--corvin" />
-                    <rf:RfSeat player="Itai" status="NeedsSync" rec="true" />
-                    <rf:RfSeat player="Yoav" status="Synced" rec="true" kit="rf-gal-kit--halden" />
-                    <rf:RfSeat open="true" />
+                        <rf:RfSeat player="Noa" status="Host" rec="true" you="true" interactive="true" kit="rf-gal-kit--corvin" />
+                        <rf:RfSeat player="Itai" status="NeedsSync" rec="true" />
+                        <rf:RfSeat player="Yoav" status="Synced" rec="true" kit="rf-gal-kit--halden" />
+                        <rf:RfSeat open="true" />
                       </ui:ScrollView>
                       <rf:RfScrollClip />
                     </ui:VisualElement>
@@ -280,12 +280,12 @@
                       </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement class="rf-gal-team">
+                      <rf:RfTeamHeader team="Enemy" team-name="Bravo" count="3/4" />
                       <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
-                    <rf:RfTeamHeader team="Enemy" team-name="Bravo" count="3/4" />
-                    <rf:RfSeat player="Dana" status="Synced" rec="true" kit="rf-gal-kit--halden" />
-                    <rf:RfSeat player="מאיה" status="Synced" face="Blurred" rec="true" kit="rf-gal-kit--bastion" />
-                    <rf:RfSeat player="Gal" status="Synced" kit="rf-gal-kit--corvin" />
-                    <rf:RfSeat open="true" />
+                        <rf:RfSeat player="Dana" status="Synced" rec="true" kit="rf-gal-kit--halden" />
+                        <rf:RfSeat player="מאיה" status="Synced" face="Blurred" rec="true" kit="rf-gal-kit--bastion" />
+                        <rf:RfSeat player="Gal" status="Synced" kit="rf-gal-kit--corvin" />
+                        <rf:RfSeat open="true" />
                       </ui:ScrollView>
                       <rf:RfScrollClip />
                     </ui:VisualElement>
@@ -306,9 +306,9 @@
             </ui:VisualElement>
             <ui:VisualElement class="rf-sheet-layer rf-overlay--on">
               <ui:VisualElement class="rf-plate rf-plate--solid rf-gal-pause">
-                <ui:Label class="rf-t-eyebrow" text="MENU ·&#160;MATCH RUNNING" />
+                <ui:Label class="rf-t-eyebrow" text="THE&#160;MATCH KEEPS RUNNING" />
                 <ui:Label class="rf-t-title rf-gal-pause__title" text="TEAM DEATHMATCH" />
-                <ui:Label class="rf-t-body" text="4:12&#160;left. You can still be&#160;hit." />
+                <ui:Label class="rf-t-body" text="4:12&#160;left. You can still be hit. Stand still while you&#160;read." />
                 <rf:RfButton class="rf-gal-pause__first" variant="Secondary" icon="settings" text="Settings" />
                 <rf:RfButton class="rf-gal-mt" variant="Tertiary" icon="exit" text="Leave match" />
                 <rf:RfButton class="rf-gal-pause__resume" variant="Primary" icon="play" text="Resume" />
@@ -327,7 +327,7 @@
                     <rf:RfModeCard icon="dom" mode="Domination" best-for="6" />
                     <rf:RfModeCard icon="ctf" mode="Capture&#10;the flag" best-for="6" picked="true" />
                     <rf:RfModeCard icon="kc" mode="Kill&#10;confirmed" rule="Collect tags" />
-                    <rf:RfModeCard icon="snd" mode="Search &amp;&#10;destroy" unavailable="Needs 4 players" />
+                    <rf:RfModeCard icon="snd" mode="Search &amp;&#10;destroy" unavailable="Needs 8 players" />
                     <rf:RfModeCard icon="gun" mode="Gun game" rule="Climb 6 guns" />
                     <rf:RfModeCard icon="refresh" mode="Party mix" rule="Rotates modes" />
                   </ui:VisualElement>
@@ -364,7 +364,7 @@
                     <rf:RfModeCard icon="dom" mode="Domination" best-for="6" />
                     <rf:RfModeCard icon="ctf" mode="Capture&#10;the flag" best-for="6" picked="true" />
                     <rf:RfModeCard icon="kc" mode="Kill&#10;confirmed" rule="Collect tags" />
-                    <rf:RfModeCard icon="snd" mode="Search &amp;&#10;destroy" unavailable="Needs 4 players" />
+                    <rf:RfModeCard icon="snd" mode="Search &amp;&#10;destroy" unavailable="Needs 8 players" />
                     <rf:RfModeCard icon="gun" mode="Gun game" rule="Climb 6 guns" />
                     <rf:RfModeCard icon="refresh" mode="Party mix" rule="Rotates modes" />
                   </ui:VisualElement>
@@ -406,7 +406,7 @@
                     <rf:RfStatBar stat="Damage" value="70" delta="+40" fill="0.67" tick="0.29" />
                     <rf:RfStatBar stat="Fire rate" value="220" unit="rpm" delta="−480" fill="0.26" tick="0.82" />
                     <rf:RfStatBar stat="Magazine" value="10" delta="−20" fill="0.13" tick="0.4" />
-                    <rf:RfStatBar stat="Reload time" value="2.6" unit="s" delta="+0.4" fill="0.54" tick="0.64" />
+                    <rf:RfStatBar stat="Reload speed" value="2.6" unit="s" delta="+0.4 slower" fill="0.54" tick="0.64" />
                   </ui:VisualElement>
                   <ui:VisualElement class="rf-w-3 rf-gal-col rf-plate rf-gal-detail rf-gal-keep">
                     <ui:VisualElement class="rf-gal-badge">
@@ -477,7 +477,7 @@
                     </rf:RfListRow>
                   </ui:ScrollView>
                   <rf:RfScrollClip />
-                  <ui:VisualElement class="rf-w-4 rf-gal-col">
+                  <ui:VisualElement class="rf-w-4 rf-gal-col rf-gal-side">
                     <ui:VisualElement class="rf-gal-st "><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Primary" text="Continue" disabled="true" disabled-reason="Answer both first" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="DISABLED UNTIL ANSWERED" /></ui:VisualElement>
                     <ui:VisualElement class="rf-gal-st rf-gal-mt"><ui:VisualElement class="rf-gal-st__s"><rf:RfSegmented options="Off|UI|All" selected="1" disabled="true" disabled-reason="This phone can&apos;t vibrate" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SEGMENTED ·&#160;DISABLED" /></ui:VisualElement>
                     <ui:VisualElement class="rf-gal-st rf-gal-mt"><ui:VisualElement class="rf-gal-st__s"><ui:VisualElement class="rf-plate rf-gal-pad"><rf:RfSlider value="0.6" ticks="11" steps="10" readout="true" disabled="true" disabled-reason="Set by the host" /></ui:VisualElement></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SLIDER ·&#160;DISABLED" /></ui:VisualElement>
@@ -490,7 +490,7 @@
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <ui:VisualElement class="rf-w-8">
-                    <rf:RfListRow label="Your face in clips" desc="Blurred is blurred on every phone in this room." wide="true">
+                    <rf:RfListRow label="Your face in other phones&apos; clips" desc="Blurred is blurred on every phone in this room." wide="true">
                       <rf:RfSegmented options="Show|Blur" icons="face|faceblur" />
                     </rf:RfListRow>
                     <rf:RfListRow label="Record your view" desc="For your recap. Clips stay on your phone." wide="true" class="rf-gal-last">
@@ -536,7 +536,7 @@
                     <rf:RfSeat player="Dana" status="Synced" rec="true" />
                     <rf:RfSeat open="true" locked="true" />
                     <rf:RfArPlate player="Yoav" team="Ally" status="Synced" stem="48" />
-                    <rf:RfButton class="rf-gal-mt" variant="Primary" text="Start match" disabled="true" disabled-reason="Need 1 more player" />
+                    <rf:RfButton class="rf-gal-mt" variant="Primary" text="Start match" disabled="true" disabled-reason="Need 1 more player" sub-short="1 more player" sub-one-line="true" />
                   </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>

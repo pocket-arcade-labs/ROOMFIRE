@@ -24,6 +24,8 @@ plate.mvp = MVP
 join.step.found = Found
 join.step.joined = Joined
 join.step.syncing = Syncing
+# the sync step once it is done: past tense, as FOUND and JOINED
+join.step.synced = Synced
 join.step.ready = Ready
 
 mode.best_for = Best for {0}

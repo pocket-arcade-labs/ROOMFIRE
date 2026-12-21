@@ -65,7 +65,7 @@ page("actions", "Actions", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-caps">
   {st('<rf:RfButton variant="Secondary" text="Host a room" />', "SECONDARY", w(3))}
   {st('<rf:RfButton variant="Secondary" icon="clips" text="Recap" sub="Building 64%" progress="0.64" />', "PROGRESS", w(3))}
-  {st('<rf:RfButton variant="Primary" text="Start match" disabled="true" disabled-reason="Need 1 more player" />', "DISABLED · REASON", w(3))}
+  {st('<rf:RfButton variant="Primary" text="Start match" disabled="true" disabled-reason="Need 1 more player" sub-short="1 more player" sub-one-line="true" />', "DISABLED · REASON", w(3))}
   {st('<ui:VisualElement class="rf-plate rf-gal-on"><rf:RfButton variant="Tertiary" icon="exit" text="Leave room" align-start="true" /></ui:VisualElement>', "TERTIARY", w(3))}
 </ui:VisualElement>
 <ui:VisualElement class="rf-gal-row rf-gal-caps rf-plate rf-gal-strip">
@@ -133,10 +133,17 @@ page("lobby", "Lobby", f"""
 """)
 
 
-def seats(team, name, count, rows):
-    out = [f'    <rf:RfTeamHeader team="{team}" team-name="{name}" count="{count}" />']
-    out += [f"    {r}" for r in rows]
-    return "\n".join(out)
+def team_column(team, name, count, rows):
+    """A team column: its header pinned over the seats (it never scrolls away with them), the seats in a
+    scroll view, and the RfScrollClip that keeps them whole and says what waits above and below."""
+    seats = "\n".join(f"        {r}" for r in rows)
+    return f"""    <ui:VisualElement class="rf-gal-team">
+      <rf:RfTeamHeader team="{team}" team-name="{name}" count="{count}" />
+      <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
+{seats}
+      </ui:ScrollView>
+      <rf:RfScrollClip />
+    </ui:VisualElement>"""
 
 
 # 4. The lobby as a screen (lobby_v2), at every text size: top band with its utilities, the team
@@ -146,7 +153,8 @@ def seats(team, name, count, rows):
 # chrome anchored by its bottom edge over a fixed 128 bar (one label and one sub-line: it never grows
 # into the content). The gate fails anything that runs into the band, the bar, the primary or the inset,
 # and any AR plate on a strip or a seat. The team columns and the strips scroll when they no longer fit
-# (LARGE and LARGEST); the clipped seat's own edge says there is more (no colour over the room).
+# (LARGE and LARGEST): a team's header stays pinned over its seats, RfScrollClip keeps seats whole, a
+# MORE cue says what waits below and a top band what scrolled away above.
 LOBBY_UTILS = ('<ui:VisualElement class="rf-row rf-gal-util"><rf:RfIcon icon="friends" size="40" /><ui:Label class="rf-t-data rf-gal-ml12" text="6/8" /></ui:VisualElement>'
                '<ui:VisualElement class="rf-gal-divider" />'
                '<rf:RfButton variant="Tertiary" inline="true" icon="swap" text="Balance" />'
@@ -158,16 +166,11 @@ def lobby_screen(primary='<rf:RfButton class="rf-w-3 rf-gal-primary rf-gal-chrom
     return f"""
 <ui:VisualElement class="rf-gal-screen">
   <ui:VisualElement class="rf-gal-screen__main">
-    <ui:VisualElement class="rf-gal-team">
-      <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
-{seats("Ally", "Alpha", "3/4", [
+{team_column("Ally", "Alpha", "3/4", [
     '<rf:RfSeat player="Noa" status="Host" rec="true" you="true" interactive="true" kit="rf-gal-kit--corvin" />',
     '<rf:RfSeat player="Itai" status="NeedsSync" rec="true" />',
     '<rf:RfSeat player="Yoav" status="Synced" rec="true" kit="rf-gal-kit--halden" />',
     '<rf:RfSeat open="true" />'])}
-      </ui:ScrollView>
-      <rf:RfScrollClip />
-    </ui:VisualElement>
     <ui:VisualElement class="rf-gal-arena">
       <ui:VisualElement class="rf-gal-plates-area">
         <rf:RfArPlate class="rf-gal-at rf-gal-at--dana" player="Dana" team="Enemy" status="Synced" stem="64" />
@@ -200,16 +203,11 @@ def lobby_screen(primary='<rf:RfButton class="rf-w-3 rf-gal-primary rf-gal-chrom
         <rf:RfScrollClip />
       </ui:VisualElement>
     </ui:VisualElement>
-    <ui:VisualElement class="rf-gal-team">
-      <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
-{seats("Enemy", "Bravo", "3/4", [
+{team_column("Enemy", "Bravo", "3/4", [
     '<rf:RfSeat player="Dana" status="Synced" rec="true" kit="rf-gal-kit--halden" />',
     '<rf:RfSeat player="מאיה" status="Synced" face="Blurred" rec="true" kit="rf-gal-kit--bastion" />',
     '<rf:RfSeat player="Gal" status="Synced" kit="rf-gal-kit--corvin" />',
     '<rf:RfSeat open="true" />'])}
-      </ui:ScrollView>
-      <rf:RfScrollClip />
-    </ui:VisualElement>
   </ui:VisualElement>
   <ui:VisualElement class="rf-gal-bar rf-gal-chrome">
     <ui:VisualElement class="rf-plate rf-gal-kitplate {w(3)}">
@@ -244,9 +242,9 @@ page("lobby-dialog", "Noa's room", lobby_screen(), utils=LOBBY_UTILS, eyebrow=HO
 page("lobby-sheet", "Noa's room", lobby_screen(), utils=LOBBY_UTILS, eyebrow=HOSTING, overlay="""
 <ui:VisualElement class="rf-sheet-layer rf-overlay--on">
   <ui:VisualElement class="rf-plate rf-plate--solid rf-gal-pause">
-    <ui:Label class="rf-t-eyebrow" text="MENU · MATCH RUNNING" />
+    <ui:Label class="rf-t-eyebrow" text="THE MATCH KEEPS RUNNING" />
     <ui:Label class="rf-t-title rf-gal-pause__title" text="TEAM DEATHMATCH" />
-    <ui:Label class="rf-t-body" text="4:12 left. You can still be hit." />
+    <ui:Label class="rf-t-body" text="4:12 left. You can still be hit. Stand still while you read." />
     <rf:RfButton class="rf-gal-pause__first" variant="Secondary" icon="settings" text="Settings" />
     <rf:RfButton class="rf-gal-mt" variant="Tertiary" icon="exit" text="Leave match" />
     <rf:RfButton class="rf-gal-pause__resume" variant="Primary" icon="play" text="Resume" />
@@ -272,7 +270,7 @@ def mode_page(name, title, guest):
     <rf:RfModeCard icon="dom" mode="Domination" best-for="6" />
     <rf:RfModeCard icon="ctf" mode="Capture&#10;the flag" best-for="6" picked="true" />
     <rf:RfModeCard icon="kc" mode="Kill&#10;confirmed" rule="Collect tags" />
-    <rf:RfModeCard icon="snd" mode="Search &amp;&#10;destroy" unavailable="Needs 4 players" />
+    <rf:RfModeCard icon="snd" mode="Search &amp;&#10;destroy" unavailable="Needs 8 players" />
     <rf:RfModeCard icon="gun" mode="Gun game" rule="Climb 6 guns" />
     <rf:RfModeCard icon="refresh" mode="Party mix" rule="Rotates modes" />
   </ui:VisualElement>
@@ -322,7 +320,7 @@ page("armoury", "Armoury", f"""
     <rf:RfStatBar stat="Damage" value="70" delta="+40" fill="0.67" tick="0.29" />
     <rf:RfStatBar stat="Fire rate" value="220" unit="rpm" delta="−480" fill="0.26" tick="0.82" />
     <rf:RfStatBar stat="Magazine" value="10" delta="−20" fill="0.13" tick="0.4" />
-    <rf:RfStatBar stat="Reload time" value="2.6" unit="s" delta="+0.4" fill="0.54" tick="0.64" />
+    <rf:RfStatBar stat="Reload speed" value="2.6" unit="s" delta="+0.4 slower" fill="0.54" tick="0.64" />
   </ui:VisualElement>
   <ui:VisualElement class="{w(3)} rf-gal-col rf-plate rf-gal-detail rf-gal-keep">
     <ui:VisualElement class="rf-gal-badge">
@@ -394,7 +392,7 @@ page("choices", "Fields and choices", f"""
     </rf:RfListRow>
   </ui:ScrollView>
   <rf:RfScrollClip />
-  <ui:VisualElement class="{w(4)} rf-gal-col">
+  <ui:VisualElement class="{w(4)} rf-gal-col rf-gal-side">
     {st('<rf:RfButton variant="Primary" text="Continue" disabled="true" disabled-reason="Answer both first" />', "DISABLED UNTIL ANSWERED")}
     {st('<rf:RfSegmented options="Off|UI|All" selected="1" disabled="true" disabled-reason="This phone can&apos;t vibrate" />', "SEGMENTED · DISABLED", "rf-gal-mt")}
     {st('<ui:VisualElement class="rf-plate rf-gal-pad"><rf:RfSlider value="0.6" ticks="11" steps="10" readout="true" disabled="true" disabled-reason="Set by the host" /></ui:VisualElement>', "SLIDER · DISABLED", "rf-gal-mt")}
@@ -406,7 +404,7 @@ page("choices", "Fields and choices", f"""
 page("consent", "Consent choices", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-top">
   <ui:VisualElement class="{w(8)}">
-    <rf:RfListRow label="Your face in clips" desc="Blurred is blurred on every phone in this room." wide="true">
+    <rf:RfListRow label="Your face in other phones&apos; clips" desc="Blurred is blurred on every phone in this room." wide="true">
       <rf:RfSegmented options="Show|Blur" icons="face|faceblur" />
     </rf:RfListRow>
     <rf:RfListRow label="Record your view" desc="For your recap. Clips stay on your phone." wide="true" class="rf-gal-last">
@@ -450,7 +448,7 @@ page("contrast", "Dialog, bright room", f"""
     <rf:RfSeat player="Dana" status="Synced" rec="true" />
     <rf:RfSeat open="true" locked="true" />
     <rf:RfArPlate player="Yoav" team="Ally" status="Synced" stem="48" />
-    <rf:RfButton class="rf-gal-mt" variant="Primary" text="Start match" disabled="true" disabled-reason="Need 1 more player" />
+    <rf:RfButton class="rf-gal-mt" variant="Primary" text="Start match" disabled="true" disabled-reason="Need 1 more player" sub-short="1 more player" sub-one-line="true" />
   </ui:VisualElement>
 </ui:VisualElement>
 """)

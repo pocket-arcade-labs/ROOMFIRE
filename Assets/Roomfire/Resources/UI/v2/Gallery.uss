@@ -18,6 +18,9 @@
 .rf-gal-top { align-items: flex-start; }
 /* rows of captioned samples: one height, so every caption sits on one line under the tallest sample */
 .rf-gal-caps { align-items: stretch; }
+/* the actions page at LARGEST: its three rows of captioned samples close up a step, so the strip keeps
+   the panel's bottom 32 (it ended 19 from it) */
+.rf-text--xl .rf-gal-row.rf-gal-caps { margin-bottom: 20px; }
 /* error cards in a row share one height: their actions (pinned with margin-top auto) line up */
 .rf-gal-stretch { align-items: stretch; }
 .rtl .rf-gal-row { flex-direction: row-reverse; }
@@ -59,10 +62,19 @@
 /* a side column's samples (names-2: the sheet and the primary) hug the reading edge in both directions */
 .rtl .rf-gal-sidecol .unity-scroll-view__content-container { align-items: flex-end; }
 .rf-gal-mt { margin-top: 24px; }
+/* a side column of samples at LARGEST (choices): the gaps close a step, so the reason lines under the
+   disabled samples still leave the panel's bottom 32 */
+.rf-text--xl .rf-gal-side > .rf-gal-mt { margin-top: 12px; }
 .rf-gal-inline { position: relative; top: 0; align-items: flex-start; }
 .rtl .rf-gal-inline { align-items: flex-end; }
 .rf-gal-on { padding: 0 20px; }
+/* LARGE and LARGEST: the tertiary's own 32 is its air; LEAVE ROOM stays on one line in its 430 cell */
+.rf-text--l .rf-gal-on, .rf-text--xl .rf-gal-on { padding: 0; }
 .rf-gal-row.rf-gal-strip { align-self: flex-start; margin-right: 0; padding: 16px 0 12px 24px; }
+/* right to left the strip hugs the right edge and its insets mirror: 24 on the reading edge, the last
+   sample's 32 on the other */
+.rtl .rf-gal-row.rf-gal-strip { align-self: flex-end; padding: 16px 24px 12px 0; }
+.rtl .rf-gal-strip > * { margin-right: 0; margin-left: 32px; }
 .rf-gal-paper { background-color: #FFFFFF; padding: 16px; border-radius: 6px; }
 
 .rf-w-1 { width: 122px; } .rf-w-2 { width: 276px; } .rf-w-3 { width: 430px; } .rf-w-4 { width: 584px; }
@@ -83,8 +95,11 @@
 /* the lobby page's MVP plate: under DANA's with a clear gap at every size (it crowded her by 15 at LARGEST) */
 .rf-gal-at--gal { left: 27%; top: 250px; }
 .rf-text--l .rf-gal-at--gal, .rf-text--xl .rf-gal-at--gal { top: 300px; }
-/* LARGEST: the strips keep their rule lines, so the room's middle holds one plate (two would touch) */
+/* LARGEST: the strips keep their eyebrows and rule lines, so the room's middle holds one plate (two would
+   touch), without its stem, and keeps the room for it: the strips scroll under their clip instead */
 .rf-text--xl .rf-gal-at--yoav { display: none; }
+.rf-text--xl .rf-gal-at--dana .rf-arplate__stem { display: none; }
+.rf-text--xl .rf-gal-plates-area { min-height: 112px; }
 
 /* modes and armoury detail plates */
 .rf-gal-detail { padding: 28px 28px 0 28px; min-height: 561px; }
@@ -116,6 +131,8 @@
 .rf-text--xl .rf-gal-badge .rf-lvl--256 .rf-lvl__text { font-size: 80px; }
 .rf-text--xl .rf-gal-detail > .rf-gal-cap { margin-top: 16px; margin-bottom: 8px; }
 .rtl .rf-gal-badge { align-self: flex-end; margin: 16px 16px 8px 0; } /* the badge hugs the reading edge too */
+/* ... and from LARGE on it starts at the plate's padding: the plate kept 24-29 of the panel's bottom 32 */
+.rf-text--l .rf-gal-badge, .rf-text--xl .rf-gal-badge { margin-top: 0; }
 
 /* dialog sample on its focus scrim, over a mid-grey "room" so the scrim itself reads */
 .rf-gal-dialog { height: 680px; background-color: #6A6C70; border-radius: 6px; overflow: hidden; }
@@ -148,6 +165,8 @@
 .rf-gal-st__s > .rf-btn, .rf-gal-st__s > .rf-plate, .rf-gal-st__s > .rf-seg { align-self: stretch; }
 /* a row of captioned buttons keeps one height when a label wraps (LARGEST): each fills its sample */
 .rf-gal-caps .rf-gal-st__s > .rf-btn { flex-grow: 1; }
+/* ... and a plate holding a sample (the tertiary's) as tall as the row's buttons */
+.rf-gal-caps .rf-gal-st__s > .rf-plate { flex-grow: 1; justify-content: center; }
 /* the inline strip: each sample over the middle of its caption, the icon buttons' and the tertiary's
    visible marks included (their boxes are wider than the glyph) */
 .rf-gal-strip .rf-gal-st, .rf-gal-strip .rf-gal-st__s { align-items: center; }
@@ -192,6 +211,7 @@
 .rf-gal-screen { flex-grow: 1; }
 .rf-gal-screen__main { flex-grow: 1; flex-shrink: 1; min-height: 0; flex-direction: row; }
 .rf-gal-team { width: var(--rf-seat-w); flex-shrink: 0; }
+.rf-gal-team > .rf-thd { flex-shrink: 0; } /* pinned over the seats: the seats scroll under it, it never scrolls away */
 .rf-gal-teamscroll { flex-grow: 1; flex-shrink: 1; }
 .rf-gal-arena { flex-grow: 1; flex-shrink: 1; margin: 0 32px; }
 .rf-gal-plates-area { flex-grow: 1; flex-shrink: 1; min-height: 0; overflow: hidden; }
@@ -231,26 +251,28 @@
 .rf-text--l .rf-gal-strip__icon, .rf-text--xl .rf-gal-strip__icon,
 .rf-text--l .rf-gal-basemap, .rf-text--xl .rf-gal-basemap { display: none; }
 .rf-text--l .rf-gal-strip__col, .rf-text--xl .rf-gal-strip__col { margin-left: 0; }
-/* ... and both cards take one layout of two lines: LARGE  MODE  TEAM DEATHMATCH ... CHANGE ›, LARGEST
-   TEAM DEATHMATCH ... CHANGE › (the title names its card), and the rule line under it, full width */
+/* ... and both cards take one layout: LARGE  MODE  TEAM DEATHMATCH ... CHANGE › on one line, LARGEST the
+   eyebrow on its own line over TEAM DEATHMATCH ... CHANGE › (dropped, BASES SET stood without saying it
+   was the arena), and the rule line under it, full width */
 .rf-text--l .rf-gal-strip__col, .rf-text--xl .rf-gal-strip__col { flex-direction: row; align-items: center; flex-wrap: wrap; }
 .rf-text--l .rf-gal-strip__col > .rf-t-eyebrow { margin-right: 16px; }
-.rf-text--xl .rf-gal-strips .rf-gal-strip__col > .rf-t-eyebrow { display: none; }
 .rf-text--l .rf-gal-strip__titlerow, .rf-text--xl .rf-gal-strip__titlerow { flex-grow: 1; } /* CHANGE at the card's end, as at DEFAULT */
 .rf-text--l .rf-gal-strip__rule, .rf-text--xl .rf-gal-strip__rule { width: 100%; }
 .rtl.rf-text--l .rf-gal-strip__col, .rtl.rf-text--xl .rf-gal-strip__col { flex-direction: row-reverse; }
 .rtl.rf-text--l .rf-gal-strip__col > .rf-t-eyebrow { margin-right: 0; margin-left: 16px; }
-/* LARGEST hides the eyebrow, so the title row and the rule simply stack. Not the wrapping row: there
-   Unity put the rule (width 100%) on the title row's line and squeezed the title to one letter a line */
+/* LARGEST stacks the eyebrow, the title row and the rule. Not the wrapping row: there Unity put the rule
+   (width 100%) on the title row's line and squeezed the title to one letter a line */
 .rf-text--xl .rf-gal-strips .rf-gal-strip__col, .rtl.rf-text--xl .rf-gal-strips .rf-gal-strip__col { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
 .rf-text--l .rf-gal-strip-mode, .rf-text--xl .rf-gal-strip-mode,
 .rf-text--l .rf-gal-strip-arena, .rf-text--xl .rf-gal-strip-arena { min-height: 96px; }
 /* 24 above the bar: PanelSettings' match 0.5 is a linear blend, so the 2340 iPhone's panel is 2109x973.5 (not
    the spec's 978) and its bar sits at 756.5; a 24 gap keeps the 560-unit team column (4 seats) whole at DEFAULT */
-.rf-gal-bar { flex-direction: row; align-items: flex-end; margin-top: 24px; flex-shrink: 0; min-height: 128px; }
-/* the persistent primary as RfShell places it: anchored by its bottom edge over the fixed 128 bar */
-.rf-gal-bar > .rf-gal-primary { position: absolute; right: 0; bottom: 0; }
-.rtl .rf-gal-bar > .rf-gal-primary { right: auto; left: 0; }
+/* The bar's plates share one height, the tallest's: at LARGEST the kit, the notice and the primary grew to
+   three different tops (840, 832 and 821 at 2340). The primary sits at the bar's end with its bottom on the
+   bar's bottom, as RfShell places it; it is in the bar's flow here, so the plates beside it take its height. */
+.rf-gal-bar { flex-direction: row; align-items: stretch; margin-top: 24px; flex-shrink: 0; min-height: 128px; }
+.rf-gal-bar > .rf-gal-primary { margin-left: auto; }
+.rtl .rf-gal-bar > .rf-gal-primary { margin-left: 0; margin-right: auto; }
 .rf-gal-bar > * { margin-right: 32px; }
 .rf-gal-bar > .rf-btn { margin-right: 0; }
 .rf-gal-kitplate { flex-direction: row; align-items: center; min-height: 128px; padding: 0 24px; flex-shrink: 0; }

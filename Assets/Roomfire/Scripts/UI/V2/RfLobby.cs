@@ -79,7 +79,19 @@ namespace Roomfire.UI.V2
 
         public override VisualElement contentContainer => _utils;
 
-        [UxmlAttribute("eyebrow")] public string Eyebrow { get => _eyebrow.text; set { _eyebrow.text = UiText.Keep(UiText.Caps(value)); RfDom.Show(_eyebrow, !string.IsNullOrEmpty(value)); } }
+        [UxmlAttribute("eyebrow")]
+        public string Eyebrow
+        {
+            get => _eyebrowText;
+            set
+            {
+                _eyebrowText = UiText.Keep(UiText.Caps(value)) ?? "";
+                _eyebrow.text = _eyebrowText;
+                RfDom.Show(_eyebrow, !string.IsNullOrEmpty(value));
+                FitEyebrow();
+            }
+        }
+        private string _eyebrowText = "";
         [UxmlAttribute("title")] public string Title { get => _title.text; set => _title.text = UiText.Keep(UiText.Caps(value)); }
         [UxmlAttribute("nav")]
         public RfNav Nav
@@ -114,6 +126,31 @@ namespace Roomfire.UI.V2
             _titles = titles;
             RegisterCallback<GeometryChangedEvent>(_ => FitWrap());
             _utils.RegisterCallback<GeometryChangedEvent>(_ => FitWrap());
+            _eyebrow.RegisterCallback<GeometryChangedEvent>(_ => FitEyebrow());
+        }
+
+        /// <summary>The eyebrow's groups, split at its " · " separators.</summary>
+        public static string[] Groups(string eyebrow) =>
+            System.Text.RegularExpressions.Regex.Split(eyebrow ?? "", "[ \u00A0]\u00B7[ \u00A0]");
+
+        /// <summary>
+        /// An eyebrow of groups ("YOU ARE HOSTING · ROOM K7Q 2PX") that does not fit on one line breaks only
+        /// between groups, and the dot goes at the break: a line never starts with "·" (as the dot bound
+        /// forward did at LARGEST), and a group wraps inside itself only when it alone is wider than the
+        /// line. The titles' width is a 360 basis that grows with the band, never the text's own, so
+        /// the measure does not feed back into the width it is measured against.
+        /// </summary>
+        private void FitEyebrow()
+        {
+            var groups = Groups(_eyebrowText);
+            string want = _eyebrowText;
+            float width = _eyebrow.contentRect.width;
+            if (groups.Length > 1 && !float.IsNaN(width) && width > 0f)
+            {
+                float one = _eyebrow.MeasureTextSize(_eyebrowText, 0f, MeasureMode.Undefined, 0f, MeasureMode.Undefined).x;
+                if (one > width + 0.5f) want = string.Join("\n", groups);
+            }
+            if (_eyebrow.text != want) _eyebrow.text = want;
         }
 
         private readonly VisualElement _titles;
@@ -548,6 +585,7 @@ namespace Roomfire.UI.V2
         private static readonly string[] Keys = { "join.step.found", "join.step.joined", "join.step.syncing", "join.step.ready" };
         private readonly VisualElement[] _steps = new VisualElement[4];
         private readonly RfIcon[] _checks = new RfIcon[4];
+        private Label _syncText;
         private readonly RfMeter _meter;
         private int _step;
 
@@ -566,8 +604,8 @@ namespace Roomfire.UI.V2
                 if (k > 0) RfDom.El(this, "rf-pstep__sep");
                 _steps[k] = RfDom.El(this, "rf-pstep__step");
                 _checks[k] = RfDom.Icon(_steps[k], "check", 0, "rf-ic-32");
-                RfDom.Caps(_steps[k], RfStrings.Get(Keys[k]), "rf-pstep__text rf-t-label");
-                if (k == 2) Add(_meter);
+                var text = RfDom.Caps(_steps[k], RfStrings.Get(Keys[k]), "rf-pstep__text rf-t-label");
+                if (k == 2) { _syncText = text; Add(_meter); }
             }
             Refresh();
         }
@@ -582,6 +620,8 @@ namespace Roomfire.UI.V2
                 RfDom.Visible(_checks[k], k < _step);
             }
             _meter.Value = _step < 2 ? 0 : _step == 2 ? Mathf.Clamp(_sync, 0, 12) : 12;
+            // done steps read in the past tense (FOUND, JOINED, SYNCED); the step under way in -ING
+            _syncText.text = UiText.Caps(RfStrings.Get(_step > 2 ? "join.step.synced" : Keys[2]));
         }
     }
 }
