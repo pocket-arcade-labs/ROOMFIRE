@@ -193,7 +193,7 @@ def main(argv=None):
     touch = cv2.GaussianBlur(np.clip(contact[..., 0] + contact[..., 1] + 0.5 * contact[..., 2], 0, 1), (0, 0), 6)
     tip = (region == "tipwrap") * 0.5
     pol = np.clip(touch * 1.4 + tip, 0, 1) * lea * (0.5 + 0.5 * noise((H, W), 20, a.seed + 7))
-    rough -= 0.12 * pol
+    rough -= 0.08 * pol
     alb *= (1 - 0.06 * pol)[..., None]
 
     # ------------------------------------------------------------------ grime: creases, seams, gaps, cuff edge

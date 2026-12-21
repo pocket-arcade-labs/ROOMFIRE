@@ -27,7 +27,9 @@ writes <out>/gate/gate_hands.json and the in-room frames. Exit status 1 on a har
                 textile_report.json; the roughness
                 spread (p95 - p5) of each glove fabric region at least 0.08 (no constant-roughness
                 plastic).
-  bake_error    share of covered texels whose decoded normal points sideways or inwards (z < 0.26).
+  bake_error    share of covered texels whose decoded normal points sideways or inwards (z < 0.26),
+                judged outside the floaters' outlines (their walls bake sideways by construction; that
+                share is reported apart, with the raw share).
   texture_memory  the three maps at the shipped blocks with full mips, MiB (budget texture_mib_max).
   posed         collapsed and flipped triangles over the 18 HandPoses.json poses (build_report.json):
                 reported; the wrist-limit flips are an integration note, not an art fix (integration.md).
@@ -69,7 +71,8 @@ TH = {
     "rough_spread_min": 0.08,
     "rough_spread_regions": ["back", "palm", "sleeve"],
     "bake_bad_share_max": 0.002,
-    "texture_mib_max": 8.0,
+    # DECISIONS 119's residency table counts the hands at 10.1 MiB (three 2K maps, 4x4 normals, mips)
+    "texture_mib_max": 10.2,
     # finishes.json's glove_stretch / polymer_furniture pair asks 6 L* on the albedo; on screen the v1
     # charcoal hands sat 2 to 4.5 L* over the weapon (colour test, same room and frames)
     "hands_minus_weapon_min": 6.0,
@@ -267,15 +270,29 @@ def brief(rows, textile):
     return out
 
 
+FLOATER_REGIONS = ("guard", "flange", "pad", "rib", "patch", "tab", "sleeve_tab")
+
+
 def bake_error(m, regions):
+    """v1's bake-health test (decoded normal z < 0.26: sideways or inward). The floaters (guard, pads,
+    ribs, patches, tabs) stand 0.8 to 4.6 mm proud with a wall where they meet the glove, which bakes
+    sideways by construction over about a texel: their outline (2 texels either side of a floater
+    region's border) is reported apart and the judged share leaves it out."""
     cov = np.asarray(Image.open(os.path.join(regions, "coverage.png")).convert("L")) > 127
     cov = G.erode(cov, 2)
+    man = json.load(open(os.path.join(regions, "masks.json")))
+    pid = np.asarray(Image.open(os.path.join(regions, "part_id.png")))
+    flo = np.isin(pid, [i for i, p in enumerate(man["parts"]) if p in FLOATER_REGIONS])
+    band = flo & ~G.erode(flo, 2)
+    band |= ~flo & ~G.erode(~flo, 2)
     n = m["_Normal"][..., :3] * 2 - 1
     z = n[..., 2]
     bad = cov & (z < 0.26)
     tilt = np.degrees(np.arccos(np.clip(z[cov], -1, 1)))
-    share = float(bad.sum()) / max(int(cov.sum()), 1)
-    return {"bad_share": rnd(share, 5), "max": TH["bake_bad_share_max"], "tilt_p50_p95_deg": [rnd(np.percentile(tilt, q), 2) for q in (50, 95)],
+    raw = float(bad.sum()) / max(int(cov.sum()), 1)
+    share = float((bad & ~band).sum()) / max(int(cov.sum()), 1)
+    return {"bad_share": rnd(share, 5), "bad_share_raw": rnd(raw, 5), "floater_outline_share": rnd(float((bad & band).sum()) / max(int(cov.sum()), 1), 5),
+            "max": TH["bake_bad_share_max"], "tilt_p50_p95_deg": [rnd(np.percentile(tilt, q), 2) for q in (50, 95)],
             "pass": bool(share <= TH["bake_bad_share_max"])}
 
 
