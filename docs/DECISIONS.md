@@ -3834,3 +3834,15 @@ Format: date — decision — why.
       showed the v1 hands; v1's hands_fp_rest.jpg is removed. The board's
       grip and pistol views now look from the weapon's left side, at the
       finger backs, the guard and the support hand.
+
+124. **2026-12-21 — Phase B part 1 closed early, at the owner's request, and
+     shipped as build #12.** The owner asked to stop the long review loops
+     and ship. The assets in the build are the last committed exports:
+     CorvinAR7 v2 (5361e07), WaspVK9 v2 and FPHands v2 round 2 (171b968).
+     Gate v2 still reports CorvinAR7 and WaspVK9 as failing on hf_normal,
+     lumpiness, bake_error and in_room_hip. Their silhouettes, finishes and
+     triangle budgets pass. These are known issues to judge on the device,
+     not blockers. CorvinAR7's round 1 geometry source change (34b575b) is
+     in tools/ but has not been re-exported. The edits of the review round
+     that was cut short were set aside, not committed. From now on, each
+     asset gets at most one review round before it goes to the device.

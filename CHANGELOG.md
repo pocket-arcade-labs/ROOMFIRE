@@ -208,6 +208,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Changed
+- Build #12: the M4-pattern rifle, the M9-pattern pistol and the gloved hands are rebuilt on the v2 art pipeline (reference-matched shapes, new finishes, 4K/2K maps); the weapon shader gains detail normals and specular anti-aliasing.
 - The assault rifle (CorvinAR7) is rebuilt on the v2 art pipeline: an
   M4-pattern carbine modelled from its reference pack (side silhouette IoU
   0.98), with a flat-top rail, rear and front flip sights, a slotted
