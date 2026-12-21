@@ -55,6 +55,13 @@ namespace Roomfire.Tests
             return Mathf.Abs(s.x) <= Aspect && Mathf.Abs(s.y) <= 1f;
         }
 
+        /// <summary>How far inside the frame (px) an on-screen point is: its distance to the nearest edge.</summary>
+        private static float InsidePx(Vector3 p)
+        {
+            Vector2 s = ScreenPx(p);
+            return Mathf.Min(Aspect * ScreenHeight * 0.5f - Mathf.Abs(s.x), ScreenHeight * 0.5f - Mathf.Abs(s.y));
+        }
+
         [Test]
         public void EveryClassHasAPivotBehindTheTriggerAndAnAimTime()
         {
@@ -95,16 +102,24 @@ namespace Roomfire.Tests
         }
 
         /// <summary>
-        /// The weapons whose hip leaves nothing behind the trigger on screen, so their back is the rear
-        /// quarter of what shows (DECISIONS 105, 108: TallowDMR's hip now shows its rear sight). Any other
-        /// weapon that falls back, or one of these that no longer does, fails: the framing moved.
+        /// The weapons whose hip shows too little behind the trigger to count (<see cref="BackMinVertices"/>),
+        /// so their back is the rear quarter of what shows (DECISIONS 105, 108, 111: the TallowDMR's hip
+        /// shows one vertex 0.09 mm behind the trigger, 2 px inside the frame). Any other weapon that falls
+        /// back, or one of these that no longer does, fails: the framing moved.
         /// </summary>
-        private static readonly HashSet<string> RearQuarterAtHip = new HashSet<string> { "Bastion12" };
+        private static readonly HashSet<string> RearQuarterAtHip = new HashSet<string> { "Bastion12", "TallowDMR" };
+
+        /// <summary>The back counts as on screen when at least this many vertices at least
+        /// <see cref="BackBehindTrigger"/> behind the trigger are at least <see cref="BackInsidePx"/> inside
+        /// the frame: a sliver at the edge, or a vertex level with the trigger, does not lead the eye.</summary>
+        private const int BackMinVertices = 8;
+        private const float BackBehindTrigger = 0.010f;
+        private const float BackInsidePx = 20f;
 
         /// <summary>
         /// One shot at the hip (19.5:9 framing) or aimed: the largest on-screen move of the muzzle against
-        /// that of every vertex behind the trigger on screen at rest (in front of the near plane), or of the
-        /// rear quarter of what is on screen when nothing behind the trigger is.
+        /// that of every vertex well behind the trigger and well inside the frame at rest (in front of the
+        /// near plane), or of the rear quarter of what is on screen when too few of those are.
         /// </summary>
         private static void OneShot(string name, bool aimed)
         {
@@ -133,9 +148,9 @@ namespace Roomfire.Tests
             float aimScale = aimed ? 0.6f : 1f;
             Vector3 muzzle = V(rig.muzzle);
 
-            // The back of the weapon: every vertex behind the trigger that is on screen at rest. A hip that
-            // leaves all of that under the screen's edge (Bastion12 at its nose-up hip, RearQuarterAtHip) has
-            // no back on screen to lead the muzzle, so there the back is the rear quarter of what shows,
+            // The back of the weapon: every vertex at least 1 cm behind the trigger and 20 px inside the
+            // frame at rest. A hip that leaves (nearly) all of that under the screen's edge (RearQuarterAtHip)
+            // has no back on screen to lead the muzzle, so there the back is the rear quarter of what shows,
             // from its rearmost point to the muzzle.
             var rear = new List<Vector3>();
             var rearRest = new List<Vector2>();
@@ -147,16 +162,18 @@ namespace Roomfire.Tests
                 if (!OnScreen(p)) continue;
                 shown.Add(v);
                 zMin = Mathf.Min(zMin, v.z);
-                if (v.z < 0f) { rear.Add(v); rearRest.Add(ScreenPx(p)); }
+                if (v.z < -BackBehindTrigger && InsidePx(p) >= BackInsidePx) { rear.Add(v); rearRest.Add(ScreenPx(p)); }
             }
             Assert.That(shown.Count, Is.GreaterThan(0), name + ": nothing of the weapon on screen");
-            bool rearQuarter = rear.Count == 0;
+            bool rearQuarter = rear.Count < BackMinVertices;
             bool expected = !aimed && RearQuarterAtHip.Contains(name);
             Assert.That(rearQuarter, Is.EqualTo(expected),
-                $"{name} {(aimed ? "aimed" : "at the hip")}: {(rearQuarter ? "nothing behind the trigger is on screen, so the back would be the rear quarter" : "the back behind the trigger is on screen")}, " +
+                $"{name} {(aimed ? "aimed" : "at the hip")}: {(rearQuarter ? $"{rear.Count} vertices well behind the trigger are well inside the frame, so the back would be the rear quarter" : "the back behind the trigger is on screen")}, " +
                 $"expected {(expected ? "the rear quarter" : "the back")} (RearQuarterAtHip)");
             if (rearQuarter)
             {
+                rear.Clear();
+                rearRest.Clear();
                 float zCut = zMin + 0.25f * (muzzle.z - zMin);
                 foreach (var v in shown)
                     if (v.z < zCut) { rear.Add(v); rearRest.Add(ScreenPx(basePos + baseRot * v)); }
