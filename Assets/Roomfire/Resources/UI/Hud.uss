@@ -130,7 +130,9 @@
 
 #ammo { flex-direction: row; align-items: flex-end; }
 #ammo-mag { font-size: 72px; -unity-font: var(--rf-font-bold); -unity-text-align: lower-right; }
-#ammo-reserve { font-size: var(--rf-type-body); color: var(--rf-ink-dim); margin-left: var(--rf-space-1); margin-bottom: 10px; -unity-font: var(--rf-font-medium); }
+/* The reserve is body-size text, not large text: on the strong plate over a white wall (linear blending)
+   the dim ink's 0.64 gave 3.4:1; at 0.94 it is 4.56:1, over the 4.5:1 floor (DECISIONS 111). */
+#ammo-reserve { font-size: var(--rf-type-body); color: rgba(242, 241, 236, 0.94); margin-left: var(--rf-space-1); margin-bottom: 10px; -unity-font: var(--rf-font-medium); }
 #weapon-name { font-size: var(--rf-type-body); color: var(--rf-ink); -unity-text-align: middle-right; }
 .rf-ammo-low #ammo-mag { color: var(--rf-danger); }
 
