@@ -104,6 +104,9 @@ namespace Roomfire.Weapons
             double shotClock = Time.timeAsDouble;
             var s = Stats;
 
+            // A reload holds the weapon down in its reload pose: an AIM tap during it is dropped, not kept,
+            // so the sights never come up through the reload animation.
+            if (IsReloading && _input.Aiming) _input.Aiming = false;
             if (IsAiming != _input.Aiming)
             {
                 IsAiming = _input.Aiming;
