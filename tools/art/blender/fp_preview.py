@@ -847,9 +847,9 @@ def render_game():
             d = nf[tuple(sl_b)] - nf[tuple(sl_a)]
             fwd[tuple(sl_a)] = np.where(pair[..., None], d, 0.0)       # forward difference
             ok[tuple(sl_a)] = pair
-            back = np.zeros_like(nf)
-            back[tuple(sl_b)] = np.where(pair[..., None], d, 0.0)      # backward, where forward leaves
-            var += np.sum(np.where(ok[..., None], fwd, back) ** 2, -1)
+            bwd = np.zeros_like(nf)                                  # (not "back": that is the room plate)
+            bwd[tuple(sl_b)] = np.where(pair[..., None], d, 0.0)       # backward, where forward leaves
+            var += np.sum(np.where(ok[..., None], fwd, bwd) ** 2, -1)
         kernel = np.minimum(2.0 * SPECULAR_AA_VARIANCE * var[mask], SPECULAR_AA_THRESHOLD ** 2)
         smooth = np.minimum(smooth, SMOOTHNESS_CAP)
         r = (1.0 - smooth) ** 2
