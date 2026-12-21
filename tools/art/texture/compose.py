@@ -106,6 +106,7 @@ carbon, oil or marking centre follows its part when the part moves (zones, rub, 
 weapon's left side (-x) reads with right [0, 0, -1] and up [0, 1, 0]; on the right side, right [0, 0, 1].
 """
 import argparse
+import copy
 import json
 import math
 import os
@@ -518,8 +519,31 @@ def main(argv=None):
         return seg_dist(P, anchor_pt(z, "a"), anchor_pt(z, "b"))
 
     # ------------------------------------------------------------------ finishes per texel
-    wcfg = fin["weapons"].get(name, {}).get("parts", {})
+    # the table's part keys, read as finish_map reads them: "frame (default)" is the frame, and
+    # "hammer, trigger" or "grip_r / grip_l" name each part, so a batch note reaches every part it names
+    wcfg = {}
+    for key, val in fin["weapons"].get(name, {}).get("parts", {}).items():
+        for tok in re.split(r",|\s/\s", re.sub(r"\([^)]*\)", "", key)):
+            if tok.strip():
+                wcfg[tok.strip()] = val
     F = fin["finishes"]
+    if cc.get("finish_patch"):
+        # per-asset finish overrides (compose.finish_patch: {finish: {key: value}}), deep-merged over the
+        # table's entry; a null value removes the key (CorvinAR7 round 1: no cut scratches on the
+        # magazine, no scuffs on the furniture). The table itself is not changed: the gate still
+        # measures every finish against finishes.json.
+        def merge(dst, src):
+            for k_, v_ in src.items():
+                if v_ is None:
+                    dst.pop(k_, None)
+                elif isinstance(v_, dict) and isinstance(dst.get(k_), dict):
+                    merge(dst[k_], v_)
+                else:
+                    dst[k_] = copy.deepcopy(v_)
+        F = copy.deepcopy(F)
+        for fname_, patch in cc["finish_patch"].items():
+            if not fname_.startswith("_"):
+                merge(F.setdefault(fname_, {}), patch)
     # one reading of the table with the bake and the gate (finish_map.py); the bake's own record is
     # checked against it, and a part with no finish stops the composer
     res = finish_map.resolve(fin, name, parts[1:], cfg.get("finish_override"))
@@ -554,6 +578,11 @@ def main(argv=None):
             return np.array(f["variants"][fname.split("/", 1)[1]], np.float32)
         key = "f0_linear" if f.get("metallic") else "albedo_linear"
         return np.array(f.get(key, {}).get("target_rgb", [0.05, 0.05, 0.05]), np.float32)
+
+    def micro_cap(fname):
+        # per asset (compose.micro_max_mm {finish: mm}): a coarser grain than the default cap where the
+        # finish's feature size calls for it (phosphate's crystals, feature_mm 0.08)
+        return float(cc.get("micro_max_mm", {}).get(fname.split("/")[0], MICRO_MAX_MM))
 
     def frough(fname):
         own = cc.get("roughness", {}).get(fname.split("/")[0])
@@ -1073,6 +1102,42 @@ def main(argv=None):
                 (alb[k > 0.25] @ np.array([0.2126, 0.7152, 0.0722], np.float32)).max()))), 1) if (k > 0.25).any() else None}
             log("polish crests %d texels" % int((k > 0.25).sum()))
 
+    # ------------------------------------------------------------------ edge crests (per asset)
+    with Timer("crest"):
+        if "wear" in layers and cc.get("crest"):
+            # Hard-coat edge polish (compose.crest, CorvinAR7 round 1 review): a dark finish reads on a
+            # phone only by the speculars of its edges, so every convex edge of the listed parts is rubbed
+            # smoother over band_mm (1.5 to 3 mm, varying along the edge, broken by a noise so it is
+            # never an even outline), lighter towards lift_to (a dielectric grey, far under the gate's
+            # worn ratio: polish, not bare metal). A rail's teeth (pitch_mm along the bore above
+            # pitch_above_mm) each draw their own value: most stay plain, a few are rubbed, heavier
+            # where the hand is, so no tooth repeats its neighbour. Nothing where the aim view looks.
+            lumw = np.array([0.2126, 0.7152, 0.0722], np.float32)
+            crest_rep = []
+            for ci_, cz in enumerate(cc["crest"]):
+                inp = np.isin(pid, [parts.index(q) for q in cz["parts"] if q in parts])
+                b0, b1 = cz.get("band_mm", [1.5, 3.0])
+                bw = b0 + (b1 - b0) * fbm3(P / 9.0, 2, seed + 301 + ci_)
+                w = (1 - smoothstep(0.35 * bw, bw, edge[:, 0])) * (1 - smoothstep(0.1, 0.3, cavity)) * (1 - concave)
+                w *= smoothstep(0.25, 0.75, 0.35 + 0.65 * fbm3(P / 3.0, 2, seed + 307 + ci_))
+                if cz.get("pitch_mm"):
+                    ax_ = int(cz.get("pitch_axis", 2))
+                    t_ = np.floor((P[:, ax_] - float(cz.get("phase_mm", 0.0))) / float(cz["pitch_mm"])).astype(np.int64)
+                    hsh = np.mod(t_ * 2654435761 + (seed + ci_) * 40503, 1000003).astype(np.float32) / 1000003.0
+                    tooth = np.clip(smoothstep(float(cz.get("untouched", 0.6)), 1.0, hsh) + 0.7 * hand, 0, 1)
+                    on_rail = P[:, 1] >= float(cz.get("pitch_above_mm", -1e9))
+                    w = np.where(on_rail, w * tooth, w)
+                k = np.clip(w * float(cz.get("strength", 1.0)), 0, 1) * inp * (1 - smoothstep(0.2, 0.5, az)) * (metal < 0.5)
+                rough -= float(cz.get("rough_delta", 0.18)) * k
+                grey = float(cz.get("lift_to", 0.07))
+                lum = alb @ lumw
+                lift = np.clip((grey - lum) / np.maximum(grey, 1e-6), 0, 1)
+                alb += (grey - alb) * (float(cz.get("lift", 0.5)) * k * lift)[:, None]
+                crest_rep.append({"parts": cz["parts"], "texels": int((k > 0.25).sum()),
+                                  "area_cm2": round(float((T ** 2 * (k > 0.25)).sum()) / 100.0, 2)})
+            report["crest"] = crest_rep
+            log("crests %s" % json.dumps(crest_rep))
+
     # ------------------------------------------------------------------ carbon
     with Timer("carbon"):
         carbon = np.zeros(N, np.float32)
@@ -1200,7 +1265,9 @@ def main(argv=None):
                 marks[s] = np.maximum(marks[s], v)
                 height[s] -= mk.get("depth_mm", 0.05) * v
                 log("marking %-12r on %d texels" % (mk["text"], int((v > 0.5).sum())))
-            alb *= (1 - 0.08 * marks)[:, None]
+            # an engraving holds grime (darker, the default); a roll mark's fill can read a little lighter
+            # and duller (compose.marking_albedo_mult, CorvinAR7: +5 L*)
+            alb *= (1 + (float(cc.get("marking_albedo_mult", 0.92)) - 1) * marks)[:, None]
             rough += 0.05 * marks
 
     # ------------------------------------------------------------------ normals
@@ -1254,7 +1321,7 @@ def main(argv=None):
             del hmap, du, dv
             for fname, (m, h, target) in micro_info.items():
                 med = float(np.median(slope[m])) if len(m) else 0.0
-                amps[fname] = min(math.tan(math.radians(target)) / max(med, 1e-6), MICRO_MAX_MM)
+                amps[fname] = min(math.tan(math.radians(target)) / max(med, 1e-6), micro_cap(fname))
                 tilt_info[fname] = {"target_deg": round(target, 3), "unit_slope_median": round(med, 4),
                                     "amplitude_mm_first": round(amps[fname], 5)}
         nrm = build(amps)
@@ -1278,7 +1345,7 @@ def main(argv=None):
                     for fname, (m, h, target) in micro_info.items():
                         r_ = float(np.clip(target / max(got[fname], 1e-3), 0.5, 2.5))
                         tilt_info[fname].setdefault("astc_p50_iter", []).append(round(got[fname], 3))
-                        amps[fname] = min(amps[fname] * r_, MICRO_MAX_MM)
+                        amps[fname] = min(amps[fname] * r_, micro_cap(fname))
                     nrm = build(amps)
                 pngio.write(src_, G.fill(nrm * 0.5 + 0.5), 8)
                 astc.roundtrip(src_, os.path.join(tmpd, "n_astc.png"), block, "linear", cache=a.tools_cache)
@@ -1294,7 +1361,7 @@ def main(argv=None):
                 log("WARNING ASTC aim skipped: %s" % ex)
         for fname in micro_info:
             tilt_info[fname]["amplitude_mm"] = round(amps[fname], 5)
-            tilt_info[fname]["capped"] = bool(amps[fname] >= MICRO_MAX_MM - 1e-9)
+            tilt_info[fname]["capped"] = bool(amps[fname] >= micro_cap(fname) - 1e-9)
         del base_n
 
     # ------------------------------------------------------------------ pack and write

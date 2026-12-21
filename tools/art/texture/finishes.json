@@ -2681,8 +2681,8 @@
   "WaspVK9": {
    "real_type": "M9-pattern service pistol",
    "parts": {
-    "slide": "resin_coat (batch: luminance x1.2; the baked resin reads a shade lighter and flatter than the anodised frame)",
-    "frame (default)": "anod_type2",
+    "slide": "resin_coat (batch: luminance x0.9; the baked resin slide reads a shade darker than the anodised frame and the phosphate parts)",
+    "frame (default)": "anod_type2 (batch: luminance x1.2; the anodised frame reads a shade lighter than the baked resin slide and darker than the phosphate parts)",
     "barrel": "phosphate (hood and muzzle seen)",
     "muzzle": "phosphate (the barrel's muzzle end, seen past the slide)",
     "grip_r / grip_l": "polymer_grip",
