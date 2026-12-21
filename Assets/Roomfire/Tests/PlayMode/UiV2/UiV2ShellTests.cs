@@ -600,11 +600,12 @@ namespace Roomfire.Tests.UiV2
             box.style.height = 311f;
             var sv = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden };
             sv.style.flexGrow = 1f;
-            var labels = new Label[5];
+            // Sized here, not by a class: the shell's style sheets are not on this box.
+            var labels = new Label[12];
             for (int k = 0; k < labels.Length; k++)
             {
                 var l = labels[k] = new Label("Permission is hereby granted, free of charge, to any person obtaining a copy of this software, to deal in it without restriction " + k);
-                l.AddToClassList("rf-t-body");
+                l.style.fontSize = 28f;
                 l.style.whiteSpace = WhiteSpace.Normal;
                 l.style.marginBottom = 13f;
                 sv.Add(l);
