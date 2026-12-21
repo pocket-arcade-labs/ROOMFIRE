@@ -3718,3 +3718,59 @@ Format: date — decision — why.
       model that is further from the type; the fails go to the next round
       (texel density on the phosphate parts, the strips' fillets, the
       finish table's anodize gloss).
+
+122. **2026-12-21 — FPHands v2, round 1 review: the gate back at the brief's
+    numbers, folds and print in the geometry and the maps, coyote as a
+    proposal.** Amends 120.
+    - Coyote is proposed, not decided: it is the default the build makes and
+      ships for review, pending the owner's approval at checkpoint #12.
+      `make.py --scheme charcoal` builds the old dark scheme. 120's "Coyote
+      is the default" and "Why coyote" read as this proposal.
+    - The coyote finishes are dustier: glove C* 17 to about 12 (stretch
+      L* 47.0 C* 12.4 at hue 77, leather 49.5 / 10.9, pads 50.0 / 12.6,
+      neoprene 41.5 / 10.7). The first cut read ochre under the room's
+      warm light. Glove back to sleeve hue: 42.8 degrees on the shipped
+      maps.
+    - The gate is back at the brief's own numbers (120 had lowered them):
+      hands at least 9 L* over the weapon in each in-room frame, the guard
+      at least 8 L* under the glove back, bake error judged on the raw
+      share (at most 0.2 %), and two new checks: a silhouette facet metric
+      (at most 1.2 px of sagitta on the hand outline in the WaspVK9 hip,
+      Bastion12 reload and CorvinAR7 hip frames) and no flipped triangle in
+      the eight poses those frames show.
+    - Geometry: 16-sided rounded-rectangle finger and thumb sections with
+      rings at the knuckle peaks and the waists between them; a guard 4.6
+      mm proud with modelled 1.8 mm gaps between its segments; the sleeve's
+      first four folds are rings of the low (a crest and a trough ring
+      each), placed differently on the two arms (the left arm is built from
+      its own fold set, not mirrored), breaking the outline by about 2 to
+      4 mm. 7916 of 8000 triangles. The rest silhouette is still 0.946 to
+      0.978 IoU against v1: the hand's proportions are kept on purpose,
+      because HandPoses.json's contacts are solved on them.
+    - Maps: the grip print is a square 2 mm waffle laid in each phalanx's
+      and the palm's own rectified coordinates, faded at joints and panel
+      edges, cells 6.4 L* under the lands and 0.09 mm down, rougher; the
+      stitches jitter in length, gap and tension and sit 3 to 4 L* over
+      the panel; pad rims no longer get the abrasion highlight that made
+      them read as stickers; the sleeve folds' crowns fade and troughs
+      darken; tension lines over the metacarpals.
+    - The glove blends forearm to wrist over -27 to +30 mm (was -12 to
+      +14): flipped triangles over the 18 poses 639 to 424.
+    - Not passing, left for the owner (see the round's report):
+      - posed: 6 to 38 flips in each acceptance pose. They are at the wrist
+        limits HandPoses.json solves to; this round may not edit that file.
+      - in room: WaspVK9 hip 12.7 and MorrowM60R hip 9.9 pass; Bastion12
+        reload sits on the line (9.0, fails) and CorvinAR7 hip is 5.7 (its
+        rebuilt weapon now measures 8.6, was 7.6). The hands' mask includes
+        the dark sleeve, most of the hand pixels in that frame. Brighter
+        gloves would leave the coyote targets; the owner decides whether
+        the bar counts the sleeve.
+      - facets: WaspVK9 1.65 px (one point, the cuff strap's edge),
+        Bastion12 2.0 px (four, the wrist bend under linear skinning and a
+        fold crest), CorvinAR7 1.41 px (one; 1.68 before the folds were
+        cut by a fifth). Rounder crests need about 450 more triangles a
+        hand; there are 84 left in the budget.
+      - bake error: 0.33 % raw (0.22 % off the floater outlines, 0.11 % on
+        them). The largest single patch is a pinch at the pinky's palmar
+        root (about 430 texels at 1K); the rest are floater walls and the
+        palm patches' edges.
