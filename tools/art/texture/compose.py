@@ -90,7 +90,12 @@ Asset config: the bake config (bake_masks.py) with a "compose" section:
    "carbon":  [{"name": "ejection port", "a": [..], "b": [..], "radius_mm": 20, "strength": 1.0}],
    "oil":     [{"name": "bolt", "a": [..], "b": [..], "radius_mm": 25, "strength": 0.6}],
    "rub":     [{"name": "magazine well mouth", "a": [..], "b": [..], "radius_mm": 10, "strength": 0.8},
-               {"name": "selector, worked by the thumb", "parts": ["selector"], "strength": 0.7}],
+               {"name": "selector, worked by the thumb", "parts": ["selector"], "strength": 0.7},
+               {"name": "serrations, racked", "a": [..], "b": [..], "radius_mm": 7, "polish": true}],
+              # polish: no chips in this zone; the coating polishes on the convex crests only (a slightly
+              # lighter, smoother grey, never bare metal): racking wear on serrations and grooves
+   "roughness": {"resin_coat": 0.59},             # this asset's target roughness of a finish (inside the
+                                                  # table's range), e.g. to part two black coatings by sheen
    "markings": [{"text": "SAFE", "center": [x,y,z], "right": [..], "up": [..], "height_mm": 2.2,
                  "depth_mm": 0.05, "parts": ["receiver_lower"], "reach_mm": 3}],
    "font": "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf",
@@ -551,7 +556,8 @@ def main(argv=None):
         return np.array(f.get(key, {}).get("target_rgb", [0.05, 0.05, 0.05]), np.float32)
 
     def frough(fname):
-        return float(fspec(fname).get("roughness", {}).get("target", 0.6))
+        own = cc.get("roughness", {}).get(fname.split("/")[0])
+        return float(own if own is not None else fspec(fname).get("roughness", {}).get("target", 0.6))
 
     # ------------------------------------------------------------------ base
     with Timer("base"):
@@ -578,6 +584,7 @@ def main(argv=None):
     # ------------------------------------------------------------------ shared drivers
     with Timer("drivers"):
         rub = np.zeros(N, np.float32)
+        polish = np.zeros(N, np.float32)
         for z in cc.get("rub", []):
             # a capsule (a, b, radius_mm), optionally only on some parts, or whole parts (parts alone)
             inp = np.isin(pid, [parts.index(q) for q in z["parts"] if q in parts]) if z.get("parts") else True
@@ -587,6 +594,8 @@ def main(argv=None):
             else:
                 r = z.get("strength", 1.0) * np.asarray(inp, np.float32)
             rub = np.maximum(rub, r)
+            if z.get("polish"):
+                polish = np.maximum(polish, r)
         hand = contact[:, 3]
         exposure = smoothstep(0.55, 0.95, ao[:, 2]) * smoothstep(0.6, 0.95, ao[:, 1])
         cavity = 1 - np.clip(ao[:, 0] * 0.5 + ao[:, 1] * 0.5, 0, 1)
@@ -874,7 +883,11 @@ def main(argv=None):
             # depth(t) = band_max * ((s - t) / (1 - t))^0.6 with s the product of the weights and the
             # noise; t is solved per finish so the worn area is the middle of the table's coverage_pct.
             # Nothing wears where the aim view looks (az): the sight picture keeps its coating.
-            wgt_all = 0.04 + 0.96 * np.clip(np.maximum(hand, rub) + 0.1 * exposure, 0, 1)
+            # a polish zone is not a chip zone: its texels leave the contact-or-rub budget (else the chip
+            # budget for the zones finds no room there and the finish's coverage collapses)
+            rubc = rub * (1 - smoothstep(0.15, 0.4, polish))
+            handc = hand * (1 - smoothstep(0.15, 0.4, polish))
+            wgt_all = 0.04 + 0.96 * np.clip(np.maximum(handc, rubc) + 0.1 * exposure, 0, 1)
             wgt_all *= 0.75 + 0.25 * (1 - thick)        # thin lips and flanges chip first
             # faces that look back at the shooter (config compose.shelter_toward, default against the
             # bore) are sheltered from knocks by the body and the stock
@@ -883,6 +896,9 @@ def main(argv=None):
             sh /= max(float(np.linalg.norm(sh)), 1e-6)
             wgt_all *= 1 - 0.85 * smoothstep(0.3, 0.8, Nm @ sh)
             wgt_all *= 1 - smoothstep(0.2, 0.5, az)        # none at all once the aim view's share is half
+            # polish zones (serrations, grooves) do not chip: a chip there filled the valleys and read as
+            # paint splatter across the grooves (WaspVK9 round 1 review); they polish on the crests below
+            wgt_all *= 1 - smoothstep(0.15, 0.4, polish)
             part_ax = np.zeros((N, 3), np.float32)
             for i in range(1, len(parts)):
                 part_ax[by_part[i]] = axis_of(i)
@@ -942,7 +958,7 @@ def main(argv=None):
                 # Two budgets: the table's share of the worn area inside the hand-contact and rub zones
                 # (its minimum plus 10 points) is solved there first, the rest outside them, so the wear
                 # sits where hands and gear touch. Each budget is met by bisection on t.
-                zone = np.maximum(hand[ci], rub[ci]) > 0.2
+                zone = np.maximum(handc[ci], rubc[ci]) > 0.2
                 share_in = min(0.95, (ew.get("in_contact_or_rub_mask_min_pct") or 60) / 100.0 + 0.1)
                 # when the zones' edges cannot hold that share of the table's minimum once chips under
                 # the minimum size are gone, the clusters along the edge widen (their threshold comes
@@ -1000,7 +1016,7 @@ def main(argv=None):
                     metal[ci] = np.maximum(metal[ci], m_) if not metal_fin else metal[ci]
                     rough[ci] = rough[ci] * (1 - ws) + CHIP_ROUGH * ws
                     height[ci] -= 0.03 * c
-                inside = np.maximum(hand[ci], rub[ci]) > 0.2
+                inside = np.maximum(handc[ci], rubc[ci]) > 0.2
                 got = float((ar * c).sum())
                 n_chips = None
                 if shape != "burnish":
@@ -1038,6 +1054,24 @@ def main(argv=None):
                 rough[m] += amt * (rd[1] + (rd[0] - rd[1]) * var)
                 # where the aim view looks the polish is roughness only (the sight picture keeps its tone)
                 alb[m] *= (1 + amt * (1 - az[m]) * (am[0] - 1 + (am[1] - am[0]) * var))[:, None]
+
+    # ------------------------------------------------------------------ crest polish
+    with Timer("polish"):
+        if "wear" in layers and polish.any():
+            # Racking and handling polish on the convex crests of a polish zone: the coating rubs smooth
+            # and a little lighter only where it stands proud (convex, not in a cavity), a thin line along
+            # each ridge; the valleys keep the full coating. Dielectric and capped at L* 38 (worn black
+            # oxide and resin show dark grey steel, never white), roughness down 0.15 at most.
+            crest = smoothstep(0.35, 0.85, convex) * (1 - smoothstep(0.1, 0.3, cavity)) * (1 - concave)
+            k = np.clip(polish * crest * (1 - smoothstep(0.2, 0.5, az)), 0, 1) * (metal < 0.5)
+            grey = 0.1                                  # linear: L* 37.8
+            lum = alb @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+            lift = np.clip((grey - lum) / np.maximum(grey, 1e-6), 0, 1)
+            alb += (grey - alb) * (0.55 * k * lift)[:, None]
+            rough -= 0.15 * k
+            report["polish"] = {"texels": int((k > 0.25).sum()), "max_lstar": round(float(lstar(float(
+                (alb[k > 0.25] @ np.array([0.2126, 0.7152, 0.0722], np.float32)).max()))), 1) if (k > 0.25).any() else None}
+            log("polish crests %d texels" % int((k > 0.25).sum()))
 
     # ------------------------------------------------------------------ carbon
     with Timer("carbon"):
