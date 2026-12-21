@@ -11,7 +11,22 @@
   {
    "id": "slide",
    "moves": true,
-   "motion": "slide",
+   "motion": {
+    "kind": "slide",
+    "pivot": [
+     0.0,
+     92.0,
+     0.0
+    ],
+    "axis": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "travel_mm": 43.0,
+    "frame": "numbers: pivot mm [right (pack Y), forward (pack X), up (pack Z)], axis in the same order; for a slide any point on its path is a pivot",
+    "words": "slide; -X along the frame rails"
+   },
    "axis": "-X along the frame rails",
    "pivot_or_path_mm": "frame rails, slide X 19.5..208.1 in battery",
    "travel": {
@@ -34,7 +49,22 @@
   {
    "id": "barrel",
    "moves": true,
-   "motion": "slide",
+   "motion": {
+    "kind": "slide",
+    "pivot": [
+     0.0,
+     92.0,
+     0.0
+    ],
+    "axis": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "travel_mm": 8.0,
+    "frame": "numbers: pivot mm [right (pack Y), forward (pack X), up (pack Z)], axis in the same order; for a slide any point on its path is a pivot",
+    "words": "slide; -X, straight back without tilting (falling locking block, not a tilting barrel)"
+   },
    "axis": "-X, straight back without tilting (falling locking block, not a tilting barrel)",
    "pivot_or_path_mm": "bore axis, Z 0; chamber end at X 92 in battery",
    "travel": {
@@ -68,7 +98,7 @@
     "locked": "lugs up in the slide's side windows (lugs visible from above at X about 105..113)",
     "unlocked": "lugs down, out of the slide windows, after a plunger strikes the frame"
    },
-   "note": "Beretta 92 Verschluss-Schema (CC BY-SA 3.0, Hmaag) shows the mechanism; in first person only the lug tops beside the barrel show",
+   "note": "the mechanism diagram in CREDITS.md shows it; in first person only the lug tops beside the barrel show",
    "confidence": "low"
   },
   {
@@ -90,7 +120,22 @@
   {
    "id": "hammer",
    "moves": true,
-   "motion": "rotate",
+   "motion": {
+    "kind": "rotate",
+    "pivot": [
+     0.0,
+     28.0,
+     -19.9
+    ],
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "travel_deg": 13.3,
+    "frame": "numbers: pivot mm [right (pack Y), forward (pack X), up (pack Z)], axis in the same order; for a slide any point on its path is a pivot",
+    "words": "rotate; Y (lateral)"
+   },
    "axis": "Y (lateral)",
    "pivot_or_path_mm": [
     28,
@@ -100,12 +145,12 @@
    "travel": {
     "deg_down_to_full_cock": 55,
     "confidence": "low (estimate; full cock not photographed)",
-    "measured": "spur-hole positions in two photos: X 15.2 Z 0.9 (DoD, cocked) and X 20.0 Z 4.3 (M9 Left/Right, down), about 12 deg apart; they put the pivot near X 28..34, Z about -20"
+    "measured": "spur-hole positions in two photos: X 15.2 Z 0.9 (DoD) and X 20.0 Z 4.3 (M9 Left/Right), 13.3 deg apart about the pivot at X 28 Z -19.9. The DoD trigger sits at the single-action rest (tip 3.2 mm behind the M9 Left one, trigger rest_double_action), so the DoD hammer is cocked and the M9 Left/Right hammer down: the build rotates 13.3 deg between them. Unresolved (round 1 review): a full-cock swing of this pattern is usually quoted far larger, so the DoD position may be a half-cock or the photographed angle foreshortened; deg_down_to_full_cock stays an estimate until a photo of the hammer at full cock with the slide's rear face in view is in the pack"
    },
    "states": {
     "down": "decocked, spur against the slide's rear (M9 Left/Right photos)",
     "half_cock": "intermediate notch",
-    "cocked": "spur back, rearmost X about 11 (DoD photo; side mask)",
+    "cocked": "spur back, rearmost X about 11 (DoD photo; side mask); the build's rest",
     "fired": "falls to down"
    },
    "note": "spur has a round hole (about 3.5 mm) and serrated top; exposed behind the slide",
@@ -114,7 +159,22 @@
   {
    "id": "trigger",
    "moves": true,
-   "motion": "rotate",
+   "motion": {
+    "kind": "rotate",
+    "pivot": [
+     0.0,
+     90.6,
+     -29.1
+    ],
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "travel_deg": 12.0,
+    "frame": "numbers: pivot mm [right (pack Y), forward (pack X), up (pack Z)], axis in the same order; for a slide any point on its path is a pivot",
+    "words": "rotate; Y"
+   },
    "axis": "Y",
    "pivot_or_path_mm": [
     90.6,
@@ -137,7 +197,22 @@
   {
    "id": "trigger_bar",
    "moves": true,
-   "motion": "slide",
+   "motion": {
+    "kind": "slide",
+    "pivot": [
+     12.85,
+     88.0,
+     -22.0
+    ],
+    "axis": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "travel_mm": 4.0,
+    "frame": "numbers: pivot mm [right (pack Y), forward (pack X), up (pack Z)], axis in the same order; for a slide any point on its path is a pivot",
+    "words": "slide; -X with the trigger pull (right side plate X 77..99)"
+   },
    "axis": "-X with the trigger pull (right side plate X 77..99)",
    "pivot_or_path_mm": "right side of the frame above the trigger",
    "travel": {
@@ -153,7 +228,23 @@
   {
    "id": "safety_decocker_levers",
    "moves": true,
-   "motion": "rotate",
+   "motion": {
+    "kind": "rotate",
+    "pivot": [
+     0.0,
+     35.0,
+     3.1
+    ],
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "travel_deg": 55.0,
+    "rig_part": "safety",
+    "frame": "numbers: pivot mm [right (pack Y), forward (pack X), up (pack Z)], axis in the same order; for a slide any point on its path is a pivot",
+    "words": "rotate; Y (lateral), on a drum through the slide; both levers turn together"
+   },
    "axis": "Y (lateral), on a drum through the slide; both levers turn together",
    "pivot_or_path_mm": [
     35,
@@ -175,7 +266,22 @@
   {
    "id": "slide_stop",
    "moves": true,
-   "motion": "rotate",
+   "motion": {
+    "kind": "rotate",
+    "pivot": [
+     -14.0,
+     96.0,
+     -19.9
+    ],
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "travel_deg": 5.0,
+    "frame": "numbers: pivot mm [right (pack Y), forward (pack X), up (pack Z)], axis in the same order; for a slide any point on its path is a pivot",
+    "words": "rotate; Y"
+   },
    "axis": "Y",
    "pivot_or_path_mm": [
     96,
@@ -198,7 +304,22 @@
   {
    "id": "magazine",
    "moves": true,
-   "motion": "slide",
+   "motion": {
+    "kind": "slide",
+    "pivot": [
+     0.0,
+     32.3,
+     -116.4
+    ],
+    "axis": [
+     0.0,
+     -0.2924,
+     -0.9563
+    ],
+    "travel_mm": 120.0,
+    "frame": "numbers: pivot mm [right (pack Y), forward (pack X), up (pack Z)], axis in the same order; for a slide any point on its path is a pivot",
+    "words": "slide; down along the grip, about 17 deg from vertical, top forward"
+   },
    "axis": "down along the grip, about 17 deg from vertical, top forward",
    "pivot_or_path_mm": "magazine well in the grip; floorplate X 13..57.4 at Z -123.9..-116.4",
    "travel": {
@@ -217,7 +338,23 @@
   {
    "id": "mag_release_button",
    "moves": true,
-   "motion": "push",
+   "motion": {
+    "kind": "slide",
+    "pivot": [
+     -2.1,
+     64.0,
+     -55.9
+    ],
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "travel_mm": 3.0,
+    "rig_part": "mag_release",
+    "frame": "numbers: pivot mm [right (pack Y), forward (pack X), up (pack Z)], axis in the same order; for a slide any point on its path is a pivot",
+    "words": "push; +Y (left to right, pushed by the right thumb)"
+   },
    "axis": "+Y (left to right, pushed by the right thumb)",
    "pivot_or_path_mm": [
     64,

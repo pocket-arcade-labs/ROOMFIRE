@@ -1436,7 +1436,7 @@ def rig_parts(a, th):
             continue
         if "not animated" in mo.get("source", ""):
             continue
-        r = rig.get(q["id"])
+        r = rig.get(mo.get("rig_part", q["id"]))      # rig_part: the rig's name when the pack's id differs
         e = {"kind": mo["kind"]}
         if not r or "pivot" not in r:
             e["problem"] = "no moving rig part named %s" % q["id"]
