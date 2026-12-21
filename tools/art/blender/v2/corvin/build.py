@@ -15,7 +15,7 @@ stages:
           not rebuilt); highs.json
   check   low against high per part, both ways (the bake cage must cover low -> high; high -> low
           shows the detail only the normal map carries); check.json
-  scene   UVs (kit/uv.py, one atlas), the bake scene <work>/bake.blend (highs collapsed to BAKE_CAP;
+  scene   UVs (uvs.py: hard-edge seams, one atlas), the bake scene <work>/bake.blend (highs collapsed to BAKE_CAP;
           the builders' working frame: metres, -x right, y forward, z up, origin 35 mm under the bore),
           the game's files under <work>/root/Assets/Roomfire/Art/Weapons/CorvinAR7/ (FBX: LOD0 parts under the root
           CorvinAR7_LOD0, LOD1 and LOD2 merged; rig.json) and the bake / compose config
@@ -325,8 +325,6 @@ def mirror_y(objs):
 
 
 def stage_scene():
-    sys.path.insert(0, os.path.join(os.path.dirname(BL), "texture"))
-    from kit import uv as kuv
     global FINISHES
     FINISHES = json.load(open(os.path.join(REPO, "tools", "art", "texture", "finishes.json")))["weapons"][NAME]["parts"]
     lows = load_lows()
@@ -334,17 +332,11 @@ def stage_scene():
     highs = load_highs(names)
     lstats = load_json("lows.json")
     size = int(opt("--atlas", 4096))
-    scale = float(opt("--density-scale", 1.0))
-    info = {}
-    for k in range(12):
-        items = [(lows[p.name], p.density * scale) for p in P.PARTS]
-        try:
-            info["uv"] = kuv.layout(items, size=size, margin_px=16)
-            info["uv"]["density_scale"] = scale
-            break
-        except Exception as ex:          # does not fit: every density down 6 %
-            log("uv layout at scale %.3f: %s" % (scale, ex))
-            scale *= 0.94
+    # round 1 review: hard-edge seams, cylinders cut once, islands at one density, 8 px margin, the
+    # density scaled up until the atlas is full (uvs.py; the kit's smart projection made 789 islands
+    # and filled 46 %)
+    import uvs
+    info = {"uv": uvs.layout([(lows[p.name], p.density) for p in P.PARTS], size=size, margin_px=8, seam_deg=50.0, log=log)}
     log("uv", json.dumps(info["uv"])[:400])
     info["bake_highs"] = {}
     for n, h in highs.items():
