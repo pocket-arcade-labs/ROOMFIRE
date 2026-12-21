@@ -162,6 +162,29 @@ the plates read over it) are checked again on that build too.
     on the weapon while it turns (the long guns show their right side),
     and no hand lets go.
 
+## Import orientation fix (build #11b, internal)
+
+What was wrong: builds #10 and #11 drew all six weapons, and the hands,
+turned half round (180 degrees) about the vertical. The barrel pointed back
+at the player, the stock pointed away, and the flash and tracer started
+past the stock, where the muzzle should have been. That is the build #10
+report "the weapon fires from its back part and you can't see its barrel".
+
+How it was found: by the EditMode tests that run Unity's own model import
+against each weapon's rig file (WeaponSocketTests and WeaponRecoilTests).
+They had 11 failures in CI on build #11's tree. No preview render could
+show it, because every offline tool assumed the same wrong import.
+
+What fixed it: DECISIONS 113. The import turns every model under Art/
+back. In CI the 11 failures now pass, and new tests (FPHandsImportTests)
+showed that the hands had been turned too and now import the right way
+round.
+
+Build #11b carries this fix and is for the device check only; the owner is
+not asked to install it. On it, items 1, 2 and 10 of the Phase A check
+above are run again, and so are the parts of items 7 and 9 that look at the
+weapon.
+
 ## iPhone (needs a Mac with Xcode)
 
 Either way works; the first is easiest when you build from Xcode anyway.
