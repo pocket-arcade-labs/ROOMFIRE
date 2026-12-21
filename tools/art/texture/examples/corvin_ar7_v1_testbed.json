@@ -429,6 +429,78 @@
     "parts": [
      "magazine"
     ]
+   },
+   {
+    "name": "magazine ribs' crowns, left (pouch drag)",
+    "a": [
+     -12.2,
+     -45,
+     54.6
+    ],
+    "b": [
+     -12.2,
+     -135,
+     79.4
+    ],
+    "radius_mm": 4.5,
+    "strength": 0.6,
+    "parts": [
+     "magazine"
+    ]
+   },
+   {
+    "name": "magazine ribs' crowns, left (pouch drag)",
+    "a": [
+     -12.2,
+     -45,
+     74.6
+    ],
+    "b": [
+     -12.2,
+     -135,
+     99.4
+    ],
+    "radius_mm": 4.5,
+    "strength": 0.6,
+    "parts": [
+     "magazine"
+    ]
+   },
+   {
+    "name": "magazine ribs' crowns, right (pouch drag)",
+    "a": [
+     12.2,
+     -45,
+     54.6
+    ],
+    "b": [
+     12.2,
+     -135,
+     79.4
+    ],
+    "radius_mm": 4.5,
+    "strength": 0.6,
+    "parts": [
+     "magazine"
+    ]
+   },
+   {
+    "name": "magazine ribs' crowns, right (pouch drag)",
+    "a": [
+     12.2,
+     -45,
+     74.6
+    ],
+    "b": [
+     12.2,
+     -135,
+     99.4
+    ],
+    "radius_mm": 4.5,
+    "strength": 0.6,
+    "parts": [
+     "magazine"
+    ]
    }
   ],
   "markings": [
