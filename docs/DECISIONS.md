@@ -3018,3 +3018,150 @@ Format: date — decision — why.
        seat ellipsis is the engine's own; its look is for the font assets
        (Editor setup, not this change), as is the RubikHebrew-Bold atlas
        warning, still open from 109.
+
+111. **2026-12-21 — Phase A review round 3: the aimed flash behind the sights,
+    both hands on the weapon in an inspect, the TallowDMR's hand under its
+    magazine, Android's own panel dpi and a 60 Hz request.** Amends 105 and
+    108. Numbers are from emulation as in 108 (fp_preview iOS estimate, the
+    linear numpy shot-frame emulator, `fp_anim_check`), 2340 x 1080 unless
+    16:9 is said; nothing yet from a device or Unity.
+    - Aimed flash (review M1, corrects 108): 108's sight burst and glow were
+      drawn in front of the eye with no depth test, 51-72 px under the point
+      of aim, which on aperture and drum sights is the rear sight's face: in
+      the review's real-material composites the rear sight and receiver near
+      the centre went from median L* 5.4-6.7 to 25.9-35.2 on a shot, the
+      "fires from the back" read the owner reported. `WeaponEffects` now draws
+      the sight burst at the muzzle burst's depth on the eye's line through
+      the front sight's tip, depth-tested like the rest of the flash: the rear
+      sight and receiver stand dark in front of it, its tongues show past
+      their sides and top, and its dim core (22-24 of 255) shows through the
+      aperture round the front post. It is wider to show past them
+      (`MuzzleFlash.SightBurstDegrees`: pistol 8, shotgun 9, the others 10
+      degrees, times the screen's cap; was 2.9-3.4) and has its own sprite
+      (`MuzzleFlashTexture.GetSight`: 11 ragged tongues of uneven length and
+      width, a hot ragged ring round a 0.30 core). The muzzle's own burst and
+      flames shrink to `MuzzleFlash.AimedBurstShare` (0.5) of their size as
+      the sights come up (at full size their hot cores, seen past the rear
+      sight, washed 26-38 % of the 25 px round the crosshair on the WaspVK9
+      and Bastion12), and the glow goes from 5 cm in front of the eye at the
+      hip back to the muzzle's depth aimed, all on the eased aim blend.
+      `SightBurstDrop` is gone: the burst is centred on the post. Shot frames
+      at rolls 0-180 every 15 degrees, hot pixels (L* up by more than 30),
+      their share on the view model, the share of the 25 px round the
+      crosshair, and the rise of the view model's median L* within 200 px of
+      the centre in the real-material composite: WaspVK9 4187-5468, 0, 3 %, 0;
+      HaldenPDW4 3498-5183, 0, 0, 0.1; CorvinAR7 4625-6509, 0, 0, 0; Bastion12
+      5217-6801, 0, 9.8 %, 0; TallowDMR 3605-5094, 0, 2.4 %, 0; MorrowM60R
+      4721-5853, 0, 0, 0. The C# sprite matches the emulator's to 1/255 (mean
+      0.17). At the hip nothing changes (3099-5196, crosshair 0).
+    - Flash board (review S4): the standard aimed board is now the emulator's
+      additive shot layer composited on the fp_preview iOS real-material aim
+      render, as the review's own. Full-resolution composites on 19.5:9 and
+      16:9 (one roll per weapon): 3213-6547 hot pixels, none on the weapon
+      except 574-597 on the WaspVK9's front end (9.6 %), crosshair 0-4.5 %,
+      rear-sight rise 0-0.1. Looked at: on the lamp-lit wall the aimed flash
+      is a soft warm bloom with ragged tongues round the rear sight, not a
+      crisp star; the sights read dark and clean in front of it.
+    - Mid-aim (left): at blend 0.5 the hot area dips to 690-2811 px (CorvinAR7
+      690-767, under the 1500 floor) and at 0.75, before the rear sight covers
+      the muzzle, the flash washes 3-76 % of the 25 px round the crosshair
+      (WaspVK9 32-76, Bastion12 36-50). That is one or two frames of the
+      0.18-0.25 s aim; fading the aimed flash in later would dim the first
+      aimed frames instead. For the device check.
+    - Photosensitivity with this flash (108's method, worst 10 x 7.5 degree
+      window at 30 cm, default / reduce flashing): iPhone 12 3.7 / 3.4 %
+      (MorrowM60R and CorvinAR7 aimed), iPad mini 3.5 / 2.8, iPad 11-inch 3.3
+      / 2.1, iPad Pro 12.9-inch 3.2 / 2.0, against WCAG 2.3.1's 25 %. Reduce
+      flashing keeps the aimed burst (one steady flash), so its aimed figures
+      are closer to the default's than in 108.
+    - Inspect (review M2, corrects 108): the support hand let go and the gun
+      floated with the grip hand under the frame (hands 0.3-0.6 % of the
+      screen on the HaldenPDW4, CorvinAR7 and MorrowM60R while turned). Both
+      hands now stay on (`InspectPose.HandAway` and
+      `WeaponAnimProfile.InspectHandAway` are gone). Kept on with 108's turn
+      (55 degrees, muzzle right) the support forearm's open end showed in 139
+      frames, so the turn is new: a search of 64 poses on the HaldenPDW4 and
+      MorrowM60R, the best 24 on the CorvinAR7 and 128 on the WaspVK9, each
+      with the hand kept on. Long guns: (-0.08, 0.06, 0.03) m and (-4, -25,
+      -6) degrees, the muzzle 25 degrees left so the right side shows (was
+      (-0.10, 0.08, 0.03), (-4, 55, -6)); the pistol turns 40 degrees instead
+      of 55. Hands at t 0.05-0.95 on both aspects: WaspVK9 4.1-24.8 %,
+      HaldenPDW4 3.7-9.9, CorvinAR7 4.8-12.9, Bastion12 2.0-6.5, TallowDMR
+      1.3-6.3, MorrowM60R 2.3-6.7; the TallowDMR's 1.3 at t 0.05 is its hip's
+      own (1.1-1.3: the inspect starts from the hip). Closest sleeve end 46 px
+      outside the frame (WaspVK9), the long guns 83-423.
+    - CorvinAR7 reload (review S2): from t 0.64 to 0.80 its support hand
+      travelled open, palm up, 250-450 px left of the gun. It now stays on the
+      magazine until the rifle is back down (`PartsLowerEnd`, 0.84) and is on
+      the handguard by 0.94 (`ChargeHandHome`), under the screen's edge on the
+      way: hands 0.0-0.3 % at t 0.80-0.90 (about 0.2 s), as the other long
+      guns' hands are at 0.10 and 0.90.
+    - Reload hold (review S7): the five weapons without moving parts held one
+      frame from t 0.3 to 0.75. The muzzle now dips with the magazine out (0.6
+      of the kick, held from 0.38 to 0.56: 1.5 degrees of pitch, 0.9 of roll)
+      and comes up as the new one seats (0.64). The full kick brought the
+      MorrowM60R's support sleeve end to 21 px outside the frame; at 0.6 it
+      stays 86 px out. In the renders at t 0.35, 0.55 and 0.75 the weapon
+      moves only 2-10 px: the hold no longer reads as a still frame, but the
+      dip is small. For the device check.
+    - TallowDMR magazine hand (review S3): it was an open, flat palm in front
+      of the magazine, fingers straight up. `hand_poses.py` solves it under
+      the floorplate (`mag_hold="under"`): the palm cups the floorplate with
+      the fingers curled up the magazine's side and the thumb on the other.
+      Gaps palm 1.9 mm, index 4.8, middle 4.5, ring 3.9, thumb 0.5; deepest
+      penetration 0.56 mm (middle finger). Its support pose on the handguard
+      is unchanged.
+    - Recoil test (engineering S1, corrects 105 and 108): the TallowDMR's
+      receiver showed behind the trigger only as a sliver at the screen's
+      edge, so its 1.50 at the hip measured the muzzle against a few vertices.
+      The back of the gun now counts only with at least 8 vertices 10 mm or
+      more behind the trigger and 20 px or more inside the frame; otherwise
+      the rear quarter of what shows. `RearQuarterAtHip` is Bastion12 and
+      TallowDMR. Numpy port, hip / aimed: WaspVK9 1.65 / 1.52, HaldenPDW4 1.20
+      / 1.37, CorvinAR7 1.11 / 1.46, Bastion12 1.17 / 1.41, TallowDMR 1.24 /
+      1.55, MorrowM60R 1.29 / 2.85.
+    - Android dpi (engineering S2): Unity documents `Screen.dpi` on Android as
+      densityDpi, a logical bucket that the Display size setting also moves,
+      not the panel's ppi, so 108's cap could leave an Android tablet's flash
+      1.2-1.5 times its intended size (the review's estimate). `ScreenDensity`
+      reads the activity's DisplayMetrics and `MuzzleFlash.PanelDpi` takes the
+      mean of xdpi and ydpi when both are set, within 10 % of each other and
+      within 0.6-1.6 times the bucket, else the bucket. A maker that reports a
+      wrong but plausible xdpi still passes, so the flash on an Android tablet
+      stays a device-check item. The editor and desktop builds use a scale of
+      1. The telemetry header adds `display`, `panelDpi` (with its source) and
+      `flashCap`, the scale applied.
+    - Pause (engineering S3): the pause sets the time scale to 0, and with
+      reduce flashing a held flash stayed on through it. `FlashGate` now runs
+      on the unscaled clock and also lets go after 24 frames
+      (`MuzzleFlash.ReduceHoldMaxFrames`), so a stopped clock cannot hold it.
+    - Reduce flashing (performance S1): the tracer still left with every shot
+      and the crosshair's hit flash restarted on every hit. A tracer now
+      leaves only with a flash that starts (`FlashGate`'s onset: every shot by
+      default, at most three a second with reduce flashing) and the hit flash
+      goes through `DamageFeedback.CanRestartFlash`.
+    - Reserve count (performance S2, corrects 108): 108 called it large text;
+      at 32 of 1080 px (about 1.9 mm on a 6.1-inch phone) it is body text and
+      needs 4.5:1. Its ink goes from the dim 0.64 to 0.94: 4.56:1 on the
+      strong plate over a white wall (was 3.4).
+    - 60 fps on a 90 Hz panel (performance S3): `ArFrameRules.PickRefresh`
+      picks the lowest display rate the frame rate divides (60 on a 60/90 Hz
+      panel, none when the current one already does) and `DisplayRefresh` asks
+      Android for that mode (the window's `preferredDisplayModeId`, on the UI
+      thread) when `ArFrameRate` has decided; the header logs `displayModes`
+      and `displayModeRequest`. The system may still refuse (power saving, the
+      maker's own rate rules).
+    - Smaller: aim presses are ignored during a reload; the hip pose's
+      `HandAwayOffset` comment says it is the fallback for a weapon without a
+      magazine pose; `CanRestartFlash` cites WCAG 2.3.2; the sight burst's
+      colour is set only when its opacity changes; `lateFrames` is described
+      as frames that probably missed their slot (a frame time alone cannot
+      show what the display did).
+    - Not taken, and why: the black cut-out view model is Phase B under 105's
+      rule (review S1); hand art (S5) and the HUD redesign (S6) are Phase B
+      and the redesign; the hip crosshair star is Phase C; the WaspVK9's
+      nose-up hip and the TallowDMR's 16:9 rear-sight margin under sway are
+      unchanged (both pass the gate; for the device check); the 10-11 cm
+      reference for the flash cap is a look trade-off kept from 108; with
+      reduce flashing the TallowDMR (220 rounds a minute, 0.27 s apart)
+      flashes every other shot, as the 0.34 s rule means.

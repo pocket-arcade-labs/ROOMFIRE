@@ -240,6 +240,19 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   name and ammo count sit on darker plates, the name in full white, so they
   read against a white wall. Android builds turn on frame pacing, and the
   telemetry export also counts late frames and the spread of frame times.
+- Weapon review round 3: when aiming, the flash now bursts behind the
+  sights at the muzzle, so its tongues show round the rear sight and the
+  sights stay dark in front of it, instead of a bright star painted on the
+  rear sight. In an inspect both hands stay on the weapon while it turns
+  (the gun no longer floats in one hand). The marksman rifle's reload hand
+  cups its magazine from below, the rifle's support hand stays on the new
+  magazine until the rifle is back down, and the other weapons dip while
+  the magazine is out instead of holding still. With reduce flashing on,
+  tracers and the crosshair's hit flash also come at most three times a
+  second, and pausing no longer leaves a flash on. Android reads the
+  panel's own density for the flash size and asks a 90 Hz screen for 60 Hz
+  so 60 fps plays evenly; the telemetry export logs both and the flash
+  size it applied. The ammo reserve count is brighter.
 - If Defend the Room or a multiplayer match hits an error while playing, the
   game now returns to the menu and says so, in every build, instead of
   freezing. A part that fails at start-up no longer leaves pieces of itself

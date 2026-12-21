@@ -77,23 +77,34 @@ phones show least of the weapon.
    read as a barrel, and the tracer must leave the muzzle along it. The
    TallowDMR's rear sight sits wholly inside the right edge and does not
    flicker against it as the gun sways.
-2. **Flash at the muzzle front at hip, and on the front sight when
-   aiming**, on all six. Fire single shots and a burst. Aimed, the burst sits
-   on the front sight's post just under the point of aim. Aim at a target 5
-   to 8 m away (a drone, or a mark on the wall) and hold a 2 s burst: the
-   target must stay readable through it. If it does not, say on which
-   weapon.
+2. **Flash at the muzzle front at hip, and behind the sights when
+   aiming**, on all six. Fire single shots and a burst. Aimed, the burst is
+   at the muzzle behind the sights: its tongues show round the rear sight's
+   sides and top and the sights stay dark in front of it. Nothing bright
+   may sit on the rear sight's face, the drum or the back of the receiver;
+   if it does, say on which weapon. Aim at a target 5 to 8 m away (a drone,
+   or a mark on the wall) and hold a 2 s burst: the target must stay
+   readable through the aperture. Fire a few shots while the sights are
+   still coming up too: on the frame or two before they cover the muzzle
+   the flash can wash out the crosshair (DECISIONS 111); say if it is more
+   than a blink.
 3. **Reduce flashing**: switch FLASH REDUCED on the panel, fire a 2 s burst
-   with an automatic weapon: one steady flash at the muzzle (and on the front
-   sight when aiming) that comes on with the first shot and goes off when
-   you stop, no flicker with the shots, no light on the weapon and no glow.
-   A pump shotgun still flashes with every shot. Take a few hits: the red
-   edge flash comes back at most three times a second. Switch it back.
+   with an automatic weapon: one steady flash at the muzzle (and behind the
+   sights when aiming) that comes on with the first shot and goes off when
+   you stop, no flicker with the shots, no light on the weapon and no glow,
+   and a tracer at most three times a second. A pump shotgun still flashes
+   with every shot. Hit a drone with a burst: the crosshair's hit flash, and
+   the red edge flash when you take hits, come back at most three times a
+   second. Pause in the middle of a burst: the flash goes off. Switch it
+   back.
 4. **On a tablet, if there is one** (an iPad or an Android tablet; the build
    installs on them): hip and aimed bursts on the MorrowM60R and the
    HaldenPDW4. The flash must look no bigger than on a phone held as far
    away. Without a tablet, say so in the report: the flash on large screens
-   is then checked only in emulation (DECISIONS 108).
+   is then checked only in emulation (DECISIONS 108). The export header's
+   `flashCap` is the size applied (1 on a phone) and `panelDpi` the density
+   it came from; on Android check `panelDpi` against the device's
+   published ppi.
 5. **Light follows a lamp within about 1 s**: play in the room, switch a lamp
    off and on, export.
 6. **Frame rate**: 58 fps or better over 30 s of fire, and a logged 10-minute
@@ -103,6 +114,10 @@ phones show least of the weapon.
    what to do when the soak fails). Late frames in most seconds, or a spread
    over about 3 ms at a steady 60 fps, is judder. On the Pixel, `refreshHz`
    must read 60 or 120 in play: a 90 Hz panel cannot show 60 fps evenly.
+   The game asks for a 60 Hz mode there: `displayModes` lists the panel's
+   rates and `displayModeRequest` the one asked for (none when the current
+   rate already fits). If `refreshHz` still reads 90, the system refused;
+   say so.
 7. **Android only**:
    - the camera configuration switch: three frames after the AR session
      starts the game picks a 60 fps camera configuration where the phone has
@@ -123,10 +138,16 @@ phones show least of the weapon.
 10. **Reload, inspect and hands**: reload each long gun with a round in the
     magazine: the gun comes up and turns, the gun hand stays on the grip
     and the other hand closes on the magazine (the shotgun's loading port,
-    the machine gun's feed tray) and comes back, never off the screen. At
-    no moment does the open end of a sleeve show inside the screen: the
-    arms always run off its edge. Tap RELOAD with a full magazine: the
-    support hand lets go and drops while the gun hand turns the weapon.
+    the machine gun's feed tray) and comes back. As the gun goes up and
+    comes back down the hands can be under the screen's bottom edge for
+    about 0.2 s (DECISIONS 111); a hand that travels away to a side is a
+    fault. At no moment does the open end of a sleeve show inside the
+    screen: the arms always run off its edge. The TallowDMR's support hand cups the
+    magazine from under its floorplate; the CorvinAR7's stays on the new
+    magazine until the rifle is back down; the others dip a little while
+    the magazine is out. Tap RELOAD with a full magazine: both hands stay
+    on the weapon while it turns (the long guns show their right side),
+    and no hand lets go.
 
 ## iPhone (needs a Mac with Xcode)
 
