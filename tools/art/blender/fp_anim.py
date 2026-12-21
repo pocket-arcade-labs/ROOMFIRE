@@ -32,6 +32,7 @@ CHARGE_HAND_START, CHARGE_HAND_ON = 0.62, 0.70
 CHARGE_PULL_START, CHARGE_PULLED, CHARGE_RELEASE, CHARGE_HOME = 0.71, 0.76, 0.78, 0.80
 CHARGE_HAND_OFF, CHARGE_HAND_HOME = 0.84, 0.94
 CHARGE_LOWER = 0.8                      # WeaponAnimator.ChargeLower
+PARTS_LOWER_START, PARTS_LOWER_END = 0.66, 0.84
 
 CLASS_OF = {"WaspVK9": "Sidearm", "HaldenPDW4": "Smg", "CorvinAR7": "AssaultRifle",
             "Bastion12": "Shotgun", "TallowDMR": "Marksman", "MorrowM60R": "Lmg"}
@@ -65,11 +66,11 @@ def reload(t, parts, empty):
     if t <= 0 or t >= 1:
         return p
     if not parts:
-        p["weapon"] = ramp(t, 0, 0.18) * (1 - ramp(t, 0.82, 1))
-        p["hand_away"] = window(t, 0.10, 0.28, 0.62, 0.82)
+        p["weapon"] = ramp(t, 0.06, 0.24) * (1 - ramp(t, 0.76, 0.94))
+        p["hand_away"] = window(t, 0, 0.16, 0.84, 1)
         p["kick"] = spike(t, 0.30, 0.06) * -0.5 + spike(t, 0.64, 0.06)
         return p
-    p["weapon"] = ramp(t, 0, 0.14) * (1 - ramp(t, 0.86, 1))
+    p["weapon"] = ramp(t, 0, 0.14) * (1 - ramp(t, PARTS_LOWER_START, PARTS_LOWER_END))
     p["mag_release"] = window(t, MAG_RELEASE_AT, MAG_RELEASE_AT + 0.03, MAG_OUT_START + 0.04, MAG_OUT_START + 0.07)
     p["mag_slide"] = ramp(t, MAG_OUT_START, MAG_OUT_END) * (1 - ramp(t, MAG_IN_START, MAG_SEATED))
     p["mag_away"] = window(t, AWAY_START, AWAY_OUT, AWAY_BACK, AWAY_END)
@@ -88,10 +89,11 @@ def reload(t, parts, empty):
 
 def inspect(t):
     if t <= 0 or t >= 1:
-        return 0.0, 0.0
+        return 0.0, 0.0, 0.0
     turn = ramp(t, 0, 0.28) * (1 - ramp(t, 0.72, 1))
     wobble = math.sin(t * math.pi * 3) * window(t, 0.2, 0.35, 0.6, 0.75)
-    return turn, wobble
+    away = window(t, 0, 0.2, 0.8, 1)
+    return turn, wobble, away
 
 
 def profile(cls):
@@ -99,7 +101,7 @@ def profile(cls):
     p = dict(reload_offset=(-0.10, 0.10, 0.06), reload_euler=(-2, -14, -30), kick_euler=(-2.5, 0, 1.5),
              hand_away=(-0.06, -0.24, -0.10), mag_away=(-0.07, -0.20, -0.06), hand_arc=(-0.025, -0.05, 0),
              inspect_offset=(-0.10, 0.08, 0.03), inspect_euler=(-4, 55, -6), inspect_seconds=2.6,
-             trigger_curl=9.0)
+             trigger_curl=9.0, inspect_hand_away=(0.0, -0.30, -0.05))
     if cls == "Sidearm":
         p.update(reload_offset=(-0.02, 0.04, -0.02), reload_euler=(-8, -6, 18), inspect_euler=(-4, 55, -8),
                  inspect_offset=(-0.06, 0.07, -0.04), inspect_seconds=2.2, trigger_curl=11.0)
@@ -146,7 +148,7 @@ class State:
         self.parts = {p["name"]: p for p in parts if p.get("move")}
         self.parts_reload = "magazine" in self.parts and "bolt_carrier" in self.parts
         self.r = reload(t, self.parts_reload, kind == "reload-empty") if kind.startswith("reload") else reload(-1, False, False)
-        self.turn, self.wobble = inspect(t) if kind == "inspect" else (0.0, 0.0)
+        self.turn, self.wobble, self.inspect_away = inspect(t) if kind == "inspect" else (0.0, 0.0, 0.0)
         self.trigger = 1.0 if kind == "fire" else 0.0
 
     def offset(self):
@@ -209,10 +211,13 @@ class State:
                 return self.charge_displacement()
             return np.zeros(3)
 
+        # Without moving parts the support hand goes to its magazine pose (follows nothing) while HandAway
+        # is up; with none it drops away by the profile's hand_away offset.
+        to_mag = r["hand_to_mag"] if self.parts_reload else r["hand_away"]
         for side, base in (("R", poses["grip_R"]), ("L", poses.get("support_L"))):
             if base is None:
                 continue
-            wb = r["hand_to_mag"] if (side == "L" and mag) else 0.0
+            wb = to_mag if (side == "L" and mag) else 0.0
             wc = r["hand_to_charge"] if (side == "L" and charge) else 0.0
             fa = "forearm_" + side
             forearm = np.array(base["bones"][fa]["position"], float)
@@ -222,8 +227,9 @@ class State:
                 forearm = forearm + (np.array(charge["bones"][fa]["position"]) + follow(charge) - forearm) * wc
             if side == "L":
                 forearm = forearm + a["hand_arc"] * (math.sin(wb * math.pi) + math.sin(wc * math.pi))
-                if not (mag and self.parts_reload):
+                if not mag:
                     forearm = forearm + a["hand_away"] * r["hand_away"]
+                forearm = forearm + a["inspect_hand_away"] * self.inspect_away
             curl = a["trigger_curl"] * self.trigger if side == "R" else 0.0
             blend, final, D, P = {}, {}, {}, {}
             for b in bones:

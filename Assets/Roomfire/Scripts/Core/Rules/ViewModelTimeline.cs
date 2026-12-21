@@ -16,7 +16,11 @@ namespace Roomfire.Core
         public float HandToMagazine;
         /// <summary>Support hand on to its charging-handle pose (applied after <see cref="HandToMagazine"/>).</summary>
         public float HandToCharge;
-        /// <summary>Support hand down out of view (weapons without moving parts: fetching the new magazine).</summary>
+        /// <summary>
+        /// Weapons without moving parts: the support hand off the handguard for the whole reload (from the
+        /// first moment to the last, so its forearm never shows its cut end in the view, DECISIONS 108). It
+        /// closes on the magazine when the weapon has a magazine hand pose, else it drops out of view.
+        /// </summary>
         public float HandAway;
         /// <summary>Magazine along its slide axis, 0 seated, 1 at the end of its travel.</summary>
         public float MagazineSlide;
@@ -39,6 +43,8 @@ namespace Roomfire.Core
         public float Turn;
         /// <summary>Small signed hand wobble while the weapon is held turned, about -1..1.</summary>
         public float Wobble;
+        /// <summary>0..1: the support hand let go and lowered out of view while the gun hand turns the weapon.</summary>
+        public float HandAway;
     }
 
     /// <summary>
@@ -64,6 +70,8 @@ namespace Roomfire.Core
         public const float ChargeHandStart = 0.62f, ChargeHandOn = 0.70f;
         public const float ChargePullStart = 0.71f, ChargePulled = 0.76f, ChargeRelease = 0.78f, ChargeHome = 0.80f;
         public const float ChargeHandOff = 0.84f, ChargeHandHome = 0.94f;
+        /// <summary>The weapon rolls back from its reload hold between these (moving parts).</summary>
+        public const float PartsLowerStart = 0.66f, PartsLowerEnd = 0.84f;
 
         /// <summary>0 below 0, 1 above 1, smoothstep between.</summary>
         public static float Smooth01(float x)
@@ -89,7 +97,8 @@ namespace Roomfire.Core
         /// <summary>
         /// Reload channels at fraction <paramref name="t"/> (0..1) of the reload. <paramref name="parts"/>:
         /// the weapon has a moving magazine, bolt and charging handle (CorvinAR7) and the hand changes the
-        /// magazine on screen; otherwise the weapon dips and the support hand leaves the view to fetch it.
+        /// magazine on screen; otherwise the weapon dips and rolls and the support hand goes to the magazine
+        /// (or leaves the view to fetch one) as the reload starts and comes back as it ends.
         /// <paramref name="empty"/>: the magazine was empty, so the bolt is locked back and is released
         /// with the charging handle. Outside 0..1 every channel is 0 (the weapon at rest).
         /// </summary>
@@ -99,13 +108,17 @@ namespace Roomfire.Core
             if (t <= 0f || t >= 1f) return p;
             if (!parts)
             {
-                p.Weapon = Ramp(t, 0f, 0.18f) * (1f - Ramp(t, 0.82f, 1f));
-                p.HandAway = Window(t, 0.10f, 0.28f, 0.62f, 0.82f);
+                // The hand leaves before the weapon rolls far and is back on the handguard only after the
+                // weapon has rolled back, so the support forearm never swings its cut end into the view.
+                p.Weapon = Ramp(t, 0.06f, 0.24f) * (1f - Ramp(t, 0.76f, 0.94f));
+                p.HandAway = Window(t, 0f, 0.16f, 0.84f, 1f);
                 p.Kick = Spike(t, 0.30f, 0.06f) * -0.5f + Spike(t, 0.64f, 0.06f);
                 return p;
             }
 
-            p.Weapon = Ramp(t, 0f, 0.14f) * (1f - Ramp(t, 0.86f, 1f));
+            // The weapon rolls back while the hand is still on the magazine (or the charging handle), not
+            // after: rolled, the support forearm's end is outside the frame; DECISIONS 108.
+            p.Weapon = Ramp(t, 0f, 0.14f) * (1f - Ramp(t, PartsLowerStart, PartsLowerEnd));
             p.MagRelease = Window(t, MagReleaseAt, MagReleaseAt + 0.03f, MagOutStart + 0.04f, MagOutStart + 0.07f);
             p.MagazineSlide = Ramp(t, MagOutStart, MagOutEnd) * (1f - Ramp(t, MagInStart, MagSeated));
             p.MagazineAway = Window(t, AwayStart, AwayOut, AwayBack, AwayEnd);
@@ -150,13 +163,17 @@ namespace Roomfire.Core
             return 1f - Smooth01((sinceShot - TriggerHold) / TriggerRelease);
         }
 
-        /// <summary>Inspect at fraction <paramref name="t"/> (0..1): turn out, hold with a little wobble, turn back.</summary>
+        /// <summary>
+        /// Inspect at fraction <paramref name="t"/> (0..1): turn out, hold with a little wobble, turn back. The
+        /// support hand lets go first and takes hold again last.
+        /// </summary>
         public static InspectPose Inspect(float t)
         {
             var p = new InspectPose();
             if (t <= 0f || t >= 1f) return p;
             p.Turn = Ramp(t, 0f, 0.28f) * (1f - Ramp(t, 0.72f, 1f));
             p.Wobble = (float)Math.Sin(t * Math.PI * 3.0) * Window(t, 0.2f, 0.35f, 0.6f, 0.75f);
+            p.HandAway = Window(t, 0f, 0.2f, 0.8f, 1f);
             return p;
         }
 

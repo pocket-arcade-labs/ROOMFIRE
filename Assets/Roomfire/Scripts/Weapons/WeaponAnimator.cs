@@ -53,6 +53,8 @@ namespace Roomfire.Weapons
         /// <summary>Camera-space turn of the weapon this frame (applied over the hip/aim pose).</summary>
         public Quaternion OffsetRotation { get; private set; } = Quaternion.identity;
         public ReloadPose Reload { get; private set; }
+        /// <summary>This frame's inspect channels (all 0 when not inspecting).</summary>
+        public InspectPose Inspect { get; private set; }
         /// <summary>0..1 trigger squeeze.</summary>
         public float Trigger { get; private set; }
         /// <summary>The weapon has its magazine and bolt as moving parts: the reload happens on screen.</summary>
@@ -181,6 +183,7 @@ namespace Roomfire.Weapons
                 if (t >= 1f) _inspectStart = -100f;
                 else ip = ViewModelTimeline.Inspect(t);
             }
+            Inspect = ip;
 
             float aimT = ViewModelTimeline.AimTransition(aimBlend);
             // One breath, two halves: ViewModelMotion lifts the weapon (BreathAmplitude) on the same 1.6 rad/s

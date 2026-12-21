@@ -98,9 +98,22 @@ namespace Roomfire.Tests
         public void PlainReloadSendsTheSupportHandAwayAndBack()
         {
             Assert.AreEqual(1f, ViewModelTimeline.Reload(0.45f, false, true).HandAway, 1e-6f);
-            Assert.AreEqual(0f, ViewModelTimeline.Reload(0.9f, false, true).HandAway);
             Assert.AreEqual(1f, ViewModelTimeline.Reload(0.5f, false, false).Weapon, 1e-6f);
             Assert.AreEqual(0f, ViewModelTimeline.Reload(0.5f, false, false).MagazineSlide);
+            // The hand is off the handguard whenever the weapon is rolled at all: holding on while the weapon
+            // rolled swung the support forearm's cut end into the view (DECISIONS 108).
+            for (int k = 0; k <= 200; k++)
+            {
+                var p = ViewModelTimeline.Reload(k / 200f, false, false);
+                Assert.GreaterOrEqual(p.HandAway + 1e-6f, p.Weapon, "t=" + k / 200f);
+            }
+        }
+
+        [Test]
+        public void PartsReloadRollsBackBeforeTheEnd([Values(false, true)] bool empty)
+        {
+            Assert.AreEqual(0f, ViewModelTimeline.Reload(ViewModelTimeline.PartsLowerEnd, true, empty).Weapon);
+            Assert.AreEqual(1f, ViewModelTimeline.Reload(ViewModelTimeline.PartsLowerStart, true, empty).Weapon, 1e-6f);
         }
 
         [Test]
@@ -143,6 +156,21 @@ namespace Roomfire.Tests
             Assert.Less(ViewModelTimeline.Inspect(0.99f).Turn, 0.01f);
             for (int k = 0; k <= 100; k++)
                 Assert.That(ViewModelTimeline.Inspect(k / 100f).Wobble, Is.InRange(-1f, 1f));
+        }
+
+        [Test]
+        public void InspectLetsGoOfTheHandguardFirstAndTakesHoldLast()
+        {
+            Assert.AreEqual(0f, ViewModelTimeline.Inspect(0f).HandAway);
+            Assert.AreEqual(1f, ViewModelTimeline.Inspect(0.5f).HandAway, 1e-6f);
+            Assert.AreEqual(0f, ViewModelTimeline.Inspect(1f).HandAway);
+            Assert.Less(ViewModelTimeline.Inspect(0.005f).HandAway, 0.02f);
+            Assert.Less(ViewModelTimeline.Inspect(0.995f).HandAway, 0.02f);
+            for (int k = 0; k <= 200; k++)
+            {
+                var p = ViewModelTimeline.Inspect(k / 200f);
+                Assert.GreaterOrEqual(p.HandAway + 1e-6f, p.Turn, "t=" + k / 200f);
+            }
         }
 
         [Test]
