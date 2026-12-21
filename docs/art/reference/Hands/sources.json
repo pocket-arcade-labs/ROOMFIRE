@@ -1,0 +1,419 @@
+{
+ "pack": "Hands",
+ "fetch": "python3 -I docs/art/reference/fetch_refs.py Hands <out dir>",
+ "committed_images": 8,
+ "sources": [
+  {
+   "id": "glove_coyote_grip_magwell",
+   "title": "26th MEU conducts weapons handling drills 130408-M-PG860-009.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:26th_MEU_conducts_weapons_handling_drills_130408-M-PG860-009.jpg",
+   "licence": "Public domain (work of the U.S. federal government; PD-USGov template on the Commons page)",
+   "licence_url": "",
+   "author": "Staff Sgt. Edward Guevara",
+   "source_note": "https://www.dvidshub.net/image/903830",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/26th_MEU_conducts_weapons_handling_drills_130408-M-PG860-009.jpg/1920px-26th_MEU_conducts_weapons_handling_drills_130408-M-PG860-009.jpg",
+   "fetched_as": "w1920_26th_MEU_conducts_weapons_handling_drills_130408-M-PG860-009.jpg",
+   "sha256": "edeb4aa43f0d3aabd2011b9d9806f661083368d9d85266694cc5019d50e3a86c",
+   "original_size_px": [
+    5616,
+    3744
+   ],
+   "shows": "close-up: coyote shooting glove on a carbine pistol grip (printed grip pattern on the synthetic-leather finger fronts, plain stretch fourchettes, tone-on-tone seams, fingertip wrap), support hand bringing a magazine to the well, uniform blouse cuff over the glove cuff",
+   "committed_as": [
+    "glove_coyote_grip_and_magazine.jpg"
+   ],
+   "crop_px_in_fetched": [
+    400,
+    300,
+    1920,
+    1280
+   ],
+   "blurred_px_in_fetched": []
+  },
+  {
+   "id": "support_hand_handguard",
+   "title": "The Quiet Professionals 191014-M-UB217-421.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_Quiet_Professionals_191014-M-UB217-421.jpg",
+   "licence": "Public domain (work of the U.S. federal government; PD-USGov template on the Commons page)",
+   "licence_url": "",
+   "author": "U.S. Marine Corps photo by Cpl. William Chockey",
+   "source_note": "https://arca.live/b/airsoft2077/34571718?p=1&showComments=all Direct link Original DVIDS link and VIRIN: This image was released by the United States Marine Corps with the ID 191014-M-UB217-421 (next)",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/The_Quiet_Professionals_191014-M-UB217-421.jpg/1920px-The_Quiet_Professionals_191014-M-UB217-421.jpg",
+   "fetched_as": "w1920_The_Quiet_Professionals_191014-M-UB217-421.jpg",
+   "sha256": "13ed0bf8844d714d2af88a383f6f20411eefc009aab3ad50e7deb60af826743e",
+   "original_size_px": [
+    5184,
+    3456
+   ],
+   "shows": "support hand over the top of a long handguard (black glove with coyote finger-back pads), bare firing hand on the pistol grip with the trigger finger indexed",
+   "committed_as": [
+    "support_hand_on_handguard.jpg"
+   ],
+   "crop_px_in_fetched": [
+    280,
+    420,
+    1720,
+    1130
+   ],
+   "blurred_px_in_fetched": [
+    [
+     872,
+     616,
+     970,
+     656
+    ],
+    [
+     730,
+     990,
+     822,
+     1030
+    ]
+   ]
+  },
+  {
+   "id": "knuckle_guard_reload",
+   "title": "Special Forces Training in Germany Image 5 of 7 6010725 191023-A-RY767-0194.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Special_Forces_Training_in_Germany_Image_5_of_7_6010725_191023-A-RY767-0194.jpg",
+   "licence": "Public domain (work of the U.S. federal government; PD-USGov template on the Commons page)",
+   "licence_url": "",
+   "author": "U.S. Army photo by Jason Johnston",
+   "source_note": "This image was released by the United States Army with the ID 191023-A-RY767-0194 (next). This tag does not indicate the copyright status of the attached work. A normal copyright tag is still required",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cc/Special_Forces_Training_in_Germany_Image_5_of_7_6010725_191023-A-RY767-0194.jpg/1920px-Special_Forces_Training_in_Germany_Image_5_of_7_6010725_191023-A-RY767-0194.jpg",
+   "fetched_as": "w1920_Special_Forces_Training_in_Germany_Image_5_of_7_6010725_191023-A-RY767-0194.jpg",
+   "sha256": "b2a4799902ccfc045e104fe9b35231214574ecc6b82414caf94a69dac6c3d8dd",
+   "original_size_px": [
+    7200,
+    4800
+   ],
+   "shows": "reload: gloves with a segmented moulded knuckle guard and finger-back armour, one hand on the pistol grip, the other holding a fresh magazine; combat-shirt sleeve closed over the glove cuff, elbow folds, loop panel",
+   "committed_as": [
+    "knuckle_guard_sleeve_cuff_reload.jpg"
+   ],
+   "crop_px_in_fetched": [
+    720,
+    500,
+    1440,
+    1000
+   ],
+   "blurred_px_in_fetched": [
+    [
+     832,
+     656,
+     876,
+     696
+    ],
+    [
+     956,
+     626,
+     994,
+     674
+    ],
+    [
+     822,
+     572,
+     860,
+     600
+    ]
+   ]
+  },
+  {
+   "id": "pistol_grip_side",
+   "title": "USMC-080630-M-5023-006.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:USMC-080630-M-5023-006.jpg",
+   "licence": "Public domain (work of the U.S. federal government; PD-USGov template on the Commons page)",
+   "licence_url": "",
+   "author": "U.S. Department of Defense",
+   "source_note": "This image was released by the United States Marine Corps with the ID 080630-M-5023-006 (next). This tag does not indicate the copyright status of the attached work. A normal copyright tag is still re",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/USMC-080630-M-5023-006.jpg/1920px-USMC-080630-M-5023-006.jpg",
+   "fetched_as": "w1920_USMC-080630-M-5023-006.jpg",
+   "sha256": "37cd7e38d29c30f9955d43742a57d0f80917e76b7e5593d192d2bf3d95eda5fe",
+   "original_size_px": [
+    3072,
+    2048
+   ],
+   "shows": "two-hand pistol grip from the side, bare hands: support-hand fingers wrapped over the firing-hand fingers, knuckle peaks, nail beds, crease lines, thumbs forward along the frame",
+   "committed_as": [
+    "pistol_two_hand_grip_side.jpg"
+   ],
+   "crop_px_in_fetched": [
+    250,
+    200,
+    1300,
+    1150
+   ],
+   "blurred_px_in_fetched": [
+    [
+     1170,
+     670,
+     1300,
+     980
+    ],
+    [
+     400,
+     420,
+     760,
+     478
+    ]
+   ]
+  },
+  {
+   "id": "pistol_grip_behind",
+   "title": "Iron sights test.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Iron_sights_test.jpg",
+   "licence": "Public domain (work of the U.S. federal government; PD-USGov template on the Commons page)",
+   "licence_url": "",
+   "author": "Kristopher Wilson",
+   "source_note": "http://www.navy.mil/view_image.asp?id=29155",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/Iron_sights_test.jpg/1920px-Iron_sights_test.jpg",
+   "fetched_as": "w1920_Iron_sights_test.jpg",
+   "sha256": "7604e3ed3c8bf6ffbcfd0b6e3826cf661220177b34cfbe36a98ed8a052ec4dca",
+   "original_size_px": [
+    2100,
+    1654
+   ],
+   "shows": "two-hand pistol grip seen from behind the shooter (close to the first-person view): back of the firing hand, support-hand knuckles, wrist line, a knit cuff bunching at the wrist",
+   "committed_as": [
+    "pistol_two_hand_grip_from_behind.jpg"
+   ],
+   "crop_px_in_fetched": [
+    760,
+    560,
+    1920,
+    1512
+   ],
+   "blurred_px_in_fetched": []
+  },
+  {
+   "id": "mag_insert_bare",
+   "title": "Padgett qualification range 120426-A-BZ540-034.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Padgett_qualification_range_120426-A-BZ540-034.jpg",
+   "licence": "Public domain (work of the U.S. federal government; PD-USGov template on the Commons page)",
+   "licence_url": "",
+   "author": "Spc. Austin Berner",
+   "source_note": "https://www.dvidshub.net/image/569415",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/Padgett_qualification_range_120426-A-BZ540-034.jpg/1920px-Padgett_qualification_range_120426-A-BZ540-034.jpg",
+   "fetched_as": "w1920_Padgett_qualification_range_120426-A-BZ540-034.jpg",
+   "sha256": "0eadf2b4ca0ad5743fac8d2e9b2e1e7675d92b2a1235dd47f865bdb59b5d2891",
+   "original_size_px": [
+    5616,
+    3744
+   ],
+   "shows": "bare hand presenting a magazine to the well, fingers along the magazine body, thumb on the back, sleeve cuff at the wrist",
+   "committed_as": [
+    "magazine_insert_bare_hand.jpg"
+   ],
+   "crop_px_in_fetched": [
+    520,
+    580,
+    1200,
+    1000
+   ],
+   "blurred_px_in_fetched": []
+  },
+  {
+   "id": "flight_glove_sleeve_cuff",
+   "title": "U.S. Air Force Maj. Brian Scott, a 480th Fighter Squadron pilot, puts on a pair of nonflammable flight gloves before boarding an F-16 Fighting Falcon aircraft Sept 120903-F-RC891-206.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:U.S._Air_Force_Maj._Brian_Scott,_a_480th_Fighter_Squadron_pilot,_puts_on_a_pair_of_nonflammable_flight_gloves_before_boarding_an_F-16_Fighting_Falcon_aircraft_Sept_120903-F-RC891-206.jpg",
+   "licence": "Public domain (work of the U.S. federal government; PD-USGov template on the Commons page)",
+   "licence_url": "",
+   "author": "A1C Dillon Davis",
+   "source_note": "http://www.defenseimagery.mil/imageRetrieve.action?guid=7c09fdb25e4a7ed21de0510003be26b8ae75c9e8&t=2",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/U.S._Air_Force_Maj._Brian_Scott%2C_a_480th_Fighter_Squadron_pilot%2C_puts_on_a_pair_of_nonflammable_flight_gloves_before_boarding_an_F-16_Fighting_Falcon_aircraft_Sept_120903-F-RC891-206.jpg/1920px-U.S._Air_Force_Maj._Brian_Scott%2C_a_480th_Fighter_Squadron_pilot%2C_puts_on_a_pair_of_nonflammable_flight_gloves_before_boarding_an_F-16_Fighting_Falcon_aircraft_Sept_120903-F-RC891-206.jpg",
+   "fetched_as": "w1920_U.S._Air_Force_Maj._Brian_Scott,_a_480th_Fighter_Squadron_pilot,_puts_on_a_pair_of_nonflammable_flight_gloves_before_boarding_an_F-16_Fighting_Falcon_aircraft_Sept_120903-F-RC891-206.jpg",
+   "sha256": "be9943223547f686c36bbe44e81af9cf067f544debd828a809e373df87052077",
+   "original_size_px": [
+    3321,
+    2206
+   ],
+   "shows": "a glove being pulled on: leather finger fronts and palm, fabric back, long knit cuff going under a jacket sleeve held by a hook-and-loop cuff strap",
+   "committed_as": [
+    "glove_cuff_under_sleeve_strap.jpg"
+   ],
+   "crop_px_in_fetched": [
+    200,
+    480,
+    1920,
+    1275
+   ],
+   "blurred_px_in_fetched": []
+  },
+  {
+   "id": "combat_shirt_sleeve",
+   "title": "DPNU custom combat shirt front.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:DPNU_custom_combat_shirt_front.jpg",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "Ominae",
+   "source_note": "Own work",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f5/DPNU_custom_combat_shirt_front.jpg/1920px-DPNU_custom_combat_shirt_front.jpg",
+   "fetched_as": "w1920_DPNU_custom_combat_shirt_front.jpg",
+   "sha256": "b7233adf9fb5682eb9e69adddfaad716e5f632d70fdba322cd8444d6d33ec96f",
+   "original_size_px": [
+    4032,
+    3024
+   ],
+   "shows": "combat-shirt sleeve laid flat: woven camouflage sleeve, raglan seam into the knit body, shoulder loop panel, hook-and-loop cuff tab at the hem",
+   "committed_as": [
+    "combat_shirt_sleeve_cuff_tab.jpg"
+   ],
+   "crop_px_in_fetched": [
+    1180,
+    380,
+    1900,
+    1430
+   ],
+   "blurred_px_in_fetched": []
+  },
+  {
+   "id": "army_combat_shirt",
+   "title": "ArmyCombatShirt.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ArmyCombatShirt.jpg",
+   "licence": "Public domain (work of the U.S. federal government; PD-USGov template on the Commons page)",
+   "licence_url": "",
+   "author": "Photo by U.S. Army",
+   "source_note": "http://www.army.mil/-images/2007/05/04/4454/",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b6/ArmyCombatShirt.jpg/1280px-ArmyCombatShirt.jpg",
+   "fetched_as": "w1280_ArmyCombatShirt.jpg",
+   "sha256": "09df5071fc68ebab00647c28fb4655c9362f1cd7015aca54a5ac89d2d77749d3",
+   "original_size_px": [
+    2000,
+    3008
+   ],
+   "shows": "combat shirt on a person (woven raglan sleeves, knit torso, sleeve pocket); not committed: a trademark logo is printed on the torso"
+  },
+  {
+   "id": "leather_glove_palm",
+   "title": "Bw winterhandschuh innenhand.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bw_winterhandschuh_innenhand.jpg",
+   "licence": "CC BY-SA 3.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/3.0",
+   "author": "Thiemo Schuff",
+   "source_note": "Own work",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/03/Bw_winterhandschuh_innenhand.jpg/1920px-Bw_winterhandschuh_innenhand.jpg",
+   "fetched_as": "w1920_Bw_winterhandschuh_innenhand.jpg",
+   "sha256": "5bae459fbc4fd083733c8b3baaa8f377676a4f70d644b2edc679738de39b8a7a",
+   "original_size_px": [
+    2599,
+    1949
+   ],
+   "shows": "service glove palm: thumb insertion, fourchettes, palm seam layout; not committed: maker tag"
+  },
+  {
+   "id": "leather_glove_back",
+   "title": "Bw winterhandschuh rueckhand.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bw_winterhandschuh_rueckhand.jpg",
+   "licence": "CC BY-SA 3.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/3.0",
+   "author": "Thiemo Schuff",
+   "source_note": "Own work",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/Bw_winterhandschuh_rueckhand.jpg/1920px-Bw_winterhandschuh_rueckhand.jpg",
+   "fetched_as": "w1920_Bw_winterhandschuh_rueckhand.jpg",
+   "sha256": "599b3d7bdcfd3dec150e44f6be79392719ef43860c2ef27abc6096b2c2a387f5",
+   "original_size_px": [
+    2584,
+    1938
+   ],
+   "shows": "service glove back: back panel and cuff; not committed: a maker tag on the back"
+  },
+  {
+   "id": "combat_shirt_sleeve_2",
+   "title": "Custom TEU Combat Shirt Front G2 version.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Custom_TEU_Combat_Shirt_Front_G2_version.jpg",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "Ominae",
+   "source_note": "Own work",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/43/Custom_TEU_Combat_Shirt_Front_G2_version.jpg/1920px-Custom_TEU_Combat_Shirt_Front_G2_version.jpg",
+   "fetched_as": "w1920_Custom_TEU_Combat_Shirt_Front_G2_version.jpg",
+   "sha256": "39e50ec59d508df172e4eff1aedb2cb0a8610d9d5841b268df9dff1c32dd4148",
+   "original_size_px": [
+    4032,
+    3024
+   ],
+   "shows": "second combat shirt: sleeve seam lines and cuff; not committed (one sleeve photo is enough)"
+  },
+  {
+   "id": "reload_kneeling_snow",
+   "title": "Cpl. Cody J. Shepard (right), Marine Forces Reserve, reloads his rifle.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cpl._Cody_J._Shepard_(right),_Marine_Forces_Reserve,_reloads_his_rifle.jpg",
+   "licence": "Public domain (work of the U.S. federal government; PD-USGov template on the Commons page)",
+   "licence_url": "",
+   "author": "Cpl. Ian Leones",
+   "source_note": "This image was released by the United States Marine Corps with the ID 160406-M-KN381-344 (next). This tag does not indicate the copyright status of the attached work. A normal copyright tag is still r",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/31/Cpl._Cody_J._Shepard_%28right%29%2C_Marine_Forces_Reserve%2C_reloads_his_rifle.jpg/1280px-Cpl._Cody_J._Shepard_%28right%29%2C_Marine_Forces_Reserve%2C_reloads_his_rifle.jpg",
+   "fetched_as": "w1280_Cpl._Cody_J._Shepard_(right),_Marine_Forces_Reserve,_reloads_his_rifle.jpg",
+   "sha256": "07133e53ed4719081ff84e4f43f935edd5ae818e225d993f338179609a082ff2",
+   "original_size_px": [
+    3121,
+    4844
+   ],
+   "shows": "kneeling reload, sleeves and gloves in cold weather; not committed: small in frame"
+  },
+  {
+   "id": "mag_change_deck",
+   "title": "US Navy 111206-M-CR943-015 Cpl. Jonathan P. Garcia, from Pecos, Texas, changes magazines while shooting at silhouette targets aboard the amphibious.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:US_Navy_111206-M-CR943-015_Cpl._Jonathan_P._Garcia,_from_Pecos,_Texas,_changes_magazines_while_shooting_at_silhouette_targets_aboard_the_amphibious.jpg",
+   "licence": "Public domain (work of the U.S. federal government; PD-USGov template on the Commons page)",
+   "licence_url": "",
+   "author": "U.S. Marine Corps photo by Cpl. Gene Allen Ainsworth III",
+   "source_note": "This image was released by the United States Navy with the ID 111206-M-CR943-015 (next). This tag does not indicate the copyright status of the attached work. A normal copyright tag is still required.",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/US_Navy_111206-M-CR943-015_Cpl._Jonathan_P._Garcia%2C_from_Pecos%2C_Texas%2C_changes_magazines_while_shooting_at_silhouette_targets_aboard_the_amphibious.jpg/1920px-US_Navy_111206-M-CR943-015_Cpl._Jonathan_P._Garcia%2C_from_Pecos%2C_Texas%2C_changes_magazines_while_shooting_at_silhouette_targets_aboard_the_amphibious.jpg",
+   "fetched_as": "w1920_US_Navy_111206-M-CR943-015_Cpl._Jonathan_P._Garcia,_from_Pecos,_Texas,_changes_magazines_while_shooting_at_silhouette_targets_aboard_the_amphibious.jpg",
+   "sha256": "ef056e0b39510cbf96afd945b8b412d41c52fd78c7677dfffed7d64a67ca314b",
+   "original_size_px": [
+    3436,
+    2240
+   ],
+   "shows": "magazine change in silhouette, dropped magazine; not committed: backlit, no surface detail"
+  }
+ ],
+ "considered_not_used": [
+  {
+   "title": "MotorcycleRacingGlove.jpg",
+   "licence": "CC BY-SA 4.0",
+   "why": "articulated hard knuckle armour, but a maker logo sits on the armour; motorcycle type, not a shooting glove"
+  },
+  {
+   "title": "Motorradhanschuhe Armee.JPG",
+   "licence": "CC BY-SA 3.0",
+   "why": "winter gauntlet: wrong type"
+  },
+  {
+   "title": "Train like we fight, Marines conduct unique range in Italy 170103-M-ML847-1022.jpg",
+   "licence": "Public domain",
+   "why": "the glove back carries a large maker print"
+  },
+  {
+   "title": "Flickr - The U.S. Army - Reflexive Fire.jpg",
+   "licence": "Public domain",
+   "why": "hands too small in frame"
+  },
+  {
+   "title": "Flickr - DVIDSHUB - Tactical Range Training.jpg",
+   "licence": "CC BY 2.0",
+   "why": "hands too small in frame"
+  },
+  {
+   "title": "SOF Challenge 140503-M-BO337-009.jpg",
+   "licence": "Public domain",
+   "why": "bare hands, small; patches dominate"
+  },
+  {
+   "title": "Special Forces ... (others in Category:Military camouflage gloves)",
+   "licence": "various",
+   "why": "snipers in camouflage gloves; several are OGL (not an allowed licence)"
+  },
+  {
+   "title": "Live Fire in Cao Malnisio Range, Pordenone, Italy (7287074).jpg",
+   "licence": "Public domain",
+   "why": "gloves small, a name tape is the most legible detail"
+  },
+  {
+   "title": "Gray's Anatomy hand plates",
+   "licence": "Public domain",
+   "why": "not fetched: the pose photos cover the anatomy we need (knuckle peaks, creases, web spaces); the 3D proportions come from build_hands.py's anthropometric table"
+  }
+ ],
+ "not_from_commons": "None. No generated images were used; the colour test renders and boards are our own (session scratchpad), not committed.",
+ "search_notes": "Commons has almost no close-ups of modern shooting gloves under an allowed licence: most product photos carry maker marks, and the UK MOD sets are OGL. The usable glove detail comes from U.S. military PD photos with the glove in action."
+}
