@@ -346,9 +346,10 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   over the gun, so nothing covers the barrel or the support hand. Toasts
   during play stay on one line. FIRE and AIM have a slightly darker backing
   and AIM a clearer rim, so they read over the dark weapon.
-- The weapons point their barrels away from you and fire from the muzzle.
-  Unity was importing the weapon and hand models turned half round,
-  which is why build #10's weapon fired from its back and hid its barrel;
-  the import now turns them back. The editor tests now check every imported
-  weapon and the hands against their rig files and name any turn or mirror
-  they find. Not yet seen on a phone.
+- The weapons should now point their barrels away from you and fire from
+  the muzzle. Unity was importing the weapon models turned half round, and
+  most likely the hand model too, which is why build #10's weapon fired from
+  its back and hid its barrel; the import now turns them back. The editor
+  tests now check every imported weapon and the hands against their rig
+  files and name any turn or mirror they find. Written before the fix had
+  run in Unity, and not yet seen on a phone.
