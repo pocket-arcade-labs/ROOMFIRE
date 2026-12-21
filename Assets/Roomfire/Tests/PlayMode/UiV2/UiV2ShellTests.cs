@@ -587,5 +587,56 @@ namespace Roomfire.Tests.UiV2
             Assert.IsFalse(clip.CueShown, "nothing waits below the end");
             box.RemoveFromHierarchy();
         }
+
+        [UnityTest]
+        public IEnumerator TextUnderAFadeEndsWithItsTopEdgeBetweenTwoLines()
+        {
+            // The licences at LARGEST, scrolled to the end, showed the bottom half of a line under the top edge.
+            var box = new VisualElement();
+            box.style.position = Position.Absolute;
+            box.style.left = 0f;
+            box.style.top = 0f;
+            box.style.width = 600f;
+            box.style.height = 311f;
+            var sv = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden };
+            sv.style.flexGrow = 1f;
+            var labels = new Label[5];
+            for (int k = 0; k < labels.Length; k++)
+            {
+                var l = labels[k] = new Label("Permission is hereby granted, free of charge, to any person obtaining a copy of this software, to deal in it without restriction " + k);
+                l.AddToClassList("rf-t-body");
+                l.style.whiteSpace = WhiteSpace.Normal;
+                l.style.marginBottom = 13f;
+                sv.Add(l);
+            }
+            box.Add(sv);
+            var fade = new RfScrollFade();
+            box.Add(fade);
+            _go.GetComponent<UIDocument>().rootVisualElement.Add(box);
+            yield return Settle();
+            Assert.IsTrue(fade.MoreBelow, "text waits below");
+            float end = sv.contentContainer.layout.height - sv.contentViewport.layout.height;
+            Assert.Greater(end, 0f, "the text is longer than the view");
+            Assert.LessOrEqual(fade.EndPad, sv.contentViewport.layout.height * 0.5f + 0.5f, "the pad never takes more than half the view");
+            float top = sv.contentContainer.worldBound.yMin;
+            foreach (var l in labels)
+            {
+                float y0 = l.worldBound.yMin + l.resolvedStyle.paddingTop - top;
+                float y1 = l.worldBound.yMax - l.resolvedStyle.paddingBottom - top;
+                float one = l.MeasureTextSize("Hg", 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).y;
+                int n = Mathf.Max(1, Mathf.RoundToInt((y1 - y0) / one));
+                float h = (y1 - y0) / n;
+                for (int k = 0; k < n; k++)
+                {
+                    float a = y0 + k * h, b = a + h;
+                    Assert.IsFalse(a < end - 2f && b > end + 2f, $"the end's top edge ({end:0.0}) cuts a line ({a:0.0} to {b:0.0})");
+                }
+            }
+            sv.scrollOffset = new Vector2(0f, end);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(fade.MoreBelow, "nothing waits below the end");
+            box.RemoveFromHierarchy();
+        }
     }
 }

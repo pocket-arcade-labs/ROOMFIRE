@@ -89,7 +89,10 @@ Spec: section 9.
   fade at LARGEST), and the clip keeps each item whole with the MORE cue on
   the plate. Never over the camera or a stack of separate plates (team
   columns, settings rows, mode cards): there `RfScrollClip`'s MORE cue says
-  it.
+  it. Its content's end gets just enough padding that the last scroll
+  position starts between two lines of text (a label's lines are its height
+  split into lines of the height it measures for one), so the top edge
+  never slices a line at the end either.
 - Disabled always says why: buttons, toggles, segmented controls, sliders,
   tabs, steppers and mode cards take `disabled` and `disabled-reason`; a tap
   plays ui.reject once and shows the reason at once through the control's

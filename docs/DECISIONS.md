@@ -3237,7 +3237,9 @@ Format: date — decision — why.
        toggle cut away (1334 x 750, LARGEST) and AUTO's letter tops under
        the fade (a guest, LARGEST). The clip keeps each stepper and row whole
        and puts the MORE cue on the plate; `RfScrollFade` stays for running
-       text (the licences).
+       text (the licences), and pads the content's end so that, scrolled to
+       the end, the top edge lands between two lines (the licences at
+       LARGEST showed a half-line there).
      - Kept: the MVP plate matches mvp_v2 (plate on top, the crown floating
        under it); the seat's kit silhouette size is 107's; the icon page's
        name labels are reference labels, not information text.

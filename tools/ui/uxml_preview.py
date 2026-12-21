@@ -808,7 +808,8 @@ def x_RfScrollClip(a):
 
 def x_RfScrollFade(a):
     """RfScrollFade: clear to --rf-fade-color (the plate's own colour) over the viewport's bottom 64, while
-    16 or more units hide below it (the page script places and shows it, as RfScrollFade.Refresh does)."""
+    16 or more units hide below it, and the content's end padded so its last scroll position starts between
+    two lines (the page script places and shows it, as RfScrollFade.Refresh and Pad do)."""
     n = Node("RfScrollFade", "rf-scrollfade")
     # RfScrollFade.Draw: a ramp from clear, then the plate's colour outright for the last quarter (SolidShare).
     n.style["background-image"] = "linear-gradient(rgba(0, 0, 0, 0), var(--rf-fade-color) 75%, var(--rf-fade-color))"
@@ -1256,7 +1257,8 @@ VARIANT_CLASSES = sorted({c for classes, _ in VARIANTS.values() for c in classes
 #  - RfScrollClip.Refresh: a scroll view's clip line moves up off any line of text or glyph it would cut;
 #    while content waits below, off any item it would cut, leaving the band its MORE cue takes;
 #  - RfScrollFade.Refresh: the fade shows only while 16 or more units hide below the viewport (the last
-#    item's border box), and sits over the viewport, ending on its bottom edge.
+#    item's border box), and sits over the viewport, ending on its bottom edge; RfScrollFade.Pad: the
+#    content's end is padded so its last scroll position starts between two lines of text.
 PAGE_SCRIPT = """
 (() => {
 const meter = document.createElement('span');
@@ -1370,6 +1372,34 @@ function fade(f) {
   let bottom = -1e9;
   for (const c of cc.children) if (shown(c)) bottom = Math.max(bottom, c.getBoundingClientRect().bottom);
   const vr = vp.getBoundingClientRect();
+  // RfScrollFade.Pad: the end gets padding so its last scroll position starts between two lines of text.
+  const cr = cc.getBoundingClientRect(), ccs = getComputedStyle(cc);
+  const base = f.dataset.basePad !== undefined ? parseFloat(f.dataset.basePad) : px(ccs.paddingBottom);
+  f.dataset.basePad = base;
+  let end = 0;
+  for (const c of cc.children) if (shown(c)) end = Math.max(end, c.getBoundingClientRect().bottom + px(getComputedStyle(c).marginBottom) - cr.top);
+  const max = end + base + px(ccs.borderBottomWidth) - vr.height;
+  let pad = 0;
+  if (max > 0.5) {
+    const lines = [];
+    for (const l of cc.querySelectorAll('ut-label')) {
+      if (!shown(l)) continue;
+      const w = document.createTreeWalker(l, NodeFilter.SHOW_TEXT);
+      for (let t = w.nextNode(); t; t = w.nextNode()) {
+        const g = document.createRange(); g.selectNodeContents(t);
+        for (const r of g.getClientRects()) if (r.height > 0.5) lines.push([r.top - cr.top, r.bottom - cr.top]);
+      }
+    }
+    let t = max, moved = true;
+    while (moved) {
+      moved = false;
+      for (const [a, b] of lines) if (a < t - 0.5 && b > t + 0.5) { t = b; moved = true; }
+    }
+    pad = t - max;
+    if (pad > vr.height * 0.5) pad = 0;
+  }
+  f.dataset.endPad = pad.toFixed(2);
+  cc.style.paddingBottom = (base + pad) + 'px';
   const hidden = bottom - vr.bottom;
   f.dataset.hidden = hidden.toFixed(1);
   const more = hidden >= 16;
