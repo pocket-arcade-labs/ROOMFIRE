@@ -49,11 +49,13 @@ VIEWS = {
     "trigger": ("rest", (85.0, -5.0, 40.0), (2.0, -2.0, -2.0), 60, "trigger, guard, slide stop, takedown"),
     "locked_back": ("locked", (90.0, 95.0, -20.0), (0.0, 30.0, 0.0), 50, "empty: slide locked back, magazine out"),
     "safe": ("safe", (60.0, 80.0, -140.0), (4.0, 33.0, -62.0), 70, "safety down, hammer decocked"),
+    "decocking": ("decocking", (60.0, 80.0, -140.0), (4.0, 33.0, -62.0), 70, "mid decock: hammer and safety half way"),
 }
 STATES = {
     "rest": {},
     "locked": {"slide": 1.0, "barrel": 1.0, "slide_stop": 1.0, "magazine": 1.0},
-    "safe": {"safety": 1.0, "hammer": 1.0},
+    "safe": {"safety": 1.0, "hammer": 1.0, "trigger": -6.5 / 12.0},
+    "decocking": {"safety": 0.5, "hammer": 0.5, "trigger": -3.25 / 12.0},
 }
 pick = opt("--views", None)
 names = pick.split(",") if pick else list(VIEWS)

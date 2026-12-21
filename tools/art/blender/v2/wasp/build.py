@@ -437,6 +437,19 @@ def hidden_face(part, c, n):
     return False
 
 
+def seen_bias(part, c, n):
+    """Texel-density factor on faces the first-person camera looks at most (round 1 review: the atlas
+    spread its texels evenly, the hip and aim views see the slide rear, the frame tang, the sights and
+    the levers): the sights x 2 (a 1.9 mm dot is 12 texels across at 6.4 px/mm), the rear of the gun
+    x 1.35. The atlas is scaled to fit afterwards, so this moves texels, it adds none."""
+    x, y, z = c
+    if part == "rear_sight" or (part == "slide" and y > 196.0 and z > 8.0):
+        return 2.0
+    if part in ("safety", "hammer") or (part == "slide" and y < 95.0) or (part == "frame" and y < 60.0 and z > -45.0):
+        return 1.35
+    return 1.0
+
+
 def island_ids(me):
     """UV islands per polygon (union of polygons sharing an edge whose UVs agree on both ends)."""
     nl = len(me.loops)
@@ -482,7 +495,7 @@ def uv_layout(lows):
         part = P.BY_NAME[o["part"]]
         target = DENSITY[part.density]
         # per island: surface area, UV area, hidden share
-        area3, area2, hid = {}, {}, {}
+        area3, area2, hid, bias = {}, {}, {}, {}
         for poly in me.polygons:
             i = isl[poly.index]
             a3 = poly.area
@@ -493,8 +506,9 @@ def uv_layout(lows):
             area2[i] = area2.get(i, 0.0) + a2
             if hidden_face(part.name, tuple(poly.center), tuple(poly.normal)):
                 hid[i] = hid.get(i, 0.0) + a3
+            bias[i] = bias.get(i, 0.0) + a3 * seen_bias(part.name, tuple(poly.center), tuple(poly.normal))
         for i in area3:
-            dens = HIDDEN_DENSITY if hid.get(i, 0.0) > 0.6 * area3[i] else target
+            dens = HIDDEN_DENSITY if hid.get(i, 0.0) > 0.6 * area3[i] else target * bias[i] / max(area3[i], 1e-12)
             cur = math.sqrt(area2[i] / max(area3[i], 1e-12)) * SIZE
             f = dens / max(cur, 1e-12)
             sel = np.isin(isl, [i])
@@ -668,7 +682,9 @@ def export(lows, highs):
         "fire_cycle": "slide and barrel back together 8 mm, the slide on to 43 mm and home; hammer recocked by the slide",
         "empty_locked_back": "slide at its full 43 mm travel, barrel at 8 mm, slide_stop at +5 deg holding it",
         "reload": "mag_release pressed 3 mm, magazine out along its axis 120 mm, a full one in; slide_stop down, slide home",
-        "decocked": "safety at 55 deg, hammer at +13.3 deg (down)"}
+        "decocked": "safety at 55 deg, hammer at +13.3 deg (down), trigger at -6.5 deg (the double-action rest: "
+                    "its tip 3.2 mm forward of the single-action rest, parts.json trigger; the 12 deg pull is the "
+                    "single-action pull, the pack's 20 deg double-action pull less this 6.5 deg offset is 13.5)"}
     with open(os.path.join(art, NAME + ".rig.json"), "w") as f:
         json.dump(rig, f, indent=1)
         f.write("\n")
