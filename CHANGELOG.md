@@ -226,6 +226,13 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   closed at the elbow, so no cut end shows. Same skeleton and poses, 7916
   of 8000 triangles; the hands no longer merge with the dark weapons (6 to
   13 L* brighter on screen in the reference room).
+- The first-person hands, second pass: cleaner shading where the fingers
+  and thumb meet the hand, a rounder knuckle guard edge and sleeve folds,
+  a grip print that reads as a print, fingertip wraps that match the
+  back of the glove, and smooth borders between materials. New studio
+  renders of the shipped hands replace the old v1 pictures. The hands
+  still clip into some weapons and crease at the wrist in a few grips;
+  that needs the grip poses re-solved (DECISIONS 123).
 - The game now runs in landscape, either way up, on iPhone and Android.
   The HUD and every menu are laid out for the wide screen (FIRE bottom-right
   with AIM beside it, RELOAD bottom-left, menus in two columns), the weapon

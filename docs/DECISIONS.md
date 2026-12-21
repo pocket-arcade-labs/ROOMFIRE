@@ -3774,3 +3774,63 @@ Format: date — decision — why.
         them). The largest single patch is a pinch at the pinky's palmar
         root (about 430 texels at 1K); the rest are floater walls and the
         palm patches' edges.
+
+123. **2026-12-21 — FPHands v2, round 2 review: bake and seam fixes, a
+    penetration check, studio renders; the poses are now the blocker.**
+    Amends 122.
+    - Bake: the high of each part takes its neighbours' faces within 5 mm
+      of the shared border, and the low pieces keep the whole mesh's
+      vertex normals, so finger and thumb roots no longer bake against a
+      cut. The pinky's pinch (4 folded faces) is gone. Raw bad share 0.33
+      to 0.30 % at 2048 (0.18 % off the floater outlines). The rest sits
+      on the knuckle guard's cells and rim, the floater walls and the
+      palm patches' edges; it still fails the 0.2 % bar, and the guard's
+      cells show it as dark blotches in the close studio render
+      (`docs/art/turntables/hands_detail.jpg`; round 1 had the same).
+    - Geometry within the same budget (3978 triangles a hand, 7956 of
+      8000): the guard's thickness ramps out over its footprint edge with
+      a third ring behind the knuckles; the sleeve is 24-sided (was 28),
+      loses its far tail ring and the cuff lip ring, and each modelled
+      fold's crest is two rings 2.2 mm apart. Facets did not move:
+      WaspVK9 hip 2.9 px (the guard's lobes on the outline at the frame
+      edge; 1.65 in round 1 at a neighbouring point), Bastion12 reload
+      2.0, CorvinAR7 hip 1.55 (bar 1.2). Rounder outlines need more
+      triangles; proposed to the owner: a 10000 triangle budget for both
+      hands (DECISIONS 86/90 set 8000), or the bar measured on the glove
+      only.
+    - Maps: the grip print is a print (palm, patch and fourchette only,
+      feathered, cells 5.3 L* under the lands and 0.22 mm deep); the tip
+      wrap takes the back's value (+1 L*), so it no longer reads as a pale
+      cap; borders between finishes are blended over a band sized in mm;
+      thread colour stops 1.5 mm short of the tip wrap. All finish pairs
+      pass (stretch to pads 3.0 L*).
+    - The gate also reports: penetration of the posed hands into the
+      weapon (at most 0.5 mm in the acceptance poses), the in-room
+      contrast split into glove and sleeve, the bake share without rim
+      erosion, the posed dihedral p99 and the open edges by place (168 a
+      hand, all inside the hem, under the strap or under the tabs).
+    - Still failing, all of it pose data or an owner decision:
+      - posed: 6 to 38 flipped triangles in each acceptance pose, 423 over
+        the 18 poses, at the thumb and finger palmar creases and the
+        dorsal wrist, where HandPoses.json solves to the wrist and flexion
+        limits.
+      - penetration: every acceptance pose but WaspVK9 support_L (0.25
+        mm) goes into the weapon: WaspVK9 grip_R 0.9 mm, Bastion12 grip_R
+        4.5, CorvinAR7 grip_R 4.3 and support_L 2.2, MorrowM60R grip_R 2.2
+        and support_L 1.6, Bastion12 reload 0.7.
+      - Both need HandPoses.json re-solved against this mesh (contacts at
+        the glove's surface, wrists toward 30 to 45 degrees). This round
+        could not edit it (hand_poses.py and HandPoses.json belong to
+        integration); it is the next step for whoever owns them.
+      - in room: the glove alone clears the 9 L* bar in every frame
+        (Bastion12 reload 13.5, MorrowM60R 11.3) except CorvinAR7 hip
+        (8.5); the sleeve is 4 to 6.5 L* over the weapon and pulls the
+        hands' median under the bar there (CorvinAR7 5.7, Bastion12 9.0).
+        Proposed to the owner: judge the bar on the glove, with a floor of
+        about 5 L* for the sleeve.
+    - Review renders: `turntable.py` renders the shipped files under a
+      neutral studio (exposure -2 EV, so the coyote back shows at L* 47 for
+      a 46.8 albedo) into docs/art/turntables/hands_*.jpg, which still
+      showed the v1 hands; v1's hands_fp_rest.jpg is removed. The board's
+      grip and pistol views now look from the weapon's left side, at the
+      finger backs, the guard and the support hand.
