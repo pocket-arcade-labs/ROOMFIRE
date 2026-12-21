@@ -79,8 +79,10 @@
 /* The name and the count sit over the weapon's rear sight on some hips (the Morrow's leaf) and over a bright
    wall on others: each has a scrim of its own that hugs it, so it reads on either without moving off the
    FIRE thumb's line, and stays clear of AIM below it, which one block over both would cover (DECISIONS 105).
-   The padding is taken back by the offsets, so the text keeps its place. */
-#weapon-name, #ammo { background-color: var(--rf-scrim); border-radius: 14px; }
+   The padding is taken back by the offsets, so the text keeps its place. The project blends UI in linear
+   light, where a 0.55 scrim leaves a bright wall bright: the strong plate and the name in full ink hold
+   the name and the count at 5.2:1 on a white wall (were 1.7 and 2.0; DECISIONS 108). */
+#weapon-name, #ammo { background-color: var(--rf-plate-strong); border-radius: 14px; }
 #weapon-name { right: -14px; bottom: 332px; padding: 4px 14px 4px 14px; }
 #ammo { right: -14px; bottom: 224px; padding: 4px 14px 8px 14px; }
 #left-cluster > .rf-button { margin-top: 0; }
@@ -129,7 +131,7 @@
 #ammo { flex-direction: row; align-items: flex-end; }
 #ammo-mag { font-size: 72px; -unity-font: var(--rf-font-bold); -unity-text-align: lower-right; }
 #ammo-reserve { font-size: var(--rf-type-body); color: var(--rf-ink-dim); margin-left: var(--rf-space-1); margin-bottom: 10px; -unity-font: var(--rf-font-medium); }
-#weapon-name { font-size: var(--rf-type-body); color: var(--rf-ink-dim); -unity-text-align: middle-right; }
+#weapon-name { font-size: var(--rf-type-body); color: var(--rf-ink); -unity-text-align: middle-right; }
 .rf-ammo-low #ammo-mag { color: var(--rf-danger); }
 
 #reload-bar { width: 220px; height: 4px; background-color: var(--rf-hairline); }
