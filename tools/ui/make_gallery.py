@@ -506,10 +506,11 @@ page("names-2", "Names on plates and in copy", f"""
     <rf:RfToastHost class="rf-gal-inline rf-gal-mt" preview-text="{HE} joined" />
   </ui:ScrollView>
   <rf:RfScrollClip />
-  <ui:VisualElement class="rf-gal-col {w(4)}">
+  <ui:ScrollView class="{w(4)} rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
     <rf:RfErrorCard icon="host" kind="Sheet" title="{{0}}'s phone left" title-name="{LONG[1]}" body="Holding the room for &lt;b&gt;0:38&lt;/b&gt;. Stay in place." action="Leave room" action-kind="Secondary" />
     {st(f'<rf:RfButton variant="Primary" text="Play again" sub="Waiting for {LONG[1]}, {HE}" sub-short="Waiting for 2" sub-one-line="true" />', "SUB-LINE AT THE CAP: ITS SHORT FORM", "rf-gal-mt " + w(3))}
-  </ui:VisualElement>
+  </ui:ScrollView>
+  <rf:RfScrollClip />
 </ui:VisualElement>
 """)
 

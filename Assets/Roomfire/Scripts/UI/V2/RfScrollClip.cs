@@ -15,7 +15,11 @@ namespace Roomfire.UI.V2
     /// <list type="bullet">
     /// <item>Ink is a label with text, an RfIcon, an element with a background image, and the frame of a
     /// control (toggle, segmented control, icon button, field, tag, meter, slider, a button that is not
-    /// tertiary).</item>
+    /// tertiary). The walk follows the hierarchy, not the content containers: a list row's name and
+    /// description sit beside its control's container and are ink too.</item>
+    /// <item>An item (mode card, weapon card, seat, list row, stepper) is one span of ink, from its first
+    /// ink to its last: the cut never lands inside it (a card's icon over its missing name, a row's name
+    /// over its missing description), so only the item's plate edge shows under the cut.</item>
     /// <item>It is worked out on layout (GeometryChangedEvent), not on scroll: while the content moves
     /// the clip line stays where it is, and the cut is right where the content rests.</item>
     /// <item>It never moves the cut up by more than half the viewport (one huge item): then it cuts as
@@ -32,6 +36,7 @@ namespace Roomfire.UI.V2
             "rf-toggle", "rf-seg", "rf-ibtn", "rf-field", "rf-tag", "rf-meter", "rf-slider",
             "rf-btn--primary", "rf-btn--secondary", "rf-btn--paper",
         };
+        private static readonly string[] Items = { "rf-mode", "rf-weapon", "rf-seat", "rf-lrow", "rf-stepper" };
         private readonly List<Vector2> _ink = new List<Vector2>();
         private ScrollView _scroll;
         private float _applied;
@@ -107,9 +112,12 @@ namespace Roomfire.UI.V2
             return y < natural * 0.5f ? natural : y;
         }
 
-        private void Collect(VisualElement e, float top)
+        /// <summary>Adds the ink under <paramref name="e"/> (relative to <paramref name="top"/>) and returns
+        /// its extent (top, bottom); empty (x &gt;= y) when there is none.</summary>
+        private Vector2 Collect(VisualElement e, float top)
         {
-            foreach (var c in e.Children())
+            var all = new Vector2(float.PositiveInfinity, float.NegativeInfinity);
+            foreach (var c in e.hierarchy.Children())
             {
                 var st = c.resolvedStyle;
                 if (st.display == DisplayStyle.None || st.visibility == Visibility.Hidden || st.opacity <= 0f) continue;
@@ -122,10 +130,27 @@ namespace Roomfire.UI.V2
                         y0 += st.paddingTop + st.borderTopWidth;
                         y1 -= st.paddingBottom + st.borderBottomWidth;
                     }
-                    if (y1 > y0) _ink.Add(new Vector2(y0 - top, y1 - top));
+                    if (y1 > y0)
+                    {
+                        var span = new Vector2(y0 - top, y1 - top);
+                        _ink.Add(span);
+                        all = Union(all, span);
+                    }
                 }
-                Collect(c, top);
+                var inner = Collect(c, top);
+                if (inner.x >= inner.y) continue;
+                all = Union(all, inner);
+                if (IsItem(c)) _ink.Add(inner);
             }
+            return all;
+        }
+
+        private static Vector2 Union(Vector2 a, Vector2 b) => new Vector2(Mathf.Min(a.x, b.x), Mathf.Max(a.y, b.y));
+
+        private static bool IsItem(VisualElement c)
+        {
+            foreach (var i in Items) if (c.ClassListContains(i)) return true;
+            return false;
         }
 
         private static bool IsInk(VisualElement c, IResolvedStyle st)

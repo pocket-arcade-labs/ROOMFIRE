@@ -1396,9 +1396,12 @@ function bandWrap(band) {
 // a glyph, a picture, a control's frame), never by more than half the viewport.
 const CLIP_FRAMES = ['rf-toggle', 'rf-seg', 'rf-ibtn', 'rf-field', 'rf-tag', 'rf-meter', 'rf-slider',
                      'rf-btn--primary', 'rf-btn--secondary', 'rf-btn--paper'];
+// An item is one span from its first ink to its last: the cut never lands inside it.
+const CLIP_ITEMS = ['rf-mode', 'rf-weapon', 'rf-seat', 'rf-lrow', 'rf-stepper'];
 function inkSpans(cc, top) {
   const out = [];
   const walk = e => {
+    let lo = Infinity, hi = -Infinity;
     for (const c of e.children) {
       const cs = getComputedStyle(c);
       if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
@@ -1412,10 +1415,15 @@ function inkSpans(cc, top) {
         const r = c.getBoundingClientRect();
         let y0 = r.top, y1 = r.bottom;
         if (text) { y0 += px(cs.paddingTop) + px(cs.borderTopWidth); y1 -= px(cs.paddingBottom) + px(cs.borderBottomWidth); }
-        if (y1 > y0) out.push([y0 - top, y1 - top]);
+        if (y1 > y0) { out.push([y0 - top, y1 - top]); lo = Math.min(lo, y0 - top); hi = Math.max(hi, y1 - top); }
       }
-      if (tag !== 'ut-label') walk(c);
+      if (tag === 'ut-label') continue;
+      const [a, b] = walk(c);
+      if (a >= b) continue;
+      lo = Math.min(lo, a); hi = Math.max(hi, b);
+      if (CLIP_ITEMS.some(k => c.classList.contains(k))) out.push([a, b]);
     }
+    return [lo, hi];
   };
   walk(cc);
   return out;

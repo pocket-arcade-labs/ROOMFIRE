@@ -125,7 +125,10 @@ Spec: section 9.
 - Scroll views clip between items, not through them: an `RfScrollClip`
   placed after a ScrollView moves the viewport's bottom edge up to the top
   of any text, icon or control frame it would cut (never above half the
-  viewport); scrolling still reaches everything. The preview gate fails a
+  viewport), and never lands inside an item (a mode or weapon card, seat,
+  list row or stepper): only the item's plate edge peeks. It walks the
+  hierarchy, so a control's own labels beside its content container count;
+  scrolling still reaches everything. The preview gate fails a
   scroll view whose edge cuts a glyph run or icon unless a scroll fade
   covers it.
 - The top band wraps rather than overlap: its utilities never shrink, the
@@ -215,7 +218,8 @@ review); never edit `Gallery.uxml` by hand. The weapon and kit images in
    primary or the home-indicator inset (`rf-gal-chrome`), and an AR plate on
    a strip, a seat or another plate. Also: a scroll view whose clip line cuts
    through a glyph run or icon with no fade over it; in RTL, a field whose
-   typed text is not right-aligned; a child partly visible inside an
+   typed text is not right-aligned; text outside a scroll view that runs
+   off the panel; a child partly visible inside an
    overflow-hidden row; at DEFAULT a gallery scroll view that hides a sample,
    and a seat name that ellipsises (except captioned stress seats,
    `rf-gal-may-clip`); a scroll fade drawn with less than 16 units hidden or

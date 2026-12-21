@@ -597,10 +597,11 @@
                     <rf:RfToastHost class="rf-gal-inline rf-gal-mt" preview-text="&#x2068;שמואליקובסקי&#x2069; joined" />
                   </ui:ScrollView>
                   <rf:RfScrollClip />
-                  <ui:VisualElement class="rf-gal-col rf-w-4">
+                  <ui:ScrollView class="rf-w-4 rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                     <rf:RfErrorCard icon="host" kind="Sheet" title="{0}'s phone left" title-name="Bartholomews" body="Holding the room for &lt;b&gt;0:38&lt;/b&gt;. Stay in place." action="Leave room" action-kind="Secondary" />
                     <ui:VisualElement class="rf-gal-st rf-gal-mt rf-w-3"><ui:VisualElement class="rf-gal-st__s"><rf:RfButton variant="Primary" text="Play again" sub="Waiting for Bartholomews, &#x2068;שמואליקובסקי&#x2069;" sub-short="Waiting for 2" sub-one-line="true" /></ui:VisualElement><ui:Label class="rf-t-eyebrow rf-gal-st__cap" text="SUB-LINE AT THE CAP: ITS SHORT&#160;FORM" /></ui:VisualElement>
-                  </ui:VisualElement>
+                  </ui:ScrollView>
+                  <rf:RfScrollClip />
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>

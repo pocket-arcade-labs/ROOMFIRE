@@ -223,6 +223,9 @@
 .rf-text--l .rf-gal-strip__rule, .rf-text--xl .rf-gal-strip__rule { width: 100%; }
 .rtl.rf-text--l .rf-gal-strip__col, .rtl.rf-text--xl .rf-gal-strip__col { flex-direction: row-reverse; }
 .rtl.rf-text--l .rf-gal-strip__col > .rf-t-eyebrow { margin-right: 0; margin-left: 16px; }
+/* LARGEST hides the eyebrow, so the title row and the rule simply stack. Not the wrapping row: there
+   Unity put the rule (width 100%) on the title row's line and squeezed the title to one letter a line */
+.rf-text--xl .rf-gal-strips .rf-gal-strip__col, .rtl.rf-text--xl .rf-gal-strips .rf-gal-strip__col { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
 .rf-text--l .rf-gal-strip-mode, .rf-text--xl .rf-gal-strip-mode,
 .rf-text--l .rf-gal-strip-arena, .rf-text--xl .rf-gal-strip-arena { min-height: 96px; }
 /* 24 above the bar: PanelSettings' match 0.5 is a linear blend, so the 2340 iPhone's panel is 2109x973.5 (not

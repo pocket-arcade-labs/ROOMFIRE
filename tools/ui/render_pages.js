@@ -22,6 +22,7 @@
 //  - the clip line: a scroll view's viewport that cuts through a line of text or a glyph (RfScrollClip
 //    moves it off them), unless a scroll fade is drawn over the cut;
 //  - right to left: a text field whose typed text starts at the left edge.
+//  - the panel: text outside a scroll view that runs past the panel's edge (cut through its letters).
 // Text clipped by an overflow-hidden box (an ellipsised name) is measured as drawn, inside the clip.
 const fs = require('fs');
 const path = require('path');
@@ -285,6 +286,11 @@ function audit(variant) {
   for (const e of document.querySelectorAll('.rf-btn, .rf-toast, .rf-ecard, .rf-mode, .rf-weapon, .rf-seat, .rf-lrow, .rf-dialog, .rf-topband, .unity-scroll-view')) {
     if (!visible(e) || e.closest('.unity-scroll-view__content-container')) continue;
     if (!inside(e.getBoundingClientRect(), panel, 1)) out.layout.push(`${name(e)} leaves the panel`);
+  }
+  // Text outside a scroll view stays on the panel whole: the panel's edge would cut its letters through.
+  for (const l of document.querySelectorAll('ut-label')) {
+    if (!l.textContent.trim() || l.closest('.unity-scroll-view__content-container') || !visible(l)) continue;
+    if (!inside(l.getBoundingClientRect(), panel, 1)) out.layout.push(`${short(l)} runs off the panel`);
   }
   return out;
 }

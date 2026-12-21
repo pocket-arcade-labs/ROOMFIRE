@@ -2955,7 +2955,13 @@ Format: date — decision — why.
        changes, never above half the viewport. The lobby's "+ OPEN" and
        fourth seat, the mode grid, settings, choices and names now stop
        between items; scrolling still reaches everything. The gate fails an
-       edge through a glyph run or icon with no fade over it.
+       edge through a glyph run or icon with no fade over it. After the
+       second render: the clip walks the hierarchy, not content containers
+       (a list row's name and description sit beside its control's container
+       and were missed, so settings at LARGEST still cut a description), and
+       an item (mode card, weapon card, seat, list row, stepper) is one span
+       from its first ink to its last, so the cut never shows a card's icon
+       over its missing name; only the item's plate edge peeks.
      - Top band: the utilities never shrink and the title wraps first; when
        they no longer fit beside it they drop to their own line
        (`rf-topband--wrapped`). LARGEST keeps the tertiary labels (no
@@ -2985,6 +2991,13 @@ Format: date — decision — why.
        under their samples, the armoury's LEVEL box is flush with its
        caption and the large badge steps down at LARGE and LARGEST so its
        plate ends inside the panel.
+     - Second render (2ebcd96): at LARGEST the lobby strips' wrapping row
+       put the rule (width 100%) on the title's line in Unity and squeezed
+       TEAM DEATHMATCH to one letter a line (the preview kept them apart);
+       with the eyebrow hidden there the column simply stacks. The names
+       page's right column scrolls (its caption ran off the panel at
+       LARGEST), and the gate fails text outside a scroll view that runs off
+       the panel.
      - Snapshots: the test also renders RTL at LARGE and LARGEST, the
        1334 x 750 phone at LARGE, and at LARGEST each page whose scroll
        views overflow a second time scrolled to the end (`_end`).
