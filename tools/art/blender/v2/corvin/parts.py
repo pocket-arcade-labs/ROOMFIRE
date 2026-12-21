@@ -35,6 +35,10 @@ TRIGGER = (-0.83, -31.74)
 MAG_REL = (35.14, -26.88)
 TG_FRONT = (31.2, -73.4)            # trigger-guard front roll pin: behind the magazine's rear edge (mask)
 BC_PIN = (-12.8, -15.5)             # bolt-catch roll pin axis (x, z), along y
+# dust-cover hinge rod axis x: the pack's 12.8 is 0.2 mm inside the upper's wall (x 13), so the cover
+# turned its 175 degrees would sit 2 mm inside the receiver; at 14.0 (1.2 mm off the pack, the gate
+# allows 3) it hangs outside the wall and the magazine well (x 13.2) as on the photo
+DC_HINGE_X = 14.0
 W_FCG, W_MW, W_FLARE = 11.2, 13.2, 14.3
 LOWER_REAR, TOWER_FRONT = -81.3, -77.0
 UPPER_REAR, UPPER_REAR_TOP, UPPER_FRONT = -77.0, -81.3, 114.72
@@ -190,9 +194,9 @@ def upper_recipe(L):
     port = Solid("port", lambda hi: px("port", core.rrect(27.0, 101.0, 2.0, 15.0, 2.0, S(hi, 6, 1)), 0.0, 25.0))
     fa_bore = Solid("fa_bore", lambda hi: cyl_y("fa_bore", 5.6, -80.0, -69.0, FA_AXIS[0], FA_AXIS[1], S(hi, 64, 6 + 2 * L)))
     # hinge lugs for the dust cover rod under the port (fore and aft of the cover)
-    hinge = Solid("hinge", lambda hi: [cyl_y("hinge%d" % k, 1.9, y0, y1, 12.8, 0.0, S(hi, 24, 6)) for k, (y0, y1) in
+    hinge = Solid("hinge", lambda hi: [cyl_y("hinge%d" % k, 1.9, y0, y1, DC_HINGE_X, 0.0, S(hi, 24, 6)) for k, (y0, y1) in
                                        enumerate(((21.5, 25.2), (103.3, 107.0)))])
-    rod = hi_only(Solid("rod", lambda hi: cyl_y("rod", 1.0, 20.5, 108.0, 12.8, 0.0, 24)))
+    rod = hi_only(Solid("rod", lambda hi: cyl_y("rod", 1.0, 20.5, 108.0, DC_HINGE_X, 0.0, 24)))
     pivot_hole = hi_only(Solid("pivot_hole", lambda hi: cyl_x("pivot_hole", 3.2, -30, 30, PIVOT[0], PIVOT[1], 48)))
     tree = Union(Solid("up_body", body), rail, fillet=0.6)
     tree = Union(tree, fa, Break(defl, 0.6), fillet=2.4)
@@ -413,18 +417,18 @@ def charging_handle_recipe(L):
 
 def dust_cover_recipe(L):
     """Dust cover, closed: a sheet following the upper's section 0.3 mm off it, from the hinge rod
-    (x 12.8, z 0) to z 16, y 25.5..103 (pack); the latch bump near the rear and a pressed rib."""
+    (x 14.0, z 0) to z 16, y 25.5..103 (pack); the latch bump near the rear and a pressed rib."""
     def cover(hi):
         n = S(hi, 6, 1)
         outer = [(12.9, 0.0), (14.6, 0.6, 1.0), (14.6, 8.5, 3.0), (13.9, 13.6, 2.0), (12.6, 16.0, 1.0), (11.9, 16.2)]
         inner = [(11.6, 15.6), (12.3, 14.4, 1.0), (13.3, 12.4, 2.0), (13.4, 8.5, 2.0), (13.4, 2.0), (12.9, 1.2)]
         sec = core.rounded(outer + inner, n)
         o = py("cover", sec, 25.5, 103.0)
-        knuckle = cyl_y("knuckle", 1.9, 25.5, 103.0, 12.8, 0.0, S(hi, 24, 6))
+        knuckle = cyl_y("knuckle", 1.9, 25.5, 103.0, DC_HINGE_X, 0.0, S(hi, 24, 6))
         bump = rbox("latch", 13.8, 15.6, 29.0, 36.0, 9.0, 12.5, 0.8, S(hi, 4, 1))
         return [o, knuckle, bump]
     rib = hi_only(Solid("dc_rib", lambda hi: rbox("dc_rib", 14.2, 15.1, 44.0, 96.0, 4.8, 7.2, 1.0, 4)))
-    rod_hole = hi_only(Solid("dc_rod", lambda hi: cyl_y("dc_rod", 1.0, 20.0, 110.0, 12.8, 0.0, 24)))
+    rod_hole = hi_only(Solid("dc_rod", lambda hi: cyl_y("dc_rod", 1.0, 20.0, 110.0, DC_HINGE_X, 0.0, 24)))
     return Break(Sub(Union(Solid("dust_cover", cover), rib, fillet=0.6), rod_hole), 0.25)
 
 
@@ -778,7 +782,7 @@ PARTS = [
     Part("bolt_carrier", "BoltCarrier", bolt_carrier_recipe, 260, angle=50.0, chamfer=0.0, voxel=0.12, density=5.0,
          motion=motion("slide", [0.0, 0.0, 0.0], [0.0, -1.0, 0.0], 82.0, "mm", locked_mm=70.0)),
     Part("dust_cover", "DustCover", dust_cover_recipe, 450, chamfer=0.0, voxel=0.08, density=6.0,
-         motion=motion("rotate", [12.8, 64.0, 0.0], [0.0, 1.0, 0.0], 175.0, "deg", test=([13.0, 64.0, 16.0], "out_then_down"))),
+         motion=motion("rotate", [DC_HINGE_X, 64.0, 0.0], [0.0, 1.0, 0.0], 175.0, "deg", test=([14.2, 64.0, 16.0], "out_then_down"))),
     Part("trigger", "Trigger", trigger_recipe, 140, chamfer=0.0, voxel=0.08, density=8.0,
          motion=motion("rotate", [0.0, -0.83, -31.74], [-1.0, 0.0, 0.0], 12.0, "deg", test=([0.0, 0.0, -70.0], "aft"))),
     Part("selector", "Selector", selector_recipe, 220, chamfer=0.0, voxel=0.08, density=8.0,
