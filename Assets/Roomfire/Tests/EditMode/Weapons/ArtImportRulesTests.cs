@@ -27,6 +27,8 @@ namespace Roomfire.Tests
             foreach (var guid in AssetDatabase.FindAssets("t:Texture", new[] { Art }))
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
+                // ArtImportRules.AppIconRoot: launcher icons keep Player Settings' own handling
+                if (path.StartsWith(Art + "/AppIcon/")) continue;
                 if (AssetImporter.GetAtPath(path) is TextureImporter) yield return path;
             }
         }

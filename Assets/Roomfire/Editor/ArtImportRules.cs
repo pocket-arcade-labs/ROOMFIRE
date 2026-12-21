@@ -45,6 +45,8 @@ namespace Roomfire.EditorTools
     {
         public const string ArtRoot = "Assets/Roomfire/Art/";
         public const string HandsRoot = ArtRoot + "Hands/";
+        // App icons go to the OS launcher through Player Settings, not to the GPU: no art texture rule
+        public const string AppIconRoot = ArtRoot + "AppIcon/";
         public const string LightingRoot = "Assets/Roomfire/Resources/Lighting/";
 
         /// <summary>
@@ -71,7 +73,7 @@ namespace Roomfire.EditorTools
                 ImportReflectionCubemap((TextureImporter)assetImporter);
                 return;
             }
-            if (!assetPath.StartsWith(ArtRoot)) return;
+            if (!assetPath.StartsWith(ArtRoot) || assetPath.StartsWith(AppIconRoot)) return;
             var ti = (TextureImporter)assetImporter;
             if (assetPath == DetailNormalsArray)
             {
