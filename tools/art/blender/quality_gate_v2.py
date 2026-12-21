@@ -13,7 +13,7 @@ fp_preview.py, and only when no render stats are handed in.
 <asset-root> (default: the repo) holds Assets/Roomfire/Art/Weapons/<Name>/. Reports go to <out>
 (default docs/art/quality_gate_v2): <Name>_gate_v2.json and gate_v2_summary.json; heavy files (ASTC
 decodes, silhouette overlays, the in-room render) to <work> (default <out>/work). Exit status 1 when
-any weapon fails a hard check. tools/art/blender/review_board.py-style boards: v2/review_board.py.
+any weapon fails a hard check. The standard review board built on it: v2/review_board.py.
 Thresholds and their reasons: quality_gate_v2.json next to this file.
 
 Everything is measured on the maps as the phone decodes them: each PNG is compressed and decompressed
@@ -57,8 +57,8 @@ count zero; hands are not occluders here, the in-room render has them):
   wear             the hand-contact zone: texels within the posed glove (HandPoses.json grip_R and
                    support_L bones as capsules, radius per bone class plus contact_margin_mm, the
                    surface facing the bone), or bake_masks.py's contact.png (in <contact-masks>/<Name>/
-                   or <contact-masks>/; R grip_R or G support_L over 0.5) when given. Needs, over the contact texels of finishes that
-                   define wear: worn texels (metal on a dielectric, or base luminance over
+                   or <contact-masks>/; R grip_R or G support_L over 0.5) when given. Needs, over the
+                   contact texels of finishes that define wear: worn texels (metal on a dielectric, or base luminance over
                    worn_lum_ratio x its part's median) at least worn_share_min of them and at least
                    enrichment_min times their share outside the zone (wear goes where hands go), and a
                    handling polish: median roughness inside minus outside at most polish_delta_max.
