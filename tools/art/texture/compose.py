@@ -84,6 +84,7 @@ ASTC. Gutters are filled from the nearest covered texel, so mips do not bleed bl
 Asset config: the bake config (bake_masks.py) with a "compose" section:
   {"seed": 7, "axes": {"default": [0, 0, 1], "magazine": [0, -0.96, 0.28]},
    "zones":   [{"finish": "bare_steel", "a": [x,y,z], "b": [x,y,z], "radius_mm": 4, "parts": ["bolt_carrier"]},
+               {"finish": "sight_paint", "variant": "marking_red", "a": [..], "b": [..], "radius_mm": 1.5},  # a colour variant
                {"finish": "bare_steel", "frame": "part_bbox", "anchor": "bolt_carrier", "a": [0.5, 0.5, 1.0],
                 "b": [0.5, 0.5, 1.0], "radius_mm": 4}],   # a, b as fractions of the anchor part's box
    "carbon":  [{"name": "ejection port", "a": [..], "b": [..], "radius_mm": 20, "strength": 1.0}],
@@ -525,7 +526,11 @@ def main(argv=None):
         log("WARNING the masks were baked with other finishes (bake -> table): %s" % stale)
     if res["via_default"]:
         log("parts on the weapon's default finish only: %s" % ", ".join(res["via_default"]))
-    fid_names = sorted(set(part_finish.values()) | {z["finish"] for z in cc.get("zones", [])})
+    def zkey(z):
+        # a zone may paint one of its finish's colour variants (sight_paint.variants.marking_red: the fire dot)
+        return z["finish"] + ("/" + z["variant"] if z.get("variant") else "")
+
+    fid_names = sorted(set(part_finish.values()) | {zkey(z) for z in cc.get("zones", [])})
     fidx = np.zeros(N, np.int32)
     for i, p in enumerate(parts[1:], start=1):
         fidx[pid == i] = fid_names.index(part_finish[p])
@@ -533,13 +538,15 @@ def main(argv=None):
         inz = zone_dist(z) <= z["radius_mm"]
         if z.get("parts"):
             inz &= np.isin(pid, [parts.index(q) for q in z["parts"] if q in parts])
-        fidx[inz] = fid_names.index(z["finish"])
+        fidx[inz] = fid_names.index(zkey(z))
 
     def fspec(fname):
-        return F.get(fname, {})
+        return F.get(fname.split("/")[0], {})
 
     def fcolour(fname):
         f = fspec(fname)
+        if "/" in fname:
+            return np.array(f["variants"][fname.split("/", 1)[1]], np.float32)
         key = "f0_linear" if f.get("metallic") else "albedo_linear"
         return np.array(f.get(key, {}).get("target_rgb", [0.05, 0.05, 0.05]), np.float32)
 
