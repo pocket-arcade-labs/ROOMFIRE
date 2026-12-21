@@ -32,6 +32,7 @@ namespace Roomfire.UI
         private Label _ammoMag, _ammoReserve, _ammoPrompt, _weaponName, _recordTime, _modeLabel, _toastText, _menuNote;
         private VisualElement _btnFire, _btnAim, _btnReload, _btnMenu;
         private Crosshair _crosshair;
+        private float _hitFlashAt = float.NegativeInfinity;
         private WeaponController _weapon;
         private PlayerInputState _input;
         private Camera _worldCamera;
@@ -244,8 +245,13 @@ namespace Roomfire.UI
 
         private void OnFired(ShotEvent e)
         {
-            if (e.Hit && e.HitCollider != null && e.HitCollider.gameObject.layer != Layers.Room)
-                _crosshair.FlashHit(1f);
+            if (!e.Hit || e.HitCollider == null || e.HitCollider.gameObject.layer == Layers.Room) return;
+            // With reduce flashing the white hit cross starts at most three times a second, as the muzzle
+            // flash and the damage edge do: a stream of hits keeps one cross fading.
+            float now = Time.unscaledTime;
+            if (!DamageFeedback.CanRestartFlash(now - _hitFlashAt, AccessibilitySettings.ReduceFlashing)) return;
+            _hitFlashAt = now;
+            _crosshair.FlashHit(1f);
         }
 
         private void OnAimChanged(bool aiming) => _btnAim.EnableInClassList("rf-button--active", aiming);

@@ -61,8 +61,9 @@ namespace Roomfire.Core
 
         /// <summary>
         /// Whether a hit <paramref name="sinceLast"/> seconds after the edge flash last started may start it
-        /// again. With reduce flashing at most 3 starts a second (WCAG 2.3.1), as the muzzle flash
-        /// (MuzzleFlash.ReduceMinOnsetGap, DECISIONS 108): a stream of hits keeps one flash fading.
+        /// again. With reduce flashing at most 3 starts a second (WCAG 2.3.2), as the muzzle flash
+        /// (MuzzleFlash.ReduceMinOnsetGap, DECISIONS 108): a stream of hits keeps one flash fading. The
+        /// crosshair's hit cross uses the same rule (HudController).
         /// </summary>
         public static bool CanRestartFlash(float sinceLast, bool reduceFlashing) =>
             !reduceFlashing || !(sinceLast < MuzzleFlash.ReduceMinOnsetGap);
