@@ -15,7 +15,7 @@
   {"finish": "brass", "a": [0, 15.5, 42], "b": [0, 15.5, 104.5], "radius_mm": 5.2, "parts": ["magazine"]}
  ],
  "carbon": [
-  {"name": "ejection port and deflector", "a": [14, 43.5, 12], "b": [14, 43.5, 104], "radius_mm": 16, "strength": 1.0},
+  {"name": "ejection port and deflector", "a": [14, 43.5, 12], "b": [14, 43.5, 104], "radius_mm": 16, "strength": 1.0, "parts": ["receiver_upper", "bolt_carrier"]},
   {"name": "bolt face", "frame": "part_bbox", "anchor": "bolt_carrier", "a": [0.5, 0.5, 0.92], "b": [0.5, 0.5, 1.0], "radius_mm": 10, "strength": 1.0},
   {"name": "muzzle device", "a": [0, 35, 466], "b": [0, 35, 518], "radius_mm": 15, "strength": 1.0}
  ],

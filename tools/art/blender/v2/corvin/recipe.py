@@ -256,14 +256,19 @@ def lowpoly(o, chamfer=0.5, angle=30.0, keep_sharp=None, max_aspect=40.0, min_fe
     # variants: long faces split (and thin strips projected) or not; keep the closed one that is cheapest
     # (rule below)
     base = o.data
+    area0 = mesh_area(base)
     tried = []
     for split, project in (((True, True), (True, False), (False, False)) if max_aspect else ((False, False),)):
         o.data = base.copy()
         if split:
-            core.split_long_faces(o, max_aspect)
+            split_long_edges(o, max_aspect)
         _finish(o, max_aspect, project)
         h = core.health(o)
         bad = h["open_edges"] + h["nonmanifold_edges"] + h["degenerate_tris"]
+        # every step keeps the surface: more area means faces laid over an opening (a split across a
+        # concave n-gon's notch closed the upper's ejection port with a zero-thickness double wall)
+        if abs(mesh_area(o.data) - area0) > 1e-3 * area0:
+            bad += 1000
         # a variant with slivers under 1 % of its triangles (the gate allows 3 % over the asset) wins on
         # triangle count; otherwise a sliver is worth eight triangles
         clean = h["sliver_tris"] <= 0.01 * h["tris"]
@@ -271,12 +276,54 @@ def lowpoly(o, chamfer=0.5, angle=30.0, keep_sharp=None, max_aspect=40.0, min_fe
     tried.sort(key=lambda t: t[0])
     o.data = tried[0][1]
     o["split_long"], o["strips_projected"] = tried[0][2], tried[0][3]
+    o["variants"] = repr([(t[2], t[3], t[0]) for t in tried])
     for t in tried[1:]:
         bpy.data.meshes.remove(t[1])
     bpy.data.meshes.remove(base)
     mark_sharp(o, angle)
     core.weighted_normals(o, keep_sharp=True)
     return o
+
+
+def split_long_edges(o, max_aspect=40.0, min_width=0.01):
+    """kit core.split_long_faces' cuts (no triangle of a thin face longer than max_aspect x its width),
+    as vertices on the edges only: bmesh subdivide_edges also joins the new vertices across a face,
+    and across a concave n-gon (the upper's right wall round the ejection port's notch) that edge
+    runs outside the face and closed the port with a zero-thickness double wall."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    cuts = {}
+    for f in bm.faces:
+        if len(f.verts) < 4:
+            continue
+        ln = [x.calc_length() for x in f.edges]
+        width = 2.0 * f.calc_area() / max(sum(ln), 1e-12)
+        if width <= min_width:
+            continue
+        lim = max_aspect * width
+        for e, L in zip(f.edges, ln):
+            if len(e.link_faces) != 2 or any(len(lf.verts) == 3 and lf.calc_area() < 1e-9 for lf in e.link_faces):
+                continue
+            n = int(math.ceil(L / lim)) - 1
+            if n > 0:
+                cuts[e] = max(cuts.get(e, 0), n)
+    for e, n in cuts.items():
+        a, b = e.verts
+        cur = e
+        for k in range(n):
+            # 1 / (n - k + 1) of what is left from a's end: n even cuts
+            _, a = bmesh.utils.edge_split(cur, a, 1.0 / (n - k + 1))
+            cur = next(x for x in a.link_edges if x.other_vert(a) is b)
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
+    return sum(cuts.values())
+
+
+def mesh_area(me):
+    a = np.empty(len(me.polygons))
+    me.polygons.foreach_get("area", a)
+    return float(a.sum())
 
 
 def guarded(o, step):

@@ -314,14 +314,17 @@ def pins_recipe(L):
                 o = fasteners.push_pin(name=tag, groove=None, length=4.0)
                 core.place(o, (x0, y, z), (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
             else:
-                o = lathe_x(tag, [(x0 + 1.0, 0.0), (x0 + 1.0, 4.7), (x0 - 1.25, 4.7), (x0 - 1.6, 4.2), (x0 - 1.6, 0.0)], 10, y, z)
+                # the high's 6.35 shank 3.9 mm in: the low's inner end matches it (an inner face short of the
+                # shank cast its cage rays from inside the high and baked inverted)
+                o = lathe_x(tag, [(x0 + 3.9, 0.0), (x0 + 3.9, 3.175), (x0 - 0.1, 3.175), (x0 - 0.1, 4.7), (x0 - 1.25, 4.7),
+                                  (x0 - 1.6, 4.2), (x0 - 1.6, 0.0)], 10, y, z)
             out.append(o)
         for (y, z), tag in ((HAMMER, "hammer"), (TRIGGER, "trigger_pin")):
             if hi:
                 o = fasteners.pin(3.91, 4.0, proud=0.3, name=tag, dimple=0.2 if tag == "trigger_pin" else 0.0)
                 core.place(o, (-W_FCG, y, z), (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
             else:
-                o = lathe_x(tag, [(-W_FCG + 1.0, 0.0), (-W_FCG + 1.0, 1.95), (-W_FCG - 0.3, 1.95), (-W_FCG - 0.3, 0.0)], 8, y, z)
+                o = lathe_x(tag, [(-W_FCG + 3.7, 0.0), (-W_FCG + 3.7, 1.95), (-W_FCG - 0.3, 1.95), (-W_FCG - 0.3, 0.0)], 8, y, z)
             out.append(o)
         # the selector shaft's end on the right (static: nothing in the game turns the selector)
         out.append(lathe_x("sel_end", [(W_FCG - 0.4, 0.0), (W_FCG - 0.4, 4.3), (W_FCG + 0.35, 4.3), (W_FCG + 0.55, 4.1), (W_FCG + 0.55, 0.0)],
@@ -554,14 +557,18 @@ def buffer_recipe(L):
     """Receiver extension (OD 29.16) with its bottom key and the stock's position holes, the end plate
     and the castle nut (OD 35, y -95.5..-84)."""
     def parts(hi):
-        s = S(hi, 96, 10 + 2 * L)
-        tube = lathe_y("tube", [(-250.0, 0.0), (-250.0, 14.58), (-96.0, 14.58), (-96.0, 0.0)], S(hi, 96, 10))
-        key = core.box("key", -4.2, 4.2, -250.0, -96.0, -16.6, -12.0)
+        # tube and bottom key in one section, so low and high meet the key at the same points; it runs
+        # on through the castle nut into the end plate (a tube ending at the nut left two faces 0.5 mm
+        # apart there, and their cage rays hit each other's backs)
+        zk = -math.sqrt(14.58 ** 2 - 4.2 ** 2)
+        a0 = math.degrees(math.atan2(zk, 4.2))
+        sec = core.arc((0.0, 0.0), 14.58, a0, 180.0 - a0, S(hi, 96, 9 + 2 * L)) + [(-4.2, -16.6, 0.8), (4.2, -16.6, 0.8)]
+        tube = py("tube", core.rounded(sec, S(hi, 6, 1)), -250.0, -83.0)
         plate = lathe_y("plate", [(-84.3, 0.0), (-84.3, 16.6), (-84.0, 17.0), (-82.5, 17.4), (-81.3, 17.4), (-81.3, 0.0)], S(hi, 96, 12))
         tab = py("plate_tab", core.rounded([(-6.0, -12.0), (6.0, -12.0), (6.0, -21.0, 3.0), (-6.0, -21.0, 3.0)], S(hi, 4, 1)), -84.0, -81.6)
         prof = [(-95.5, 0.0), (-95.5, 16.9), (-94.9, 17.5), (-84.6, 17.5), (-84.0, 16.9), (-84.0, 0.0)]
         nut = lathe_y("nut", prof, S(hi, 128, 12))
-        return [tube, key, plate, tab, nut]
+        return [tube, plate, tab, nut]
     def notches(hi):
         out = []
         for k in range(3):
@@ -712,25 +719,42 @@ MAG_REAR = [(38.5, -22.0), (38.5, -62.5), (35.2, -65.6), (37.4, -80.0), (43.4, -
 MAG_FRONT = [(105.1, -22.0), (105.1, -63.0), (108.9, -66.0), (107.1, -80.0), (111.4, -100.0), (117.4, -120.0), (124.6, -140.0), (130.4, -156.0)]
 
 
-def mag_side(n):
-    pts = [(p[0], p[1], 2.0) for p in MAG_REAR[1:-1]]
-    pts = [(38.5, -24.0)] + pts + [(MAG_REAR[-1][0], MAG_REAR[-1][1], 3.0)]
+MAG_TOP = -19.5                      # the body's top (the walls run up into the feed lips), the round's axis
+MAG_FLOOR = [(63.0, -170.0, 2.0), (133.5, -151.0, 2.0), (133.0, -161.0, 2.0), (120.9, -171.1, 3.0), (92.9, -178.1, 6.0),
+             (72.4, -183.5, 3.0), (66.0, -181.0, 2.0)]
+
+
+def mag_side(n, floor=False):
+    """Body side outline. floor: the low's, running down round the floorplate 1 mm inside it (the
+    high's plate overhangs the body by 1 mm, a step whose 1 mm band a 1.2 mm edge break rounds
+    away: the normal map carries it)."""
+    rear = [(p[0], p[1], 2.0) for p in MAG_REAR[1:-1]]
     front = [(p[0], p[1], 2.0) for p in MAG_FRONT[1:-1]][::-1]
-    return core.rounded(pts + [(MAG_FRONT[-1][0], MAG_FRONT[-1][1], 3.0)] + front + [(105.1, -24.0)], n)
+    if floor:
+        src = [(p[0], p[1]) for p in MAG_FLOOR]
+        fl = core.offset_poly(src, -1.0)          # (offset_poly may reverse the order: match by distance)
+        inner = [min(fl, key=lambda q: (q[0] - a) ** 2 + (q[1] - b) ** 2) for a, b in src]
+        bottom = [(inner[k][0], inner[k][1], MAG_FLOOR[k][2]) for k in (6, 5, 4, 3, 2)]
+        pts = [(38.5, MAG_TOP)] + rear + bottom + front + [(105.1, MAG_TOP)]
+    else:
+        pts = [(38.5, MAG_TOP)] + rear + [(MAG_REAR[-1][0], MAG_REAR[-1][1], 3.0), (MAG_FRONT[-1][0], MAG_FRONT[-1][1], 3.0)] + \
+            front + [(105.1, MAG_TOP)]
+    return core.rounded(pts, n)
 
 
 def magazine_recipe(L):
     """30-round magazine: the body's side outline (pack magazine_edges) 22.4 wide with rounded
-    corners, the floorplate (z -183.5), the feed lips and the top round inside the well."""
+    corners, the floorplate (z -183.5), the top round inside the well on the walls' top (z -19.5,
+    where the feed lips are: a 2 mm band round a lip block was all edge break and baked as a skew)."""
     def body(hi):
         n = S(hi, 6, 1)
+        rnd = lathe_y("m_round", [(42.0, 0.0), (42.0, 4.6), (90.0, 4.6), (96.0, 3.0), (104.0, 1.2), (104.5, 0.0)], S(hi, 32, 8), 0.0, MAG_TOP)
+        if not hi:
+            return [px("m_side", mag_side(n, floor=True), -11.2, 11.2), rnd]
         side = px("m_side", mag_side(n), -11.2, 11.2)
         # floorplate: the body's bottom end grown 1 mm all round, cut on the curve's local frame
-        fp = px("m_floor", core.rounded([(63.0, -170.0, 2.0), (133.5, -151.0, 2.0), (133.0, -161.0, 2.0), (120.9, -171.1, 3.0),
-                                          (92.9, -178.1, 6.0), (72.4, -183.5, 3.0), (66.0, -181.0, 2.0)], n), -12.2, 12.2)
-        lips = core.box("m_lips", -9.0, 9.0, 41.0, 96.0, -24.0, -19.0)
-        rnd = lathe_y("m_round", [(42.0, 0.0), (42.0, 4.6), (90.0, 4.6), (96.0, 3.0), (104.0, 1.2), (104.5, 0.0)], S(hi, 32, 8), 0.0, -19.5)
-        return [side, fp, lips, rnd]
+        fp = px("m_floor", core.rounded(MAG_FLOOR, n), -12.2, 12.2)
+        return [side, fp, rnd]
     ribs = hi_only(Solid("m_ribs", lambda hi: [px("rib%d" % k, core.rounded(
         [(55.0 + 6.0 * k, -70.0), (61.0 + 6.0 * k, -70.0), (72.0 + 8.0 * k, -150.0), (66.0 + 8.0 * k, -150.0)], 2), sx * 11.2 - 0.3, sx * 11.2 + 0.3)
         for k in range(2) for sx in (-1, 1)]))
@@ -786,7 +810,7 @@ PARTS = [
     Part("trigger", "Trigger", trigger_recipe, 140, chamfer=0.0, voxel=0.08, density=8.0,
          motion=motion("rotate", [0.0, -0.83, -31.74], [-1.0, 0.0, 0.0], 12.0, "deg", test=([0.0, 0.0, -70.0], "aft"))),
     Part("selector", "Selector", selector_recipe, 220, chamfer=0.0, voxel=0.08, density=8.0,
-         motion=motion("rotate", [-13.5, -30.14, -27.08], [1.0, 0.0, 0.0], 180.0, "deg", test=([-13.5, -46.0, -27.08], "down"),
+         motion=motion("rotate", [-13.5, -30.14, -27.08], [1.0, 0.0, 0.0], 180.0, "deg", test=([-13.5, -46.0, -27.08], "forward at AUTO (down at SEMI, 90)"),
                        states={"SAFE": 0, "SEMI": 90, "AUTO": 180})),
     Part("mag_release", "MagRelease", mag_release_recipe, 80, chamfer=0.0, voxel=0.08, density=6.0,
          motion=motion("slide", [14.0, 35.14, -26.88], [-1.0, 0.0, 0.0], 3.0, "mm")),
