@@ -506,8 +506,9 @@ namespace Roomfire.UI.V2
     /// A disabled control always says why without a tap (spec P2, 2.5): in a list row the row's description
     /// line gives the reason (<see cref="RfListRow"/>); a toggle, segmented control, slider, tab list or value
     /// stepper standing on its own gets a reason line right under it instead (a lock glyph and the reason in body copy), as a
-    /// disabled button's sub-line does. The line is the control's next sibling in its parent: the control
-    /// keeps its own tree (a row of items, a track) and its frame, and the line never reads as part of it.
+    /// disabled button's sub-line does. The line is the control's next sibling in its parent (or its plate's,
+    /// when the control sits alone on a plate): the control keeps its own tree (a row of items, a track) and
+    /// its frame, and the line never reads as part of it.
     /// It is placed when the control is on a panel and hidden when the control leaves it.
     /// </summary>
     internal sealed class RfReasonLine
@@ -543,15 +544,32 @@ namespace Roomfire.UI.V2
                 RfDom.Icon(_line, "lock", 0, "rf-reason__icon rf-ic-32").pickingMode = PickingMode.Ignore;
                 _text = RfDom.Text(_line, "", "rf-reason__text rf-t-body");
             }
-            int at = p.hierarchy.IndexOf(control) + 1;
+            // A control framed on its own plate (a slider on a plate) takes the line under the plate, where a
+            // bare control's goes: the choices page drew the slider's reason inside its plate and the segmented
+            // control's under it.
+            var anchor = control;
+            if (p.ClassListContains("rf-plate") && p.hierarchy.parent != null && Alone(p, control))
+            {
+                anchor = p;
+                p = p.hierarchy.parent;
+            }
+            int at = p.hierarchy.IndexOf(anchor) + 1;
             if (_line.hierarchy.parent != p || p.hierarchy.IndexOf(_line) != at)
             {
                 _line.RemoveFromHierarchy();
-                p.hierarchy.Insert(p.hierarchy.IndexOf(control) + 1, _line);
+                p.hierarchy.Insert(p.hierarchy.IndexOf(anchor) + 1, _line);
             }
             _text.text = UiText.Keep(reason);
             RfDom.Direct(_text);
             RfDom.Show(_line, true);
+        }
+
+        /// <summary>True when <paramref name="control"/> is the plate's only child (its reason line aside).</summary>
+        private bool Alone(VisualElement plate, VisualElement control)
+        {
+            foreach (var c in plate.hierarchy.Children())
+                if (c != control && c != _line) return false;
+            return true;
         }
     }
 
@@ -560,7 +578,8 @@ namespace Roomfire.UI.V2
     /// on the right. While the control is disabled, the description line gives its reason, in ink after a
     /// lock (as <c>RfReasonLine</c> under a control on its own), so it reads as a reason, not a description. A field's
     /// label block lines up with the field's top, not the centre of field and message together. A row with a toggle toggles as a whole (with the toggle's own cue). A wide row (a
-    /// segmented control, a slider) puts its control under the text at LARGE and LARGEST text size.
+    /// segmented control, a slider) puts its control under the text at LARGE and LARGEST text size when the two
+    /// do not fit side by side.
     /// </summary>
     [UxmlElement]
     public partial class RfListRow : VisualElement
@@ -601,8 +620,87 @@ namespace Roomfire.UI.V2
             RfDom.SetClass(this, "rf-lrow--reason", _showingReason);
             if (_ctl != null) RfDom.SetClass(this, "rf-lrow--top", _ctl.Q<RfField>() != null);
         }
-        /// <summary>A wide control (segmented, slider): its column is 400 at DEFAULT and stacks under the text when text is larger.</summary>
-        [UxmlAttribute("wide")] public bool Wide { get => _wide; set { _wide = value; RfDom.SetClass(this, "rf-lrow--wide", value); } }
+        /// <summary>A wide control (segmented, slider): its column is 400 at DEFAULT, <see cref="WideColumn"/> at
+        /// LARGE and LARGEST, and it stacks under the text only when the text does not fit beside that column
+        /// (<c>rf-lrow--stack</c>).</summary>
+        [UxmlAttribute("wide")] public bool Wide { get => _wide; set { _wide = value; RfDom.SetClass(this, "rf-lrow--wide", value); FitWide(); } }
+
+        /// <summary>A wide row's control column beside its text at LARGE and LARGEST (Tokens.uss --rf-ctl-w-l).</summary>
+        public static float WideColumn(bool largest) => largest ? 560f : 480f;
+        /// <summary>The gap between a row's text and its control (.rf-lrow__ctl's leading margin).</summary>
+        public const float ControlGap = 32f;
+
+        /// <summary>True while the row's control sits under its text.</summary>
+        public bool Stacked => ClassListContains("rf-lrow--stack");
+
+        private bool _needsStack;
+
+        // At LARGE and LARGEST a wide row stacks its control under its text only when the text does not fit
+        // beside the control column: its name on one line and its description in at most two (settings at LARGE
+        // had stacked rows whose text and control fit with 230 to spare in a 1500 column, two rows of five in
+        // view). The rows of one list go together: if one must stack, its wide siblings stack with it, so the
+        // controls keep one column. Measured on the row's width and the text's own wrap, neither of which moves
+        // with the stacking.
+        private void FitWide()
+        {
+            bool need = false;
+            if (_wide && TextSize(out bool largest))
+            {
+                float row = contentRect.width;
+                if (float.IsNaN(row) || row <= 0f) return;
+                float col = row - ControlGap - WideColumn(largest);
+                need = col <= 0f || OneLine(_name) > col + 0.5f;
+                if (!need && _descRow.resolvedStyle.display != DisplayStyle.None && !string.IsNullOrEmpty(_desc.text))
+                {
+                    float lockW = _lock.resolvedStyle.display != DisplayStyle.None
+                        ? _lock.layout.width + _lock.resolvedStyle.marginLeft + _lock.resolvedStyle.marginRight : 0f;
+                    need = Lines(_desc, col - (float.IsNaN(lockW) ? 0f : lockW)) > 2;
+                }
+            }
+            _needsStack = need;
+            var p = hierarchy.parent;
+            bool stack = need;
+            if (p != null)
+                foreach (var c in p.hierarchy.Children())
+                    if (c is RfListRow r && r._wide && r._needsStack) stack = true;
+            if (p == null) { Stack(stack); return; }
+            foreach (var c in p.hierarchy.Children())
+                if (c is RfListRow r && r._wide) r.Stack(stack);
+        }
+
+        private void Stack(bool on)
+        {
+            if (on != Stacked) RfDom.SetClass(this, "rf-lrow--stack", on);
+        }
+
+        private static float OneLine(Label l)
+        {
+            if (string.IsNullOrEmpty(l.text)) return 0f;
+            var st = l.resolvedStyle;
+            return l.MeasureTextSize(l.text, 0f, MeasureMode.Undefined, 0f, MeasureMode.Undefined).x
+                   + st.paddingLeft + st.paddingRight;
+        }
+
+        private static int Lines(Label l, float width)
+        {
+            if (width <= 0f) return int.MaxValue;
+            var st = l.resolvedStyle;
+            float inner = width - st.paddingLeft - st.paddingRight;
+            float one = l.MeasureTextSize("Ag", 0f, MeasureMode.Undefined, 0f, MeasureMode.Undefined).y;
+            float h = l.MeasureTextSize(l.text, inner, MeasureMode.Exactly, 0f, MeasureMode.Undefined).y;
+            return one > 0f ? Mathf.RoundToInt(h / one) : 1;
+        }
+
+        private bool TextSize(out bool largest)
+        {
+            largest = false;
+            for (VisualElement e = this; e != null; e = e.hierarchy.parent)
+            {
+                if (e.ClassListContains("rf-text--xl")) { largest = true; return true; }
+                if (e.ClassListContains("rf-text--l")) return true;
+            }
+            return false;
+        }
 
         public RfListRow()
         {
@@ -625,7 +723,7 @@ namespace Roomfire.UI.V2
             // Only toggle rows take presses, so a slider or segmented control in a row keeps its pointer.
             // Checked on attach and on every layout, so a toggle added in code after attaching is wired too.
             RegisterCallback<AttachToPanelEvent>(_ => { WireToggle(); RefreshReason(); });
-            RegisterCallback<GeometryChangedEvent>(_ => { WireToggle(); RefreshReason(); });
+            RegisterCallback<GeometryChangedEvent>(_ => { WireToggle(); RefreshReason(); FitWide(); });
         }
 
         private bool _pressWired, _pressOnCtl;

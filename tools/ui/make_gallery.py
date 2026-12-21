@@ -194,7 +194,7 @@ def lobby_screen(primary='<rf:RfButton class="rf-w-3 rf-gal-primary rf-gal-chrom
               <ui:VisualElement class="rf-gal-basemap"><ui:VisualElement class="rf-gal-basemap__line" /><ui:VisualElement class="rf-gal-basemap__a" /><ui:VisualElement class="rf-gal-basemap__b" /></ui:VisualElement>
               <ui:VisualElement class="rf-gal-strip__col">
                 <ui:Label class="rf-t-eyebrow" text="ARENA" />
-                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-eyebrow rf-gal-strip__ineb" text="ARENA" /><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
+                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
                 <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart · fits&#160;&lt;b&gt;6&lt;/b&gt;" />
               </ui:VisualElement>
             </ui:VisualElement>
@@ -235,14 +235,15 @@ page("lobby-screen", "Noa's room", lobby_screen(), utils=LOBBY_UTILS, eyebrow=HO
 page("lobby-dialog", "Noa's room", lobby_screen(), utils=LOBBY_UTILS, eyebrow=HOSTING, overlay="""
 <rf:RfDialog class="rf-overlay--on" title="Close the room?" body="Everyone goes back home. Their kits and names stay." action="Close room" />
 """)
-# The pause sheet (pause_v2): the match keeps running, so it never says PAUSED. It runs from the screen's
+# The pause sheet (pause_v2): the match keeps running, so it never says PAUSED. Its eyebrow breaks in the
+# middle when it must (THE MATCH / KEEPS RUNNING, never THE MATCH KEEPS / RUNNING). It runs from the screen's
 # reading edge to the primary's column (RfShell.ShowSheet frames it on the grid: the safe inset and the
 # 32 margin outside its content, the top band's top and the action bar's bottom), so RESUME, the accent
 # primary, sits where the persistent primary sat, under the thumb, and covers it whole.
 page("lobby-sheet", "Noa's room", lobby_screen(), utils=LOBBY_UTILS, eyebrow=HOSTING, overlay="""
 <ui:VisualElement class="rf-sheet-layer rf-overlay--on">
   <ui:VisualElement class="rf-plate rf-plate--solid rf-gal-pause">
-    <ui:Label class="rf-t-eyebrow" text="THE MATCH KEEPS RUNNING" />
+    <ui:Label class="rf-t-eyebrow" text="THE MATCH KEEPS&#160;RUNNING" />
     <ui:Label class="rf-t-title rf-gal-pause__title" text="TEAM DEATHMATCH" />
     <ui:Label class="rf-t-body" text="4:12 left. You can still be hit. Stand still while you read." />
     <rf:RfButton class="rf-gal-pause__first" variant="Secondary" icon="settings" text="Settings" />
@@ -423,7 +424,7 @@ page("errors", "When something goes wrong", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-stretch">
   <rf:RfErrorCard icon="camera" kind="Full screen" title="Camera is off" body="ROOMFIRE can't see your room. Allow the camera in Settings." action="Open settings" />
   <rf:RfErrorCard icon="host" kind="Sheet" title="{MAYA}'s phone left" body="Holding the room for &lt;b&gt;0:38&lt;/b&gt;. Stay in place." action="Leave room" action-kind="Secondary" progress="0.84" />
-  <rf:RfErrorCard icon="scanret" kind="Banner" title="Sync slipped" body="Shots may miss. Aim at a synced phone." action="Resync" />
+  <rf:RfErrorCard icon="scanret" kind="Banner" title="Sync slipped" body="Shots may miss. Aim at any synced phone." action="Resync" />
   <rf:RfErrorCard icon="clips" kind="Empty" title="No clips yet" body="Turn on recording in Privacy, then play a match." action="Privacy" action-kind="Secondary" />
 </ui:VisualElement>
 """, utils="")
@@ -634,6 +635,23 @@ def lint(xml):
     return bad
 
 
+# Copy a control typesets at runtime (UiText.Keep): an error card's body, whose line at LARGEST holds about 14
+# characters. A no-break unit wider than that is cut inside a word by the text generator (DECISIONS 112), so
+# such copy is rewritten, never left to the generator ("Aim at a synced phone." made "a synced phone.", 15).
+ECARD_BODY = re.compile(r'<rf:RfErrorCard\b[^>]*?\bbody="([^"]*)"')
+ECARD_LINE_CHARS = 14
+
+
+def units_lint(xml):
+    bad = []
+    for m in ECARD_BODY.finditer(xml):
+        kept = re.sub(r"<[^>]*>", "", rfline.keep(html.unescape(m.group(1))))
+        for unit in re.split(r"[ \n]", kept):
+            if len(unit) > ECARD_LINE_CHARS:
+                bad.append((unit.replace("\u00a0", "_"), kept.replace("\u00a0", "_")))
+    return bad
+
+
 def main():
     text = typeset(build())
     old = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else None
@@ -641,6 +659,10 @@ def main():
         bad = lint(old or "")
         for b in bad:
             print("copy lint: a line may break badly in " + json_quote(b) + " (rfline.keep sets it; rerun make_gallery.py)")
+        for unit, body in units_lint(old or ""):
+            print("copy lint: " + json_quote(unit) + f" is one unit of more than {ECARD_LINE_CHARS} characters in the error card body "
+                  + json_quote(body) + ": cut inside a word at LARGEST; rewrite the copy")
+            bad.append(unit)
         if old != text:
             print("Gallery.uxml is out of date: run python3 tools/ui/make_gallery.py")
             return 1

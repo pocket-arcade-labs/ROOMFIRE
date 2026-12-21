@@ -8,7 +8,8 @@
 //    its rf-hit / rf-hitband children), never credited with the row around them;
 //  - layout: text that runs out of its component, text that overlaps other text or a control it is
 //    not part of, a word broken inside (a line break between two letters), and components that leave
-//    the panel;
+//    the panel, and a closing word alone on its line that the keep rule joins (last two words of 11
+//    letters or fewer);
 //  - chrome: content that runs into the persistent chrome: the top band, and on a composed screen
 //    (rf-gal-chrome) the action bar, the persistent primary and the home-indicator inset; an AR plate on
 //    a composed screen that lands on a strip, a seat or another plate;
@@ -26,6 +27,8 @@
 //  - whole items at the clip: an item (card, seat, list row, stepper, toast, error card, AR plate, plate) cut by a
 //    scroll view's clip line or its RfScrollClip's top band, more than 10 units of it in view and 16 or
 //    more hidden (an item taller than the view is cut on a line of its ink instead);
+//  - the end: a list with no MORE cue at rest that moves 16 or more at its end, and a list that hid content
+//    at rest whose end is not seen in the whole view (the band to its natural bottom);
 //  - pinned headers: a team header inside a scroll view's content (it scrolls away with its seats);
 //  - reasons: a disabled control with a reason (data-reason) that draws no line with that reason (its
 //    sub-line, its list row's description or its own reason line);
@@ -141,11 +144,16 @@ function audit(variant) {
     // of its ut-run blocks, which are as wide as the label).
     const all = [];
     const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    // One range per word: a space draws nothing, and a browser hangs the space at a wrapped line's end
+    // past the label's edge (in right-aligned text, past the row), where TextCore draws no glyph.
     for (let t = walk.nextNode(); t; t = walk.nextNode()) {
       if (t.parentElement.closest('ut-label') !== e) continue;
-      const range = document.createRange();
-      range.selectNodeContents(t);
-      all.push(...range.getClientRects());
+      for (const m of t.data.matchAll(/[^\s]+/gu)) {
+        const range = document.createRange();
+        range.setStart(t, m.index);
+        range.setEnd(t, m.index + m[0].length);
+        all.push(...range.getClientRects());
+      }
     }
     const cs = clips(e);
     return all.map(r => {
@@ -183,6 +191,34 @@ function audit(variant) {
         prevTop = r.top; prevCh = ch;
       }
     }
+  }
+  // No closing word stands alone that UiText.Keep joins (DECISIONS 110): in a paragraph of three or more
+  // words whose last two hold at most 11 letters together (punctuation not counted), the last word never
+  // starts a line of its own ("Aim at a synced / phone." had counted the period and was left apart).
+  for (const e of labels) {
+    if (e.closest('.rf-gal-ref')) continue;
+    const text = e.textContent;
+    const para = text.split('\n').pop();
+    const words = para.split(/[\s\u00a0]+/).filter(w => w);
+    if (words.length < 3) continue;
+    const letters = (words[words.length - 2] + words[words.length - 1]).replace(/[^\p{L}\p{N}]/gu, '').length;
+    if (letters > 11) continue;
+    // the tops of the last word's first letter and the word before's last letter
+    const nodes = [];
+    const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) if (t.parentElement.closest('ut-label') === e) nodes.push(t);
+    const chars = [];
+    for (const t of nodes) for (let i = 0; i < t.textContent.length; i++) chars.push([t, i, t.textContent[i]]);
+    let k = chars.length - 1;
+    while (k >= 0 && /[\s\u00a0]/.test(chars[k][2])) k--;
+    while (k >= 0 && !/[\s\u00a0]/.test(chars[k][2])) k--;
+    const first = k + 1;
+    while (k >= 0 && /[\s\u00a0]/.test(chars[k][2])) k--;
+    if (k < 0 || first >= chars.length) continue;
+    // a line apart, not a few units (a bold digit in its own run sits a little lower on the same line)
+    const box = ([t, i]) => { const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + 1); return r.getClientRects()[0] || null; };
+    const a = box(chars[k]), b = box(chars[first]);
+    if (a && b && b.top > a.top + 0.5 * a.height) out.layout.push(`closing word alone on its line: ${short(e)}`);
   }
   // A component inside another (a tag in a seat, a button in a card) stays inside it.
   for (const e of document.querySelectorAll('#rf-panel *')) {
@@ -355,6 +391,25 @@ function audit(variant) {
       if (seen > 10) out.layout.push(`${name(it)} ${short(it)} cut at the clip (${seen.toFixed(0)} of its paint in view, ${hiddenPart.toFixed(0)} hidden)`);
     }
   }
+  // 13b. The end (UiV2SnapshotTests.Ends asserts the same on the device's captures): a list that shows all of
+  // it at rest (no MORE cue) does not move 16 or more at its end (modes had padded a whole row and scrolled the
+  // selected mode under the band into blank space), and a list that hid content at rest shows its end in the
+  // whole view, the band to its natural bottom, not in the rest clip with the cue's band left blank.
+  for (const c of document.querySelectorAll('ut-rfscrollclip')) {
+    let sv = c.previousElementSibling;
+    while (sv && !sv.classList.contains('unity-scroll-view')) sv = sv.previousElementSibling;
+    if (!sv || !visible(sv) || c.dataset.natural === undefined) continue;
+    const vp = sv.querySelector(':scope > .unity-scroll-view__content-viewport');
+    const off = vp.scrollTop || 0;
+    if (off < 0.5) continue;
+    if (c.dataset.hides !== '1') {
+      if (off >= 16) out.layout.push(`${name(sv)} showed all of it at rest yet moved ${off.toFixed(0)} at its end`);
+      continue;
+    }
+    const view = vp.getBoundingClientRect().height;
+    if (off >= vp.scrollHeight - vp.clientHeight - 0.5 && (c.dataset.atEnd !== '1' || Math.abs(view - parseFloat(c.dataset.natural)) > 2))
+      out.layout.push(`${name(sv)} keeps its rest clip at its end (${view.toFixed(0)} of a ${parseFloat(c.dataset.natural).toFixed(0)} view)`);
+  }
   // 14. A team header stays pinned over its seats: never inside the scroll view's content.
   for (const h of document.querySelectorAll('.rf-thd')) {
     if (visible(h) && h.closest('.unity-scroll-view__content-container')) out.layout.push(`team header ${short(h)} scrolls with its seats`);
@@ -365,7 +420,9 @@ function audit(variant) {
   for (const e of document.querySelectorAll('[data-reason]')) {
     if (!visible(e)) continue;
     const want = norm(e.dataset.reason);
-    const scope = e.closest('ut-rflistrow') || e.parentElement;
+    // a control alone on a plate has its reason line under the plate (RfReasonLine)
+    const host = e.parentElement, plated = host.classList.contains('rf-plate') && host.children.length === 1;
+    const scope = e.closest('ut-rflistrow') || (plated ? host.parentElement : host);
     const said = [...scope.querySelectorAll('ut-label')].some(l => visible(l) && (norm(l.textContent) === want || (e.contains(l) && l.dataset.subShort)));
     if (!said) out.layout.push(`disabled ${name(e)} does not say why ("${e.dataset.reason}")`);
   }

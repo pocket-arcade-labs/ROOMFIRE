@@ -266,13 +266,8 @@
 /* LARGEST stacks the eyebrow, the title row and the rule. Not the wrapping row: there Unity put the rule
    (width 100%) on the title row's line and squeezed the title to one letter a line */
 .rf-text--xl .rf-gal-strips .rf-gal-strip__col, .rtl.rf-text--xl .rf-gal-strips .rf-gal-strip__col { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
-/* ... except the arena's eyebrow, which goes before its short title (ARENA  BASES SET): one line less, so
-   the strip goes by whole under a scrolled list's top band (stacked it was taller than the view under the
-   band, and at the end its eyebrow scrolled under the band) */
-.rf-gal-strip__ineb { display: none; margin-right: 16px; }
-.rtl .rf-gal-strip__ineb { margin-right: 0; margin-left: 16px; }
-.rf-text--xl .rf-gal-strip-arena .rf-gal-strip__ineb { display: flex; }
-.rf-text--xl .rf-gal-strip-arena .rf-gal-strip__col > .rf-t-eyebrow { display: none; }
+/* ... in both strips: MODE over TEAM DEATHMATCH ... CHANGE ›, ARENA over BASES SET (round 4 had put only
+   the arena's eyebrow on its title line, and the two strips read as two layouts) */
 .rf-text--l .rf-gal-strip-mode, .rf-text--xl .rf-gal-strip-mode,
 .rf-text--l .rf-gal-strip-arena, .rf-text--xl .rf-gal-strip-arena { min-height: 96px; }
 /* 24 above the bar: PanelSettings' match 0.5 is a linear blend, so the 2340 iPhone's panel is 2109x973.5 (not

@@ -50,9 +50,10 @@ namespace Roomfire.UI.V2
                 var item = RfDom.El(_scroll, "rf-licences__item");
                 RfDom.Text(item, UiText.Caps(heading), "rf-licences__head rf-t-label");
                 // One label per paragraph, reflowed (no 70-column wrap, no rules of dashes): it reads as a
-                // finished screen, and no single label carries 11k characters of glyphs.
+                // finished screen, and no single label carries 11k characters of glyphs. Typeset as all copy
+                // is (UiText.Keep): "the License." never stands alone on a paragraph's last line.
                 foreach (var para in UiText.ReflowLicence(text.text))
-                    RfDom.Text(item, para, "rf-licences__text rf-t-body");
+                    RfDom.Text(item, UiText.Keep(para), "rf-licences__text rf-t-body");
             }
         }
     }

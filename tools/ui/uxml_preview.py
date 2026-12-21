@@ -145,10 +145,27 @@ def clip_name(raw, mx=10):
     return "\u2068" + n + "\u2069" if any(0x590 <= ord(c) <= 0x5FF for c in n) else n
 
 
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+          "November", "December")
+
+
+def glue_dates(p):
+    """UiText.GlueDates: no-break spaces join a date's day, month and year (26 February 2007)."""
+    words = p.split(" ")
+    gaps = [False] * len(words)
+    for w in range(len(words) - 2):
+        if (re.fullmatch(r"[0-9]{1,2}", words[w]) and words[w + 1] in MONTHS
+                and re.fullmatch(r"[0-9]{4}[,.;:)]?", words[w + 2])):
+            gaps[w] = gaps[w + 1] = True
+    if not any(gaps):
+        return p
+    return "".join(words[w] + (("\u00a0" if gaps[w] else " ") if w + 1 < len(words) else "") for w in range(len(words)))
+
+
 def reflow_licence(text):
     """UiText.ReflowLicence: paragraphs joined back from the hard wrap (however deep the source indents
     them), rules dropped; a list item or a line left of its paragraph's first line starts a paragraph; a
-    word joiner after each slash and hyphen of a web address."""
+    word joiner after each slash and hyphen of a web address; no-break spaces inside a date."""
     paras, cur = [], []
     first = [0]
 
@@ -156,7 +173,8 @@ def reflow_licence(text):
         p = " ".join(cur).strip()
         cur.clear()
         if p and not all(c in "-=_* " for c in p):
-            paras.append(" ".join(re.sub(r"([/-])(?=.)", "\\1\u2060", w) if "://" in w else w for w in p.split(" ")))
+            p = " ".join(re.sub(r"([/-])(?=.)", "\\1\u2060", w) if "://" in w else w for w in p.split(" "))
+            paras.append(glue_dates(p))
     for raw in text.replace("\r\n", "\n").split("\n"):
         line = raw.rstrip()
         t = line.strip()
@@ -557,8 +575,10 @@ def x_RfProgressStepper(a):
         ck = icon(s, "check", 0, "rf-ic-32")
         if not k < step:
             ck.style["visibility"] = "hidden"
-        label(s, caps(name), "rf-pstep__text rf-t-label")
+        t = label(s, caps(name), "rf-pstep__text rf-t-label")
         if k == 2:
+            # RfProgressStepper.FitSyncWidth: as wide as its wider word, SYNCING or SYNCED
+            t.attrs["data-widest"] = json.dumps([caps(S("join.step.syncing")), caps(S("join.step.synced"))])
             v = 0 if step < 2 else min(12, max(0, i(a, "sync", 0))) if step == 2 else 12
             n.add(x_RfMeter({"value": str(v)})).cls("rf-pstep__meter")
     return n
@@ -855,7 +875,7 @@ def x_RfLicences(a):
         item.attrs["data-ut-lp"] = "2"  # _scroll.Add(item): the ScrollView is its logical parent
         label(item, caps(head), "rf-licences__head rf-t-label")
         for para in reflow_licence(open(path, encoding="utf-8").read()):
-            label(item, para, "rf-licences__text rf-t-body")
+            label(item, keep(para), "rf-licences__text rf-t-body")  # typeset as all copy (RfLicences)
     n.add(x_RfScrollFade({}))
     return n
 
@@ -886,7 +906,7 @@ def attach_fixups(n, in_row=False):
     """What the C# controls do on AttachToPanel: a list row holding a toggle toggles as a whole; a row whose
     control is disabled says why in its description (RfListRow.RefreshReason); a field row lines its label
     up with the field (rf-lrow--top); a disabled toggle, segmented control or slider outside a row gets a
-    reason line right after it (RfReasonLine). Every disabled control with a reason carries data-reason, so
+    reason line right after it, or after its plate when it sits alone on one (RfReasonLine). Every disabled control with a reason carries data-reason, so
     the gate can check the reason is drawn."""
     if n.type == "RfListRow" and any(c.type == "RfToggle" for c in n.content.children):
         n.cls("rf-lrow--toggle").cls("rf-pressable")
@@ -900,12 +920,19 @@ def attach_fixups(n, in_row=False):
             n.cls("rf-lrow--reason")
         n.cls("rf-lrow--top", _find(n.content, ("RfField",)) is not None)
     row = in_row or n.type == "RfListRow"
+    # A control framed on its own plate (the gallery's slider sample) takes its reason line under the plate,
+    # where a bare control's goes (RfReasonLine.Sync).
+    plated = "rf-plate" in n.classes and len(n.children) == 1
     for c in list(n.children):
         reason = getattr(c, "disabled_reason", None)
         if reason:
             c.attrs["data-reason"] = reason
-            if not row:
+            if not row and not plated:
                 n.children.insert(n.children.index(c) + 1, reason_line(reason))
+        inner = c.children[0] if "rf-plate" in c.classes and len(c.children) == 1 else None
+        inner_reason = getattr(inner, "disabled_reason", None) if inner is not None else None
+        if inner_reason and not row:
+            n.children.insert(n.children.index(c) + 1, reason_line(inner_reason))
         attach_fixups(c, row)
 
 
@@ -1562,7 +1589,7 @@ function clipEdge(spans, t) {
 function clipNext(spans, t) {
   let next = Infinity;
   for (const [a] of spans) if (a >= t - 0.5 && a < next) next = a;
-  return next === Infinity ? t : Math.max(t, next);
+  return next;
 }
 const CLIP_TOP_BAND = 48, CLIP_CUE_W = 96, CLIP_CUE_H = 40, CLIP_CUE_AIR = 8;
 function scrollClip(c) {
@@ -1590,41 +1617,40 @@ function scrollClip(c) {
   }
   let cut = clipSnap(ink.concat(items), natural, natural);
   const limit = natural - CLIP_CUE_BAND;
-  if (bottom - offset - cut >= CLIP_MIN_HIDDEN && limit >= natural * 0.5) {
+  if (bottom - cut >= CLIP_MIN_HIDDEN && limit >= natural * 0.5) {
     let whole = clipSnap(ink.concat(boxes), limit, natural);
     if (whole >= natural) whole = clipSnap(ink.concat(items), limit, natural);
     if (whole < natural) cut = whole;
   }
-  const margin = Math.max(0, natural - cut);
-  c.dataset.applied = margin.toFixed(2);
-  c.dataset.clip = cut.toFixed(2);
+  const hides = bottom - cut >= CLIP_MIN_HIDDEN;
+  const restMargin = Math.max(0, natural - cut);
+  c.dataset.hides = hides ? '1' : '0';
+  c.dataset.restMargin = restMargin.toFixed(2);
+  c.dataset.natural = natural.toFixed(2);
   c.dataset.bottom = bottom.toFixed(2);
-  vp.style.marginBottom = margin + 'px';
-  // The end pad: the last scroll position puts an item's edge under the top band, at most 8 below it, or,
-  // for a scroll too short for the band, on the top itself.
+  // RfScrollClip.Pad: the end is seen in the whole view (the band to the natural bottom). Only a list whose
+  // rest view hides content, 16 or more from its end, is padded, so that its last scroll position puts an
+  // item's edge under the top band, at most 8 below it.
   const base = c.dataset.basePad !== undefined ? parseFloat(c.dataset.basePad) : px(getComputedStyle(cc).paddingBottom);
   c.dataset.basePad = base;
   const height = end + base + px(getComputedStyle(cc).borderBottomWidth);
-  const max = height - cut;
+  const max = height - natural;
   let pad = 0;
-  if (max > 0.5 && cut > CLIP_CUE_BAND) {
+  if (hides && max >= CLIP_MIN_HIDDEN && natural > CLIP_CUE_BAND) {
     // Every item whole or out of view; only a last item taller than the view under the band is cut on ink.
-    const bandEnd = t => t < end - 0.5 && Math.max(max, t - CLIP_CUE_BAND) >= CLIP_MIN_HIDDEN;
     let spans = boxes.concat(ink);
     let t = clipNext(spans, clipEdge(spans, max + CLIP_TOP_BAND));
-    if (!bandEnd(t)) {
-      spans = boxes.filter(([a, b]) => b - a <= cut - CLIP_CUE_BAND + 0.5).concat(ink);
+    if (!(t < end - 0.5)) {
+      spans = boxes.filter(([a, b]) => b - a <= natural - CLIP_CUE_BAND + 0.5).concat(ink);
       t = clipNext(spans, clipEdge(spans, max + CLIP_TOP_BAND));
     }
-    if (bandEnd(t)) pad = Math.max(0, t - CLIP_CUE_BAND - max);
-    else {
-      t = clipEdge(spans, max);
-      pad = t - max;
-      if (pad > cut * 0.5) pad = 0;
-    }
+    if (t < end - 0.5) pad = Math.max(0, t - CLIP_CUE_BAND - max);
   }
   c.dataset.endPad = pad.toFixed(2);
+  c.dataset.maxEnd = (max + pad).toFixed(2);
   cc.style.paddingBottom = (base + pad) + 'px';
+  vp.style.marginBottom = restMargin + 'px';
+  c.dataset.applied = restMargin.toFixed(2);
   // Laid over the viewport's natural box: the top band across its top, the cue at its foot on the ink's centre.
   const pr = c.parentElement.getBoundingClientRect(), pcs = getComputedStyle(c.parentElement);
   const v = vp.getBoundingClientRect();
@@ -1638,17 +1664,28 @@ function scrollClip(c) {
   cueEl.style.top = (natural - CLIP_CUE_AIR - CLIP_CUE_H) + 'px';
   clipCues(c);
 }
-// RfScrollClip.ShowCue: the MORE cue while content waits below (and the band holds it), the top band while
-// the view is scrolled at least 16.
+// RfScrollClip.Apply and ShowCue: scrolled to the position that shows the content's end at the view's natural
+// bottom, a list that hid content at rest lets its clip go (the scroll clamps to that end, as Unity's scroller
+// does), so its end runs from the band to the natural bottom; then the MORE cue while content waits below
+// (and the band holds it), the top band while the view is scrolled at least 16.
 function clipCues(c) {
   let sv = c.previousElementSibling;
   while (sv && !sv.classList.contains('unity-scroll-view')) sv = sv.previousElementSibling;
   const vp = sv && sv.querySelector(':scope > .unity-scroll-view__content-viewport');
-  if (!vp) return;
-  const offset = vp.scrollTop || 0;
-  const more = parseFloat(c.dataset.bottom) - offset - parseFloat(c.dataset.clip) >= CLIP_MIN_HIDDEN;
+  if (!vp || c.dataset.natural === undefined) return;
+  let offset = vp.scrollTop || 0;
+  // A list that shows all of it at rest scrolls no further than its last plate's foot (RfScrollClip.Apply).
+  const cap = Math.max(0, parseFloat(c.dataset.bottom) - parseFloat(c.dataset.natural));
+  if (c.dataset.hides !== '1' && offset > cap + 0.5) vp.scrollTop = offset = cap;
+  const released = c.dataset.hides === '1' && offset >= parseFloat(c.dataset.maxEnd) - 0.5;
+  const margin = released ? 0 : parseFloat(c.dataset.restMargin);
+  vp.style.marginBottom = margin + 'px';
+  c.dataset.applied = margin.toFixed(2);
+  c.dataset.atEnd = released ? '1' : '0';
+  offset = vp.scrollTop || 0;
+  const more = parseFloat(c.dataset.bottom) - offset - (parseFloat(c.dataset.natural) - margin) >= CLIP_MIN_HIDDEN;
   c.dataset.more = more ? '1' : '0';
-  const cue = more && parseFloat(c.dataset.applied) >= CLIP_CUE_BAND - 0.5;
+  const cue = more && margin >= CLIP_CUE_BAND - 0.5;
   c.querySelector(':scope > .rf-scrollclip__cue').style.display = cue ? '' : 'none';
   c.querySelector(':scope > .rf-scrollclip__top').style.display = offset >= CLIP_MIN_HIDDEN ? '' : 'none';
 }
@@ -1680,6 +1717,64 @@ function fitEyebrow(l) {
   const cs = getComputedStyle(l);
   const width = l.getBoundingClientRect().width - px(cs.paddingLeft) - px(cs.paddingRight);
   run.textContent = textWidth(l, full) <= width + 0.5 ? full : groups.join('\\n');
+}
+// RfListRow.FitWide: at LARGE and LARGEST a wide row's control column is 480 (LARGE) or 560 (LARGEST) beside its
+// text, and the row stacks its control under its text only when the text does not fit beside that column: its
+// name on one line and its description in at most two. If one wide row of a list must stack, its wide
+// siblings stack with it.
+const CONTROL_GAP = 32;
+const block = document.createElement('div');
+block.style.cssText = 'position:absolute;left:-99999px;top:0;white-space:normal;visibility:hidden;overflow-wrap:break-word';
+function textLines(label, text, width) {
+  if (width <= 0) return Infinity;
+  if (!block.parentNode) document.body.appendChild(block);
+  const cs = getComputedStyle(label);
+  for (const k of ['fontFamily', 'fontWeight', 'fontStretch', 'fontSize', 'letterSpacing', 'lineHeight', 'fontFeatureSettings', 'fontVariantLigatures'])
+    block.style[k] = cs[k];
+  block.style.width = (width - px(cs.paddingLeft) - px(cs.paddingRight)) + 'px';
+  block.textContent = 'Ag';
+  const one = block.getBoundingClientRect().height;
+  block.textContent = text;
+  return one > 0 ? Math.round(block.getBoundingClientRect().height / one) : 1;
+}
+function wideNeed(row) {
+  const larger = row.closest('.rf-text--l, .rf-text--xl');
+  if (!larger) return false;
+  const largest = larger.classList.contains('rf-text--xl');
+  const cs = getComputedStyle(row);
+  const width = row.getBoundingClientRect().width - px(cs.paddingLeft) - px(cs.paddingRight) - px(cs.borderLeftWidth) - px(cs.borderRightWidth);
+  if (!(width > 0)) return null;  // not laid out (a page not shown): FitWide waits for its layout
+  const col = width - CONTROL_GAP - (largest ? 560 : 480);
+  const name = row.querySelector('.rf-lrow__name'), desc = row.querySelector('.rf-lrow__desc');
+  const descRow = row.querySelector('.rf-lrow__descrow'), lock = row.querySelector('.rf-lrow__lock');
+  if (col <= 0) return true;
+  if (name && name.textContent) {
+    const ncs = getComputedStyle(name);
+    if (textWidth(name, name.textContent) + px(ncs.paddingLeft) + px(ncs.paddingRight) > col + 0.5) return true;
+  }
+  if (shown(descRow) && desc && desc.textContent)
+    return textLines(desc, desc.textContent, col - (shown(lock) ? outerW(lock) : 0)) > 2;
+  return false;
+}
+function wideFitAll() {
+  const lists = new Map();
+  for (const r of document.querySelectorAll('.rf-lrow--wide')) {
+    const p = r.parentElement;
+    if (!lists.has(p)) lists.set(p, []);
+    lists.get(p).push(r);
+  }
+  for (const rows of lists.values()) {
+    const need = rows.map(wideNeed);
+    if (need.some(n => n === null)) continue;
+    const stack = need.some(n => n);
+    for (const r of rows) r.classList.toggle('rf-lrow--stack', stack);
+  }
+}
+// RfProgressStepper.FitSyncWidth: the third step's label is as wide as its wider word.
+function fitWidest(l) {
+  const cs = getComputedStyle(l);
+  const w = Math.max(...JSON.parse(l.dataset.widest).map(t => textWidth(l, t)));
+  l.style.minWidth = Math.ceil(w + px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth)) + 'px';
 }
 // RfErrorCard.FitTitle: the name keeps the most letters for which its word fits the title's line.
 function fitTitle(t) {
@@ -1716,6 +1811,8 @@ window.rfLayout = () => {
   for (let pass = 0; pass < 2; pass++) for (const s of document.querySelectorAll('.rf-seat')) seatFit(s);
   for (const s of document.querySelectorAll('.rf-btn__sub[data-sub-short]')) fitSub(s);
   for (const b of document.querySelectorAll('.rf-btn')) fitLabel(b);
+  wideFitAll();
+  for (const l of document.querySelectorAll('[data-widest]')) fitWidest(l);
   for (let pass = 0; pass < 2; pass++) for (const c of document.querySelectorAll('ut-rfscrollclip')) scrollClip(c);
   for (const sv of document.querySelectorAll('.unity-scroll-view')) scrollers(sv);
   for (const f of document.querySelectorAll('ut-rfscrollfade')) fade(f);

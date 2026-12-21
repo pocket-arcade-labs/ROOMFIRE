@@ -258,7 +258,8 @@ namespace Roomfire.Core
             return HasRtl(n) ? IsolateName(n) : n;
         }
 
-        /// <summary>Most letters the last two words of a paragraph may hold together and still be kept on one line by <see cref="Keep"/>.</summary>
+        /// <summary>Most letters (and digits; punctuation is not counted) the last two words of a paragraph may hold
+        /// together and still be kept on one line by <see cref="Keep"/>.</summary>
         public const int KeepLastWords = 11;
 
         /// <summary>
@@ -284,8 +285,8 @@ namespace Roomfire.Core
         /// characters: a control's or a screen's name is one unit ("Open FACE BLUR in ...", never "FACE" /
         /// "BLUR");</item>
         /// <item>between the last two words of a paragraph of three or more words, when they hold at most
-        /// <see cref="KeepLastWords"/> letters together: no orphan ("CAPTURE / THE FLAG", "at the end of the
-        /// / match.").</item>
+        /// <see cref="KeepLastWords"/> letters together (letters and digits: punctuation is not counted): no
+        /// orphan ("CAPTURE / THE FLAG", "at the end of the / match.").</item>
         /// </list>
         /// Rich-text tags ("&lt;b&gt;30&lt;/b&gt; downs") and isolate marks are skipped when the words are
         /// read, and every paragraph ("\n") is set on its own. Idempotent: typeset copy comes back unchanged
@@ -428,7 +429,9 @@ namespace Roomfire.Core
                 }
                 if (!inWord && words == 2) { words = 3; break; } // a third word from the end: enough to know
                 inWord = true;
-                if (words < 2) letters++;
+                // Letters (and digits) only: "synced phone." is 11, the period aside (it had counted 12, and
+                // "phone." stood alone on the errors banner's last line).
+                if (words < 2 && char.IsLetterOrDigit(c[k])) letters++;
             }
             if (inWord) words++;
             if (words < 3 || gap < 0 || gapSpaces != 1 || c[gap] != ' ') return;
@@ -445,7 +448,8 @@ namespace Roomfire.Core
         /// into lines, however deep the source indents its paragraphs), rules of dashes or equals signs
         /// dropped, one blank line between paragraphs. A line that starts a list item ("1.", "-", "a)",
         /// "(a)") or sits left of its paragraph's first line (a centred heading) starts a paragraph of its
-        /// own. A web address never breaks inside: a word joiner follows each of its slashes and hyphens.
+        /// own. A web address never breaks inside: a word joiner follows each of its slashes and hyphens. A
+        /// date (26 February 2007) never breaks: no-break spaces join its day, month and year.
         /// </summary>
         public static string[] ReflowLicence(string text)
         {
@@ -460,7 +464,7 @@ namespace Roomfire.Core
                 if (p.Length == 0) return;
                 bool rule = true;
                 foreach (char c in p) if (c != '-' && c != '=' && c != '_' && c != '*' && c != ' ') { rule = false; break; }
-                if (!rule) paras.Add(GlueAddresses(p));
+                if (!rule) paras.Add(GlueDates(GlueAddresses(p)));
             }
             foreach (var raw in text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
             {
@@ -496,6 +500,50 @@ namespace Roomfire.Core
             if (!t.StartsWith("(") || close < 2 || close > 5) return false;
             for (int k = 1; k < close; k++) if (!char.IsLetterOrDigit(t[k])) return false;
             return true;
+        }
+
+        private static readonly string[] Months =
+        {
+            "January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+            "November", "December",
+        };
+
+        // No-break spaces inside a date, day month year: the licence page had split "26 February / 2007" at
+        // LARGEST.
+        internal static string GlueDates(string p)
+        {
+            var words = p.Split(' ');
+            if (words.Length < 3) return p;
+            bool glued = false;
+            var gaps = new bool[words.Length];
+            for (int w = 0; w + 2 < words.Length; w++)
+            {
+                if (!IsDay(words[w]) || Array.IndexOf(Months, words[w + 1]) < 0 || !IsYear(words[w + 2])) continue;
+                gaps[w] = gaps[w + 1] = glued = true;
+            }
+            if (!glued) return p;
+            var sb = new StringBuilder(p.Length);
+            for (int w = 0; w < words.Length; w++)
+            {
+                sb.Append(words[w]);
+                if (w + 1 < words.Length) sb.Append(gaps[w] ? '\u00A0' : ' ');
+            }
+            return sb.ToString();
+        }
+
+        private static bool IsDay(string w)
+        {
+            if (w.Length < 1 || w.Length > 2) return false;
+            foreach (char c in w) if (c < '0' || c > '9') return false;
+            return true;
+        }
+
+        // a year of four digits, its sentence's stop or comma after it
+        private static bool IsYear(string w)
+        {
+            int n = 0;
+            while (n < w.Length && w[n] >= '0' && w[n] <= '9') n++;
+            return n == 4 && (n == w.Length || (n + 1 == w.Length && ",.;:)".IndexOf(w[n]) >= 0));
         }
 
         // A word joiner (U+2060, an empty glyph in every face) after each slash and hyphen of a web address.

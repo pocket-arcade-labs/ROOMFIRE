@@ -27,16 +27,22 @@ namespace Roomfire.UI.V2
     /// than its cards put it 85 units off the card it signalled). The cue hides once the view is
     /// scrolled to its end.</item>
     /// <item>Scrolled at least <see cref="MinHidden"/>, the top band covers the view's top
-    /// <see cref="TopBand"/> units (solid, so what scrolls under it is hidden, never shown cut), and the
-    /// content's end takes just enough padding that its last scroll position puts an item's edge at most
-    /// <see cref="CueBand"/> under the view's top: the band, up to 8 of air, then a whole item. The edge is
-    /// an item's edge (names-2 at LARGEST cut an error card in half where the pad had snapped to a line of
-    /// its text, and the pad had been dropped as more than half the view); only when the last item is
-    /// taller than the view under the band is it cut, on a line of its ink.</item>
-    /// <item>It is worked out on layout (GeometryChangedEvent), not on scroll: while the content moves
-    /// the clip line stays where it is; only the cues follow the scroll. It never moves the cut up by more
-    /// than half the viewport: whole items give way to ink first, and then it cuts as the viewport
-    /// does.</item>
+    /// <see cref="TopBand"/> units (solid, so what scrolls under it is hidden, never shown cut).</item>
+    /// <item>The end, of a list whose rest view hides content: the view runs from the band to its natural
+    /// bottom (the clip line and the cue's band are let go once the scroll reaches the position that shows
+    /// the content's end at that bottom), so it shows the most whole items that fit; the content's end takes
+    /// just enough padding that its last scroll position puts an item's edge at most <see cref="CueBand"/>
+    /// under the view's top: the band, up to 8 of air, then a whole item. The edge is an item's edge
+    /// (names-2 at LARGEST cut an error card in half where the pad had snapped to a line of its text); only
+    /// when the last item is taller than the view under the band is it cut, on a line of its ink. An end
+    /// less than <see cref="MinHidden"/> away takes no band and no padding. A list whose rest view hides
+    /// nothing (all of it in view, a few units of margin past it) takes no padding and scrolls no further
+    /// than its last plate's foot: padded to an item's edge, its end had scrolled its whole first row, the
+    /// selected mode, into blank space.</item>
+    /// <item>It is worked out on layout (GeometryChangedEvent) for the view at rest, not on scroll: while
+    /// the content moves the clip line stays where it is; only the cues, and the end's letting go of the
+    /// clip, follow the scroll. It never moves the cut up by more than half the viewport: whole items give
+    /// way to ink first, and then it cuts as the viewport does.</item>
     /// </list>
     /// Put it right after the ScrollView, in the same parent (it lays itself over the viewport's natural
     /// box and takes no picks). It works on one plate too (a mode's detail panel): the viewport's margin
@@ -72,8 +78,9 @@ namespace Roomfire.UI.V2
         private readonly List<Vector2> _all = new List<Vector2>();
         private readonly VisualElement _cue, _top;
         private ScrollView _scroll;
-        private float _applied, _pad, _basePad = float.NaN, _contentBottom, _contentEnd, _clip, _natural;
+        private float _applied, _restMargin, _pad, _basePad = float.NaN, _contentBottom, _contentEnd, _natural, _maxEnd;
         private float _inkLeft, _inkRight;
+        private bool _hides, _released;
 
         public RfScrollClip()
         {
@@ -95,7 +102,8 @@ namespace Roomfire.UI.V2
             RegisterCallback<DetachFromPanelEvent>(_ => Unbind());
         }
 
-        /// <summary>How far the clip line sits above the viewport's natural bottom now, in panel units.</summary>
+        /// <summary>How far the clip line sits above the viewport's natural bottom now, in panel units
+        /// (0 once the end has let the clip go).</summary>
         public float Raised => _applied;
 
         /// <summary>True while at least <see cref="MinHidden"/> units of content wait below the clip line.</summary>
@@ -106,6 +114,16 @@ namespace Roomfire.UI.V2
 
         /// <summary>True while the top band is drawn (the view is scrolled at least <see cref="MinHidden"/>).</summary>
         public bool TopShown { get; private set; }
+
+        /// <summary>True when the view at rest (scrolled 0) hides <see cref="MinHidden"/> or more of its content
+        /// below the clip line: only then does the end take padding and let the clip go.</summary>
+        public bool HidesAtRest => _hides;
+
+        /// <summary>True while the scroll is at the end and the view runs to its natural bottom.</summary>
+        public bool AtEnd => _released;
+
+        /// <summary>The viewport's natural height (its box's), whatever the clip.</summary>
+        public float Natural => _natural;
 
         /// <summary>The padding added at the content's end so its last scroll position starts on an item's edge.</summary>
         public float EndPad => _pad;
@@ -135,8 +153,10 @@ namespace Roomfire.UI.V2
             _scroll.contentContainer.style.paddingBottom = StyleKeyword.Null;
             _scroll = null;
             _applied = 0f;
+            _restMargin = 0f;
             _pad = 0f;
             _basePad = float.NaN;
+            _hides = _released = false;
             MoreBelow = CueShown = TopShown = false;
             RfDom.Show(_cue, false);
             RfDom.Show(_top, false);
@@ -145,8 +165,9 @@ namespace Roomfire.UI.V2
         private void OnGeometry(GeometryChangedEvent _) => Refresh();
         private void OnScrolled(float _) => ShowCue();
 
-        /// <summary>Moves the viewport's bottom edge off any ink it cuts (or back to its natural place),
-        /// pads the content's end, and places the cues.</summary>
+        /// <summary>Works out the clip line for the view at rest (off any ink it would cut, items whole and
+        /// the cue's band kept while content waits below), pads the content's end, lets the clip go at the
+        /// end, and places the cues.</summary>
         public void Refresh()
         {
             if (_scroll == null) return;
@@ -162,8 +183,10 @@ namespace Roomfire.UI.V2
             if (float.IsNaN(natural) || natural <= 0f) return;
             _natural = natural;
             var vb = vp.worldBound;
-            float top = vb.yMin;
-            float offset = _scroll.scrollOffset.y;
+            // Spans in the content's own space: where they sit in the view at rest, whatever the scroll now
+            // (the content container's own top, less its place in the viewport, is the view's top at rest).
+            var cw = cc.worldBound;
+            float top = float.IsNaN(cw.yMin) ? vb.yMin - _scroll.scrollOffset.y : cw.yMin - cc.layout.yMin;
             _ink.Clear();
             _inkItems.Clear();
             _boxes.Clear();
@@ -183,13 +206,13 @@ namespace Roomfire.UI.V2
             }
             _contentBottom = bottom;
             _contentEnd = end;
-            // First as if nothing waited below: off the ink, an item from its first ink to its last.
+            // At rest, first as if nothing waited below: off the ink, an item from its first ink to its last.
             _all.Clear();
             _all.AddRange(_ink);
             _all.AddRange(_inkItems);
             float cut = Snap(_all, natural);
             float limit = natural - CueBand;
-            if (bottom - offset - cut >= MinHidden && limit >= natural * 0.5f)
+            if (bottom - cut >= MinHidden && limit >= natural * 0.5f)
             {
                 // Content waits below: whole items only, and the cue's band under them.
                 _all.Clear();
@@ -206,69 +229,78 @@ namespace Roomfire.UI.V2
                 }
                 if (whole < natural) cut = whole;
             }
-            _clip = cut;
-            float margin = Mathf.Max(0f, natural - cut);
-            if (Mathf.Abs(margin - _applied) >= 0.5f)
-            {
-                _applied = margin;
-                vp.style.marginBottom = margin;
-            }
-            Pad(cc, cut, offset);
+            _hides = bottom - cut >= MinHidden;
+            _restMargin = Mathf.Max(0f, natural - cut);
+            Pad(cc, natural);
             Place(vb, natural);
             ShowCue();
         }
 
-        // Scrolled to its end, the view shows [max, max + cut] of the content; the end gets padding so that
-        // an item's edge lands under the top band, at most 8 below it (no padding when the first edge under
-        // the band is already that close), or on max itself when the scroll is too short for the band. The height without the pad comes from the children, not
-        // from the container's height less the pad last set: the scroll view and its container report a
-        // geometry change in one pass, and the second call would read the old height with the new pad
-        // (the same trap as the viewport's natural height) and undo it.
-        private void Pad(VisualElement cc, float view, float offset)
+        // The end is seen in the whole view, the band to the natural bottom: [max, max + natural] of the
+        // content. Only a list whose rest view hides content, at least MinHidden from its end, is padded: the
+        // end gets padding so that an item's edge lands under the top band, at most 8 below it (none when the
+        // first edge under the band is already that close). The height without the pad comes from the
+        // children, not from the container's height less the pad last set: the scroll view and its container
+        // report a geometry change in one pass, and the second call would read the old height with the new
+        // pad (the same trap as the viewport's natural height) and undo it.
+        private void Pad(VisualElement cc, float view)
         {
             if (float.IsNaN(_basePad)) _basePad = cc.resolvedStyle.paddingBottom;
             float height = _contentEnd + _basePad + cc.resolvedStyle.borderBottomWidth;
             float max = height - view;
             float pad = 0f;
-            if (max > 0.5f && view > CueBand)
+            if (_hides && max >= MinHidden && view > CueBand)
             {
                 // Every item whole or out of view: the edge, then on to where the next item or line starts
                 // (the 8 of air under the band shows the gap between items, not the last units of the one
                 // before, a card's bottom border). An item taller than the view below the band can only be
                 // seen in part: it goes by whole when something follows it (names-2's sheet card at
-                // LARGEST, raised clip and all), and only as the last item is it cut, on a line of its ink.
+                // LARGEST), and only as the last item is it cut, on a line of its ink.
                 _all.Clear();
                 _all.AddRange(_boxes);
                 _all.AddRange(_ink);
-                float t = Next(_all, offset, Edge(_all, offset, max + TopBand));
-                if (!BandEnd(t, max))
+                float t = Next(_all, Edge(_all, max + TopBand));
+                if (!(t < _contentEnd - 0.5f))
                 {
                     _all.Clear();
                     foreach (var s in _boxes) if (s.y - s.x <= view - CueBand + 0.5f) _all.Add(s);
                     _all.AddRange(_ink);
-                    t = Next(_all, offset, Edge(_all, offset, max + TopBand));
+                    t = Next(_all, Edge(_all, max + TopBand));
                 }
-                if (BandEnd(t, max)) pad = Mathf.Max(0f, t - CueBand - max);
-                else
-                {
-                    // Too short a scroll for the band: the end starts on an edge itself, within half the view.
-                    t = Edge(_all, offset, max);
-                    pad = t - max;
-                    if (pad > view * 0.5f) pad = 0f;
-                }
+                if (t < _contentEnd - 0.5f) pad = Mathf.Max(0f, t - CueBand - max);
             }
+            _maxEnd = max + pad;
             if (Mathf.Abs(pad - _pad) < 0.5f) return;
             _pad = pad;
             cc.style.paddingBottom = _basePad + pad;
         }
 
-        // An edge t under the band works for the end when something starts there, and the end's offset (t less
-        // the band and its air, or the end itself when t is already that close) is far enough to draw the band.
-        private bool BandEnd(float t, float max) => t < _contentEnd - 0.5f && Mathf.Max(max, t - CueBand) >= MinHidden;
+        // At rest and on the way down the clip line holds; once the scroll reaches the position that shows the
+        // content's end at the view's natural bottom, the clip and the cue's band are let go (the scroll view
+        // then clamps its offset to that position), so the end shows the most whole items that fit. Scrolled
+        // back up, the clip returns. Only a list whose rest view hides content lets go: one that shows it all
+        // keeps its rest view.
+        private void Apply(float offset)
+        {
+            // A list that shows all of it at rest scrolls no further than its last plate's foot (under 16 units):
+            // the rest is a trailing margin or padding, and a drag into it only took the first row out from under
+            // the view's top.
+            float cap = Mathf.Max(0f, _contentBottom - _natural);
+            if (!_hides && offset > cap + 0.5f)
+            {
+                _scroll.scrollOffset = new Vector2(_scroll.scrollOffset.x, cap);
+                return;
+            }
+            _released = _hides && offset >= _maxEnd - 0.5f;
+            float margin = _released ? 0f : _restMargin;
+            if (Mathf.Abs(margin - _applied) < 0.5f) return;
+            _applied = margin;
+            _scroll.contentViewport.style.marginBottom = margin;
+        }
 
         /// <summary>The first content position at or after <paramref name="from"/> that no span crosses
-        /// (spans in viewport space at scroll <paramref name="offset"/>).</summary>
-        private static float Edge(List<Vector2> spans, float offset, float from)
+        /// (spans in the content's own space).</summary>
+        private static float Edge(List<Vector2> spans, float from)
         {
             float t = from;
             bool moved = true;
@@ -277,23 +309,19 @@ namespace Roomfire.UI.V2
                 moved = false;
                 foreach (var s in spans)
                 {
-                    float a = s.x + offset, b = s.y + offset;
-                    if (a < t - 0.5f && b > t + 0.5f) { t = b; moved = true; }
+                    if (s.x < t - 0.5f && s.y > t + 0.5f) { t = s.y; moved = true; }
                 }
             }
             return t;
         }
 
-        /// <summary>Where the next span starts at or after <paramref name="t"/>; <paramref name="t"/> if none does.</summary>
-        private static float Next(List<Vector2> spans, float offset, float t)
+        /// <summary>Where the next span starts at or after <paramref name="t"/>; infinity if none does.</summary>
+        private static float Next(List<Vector2> spans, float t)
         {
             float next = float.PositiveInfinity;
             foreach (var s in spans)
-            {
-                float a = s.x + offset;
-                if (a >= t - 0.5f && a < next) next = a;
-            }
-            return float.IsPositiveInfinity(next) ? t : Mathf.Max(t, next);
+                if (s.x >= t - 0.5f && s.x < next) next = s.x;
+            return next;
         }
 
         // Over the viewport's natural box, in the parent's space (as RfScrollFade places itself): the top
@@ -316,8 +344,9 @@ namespace Roomfire.UI.V2
         private void ShowCue()
         {
             if (_scroll == null) return;
+            Apply(_scroll.scrollOffset.y);
             float offset = _scroll.scrollOffset.y;
-            MoreBelow = _contentBottom - offset - _clip >= MinHidden;
+            MoreBelow = _contentBottom - offset - (_natural - _applied) >= MinHidden;
             bool cue = MoreBelow && _applied >= CueBand - 0.5f;
             bool top = offset >= MinHidden;
             if (cue != CueShown)

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using NUnit.Framework;
 using Roomfire.Core;
 using Roomfire.UI.V2;
@@ -579,18 +580,78 @@ namespace Roomfire.Tests.UiV2
             // Layout snaps to the panel's pixels (1.44 units here), so edges are a unit or two off 150k.
             Assert.AreEqual(rows[2].layout.yMin, sv.contentViewport.layout.height, 2f, "two whole rows, never a third cut short, and the cue's band under them");
             Assert.IsFalse(clip.TopShown, "at the top nothing waits above");
-            // The end (1000 of 1300 in a 300 view) already puts row 7's edge 50 under the view's top: under
-            // the 48 band, within its 8 of air, so the end needs no padding.
-            Assert.AreEqual(0f, clip.EndPad, 2f, "an edge already under the band needs no padding");
+            Assert.IsTrue(clip.HidesAtRest, "the rest view hides rows");
+            // The end is seen in the whole 500 view: 1300 less 500 puts row 5 (750 to 900) across the band's
+            // foot at 848, so the end pads 44 to put row 6's edge 56 under the view's top (the band and 8).
+            Assert.AreEqual(44f, clip.EndPad, 3f, "the end pads to the first row edge under the band");
             float end = sv.contentContainer.layout.height - sv.contentViewport.layout.height;
             sv.scrollOffset = new Vector2(0f, end);
             yield return null;
             yield return null;
-            float under = rows[7].layout.yMin - sv.scrollOffset.y;
-            Assert.IsTrue(under >= RfScrollClip.TopBand - 2f && under <= RfScrollClip.CueBand + 2f,
+            yield return null;
+            Assert.IsTrue(clip.AtEnd, "scrolled to its end");
+            Assert.AreEqual(0f, clip.Raised, 0.5f, "the end lets the clip go");
+            Assert.AreEqual(clip.Natural, sv.contentViewport.layout.height, 2f, "so the view runs from the band to its natural bottom");
+            float off = sv.scrollOffset.y;
+            float under = rows[6].layout.yMin - off;
+            Assert.IsTrue(under >= RfScrollClip.TopBand - 2f && under <= RfScrollClip.CueBand + 3f,
                 $"scrolled to its end, a row starts under the top band, within its air ({under:0.0} under the view's top)");
+            Assert.LessOrEqual(rows[8].layout.yMax - off, sv.contentViewport.layout.height + 2f,
+                "and the rows after it are in view whole: three rows, where the rest clip left room for two");
             Assert.IsTrue(clip.TopShown, "and the top band says rows wait above");
             Assert.IsFalse(clip.CueShown, "nothing waits below the end");
+            sv.scrollOffset = new Vector2(0f, 600f);
+            yield return null;
+            yield return null;
+            yield return null;
+            Assert.IsFalse(clip.AtEnd, "scrolled back up");
+            Assert.Greater(clip.Raised, RfScrollClip.CueBand - 1f, "the clip and the cue's band come back");
+            Assert.IsTrue(clip.CueShown, "and the MORE cue with them");
+            box.RemoveFromHierarchy();
+        }
+
+        [UnityTest]
+        public IEnumerator AListThatShowsAllAtRestDoesNotMoveAtItsEnd()
+        {
+            // modes at 1334 x 750 LARGE: every card row in view at rest and no MORE cue, yet the end had padded
+            // a whole row and scrolled the first one (the selected mode) under the band into blank space.
+            yield return AtHome();
+            var box = new VisualElement();
+            box.style.position = Position.Absolute;
+            box.style.left = 0f;
+            box.style.top = 0f;
+            box.style.width = 600f;
+            box.style.height = 500f;
+            var sv = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden };
+            sv.style.flexGrow = 1f;
+            sv.contentContainer.style.paddingBottom = 28f;
+            var rows = new VisualElement[3];
+            for (int k = 0; k < 3; k++)
+            {
+                var row = rows[k] = new VisualElement();
+                row.AddToClassList("rf-mode");
+                row.style.height = 160f;
+                row.style.flexShrink = 0f;
+                row.style.marginBottom = k == 2 ? 12f : 0f;
+                row.Add(new Label("Mode " + k));
+                sv.Add(row);
+            }
+            box.Add(sv);
+            var clip = new RfScrollClip();
+            box.Add(clip);
+            _go.GetComponent<UIDocument>().rootVisualElement.Add(box);
+            yield return Settle();
+            Assert.IsFalse(clip.HidesAtRest, "all three rows are in view at rest");
+            Assert.IsFalse(clip.CueShown, "and no MORE cue says otherwise");
+            Assert.AreEqual(0f, clip.EndPad, 0.5f, "a list that hides nothing takes no end padding");
+            float end = sv.contentContainer.layout.height - sv.contentViewport.layout.height;
+            sv.scrollOffset = new Vector2(0f, Mathf.Max(0f, end));
+            yield return null;
+            yield return null;
+            Assert.Less(sv.scrollOffset.y, RfScrollClip.MinHidden, "its end is where it rests, or within a few units of it (the trailing margin and padding are not scrolled into)");
+            Assert.IsFalse(clip.TopShown, "no top band over the first row");
+            Assert.GreaterOrEqual(rows[0].worldBound.yMin, sv.contentViewport.worldBound.yMin - RfScrollClip.MinHidden,
+                "the first row stays in view");
             box.RemoveFromHierarchy();
         }
 
@@ -665,6 +726,13 @@ namespace Roomfire.Tests.UiV2
             var slider = new RfSlider { Value = 0.6f, Disabled = true, DisabledReason = "Set by the host" };
             col.Add(seg);
             col.Add(slider);
+            // A control alone on a plate (the gallery's slider sample) takes its line under the plate, as the
+            // bare segmented control does, never inside it.
+            var plate = new VisualElement();
+            plate.AddToClassList("rf-plate");
+            var plated = new RfSlider { Value = 0.3f, Disabled = true, DisabledReason = "Set by the room" };
+            plate.Add(plated);
+            col.Add(plate);
             var row = new RfListRow { RowName = "Haptics" };
             var inRow = new RfSegmented { Options = "Off|On", Selected = 0, Disabled = true, DisabledReason = "Only in Cam Mode" };
             row.Add(inRow);
@@ -673,6 +741,8 @@ namespace Roomfire.Tests.UiV2
             yield return Settle();
             AssertReasonAfter(col, seg, "This phone can't vibrate");
             AssertReasonAfter(col, slider, "Set by the host");
+            AssertReasonAfter(col, plate, "Set by the room");
+            Assert.IsNull(plate.Q(className: "rf-reason"), "under the plate, not inside it");
             Assert.IsNull(row.Q(className: "rf-reason"), "in a list row the row's description gives the reason, once");
             Assert.IsTrue(row.ShowsReason, "the row's description says why");
             var rowLock = row.Q(className: "rf-lrow__lock");
@@ -686,6 +756,78 @@ namespace Roomfire.Tests.UiV2
             yield return null;
             var line = col[col.IndexOf(seg) + 1];
             Assert.AreEqual(DisplayStyle.None, line.resolvedStyle.display, "enabled again, the reason line goes");
+            col.RemoveFromHierarchy();
+        }
+
+        [UnityTest]
+        public IEnumerator AWideRowKeepsItsControlBesideItsTextWhileTheTextFits()
+        {
+            // At LARGE settings stacked rows whose text and control fit side by side with 230 to spare (two
+            // rows of five in view). A wide row stacks only when its name does not fit on one line beside the
+            // control column, or its description takes more than two lines there, and a list's wide rows go
+            // together, so their controls keep one column.
+            yield return AtHome();
+            var root = _go.GetComponent<UIDocument>().rootVisualElement;
+            var col = new VisualElement();
+            col.AddToClassList("rf-v2");
+            col.AddToClassList("rf-text--xl");
+            col.style.position = Position.Absolute;
+            col.style.width = 1500f;
+            var rows = new List<RfListRow>();
+            foreach (var (name, desc) in new[] { ("Fire hand", "The fire button sits under this thumb."), ("Vibration", "Off, menus only, or menus and the match.") })
+            {
+                var r = new RfListRow { RowName = name, Description = desc, Wide = true };
+                r.Add(new RfSegmented { Options = "Left|Right", Selected = 1 });
+                rows.Add(r);
+                col.Add(r);
+            }
+            root.Add(col);
+            yield return Settle();
+            foreach (var r in rows)
+            {
+                Assert.IsFalse(r.Stacked, r.RowName + ": its text fits beside the control");
+                var ctl = r.Q(className: "rf-lrow__ctl");
+                Assert.AreEqual(RfListRow.WideColumn(true), ctl.layout.width, 1f, "the LARGEST control column");
+                Assert.Greater(ctl.worldBound.xMin, r.Q(className: "rf-lrow__text").worldBound.xMax - 1f, "beside its text");
+            }
+            var longDesc = string.Join(" ", System.Linq.Enumerable.Repeat("Says what this does in more words than the column holds.", 4));
+            var wordy = new RfListRow { RowName = "Team markers", Description = longDesc, Wide = true };
+            wordy.Add(new RfSegmented { Options = "Standard|Bold", Selected = 0 });
+            col.Add(wordy);
+            yield return Settle();
+            Assert.IsTrue(wordy.Stacked, "a description of more than two lines beside the column stacks its row");
+            foreach (var r in rows) Assert.IsTrue(r.Stacked, r.RowName + ": the list's wide rows stack together");
+            wordy.Description = "Bigger marks.";
+            yield return Settle();
+            Assert.IsFalse(wordy.Stacked, "short again, the row goes back beside its control");
+            foreach (var r in rows) Assert.IsFalse(r.Stacked, r.RowName + ": and so do its siblings");
+            col.RemoveFromHierarchy();
+        }
+
+        [UnityTest]
+        public IEnumerator TheJoinStepperKeepsItsWidthFromSyncingToReady()
+        {
+            // SYNCED is narrower than SYNCING: the READY plate was 14 units narrower and, right-anchored,
+            // moved. The third step's label is as wide as its wider word in every state.
+            yield return AtHome();
+            var root = _go.GetComponent<UIDocument>().rootVisualElement;
+            var col = new VisualElement();
+            col.style.position = Position.Absolute;
+            col.style.alignItems = Align.FlexStart;
+            var steppers = new List<RfProgressStepper>();
+            for (int step = 0; step <= 4; step++)
+            {
+                var p = new RfProgressStepper { Step = step, Sync = 6 };
+                steppers.Add(p);
+                col.Add(p);
+            }
+            root.Add(col);
+            yield return Settle();
+            for (int k = 1; k < steppers.Count; k++)
+            {
+                Assert.AreEqual(steppers[0].SyncLabelWidth, steppers[k].SyncLabelWidth, 0.5f, "step " + k + ": the third label keeps its width");
+                Assert.AreEqual(steppers[0].layout.width, steppers[k].layout.width, 0.5f, "step " + k + ": and so does the stepper");
+            }
             col.RemoveFromHierarchy();
         }
 

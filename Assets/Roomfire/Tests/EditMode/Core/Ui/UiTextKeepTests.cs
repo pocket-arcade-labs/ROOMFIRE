@@ -56,6 +56,16 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void TheLastTwoWordsCountLettersNotPunctuation()
+        {
+            // "synced phone." holds 11 letters; counted with its period (12) it was left apart, and "phone." stood
+            // alone on the errors banner's last line at LARGE and LARGEST
+            Assert.That(K("Shots may miss. Aim at any synced phone."), Is.EqualTo("Shots may miss. Aim at any synced_phone."));
+            Assert.That(K("Keep going, champion."), Is.EqualTo("Keep going, champion."), "13 letters: apart");
+            Assert.That(K("one two three, four!"), Is.EqualTo("one two three,_four!"), "9 letters, two marks");
+        }
+
+        [Test]
         public void TagsAndIsolatesAreSkipped()
         {
             Assert.That(K("First team to <b>30</b> downs · <b>6:00</b> cap"), Is.EqualTo("First team to <b>30</b>_downs ·_<b>6:00</b>_cap"));

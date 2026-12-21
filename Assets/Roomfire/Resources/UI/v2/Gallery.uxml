@@ -122,7 +122,7 @@
                               <ui:VisualElement class="rf-gal-basemap"><ui:VisualElement class="rf-gal-basemap__line" /><ui:VisualElement class="rf-gal-basemap__a" /><ui:VisualElement class="rf-gal-basemap__b" /></ui:VisualElement>
                               <ui:VisualElement class="rf-gal-strip__col">
                                 <ui:Label class="rf-t-eyebrow" text="ARENA" />
-                                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-eyebrow rf-gal-strip__ineb" text="ARENA" /><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
+                                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
                                 <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart ·&#160;fits&#160;&lt;b&gt;6&lt;/b&gt;" />
                               </ui:VisualElement>
                             </ui:VisualElement>
@@ -195,7 +195,7 @@
                               <ui:VisualElement class="rf-gal-basemap"><ui:VisualElement class="rf-gal-basemap__line" /><ui:VisualElement class="rf-gal-basemap__a" /><ui:VisualElement class="rf-gal-basemap__b" /></ui:VisualElement>
                               <ui:VisualElement class="rf-gal-strip__col">
                                 <ui:Label class="rf-t-eyebrow" text="ARENA" />
-                                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-eyebrow rf-gal-strip__ineb" text="ARENA" /><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
+                                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
                                 <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart ·&#160;fits&#160;&lt;b&gt;6&lt;/b&gt;" />
                               </ui:VisualElement>
                             </ui:VisualElement>
@@ -269,7 +269,7 @@
                               <ui:VisualElement class="rf-gal-basemap"><ui:VisualElement class="rf-gal-basemap__line" /><ui:VisualElement class="rf-gal-basemap__a" /><ui:VisualElement class="rf-gal-basemap__b" /></ui:VisualElement>
                               <ui:VisualElement class="rf-gal-strip__col">
                                 <ui:Label class="rf-t-eyebrow" text="ARENA" />
-                                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-eyebrow rf-gal-strip__ineb" text="ARENA" /><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
+                                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
                                 <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart ·&#160;fits&#160;&lt;b&gt;6&lt;/b&gt;" />
                               </ui:VisualElement>
                             </ui:VisualElement>
@@ -305,7 +305,7 @@
             </ui:VisualElement>
             <ui:VisualElement class="rf-sheet-layer rf-overlay--on">
               <ui:VisualElement class="rf-plate rf-plate--solid rf-gal-pause">
-                <ui:Label class="rf-t-eyebrow" text="THE&#160;MATCH KEEPS RUNNING" />
+                <ui:Label class="rf-t-eyebrow" text="THE&#160;MATCH KEEPS&#160;RUNNING" />
                 <ui:Label class="rf-t-title rf-gal-pause__title" text="TEAM DEATHMATCH" />
                 <ui:Label class="rf-t-body" text="4:12&#160;left. You can still be hit. Stand still while you&#160;read." />
                 <rf:RfButton class="rf-gal-pause__first" variant="Secondary" icon="settings" text="Settings" />
@@ -508,7 +508,7 @@
                 <ui:VisualElement class="rf-gal-row rf-gal-stretch">
                   <rf:RfErrorCard icon="camera" kind="Full screen" title="Camera is off" body="ROOMFIRE can't see your room. Allow the camera in Settings." action="Open settings" />
                   <rf:RfErrorCard icon="host" kind="Sheet" title="&#x2068;מאיה&#x2069;'s phone left" body="Holding the room for &lt;b&gt;0:38&lt;/b&gt;. Stay in place." action="Leave room" action-kind="Secondary" progress="0.84" />
-                  <rf:RfErrorCard icon="scanret" kind="Banner" title="Sync slipped" body="Shots may miss. Aim at a synced phone." action="Resync" />
+                  <rf:RfErrorCard icon="scanret" kind="Banner" title="Sync slipped" body="Shots may miss. Aim at any synced phone." action="Resync" />
                   <rf:RfErrorCard icon="clips" kind="Empty" title="No clips yet" body="Turn on recording in Privacy, then play a match." action="Privacy" action-kind="Secondary" />
                 </ui:VisualElement>
             </ui:VisualElement>

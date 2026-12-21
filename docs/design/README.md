@@ -99,12 +99,19 @@ Spec: section 9.
   reason also takes the row's description line, after the same lock; a
   toggle, segmented control, slider, tab list or value stepper standing on
   its own draws it right under itself (`RfReasonLine`: a lock and the reason
-  in body copy, inserted as the control's next sibling), so the reason is on
+  in body copy, inserted as the control's next sibling; a control alone on
+  a plate takes it under the plate, never inside it), so the reason is on
   screen before anyone taps. A disabled button says it in its sub-line
   (`sub-short` at LARGEST). A value that is not yours to change is
   `read-only` (a guest's mode sheet), not disabled; a read-only stepper row
   is 96 tall, not the 128 touch row (there is nothing to press), so a
   guest's sheet ends level with the card grid.
+- A list row with a wide control (segmented, slider, field) keeps a 400
+  column beside its text at DEFAULT, 480 at LARGE and 560 at LARGEST
+  (`--rf-ctl-w-l`, `RfListRow.WideColumn`), and stacks the control under its
+  text only when the text does not fit beside it (its name on one line, its
+  description in at most two); if one wide row of a list stacks, its wide
+  siblings stack with it (`RfListRow.Stacked`).
 - Sound and haptics: `UiFeedback.Play(UiCues.Press)` and so on;
   `UiFeedback.PlaySelect(direction)` for selection controls (one voice, a
   bounded pitch run) and `UiFeedback.PlayFrom(id, control)` for per-control
@@ -146,13 +153,18 @@ Spec: section 9.
   three or more words, after a word that leans on the next ("a", "I", "an",
   "the", "no", "not": never "Take a" / "break"), inside a name in capitals
   of at most 12 characters in sentence-case copy (FACE BLUR), and between
-  the last two words when they hold 11 letters or fewer together and the
-  paragraph keeps another place to break. Longer units would be one word
+  the last two words when they hold 11 letters or fewer together (letters
+  and digits: "synced phone." is 11, the period aside) and the paragraph
+  keeps another place to break. Longer units would be one word
   wider than an error card's line at LARGEST, which the generator cuts
   inside a word: write copy whose units fit (the setting's name in lower
   case, a shorter clause). Controls apply it to their titles, bodies,
   eyebrows and button labels; the gallery's own labels are typeset by
-  `make_gallery.py`, whose `--check` also lints the copy. The band's eyebrow
+  `make_gallery.py`, whose `--check` also lints the copy (an error card's
+  body has no unit wider than 14 characters). Licence paragraphs are typeset
+  the same way, and a date in them (26 February 2007) never breaks. An
+  eyebrow that must wrap breaks in its middle: the copy joins its halves
+  (THE MATCH / KEEPS RUNNING). The band's eyebrow
   wraps rather than ellipsise, and only between its " · " groups, the dot
   dropped (YOU ARE HOSTING / ROOM K7Q 2PX): `RfTopBand` measures the full
   line and breaks it there when it does not fit.
@@ -168,11 +180,15 @@ Spec: section 9.
   it reads over the camera, where a fade can't) until the view is scrolled
   to its end. Scrolled 16 or more, a solid top band (an up chevron, 48 tall,
   across the view) says content waits above and hides what passes under
-  it. The content's end gets just enough padding that its last scroll
+  it. At its end the view lets go of the clip and the cue's band and runs
+  from the top band to its natural bottom, so it shows the most whole items
+  that fit; the content's end gets just enough padding that its last scroll
   position puts an item's edge (never a line inside a card) under the band,
   with at most 8 of air; an item taller than the view under the band goes
   by whole when something follows it and is cut, on a line of its ink, only
-  as the last item. Headers that name a list (a team's header over its
+  as the last item. A list whose rest view hides nothing (no MORE cue) gets
+  no padding and scrolls no further than its last plate's foot: it never
+  moves its first row away. Headers that name a list (a team's header over its
   seats) sit above the scroll view, not in it, so they never scroll away.
   It walks the
   hierarchy, so a control's own labels beside its content container count,
@@ -181,8 +197,11 @@ Spec: section 9.
   reaches everything. The preview gate fails a scroll view whose edge cuts
   a glyph run or icon unless a scroll fade covers it, one that hides 16
   or more units with neither the fade nor the MORE cue drawn, an item cut by
-  16 or more at the clip line or the band (scrolled to the end too), and a
-  team header inside a scroll view.
+  16 or more at the clip line or the band (scrolled to the end too), a
+  list with no MORE cue at rest that moves 16 or more at its end, a list
+  that hid content at rest whose end keeps its rest clip, and a team header
+  inside a scroll view; the snapshot test checks the same at the end in
+  Unity.
 - The top band wraps rather than overlap: its utilities never shrink, the
   title shrinks and wraps first, and when the utilities drop to their own
   line the band takes `rf-topband--wrapped` (`RfTopBand.Wrapped`).

@@ -576,8 +576,9 @@ namespace Roomfire.UI.V2
 
     /// <summary>
     /// Join progress: FOUND - JOINED - SYNCING (12-segment meter) - READY. Every step keeps its check slot
-    /// and the meter is always there (empty before SYNCING, filling during it, full after), so a step
-    /// changes colour and mark, never position.
+    /// and the meter is always there (empty before SYNCING, filling during it, full after), and the third
+    /// step's label is as wide as its wider word (SYNCING or SYNCED), so a step changes colour and mark,
+    /// never position, and the plate never changes width (right-anchored it had moved 14 units at READY).
     /// </summary>
     [UxmlElement]
     public partial class RfProgressStepper : VisualElement
@@ -607,7 +608,24 @@ namespace Roomfire.UI.V2
                 var text = RfDom.Caps(_steps[k], RfStrings.Get(Keys[k]), "rf-pstep__text rf-t-label");
                 if (k == 2) { _syncText = text; Add(_meter); }
             }
+            _syncText.RegisterCallback<GeometryChangedEvent>(_ => FitSyncWidth());
             Refresh();
+        }
+
+        /// <summary>The third step's label width: its wider word, SYNCING or SYNCED, so it never moves.</summary>
+        public float SyncLabelWidth => _syncText.layout.width;
+
+        private void FitSyncWidth()
+        {
+            float w = 0f;
+            foreach (var key in new[] { Keys[2], "join.step.synced" })
+                w = Mathf.Max(w, _syncText.MeasureTextSize(UiText.Caps(RfStrings.Get(key)), 0f, MeasureMode.Undefined, 0f, MeasureMode.Undefined).x);
+            if (w <= 0f || float.IsNaN(w)) return;
+            var st = _syncText.resolvedStyle;
+            w = Mathf.Ceil(w + st.paddingLeft + st.paddingRight + st.borderLeftWidth + st.borderRightWidth);
+            var cur = _syncText.style.minWidth;
+            if (cur.keyword == StyleKeyword.Undefined && Mathf.Abs(cur.value.value - w) < 0.5f) return;
+            _syncText.style.minWidth = w;
         }
 
         private void Refresh()

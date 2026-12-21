@@ -33,7 +33,9 @@ namespace Roomfire.Tests.UiV2
     /// by a scroll view's clip line or its RfScrollClip's top band (<see cref="CutItems"/>), no team header
     /// scrolls with its seats, a disabled control with a reason draws it, and no control overlaps a sibling
     /// control (<see cref="OverlappingControls"/>: Unity's lines run taller than the preview's, so a column
-    /// the preview fits can overflow here and stack one button on the next). The test fails if any check
+    /// the preview fits can overflow here and stack one button on the next). The end captures are also
+    /// checked against the view at rest (<see cref="Ends"/>): a list with no MORE cue at rest does not move,
+    /// and a list that hid content shows its end in the whole view. The test fails if any check
     /// does (after every PNG is printed), if the gallery can't load, renders nothing at all, or a page stops
     /// advancing frames (a watchdog, not the 15-minute timeout); without a graphics device it is inconclusive.
     /// </summary>
@@ -112,13 +114,16 @@ namespace Roomfire.Tests.UiV2
                             Print(file, png);
                             if (!blank) rendered.Add(file);
                             Check(page, file, defects);
-                            if (!scrolled || !ScrollToEnd(page)) continue;
+                            if (!scrolled) continue;
+                            var rest = RestStates(page);
+                            if (!ScrollToEnd(page)) continue;
                             yield return shot.Settle(page.name);
                             png = shot.Capture(out blank);
                             file = file.Replace(".png", "_end.png");
                             Print(file, png);
                             if (!blank) rendered.Add(file);
                             Check(page, file, defects);
+                            foreach (var d in Ends(page, rest)) defects.Add(file + ": " + d);
                         }
                         shot.Close();
                     }
@@ -144,6 +149,46 @@ namespace Roomfire.Tests.UiV2
             });
             foreach (var d in UnsaidReasons(page)) defects.Add(file + ": " + d);
             foreach (var d in OverlappingControls(page)) defects.Add(file + ": " + d);
+        }
+
+        /// <summary>Whether content waited below each scroll clip's view at rest (before the end capture).</summary>
+        public static Dictionary<RfScrollClip, bool> RestStates(VisualElement page)
+        {
+            var rest = new Dictionary<RfScrollClip, bool>();
+            page.Query<RfScrollClip>().ForEach(c => { if (c.Scroll != null && Shown(c.Scroll)) rest[c] = c.MoreBelow; });
+            return rest;
+        }
+
+        /// <summary>
+        /// The end captures: a list that showed all of it at rest (no MORE cue) does not move at its end (modes
+        /// at 1334 x 750 LARGE had padded a whole row and scrolled the selected mode under the band into blank
+        /// space), and a list that hid content at rest shows its end in the whole view, the band to the natural
+        /// bottom, never in the rest view's clip with the cue's band left blank under it (the ends had shown one
+        /// item fewer than fit and 200 to 600 units of blank).
+        /// </summary>
+        public static List<string> Ends(VisualElement page, Dictionary<RfScrollClip, bool> rest)
+        {
+            var found = new List<string>();
+            foreach (var kv in rest)
+            {
+                var clip = kv.Key;
+                var sv = clip.Scroll;
+                if (sv == null || !Shown(sv)) continue;
+                float off = sv.scrollOffset.y;
+                if (!kv.Value)
+                {
+                    if (off >= RfScrollClip.MinHidden || clip.TopShown)
+                        found.Add($"{Name(sv)}: showed all of it at rest yet moved {off:0} at its end" + (clip.TopShown ? " under a top band" : ""));
+                    continue;
+                }
+                if (!clip.HidesAtRest) continue;
+                float scrollable = sv.contentContainer.layout.height - sv.contentViewport.layout.height;
+                if (off < scrollable - 0.5f) continue;
+                float view = sv.contentViewport.layout.height;
+                if (!clip.AtEnd || clip.Raised > 0.5f || Mathf.Abs(view - clip.Natural) > 2f)
+                    found.Add($"{Name(sv)}: its end keeps the rest clip ({view:0} of a {clip.Natural:0} view, {clip.Raised:0} blank under it)");
+            }
+            return found;
         }
 
         /// <summary>Controls (anything pressable) whose box overlaps a sibling control's box: two places to
@@ -258,6 +303,12 @@ namespace Roomfire.Tests.UiV2
                     return;
                 }
                 var p = c.hierarchy.parent;
+                // A control alone on a plate has its line under the plate (RfReasonLine).
+                if (p != null && p.ClassListContains("rf-plate") && p.hierarchy.parent != null && p.hierarchy.childCount == 1)
+                {
+                    c = p;
+                    p = p.hierarchy.parent;
+                }
                 int at = p == null ? -1 : p.hierarchy.IndexOf(c) + 1;
                 var line = at > 0 && at < p.hierarchy.childCount ? p.hierarchy[at] : null;
                 var text = line != null && line.ClassListContains("rf-reason") && Shown(line) ? line.Q<Label>() : null;

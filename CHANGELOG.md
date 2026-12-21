@@ -112,6 +112,15 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   the lock too, the armoury's tabs fill the band at larger text, and the
   pause sheet's LEAVE MATCH keeps its distance from RESUME at the largest
   text.
+- UI v2, fourth review of the real render: scrolled to its end, a list
+  shows as many whole items as fit, down to the view's foot, and a list
+  that already shows everything no longer moves at all; at larger text,
+  settings and consent rows keep their control beside the text while it
+  fits; the lobby's MODE and ARENA cards share one layout at the largest
+  text; "phone." no longer stands alone on the sync banner; a disabled
+  slider on its own plate says why under the plate; the pause sheet's
+  eyebrow and the licence dates break in the right place; the join steps
+  keep their width from start to READY.
 - A performance and light log on the phone, in every build: hold four
   fingers on the screen for 1.5 s (F10 in the editor) to see the frame
   rate, CPU and GPU time and every value the AR light estimate reports,

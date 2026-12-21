@@ -3434,3 +3434,50 @@ Format: date — decision — why.
       owner installs must be one Unity's own tests passed.
     - The two copies of the job must stay in step (same Unity version, test
       mode and cache key); each carries a comment saying so.
+
+116. **2026-12-21 — UI v2 review of the real render, round 4: the end lets
+    go of the clip, rows stay side by side while they fit.** Amends 110, 112
+    and 114, from the review of the round-3 render (23d99a2).
+    - The end (amends 112 and 114): a list whose rest view hides content
+      lets go of its clip line and the cue's band once it is scrolled to the
+      position that shows its end, and runs from the top band to the view's
+      natural bottom: the most whole items that fit (the end views had shown
+      one item fewer than fit, over a blank band). Its end pad is worked out
+      for that view. A list whose rest view hides nothing (all of it in
+      view, a few units of margin past it) takes no pad and scrolls no
+      further than its last plate's foot: padded to an item's edge, the
+      modes page at 1334 LARGE had scrolled its first row, the selected
+      mode, under the band. The snapshot test now fails a capture with no
+      MORE cue at rest that moves at its end, and a list that hid content
+      whose end keeps its rest clip; the preview gate has the same two
+      rules.
+    - Closing words (amends 110): the keep rule's 11 counts letters and
+      digits, not punctuation ("synced phone." is 11; it had counted 12, and
+      "phone." stood alone on the errors banner at LARGE). The banner says
+      "Shots may miss. Aim at any synced phone." The preview gate fails a
+      closing word alone on its line that the rule joins, and
+      `make_gallery.py --check` fails an error card body with a unit wider
+      than 14 characters.
+    - Wide rows (amends 110): at LARGE and LARGEST a row's segmented
+      control, slider or field keeps a column beside its text, 480 at LARGE
+      and 560 at LARGEST, and stacks under the text only when the text does
+      not fit beside it: its name on one line, its description in at most
+      two. A list's wide rows go together (one stacks, all stack), so their
+      controls keep one column. Settings at LARGE had stacked rows that fit
+      with 230 to spare, two rows of five in view.
+    - Lobby strips at LARGEST (amends 114): MODE and ARENA both put their
+      eyebrow on its own line over the title. Round 3 had put only ARENA's
+      on its title line and the two strips read as two layouts; with the
+      end now showing the whole view, the taller arena strip still goes by
+      whole.
+    - A control alone on a plate (the gallery's slider sample) takes its
+      reason line under the plate, as a bare control does, never inside it.
+    - Typesetting: the pause sheet's eyebrow breaks in its middle (THE
+      MATCH / KEEPS RUNNING); licence paragraphs are typeset with the keep
+      rules, and a date in them (26 February 2007) never breaks.
+    - The join stepper's third label is as wide as its wider word (SYNCING,
+      SYNCED), so the plate keeps its width from FOUND to READY (it had
+      narrowed 14 units at READY and, right-anchored, moved).
+    - The preview measures text per word for its gates (a browser hangs a
+      wrapped line's closing space past a right-aligned label's edge, where
+      TextCore draws nothing).

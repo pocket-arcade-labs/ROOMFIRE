@@ -374,7 +374,8 @@ def _keep_last(c, visible, start, end):
             words = 3
             break
         in_word = True
-        if words < 2:
+        # letters (and digits) only: "synced phone." is 11, the period aside (UiText.KeepLast)
+        if words < 2 and c[k].isalnum():
             letters += 1
     if in_word:
         words += 1

@@ -311,6 +311,20 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void ALicenceDateNeverBreaks()
+        {
+            // the licence page had split "26 February / 2007" at LARGEST, right to left as left to right
+            var p = UiText.ReflowLicence("SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n\nVersion 2.0, January 2004. On 3 May 2010, a year.");
+            Assert.That(p, Is.EqualTo(new[]
+            {
+                "SIL OPEN FONT LICENSE Version 1.1 - 26\u00A0February\u00A02007",
+                "Version 2.0, January 2004. On 3\u00A0May\u00A02010, a year.",
+            }));
+            Assert.That(UiText.ReflowLicence("Section 12 May apply to 2004 copies."), Is.EqualTo(new[] { "Section 12 May apply to 2004 copies." }),
+                "a day and a month with no year after them stay apart");
+        }
+
+        [Test]
         public void NamesComposeAndKeepTheHebrewGeresh()
         {
             Assert.That(UiText.FilterName("Jose\u0301", out string p1), Is.EqualTo("Jos\u00E9"), "a decomposed accent is composed, not dropped");

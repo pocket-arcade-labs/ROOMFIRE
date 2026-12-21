@@ -79,6 +79,7 @@
     --rf-seat-w: 276px;       /* lobby team column: cols 1-2; cols 1-3 at LARGE and LARGEST */
     --rf-stepper-value-w: 132px;
     --rf-ctl-w: 400px;        /* settings control column (segmented, slider, field) */
+    --rf-ctl-w-l: 480px;      /* the same beside its text at LARGE and LARGEST: 480 and 560 (RfListRow.WideColumn) */
 
     /* spacing: the 4-unit scale. Values off it in Components.uss are optical and say so where used. */
     --rf-sp-4: 4px;
@@ -112,6 +113,7 @@
     --rf-weapon-w: 340px;
     --rf-seat-w: 430px;
     --rf-stepper-value-w: 160px;
+    --rf-ctl-w-l: 480px;
 }
 
 .rf-v2.rf-text--xl {
@@ -131,6 +133,7 @@
     --rf-weapon-w: 392px;
     --rf-seat-w: 430px;
     --rf-stepper-value-w: 184px;
+    --rf-ctl-w-l: 560px;
 }
 
 /* bright room: plates rise to .92 so ink-3 and ally hold contrast over white (spec 2.2), and the

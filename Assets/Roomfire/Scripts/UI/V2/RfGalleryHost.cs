@@ -164,7 +164,7 @@ namespace Roomfire.UI.V2
                 var sheet = new VisualElement();
                 sheet.AddToClassList("rf-plate");
                 sheet.AddToClassList("rf-gal-sheet");
-                RfDom.Text(sheet, UiText.Caps("The match keeps running"), "rf-t-ctitle");
+                RfDom.Text(sheet, UiText.Caps("The match keeps\u00A0running"), "rf-t-ctitle"); // breaks in the middle: THE MATCH / KEEPS RUNNING
                 var close = new RfButton("Resume", RfButtonVariant.Secondary);
                 close.clicked += () => _demo.CloseOverlay("demo-sheet");
                 sheet.Add(close);

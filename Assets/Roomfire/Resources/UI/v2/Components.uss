@@ -518,8 +518,11 @@
 .rf-lrow--top { align-items: flex-start; }
 .rf-lrow--top .rf-lrow__text { padding-top: var(--rf-sp-24); }
 /* LARGE and LARGEST: a wide control goes under its text, full width */
-.rf-text--l .rf-lrow--wide, .rf-text--xl .rf-lrow--wide { flex-direction: column; align-items: stretch; }
-.rf-text--l .rf-lrow--wide .rf-lrow__ctl, .rf-text--xl .rf-lrow--wide .rf-lrow__ctl { width: auto; margin-left: 0; margin-top: var(--rf-sp-16); }
+/* LARGE and LARGEST: a wider control column beside the text, or the control under the text when the two do
+   not fit side by side (RfListRow.FitWide sets rf-lrow--stack) */
+.rf-text--l .rf-lrow--wide .rf-lrow__ctl, .rf-text--xl .rf-lrow--wide .rf-lrow__ctl { width: var(--rf-ctl-w-l); }
+.rf-text--l .rf-lrow--wide.rf-lrow--stack, .rf-text--xl .rf-lrow--wide.rf-lrow--stack { flex-direction: column; align-items: stretch; }
+.rf-text--l .rf-lrow--wide.rf-lrow--stack .rf-lrow__ctl, .rf-text--xl .rf-lrow--wide.rf-lrow--stack .rf-lrow__ctl { width: auto; margin-left: 0; margin-top: var(--rf-sp-16); }
 
 /* ---- notice plate (action bar) ---- */
 .rf-notice {
@@ -735,8 +738,8 @@
 .rtl .rf-reason__icon, .rtl .rf-lrow__lock { margin-right: 0; margin-left: var(--rf-sp-12); }
 .rtl .rf-field__count { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-16); }
 .rtl .rf-lrow__ctl { margin-left: 0; margin-right: var(--rf-sp-32); } /* the control at the far end: the left, mirrored */
-.rtl.rf-text--l .rf-lrow--wide, .rtl.rf-text--xl .rf-lrow--wide { flex-direction: column; } /* stacked, as left to right (row-reverse above would win) */
-.rtl.rf-text--l .rf-lrow--wide .rf-lrow__ctl, .rtl.rf-text--xl .rf-lrow--wide .rf-lrow__ctl { margin-right: 0; }
+.rtl.rf-text--l .rf-lrow--wide.rf-lrow--stack, .rtl.rf-text--xl .rf-lrow--wide.rf-lrow--stack { flex-direction: column; } /* stacked, as left to right (row-reverse above would win) */
+.rtl.rf-text--l .rf-lrow--wide.rf-lrow--stack .rf-lrow__ctl, .rtl.rf-text--xl .rf-lrow--wide.rf-lrow--stack .rf-lrow__ctl { margin-right: 0; }
 .rtl .rf-notice__col { margin-left: 0; margin-right: var(--rf-sp-16); }
 .rtl .rf-notice__line { flex-direction: row-reverse; }
 .rtl .rf-notice__lineicon { margin-right: 0; margin-left: var(--rf-sp-16); }
