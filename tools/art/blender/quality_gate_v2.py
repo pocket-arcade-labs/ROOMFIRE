@@ -9,6 +9,8 @@ Blender slot; only the in-room frames render, through fp_preview.py, and only wh
         [--work DIR] [--thresholds quality_gate_v2.json] [--tools-cache DIR] [--cc0 DIR] [--no-astc]
         [--fp-stats <Name>:hip=<stats.json> --fp-stats <Name>:aim=<stats.json>] [--blender <python>]
         [--contact-masks DIR]
+    python3 -I tools/art/blender/quality_gate_v2.py <repo> <Name> --write-seen DIR [--seen-size 4096]
+        the seen weights and the sight picture as a texture for compose.py --seen (seen_texture)
 
 <asset-root> (default: the repo) holds Assets/Roomfire/Art/Weapons/<Name>/. Reports go to <out>
 (default docs/art/quality_gate_v2): <Name>_gate_v2.json and gate_v2_summary.json; heavy files (ASTC
@@ -312,7 +314,7 @@ def part_names(a):
     return names
 
 
-def load_asset(repo, asset_root, name, work, th, use_astc, cache):
+def load_asset(repo, asset_root, name, work, th, use_astc, cache, maps=True):
     a = Asset()
     a.name = name
     a.art = os.path.join(asset_root, "Assets", "Roomfire", "Art", "Weapons", name)
@@ -345,6 +347,8 @@ def load_asset(repo, asset_root, name, work, th, use_astc, cache):
     # where the plan's normal block differs, at that block too ("astc_planned", reported only).
     a.png = {s: os.path.join(a.art, name + s + ".png") for s in MAP_SUFFIXES
              if os.path.isfile(os.path.join(a.art, name + s + ".png"))}
+    if not maps:                                           # geometry, rig and finishes only (seen_texture)
+        return a
     assert "_Normal" in a.png and "_BaseColor" in a.png and "_MetallicSmoothness" in a.png, "%s: maps missing" % name
     a.blocks = astc.shipped_blocks(repo)
     a.normal_planned = astc.MAP_RULES["_Normal"][2]
@@ -1283,18 +1287,60 @@ def in_room(a, g, screen, th, s, jpg):
     return out
 
 
+def sight_zone(g, screen, aim_w, th):
+    """The sight picture: texels the aim view shows within aim_clean.radius_frac x screen height of
+    the screen centre (None without an aim pose). The composer keeps wear out of it (seen_texture)."""
+    xy = screen.get("aim")
+    if xy is None:
+        return None
+    W, H = fp_camera.REVIEW_SIZE
+    r = np.hypot(xy[..., 0] - W / 2.0, xy[..., 1] - H / 2.0)
+    return g["cov"] & np.isfinite(r) & (r <= th["aim_clean"]["radius_frac"] * H) & (aim_w > 0)
+
+
+def seen_texture(repo, asset_root, name, th, size, out_png, fp_stats=None):
+    """The gate's own seen weights as a texture for the composer (compose.py --seen), on the asset's UV
+    layout at size x size, rows top down (v = 1 at the top, as bake_masks.py writes): R the hip view's
+    and G the aim view's screen pixels per texel (square root, 1.0 at the 99.5th percentile of the
+    covered texels), B 255 in the sight picture (sight_zone, the zone aim_clean judges), A coverage.
+    Needs the FBX and the rig only, not the maps; fp_stats' hand masks make the gloves occluders."""
+    a = load_asset(repo, asset_root, name, None, th, False, None, maps=False)
+    g = texel_grid(a, size)
+    screen = {}
+    vw = view_weights(a, g, {}, hands=hand_masks(fp_stats), screen=screen)
+    out = np.zeros((size, size, 4), np.uint8)
+    info = {"name": name, "size": size, "views": sorted(vw), "fbx": os.path.relpath(a.fbx, asset_root)}
+    for ch, view in ((0, "hip"), (1, "aim")):
+        if view not in vw:
+            continue
+        w = np.sqrt(vw[view])
+        top = float(np.percentile(w[g["cov"]], 99.5)) or 1.0
+        out[..., ch] = np.clip(np.rint(255 * w / top), 0, 255).astype(np.uint8)
+        info[view + "_px"] = rnd(vw[view].sum(), 0)
+    zone = sight_zone(g, screen, vw.get("aim", np.zeros(g["cov"].shape)), th)
+    if zone is not None:
+        out[..., 2] = np.where(zone, 255, 0)
+        info["sight_texels"] = int(zone.sum())
+        info["sight_parts"] = {a.parts[i]: int((zone & (g["pid"] == i)).sum()) for i in np.unique(g["pid"][zone])}
+    out[..., 3] = np.where(g["cov"], 255, 0)
+    os.makedirs(os.path.dirname(os.path.abspath(out_png)), exist_ok=True)
+    Image.fromarray(out, "RGBA").save(out_png)
+    with open(out_png[:-4] + ".json", "w") as f:
+        json.dump(info, f, indent=1)
+    log("%s: seen texture %d^2 -> %s (sight picture %s texels: %s)" % (
+        name, size, out_png, info.get("sight_texels"), info.get("sight_parts")))
+    return info
+
+
 def aim_clean(a, g, lin, metal, screen, aim_w, th):
     """The sight picture: texels the aim view shows within radius_frac x screen height of the screen
     centre (rear-sight ears and aperture, charging handle, the rail's rear, the front post) carry no
     wear: their base L* stays within dL_max (aim-weighted mean |L* - the part's median L*|) and no
     texel of a dielectric finish there is metal (chips, cut scratches)."""
     T = th["aim_clean"]
-    xy = screen.get("aim")
-    if xy is None:
+    zone = sight_zone(g, screen, aim_w, th)
+    if zone is None:
         return {"pass": None, "note": "no aim pose in the rig"}, None
-    W, H = fp_camera.REVIEW_SIZE
-    r = np.hypot(xy[..., 0] - W / 2.0, xy[..., 1] - H / 2.0)
-    zone = g["cov"] & np.isfinite(r) & (r <= T["radius_frac"] * H) & (aim_w > 0)
     if not zone.any():
         return {"pass": None, "note": "nothing of the weapon near the screen centre in the aim view"}, zone
     Lb = lstar(finish_map.luminance(lin))
@@ -1508,6 +1554,9 @@ def main(argv):
                     help="an in-room frame already rendered on the pinned room (view hip or aim); repeatable")
     ap.add_argument("--blender", default=None, help="Blender's python, to render the in-room frames")
     ap.add_argument("--contact-masks", default=None, help="bake_masks.py output (<dir>/<Name>/contact.png)")
+    ap.add_argument("--write-seen", default=None, metavar="DIR",
+                    help="write <DIR>/<Name>_seen.png (seen_texture, for compose.py --seen) and stop; no maps needed")
+    ap.add_argument("--seen-size", type=int, default=4096, help="size of the --write-seen texture (the masks' size)")
     a = ap.parse_args(argv)
     repo = os.path.abspath(a.repo)
     th = load_thresholds(a.thresholds)
@@ -1522,6 +1571,11 @@ def main(argv):
         if view not in ("hip", "aim"):
             ap.error("--fp-stats view must be hip or aim: %s" % spec)
         fp.setdefault(n, {})[view] = os.path.abspath(path)
+    if a.write_seen:
+        for n in names:
+            seen_texture(repo, os.path.abspath(a.asset_root or repo), n, th, a.seen_size,
+                         out_png=os.path.join(os.path.abspath(a.write_seen), "%s_seen.png" % n), fp_stats=fp.get(n))
+        return 0
     room = room_backdrop(th, work, a.cc0) if a.blender else None
     reps = [gate(repo, n, th, out, work, use_astc=not a.no_astc, cache=a.tools_cache, fp_stats=fp.get(n),
                  py=a.blender, room=room, masks_dir=a.contact_masks,
