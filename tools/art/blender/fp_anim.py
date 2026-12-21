@@ -68,7 +68,7 @@ def reload(t, parts, empty):
     if not parts:
         p["weapon"] = ramp(t, 0.06, 0.24) * (1 - ramp(t, 0.76, 0.94))
         p["hand_away"] = window(t, 0, 0.16, 0.84, 1)
-        p["kick"] = spike(t, 0.30, 0.06) * -0.5 + spike(t, 0.64, 0.06)
+        p["kick"] = spike(t, 0.30, 0.06) * -0.5 - 0.6 * window(t, 0.30, 0.38, 0.56, 0.64) + spike(t, 0.64, 0.06)
         return p
     p["weapon"] = ramp(t, 0, 0.14) * (1 - ramp(t, PARTS_LOWER_START, PARTS_LOWER_END))
     p["mag_release"] = window(t, MAG_RELEASE_AT, MAG_RELEASE_AT + 0.03, MAG_OUT_START + 0.04, MAG_OUT_START + 0.07)
@@ -83,27 +83,26 @@ def reload(t, parts, empty):
         p["bolt_open"] = max(1 - ramp(t, CHARGE_RELEASE, CHARGE_HOME), p["charge"])
         p["kick"] += spike(t, CHARGE_HOME, 0.04) * 0.6
     else:
-        p["hand_to_mag"] = ramp(t, 0.02, 0.15) * (1 - ramp(t, 0.64, 0.80))
+        p["hand_to_mag"] = ramp(t, 0.02, 0.15) * (1 - ramp(t, PARTS_LOWER_END, CHARGE_HAND_HOME))
     return p
 
 
 def inspect(t):
     if t <= 0 or t >= 1:
-        return 0.0, 0.0, 0.0
+        return 0.0, 0.0
     turn = ramp(t, 0, 0.28) * (1 - ramp(t, 0.72, 1))
     wobble = math.sin(t * math.pi * 3) * window(t, 0.2, 0.35, 0.6, 0.75)
-    away = window(t, 0, 0.2, 0.8, 1)
-    return turn, wobble, away
+    return turn, wobble
 
 
 def profile(cls):
     """WeaponAnimProfile.For(cls)."""
     p = dict(reload_offset=(-0.10, 0.10, 0.06), reload_euler=(-2, -14, -30), kick_euler=(-2.5, 0, 1.5),
              hand_away=(-0.06, -0.24, -0.10), mag_away=(-0.07, -0.20, -0.06), hand_arc=(-0.025, -0.05, 0),
-             inspect_offset=(-0.10, 0.08, 0.03), inspect_euler=(-4, 55, -6), inspect_seconds=2.6,
-             trigger_curl=9.0, inspect_hand_away=(0.0, -0.30, -0.05))
+             inspect_offset=(-0.08, 0.06, 0.03), inspect_euler=(-4, -25, -6), inspect_seconds=2.6,
+             trigger_curl=9.0)
     if cls == "Sidearm":
-        p.update(reload_offset=(-0.02, 0.04, -0.02), reload_euler=(-8, -6, 18), inspect_euler=(-4, 55, -8),
+        p.update(reload_offset=(-0.02, 0.04, -0.02), reload_euler=(-8, -6, 18), inspect_euler=(-4, 40, -8),
                  inspect_offset=(-0.06, 0.07, -0.04), inspect_seconds=2.2, trigger_curl=11.0)
     elif cls == "Smg":
         p.update(hand_away=(-0.03, -0.12, -0.07))
@@ -148,7 +147,7 @@ class State:
         self.parts = {p["name"]: p for p in parts if p.get("move")}
         self.parts_reload = "magazine" in self.parts and "bolt_carrier" in self.parts
         self.r = reload(t, self.parts_reload, kind == "reload-empty") if kind.startswith("reload") else reload(-1, False, False)
-        self.turn, self.wobble, self.inspect_away = inspect(t) if kind == "inspect" else (0.0, 0.0, 0.0)
+        self.turn, self.wobble = inspect(t) if kind == "inspect" else (0.0, 0.0)
         self.trigger = 1.0 if kind == "fire" else 0.0
 
     def offset(self):
@@ -229,7 +228,6 @@ class State:
                 forearm = forearm + a["hand_arc"] * (math.sin(wb * math.pi) + math.sin(wc * math.pi))
                 if not mag:
                     forearm = forearm + a["hand_away"] * r["hand_away"]
-                forearm = forearm + a["inspect_hand_away"] * self.inspect_away
             curl = a["trigger_curl"] * self.trigger if side == "R" else 0.0
             blend, final, D, P = {}, {}, {}, {}
             for b in bones:

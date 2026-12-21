@@ -23,7 +23,9 @@ the narrower screen as ViewModelMotion does). Two checks per frame and hand:
 
 Exit 1 when any frame fails. The JSON lists, per weapon, kind, aspect and t, the end ring's nearest
 visible distance inside the frame (end_px, px, negative: outside; null when no vertex is visible within
---margin), its closest approach whether hidden or not (nearest_px) and the patches that touch no edge.
+--margin), its closest approach whether hidden or not (nearest_px), the patches that touch no edge and
+the hands' share of the frame (hands_pct, % of the 1/4-scale z-buffer whose nearest surface is a hand or
+sleeve; printed as a range per weapon and kind).
 """
 import json
 import math
@@ -208,6 +210,8 @@ def frame(name, kind, t, size, wv, wt, wnode, rig, hands, poses, ends, order, pa
     sleeve = np.zeros(ids.shape, bool)
     hit = ids >= 0
     sleeve[hit] = tags[ids[hit]] == 1
+    # the hands' share of the frame (both hands and sleeves, the nearest surface), as fp_preview --stats
+    res["hands_pct"] = round(100.0 * float((tags[ids[hit]] >= 1).sum()) / ids.size, 2)
     loose = components_off_edge(sleeve)
     res["patches"] = [a for a in loose if a >= MIN_PATCH]
     res["slivers"] = [a for a in loose if a < MIN_PATCH]
@@ -246,8 +250,10 @@ def main():
                         fails.append("%s %s %s t=%.2f end %s patches %s" % (name, kind, asp, t, r["end_px"], r["patches"]))
             near = [v for a in report[name][kind].values() for r in a.values() for v in r["nearest_px"].values()
                     if v is not None]
-            print("[fp_anim_check] %s %s: sleeve ends at closest %s px %s the frame" % (
-                name, kind, abs(max(near)) if near else "-", "inside" if near and max(near) > 0 else "outside"), flush=True)
+            share = [r["hands_pct"] for a in report[name][kind].values() for r in a.values()]
+            print("[fp_anim_check] %s %s: sleeve ends at closest %s px %s the frame; hands %.2f-%.2f %%" % (
+                name, kind, abs(max(near)) if near else "-", "inside" if near and max(near) > 0 else "outside",
+                min(share), max(share)), flush=True)
     if OUT_JSON:
         json.dump(report, open(OUT_JSON, "w"), indent=1)
     for f in fails:

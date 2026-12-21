@@ -117,6 +117,35 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void TheSupportHandStaysOnTheMagazineUntilTheWeaponHasRolledBack()
+        {
+            // Leaving the magazine mid-roll, the hand floated open beside the gun (review round 3).
+            for (int k = 0; k <= 200; k++)
+            {
+                float t = k / 200f;
+                var p = ViewModelTimeline.Reload(t, true, false);
+                if (t >= 0.15f && t <= ViewModelTimeline.PartsLowerEnd)
+                    Assert.AreEqual(1f, p.HandToMagazine, 1e-6f, "t=" + t);
+            }
+            Assert.AreEqual(0f, ViewModelTimeline.Reload(ViewModelTimeline.ChargeHandHome, true, false).HandToMagazine);
+        }
+
+        [Test]
+        public void PlainReloadTipsTheWeaponWhileTheMagazineIsOut()
+        {
+            // Held still from 0.3 to 0.75 the frames were all the same: the muzzle dips with the magazine
+            // out and comes up as the new one seats.
+            float early = ViewModelTimeline.Reload(0.35f, false, false).Kick;
+            float mid = ViewModelTimeline.Reload(0.47f, false, false).Kick;
+            float late = ViewModelTimeline.Reload(0.75f, false, false).Kick;
+            Assert.Less(mid, -0.55f, "down while the magazine is out");
+            Assert.Less(early, 0f);
+            Assert.AreNotEqual(early, mid);
+            Assert.AreEqual(0f, late, 0.01f, "settled once the magazine is in");
+            Assert.Greater(ViewModelTimeline.Reload(0.64f, false, false).Kick, 0.9f, "a jolt up as it seats");
+        }
+
+        [Test]
         public void BoltCyclesBackAndHomeWithinTheShotInterval()
         {
             for (int id = WeaponCatalog.WaspSidearm; id <= WeaponCatalog.MorrowLmg; id++)
@@ -156,21 +185,6 @@ namespace Roomfire.Tests
             Assert.Less(ViewModelTimeline.Inspect(0.99f).Turn, 0.01f);
             for (int k = 0; k <= 100; k++)
                 Assert.That(ViewModelTimeline.Inspect(k / 100f).Wobble, Is.InRange(-1f, 1f));
-        }
-
-        [Test]
-        public void InspectLetsGoOfTheHandguardFirstAndTakesHoldLast()
-        {
-            Assert.AreEqual(0f, ViewModelTimeline.Inspect(0f).HandAway);
-            Assert.AreEqual(1f, ViewModelTimeline.Inspect(0.5f).HandAway, 1e-6f);
-            Assert.AreEqual(0f, ViewModelTimeline.Inspect(1f).HandAway);
-            Assert.Less(ViewModelTimeline.Inspect(0.005f).HandAway, 0.02f);
-            Assert.Less(ViewModelTimeline.Inspect(0.995f).HandAway, 0.02f);
-            for (int k = 0; k <= 200; k++)
-            {
-                var p = ViewModelTimeline.Inspect(k / 200f);
-                Assert.GreaterOrEqual(p.HandAway + 1e-6f, p.Turn, "t=" + k / 200f);
-            }
         }
 
         [Test]

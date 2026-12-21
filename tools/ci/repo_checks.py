@@ -317,7 +317,7 @@ FP_ANIM = "tools/art/blender/fp_anim.py"
 # WeaponAnimProfile field -> fp_anim.profile() key (BreathPitch is not previewed).
 ANIM_PROFILE_KEYS = {"ReloadOffset": "reload_offset", "ReloadEuler": "reload_euler", "KickEuler": "kick_euler",
                      "HandAwayOffset": "hand_away", "MagazineAwayOffset": "mag_away", "HandArc": "hand_arc",
-                     "InspectOffset": "inspect_offset", "InspectEuler": "inspect_euler", "InspectHandAway": "inspect_hand_away",
+                     "InspectOffset": "inspect_offset", "InspectEuler": "inspect_euler",
                      "InspectSeconds": "inspect_seconds", "TriggerCurl": "trigger_curl"}
 WEAPON_CLASSES = ["Sidearm", "Smg", "AssaultRifle", "Shotgun", "Marksman", "Lmg"]
 CS_NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)[fd]?(?![\w.])")

@@ -177,13 +177,12 @@ namespace Roomfire.Weapons
             // the path between poses bows down and out so the hand passes under the weapon, not through it.
             // Without moving parts the hand closes on the magazine (its pose follows nothing) for the whole
             // reload, or, on a weapon with no magazine pose, drops out of view (DECISIONS 108). In an
-            // inspect it lets go and drops while the gun hand turns the weapon.
+            // inspect it stays on the handguard and turns with the weapon (DECISIONS 111).
             if (_support == null) return;
             float toMag = _magazine != null ? (anim.PartsReload ? r.HandToMagazine : r.HandAway) : 0f;
             float toCharge = _charge != null ? r.HandToCharge : 0f;
             Vector3 arc = a.HandArc * (Mathf.Sin(toMag * Mathf.PI) + Mathf.Sin(toCharge * Mathf.PI));
             Vector3 away = _magazine == null ? a.HandAwayOffset * r.HandAway : Vector3.zero;
-            away += a.InspectHandAway * anim.Inspect.HandAway;
             PoseHand(true, _support, _magazine, toMag, _charge, toCharge, arc + away, 0f, rootRot, anim);
         }
 

@@ -10,7 +10,10 @@ namespace Roomfire.Core
     {
         /// <summary>How far the weapon is into its reload hold (dip and roll).</summary>
         public float Weapon;
-        /// <summary>Signed jolt, about -1..1: the magazine leaving (negative) and seating (positive).</summary>
+        /// <summary>
+        /// Signed tip, about -1..1: down with a jolt as the magazine leaves and held down while it is out
+        /// (weapons without moving parts), up in a jolt as the new one seats.
+        /// </summary>
         public float Kick;
         /// <summary>Support hand from its handguard pose to its magazine pose.</summary>
         public float HandToMagazine;
@@ -36,15 +39,13 @@ namespace Roomfire.Core
         public float BoltCatch;
     }
 
-    /// <summary>The weapon's inspect turn at one instant.</summary>
+    /// <summary>The weapon's inspect turn at one instant. Both hands stay on the weapon throughout.</summary>
     public struct InspectPose
     {
         /// <summary>0..1 into the turn that shows the weapon's side.</summary>
         public float Turn;
         /// <summary>Small signed hand wobble while the weapon is held turned, about -1..1.</summary>
         public float Wobble;
-        /// <summary>0..1: the support hand let go and lowered out of view while the gun hand turns the weapon.</summary>
-        public float HandAway;
     }
 
     /// <summary>
@@ -112,7 +113,10 @@ namespace Roomfire.Core
                 // weapon has rolled back, so the support forearm never swings its cut end into the view.
                 p.Weapon = Ramp(t, 0.06f, 0.24f) * (1f - Ramp(t, 0.76f, 0.94f));
                 p.HandAway = Window(t, 0f, 0.16f, 0.84f, 1f);
-                p.Kick = Spike(t, 0.30f, 0.06f) * -0.5f + Spike(t, 0.64f, 0.06f);
+                // The magazine out: the muzzle dips and stays down while it is changed, then comes up as
+                // the new one seats; held still, the frames from 0.3 to 0.75 were all the same. 0.6 of the
+                // kick: the full kick brought the MorrowM60R's support sleeve end to 21 px outside the frame.
+                p.Kick = Spike(t, 0.30f, 0.06f) * -0.5f - 0.6f * Window(t, 0.30f, 0.38f, 0.56f, 0.64f) + Spike(t, 0.64f, 0.06f);
                 return p;
             }
 
@@ -136,7 +140,9 @@ namespace Roomfire.Core
             }
             else
             {
-                p.HandToMagazine = Ramp(t, 0.02f, 0.15f) * (1f - Ramp(t, 0.64f, 0.80f));
+                // On the magazine until the weapon has rolled back, then forward to the handguard: leaving
+                // it mid-roll, the hand floated open beside the gun (review round 3).
+                p.HandToMagazine = Ramp(t, 0.02f, 0.15f) * (1f - Ramp(t, PartsLowerEnd, ChargeHandHome));
             }
             return p;
         }
@@ -164,8 +170,8 @@ namespace Roomfire.Core
         }
 
         /// <summary>
-        /// Inspect at fraction <paramref name="t"/> (0..1): turn out, hold with a little wobble, turn back. The
-        /// support hand lets go first and takes hold again last.
+        /// Inspect at fraction <paramref name="t"/> (0..1): turn out, hold with a little wobble, turn back,
+        /// with both hands on the weapon (DECISIONS 111; the support hand let go in 108 and the gun floated).
         /// </summary>
         public static InspectPose Inspect(float t)
         {
@@ -173,7 +179,6 @@ namespace Roomfire.Core
             if (t <= 0f || t >= 1f) return p;
             p.Turn = Ramp(t, 0f, 0.28f) * (1f - Ramp(t, 0.72f, 1f));
             p.Wobble = (float)Math.Sin(t * Math.PI * 3.0) * Window(t, 0.2f, 0.35f, 0.6f, 0.75f);
-            p.HandAway = Window(t, 0f, 0.2f, 0.8f, 1f);
             return p;
         }
 

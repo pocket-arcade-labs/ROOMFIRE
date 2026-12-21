@@ -89,7 +89,6 @@ namespace Roomfire.Weapons
         [Tooltip("Sideways and down bow of the support hand's path between poses, model space metres.")] public Vector3 HandArc;
         [Tooltip("Weapon offset at the height of an inspect, camera space metres.")] public Vector3 InspectOffset;
         [Tooltip("Weapon turn at the height of an inspect (pitch, yaw, roll degrees): shows its side.")] public Vector3 InspectEuler;
-        [Tooltip("Support hand offset while the weapon is turned in an inspect (let go, lowered out of view), model space metres.")] public Vector3 InspectHandAway;
         public float InspectSeconds;
         [Tooltip("Pitch of the breathing, degrees.")] public float BreathPitch;
         [Tooltip("Curl of the trigger finger's middle joint at full squeeze, degrees.")] public float TriggerCurl;
@@ -114,11 +113,11 @@ namespace Roomfire.Weapons
                 HandAwayOffset = new Vector3(-0.06f, -0.24f, -0.10f),
                 MagazineAwayOffset = new Vector3(-0.07f, -0.20f, -0.06f),
                 HandArc = new Vector3(-0.025f, -0.05f, 0f),
-                InspectOffset = new Vector3(-0.10f, 0.08f, 0.03f),
-                InspectEuler = new Vector3(-4f, 55f, -6f),
-                // Holding the handguard while the weapon turned 55 degrees swung the support forearm's cut
-                // end into the view on every weapon; it lets go and drops instead (DECISIONS 108).
-                InspectHandAway = new Vector3(0f, -0.30f, -0.05f),
+                // An inspect keeps both hands on (DECISIONS 111) and turns the muzzle 25 degrees left to
+                // show the weapon's right side. The old 55 degrees the other way swung the support forearm's
+                // open sleeve end into the frame once the hand stayed on the handguard.
+                InspectOffset = new Vector3(-0.08f, 0.06f, 0.03f),
+                InspectEuler = new Vector3(-4f, -25f, -6f),
                 InspectSeconds = 2.6f,
                 BreathPitch = 0.35f,
                 TriggerCurl = 9f,
@@ -131,14 +130,16 @@ namespace Roomfire.Weapons
                 case WeaponClass.Sidearm:
                     p.ReloadOffset = new Vector3(-0.02f, 0.04f, -0.02f);
                     p.ReloadEuler = new Vector3(-8f, -6f, 18f);
-                    p.InspectEuler = new Vector3(-4f, 55f, -8f);
+                    // 40 degrees, not 55: with both hands on, 55 brought the support sleeve end into the frame.
+                    p.InspectEuler = new Vector3(-4f, 40f, -8f);
                     p.InspectOffset = new Vector3(-0.06f, 0.07f, -0.04f);
                     p.InspectSeconds = 2.2f;
                     p.TriggerCurl = 11f;
                     p.AimSeconds = 0.18f;
                     break;
-                // The weapons without moving reload parts: the support hand goes to the magazine (the
-                // shotgun's loading port, the LMG's belt box) and back instead of down off the screen.
+                // The weapons without moving reload parts send the support hand to their magazine hand pose
+                // (the shotgun's loading port, the LMG's feed tray; HandPoses.json). Their HandAwayOffset is
+                // the fallback for a weapon of the class that has no such pose: the hand drops off the screen.
                 case WeaponClass.Smg:
                     p.HandAwayOffset = new Vector3(-0.03f, -0.12f, -0.07f);
                     p.AimSeconds = 0.2f;

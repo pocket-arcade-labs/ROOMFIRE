@@ -171,7 +171,8 @@ def load_weapon(name):
 # (deg, + lifts the fingers); support: kind of support hold; sp_*: its placement; mag_anchor: on a
 # weapon whose magazine does not move, where the support hand closes in the reload (solve_magazine's
 # mp: the hand's palm centre lands 75 mm under it): the magazine's top (HaldenPDW4, TallowDMR), the
-# shotgun's loading port side (Bastion12), the LMG's feed tray side (MorrowM60R).
+# shotgun's loading port side (Bastion12), the LMG's feed tray side (MorrowM60R); mag_hold: how the hand
+# holds it there (solve_magazine: "side", or "under" the floorplate).
 CFG = {
     "WaspVK9": dict(tilt=18, top=0.019, yaw=-38, pitch=26, support="pistol", thumb=(-0.006, 0.000, 0.004)),
     "HaldenPDW4": dict(tilt=24, top=0.016, yaw=-38, pitch=26, support="handguard", sp_roll=22, sp_yaw=28,
@@ -180,7 +181,7 @@ CFG = {
     "Bastion12": dict(tilt=58, top=0.024, yaw=-18, pitch=24, support="handguard", sp_roll=18, sp_yaw=30,
                       mag_anchor=(0.0, 0.110, 0.100)),
     "TallowDMR": dict(tilt=55, top=0.024, yaw=-18, pitch=24, support="handguard", sp_roll=18, sp_yaw=30,
-                      mag_anchor=(0.0, 0.000, 0.096)),
+                      mag_anchor=(0.0, 0.000, 0.096), mag_hold="under"),
     "MorrowM60R": dict(tilt=22, top=0.016, yaw=-38, pitch=26, support="handguard", sp_roll=22, sp_yaw=28,
                        mag_anchor=(0.0, 0.105, -0.034)),
 }
@@ -858,15 +859,65 @@ def best_of(attempts):
     return best
 
 
-def solve_magazine(H, sol, rig, name, mp):
+def solve_magazine(H, sol, rig, name, mp, hold="side"):
     """The support hand closed on the magazine (or what is loaded in its place: the shotgun's loading
-    port, the LMG's feed tray), palm on its left face, fingers round its front, the hand coming from below
-    and behind. mp: the magazine's top at the well (a rig part's pivot, or CFG's "mag_anchor" for a
-    weapon whose magazine does not move), model space metres."""
+    port, the LMG's feed tray), the hand coming from below and behind. mp: the magazine's top at the well
+    (a rig part's pivot, or CFG's "mag_anchor" for a weapon whose magazine does not move), model space
+    metres. hold "side": palm on its left face, fingers round its front (a magazine narrow enough to wrap,
+    HaldenPDW4's). hold "under": palm up under the floorplate, fingers curled up round its front, thumb up
+    its left face (TallowDMR's box magazine is 80 mm long: palm on its side, the fingers could only lie flat
+    along it and read as an open palm, review round 3)."""
     h = H["L"]
     want = forearm_want(rig, "long", "L")
     mp = np.asarray(mp, float)
     ctx = Ctx(h, [sol])
+
+    if hold == "under":
+        # the floorplate under the anchor; the magazine's faces just above it (higher up, a ray from behind
+        # meets the stock's wrist or the trigger guard first)
+        hit = sol.ray(mp - Y * 0.3, Y, 0.3)
+        floor = float(hit[1]) if hit is not None else float(mp[1]) - 0.11
+        mid_y = floor + 0.012
+        front = sol.ray(np.array([mp[0], mid_y, mp[2] + 0.2]), -Z, 0.2)
+        back = sol.ray(np.array([mp[0], mid_y, mp[2] - 0.2]), Z, 0.2)
+        fz = float(front[2]) if front is not None else float(mp[2]) + 0.04
+        bz = float(back[2]) if back is not None else float(mp[2]) - 0.04
+        left = sol.ray(np.array([mp[0] - 0.2, mid_y, 0.5 * (fz + bz)]), X, 0.2)
+        lx = float(left[0]) if left is not None else float(mp[0]) - 0.012
+        log(name, "magazine: floor y %.4f, faces z %.4f..%.4f, left x %.4f" % (floor, bz, fz, lx))
+
+        def under(q):
+            # q: (palm along the floorplate from its back, m; fingers' tilt to the right; palm roll to the left, deg)
+            dorsal = unit(rot(Z, q[2]) @ -Y)                      # palm up, the back of the hand down and a little out
+            finger = unit(Z + q[1] * X)
+            finger = unit(finger - dorsal * np.dot(finger, dorsal))
+            radial = np.cross(dorsal, finger)
+            R = frame_rotation(h, radial, finger, dorsal)
+            centre = np.array([0.5 * lx, floor, bz + q[0]])
+            t = centre - R @ (h.co[ctx.marks["palm"]] - h.head["wrist_L"])
+            t = place_out(ctx, R, t, -Y, idx=ctx.core_thumb)
+            t = snug(ctx, R, t, [Y], idx=ctx.core_thumb, reach=0.02)
+            R, t, _ = press(ctx, R, t, -(R @ h.dorsal_axis), ctx.core_thumb)
+            ang = {}
+            for f in ("index", "middle", "ring", "pinky"):
+                ang = close_finger(ctx, R, t, ang, f, pre=(10, 35, 20))
+            thumb_t = np.array([lx - 0.003, floor + 0.030, 0.5 * (fz + bz)])
+            ang, _ = steer(ctx, R, t, ang, ["thumb_01", "thumb_02", "thumb_03"], "thumb", thumb_t, THUMB_LIMITS, n_rand=120)
+            ang = close_pads(ctx, R, t, ang, ["index", "middle", "ring"])
+            m, D, P, _ = metrics(ctx, R, t, ang, None, ["palm", "index", "middle", "ring", "thumb"])
+            # the curled fingers must hold the front face, not stand off past it
+            tips = h.skin(D, P, np.array([ctx.marks[f] for f in ("index", "middle", "ring")]))
+            off = np.clip(tips[:, 2] - (fz + 0.004), 0, None).max() * 1000
+            return m["maxGapMm"] + 6 * m["maxPenetrationMm"] + 0.5 * float(off), R, t, ang
+
+        _, R, t, ang, q = best_of([(under, (dz, tilt, roll)) for dz in (0.020, 0.032, 0.044)
+                                   for tilt in (-0.15, 0.0, 0.15) for roll in (-15.0, 0.0, 15.0)])
+        Rf, wrist = forearm_rotation(ctx, R, t, ang, want, rig)
+        m, D, P, pts = metrics(ctx, R, t, ang, Rf, ["palm", "index", "middle", "ring", "thumb"])
+        m["wrist"] = wrist
+        m["placement"] = {"hold": "under", "alongFloorplate": q[0], "fingerTilt": q[1], "roll": q[2]}
+        log(name, "reload_magazine_L", m)
+        return dict(hand="L", D=D, P=P, pts=pts, metrics=m, follows="magazine")
 
     def mag(q):
         centre = mp + np.array([0.0, -0.075 + q[0], 0.004 + q[1]])
@@ -1030,7 +1081,7 @@ def main():
         elif "mag_anchor" in cfg:
             # A weapon whose magazine does not move: the support hand goes to it and closes on it
             # (ViewModelHands blends to this pose while ReloadPose.HandAway is up, DECISIONS 108).
-            pose = solve_magazine(H, sol, rig, name, cfg["mag_anchor"])
+            pose = solve_magazine(H, sol, rig, name, cfg["mag_anchor"], cfg.get("mag_hold", "side"))
             pose["follows"] = None
             poses["reload_magazine_L"] = pose
         weapons[name] = {"poses": {k: pose_json(H[p["hand"]], p) for k, p in poses.items()}}
