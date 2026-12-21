@@ -6,7 +6,9 @@ namespace Roomfire.UI.V2
     /// <summary>
     /// The "there is more below" cue for a scroll view that sits on ONE plate (the mode detail panel,
     /// the licences): a 64-unit fade from clear to that plate's own colour, laid over the bottom of the
-    /// scroll view's viewport so it reaches the plate colour exactly at the clip line. It is drawn only
+    /// scroll view's viewport. Its last <see cref="SolidShare"/> is the plate's colour outright, so the
+    /// clip line itself never shows: a line of text or a value it cuts (the guest's TIME CAP value at
+    /// LARGEST) dissolves into the plate instead of ending on a hard edge at half height. It is drawn only
     /// while at least <see cref="MinHidden"/> units of content are hidden below (measured on the last
     /// item's border box, trailing margins and padding ignored), so a list that fits never shows it.
     /// <list type="bullet">
@@ -26,9 +28,11 @@ namespace Roomfire.UI.V2
         public const string UssClass = "rf-scrollfade";
         /// <summary>Less than this many units hidden below is not "more": padding, a margin, a rounding.</summary>
         public const float MinHidden = 16f;
+        /// <summary>The share of the fade, from its bottom, drawn in the plate's colour outright (16 of 64 units).</summary>
+        public const float SolidShare = 0.25f;
         private static readonly CustomStyleProperty<Color> FadeColor = new CustomStyleProperty<Color>("--rf-fade-color");
-        private static readonly ushort[] Indices = { 0, 1, 2, 2, 3, 0 };
-        private readonly Vertex[] _quad = new Vertex[4];
+        private static readonly ushort[] Indices = { 0, 1, 2, 2, 3, 0, 3, 2, 4, 4, 5, 3 };
+        private readonly Vertex[] _quad = new Vertex[6];
         private Color _color = new Color(17f / 255f, 18f / 255f, 20f / 255f, 1f);
         private ScrollView _scroll;
 
@@ -115,11 +119,15 @@ namespace Roomfire.UI.V2
             var r = contentRect;
             if (r.width <= 0f || r.height <= 0f) return;
             var clear = new Color(_color.r, _color.g, _color.b, 0f);
+            // A ramp from clear to the plate's colour, then the plate's colour down to the clip line.
+            float solid = r.yMax - r.height * SolidShare;
             _quad[0] = new Vertex { position = new Vector3(r.xMin, r.yMin, Vertex.nearZ), tint = clear };
             _quad[1] = new Vertex { position = new Vector3(r.xMax, r.yMin, Vertex.nearZ), tint = clear };
-            _quad[2] = new Vertex { position = new Vector3(r.xMax, r.yMax, Vertex.nearZ), tint = _color };
-            _quad[3] = new Vertex { position = new Vector3(r.xMin, r.yMax, Vertex.nearZ), tint = _color };
-            var mesh = mgc.Allocate(4, 6);
+            _quad[2] = new Vertex { position = new Vector3(r.xMax, solid, Vertex.nearZ), tint = _color };
+            _quad[3] = new Vertex { position = new Vector3(r.xMin, solid, Vertex.nearZ), tint = _color };
+            _quad[4] = new Vertex { position = new Vector3(r.xMax, r.yMax, Vertex.nearZ), tint = _color };
+            _quad[5] = new Vertex { position = new Vector3(r.xMin, r.yMax, Vertex.nearZ), tint = _color };
+            var mesh = mgc.Allocate(6, 12);
             mesh.SetAllVertices(_quad);
             mesh.SetAllIndices(Indices);
         }

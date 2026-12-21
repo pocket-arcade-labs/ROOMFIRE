@@ -70,8 +70,9 @@ Spec: section 9.
   and its chrome; only the card moves, and it takes no tap until it has
   arrived. A Pop-policy sheet closes on a tap outside it.
 - `RfScrollFade` goes after a `ScrollView` that sits on one plate (a detail
-  panel, the licences): it fades to the plate's colour at the clip line, and
-  only when 16 or more units are hidden. Never over the camera or a stack of
+  panel, the licences): it fades to the plate's colour, which it holds for
+  its last 16 units, so the clip line never shows as a hard edge through a
+  glyph; it is drawn only when 16 or more units are hidden. Never over the camera or a stack of
   separate plates (team columns, settings rows, mode cards): there the
   clipped item's own edge is the cue.
 - Disabled always says why: buttons, toggles, segmented controls, sliders,

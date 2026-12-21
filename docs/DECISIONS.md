@@ -3005,6 +3005,10 @@ Format: date — decision — why.
        old height with the new margin, landed between items and took the clip
        off. The natural height now comes from the viewport's box (the scroll
        view's content-and-scroller row), which the margin does not move.
+       Under a scroll fade the guest's TIME CAP value at LARGEST still showed
+       its top half on a hard edge (the fade was only part way to the plate's
+       colour there), so the fade now holds the plate's colour for its last
+       quarter (16 of 64 units): what it cuts dissolves and no edge shows.
      - Snapshots: the test also renders RTL at LARGE and LARGEST, the
        1334 x 750 phone at LARGE, and at LARGEST each page whose scroll
        views overflow a second time scrolled to the end (`_end`).

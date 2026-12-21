@@ -798,7 +798,8 @@ def x_RfScrollFade(a):
     """RfScrollFade: clear to --rf-fade-color (the plate's own colour) over the viewport's bottom 64, while
     16 or more units hide below it (the page script places and shows it, as RfScrollFade.Refresh does)."""
     n = Node("RfScrollFade", "rf-scrollfade")
-    n.style["background-image"] = "linear-gradient(rgba(0, 0, 0, 0), var(--rf-fade-color))"
+    # RfScrollFade.Draw: a ramp from clear, then the plate's colour outright for the last quarter (SolidShare).
+    n.style["background-image"] = "linear-gradient(rgba(0, 0, 0, 0), var(--rf-fade-color) 75%, var(--rf-fade-color))"
     return n
 
 
