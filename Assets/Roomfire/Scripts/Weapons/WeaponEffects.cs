@@ -11,17 +11,17 @@ namespace Roomfire.Weapons
     /// additive glow card. Runs after ViewModelMotion, so the flash and the tracer start from the muzzle
     /// where this frame's pose put it, whatever order the other scripts run in (DECISIONS 92). The
     /// flash's size is the class's (MuzzleFlash.Scale) times the definition's MuzzleFlashScale, capped by
-    /// the screen's physical size (MuzzleFlash.PhysicalScale); while aiming a burst is also drawn on the
-    /// front sight, just under the point of aim, where the sights cannot hide it (DECISIONS 105, 108).
-    /// With reduce flashing, MuzzleFlash.FlashGate holds one steady flash through a burst of fire.
+    /// the screen's physical size (MuzzleFlash.PhysicalScale); while aiming a wider burst is also drawn at
+    /// the muzzle's depth on the line of sight, behind the sights, so the flash shows round them while
+    /// they stand dark in front of it (DECISIONS 105, 108, 111). With reduce flashing,
+    /// MuzzleFlash.FlashGate holds one steady flash through a burst of fire.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class WeaponEffects : MonoBehaviour
     {
-        /// <summary>Glow card size relative to the burst, and its peak opacity, at the hip and aiming (round
-        /// the sight burst). 3.2 made a 0.29 m card: wider than the whole portrait screen and half the
-        /// landscape one at the muzzle's distance. Aimed at 0.3 it whitened the point of aim with the sight
-        /// burst; under the sight burst on the front post 0.25 keeps it clear (DECISIONS 108).</summary>
+        /// <summary>Glow card size relative to the burst, and its peak opacity, at the hip and aiming. 3.2
+        /// made a 0.29 m card: wider than the whole portrait screen and half the landscape one at the
+        /// muzzle's distance. Aimed it stays round the muzzle, under the point of aim (DECISIONS 108, 111).</summary>
         private const float GlowScale = 1.6f;
         private const float GlowAlpha = 0.25f;
         /// <summary>Burst size and how far ahead of the muzzle it sits (metres): centred on the
@@ -31,9 +31,9 @@ namespace Roomfire.Weapons
         /// <summary>Side flames, from the muzzle forward, in the bore's vertical and horizontal planes.</summary>
         private const float FlameLength = 0.16f;
         private const float FlameWidth = 0.06f;
-        /// <summary>The glow and the sight burst are drawn this far from the eye (m), on its line to the
-        /// burst and scaled to the same apparent size, so neither the rear sight and receiver (aiming) nor
-        /// the weapon's own front end (hip) hide them.</summary>
+        /// <summary>At the hip the glow is drawn this far from the eye (m), on its line to the burst and
+        /// scaled to the same apparent size, so the weapon's own front end does not hide it; aiming, it
+        /// moves back to the burst's depth with the pose (PinToEye).</summary>
         private const float GlowNear = 0.05f;
         /// <summary>The sight burst shows from this much of the aim blend up (it fades in with it).</summary>
         private const float SightBurstMinAim = 0.05f;
@@ -58,6 +58,9 @@ namespace Roomfire.Weapons
         private Renderer _sightBurst;
         private Material _glowMat, _sightBurstMat;
         private float _shotRoll;
+        private float _sightAlpha = -1f;
+        /// <summary>The burst's and flames' share of their size this frame (MuzzleFlash.AimedBurstShare when aimed).</summary>
+        private float _quadShare = 1f;
         private Light _flashLight;
         private ViewModelMotion _motion;
         private MuzzleFlash.FlashGate _gate;
@@ -130,13 +133,26 @@ namespace Roomfire.Weapons
 
         /// <summary>
         /// The flash's cap for this screen (MuzzleFlash.PhysicalScale): its short side, in native pixels,
-        /// and its dpi. The view-model camera's 30 degrees span the screen's height in landscape.
+        /// and the panel's dpi (ScreenDensity: on Android the panel's own, not the density bucket). The
+        /// view-model camera's 30 degrees span the screen's height in landscape. 1 in the editor and off
+        /// mobile, where the game is only developed (the Game view's dpi is the monitor's or 0). Public
+        /// for the telemetry export.
         /// </summary>
-        private static float ScreenScale()
+        public static float ScreenScale()
+        {
+#if UNITY_EDITOR
+            return 1f;
+#else
+            if (!Application.isMobilePlatform) return 1f;
+            return MuzzleFlash.PhysicalScale(ScreenShortSidePx(), ScreenDensity.Dpi);
+#endif
+        }
+
+        /// <summary>The screen's short side in native pixels (Display.main's system size, else Screen's).</summary>
+        public static float ScreenShortSidePx()
         {
             var d = Display.main;
-            float px = d != null && d.systemWidth > 0 ? Mathf.Min(d.systemWidth, d.systemHeight) : Mathf.Min(Screen.width, Screen.height);
-            return MuzzleFlash.PhysicalScale(px, Screen.dpi);
+            return d != null && d.systemWidth > 0 ? Mathf.Min(d.systemWidth, d.systemHeight) : Mathf.Min(Screen.width, Screen.height);
         }
 
         /// <summary>
@@ -209,9 +225,10 @@ namespace Roomfire.Weapons
                 _flashQuads[i] = r;
             }
 
-            // Aiming, the rear sight and the receiver stand between the eye and the muzzle: a burst drawn on
-            // the front sight, in front of the sights (PinToEye), shows the shot where the eye is looking;
-            // its own sprite keeps a dim core so the point of aim shows through (GetSight).
+            // Aiming, the rear sight and the receiver stand between the eye and the muzzle: a wider burst at
+            // the muzzle's depth on the line of sight (PinToEye), depth-tested like the rest of the flash,
+            // shows round the sights; its own sprite keeps a dim core so the point of aim shows through the
+            // aperture (GetSight).
             _sightBurstMat = new Material(mat) { name = "MuzzleSightBurst", renderQueue = mat.renderQueue + 1 };
             _sightBurstMat.SetTexture("_BaseMap", MuzzleFlashTexture.GetSight());
             var sight = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -267,6 +284,16 @@ namespace Roomfire.Weapons
             float scale = classScale * _screenScale;
             _flashScale = scale;
             _sightDegrees = MuzzleFlash.SightBurstDegrees(_class) * _screenScale;
+            PlaceQuads();
+            _glowCard.transform.localPosition = new Vector3(0f, 0f, BurstAhead * scale);
+            _glowCard.transform.localScale = Vector3.one * BurstSize * GlowScale * scale;
+            _flashLight.transform.localPosition = new Vector3(0f, 0f, 0.06f * classScale);
+        }
+
+        /// <summary>The burst and the two flames at <see cref="_quadShare"/> of the flash's size.</summary>
+        private void PlaceQuads()
+        {
+            float scale = _flashScale * _quadShare;
             var burst = _flashQuads[0].transform;
             burst.localPosition = new Vector3(0f, 0f, BurstAhead * scale);
             burst.localScale = Vector3.one * BurstSize * scale;
@@ -276,9 +303,6 @@ namespace Roomfire.Weapons
                 t.localPosition = new Vector3(0f, 0f, 0.5f * FlameLength * scale);
                 t.localScale = new Vector3(FlameLength, FlameWidth, 1f) * scale;
             }
-            _glowCard.transform.localPosition = new Vector3(0f, 0f, BurstAhead * scale);
-            _glowCard.transform.localScale = Vector3.one * BurstSize * GlowScale * scale;
-            _flashLight.transform.localPosition = new Vector3(0f, 0f, 0.06f * classScale);
         }
 
         /// <summary>A flash or tracer renderer: unlit and additive, so no shadows and no probe lookups.</summary>
@@ -336,8 +360,10 @@ namespace Roomfire.Weapons
         private void OnFired(ShotEvent e)
         {
             // A new shape and light only when the shot starts a flash: with reduce flashing a burst of
-            // fire holds one flash, unchanged, so it does not flicker from shot to shot.
-            if (_gate.Shot(Time.timeAsDouble, Time.frameCount, AccessibilitySettings.ReduceFlashing))
+            // fire holds one flash, unchanged, so it does not flicker from shot to shot. The unscaled
+            // clock: the pause sets the time scale to 0, and a held flash stayed on through it.
+            bool onset = _gate.Shot(Time.unscaledTimeAsDouble, Time.frameCount, AccessibilitySettings.ReduceFlashing);
+            if (onset)
             {
                 float screen = ScreenScale();
                 if (screen != _screenScale)
@@ -352,7 +378,9 @@ namespace Roomfire.Weapons
                 _flashLight.intensity = MuzzleFlash.LightIntensity(_weapon.Definition.Stats.Class, _rng.NextDouble());
             }
             EjectShell();
-            if (_tracers != null)
+            // A tracer with every flash that starts: every shot by default, at most three a second with
+            // reduce flashing (a bright streak with each of 10-14 shots a second is a flash of its own).
+            if (_tracers != null && onset)
             {
                 _tracerPending = true;
                 _pendingTo = e.Hit ? e.HitPoint : e.Origin + e.Direction * TracerMaxRange;
@@ -472,7 +500,7 @@ namespace Roomfire.Weapons
 
         private void LateUpdate()
         {
-            bool on = _gate.Visible(Time.timeAsDouble, Time.frameCount, AccessibilitySettings.ReduceFlashing);
+            bool on = _gate.Visible(Time.unscaledTimeAsDouble, Time.frameCount, AccessibilitySettings.ReduceFlashing);
             if (on || _flashShown) ShowFlash(on);
             if (on && _viewCam != null) PinToEye();
             if (_tracers == null) return;
@@ -486,16 +514,17 @@ namespace Roomfire.Weapons
 
         /// <summary>
         /// Aiming, the muzzle is on screen just under the crosshair, behind the rear sight and receiver
-        /// (the sight line is 5-8 cm over the bore), so a glow there lights the back of the gun and the
-        /// burst itself is hidden: the "fires from the back" read. So the sight burst is drawn on the
-        /// front sight, <see cref="MuzzleFlash.SightBurstDrop"/> of its width under its tip along the eye's
-        /// line to the muzzle (never past the muzzle), pinned in front of the eye so the sights cannot
-        /// cover it; the point of aim stays clear (centred on it, the burst whited out 63-90 % of the
-        /// 25 px round the crosshair). The front sight's tip moves with the weapon, so between hip and aim
-        /// the burst rides it, fading in with the pose's own eased blend; the glow goes from the muzzle
-        /// (hip) to round the sight burst (aimed) on the same blend. The sight burst has a fixed apparent
-        /// size per class (MuzzleFlash.SightBurstDegrees, times the screen's cap) and the shot's roll. No
-        /// allocations.
+        /// (the sight line is 5-8 cm over the bore), which hide its burst: the "fires from the back" read.
+        /// So a wider burst (MuzzleFlash.SightBurstDegrees, times the screen's cap, with the shot's roll)
+        /// is drawn on the eye's line through the front sight's tip, at the muzzle burst's depth and
+        /// depth-tested like the rest of the flash: the rear sight and receiver stand dark in front of it,
+        /// its tongues show past their sides and top, and its dim core shows through the aperture round
+        /// the front post. The muzzle's own burst and flames shrink to MuzzleFlash.AimedBurstShare as the
+        /// sights come up (seen past the rear sight their hot cores lit the notch), and the glow goes from
+        /// <see cref="GlowNear"/> in front of the eye (hip) back to the burst's own depth (aimed), round
+        /// the muzzle. All on the pose's own eased aim blend; the front sight's tip moves with the weapon,
+        /// so mid-aim the burst rides the gun. Pinned 5 cm from the eye instead (DECISIONS 108), the burst
+        /// was painted over the rear sight (review round 3). No allocations.
         /// </summary>
         private void PinToEye()
         {
@@ -504,30 +533,38 @@ namespace Roomfire.Weapons
             Vector3 burst = _muzzle.TransformPoint(new Vector3(0f, 0f, BurstAhead * _flashScale));
             float aim = AimBlend();
             float ease = aim * aim * (3f - 2f * aim);           // ViewModelMotion's pose blend
+            float share = 1f - (1f - MuzzleFlash.AimedBurstShare) * ease;
+            if (share != _quadShare)
+            {
+                _quadShare = share;
+                PlaceQuads();
+            }
             Vector3 toBurst = burst - eye;
             float dist = toBurst.magnitude;
             if (dist < 1e-4f) return;
             Vector3 dirBurst = toBurst / dist;
-            Vector3 toPost = _muzzle.parent.TransformPoint(_frontSight) - eye;
-            Vector3 dirPost = toPost.sqrMagnitude > 1e-8f ? toPost.normalized : dirBurst;
-            float apart = Vector3.Angle(dirPost, dirBurst);
-            float drop = Mathf.Min(apart, MuzzleFlash.SightBurstDrop * _sightDegrees);
-            Vector3 dirSight = apart > 1e-3f ? Vector3.Slerp(dirPost, dirBurst, drop / apart) : dirPost;
-            float k = GlowNear / Mathf.Max(GlowNear, dist);
             if (_glowCard.enabled)
             {
+                float k = GlowNear / Mathf.Max(GlowNear, dist);
+                k += (1f - k) * ease;
                 var t = _glowCard.transform;
-                t.SetPositionAndRotation(eye + Vector3.Slerp(dirBurst, dirSight, ease) * (dist * k), cam.rotation);
+                t.SetPositionAndRotation(eye + dirBurst * (dist * k), cam.rotation);
                 t.localScale = Vector3.one * (BurstSize * GlowScale * _flashScale * k);
             }
             if (_sightBurst.enabled)
             {
+                Vector3 toPost = _muzzle.parent.TransformPoint(_frontSight) - eye;
+                Vector3 dirPost = toPost.sqrMagnitude > 1e-8f ? toPost.normalized : dirBurst;
                 var t = _sightBurst.transform;
-                t.SetPositionAndRotation(eye + dirSight * GlowNear, cam.rotation * Quaternion.Euler(0f, 0f, _shotRoll));
-                t.localScale = Vector3.one * (2f * GlowNear * Mathf.Tan(0.5f * _sightDegrees * Mathf.Deg2Rad));
-                var c = FlashTint;
-                c.a = ease;
-                _sightBurstMat.SetColor(BaseColorId, c);
+                t.SetPositionAndRotation(eye + dirPost * dist, cam.rotation * Quaternion.Euler(0f, 0f, _shotRoll));
+                t.localScale = Vector3.one * (2f * dist * Mathf.Tan(0.5f * _sightDegrees * Mathf.Deg2Rad));
+                if (ease != _sightAlpha)
+                {
+                    _sightAlpha = ease;
+                    var c = FlashTint;
+                    c.a = ease;
+                    _sightBurstMat.SetColor(BaseColorId, c);
+                }
             }
         }
 
@@ -542,7 +579,7 @@ namespace Roomfire.Weapons
         }
     }
 
-    /// <summary>Generates the muzzle flash sprites once: the burst (a soft core plus 5 uneven petals), the side flame, the aimed sight burst, the glow card's soft disc and the tracer streak.</summary>
+    /// <summary>Generates the muzzle flash sprites once: the burst (a soft core plus 5 uneven petals), the side flame, the aimed burst, the glow card's soft disc and the tracer streak.</summary>
     public static class MuzzleFlashTexture
     {
         private static Texture2D _tex;
@@ -629,10 +666,11 @@ namespace Roomfire.Weapons
         }
 
         /// <summary>
-        /// The aimed sight burst, seen from the front (u, v across): a dim core, an uneven hot ring where the
-        /// gas leaves (r about 0.2) and nine ragged tongues of uneven length, the two side ones longest (gas
-        /// venting sideways), so it reads as flame round the front sight and not as a star glint. The core
-        /// stays dim so the point of aim shows through it (DECISIONS 108).
+        /// The aimed burst, seen from the front (u, v across): a dim core out to <see cref="SightCore"/> of
+        /// the half width (the aperture shows it round the front post, and the point of aim shows through
+        /// it), a ragged ring of flame just outside it and eleven uneven tongues out to the edge, so the
+        /// part that shows round the rear sight reads as flame and not as a star glint (DECISIONS 111;
+        /// mirrored by the review's shot-frame emulator).
         /// </summary>
         public static Texture2D GetSight()
         {
@@ -652,17 +690,17 @@ namespace Roomfire.Weapons
                     float da = Mathf.DeltaAngle(SightTongueAngle[i] * Mathf.Rad2Deg, a * Mathf.Rad2Deg) * Mathf.Deg2Rad;
                     float len = SightTongueLength[i];
                     float s = Mathf.Min(1.5f, r / len);
-                    float width = SightTongueWidth[i] * Mathf.Clamp(1.15f - s, 0.05f, 1.15f);
-                    float along = Mathf.Clamp01((len - r) / (0.35f * len)) * Mathf.Clamp01((r - 0.10f) / 0.12f);
+                    float width = SightTongueWidth[i] * 1.3f * Mathf.Clamp(1.2f - s, 0.05f, 1.2f);
+                    float along = Mathf.Clamp01((len - r) / (0.3f * len)) * Mathf.Clamp01((r - 0.8f * SightCore) / 0.12f);
                     float t = Mathf.Exp(-(da / width) * (da / width)) * along;
                     if (t > tongue) tongue = t;
                 }
-                float rag = 0.7f + 0.3f * Mathf.Sin(r * 23f + a * 5f) * Mathf.Sin(r * 9f - a * 3f);
-                float r0 = 0.21f + 0.03f * Mathf.Sin(a * 5f + 1f);
-                float ring = Mathf.Exp(-((r - r0) / 0.075f) * ((r - r0) / 0.075f)) * (0.6f + 0.4f * Mathf.Cos(a * 3f + 0.7f));
-                float core = 0.12f * Mathf.Exp(-r * r * 60f);
-                float val = Mathf.Clamp01(Mathf.Max(ring * 0.95f, tongue * rag * 0.9f) + core) * Mathf.Clamp01((1f - r) / 0.06f);
-                float hot = Mathf.Clamp01(ring + tongue * Mathf.Clamp01(1f - r / 0.55f) * 0.6f);
+                float rag = 0.6f + 0.4f * Mathf.Sin(r * 23f + a * 5f) * Mathf.Sin(r * 9f - a * 3f);
+                float r0 = SightCore + 0.12f + 0.03f * Mathf.Sin(a * 5f + 1f);
+                float ring = Mathf.Exp(-((r - r0) / 0.12f) * ((r - r0) / 0.12f)) * (0.55f + 0.45f * Mathf.Cos(a * 3f + 0.7f));
+                float core = 0.10f * Mathf.Clamp01(1f - r / SightCore);
+                float val = Mathf.Clamp01(Mathf.Max(ring * 0.9f, tongue * rag * 0.95f) + core) * Mathf.Clamp01((1f - r) / 0.06f);
+                float hot = Mathf.Clamp01(ring * 0.9f + tongue * Mathf.Clamp01(1f - r / 0.9f) * 0.9f);
                 px[y * n + x] = new Color32(255, (byte)(190 + 65 * hot), (byte)(120 + 135 * hot), (byte)(val * 255f));
             }
             _sight.SetPixels32(px);
@@ -670,10 +708,12 @@ namespace Roomfire.Weapons
             return _sight;
         }
 
-        /// <summary>The sight burst's tongues: direction (radians; 0 and pi are the sides), reach (of the half width), half width at the root (radians).</summary>
-        private static readonly float[] SightTongueAngle = { 0f, 0.62f, 1.35f, 2.05f, 2.62f, 3.22f, 3.95f, 4.70f, 5.45f };
-        private static readonly float[] SightTongueLength = { 1.00f, 0.58f, 0.74f, 0.52f, 0.66f, 0.94f, 0.56f, 0.70f, 0.50f };
-        private static readonly float[] SightTongueWidth = { 0.42f, 0.34f, 0.40f, 0.32f, 0.36f, 0.44f, 0.34f, 0.40f, 0.30f };
+        /// <summary>The aimed burst's dim core, of its half width.</summary>
+        private const float SightCore = 0.30f;
+        /// <summary>The aimed burst's tongues: direction (radians; 0 and pi are the sides), reach (of the half width), half width at the root (radians).</summary>
+        private static readonly float[] SightTongueAngle = { 0.00f, 0.55f, 1.22f, 1.62f, 2.10f, 2.70f, 3.20f, 3.80f, 4.45f, 5.05f, 5.70f };
+        private static readonly float[] SightTongueLength = { 1.00f, 0.66f, 0.88f, 0.62f, 0.80f, 0.70f, 0.96f, 0.64f, 0.84f, 0.60f, 0.78f };
+        private static readonly float[] SightTongueWidth = { 0.34f, 0.28f, 0.32f, 0.26f, 0.30f, 0.28f, 0.34f, 0.26f, 0.30f, 0.26f, 0.30f };
 
         public static Texture2D Get()
         {

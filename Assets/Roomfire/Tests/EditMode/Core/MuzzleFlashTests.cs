@@ -48,14 +48,15 @@ namespace Roomfire.Tests
             foreach (WeaponClass c in System.Enum.GetValues(typeof(WeaponClass)))
             {
                 Assert.That(MuzzleFlash.Scale(c), Is.InRange(0.5f, 2.5f), c.ToString());
-                Assert.That(MuzzleFlash.SightBurstDegrees(c), Is.InRange(1f, 4f), c.ToString());
-                // Its centre stays on the front post: dropped under the point of aim, by less than its width.
-                Assert.That(MuzzleFlash.SightBurstDrop, Is.InRange(0.5f, 1f));
+                // Wide enough for its tongues to show round the rear sight; under a third of the 30 degree view.
+                Assert.That(MuzzleFlash.SightBurstDegrees(c), Is.InRange(6f, 10f), c.ToString());
                 // The pistol's flash is the smallest, at the hip and aiming.
                 if (c == WeaponClass.Sidearm) continue;
                 Assert.That(MuzzleFlash.Scale(c), Is.GreaterThan(MuzzleFlash.Scale(WeaponClass.Sidearm)), c.ToString());
                 Assert.That(MuzzleFlash.SightBurstDegrees(c), Is.GreaterThan(MuzzleFlash.SightBurstDegrees(WeaponClass.Sidearm)), c.ToString());
             }
+            // Aimed, the muzzle's own burst shrinks but does not vanish: it still shows past the front sight.
+            Assert.That(MuzzleFlash.AimedBurstShare, Is.InRange(0.3f, 0.8f));
             // The guns whose muzzles sit 1.1-1.2 m from the eye at the hip get 1.6-2.2 times the flash.
             foreach (var c in new[] { WeaponClass.Shotgun, WeaponClass.Marksman, WeaponClass.Lmg })
                 Assert.That(MuzzleFlash.Scale(c), Is.InRange(1.6f, 2.2f), c.ToString());
@@ -93,13 +94,30 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void AndroidsPanelDpiComesFromTheDisplayMetricsWhenTheyAreSane()
+        {
+            // Pixel 6: a 411 ppi panel in the 420 bucket (Screen.dpi on Android is the bucket).
+            Assert.That(MuzzleFlash.PanelDpi(411.0f, 411.4f, 420f), Is.EqualTo(411.2f).Within(0.01f));
+            // Display zoom moves the bucket, not the panel.
+            Assert.That(MuzzleFlash.PanelDpi(425f, 425f, 360f), Is.EqualTo(425f));
+            // A device that reports the default 160, axes that disagree or nothing: the bucket.
+            Assert.That(MuzzleFlash.PanelDpi(160f, 160f, 420f), Is.EqualTo(420f));
+            Assert.That(MuzzleFlash.PanelDpi(400f, 520f, 440f), Is.EqualTo(440f));
+            Assert.That(MuzzleFlash.PanelDpi(0f, 0f, 420f), Is.EqualTo(420f));
+            Assert.That(MuzzleFlash.PanelDpi(float.NaN, 400f, 420f), Is.EqualTo(420f));
+            // No bucket either: unknown (PhysicalScale then uses UnknownScreenScale).
+            Assert.That(MuzzleFlash.PanelDpi(0f, 0f, 0f), Is.EqualTo(0f));
+            Assert.That(MuzzleFlash.PanelDpi(300f, 300f, 0f), Is.EqualTo(300f));
+        }
+
+        [Test]
         public void ATabletFlashStaysWellUnderTheGeneralFlashLimit()
         {
             // WCAG 2.3.1: under 25 % of any 10 x 7.5 degree field. The flash is a fixed share of the
             // screen, so its share of the field grows with the square of the screen's height as seen; the
             // worst share measured on an iPhone 12 (6.46 cm, 30 cm away, MorrowM60R aimed, default
-            // settings) was 3.6 % (DECISIONS 108). On a 12.9 inch 4:3 iPad (19.7 cm) at 30 cm:
-            const float phoneCm = 6.46f, phoneShare = 0.036f;
+            // settings) was 3.7 % (DECISIONS 111). On a 12.9 inch 4:3 iPad (19.7 cm) at 30 cm:
+            const float phoneCm = 6.46f, phoneShare = 0.037f;
             float ipadCm = MuzzleFlash.ScreenHeightCm(2048f, 264f);
             float size = MuzzleFlash.PhysicalScale(2048f, 264f) * ipadCm;
             float share = phoneShare * (size / phoneCm) * (size / phoneCm);
@@ -185,6 +203,23 @@ namespace Roomfire.Tests
             Assert.That(gate.Shot(0.30, 18, true), Is.False, "too soon after the last start");
             Assert.That(gate.Visible(0.30, 18, true), Is.False);
             Assert.That(gate.Shot(0.40, 24, true), Is.True, "a third of a second on");
+        }
+
+        [Test]
+        public void AStoppedClockDoesNotHoldTheFlashForGood()
+        {
+            // The pause sets the time scale to 0, so on the scaled clock a flash held by reduce flashing
+            // stayed on until the game resumed. WeaponEffects passes the unscaled clock, and the gate also
+            // lets go a number of frames after the last shot whatever the clock says.
+            var gate = new MuzzleFlash.FlashGate();
+            Assert.That(gate.Shot(5.0, 300, true), Is.True);
+            int f = 301;
+            for (; f <= 300 + MuzzleFlash.ReduceHoldMaxFrames; f++)
+                Assert.That(gate.Visible(5.0, f, true), Is.True, "held for a few frames: " + f);
+            Assert.That(gate.Visible(5.0, f, true), Is.False, "let go with the clock stopped");
+            Assert.That(gate.Visible(5.0, f + 100, true), Is.False);
+            // With a running clock the time ends the hold first, even at 120 frames a second.
+            Assert.That(MuzzleFlash.ReduceHoldMaxFrames / 120f, Is.GreaterThan(MuzzleFlash.ReduceHold));
         }
 
         [Test]

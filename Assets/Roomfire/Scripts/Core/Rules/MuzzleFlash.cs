@@ -15,9 +15,9 @@ namespace Roomfire.Core
     /// a second (600-850 rounds a minute), inside the 3-30 Hz band where flashing is a seizure risk, so
     /// with the setting on a new flash starts at most three times a second (WCAG 2.3.2).</item>
     /// <item>The flash's size is per class (<see cref="Scale"/>) and capped by the screen's physical size
-    /// (<see cref="PhysicalScale"/>), and while aiming a burst is drawn on the front sight, just under
-    /// the point of aim (<see cref="SightBurstDegrees"/>, <see cref="SightBurstDrop"/>), where the rear
-    /// sight cannot hide it and the target stays readable (DECISIONS 108).</item>
+    /// (<see cref="PhysicalScale"/>), and while aiming a wider burst is drawn at the muzzle's depth on the
+    /// line of sight, behind the sights, so it shows round them while they stand dark in front of it
+    /// (<see cref="SightBurstDegrees"/>, <see cref="AimedBurstShare"/>; DECISIONS 108, 111).</item>
     /// <item>A tracer streak shows the shot leaving the muzzle: on the shot's frame from the muzzle
     /// out, then at <see cref="TracerSpeed"/> to the hit. Room shots land in 2-6 m, under one frame at
     /// that speed, so it stays at least <see cref="TracerMinFrames"/> frames, the second one at the
@@ -88,35 +88,37 @@ namespace Roomfire.Core
         }
 
         /// <summary>
-        /// How wide (degrees, as seen) the burst drawn on the front sight while aiming is. Aiming, the
-        /// rear sight and the receiver hide the muzzle and most of its flash from the eye, so only a faint
-        /// glow showed in the rear sight and aimed fire read as coming from the back of the gun again
-        /// (41-148 hot pixels on the SMG, rifle and marksman rifle). A burst of this size, in front of the
-        /// sights, puts the flash where the eye is looking. Its texture (MuzzleFlashTexture.GetSight) has a
-        /// dim core and uneven tongues, and it sits <see cref="SightBurstDrop"/> of its width under the
-        /// front sight's tip: centred on the point of aim it whited out 41-73 % of the 25 px round the
-        /// crosshair on every shot (DECISIONS 108). The pistol's own flash shows over its slide, so its
-        /// burst is the smallest.
+        /// How wide (degrees, as seen) the aimed burst is. Aiming, the rear sight and the receiver hide the
+        /// muzzle and most of its flash from the eye, so only a faint glow showed in the rear sight and
+        /// aimed fire read as coming from the back of the gun (41-148 hot pixels on the SMG, rifle and
+        /// marksman rifle). The aimed burst is drawn on the eye's line through the front sight's tip at the
+        /// muzzle's depth and depth-tested, so the sights stand dark in front of it; at this width its
+        /// tongues reach past the rear sight's sides and top on all six weapons, and its dim core
+        /// (MuzzleFlashTexture.GetSight) keeps the point of aim readable through the aperture. Drawn 5 cm
+        /// from the eye at 2.9-3.4 degrees instead it was painted over the rear sight (DECISIONS 108,
+        /// review round 3; DECISIONS 111). The pistol's own flash shows over its slide, so its burst is the
+        /// smallest.
         /// </summary>
         public static float SightBurstDegrees(WeaponClass c)
         {
             switch (c)
             {
-                case WeaponClass.Sidearm: return 2.9f;
-                case WeaponClass.Smg: return 3.4f;
-                case WeaponClass.Shotgun: return 3.0f;
-                case WeaponClass.Marksman: return 3.4f;
-                case WeaponClass.Lmg: return 3.0f;
-                default: return 3.4f;
+                case WeaponClass.Sidearm: return 8f;
+                case WeaponClass.Smg: return 10f;
+                case WeaponClass.Shotgun: return 9f;
+                case WeaponClass.Marksman: return 10f;
+                case WeaponClass.Lmg: return 10f;
+                default: return 10f;
             }
         }
 
         /// <summary>
-        /// How far under the front sight's tip (the point of aim, when aimed) the sight burst's centre
-        /// sits, in its own widths, along the eye's line from the tip to the muzzle and never past the
-        /// muzzle: on the front post, so the point of aim stays clear.
+        /// The muzzle's own burst and flames, aimed, as a share of their size at the hip (they shrink with
+        /// the pose's aim blend). Seen past the rear sight at full size their hot cores lit the notch and
+        /// the ghost ring: 26-38 % of the 25 px round the crosshair on the WaspVK9 and Bastion12 (L* up by
+        /// more than 30; at this share 0-10 %). The aimed burst behind the sights carries the shot instead.
         /// </summary>
-        public const float SightBurstDrop = 0.6f;
+        public const float AimedBurstShare = 0.5f;
 
         /// <summary>
         /// The physical screen height (cm) the flash is sized for: about a 6.1-6.7 inch phone on its side
@@ -146,6 +148,23 @@ namespace Roomfire.Core
             return cm <= ReferenceScreenCm ? 1f : ReferenceScreenCm / cm;
         }
 
+        /// <summary>
+        /// The panel's dots per inch from Android's DisplayMetrics: the mean of <paramref name="xdpi"/> and
+        /// <paramref name="ydpi"/> when they agree with each other (within 10 %) and with the density bucket
+        /// (0.6-1.6 times <paramref name="densityDpi"/>, as display zoom moves the bucket), else the bucket;
+        /// 0 if neither is known. Android's Screen.dpi is the bucket, not the panel (420 on a Pixel 6
+        /// whose panel is 411), and some devices report a default 160 for xdpi and ydpi.
+        /// </summary>
+        public static float PanelDpi(float xdpi, float ydpi, float densityDpi)
+        {
+            float bucket = densityDpi > 0f ? densityDpi : 0f;
+            if (!(xdpi > 0f) || !(ydpi > 0f)) return bucket;
+            float mean = 0.5f * (xdpi + ydpi);
+            if (System.Math.Abs(xdpi - ydpi) > 0.1f * mean) return bucket;
+            if (bucket > 0f && (mean < 0.6f * bucket || mean > 1.6f * bucket)) return bucket;
+            return mean;
+        }
+
         /// <summary>One shot's light: the class's, ± <see cref="LightFlicker"/> by <paramref name="random01"/> (0..1), kept in range.</summary>
         public static float LightIntensity(WeaponClass c, double random01)
         {
@@ -168,13 +187,21 @@ namespace Roomfire.Core
         /// one steady flame instead of switching it on and off with every shot.
         /// </summary>
         public const float ReduceHold = 0.16f;
+        /// <summary>
+        /// Reduce flashing: the most rendered frames a flash is held after a shot, whatever the clock says.
+        /// The caller passes an unscaled clock (the pause sets the time scale to 0), and this guards any
+        /// clock that stops: a held flash never stays on for good. More than <see cref="ReduceHold"/> at
+        /// 120 frames a second (19 frames), so with a running clock the time always ends the hold first.
+        /// </summary>
+        public const int ReduceHoldMaxFrames = 24;
 
         /// <summary>
         /// When a weapon's flash is on. By default every shot shows its flash for <see cref="FramesOn"/>
         /// frames (<see cref="Visible(int, int)"/>). With reduce flashing a shot starts a flash only
         /// <see cref="ReduceMinOnsetGap"/> or more after the last one started; while shots keep coming
         /// within <see cref="ReduceHold"/> the flash stays on, unchanged (the caller keeps its roll), and
-        /// a shot in between shows nothing new. No allocations; one per weapon.
+        /// a shot in between shows nothing new; the hold also ends <see cref="ReduceHoldMaxFrames"/> frames
+        /// after the last shot if the clock has stopped. No allocations; one per weapon.
         /// </summary>
         public struct FlashGate
         {
@@ -183,7 +210,8 @@ namespace Roomfire.Core
             private bool _held, _started;
 
             /// <summary>
-            /// Records a shot fired at <paramref name="time"/> (s) on <paramref name="frame"/>. True when it
+            /// Records a shot fired at <paramref name="time"/> (s, on a clock that keeps running while the
+            /// game is paused: Time.unscaledTimeAsDouble) on <paramref name="frame"/>. True when it
             /// starts a new flash (the caller rolls a new shape and light); false when reduce flashing holds
             /// the flash that is on or skips this one.
             /// </summary>
@@ -214,7 +242,7 @@ namespace Roomfire.Core
                     _held = false;
                     return MuzzleFlash.Visible(_shotFrame, frame);
                 }
-                if (_held && time - _shotAt > ReduceHold) _held = false;
+                if (_held && (time - _shotAt > ReduceHold || (long)frame - _shotFrame > ReduceHoldMaxFrames)) _held = false;
                 return _held;
             }
         }
