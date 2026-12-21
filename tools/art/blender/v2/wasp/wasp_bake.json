@@ -1,0 +1,88 @@
+{
+ "name": "WaspVK9",
+ "about": "WaspVK9 (M9-pattern sidearm) v2: bake_masks.py and compose.py config. make.py fills @BUILD@ with the build folder (build.py --out). Points are Unity model space in mm (x right, y up, z forward, origin on the trigger blade): model = (pack Y, pack Z + 35, pack X - 97), pack = docs/art/reference/WaspVK9/dimensions.json (X forward from the backstrap heel, Z up from the bore).",
+ "low": {
+  "path": "@BUILD@/bake.blend",
+  "objects": "_low",
+  "to_model": [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
+  "offset_mm": [0, 0, 0]
+ },
+ "high": {
+  "path": "@BUILD@/bake.blend",
+  "objects": "_high",
+  "to_low": "none"
+ },
+ "rig": "@BUILD@/root/Assets/Roomfire/Art/Weapons/WaspVK9/WaspVK9.rig.json",
+ "finishes": "tools/art/texture/finishes.json",
+ "hands": {
+  "poses": "Assets/Roomfire/Art/Hands/HandPoses.json",
+  "fbx": "Assets/Roomfire/Art/Hands/FPHands.fbx",
+  "rig": "Assets/Roomfire/Art/Hands/FPHands.rig.json",
+  "weights": {"grip_R": 1.0, "support_L": 1.0, "reload_magazine_L": 0.5},
+  "near_mm": 1.5,
+  "far_mm": 7.0
+ },
+ "bake": {
+  "cage_mm": 0.6,
+  "max_ray_mm": 6.0,
+  "ao_mm": [1.5, 6.0, 25.0],
+  "thickness_mm": 10.0,
+  "edge_deg": 20.0,
+  "edge_max_mm": 8.0
+ },
+ "compose": {
+  "seed": 9,
+  "axes": {
+   "default": [0, 0, 1],
+   "magazine": [0, 0.956, 0.292],
+   "mag_base": [0, 0, 1],
+   "grip_r": [0, -0.946, -0.326],
+   "grip_l": [0, -0.946, -0.326],
+   "trigger": [0, -1, 0],
+   "hammer": [0, 1, 0],
+   "safety": [0, 1, 0],
+   "mag_release": [1, 0, 0],
+   "takedown_btn_r": [1, 0, 0]
+  },
+  "zones": [
+   {"name": "front sight dot", "finish": "sight_paint", "a": [0, 46.65, 100.6], "b": [0, 46.65, 102.4], "radius_mm": 1.05, "parts": ["slide"]},
+   {"name": "rear sight dot, right", "finish": "sight_paint", "a": [4.4, 46.9, -58.6], "b": [4.4, 46.9, -56.4], "radius_mm": 1.05, "parts": ["rear_sight"]},
+   {"name": "rear sight dot, left", "finish": "sight_paint", "a": [-4.4, 46.9, -58.6], "b": [-4.4, 46.9, -56.4], "radius_mm": 1.05, "parts": ["rear_sight"]},
+   {"name": "fire dot, right (shows with the safety up)", "finish": "sight_paint", "variant": "marking_red", "a": [12.6, 25.1, -58.7], "b": [14.3, 25.1, -58.7], "radius_mm": 1.6, "parts": ["slide"]},
+   {"name": "fire dot, left", "finish": "sight_paint", "variant": "marking_red", "a": [-14.3, 25.1, -58.7], "b": [-12.6, 25.1, -58.7], "radius_mm": 1.6, "parts": ["slide"]}
+  ],
+  "carbon": [
+   {"name": "open top and chamber (ejection to the right)", "a": [4, 40, -6], "b": [4, 40, 14], "radius_mm": 12, "strength": 1.0},
+   {"name": "breech face", "a": [0, 35, -8], "b": [0, 35, -4], "radius_mm": 8, "strength": 0.9},
+   {"name": "muzzle crown and slide nose", "a": [0, 35, 112], "b": [0, 35, 121], "radius_mm": 10, "strength": 0.9}
+  ],
+  "oil": [
+   {"name": "slide rails on the frame", "a": [0, 21, -77], "b": [0, 21, 111], "radius_mm": 9, "strength": 0.6},
+   {"name": "barrel hood and chamber", "a": [0, 38, -5], "b": [0, 38, 20], "radius_mm": 9, "strength": 0.5},
+   {"name": "hammer and trigger pivots", "a": [0, 15, -69], "b": [0, 6, -6], "radius_mm": 6, "strength": 0.3}
+  ],
+  "rub": [
+   {"name": "slide serrations, racked, right", "a": [13.5, 27, -45], "b": [13.5, 27, -7], "radius_mm": 7, "strength": 0.8, "parts": ["slide"]},
+   {"name": "slide serrations, racked, left", "a": [-13.5, 27, -45], "b": [-13.5, 27, -7], "radius_mm": 7, "strength": 0.8, "parts": ["slide"]},
+   {"name": "slide and dust cover front (holster)", "a": [0, 28, 96], "b": [0, 28, 112], "radius_mm": 16, "strength": 0.9},
+   {"name": "slide top edges (holster)", "a": [0, 43, -60], "b": [0, 43, 112], "radius_mm": 8, "strength": 0.4, "parts": ["slide"]},
+   {"name": "magazine well mouth", "a": [0, -81.4, -84], "b": [0, -81.4, -40], "radius_mm": 8, "strength": 0.8},
+   {"name": "trigger guard front, support finger", "a": [0, -12, 14], "b": [0, -30, 30], "radius_mm": 8, "strength": 0.5},
+   {"name": "backstrap heel and grip bottom (holster, drops)", "a": [0, -65, -97], "b": [0, -82, -92], "radius_mm": 10, "strength": 0.5},
+   {"name": "safety levers, worked by the thumb", "parts": ["safety"], "strength": 0.7},
+   {"name": "trigger face", "parts": ["trigger"], "strength": 0.6},
+   {"name": "hammer spur, thumbed", "parts": ["hammer"], "strength": 0.6},
+   {"name": "slide stop and magazine release, pressed", "parts": ["slide_stop", "mag_release"], "strength": 0.6},
+   {"name": "takedown lever", "parts": ["takedown_lever", "takedown_btn_r"], "strength": 0.4},
+   {"name": "magazine floorplate (dropped, dragged)", "parts": ["mag_base"], "strength": 0.9},
+   {"name": "magazine feed lips and top", "a": [0, 13.4, -52], "b": [0, 13.4, -19], "radius_mm": 6, "strength": 0.7, "parts": ["magazine"]}
+  ],
+  "markings": [
+   {"text": "CAL 9x19", "center": [-13.5, 28.0, 40.0], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 2.2, "depth_mm": 0.05, "parts": ["slide"], "reach_mm": 3},
+   {"text": "VK9 SERVICE", "center": [13.5, 28.0, 60.0], "right": [0, 0, 1], "up": [0, 1, 0], "height_mm": 2.2, "depth_mm": 0.05, "parts": ["slide"], "reach_mm": 3},
+   {"text": "WV9-04173", "center": [12.9, 11.0, 74.0], "right": [0, 0, 1], "up": [0, 1, 0], "height_mm": 1.9, "depth_mm": 0.04, "parts": ["frame"], "reach_mm": 3},
+   {"text": "WV9-04173", "center": [-12.9, 11.0, 74.0], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 1.9, "depth_mm": 0.04, "parts": ["frame"], "reach_mm": 3}
+  ],
+  "font": "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf"
+ }
+}
