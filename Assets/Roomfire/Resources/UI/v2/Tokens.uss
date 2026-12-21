@@ -161,7 +161,7 @@
 .unity-base-text-field__input {
     margin: 0; padding: 0; border-width: 0; background-color: rgba(0, 0, 0, 0);
     color: var(--rf-ink); -unity-font: url("../../../Fonts/Saira/SairaSemiCondensed-Bold.ttf");
-    font-size: var(--rf-fs-field); letter-spacing: 1px;
+    font-size: var(--rf-fs-field); letter-spacing: 2.5px; /* 1px at 40: hundredths of an em (Type.uss) */
 }
 
 /* colour helpers */

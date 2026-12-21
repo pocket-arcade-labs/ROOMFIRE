@@ -303,20 +303,32 @@ namespace Roomfire.Core
 
         /// <summary>
         /// The direction of the first strong character (Unicode bidi P2/P3): +1 left to right (a Latin
-        /// letter), -1 right to left (Hebrew), 0 none (digits and punctuation only). A name alone in its
-        /// label sets the label's language direction from this, because UI Toolkit lays out a label as an
-        /// LTR paragraph unless told otherwise: a long Hebrew name would put its ellipsis by its first letter.
+        /// letter, or LRM), -1 right to left (Hebrew, Arabic, RLM or ALM), 0 none (digits and punctuation
+        /// only). Text inside an isolate (LRI, RLI or FSI up to its PDI) is skipped, as P2 says: a name that
+        /// UiText isolated inside a sentence ("⁨מאיה⁩ JOINED") leaves the sentence its own direction. Every
+        /// v2 label takes its paragraph direction from this (RfDom.Direct), as the browser's
+        /// unicode-bidi: plaintext does: UI Toolkit would otherwise lay out a label as an LTR paragraph, or
+        /// an RTL one under an RTL root, whatever its text.
         /// </summary>
         public static int FirstStrong(string s)
         {
             if (string.IsNullOrEmpty(s)) return 0;
+            int isolates = 0;
             foreach (char c in s)
             {
-                if ((c >= '\u0590' && c <= '\u05FF') || (c >= '\uFB1D' && c <= '\uFB4F')) return -1;
+                if (c == '\u2066' || c == '\u2067' || c == '\u2068') { isolates++; continue; }
+                if (c == '\u2069') { if (isolates > 0) isolates--; continue; }
+                if (isolates > 0) continue;
+                if (c == '\u200E') return 1;
+                if (c == '\u200F' || c == '\u061C') return -1;
+                if (IsRtlLetter(c)) return -1;
                 if (char.IsLetter(c)) return 1;
             }
             return 0;
         }
+
+        private static bool IsRtlLetter(char c) =>
+            (c >= '\u0590' && c <= '\u08FF') || (c >= '\uFB1D' && c <= '\uFDFF') || (c >= '\uFE70' && c <= '\uFEFE');
 
         /// <summary>True when the text has a right-to-left letter (Hebrew block or its presentation forms).</summary>
         public static bool HasRtl(string s)

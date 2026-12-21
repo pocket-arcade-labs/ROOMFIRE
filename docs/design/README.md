@@ -93,11 +93,19 @@ Spec: section 9.
 
 ## Rules the sheets rely on
 
-- Panel: 1920x1080 reference, match 0.5. A 2340x1080 phone is a 2120x978
-  panel, an iPhone SE 1920x1080. Floors in panel units: information text 32,
-  touch targets 128 (visuals of 96 or 72 sit inside a padded `rf-hit` box).
-- Grid: 12 fluid columns, gutter 32, margins of the safe inset + 32; a span of
-  k columns is 154k - 32 on the 2340 iPhone (`UiGrid`).
+- Panel: 1920x1080 reference, match 0.5. UI Toolkit blends the two ratios
+  linearly (not in log space as uGUI does), so a 2340x1080 phone is a
+  2109x973.5 panel (scale 1.109), an iPhone SE 1920x1080. Floors in panel
+  units: information text 32, touch targets 128 (visuals of 96 or 72 sit inside
+  a padded `rf-hit` box).
+- Grid: 12 fluid columns, gutter 32, margins of the safe inset + 32; on the
+  2340 iPhone the columns are 121 (`UiGrid`); the gallery lays its samples on
+  the 1816 design width (spans of 154k - 32).
+- Letter-spacing in USS is in hundredths of an em, whatever the unit says:
+  `letter-spacing: 2.5px` on 40-unit text is 1 unit. Type.uss and
+  Components.uss write each role's mock tracking that way.
+- Labels do not wrap unless a rule on the label itself sets `white-space:
+  normal` (Unity's default theme makes labels nowrap).
 - USS has no line-height, text-transform or font features. Line boxes,
   tabular digits and case forms are baked into the font files; capitals are
   applied in code for Latin text only (`UiText.Caps`).

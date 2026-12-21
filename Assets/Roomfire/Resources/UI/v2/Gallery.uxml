@@ -91,7 +91,7 @@
                 <ui:VisualElement class="rf-gal-screen">
                   <ui:VisualElement class="rf-gal-screen__main">
                     <ui:VisualElement class="rf-gal-team">
-                      <ui:ScrollView class="rf-gal-teamscroll" vertical-scroller-visibility="Hidden">
+                      <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                     <rf:RfTeamHeader team="Ally" team-name="Alpha" count="3/4" />
                     <rf:RfSeat player="Noa" status="Host" rec="true" you="true" interactive="true" kit="rf-gal-kit--corvin" />
                     <rf:RfSeat player="Itai" status="NeedsSync" rec="true" />
@@ -105,7 +105,7 @@
                         <rf:RfArPlate class="rf-gal-at rf-gal-at--yoav" player="Yoav" team="Ally" status="Synced" stem="64" />
                       </ui:VisualElement>
                       <ui:VisualElement class="rf-gal-stripsbox">
-                        <ui:ScrollView class="rf-gal-stripscroll" vertical-scroller-visibility="Hidden">
+                        <ui:ScrollView class="rf-gal-stripscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                           <ui:VisualElement class="rf-gal-strips">
                             <ui:VisualElement class="rf-plate rf-gal-strip-mode">
                               <rf:RfIcon class="rf-gal-strip__icon" icon="tdm" size="64" />
@@ -131,7 +131,7 @@
                       </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement class="rf-gal-team">
-                      <ui:ScrollView class="rf-gal-teamscroll" vertical-scroller-visibility="Hidden">
+                      <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                     <rf:RfTeamHeader team="Enemy" team-name="Bravo" count="3/4" />
                     <rf:RfSeat player="Dana" status="Synced" rec="true" kit="rf-gal-kit--halden" />
                     <rf:RfSeat player="מאיה" status="Synced" face="Blurred" rec="true" kit="rf-gal-kit--bastion" />
@@ -161,7 +161,7 @@
                 <ui:VisualElement class="rf-gal-screen">
                   <ui:VisualElement class="rf-gal-screen__main">
                     <ui:VisualElement class="rf-gal-team">
-                      <ui:ScrollView class="rf-gal-teamscroll" vertical-scroller-visibility="Hidden">
+                      <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                     <rf:RfTeamHeader team="Ally" team-name="Alpha" count="3/4" />
                     <rf:RfSeat player="Noa" status="Host" rec="true" you="true" interactive="true" kit="rf-gal-kit--corvin" />
                     <rf:RfSeat player="Itai" status="NeedsSync" rec="true" />
@@ -175,7 +175,7 @@
                         <rf:RfArPlate class="rf-gal-at rf-gal-at--yoav" player="Yoav" team="Ally" status="Synced" stem="64" />
                       </ui:VisualElement>
                       <ui:VisualElement class="rf-gal-stripsbox">
-                        <ui:ScrollView class="rf-gal-stripscroll" vertical-scroller-visibility="Hidden">
+                        <ui:ScrollView class="rf-gal-stripscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                           <ui:VisualElement class="rf-gal-strips">
                             <ui:VisualElement class="rf-plate rf-gal-strip-mode">
                               <rf:RfIcon class="rf-gal-strip__icon" icon="tdm" size="64" />
@@ -201,7 +201,7 @@
                       </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement class="rf-gal-team">
-                      <ui:ScrollView class="rf-gal-teamscroll" vertical-scroller-visibility="Hidden">
+                      <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                     <rf:RfTeamHeader team="Enemy" team-name="Bravo" count="3/4" />
                     <rf:RfSeat player="Dana" status="Synced" rec="true" kit="rf-gal-kit--halden" />
                     <rf:RfSeat player="מאיה" status="Synced" face="Blurred" rec="true" kit="rf-gal-kit--bastion" />
@@ -232,7 +232,7 @@
                 <ui:VisualElement class="rf-gal-screen">
                   <ui:VisualElement class="rf-gal-screen__main">
                     <ui:VisualElement class="rf-gal-team">
-                      <ui:ScrollView class="rf-gal-teamscroll" vertical-scroller-visibility="Hidden">
+                      <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                     <rf:RfTeamHeader team="Ally" team-name="Alpha" count="3/4" />
                     <rf:RfSeat player="Noa" status="Host" rec="true" you="true" interactive="true" kit="rf-gal-kit--corvin" />
                     <rf:RfSeat player="Itai" status="NeedsSync" rec="true" />
@@ -246,7 +246,7 @@
                         <rf:RfArPlate class="rf-gal-at rf-gal-at--yoav" player="Yoav" team="Ally" status="Synced" stem="64" />
                       </ui:VisualElement>
                       <ui:VisualElement class="rf-gal-stripsbox">
-                        <ui:ScrollView class="rf-gal-stripscroll" vertical-scroller-visibility="Hidden">
+                        <ui:ScrollView class="rf-gal-stripscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                           <ui:VisualElement class="rf-gal-strips">
                             <ui:VisualElement class="rf-plate rf-gal-strip-mode">
                               <rf:RfIcon class="rf-gal-strip__icon" icon="tdm" size="64" />
@@ -272,7 +272,7 @@
                       </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement class="rf-gal-team">
-                      <ui:ScrollView class="rf-gal-teamscroll" vertical-scroller-visibility="Hidden">
+                      <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                     <rf:RfTeamHeader team="Enemy" team-name="Bravo" count="3/4" />
                     <rf:RfSeat player="Dana" status="Synced" rec="true" kit="rf-gal-kit--halden" />
                     <rf:RfSeat player="מאיה" status="Synced" face="Blurred" rec="true" kit="rf-gal-kit--bastion" />
@@ -310,7 +310,7 @@
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <ui:VisualElement class="rf-gal-modesbox">
-                  <ui:ScrollView class="rf-gal-scroll" vertical-scroller-visibility="Hidden">
+                  <ui:ScrollView class="rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                   <ui:VisualElement class="rf-gal-wrap">
                     <rf:RfModeCard icon="tdm" mode="Team&#10;deathmatch" rule="First to 30" current="true" />
                     <rf:RfModeCard icon="ffa" mode="Free&#10;for all" rule="First to 10" />
@@ -324,7 +324,7 @@
                   </ui:ScrollView>
                   </ui:VisualElement>
                   <ui:VisualElement class="rf-w-4 rf-gal-detailbox">
-                    <ui:ScrollView class="rf-plate rf-gal-detail rf-gal-fit" vertical-scroller-visibility="Hidden">
+                    <ui:ScrollView class="rf-plate rf-gal-detail rf-gal-fit" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                       <ui:Label class="rf-t-title" text="CAPTURE THE FLAG" />
                       <ui:Label class="rf-t-body rf-t-body--ink rf-gal-para" text="Bring their flag to your base. Yours must be home to score." />
                       
@@ -346,7 +346,7 @@
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <ui:VisualElement class="rf-gal-modesbox">
-                  <ui:ScrollView class="rf-gal-scroll" vertical-scroller-visibility="Hidden">
+                  <ui:ScrollView class="rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                   <ui:VisualElement class="rf-gal-wrap">
                     <rf:RfModeCard icon="tdm" mode="Team&#10;deathmatch" rule="First to 30" current="true" />
                     <rf:RfModeCard icon="ffa" mode="Free&#10;for all" rule="First to 10" />
@@ -360,7 +360,7 @@
                   </ui:ScrollView>
                   </ui:VisualElement>
                   <ui:VisualElement class="rf-w-4 rf-gal-detailbox">
-                    <ui:ScrollView class="rf-plate rf-gal-detail rf-gal-fit" vertical-scroller-visibility="Hidden">
+                    <ui:ScrollView class="rf-plate rf-gal-detail rf-gal-fit" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                       <ui:Label class="rf-t-title" text="CAPTURE THE FLAG" />
                       <ui:Label class="rf-t-body rf-t-body--ink rf-gal-para" text="Bring their flag to your base. Yours must be home to score." />
                       <ui:VisualElement class="rf-row rf-gal-setby"><rf:RfIcon icon="host" size="32" /><ui:Label class="rf-t-body rf-gal-ml12" text="Set by NOA (host)" /></ui:VisualElement>
@@ -381,7 +381,7 @@
             <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 9 of 21" title="Armoury"><rf:RfBandTabs tabs="Weapon|Finish|Streaks" selected="0" /></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
-                  <ui:VisualElement class="rf-gal-col">
+                  <ui:VisualElement class="rf-gal-col rf-gal-weaponscol">
                     <ui:VisualElement class="rf-gal-wrap rf-gal-weapons">
                       <rf:RfWeaponCard weapon-class="Sidearm" weapon="VK-9 Wasp" image="UI/v2/Gallery/weapon_wasp" length="0.45" picked="true" />
                       <rf:RfWeaponCard weapon-class="SMG" weapon="Halden PDW-4" image="UI/v2/Gallery/weapon_halden" length="0.7" />
@@ -424,7 +424,7 @@
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <rf:RfTabList class="rf-w-3" tabs="Controls:aim|Audio:volume|Accessibility:access|Privacy:privacy|About:info" selected="0" />
                   <ui:VisualElement class="rf-w-9 rf-gal-scrollbox">
-                    <ui:ScrollView class="rf-gal-scroll" vertical-scroller-visibility="Hidden">
+                    <ui:ScrollView class="rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                       <rf:RfListRow label="Fire hand" desc="The fire button sits under this thumb." wide="true">
                         <rf:RfSegmented options="Left|Right" selected="1" />
                       </rf:RfListRow>
@@ -449,7 +449,7 @@
             <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 11 of 21" title="Fields and choices"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
-                  <ui:ScrollView class="rf-w-8 rf-gal-scroll" vertical-scroller-visibility="Hidden">
+                  <ui:ScrollView class="rf-w-8 rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                     <rf:RfListRow label="Your name" desc="Typed: NOA and a Cyrillic letter." wide="true">
                       <rf:RfField class="rf-grow" value="NOA" hint="Your name" max-length="12" error="Latin or Hebrew only" name-field="true" />
                     </rf:RfListRow>
@@ -572,7 +572,7 @@
             <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 18 of 21" title="Names on plates and in copy"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
-                  <ui:ScrollView class="rf-w-8 rf-gal-scroll" vertical-scroller-visibility="Hidden">
+                  <ui:ScrollView class="rf-w-8 rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
                     <ui:VisualElement class="rf-gal-plates">
                       <rf:RfArPlate player="Bartholomews" team="Ally" status="NeedsSync" stem="0" />
                       <rf:RfArPlate player="שמואליקובסקי" team="Enemy" status="AtBase" stem="0" />

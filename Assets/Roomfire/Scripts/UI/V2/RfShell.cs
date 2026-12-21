@@ -455,7 +455,10 @@ namespace Roomfire.UI.V2
                     RfMotion.Crossfade(bandWasShown && box.childCount > 0 ? box : null, () =>
                     {
                         box.Clear();
-                        if (utils != null) box.Add(utils);
+                        if (utils == null) return;
+                        // One row of utilities; USS names its buttons through the band (.rf-topband .rf-btn).
+                        utils.AddToClassList("rf-topband__set");
+                        box.Add(utils);
                     });
                 }
             }

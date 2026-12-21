@@ -168,10 +168,24 @@ def reflow_licence(text):
 
 
 def first_strong(s):
-    """UiText.FirstStrong: +1 Latin, -1 Hebrew, 0 none."""
+    """UiText.FirstStrong (bidi P2/P3): +1 Latin or LRM, -1 Hebrew, Arabic, RLM or ALM, 0 none; text inside
+    an isolate (LRI, RLI or FSI up to its PDI) is skipped."""
+    isolates = 0
     for c in s or "":
         o = ord(c)
-        if 0x590 <= o <= 0x5FF or 0xFB1D <= o <= 0xFB4F:
+        if o in (0x2066, 0x2067, 0x2068):
+            isolates += 1
+            continue
+        if o == 0x2069:
+            isolates = max(0, isolates - 1)
+            continue
+        if isolates:
+            continue
+        if o == 0x200E:
+            return 1
+        if o in (0x200F, 0x061C):
+            return -1
+        if 0x590 <= o <= 0x8FF or 0xFB1D <= o <= 0xFDFF or 0xFE70 <= o <= 0xFEFE:
             return -1
         if c.isalpha():
             return 1
@@ -180,16 +194,14 @@ def first_strong(s):
 
 def name_label(parent, raw, classes):
     """RfStatus.SetName: the name alone in its label, laid out in its own direction (languageDirection)."""
-    n = label(parent, name(raw), classes)
-    d = first_strong(n.text)
-    if d:
-        n.attrs["dir"] = "rtl" if d < 0 else "ltr"
-    return n
+    return label(parent, name(raw), classes)
 
 
 def panel_size(w, h):
-    """PanelSettings ScaleWithScreenSize, match 0.5: scale = sqrt(w/1920 * h/1080)."""
-    scale = ((w / REFERENCE[0]) * (h / REFERENCE[1])) ** 0.5
+    """PanelSettings ScaleWithScreenSize, match 0.5 (PanelSettings.ResolveScale): a LINEAR blend of the
+    width and height ratios, scale = lerp(w/1920, h/1080, 0.5); not the geometric mean a Canvas Scaler
+    uses (2340x1080: 1.109, a 2109-unit panel; the mean gave 2120 and a band 8 px narrower than Unity's)."""
+    scale = (w / REFERENCE[0]) * 0.5 + (h / REFERENCE[1]) * 0.5
     return round(w / scale), round(h / scale), scale
 
 
@@ -245,15 +257,19 @@ def el(parent, classes=""):
 
 
 def label(parent, text, classes=""):
+    """RfDom.Text: a label takes its paragraph direction from its own text (RfDom.Direct)."""
     n = Node("Label", "unity-text-element unity-label " + (classes or ""), text or "")
+    d = first_strong(n.text)
+    if d:
+        n.attrs["dir"] = "rtl" if d < 0 else "ltr"
     if parent is not None:
         parent.add(n)
     return n
 
 
-def icon(parent, name, size=40, classes="", keyline=0.0):
+def icon(parent, name, size=40, classes="", keyline=0.0, stroke=3.0):
     n = Node("RfIcon", "rf-icon " + (classes or ""))
-    n.svg = (name, keyline)
+    n.svg = (name, keyline, stroke)
     if size and size > 0:
         n.style["width"] = f"{size}px"
         n.style["height"] = f"{size}px"
@@ -289,7 +305,7 @@ def i(a, key, default):
 
 def x_RfIcon(a):
     size = i(a, "size", 40)
-    return icon(None, a.get("icon"), size, keyline=f(a, "keyline", 0.0))
+    return icon(None, a.get("icon"), size, keyline=f(a, "keyline", 0.0), stroke=f(a, "stroke", 3.0))
 
 
 def x_RfBrackets(a, fit=None):
@@ -318,7 +334,7 @@ def x_RfButton(a):
     destructive, progress = b(a, "destructive"), f(a, "progress", -1.0)
     reason = a.get("disabled-reason", "")
     shown_sub = reason if disabled and reason else sub
-    n = Node("RfButton", "rf-btn")
+    n = Node("RfButton", "rf-btn rf-pressable")
     row = el(n, "rf-btn__row")
     shown_ic = "warn" if destructive else ic
     icon(row, shown_ic, 0, "rf-btn__icon rf-ic-40").cls("rf-ic--dir", shown_ic in DIRECTIONAL)
@@ -352,7 +368,7 @@ DIRECTIONAL = ("back", "next", "arrowr", "exit", "external")
 
 
 def x_RfIconButton(a):
-    n = Node("RfIconButton", "rf-ibtn")
+    n = Node("RfIconButton", "rf-ibtn rf-pressable")
     hit(n, 96)
     ic = a.get("icon")
     icon(n, ic, 0, "rf-ic-40").cls("rf-ic--dir", ic in DIRECTIONAL)
@@ -459,7 +475,7 @@ def x_RfSeat(a):
     to line 2, the name steps down a size, the kit shows only where it fits whole."""
     status, face, you, is_open = a.get("status", "None"), a.get("face", "Shown"), b(a, "you"), b(a, "open")
     locked, kit, sync = b(a, "locked"), a.get("kit", ""), i(a, "sync", 0)
-    n = Node("RfSeat", "rf-seat")
+    n = Node("RfSeat", "rf-seat rf-pressable")
     body = el(n, "rf-seat__body").hide(is_open)
     l1 = el(body, "rf-seat__l1")
     name_label(l1, a.get("player", ""), "rf-seat__name rf-t-name")
@@ -509,7 +525,7 @@ def x_RfArPlate(a):
         stem.hide(s <= 0)
     if mvp:
         stem.hide()
-    icon(n, "crown", 112, "rf-arplate__crown", keyline=3.5).hide(not mvp)
+    icon(n, "crown", 132, "rf-arplate__crown", keyline=3.6, stroke=6).hide(not mvp)  # RfArPlate.Crown*
     n.cls("rf-arplate--mvp", mvp)
     return n
 
@@ -536,7 +552,7 @@ def x_RfModeCard(a):
     unavailable, best_for = a.get("unavailable", ""), i(a, "best-for", 0)
     off = bool(unavailable)
     best = not off and best_for > 0
-    n = Node("RfModeCard", "rf-mode")
+    n = Node("RfModeCard", "rf-mode rf-pressable")
     el(n, "rf-rail").hide(not b(a, "current"))
     el(n, "rf-inset")
     icon(n, a.get("icon"), 64, "rf-mode__icon")
@@ -551,7 +567,7 @@ def x_RfModeCard(a):
 
 
 def x_RfWeaponCard(a):
-    n = Node("RfWeaponCard", "rf-weapon")
+    n = Node("RfWeaponCard", "rf-weapon rf-pressable")
     el(n, "rf-rail").hide(not b(a, "equipped"))
     el(n, "rf-inset")
     label(n, caps(a.get("weapon-class", "")), "rf-weapon__class rf-t-eyebrow")
@@ -583,7 +599,7 @@ def x_RfValueStepper(a):
 
 
 def x_RfToggle(a):
-    n = Node("RfToggle", "rf-toggle")
+    n = Node("RfToggle", "rf-toggle rf-pressable")
     el(n, "rf-toggle__knob")
     hit(n, 96)
     n.cls("rf-toggle--on", b(a, "on")).cls("rf-off", b(a, "disabled"))
@@ -599,7 +615,7 @@ def x_RfSegmented(a):
     n.cls("rf-off", b(a, "disabled"))
     icons = a.get("icons", "").split("|") if a.get("icons") else []
     for k, opt in enumerate(a.get("options", "").split("|")):
-        it = el(n, "rf-seg__item" + (" rf-seg__item--first" if k == 0 else ""))
+        it = el(n, "rf-seg__item rf-pressable" + (" rf-seg__item--first" if k == 0 else ""))
         if k < len(icons) and icons[k] in ICONS:
             it.cls("rf-seg__item--icon")
             icon(it, icons[k], 0, "rf-seg__icon rf-ic-32")
@@ -621,7 +637,7 @@ def x_RfTabList(a):
     sel = i(a, "selected", 0)
     for k, spec in enumerate(a.get("tabs", "").split("|")):
         bits = spec.split(":")
-        t = el(n, "rf-tab")
+        t = el(n, "rf-tab rf-pressable")
         el(t, "rf-rail").hide(k != sel)
         icon(t, bits[1] if len(bits) > 1 else None, 0, "rf-ic-40")
         label(t, caps(bits[0]), "rf-tab__text rf-t-label")
@@ -634,7 +650,7 @@ def x_RfBandTabs(a):
     n.cls("rf-off", b(a, "disabled"))
     sel = i(a, "selected", 0)
     for k, name in enumerate(a.get("tabs", "").split("|")):
-        t = el(n, "rf-btab")
+        t = el(n, "rf-btab rf-pressable")
         label(t, caps(name), "rf-btab__text rf-t-label")
         el(t, "rf-btab__under")
         el(t, "rf-hitband rf-btab__hit")
@@ -745,9 +761,20 @@ def x_RfErrorCard(a):
     icon(hd, a.get("icon"), 48, "rf-ecard__icon")
     label(hd, caps(a.get("kind", "")), "rf-ecard__kind rf-t-eyebrow")
     title = caps(a.get("title", ""))
+    fits = None
     if a.get("title-name") is not None and "{0}" in title:
-        title = title.replace("{0}", clip_name(a.get("title-name")))
-    label(n, title, "rf-ecard__title rf-t-ctitle")
+        # RfErrorCard.FitTitle: the most letters (10 down to 3) for which the name's word fits the line;
+        # the page script measures each word and picks, as the card does after layout.
+        at = title.index("{0}")
+        start = title.rfind(" ", 0, at) + 1
+        end = title.find(" ", at + 3)
+        before, after = title[start:at], title[at + 3:] if end < 0 else title[at + 3:end]
+        fits = [[title.replace("{0}", clip_name(a.get("title-name"), k)), before + clip_name(a.get("title-name"), k) + after]
+                for k in range(10, 2, -1)]
+        title = fits[0][0]
+    t = label(n, title, "rf-ecard__title rf-t-ctitle")
+    if fits:
+        t.attrs["data-title-fits"] = json.dumps(fits, ensure_ascii=False)
     label(n, a.get("body", ""), "rf-ecard__body rf-t-body")
     acts = el(n, "rf-ecard__actions")
     variant = {"Primary": "Primary", "Tertiary": "Tertiary"}.get(kind, "Secondary")
@@ -772,6 +799,7 @@ def x_RfLicences(a):
     n = Node("RfLicences", "rf-licences")
     sv = n.add(Node("ScrollView", "unity-scroll-view unity-scroll-view--vertical rf-licences__scroll"))
     sv.style["overflow"] = "hidden"
+    sv.attrs.update({"data-mode": "Vertical", "data-hsv": "Hidden", "data-vsv": "Hidden"})
     vp = el(sv, "unity-scroll-view__content-viewport")
     vp.style.update({"flex-grow": "1", "overflow": "hidden"})
     cc = el(vp, "unity-scroll-view__content-container")
@@ -786,6 +814,7 @@ def x_RfLicences(a):
         if not os.path.exists(path):
             continue
         item = el(cc, "rf-licences__item")
+        item.attrs["data-ut-lp"] = "2"  # _scroll.Add(item): the ScrollView is its logical parent
         label(item, caps(head), "rf-licences__head rf-t-label")
         for para in reflow_licence(open(path, encoding="utf-8").read()):
             label(item, para, "rf-licences__text rf-t-body")
@@ -812,7 +841,7 @@ def attach_fixups(n):
     control is disabled says why in its description (RfListRow.RefreshReason); a field row lines its label
     up with the field (rf-lrow--top)."""
     if n.type == "RfListRow" and any(c.type == "RfToggle" for c in n.content.children):
-        n.cls("rf-lrow--toggle")
+        n.cls("rf-lrow--toggle").cls("rf-pressable")
     if n.type == "RfListRow":
         ctl = _find(n.content, ("RfToggle", "RfSegmented", "RfSlider"))
         reason = getattr(ctl, "disabled_reason", None) if ctl is not None else None
@@ -859,6 +888,9 @@ def build(xml_el, styles):
         # Vertical ScrollView: children go in the content container; the viewport clips.
         n = Node("ScrollView", "unity-scroll-view unity-scroll-view--vertical")
         n.style["overflow"] = "hidden"
+        # Scroller visibility (Auto by default): the page script shows a scroller as UI Toolkit would.
+        n.attrs.update({"data-mode": a.get("mode", "Vertical"), "data-hsv": a.get("horizontal-scroller-visibility", "Auto"),
+                        "data-vsv": a.get("vertical-scroller-visibility", "Auto")})
         vp = el(n, "unity-scroll-view__content-viewport")
         vp.style.update({"flex-grow": "1", "overflow": "hidden"})
         n.content = el(vp, "unity-scroll-view__content-container")
@@ -869,11 +901,32 @@ def build(xml_el, styles):
         n.cls(c)
     n.style.update(parse_style(a.get("style")))
     n.name = a.get("name")
+    depth = content_depth(n)
     for child in xml_el:
         c = build(child, styles)
         if c is not None:
             n.content.add(c)
+            if depth:
+                # Added through a custom content container: UI Toolkit's selectors see the control as its
+                # parent (the logical parent), never the container; convert_selector reads this mark.
+                c.attrs["data-ut-lp"] = str(depth)
     return n
+
+
+def content_depth(n):
+    """How many boxes the content container sits below the control (topband, list row 1; ScrollView 2)."""
+    if n.content is n:
+        return 0
+
+    def walk(p, d):
+        for c in p.children:
+            if c is n.content:
+                return d
+            r = walk(c, d + 1)
+            if r:
+                return r
+        return 0
+    return walk(n, 1)
 
 
 def load_uxml(path):
@@ -958,17 +1011,66 @@ def convert_decl(prop, value, uss_path):
         return [("--ut-bidi", "bidi-override"), ("--ut-liga", "none")]
     if prop == "white-space":
         return [("white-space", "pre" if value == "nowrap" else "pre-wrap")]
+    if prop == "letter-spacing":
+        # TextCore reads letter-spacing as hundredths of an em (character spacing x font size x .01), not
+        # pixels: BASE_CSS applies --ut-ls at each element's own font size.
+        m = re.match(r"^(-?[\d.]+)(px)?$", value)
+        return [("--ut-ls", m.group(1) if m else "0")]
     if prop.startswith(DROP):
         return []
     return [(prop, value)]
 
 
+# Content containers: a control's children sit in these boxes, but UI Toolkit matches selectors against
+# the logical parent (the control), so no selector reaches a child through one of them.
+CONTAINERS = ("rf-topband__utils", "rf-lrow__ctl", "unity-scroll-view__content-viewport", "unity-scroll-view__content-container")
+LP_DEPTHS = (1, 2)  # content_depth values the gallery has (topband and list row 1, ScrollView 2)
+DEAD_SELECTORS = []  # selectors that never match in UI Toolkit (reported by main)
+
+
 def convert_selector(sel):
+    """One USS selector as CSS that matches what UI Toolkit matches. Returns "" for a selector that can
+    never match on a device (a descendant through a content container)."""
     # USS type selectors (Label, TextField) become custom tag names, so specificity matches USS.
     sel = re.sub(r"(?<![\w.#:-])([A-Z][A-Za-z0-9]*)", lambda m: "ut-" + m.group(1).lower(), sel)
     sel = sel.replace(":checked", ".ut-checked").replace(":disabled", ".ut-disabled")
     sel = sel.replace(":focus", ".ut-focus").replace(":hover", ".ut-hover")
-    return sel
+    parts = re.split(r"\s*(>)\s*|\s+", sel.strip())
+    parts = [p for p in parts if p]
+    compounds, combs = [parts[0]], []
+    for p in parts[1:]:
+        if p == ">":
+            combs.append(">")
+        elif len(combs) < len(compounds):
+            combs.append(" ")
+            compounds.append(p)
+        else:
+            compounds.append(p)
+    # A content container has no logical children, but for the content container of a ScrollView in
+    # its viewport: any selector that goes on past one (but to that) never matches.
+    for k, c in enumerate(compounds[:-1]):
+        names = re.findall(r"\.([\w-]+)", c)
+        if any(n in CONTAINERS for n in names):
+            nxt = compounds[k + 1]
+            if not ("unity-scroll-view__content-viewport" in names and combs[k] == ">"
+                    and ".unity-scroll-view__content-container" in nxt and k + 1 == len(compounds) - 1):
+                DEAD_SELECTORS.append(sel)
+                return ""
+    # "A > B": B's logical parent is A. A child added through a content container k boxes below its
+    # control is marked data-ut-lp=k; :where keeps USS specificity.
+    alts = [compounds[0]]
+    for k, comb in enumerate(combs):
+        b = compounds[k + 1]
+        if comb == " ":
+            alts = [a + " " + b for a in alts]
+            continue
+        nxt = []
+        for a in alts:
+            nxt.append(f"{a} > {b}:where(:not([data-ut-lp]))")
+            for d in LP_DEPTHS:
+                nxt.append(f"{a} > {'* > ' * d}{b}:where([data-ut-lp=\"{d}\"])")
+        alts = nxt
+    return ", ".join(alts)
 
 
 def uss_to_css(path):
@@ -987,8 +1089,9 @@ def uss_to_css(path):
             k, v = d.split(":", 1)
             for kk, vv in convert_decl(k.strip(), " ".join(v.split()), path):
                 decls.append(f"{kk}: {vv}")
-        if decls:
-            out.append(", ".join(convert_selector(s.strip()) for s in sel.split(",")) + " { " + "; ".join(decls) + "; }")
+        sels = [c for c in (convert_selector(s.strip()) for s in sel.split(",")) if c]
+        if decls and sels:
+            out.append(", ".join(sels) + " { " + "; ".join(decls) + "; }")
     return "\n".join(out)
 
 
@@ -1001,6 +1104,11 @@ html, body { margin: 0; padding: 0; background: #000; }
       }
 #rf-panel { font-size: 12px; white-space: pre-wrap; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
       font-kerning: normal; font-variant-ligatures: none; color: #000; }
+:where(.ut) { letter-spacing: calc(var(--ut-ls, 0) * 0.01em); }
+/* Unity's default theme makes a label nowrap unless a rule on the label itself says otherwise. */
+:where(.unity-label) { white-space: pre; }
+.ut-hscroller { flex-shrink: 0; height: 26px; background: #d9d9d9; border: 2px solid #9a9a9a; box-sizing: border-box; }
+.ut-vscroller { position: absolute; right: 0; top: 0; bottom: 0; width: 26px; background: #d9d9d9; border: 2px solid #9a9a9a; box-sizing: border-box; }
 :where(ut-label) { justify-content: var(--ut-valign, flex-start); direction: ltr; overflow-wrap: break-word;
       unicode-bidi: var(--ut-bidi, bidi-override); font-variant-ligatures: var(--ut-liga, none); }
 ut-run { display: block; max-width: 100%; overflow: inherit; text-overflow: inherit; unicode-bidi: inherit; }
@@ -1027,7 +1135,7 @@ ICONS = rfline.load_icons()
 ALIASES = {"eye": "face", "rec2": "rec"}  # RfIcon.Canonical
 
 
-def svg_for(name, keyline):
+def svg_for(name, keyline, stroke=3.0):
     d = ICONS.get(ALIASES.get(name, name))
     if not d:
         return ""
@@ -1039,8 +1147,8 @@ def svg_for(name, keyline):
         parts.append(f'<path d="{d[2:]}" fill="currentColor"/>')
     else:
         if keyline:
-            parts.append(f'<path d="{d}" fill="none" stroke="#0E0F10" stroke-width="{3 + 2 * keyline:g}" {common}/>')
-        parts.append(f'<path d="{d}" fill="none" stroke="currentColor" stroke-width="3" {common}/>')
+            parts.append(f'<path d="{d}" fill="none" stroke="#0E0F10" stroke-width="{stroke + 2 * keyline:g}" {common}/>')
+        parts.append(f'<path d="{d}" fill="none" stroke="currentColor" stroke-width="{stroke:g}" {common}/>')
     return f'<svg viewBox="0 0 24 24" preserveAspectRatio="xMidYMid meet">{"".join(parts)}</svg>'
 
 
@@ -1132,7 +1240,7 @@ const textWidth = (label, text, size, track) => {
 const shown = e => e && getComputedStyle(e).display !== 'none';
 const px = v => parseFloat(v) || 0;
 const outerW = e => { const cs = getComputedStyle(e); return e.getBoundingClientRect().width + px(cs.marginLeft) + px(cs.marginRight); };
-const ROLE_OVER_STEP = 34 / 32, ROLE_TRACK = 1;
+const ROLE_OVER_STEP = 34 / 32, ROLE_TRACK = 2.94;  // RfSeat: tracking in hundredths of an em
 function seatFit(seat) {
   if (seat.classList.contains('rf-seat--open')) return;
   const body = seat.querySelector(':scope > .rf-seat__body');
@@ -1149,10 +1257,11 @@ function seatFit(seat) {
   const glyphs = Math.max(0, now - n * track) / size;
   const stepped = name.classList.contains('rf-seat__name--fit');
   const roleSize = stepped ? size * ROLE_OVER_STEP : size, stepSize = stepped ? size : size / ROLE_OVER_STEP;
-  const wRole = glyphs * roleSize + n * ROLE_TRACK, wFit = glyphs * stepSize;
+  const wRole = glyphs * roleSize + n * ROLE_TRACK * roleSize * 0.01, wFit = glyphs * stepSize;
   let marksW = 0;
   if (shown(marks)) {
-    marksW = px(getComputedStyle(marks).paddingLeft);
+    const mcs = getComputedStyle(marks);
+    marksW = px(mcs.paddingLeft) + px(mcs.paddingRight);  // the 8 of air: left, or right under .rtl
     for (const c of marks.children) if (shown(c)) marksW += outerW(c);
   }
   let status = 0;
@@ -1215,9 +1324,63 @@ function fade(f) {
   f.style.top = (vr.bottom - h - pr.top - px(pcs.borderTopWidth)) + 'px';
   f.style.right = 'auto'; f.style.bottom = 'auto';
 }
+// UI Toolkit's ScrollView: a scroller shows when its visibility is Auto and the content's bounding box
+// (every child box, absolutely placed hit boxes included, down to a box that clips) is larger than the
+// viewport, or when it is AlwaysVisible. The scroller takes room from the viewport.
+function scrollers(sv) {
+  const vp = sv.querySelector(':scope > .unity-scroll-view__content-viewport');
+  const cc = vp && vp.querySelector(':scope > .unity-scroll-view__content-container');
+  if (!cc) return;
+  const box = { l: 1e9, t: 1e9, r: -1e9, b: -1e9 };
+  const add = e => {
+    for (const c of e.children) {
+      const cs = getComputedStyle(c);
+      if (cs.display === 'none') continue;
+      const r = c.getBoundingClientRect();
+      box.l = Math.min(box.l, r.left); box.t = Math.min(box.t, r.top); box.r = Math.max(box.r, r.right); box.b = Math.max(box.b, r.bottom);
+      if (cs.overflow !== 'hidden') add(c);
+    }
+  };
+  const cr = cc.getBoundingClientRect();
+  box.l = cr.left; box.t = cr.top; box.r = cr.right; box.b = cr.bottom;
+  add(cc);
+  const vr = vp.getBoundingClientRect();
+  const need = (vis, over) => vis === 'AlwaysVisible' || (vis !== 'Hidden' && over > 0.5);
+  const h = need(sv.dataset.hsv || 'Auto', (box.r - box.l) - vr.width);
+  const v = need(sv.dataset.vsv || 'Auto', (box.b - box.t) - vr.height);
+  if (h && !sv.querySelector(':scope > .ut-hscroller')) {
+    const bar = document.createElement('div'); bar.className = 'ut-hscroller'; sv.appendChild(bar);
+  }
+  if (v && !sv.querySelector(':scope > .ut-vscroller')) {
+    const bar = document.createElement('div'); bar.className = 'ut-vscroller'; sv.appendChild(bar);
+  }
+  sv.dataset.scrollers = (h ? 'h' : '') + (v ? 'v' : '');
+}
+// RfPress: .97 when pressed, up to 480 wide (UiMotionSpec.PressScaleMaxWidth), on the layout width.
+// A still shows the settled state: the class lands without playing the 70 ms press transition (the
+// snapshot test waits frames for it; a screenshot taken mid-transition caught a 0.98 scale).
+function pressScale(e) {
+  e.style.transition = 'none';
+  e.classList.toggle('rf-press-scale', e.offsetWidth <= 480);
+  void e.getBoundingClientRect();
+  e.style.transition = '';
+}
+// RfErrorCard.FitTitle: the name keeps the most letters for which its word fits the title's line.
+function fitTitle(t) {
+  const fits = JSON.parse(t.dataset.titleFits);
+  const cs = getComputedStyle(t);
+  const line = t.getBoundingClientRect().width - px(cs.paddingLeft) - px(cs.paddingRight);
+  let pick = fits[fits.length - 1][0];
+  for (const [title, word] of fits) if (textWidth(t, word) <= line + 0.5) { pick = title; break; }
+  const run = t.querySelector('ut-run') || t;
+  run.textContent = pick;
+}
 window.rfLayout = () => {
+  for (const e of document.querySelectorAll('.rf-pressable')) pressScale(e);
+  for (const t of document.querySelectorAll('[data-title-fits]')) fitTitle(t);
   for (let pass = 0; pass < 2; pass++) for (const s of document.querySelectorAll('.rf-seat')) seatFit(s);
   for (const s of document.querySelectorAll('.rf-btn__sub[data-sub-short]')) fitSub(s);
+  for (const sv of document.querySelectorAll('.unity-scroll-view')) scrollers(sv);
   for (const f of document.querySelectorAll('ut-rfscrollfade')) fade(f);
 };
 document.fonts.ready.then(window.rfLayout);
@@ -1258,6 +1421,11 @@ def main():
 
     nodes, sheets = load_uxml(a.uxml)
     css = "\n".join(uss_to_css(s) for s in sheets)
+    if DEAD_SELECTORS:
+        # A selector through a content container never matches on a device: fail, as the gate does.
+        for d in sorted(set(DEAD_SELECTORS)):
+            print("uxml_preview: never matches in UI Toolkit (through a content container): " + d, file=sys.stderr)
+        return 3
     if a.dump_tree:
         lines = []
         for n in nodes:

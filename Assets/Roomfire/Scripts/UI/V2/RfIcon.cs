@@ -25,6 +25,7 @@ namespace Roomfire.UI.V2
         private string _icon;
         private int _size = 40;
         private float _keyline;
+        private float _stroke = Stroke;
         private Color _lastColor;
 
         [UxmlAttribute("icon")]
@@ -47,12 +48,23 @@ namespace Roomfire.UI.V2
             }
         }
 
-        /// <summary>Dark keyline under the glyph, in units on each side of the stroke (MVP crown: 2.4 on the 24 grid).</summary>
+        /// <summary>Dark keyline under the glyph, in units on each side of the stroke (MVP crown: 2.4 on the 24 grid in all, 3.6 a side at 132).</summary>
         [UxmlAttribute("keyline")]
         public float Keyline
         {
             get => _keyline;
             set { _keyline = value; MarkDirtyRepaint(); }
+        }
+
+        /// <summary>
+        /// The glyph's stroke in units (3, the RF Line weight). Only a hero glyph changes it: the AR MVP
+        /// crown is 1.1 on the 24 grid at 132 (6 units), as mvp_v2 draws it.
+        /// </summary>
+        [UxmlAttribute("stroke")]
+        public float StrokeWidth
+        {
+            get => _stroke;
+            set { _stroke = value > 0f ? value : Stroke; MarkDirtyRepaint(); }
         }
 
         public RfIcon() : this(null, 40) { }
@@ -104,10 +116,10 @@ namespace Roomfire.UI.V2
             if (_keyline > 0f)
             {
                 if (path.Filled) Fill(p, path, s, o, KeylineColor, 2f * _keyline);
-                else StrokePath(p, path, s, o, Stroke + 2f * _keyline, KeylineColor);
+                else StrokePath(p, path, s, o, _stroke + 2f * _keyline, KeylineColor);
             }
             if (path.Filled) Fill(p, path, s, o, _lastColor, 0f);
-            else StrokePath(p, path, s, o, Stroke, _lastColor);
+            else StrokePath(p, path, s, o, _stroke, _lastColor);
         }
 
         private static Vector2 P(SvgPoint q, float s, Vector2 o) => o + new Vector2(q.X, q.Y) * s;

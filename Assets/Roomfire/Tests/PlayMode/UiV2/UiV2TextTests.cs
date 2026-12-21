@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Roomfire.Core;
 using Roomfire.UI.V2;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -162,6 +163,70 @@ namespace Roomfire.Tests.UiV2
             float need = name.MeasureTextSize(name.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
             Assert.That(seat.MarksOnStatusLine || seat.NameStepped, Is.True, "the seat made room for the name");
             Assert.LessOrEqual(need, name.contentRect.width + 1f, "KONSTANTINOS is whole on its seat");
+        }
+
+        [UnityTest]
+        public IEnumerator RtlMirrorsTheLayoutAndEachLabelKeepsItsOwnDirection()
+        {
+            // The root never turns RTL: under it the standard generator drew "6/8" as "8/6" and English took
+            // an RTL paragraph ("?CLOSE THE ROOM"). Each label's direction comes from its own text.
+            var count = RfDom.Text(_root, "6/8", "rf-t-data");
+            var english = RfDom.Text(_root, "Close the room?", "rf-t-title");
+            var joined = RfDom.Text(_root, UiText.IsolateName("\u05DE\u05D0\u05D9\u05D4") + " JOINED", "rf-t-label");
+            var hebrew = RfDom.Text(_root, "\u05DE\u05D0\u05D9\u05D4 \u05D4\u05E6\u05D8\u05E8\u05E4\u05D4", "rf-t-label");
+            RfTheme.SetRtl(_root, true);
+            yield return Frames(2);
+            Assert.That(_root.ClassListContains("rtl"), Is.True);
+            Assert.AreNotEqual(LanguageDirection.RTL, _root.languageDirection, "the root mirrors by .rtl only");
+            Assert.AreEqual(LanguageDirection.Inherit, count.languageDirection, "a count has no direction of its own: LTR");
+            Assert.AreEqual(LanguageDirection.LTR, english.languageDirection);
+            Assert.AreEqual(LanguageDirection.LTR, joined.languageDirection, "an isolated name leaves the line English");
+            Assert.AreEqual(LanguageDirection.RTL, hebrew.languageDirection);
+            english.text = "\u05DC\u05E1\u05D2\u05D5\u05E8?";
+            yield return Frames(1);
+            Assert.AreEqual(LanguageDirection.RTL, english.languageDirection, "the direction follows a new text");
+            RfTheme.SetRtl(_root, false);
+        }
+
+        [UnityTest]
+        public IEnumerator ShowingLeavesAClassRuleFreeToHide()
+        {
+            // RfDom.Show(e, true) clears the inline display rather than writing flex, so .rf-seat--no-kit
+            // still hides the kit and the status tag keeps its room (NEEDS SYNC, never "NEEDS...").
+            var e = RfDom.El(_root, "rf-hidden");
+            RfDom.Show(e, false);
+            RfDom.Show(e, true);
+            Assert.That(RfDom.Shown(e), Is.True);
+            yield return Frames(2);
+            Assert.AreEqual(DisplayStyle.None, e.resolvedStyle.display, ".rf-hidden still hides it");
+            var seat = new RfSeat { Player = "Itai", Status = RfSeatStatus.NeedsSync, Recording = true, KitClass = "rf-gal-kit--corvin" };
+            seat.style.width = 276;
+            _root.Add(seat);
+            yield return Frames(6);
+            var kit = seat.Q(className: "rf-seat__kit");
+            if (seat.ClassListContains("rf-seat--no-kit"))
+                Assert.AreEqual(DisplayStyle.None, kit.resolvedStyle.display, "no room: the kit is hidden by its class rule");
+            var tag = seat.Q<Label>(className: "rf-tag__text");
+            float need = tag.MeasureTextSize(tag.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+            Assert.LessOrEqual(need, tag.contentRect.width + 1f, "NEEDS SYNC is whole on its seat");
+        }
+
+        [UnityTest]
+        public IEnumerator ANameInATitleNeverBreaksInsideItsWord()
+        {
+            // At LARGEST a 10-letter clipped name and its "'S" are wider than the card: the name keeps fewer
+            // letters, so its word fits the line whole (RfErrorCard.FitTitle).
+            RfTheme.SetTextSize(_root, UiTextSize.Largest);
+            var card = new RfErrorCard { Title = "{0}'s phone left", TitleName = "Bartholomews" };
+            card.style.width = 430;
+            _root.Add(card);
+            yield return Frames(6);
+            var title = card.Q<Label>(className: "rf-ecard__title");
+            string word = title.text.Split(' ')[0];
+            float need = title.MeasureTextSize(word, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+            Assert.LessOrEqual(need, title.contentRect.width + 1f, "the name's word fits one line: " + title.text);
+            StringAssert.Contains("\u2026", title.text, "the name is clipped, never broken");
+            RfTheme.SetTextSize(_root, UiTextSize.Default);
         }
     }
 }

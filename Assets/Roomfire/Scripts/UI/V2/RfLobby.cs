@@ -51,14 +51,13 @@ namespace Roomfire.UI.V2
         public static string FormOf(RfSeatStatus s) => s.ToString();
 
         /// <summary>
-        /// A name alone in its label lays out in the name's own direction (UiText.FirstStrong): UI Toolkit
-        /// would treat it as an LTR paragraph, so a long Hebrew name ellipsised at its first letter.
+        /// A name alone in its label lays out in the name's own direction (UiText.FirstStrong, RfDom.Direct):
+        /// UI Toolkit would treat it as an LTR paragraph, so a long Hebrew name ellipsised at its first letter.
         /// </summary>
         public static void SetName(Label label, string received)
         {
             label.text = UiText.NameAlone(received);
-            int dir = UiText.FirstStrong(label.text);
-            label.languageDirection = dir < 0 ? LanguageDirection.RTL : dir > 0 ? LanguageDirection.LTR : LanguageDirection.Inherit;
+            RfDom.Direct(label);
         }
 
         public static string MarkIcon(RfTeam t) => t == RfTeam.Ally ? "ally" : t == RfTeam.Enemy ? "enemy" : null;
@@ -377,13 +376,14 @@ namespace Roomfire.UI.V2
         }
 
         // The name's width at the role size (34, tracking 1) or one step down (the label size, tracking 0),
-        // from one measure at whatever it has now: glyph advances scale with the size, tracking is per letter.
+        // from one measure at whatever it has now: glyph advances scale with the size, and so does the
+        // tracking, which TextCore reads in hundredths of an em per letter (Type.uss).
         private float NameWidth(bool stepped)
         {
             string t = _name.text;
             if (string.IsNullOrEmpty(t)) return 0f;
             var st = _name.resolvedStyle;
-            float size = st.fontSize, track = st.letterSpacing;
+            float size = st.fontSize, track = st.letterSpacing * size * 0.01f;
             if (size <= 0f) return 0f;
             float now = _name.MeasureTextSize(t, 0f, MeasureMode.Undefined, 0f, MeasureMode.Undefined).x;
             int n = t.Length;
@@ -391,17 +391,18 @@ namespace Roomfire.UI.V2
             bool isStepped = NameStepped;
             float roleSize = isStepped ? size * RoleOverStep : size;
             float stepSize = isStepped ? size : size / RoleOverStep;
-            return stepped ? glyphs * stepSize : glyphs * roleSize + n * RoleTracking;
+            return stepped ? glyphs * stepSize : glyphs * roleSize + n * RoleTracking * roleSize * 0.01f;
         }
 
         /// <summary>The name role over the label role (34 over 32): the step down keeps the ratio at every TEXT SIZE.</summary>
         public const float RoleOverStep = 34f / 32f;
-        /// <summary>The name role's tracking (USS .rf-t-name letter-spacing).</summary>
-        public const float RoleTracking = 1f;
+        /// <summary>The name role's tracking (USS .rf-t-name letter-spacing), in hundredths of an em: 1 px at 34.</summary>
+        public const float RoleTracking = 2.94f;
 
         private float MarksWidth()
         {
-            float w = _marks.resolvedStyle.paddingLeft;
+            // Both paddings: the 8 of air sits on the left, or on the right under .rtl.
+            float w = _marks.resolvedStyle.paddingLeft + _marks.resolvedStyle.paddingRight;
             for (int k = 0; k < _marks.childCount; k++)
             {
                 var c = _marks[k];
@@ -459,14 +460,20 @@ namespace Roomfire.UI.V2
         /// <summary>Sync samples (0 to 12) while Syncing: the compact meter and "7/12".</summary>
         [UxmlAttribute("sync")] public int Sync { get => _sync; set { _sync = value; Refresh(); } }
         [UxmlAttribute("mvp")] public bool Mvp { get => _mvp; set { _mvp = value; Refresh(); } }
+        /// <summary>The MVP crown as mvp_v2 draws it: a 132 box, stroke 6, keyline 3.6 a side (13.2 in all).</summary>
+        public const int CrownSize = 132;
+        public const float CrownStroke = 6f;
+        public const float CrownKeyline = 3.6f;
+
         [UxmlAttribute("stem")] public float Stem { get => _stem.resolvedStyle.height; set { _stem.style.height = value; RfDom.Show(_stem, value > 0f); } }
 
         public RfArPlate()
         {
             AddToClassList("rf-arplate");
             pickingMode = PickingMode.Ignore;
-            // MVP (mvp_v2): the plate on top and a 112 ink crown with a dark keyline floating under it,
-            // no stem; the crown never sits between the plate and the head.
+            // MVP (mvp_v2): the plate on top and a 132 ink crown (stroke 1.1 and keyline 2.4 on the 24
+            // grid: 6 and 3.6 a side) floating 32 under it, no stem; the crown never sits between the
+            // plate and the head.
             var plate = RfDom.El(this, "rf-arplate__plate");
             _plate = plate;
             _mark = RfDom.Icon(plate, null, 0, "rf-mark");
@@ -481,8 +488,9 @@ namespace Roomfire.UI.V2
             _mvpTag = new RfTag(RfStrings.Get("plate.mvp"), RfTagVariant.Ink);
             _slot.Add(_mvpTag);
             _stem = RfDom.El(this, "rf-arplate__stem");
-            _crown = RfDom.Icon(this, "crown", 112, "rf-arplate__crown");
-            _crown.Keyline = 3.5f;
+            _crown = RfDom.Icon(this, "crown", CrownSize, "rf-arplate__crown");
+            _crown.StrokeWidth = CrownStroke;
+            _crown.Keyline = CrownKeyline;
             Refresh();
         }
 

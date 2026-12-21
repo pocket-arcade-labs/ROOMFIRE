@@ -180,7 +180,7 @@ namespace Roomfire.UI.V2
         {
             int g = ++_generation;
             // The inline display, not resolvedStyle: two posts in one frame must see the first as shown.
-            bool visible = _toast.style.display == DisplayStyle.Flex && !_leaving;
+            bool visible = RfDom.Shown(_toast) && !_leaving;
             switch (change)
             {
                 case UiToastChange.Shown:
@@ -326,11 +326,46 @@ namespace Roomfire.UI.V2
         [UxmlAttribute("body")] public string Body { get => _body.text; set => _body.text = value ?? ""; }
         [UxmlAttribute("action")] public string Action { get => _action.Text; set => _action.Text = value; }
 
+        private int _nameBudget = UiText.TitleNameBudget;
+
         private void RefreshTitle()
         {
             string t = UiText.Caps(_titleText);
-            if (_titleName != null && t.Contains("{0}")) t = t.Replace("{0}", UiText.ClipName(_titleName));
+            if (_titleName != null && t.Contains("{0}")) t = t.Replace("{0}", UiText.ClipName(_titleName, _nameBudget));
             _title.text = t;
+            FitTitle();
+        }
+
+        /// <summary>The fewest letters a clipped name in a title keeps, however narrow the card.</summary>
+        public const int MinTitleName = 3;
+
+        /// <summary>
+        /// The name's word in the title ("BARTHOLOME…'S") must fit the title's line: a word wider than the
+        /// line is broken inside it at LARGE and LARGEST. So the name keeps the most letters, up to 10, for
+        /// which its word fits, measured as laid out; never fewer than 3.
+        /// </summary>
+        private void FitTitle()
+        {
+            if (_titleName == null || _title.panel == null) return;
+            string caps = UiText.Caps(_titleText);
+            int at = caps.IndexOf("{0}", StringComparison.Ordinal);
+            if (at < 0) return;
+            float line = _title.contentRect.width;
+            if (line <= 0f || float.IsNaN(line)) return;
+            int start = caps.LastIndexOf(' ', Math.Max(0, at - 1)) + 1;
+            if (at == 0) start = 0;
+            int end = caps.IndexOf(' ', at + 3);
+            string before = caps.Substring(start, at - start);
+            string after = end < 0 ? caps.Substring(at + 3) : caps.Substring(at + 3, end - at - 3);
+            int budget = UiText.TitleNameBudget;
+            for (; budget > MinTitleName; budget--)
+            {
+                string word = before + UiText.ClipName(_titleName, budget) + after;
+                if (_title.MeasureTextSize(word, 0f, MeasureMode.Undefined, 0f, MeasureMode.Undefined).x <= line + 0.5f) break;
+            }
+            if (budget == _nameBudget) return;
+            _nameBudget = budget;
+            RefreshTitle();
         }
 
         [UxmlAttribute("action-kind")]
@@ -364,6 +399,7 @@ namespace Roomfire.UI.V2
             _icon = RfDom.Icon(hd, null, 48, "rf-ecard__icon");
             _kind = RfDom.Text(hd, "", "rf-ecard__kind rf-t-eyebrow");
             _title = RfDom.Text(this, "", "rf-ecard__title rf-t-ctitle");
+            _title.RegisterCallback<GeometryChangedEvent>(_ => FitTitle());
             _body = RfDom.Text(this, "", "rf-ecard__body rf-t-body");
             var actions = RfDom.El(this, "rf-ecard__actions");
             _action = new RfButton(RfStrings.Get("common.try_again"), RfButtonVariant.Primary) { Inline = true };

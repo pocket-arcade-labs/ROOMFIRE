@@ -47,14 +47,18 @@ namespace Roomfire.UI.V2
         public static void SetReduceMotion(VisualElement root, bool on) => RfDom.SetClass(root, "rf-reduce-motion", on);
         public static void SetBoldMarkers(VisualElement root, bool on) => RfDom.SetClass(root, "rf-markers--bold", on);
         /// <summary>
-        /// Right-to-left (Hebrew UI, v1.1): Components.uss mirrors rows, rails, knobs and fills under .rtl,
-        /// and the root's language direction tells the text generator the paragraph runs right to left
-        /// (ellipsis on the left end, neutral punctuation such as "?" and "..." on the reading end).
+        /// Right-to-left (Hebrew UI, v1.1): Components.uss mirrors rows, rails, knobs and fills under .rtl.
+        /// The root's language direction stays as it is: each label takes its paragraph direction from its
+        /// own text (RfDom.Direct), so Hebrew runs right to left with its ellipsis and neutral punctuation
+        /// on the reading end, while a count ("6/8") or an English line keeps left to right. An RTL root
+        /// made UI Toolkit's standard generator draw "6/8" as "8/6" and gave English text an RTL paragraph
+        /// ("?CLOSE THE ROOM"). Labels built from UXML are directed here as well.
         /// </summary>
         public static void SetRtl(VisualElement root, bool on)
         {
             RfDom.SetClass(root, "rtl", on);
-            root.languageDirection = on ? LanguageDirection.RTL : LanguageDirection.Inherit;
+            root.languageDirection = LanguageDirection.Inherit;
+            root.Query<Label>().ForEach(RfDom.Direct);
         }
 
         /// <summary>

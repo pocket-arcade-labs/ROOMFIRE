@@ -61,8 +61,9 @@ namespace Roomfire.Core
     /// The fluid 12-column grid (UI v2 spec 2.3), in panel units. Side margin = safe inset on that side
     /// + 32; gutter 32; column = (W - 2M - 352) / 12 capped at 140 (108 is the design floor); content is centred when the
     /// clamp leaves room. Below the 108 floor (a split-screen or a 4:3 tablet window) the columns shrink
-    /// rather than overflow the margins: the grid always fits, and <see cref="Compressed"/> says so. On a 2340x1080 iPhone (panel 2120 wide, 120 inset) the grid is x 152..1968
-    /// with 122-unit columns: column n starts at 152 + (n - 1) * 154 and k columns span 154k - 32.
+    /// rather than overflow the margins: the grid always fits, and <see cref="Compressed"/> says so. On a 2340x1080 iPhone the panel is
+    /// 2109x973.5 (PanelSettings' match 0.5 blends the two ratios linearly: scale 1.109); with a 120 inset the grid is
+    /// x 152..1957 with 121-unit columns. The spec's 2120x978 (and its 122-unit columns, 154k - 32 spans) assumed a log blend.
     /// </summary>
     public readonly struct UiGrid
     {

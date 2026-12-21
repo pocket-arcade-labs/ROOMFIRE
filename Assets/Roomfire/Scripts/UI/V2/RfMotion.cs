@@ -170,7 +170,7 @@ namespace Roomfire.UI.V2
             e.style.transitionDelay = Instant;
             e.AddToClassList(ClassOf(move));
             e.AddToClassList("rf-m--off");
-            e.style.display = DisplayStyle.Flex;
+            RfDom.Show(e, true);
             if (e.panel == null)
             {
                 e.style.transitionDuration = new StyleList<TimeValue>(StyleKeyword.Null);

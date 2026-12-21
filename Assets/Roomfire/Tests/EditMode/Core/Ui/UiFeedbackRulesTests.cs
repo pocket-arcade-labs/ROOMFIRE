@@ -254,6 +254,20 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void FirstStrongSkipsIsolatedNames()
+        {
+            // P2: an isolated name inside a sentence leaves the sentence its own direction.
+            Assert.That(UiText.FirstStrong(UiText.IsolateName("מאיה") + " JOINED"), Is.EqualTo(1));
+            Assert.That(UiText.FirstStrong(UiText.IsolateName("NOA") + " הצטרפה"), Is.EqualTo(-1));
+            Assert.That(UiText.FirstStrong("\u2066\u2068מאיה\u2069\u2069 6/8"), Is.EqualTo(0), "nested isolates, then weak only");
+            Assert.That(UiText.FirstStrong(UiText.IsolateName("מאיה")), Is.EqualTo(0), "all of it isolated: no strong outside");
+            Assert.That(UiText.FirstStrong("\u200F12"), Is.EqualTo(-1), "RLM is strong");
+            Assert.That(UiText.FirstStrong("\u200E12"), Is.EqualTo(1), "LRM is strong");
+            Assert.That(UiText.FirstStrong("مرحبا"), Is.EqualTo(-1), "Arabic is right to left");
+            Assert.That(UiText.FirstStrong("6/8"), Is.EqualTo(0), "a count has no direction of its own");
+        }
+
+        [Test]
         public void ANameInATitleIsClippedNeverBroken()
         {
             Assert.That(UiText.ClipName("Bartholomews"), Is.EqualTo("BARTHOLOME\u2060\u2026"));

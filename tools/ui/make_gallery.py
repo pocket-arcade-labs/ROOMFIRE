@@ -150,7 +150,7 @@ def lobby_screen(primary='<rf:RfButton class="rf-w-3 rf-gal-primary rf-gal-chrom
 <ui:VisualElement class="rf-gal-screen">
   <ui:VisualElement class="rf-gal-screen__main">
     <ui:VisualElement class="rf-gal-team">
-      <ui:ScrollView class="rf-gal-teamscroll" vertical-scroller-visibility="Hidden">
+      <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
 {seats("Ally", "Alpha", "3/4", [
     '<rf:RfSeat player="Noa" status="Host" rec="true" you="true" interactive="true" kit="rf-gal-kit--corvin" />',
     '<rf:RfSeat player="Itai" status="NeedsSync" rec="true" />',
@@ -164,7 +164,7 @@ def lobby_screen(primary='<rf:RfButton class="rf-w-3 rf-gal-primary rf-gal-chrom
         <rf:RfArPlate class="rf-gal-at rf-gal-at--yoav" player="Yoav" team="Ally" status="Synced" stem="64" />
       </ui:VisualElement>
       <ui:VisualElement class="rf-gal-stripsbox">
-        <ui:ScrollView class="rf-gal-stripscroll" vertical-scroller-visibility="Hidden">
+        <ui:ScrollView class="rf-gal-stripscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
           <ui:VisualElement class="rf-gal-strips">
             <ui:VisualElement class="rf-plate rf-gal-strip-mode">
               <rf:RfIcon class="rf-gal-strip__icon" icon="tdm" size="64" />
@@ -190,7 +190,7 @@ def lobby_screen(primary='<rf:RfButton class="rf-w-3 rf-gal-primary rf-gal-chrom
       </ui:VisualElement>
     </ui:VisualElement>
     <ui:VisualElement class="rf-gal-team">
-      <ui:ScrollView class="rf-gal-teamscroll" vertical-scroller-visibility="Hidden">
+      <ui:ScrollView class="rf-gal-teamscroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
 {seats("Enemy", "Bravo", "3/4", [
     '<rf:RfSeat player="Dana" status="Synced" rec="true" kit="rf-gal-kit--halden" />',
     '<rf:RfSeat player="מאיה" status="Synced" face="Blurred" rec="true" kit="rf-gal-kit--bastion" />',
@@ -246,7 +246,7 @@ def mode_page(name, title, guest):
     page(name, title, f"""
 <ui:VisualElement class="rf-gal-row rf-gal-top">
   <ui:VisualElement class="rf-gal-modesbox">
-  <ui:ScrollView class="rf-gal-scroll" vertical-scroller-visibility="Hidden">
+  <ui:ScrollView class="rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
   <ui:VisualElement class="rf-gal-wrap">
     <rf:RfModeCard icon="tdm" mode="Team&#10;deathmatch" rule="First to 30" current="true" />
     <rf:RfModeCard icon="ffa" mode="Free&#10;for all" rule="First to 10" />
@@ -260,7 +260,7 @@ def mode_page(name, title, guest):
   </ui:ScrollView>
   </ui:VisualElement>
   <ui:VisualElement class="{w(4)} rf-gal-detailbox">
-    <ui:ScrollView class="rf-plate rf-gal-detail rf-gal-fit" vertical-scroller-visibility="Hidden">
+    <ui:ScrollView class="rf-plate rf-gal-detail rf-gal-fit" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
       <ui:Label class="rf-t-title" text="CAPTURE THE FLAG" />
       <ui:Label class="rf-t-body rf-t-body--ink rf-gal-para" text="Bring their flag to your base. Yours must be home to score." />
       {setby}
@@ -289,7 +289,7 @@ mode_page("modes-guest", "Mode · a guest's view", guest=True)
 # longest), stat bars, bars and meters, each captioned.
 page("armoury", "Armoury", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-top">
-  <ui:VisualElement class="rf-gal-col">
+  <ui:VisualElement class="rf-gal-col rf-gal-weaponscol">
     <ui:VisualElement class="rf-gal-wrap rf-gal-weapons">
       <rf:RfWeaponCard weapon-class="Sidearm" weapon="VK-9 Wasp" image="UI/v2/Gallery/weapon_wasp" length="0.45" picked="true" />
       <rf:RfWeaponCard weapon-class="SMG" weapon="Halden PDW-4" image="UI/v2/Gallery/weapon_halden" length="0.7" />
@@ -332,7 +332,7 @@ page("settings", "Settings", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-top">
   <rf:RfTabList class="{w(3)}" tabs="Controls:aim|Audio:volume|Accessibility:access|Privacy:privacy|About:info" selected="0" />
   <ui:VisualElement class="{w(9)} rf-gal-scrollbox">
-    <ui:ScrollView class="rf-gal-scroll" vertical-scroller-visibility="Hidden">
+    <ui:ScrollView class="rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
       <rf:RfListRow label="Fire hand" desc="The fire button sits under this thumb." wide="true">
         <rf:RfSegmented options="Left|Right" selected="1" />
       </rf:RfListRow>
@@ -358,7 +358,7 @@ page("settings", "Settings", f"""
 # preselected) with CONTINUE disabled until both are answered, and a disabled toggle row.
 page("choices", "Fields and choices", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-top">
-  <ui:ScrollView class="{w(8)} rf-gal-scroll" vertical-scroller-visibility="Hidden">
+  <ui:ScrollView class="{w(8)} rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
     <rf:RfListRow label="Your name" desc="Typed: NOA and a Cyrillic letter." wide="true">
       <rf:RfField class="rf-grow" value="NOA" hint="Your name" max-length="12" error="Latin or Hebrew only" name-field="true" />
     </rf:RfListRow>
@@ -484,7 +484,7 @@ page("names", "Names in seats", f"""
 
 page("names-2", "Names on plates and in copy", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-top">
-  <ui:ScrollView class="{w(8)} rf-gal-scroll" vertical-scroller-visibility="Hidden">
+  <ui:ScrollView class="{w(8)} rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
     <ui:VisualElement class="rf-gal-plates">
       <rf:RfArPlate player="{LONG[1]}" team="Ally" status="NeedsSync" stem="0" />
       <rf:RfArPlate player="{LONG[2]}" team="Enemy" status="AtBase" stem="0" />

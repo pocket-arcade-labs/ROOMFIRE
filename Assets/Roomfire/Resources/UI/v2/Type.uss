@@ -9,6 +9,14 @@
    algorithm, so "מאיה joined" and FSI/PDI isolates read right. Data, units and the display sizes
    stay on the standard generator: digits and caps only, and it is cheaper.
 
+   Tracking: UI Toolkit reads letter-spacing as hundredths of an em (TextCore's character spacing),
+   not pixels, so 1px tracking at 32 is written 3.125px here (1 x 100 / 32). The values below give
+   the spec's pixel tracking at the DEFAULT size and grow with TEXT SIZE.
+
+   Wrapping: Unity's default theme makes every label nowrap unless a rule on the label itself says
+   otherwise, so the roles that hold sentences (title, card title, eyebrow, body) wrap here; a part
+   that must stay on one line says nowrap in Components.uss, which comes later.
+
    -unity-font here always resolves. UiV2FontSetup (ROOMFIRE > UI v2 > Build Font Assets)
    adds Generated/RfFonts.uss, which sets -unity-font-definition on the same selectors to SDF
    assets with prewarmed Latin atlases and the Rubik Hebrew fallback; it takes precedence. */
@@ -24,24 +32,24 @@
 .rf-t-title, .rf-t-ctitle {
     -unity-font: url("../../../Fonts/Saira/SairaSemiCondensed-ExtraBold.ttf");
 }
-.rf-t-title { font-size: var(--rf-fs-title); letter-spacing: 1px; -unity-text-generator: advanced; }
-.rf-t-ctitle { font-size: var(--rf-fs-ctitle); letter-spacing: 0.5px; -unity-text-generator: advanced; }
+.rf-t-title { font-size: var(--rf-fs-title); letter-spacing: 2.08px; white-space: normal; -unity-text-generator: advanced; } /* 1px at 48 */
+.rf-t-ctitle { font-size: var(--rf-fs-ctitle); letter-spacing: 1.25px; white-space: normal; -unity-text-generator: advanced; } /* 0.5px at 40 */
 
 .rf-t-name, .rf-t-label, .rf-t-eyebrow, .rf-t-data, .rf-t-field {
     -unity-font: url("../../../Fonts/Saira/SairaSemiCondensed-Bold.ttf");
 }
-.rf-t-name { font-size: var(--rf-fs-name); letter-spacing: 1px; white-space: nowrap; -unity-text-generator: advanced; }
-.rf-t-label { font-size: var(--rf-fs-label); letter-spacing: 2px; -unity-text-generator: advanced; }
-.rf-t-eyebrow { font-size: var(--rf-fs-label); letter-spacing: 1.5px; color: var(--rf-ink-2); -unity-text-generator: advanced; }
+.rf-t-name { font-size: var(--rf-fs-name); letter-spacing: 2.94px; white-space: nowrap; -unity-text-generator: advanced; } /* 1px at 34 */
+.rf-t-label { font-size: var(--rf-fs-label); letter-spacing: 6.25px; -unity-text-generator: advanced; } /* 2px at 32 */
+.rf-t-eyebrow { font-size: var(--rf-fs-label); letter-spacing: 4.69px; white-space: normal; color: var(--rf-ink-2); -unity-text-generator: advanced; } /* 1.5px at 32 */
 .rf-t-data { font-size: var(--rf-fs-label); }
 .rf-t-data--48 { font-size: 48px; }
 .rf-t-data--64 { font-size: 64px; }
-.rf-t-field { font-size: var(--rf-fs-field); letter-spacing: 1px; -unity-text-generator: advanced; }
+.rf-t-field { font-size: var(--rf-fs-field); letter-spacing: 2.5px; -unity-text-generator: advanced; } /* 1px at 40 */
 
 .rf-t-body, .rf-t-unit {
     -unity-font: url("../../../Fonts/Saira/Saira-Medium.ttf");
 }
-.rf-t-body { font-size: var(--rf-fs-body); color: var(--rf-ink-2); -unity-text-generator: advanced; }
+.rf-t-body { font-size: var(--rf-fs-body); color: var(--rf-ink-2); white-space: normal; -unity-text-generator: advanced; }
 .rf-t-body--ink { color: var(--rf-ink); }
 .rf-t-unit { font-size: var(--rf-fs-label); color: var(--rf-ink-2); margin-left: var(--rf-sp-4); }
 /* a unit is max(.56 em, 32) of the data beside it: 32 beside data 32 and 48, 36 beside data 64 */

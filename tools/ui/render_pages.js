@@ -1,6 +1,6 @@
 // Screenshots the pages tools/ui/uxml_preview.py wrote. Usage: node render_pages.js jobs.json
 // Each job: {html, png, width, height, scale}; the viewport is the panel size and the device
-// scale factor maps it back to the phone's pixels (2120x978 at 1080/978 = 2340x1080).
+// scale factor maps it back to the phone's pixels (2109x973.5 at 1.109375 = 2340x1080: match 0.5 is a linear blend).
 //
 // Gates on every page (exit 3 when any page fails one):
 //  - text at least 32 units;
@@ -15,7 +15,9 @@
 //    and at DEFAULT text size any gallery scroll view that hides content (every sample is seen whole);
 //  - names: at DEFAULT a seat name that ellipsises, unless the seat is a captioned stress sample
 //    (rf-gal-may-clip);
-//  - the scroll fade: drawn while less than 16 units are hidden, or over the accent primary.
+//  - the scroll fade: drawn while less than 16 units are hidden, or over the accent primary;
+//  - scrollers: a ScrollView that would show UI Toolkit's default scroller (uxml_preview's page script
+//    works out what a device shows: Auto shows one for any content past the viewport, hit boxes too).
 // Text clipped by an overflow-hidden box (an ellipsised name) is measured as drawn, inside the clip.
 const fs = require('fs');
 const path = require('path');
@@ -71,6 +73,10 @@ function audit(variant) {
                    '.rf-mode, .rf-weapon, .rf-lrow--toggle, .rf-seat';
   for (const e of document.querySelectorAll(controls)) {
     if (!visible(e)) continue;
+    // Measured at rest: a pinned press sample is scaled 0.97 (rf-press-scale) only while the finger is down.
+    const pressed = getComputedStyle(e).scale !== 'none';
+    const was = [e.style.scale, e.style.transition];
+    if (pressed) { e.style.transition = 'none'; e.style.scale = 'none'; }
     const r = e.getBoundingClientRect();
     let l = r.left, t = r.top, rt = r.right, b = r.bottom;
     for (const c of e.querySelectorAll(':scope > .rf-hit, :scope > .rf-hitband, :scope > .rf-btn__hit')) {
@@ -78,6 +84,7 @@ function audit(variant) {
       const cr = c.getBoundingClientRect();
       l = Math.min(l, cr.left); t = Math.min(t, cr.top); rt = Math.max(rt, cr.right); b = Math.max(b, cr.bottom);
     }
+    if (pressed) { e.style.scale = was[0]; void e.getBoundingClientRect(); e.style.transition = was[1]; }
     const w = rt - l, h = b - t;
     if (Math.min(w, h) < 127.5) out.smallHit.push(`${name(e)} ${w.toFixed(0)}x${h.toFixed(0)}`);
   }
@@ -205,6 +212,10 @@ function audit(variant) {
     if (parseFloat(f.dataset.hidden || '0') < 16) out.layout.push(`scroll fade shown with ${f.dataset.hidden} hidden`);
     const fr = f.getBoundingClientRect();
     for (const a of accents) if (inter(fr, a.getBoundingClientRect(), 1)) { out.layout.push('scroll fade over the accent primary'); break; }
+  }
+  // 9. Scrollers: the default theme's scroller is never part of the design.
+  for (const sv of document.querySelectorAll('.unity-scroll-view')) {
+    if (visible(sv) && sv.dataset.scrollers) out.layout.push(`${name(sv)} shows a ${sv.dataset.scrollers === 'v' ? 'vertical' : 'horizontal'} scroller`);
   }
   const panel = document.getElementById('rf-panel').getBoundingClientRect();
   // Content scrolled inside a ScrollView may run past the panel: the viewport clips it, and the

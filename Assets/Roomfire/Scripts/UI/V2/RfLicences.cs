@@ -21,7 +21,13 @@ namespace Roomfire.UI.V2
         public RfLicences()
         {
             AddToClassList("rf-licences");
-            _scroll = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden };
+            // No scrollers at all: the hit boxes of what scrolls reach past its sides, and a vertical view's
+            // horizontal scroller would show for them (Auto).
+            _scroll = new ScrollView(ScrollViewMode.Vertical)
+            {
+                verticalScrollerVisibility = ScrollerVisibility.Hidden,
+                horizontalScrollerVisibility = ScrollerVisibility.Hidden,
+            };
             _scroll.AddToClassList("rf-licences__scroll");
             Add(_scroll);
             Add(new RfScrollFade());
