@@ -70,7 +70,8 @@ Asset config: the bake config (bake_masks.py) with a "compose" section:
                {"name": "selector, worked by the thumb", "parts": ["selector"], "strength": 0.7}],
    "markings": [{"text": "SAFE", "center": [x,y,z], "right": [..], "up": [..], "height_mm": 2.2,
                  "depth_mm": 0.05, "parts": ["receiver_lower"], "reach_mm": 3}],
-   "font": "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf"}
+   "font": "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf",
+   "shelter_toward": [0, 0, -1]}                  # faces looking this way chip rarely (default: against axes.default)
 Points are model frame mm (Unity: x right, y up, z forward, origin on the trigger blade). Text on the
 weapon's left side (-x) reads with right [0, 0, -1] and up [0, 1, 0]; on the right side, right [0, 0, 1].
 """
