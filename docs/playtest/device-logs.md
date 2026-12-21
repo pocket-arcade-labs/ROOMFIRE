@@ -70,6 +70,11 @@ Whoever holds the phone runs this once per platform and sends the exported
 telemetry and a screen recording. The narrowest screen first: the 16:9
 phones show least of the weapon.
 
+Build #11 is for this check only: it carries the three Phase A review
+rounds (DECISIONS 105, 108 and 111), and the owner is not asked to install
+it. The muzzle gate and the animation check passed on its tree before it
+was built. The weapon models are still the old ones; Phase B replaces them.
+
 1. **Barrel and muzzle at hip, all six weapons.** Look at the TallowDMR and
    the Bastion12 first: on 16:9 their bore is 16.1 and 16.3 degrees off the
    eye's ray (the gate's floor is 13), and the Bastion's barrel hides most of
