@@ -43,8 +43,7 @@
                   <rf:RfTag variant="Ink" text="MVP" />
                   <rf:RfTag variant="Warn" text="Offline" />
                   <ui:VisualElement class="rf-row rf-gal-sync"><rf:RfMeter compact="true" value="7" /><ui:Label class="rf-t-data rf-gal-ml12" text="7/12" /></ui:VisualElement>
-                  <rf:RfLevelBadge level="7" />
-                  <rf:RfLevelBadge level="23" />
+                  <ui:VisualElement class="rf-row"><rf:RfLevelBadge level="7" /><rf:RfLevelBadge class="rf-gal-ml32" level="23" /></ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement class="rf-gal-row rf-gal-top">
                   <ui:VisualElement class="rf-w-6">
@@ -123,7 +122,7 @@
                               <ui:VisualElement class="rf-gal-basemap"><ui:VisualElement class="rf-gal-basemap__line" /><ui:VisualElement class="rf-gal-basemap__a" /><ui:VisualElement class="rf-gal-basemap__b" /></ui:VisualElement>
                               <ui:VisualElement class="rf-gal-strip__col">
                                 <ui:Label class="rf-t-eyebrow" text="ARENA" />
-                                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
+                                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-eyebrow rf-gal-strip__ineb" text="ARENA" /><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
                                 <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart ·&#160;fits&#160;&lt;b&gt;6&lt;/b&gt;" />
                               </ui:VisualElement>
                             </ui:VisualElement>
@@ -196,7 +195,7 @@
                               <ui:VisualElement class="rf-gal-basemap"><ui:VisualElement class="rf-gal-basemap__line" /><ui:VisualElement class="rf-gal-basemap__a" /><ui:VisualElement class="rf-gal-basemap__b" /></ui:VisualElement>
                               <ui:VisualElement class="rf-gal-strip__col">
                                 <ui:Label class="rf-t-eyebrow" text="ARENA" />
-                                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
+                                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-eyebrow rf-gal-strip__ineb" text="ARENA" /><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
                                 <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart ·&#160;fits&#160;&lt;b&gt;6&lt;/b&gt;" />
                               </ui:VisualElement>
                             </ui:VisualElement>
@@ -270,7 +269,7 @@
                               <ui:VisualElement class="rf-gal-basemap"><ui:VisualElement class="rf-gal-basemap__line" /><ui:VisualElement class="rf-gal-basemap__a" /><ui:VisualElement class="rf-gal-basemap__b" /></ui:VisualElement>
                               <ui:VisualElement class="rf-gal-strip__col">
                                 <ui:Label class="rf-t-eyebrow" text="ARENA" />
-                                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
+                                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-eyebrow rf-gal-strip__ineb" text="ARENA" /><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
                                 <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart ·&#160;fits&#160;&lt;b&gt;6&lt;/b&gt;" />
                               </ui:VisualElement>
                             </ui:VisualElement>

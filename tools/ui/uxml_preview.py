@@ -725,7 +725,9 @@ def x_RfListRow(a):
     n = Node("RfListRow", "rf-lrow")
     t = el(n, "rf-lrow__text")
     label(t, caps(a.get("label", "")), "rf-lrow__name rf-t-label")
-    n.desc = label(t, keep(a.get("desc", "")), "rf-lrow__desc rf-t-body").hide(not a.get("desc"))
+    n.descrow = el(t, "rf-lrow__descrow").hide(not a.get("desc"))
+    n.lock = icon(n.descrow, "lock", 0, "rf-lrow__lock rf-ic-32").hide(True)
+    n.desc = label(n.descrow, keep(a.get("desc", "")), "rf-lrow__desc rf-t-body")
     n.content = el(n, "rf-lrow__ctl")
     n.cls("rf-lrow--wide", b(a, "wide"))
     return n
@@ -892,8 +894,9 @@ def attach_fixups(n, in_row=False):
         ctl = _find(n.content, ("RfToggle", "RfSegmented", "RfSlider"))
         reason = getattr(ctl, "disabled_reason", None) if ctl is not None else None
         if reason:
-            n.desc.text = reason
-            n.desc.hide(False)
+            n.desc.text = keep(reason)
+            n.descrow.hide(False)
+            n.lock.hide(False)
             n.cls("rf-lrow--reason")
         n.cls("rf-lrow--top", _find(n.content, ("RfField",)) is not None)
     row = in_row or n.type == "RfListRow"

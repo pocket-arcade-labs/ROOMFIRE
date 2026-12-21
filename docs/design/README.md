@@ -96,13 +96,15 @@ Spec: section 9.
   tabs, steppers and mode cards take `disabled` and `disabled-reason`; a tap
   plays ui.reject once and shows the reason at once through the control's
   shell (a reason toast replaces whatever is on screen). In a list row the
-  reason also takes the row's description line; a toggle, segmented control,
-  slider, tab list or value stepper standing on its own draws it right under
-  itself (`RfReasonLine`: a lock and the reason in body copy, inserted as the
-  control's next sibling), so the reason is on screen before anyone taps. A
-  disabled button says it in its sub-line (`sub-short` at LARGEST). A value
-  that is not yours to change is `read-only` (a guest's mode sheet), not
-  disabled.
+  reason also takes the row's description line, after the same lock; a
+  toggle, segmented control, slider, tab list or value stepper standing on
+  its own draws it right under itself (`RfReasonLine`: a lock and the reason
+  in body copy, inserted as the control's next sibling), so the reason is on
+  screen before anyone taps. A disabled button says it in its sub-line
+  (`sub-short` at LARGEST). A value that is not yours to change is
+  `read-only` (a guest's mode sheet), not disabled; a read-only stepper row
+  is 96 tall, not the 128 touch row (there is nothing to press), so a
+  guest's sheet ends level with the card grid.
 - Sound and haptics: `UiFeedback.Play(UiCues.Press)` and so on;
   `UiFeedback.PlaySelect(direction)` for selection controls (one voice, a
   bounded pitch run) and `UiFeedback.PlayFrom(id, control)` for per-control
@@ -332,8 +334,10 @@ review); never edit `Gallery.uxml` by hand. The weapon and kit images in
    scroll views overflow once more scrolled to the end (`_end`). After each
    capture, at rest and at the end, it also fails on what the gate checks for
    in Unity's own layout: an item cut at a clip line or under the top band, a
-   team header inside a scroll view, and a disabled control whose reason is
-   not drawn. Collect them with
+   team header inside a scroll view, a disabled control whose reason is
+   not drawn, and two sibling controls whose boxes overlap (Unity's lines run
+   taller than the preview's, so a column the preview fits can overflow here).
+   Collect them with
 
        python3 tools/ui/fetch_snapshots.py --run <run id> --out Temp/ui_snapshots
        python3 tools/ui/fetch_snapshots.py --job <job id>   # or --log job.log

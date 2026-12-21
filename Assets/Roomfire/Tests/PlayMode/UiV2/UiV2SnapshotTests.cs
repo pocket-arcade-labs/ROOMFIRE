@@ -31,7 +31,9 @@ namespace Roomfire.Tests.UiV2
     /// the fold, and the top edge at the end, are seen. Every capture is also checked, as uxml_preview's
     /// gate checks the preview: no item (card, seat, list row, stepper, toast, error card, AR plate) is cut
     /// by a scroll view's clip line or its RfScrollClip's top band (<see cref="CutItems"/>), no team header
-    /// scrolls with its seats, and a disabled control with a reason draws it. The test fails if any check
+    /// scrolls with its seats, a disabled control with a reason draws it, and no control overlaps a sibling
+    /// control (<see cref="OverlappingControls"/>: Unity's lines run taller than the preview's, so a column
+    /// the preview fits can overflow here and stack one button on the next). The test fails if any check
     /// does (after every PNG is printed), if the gallery can't load, renders nothing at all, or a page stops
     /// advancing frames (a watchdog, not the 15-minute timeout); without a graphics device it is inconclusive.
     /// </summary>
@@ -141,6 +143,30 @@ namespace Roomfire.Tests.UiV2
                     defects.Add(file + ": a team header scrolls with its seats (it is pinned over them)");
             });
             foreach (var d in UnsaidReasons(page)) defects.Add(file + ": " + d);
+            foreach (var d in OverlappingControls(page)) defects.Add(file + ": " + d);
+        }
+
+        /// <summary>Controls (anything pressable) whose box overlaps a sibling control's box: two places to
+        /// press in one spot, as when a column overflows and its last button lands on the one above.</summary>
+        public static List<string> OverlappingControls(VisualElement page)
+        {
+            var found = new List<string>();
+            page.Query<VisualElement>(className: "rf-pressable").ForEach(a =>
+            {
+                var p = a.hierarchy.parent;
+                if (p == null || !Shown(a)) return;
+                var ra = a.worldBound;
+                for (int i = p.hierarchy.IndexOf(a) + 1; i < p.hierarchy.childCount; i++)
+                {
+                    var b = p.hierarchy[i];
+                    if (!b.ClassListContains("rf-pressable") || !Shown(b)) continue;
+                    var rb = b.worldBound;
+                    float w = Mathf.Min(ra.xMax, rb.xMax) - Mathf.Max(ra.xMin, rb.xMin);
+                    float h = Mathf.Min(ra.yMax, rb.yMax) - Mathf.Max(ra.yMin, rb.yMin);
+                    if (w > 1f && h > 1f) found.Add($"{Name(a)} overlaps {Name(b)} ({w:0} x {h:0})");
+                }
+            });
+            return found;
         }
 
         private static bool Shown(VisualElement e)

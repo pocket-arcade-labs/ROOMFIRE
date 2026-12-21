@@ -80,7 +80,8 @@ page("actions", "Actions", f"""
 """, utils='<rf:RfButton variant="Tertiary" inline="true" icon="swap" text="Balance" /><rf:RfButton variant="Secondary" inline="true" icon="qr" text="Invite" />')
 
 # 2. Tags, notices and toasts (info, warning with detail, a Hebrew name). Sync progress is never a
-# tag: the compact meter and its count, as on a seat or a plate.
+# tag: the compact meter and its count, as on a seat or a plate. The two level badges wrap together
+# (23 alone on a line read as a stray number at 1334 x 750, LARGEST).
 page("tags", "Tags, notices, toasts", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-wrap">
   <rf:RfTag variant="Line" text="Host" />
@@ -90,8 +91,7 @@ page("tags", "Tags, notices, toasts", f"""
   <rf:RfTag variant="Ink" text="MVP" />
   <rf:RfTag variant="Warn" text="Offline" />
   <ui:VisualElement class="rf-row rf-gal-sync"><rf:RfMeter compact="true" value="7" /><ui:Label class="rf-t-data rf-gal-ml12" text="7/12" /></ui:VisualElement>
-  <rf:RfLevelBadge level="7" />
-  <rf:RfLevelBadge level="23" />
+  <ui:VisualElement class="rf-row"><rf:RfLevelBadge level="7" /><rf:RfLevelBadge class="rf-gal-ml32" level="23" /></ui:VisualElement>
 </ui:VisualElement>
 <ui:VisualElement class="rf-gal-row rf-gal-top">
   <ui:VisualElement class="{w(6)}">
@@ -194,7 +194,7 @@ def lobby_screen(primary='<rf:RfButton class="rf-w-3 rf-gal-primary rf-gal-chrom
               <ui:VisualElement class="rf-gal-basemap"><ui:VisualElement class="rf-gal-basemap__line" /><ui:VisualElement class="rf-gal-basemap__a" /><ui:VisualElement class="rf-gal-basemap__b" /></ui:VisualElement>
               <ui:VisualElement class="rf-gal-strip__col">
                 <ui:Label class="rf-t-eyebrow" text="ARENA" />
-                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
+                <ui:VisualElement class="rf-gal-strip__titlerow"><ui:Label class="rf-t-eyebrow rf-gal-strip__ineb" text="ARENA" /><ui:Label class="rf-t-ctitle" text="BASES SET" /><rf:RfIcon class="rf-gal-edit" icon="edit" size="32" /></ui:VisualElement>
                 <ui:Label class="rf-t-body rf-gal-strip__rule" text="&lt;b&gt;4.2&lt;/b&gt;&#160;m apart · fits&#160;&lt;b&gt;6&lt;/b&gt;" />
               </ui:VisualElement>
             </ui:VisualElement>

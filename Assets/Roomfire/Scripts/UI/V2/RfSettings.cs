@@ -557,7 +557,8 @@ namespace Roomfire.UI.V2
 
     /// <summary>
     /// List row: at least 128, a 32 caps label and an optional 32 description on the left, the control
-    /// on the right. While the control is disabled, the description line gives its reason. A field's
+    /// on the right. While the control is disabled, the description line gives its reason, in ink after a
+    /// lock (as <c>RfReasonLine</c> under a control on its own), so it reads as a reason, not a description. A field's
     /// label block lines up with the field's top, not the centre of field and message together. A row with a toggle toggles as a whole (with the toggle's own cue). A wide row (a
     /// segmented control, a slider) puts its control under the text at LARGE and LARGEST text size.
     /// </summary>
@@ -565,7 +566,7 @@ namespace Roomfire.UI.V2
     public partial class RfListRow : VisualElement
     {
         private readonly Label _name, _desc;
-        private readonly VisualElement _ctl;
+        private readonly VisualElement _ctl, _descRow, _lock;
         private bool _wide;
 
         public override VisualElement contentContainer => _ctl;
@@ -595,7 +596,8 @@ namespace Roomfire.UI.V2
             _showingReason = !string.IsNullOrEmpty(reason);
             string text = _showingReason ? reason : _descText;
             _desc.text = UiText.Keep(text ?? "");
-            RfDom.Show(_desc, !string.IsNullOrEmpty(text));
+            RfDom.Show(_descRow, !string.IsNullOrEmpty(text));
+            RfDom.Show(_lock, _showingReason);
             RfDom.SetClass(this, "rf-lrow--reason", _showingReason);
             if (_ctl != null) RfDom.SetClass(this, "rf-lrow--top", _ctl.Q<RfField>() != null);
         }
@@ -610,7 +612,11 @@ namespace Roomfire.UI.V2
             text.pickingMode = PickingMode.Ignore;
             hierarchy.Add(text);
             _name = RfDom.Text(text, "", "rf-lrow__name rf-t-label");
-            _desc = RfDom.Text(text, "", "rf-lrow__desc rf-t-body");
+            _descRow = RfDom.El(text, "rf-lrow__descrow");
+            _descRow.pickingMode = PickingMode.Ignore;
+            _lock = RfDom.Icon(_descRow, "lock", 0, "rf-lrow__lock rf-ic-32");
+            _lock.pickingMode = PickingMode.Ignore;
+            _desc = RfDom.Text(_descRow, "", "rf-lrow__desc rf-t-body");
             _ctl = new VisualElement();
             _ctl.AddToClassList("rf-lrow__ctl");
             hierarchy.Add(_ctl);

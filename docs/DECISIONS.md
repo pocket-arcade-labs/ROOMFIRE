@@ -3403,6 +3403,19 @@ Format: date — decision — why.
        the seat's kit art and names stay 107's; danger in a field is an icon,
        not a red border; the pause sheet's LEAVE MATCH takes no sub-line (it
        ran out of the sheet at LARGEST).
+     - After this round's own CI render (23d99a2, every UI v2 test green):
+       a mode sheet ends level with the card grid (the gallery's detail is
+       two card rows tall, 560, and a guest's read-only stepper rows are 96,
+       not the 128 touch row: there is nothing to press); band tabs fill the
+       band's height when LARGE text makes it taller; a list row's reason
+       carries the same lock as a reason line; the tags page's two level
+       badges wrap together; at LARGEST the lobby's ARENA strip puts its
+       eyebrow on its title line, so the strip is shorter than the view under
+       the band and goes by whole at the end. Unity's lines run taller than
+       the preview's: at LARGEST on the wide phone the pause sheet's actions
+       had run together (LEAVE MATCH crowding RESUME), so they close up there
+       (SETTINGS 16 under the body, LEAVE MATCH on it), and the snapshot test
+       now fails any two sibling controls whose boxes overlap.
 
 115. **2026-12-21 — Device builds wait for the Unity tests on the same
     tree.** Follows 113, which records how build #11 was cut from a tree

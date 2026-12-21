@@ -184,7 +184,7 @@
 .rf-topband--no-nav .rf-topband__titles { margin-left: var(--rf-sp-32); }
 .rf-topband__eyebrow { white-space: normal; } /* wraps at LARGEST rather than cut its data (ROOM K7Q 2PX); UiText.Keep holds a value together */
 .rf-topband__title { white-space: normal; font-size: var(--rf-fs-ctitle); letter-spacing: 2.5px; } /* 1px at 40 (Type.uss: hundredths of an em) */
-.rf-topband__utils { flex-grow: 0; flex-shrink: 0; flex-direction: row; align-items: center; justify-content: flex-end; margin-left: auto; } /* never shrinks under the title: 24 clear of it (the titles' margin), at the band's end */
+.rf-topband__utils { flex-grow: 0; flex-shrink: 0; flex-direction: row; align-items: center; justify-content: flex-end; margin-left: auto; align-self: stretch; } /* never shrinks under the title: 24 clear of it (the titles' margin), at the band's end; as tall as the band's line, so band tabs stay flush with its edges when LARGE text makes the band taller (buttons stay centred) */
 /* wrapped (RfTopBand sets it when the utilities sit on a second line): 12 under them, as above */
 .rf-topband--wrapped .rf-topband__utils { padding-bottom: var(--rf-sp-12); }
 /* The utilities are the band's children: __utils is its content container, and UI Toolkit matches a
@@ -330,6 +330,7 @@
 .rf-text--l .rf-stepper__ctl, .rf-text--xl .rf-stepper__ctl { align-self: flex-end; margin-left: 0; padding: var(--rf-sp-8) 0 var(--rf-sp-16) 0; }
 .rf-stepper--auto .rf-stepper__value { color: var(--rf-ink-2); }
 /* read-only (a guest's sheet): the value in full ink at the row's end, no squares */
+.rf-stepper--ro { min-height: 96px; } /* no control to hit, so not the 128 touch row: a guest's sheet ends level with the card grid */
 .rf-stepper--ro .rf-stepper__value { width: auto; margin-right: 0; -unity-text-align: middle-right; color: var(--rf-ink); }
 /* ... on one line at LARGE and LARGEST too: there are no controls to stack under the name, and the value
    fits beside it (stacked, the guest's TIME CAP took two lines and fell under the fade at LARGEST) */
@@ -500,7 +501,9 @@
 }
 .rf-lrow__text { flex-grow: 1; flex-shrink: 1; min-width: 0; }
 .rf-lrow__name { letter-spacing: 6.25px; white-space: normal; }
-.rf-lrow__desc { margin-top: var(--rf-sp-4); white-space: normal; }
+.rf-lrow__descrow { flex-direction: row; align-items: flex-start; margin-top: var(--rf-sp-4); }
+.rf-lrow__desc { flex-shrink: 1; white-space: normal; }
+.rf-lrow__lock { color: var(--rf-ink-2); margin-top: 5px; margin-right: var(--rf-sp-12); flex-shrink: 0; } /* optical 5, as .rf-reason__icon: on the first line */
 .rf-lrow__ctl { flex-direction: row; align-items: center; justify-content: flex-end; margin-left: var(--rf-sp-32); flex-shrink: 0; }
 .rf-lrow--wide .rf-lrow__ctl { width: var(--rf-ctl-w); } /* one control column: segmented, slider and field share its left edge */
 /* The control is the row's child in UI Toolkit's selector tree (__ctl is the row's content container,
@@ -508,7 +511,7 @@
 .rf-lrow .rf-seg, .rf-lrow .rf-slider { flex-grow: 1; }
 .rf-lrow--wide .rf-seg, .rf-lrow--wide .rf-slider, .rf-lrow--wide .rf-fieldc { flex-shrink: 1; } /* a field's error line wraps inside the 400 column */
 .rf-lrow--toggle.rf-is-pressed { background-color: var(--rf-wash); }
-/* a disabled control's reason takes the description line, in ink: the answer, not a hint */
+/* a disabled control's reason takes the description line, in ink after a lock: the answer, not a hint */
 .rf-lrow--reason .rf-lrow__desc { color: var(--rf-ink); }
 /* a field row: the label block lines up with the field (its first line on the field's text), not with
    the centre of the field and its message together */
@@ -669,7 +672,7 @@
 .rtl .rf-stat__hd, .rtl .rf-stat__delta, .rtl .rf-seg, .rtl .rf-tab, .rtl .rf-btabs,
 .rtl .rf-field, .rtl .rf-field__msg, .rtl .rf-lrow, .rtl .rf-lrow__ctl, .rtl .rf-notice, .rtl .rf-toast,
 .rtl .rf-dialog__actions, .rtl .rf-ecard__hd, .rtl .rf-ecard__actions, .rtl .rf-slider, .rtl .rf-arplate__slot,
-.rtl .rf-reason {
+.rtl .rf-reason, .rtl .rf-lrow__descrow {
     flex-direction: row-reverse;
 }
 .rtl .rf-btn__icon { margin-right: 0; margin-left: var(--rf-sp-16); }
@@ -729,7 +732,7 @@
    (a rule on the TextField never reached it: -unity-text-align is inherited, and the theme's rule wins) */
 .rtl .rf-field__input .unity-base-text-field__input, .rtl .rf-field__input .unity-text-element { -unity-text-align: middle-right; }
 .rtl .rf-field__erricon { margin-left: 0; margin-right: var(--rf-sp-16); }
-.rtl .rf-reason__icon { margin-right: 0; margin-left: var(--rf-sp-12); }
+.rtl .rf-reason__icon, .rtl .rf-lrow__lock { margin-right: 0; margin-left: var(--rf-sp-12); }
 .rtl .rf-field__count { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: var(--rf-sp-16); }
 .rtl .rf-lrow__ctl { margin-left: 0; margin-right: var(--rf-sp-32); } /* the control at the far end: the left, mirrored */
 .rtl.rf-text--l .rf-lrow--wide, .rtl.rf-text--xl .rf-lrow--wide { flex-direction: column; } /* stacked, as left to right (row-reverse above would win) */

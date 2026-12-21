@@ -50,6 +50,8 @@
 .rf-gal-lvlrow { min-height: var(--rf-lvl-box); }
 .rf-gal-ml12 { margin-left: 12px; }
 .rtl .rf-gal-ml12 { margin-left: 0; margin-right: 12px; }
+.rf-gal-ml32 { margin-left: 32px; }
+.rtl .rf-gal-ml32 { margin-left: 0; margin-right: 32px; }
 .rf-gal-grow { flex-grow: 1; flex-shrink: 1; min-width: 0; }
 .rf-gal-pad { padding: 16px; }
 .rf-gal-sync { min-height: 52px; }
@@ -102,7 +104,8 @@
 .rf-text--xl .rf-gal-plates-area { min-height: 112px; }
 
 /* modes and armoury detail plates */
-.rf-gal-detail { padding: 28px 28px 0 28px; min-height: 561px; }
+.rf-gal-detail { padding: 28px 28px 0 28px; min-height: 560px; } /* two rows of mode cards: 2 x 272 + 16 */
+.rf-gal-detailbox > .rf-gal-detail { padding-top: 24px; } /* the mode's sheet: its title 24 under the top, as a card's icon */
 .rtl .rf-gal-detail .rf-t-title { -unity-text-align: upper-right; } /* the detail is a ScrollView: a descendant rule, not ">" */
 .rf-gal-detailbox { flex-shrink: 0; }
 .rf-gal-scrollbox { flex-shrink: 0; }
@@ -110,7 +113,7 @@
 .rf-gal-col.rf-gal-detail { padding-bottom: 28px; }
 .rf-gal-keep { flex-shrink: 0; } /* the weapon cards widen at LARGEST; the stat plate gives way, not this */
 .rf-gal-fit { flex-shrink: 1; } /* a detail plate scrolls once LARGEST text makes it taller than the page */
-.rf-gal-para { margin-top: 12px; }
+.rf-gal-para { margin-top: 8px; }
 .rf-gal-steppers { margin-top: 4px; border-top-width: var(--rf-hair); border-color: var(--rf-line); } /* the sheet ends level with the card grid (modes_v2) */
 .rf-gal-last { border-bottom-width: 0; }
 /* the weapons column is two cards wide (2 x card + 2 x 22) at every TEXT SIZE; its caption wraps
@@ -263,6 +266,13 @@
 /* LARGEST stacks the eyebrow, the title row and the rule. Not the wrapping row: there Unity put the rule
    (width 100%) on the title row's line and squeezed the title to one letter a line */
 .rf-text--xl .rf-gal-strips .rf-gal-strip__col, .rtl.rf-text--xl .rf-gal-strips .rf-gal-strip__col { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+/* ... except the arena's eyebrow, which goes before its short title (ARENA  BASES SET): one line less, so
+   the strip goes by whole under a scrolled list's top band (stacked it was taller than the view under the
+   band, and at the end its eyebrow scrolled under the band) */
+.rf-gal-strip__ineb { display: none; margin-right: 16px; }
+.rtl .rf-gal-strip__ineb { margin-right: 0; margin-left: 16px; }
+.rf-text--xl .rf-gal-strip-arena .rf-gal-strip__ineb { display: flex; }
+.rf-text--xl .rf-gal-strip-arena .rf-gal-strip__col > .rf-t-eyebrow { display: none; }
 .rf-text--l .rf-gal-strip-mode, .rf-text--xl .rf-gal-strip-mode,
 .rf-text--l .rf-gal-strip-arena, .rf-text--xl .rf-gal-strip-arena { min-height: 96px; }
 /* 24 above the bar: PanelSettings' match 0.5 is a linear blend, so the 2340 iPhone's panel is 2109x973.5 (not
@@ -310,6 +320,11 @@
 .rf-gal-pause > .unity-label { white-space: normal; }
 .rf-gal-pause__first { margin-top: 32px; }
 .rf-gal-pause__resume { margin-top: auto; }
+/* LARGEST on the wide phone: the eyebrow, title and body take seven lines in the 430 column and Unity's
+   lines run taller than the preview's, so the actions close up (SETTINGS 16 under the body, LEAVE MATCH
+   on it: the tertiary's 128 row is its own air) and LEAVE MATCH keeps air above RESUME */
+.rf-text--xl .rf-gal-pause__first { margin-top: 16px; }
+.rf-text--xl .rf-gal-pause > .rf-gal-mt { margin-top: 0; }
 /* a guest's mode sheet: who sets the values, and a value shown as information */
 .rf-gal-setby { margin-top: 16px; }
 .rf-gal-setby .rf-icon { color: var(--rf-ink-2); }

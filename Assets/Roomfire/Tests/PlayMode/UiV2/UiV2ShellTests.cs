@@ -674,6 +674,14 @@ namespace Roomfire.Tests.UiV2
             AssertReasonAfter(col, seg, "This phone can't vibrate");
             AssertReasonAfter(col, slider, "Set by the host");
             Assert.IsNull(row.Q(className: "rf-reason"), "in a list row the row's description gives the reason, once");
+            Assert.IsTrue(row.ShowsReason, "the row's description says why");
+            var rowLock = row.Q(className: "rf-lrow__lock");
+            Assert.IsNotNull(rowLock, "after a lock");
+            Assert.AreEqual(DisplayStyle.Flex, rowLock.resolvedStyle.display, "drawn while the row gives a reason");
+            inRow.Disabled = false;
+            yield return null;
+            Assert.IsFalse(row.ShowsReason, "enabled again, the row's description is its own");
+            Assert.AreEqual(DisplayStyle.None, rowLock.resolvedStyle.display, "and the lock goes");
             seg.Disabled = false;
             yield return null;
             var line = col[col.IndexOf(seg) + 1];
