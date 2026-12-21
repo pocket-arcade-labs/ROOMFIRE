@@ -31,7 +31,7 @@ is physical:
            parts.
   wear     chipped edge wear: blobs that start at a convex edge (bake edge distance, or high
            curvature on rounded edges) and reach a noisy depth up to the finish's band into the face;
-           chip shapes of about 2 mm inside clusters of about 7 mm, weighted by where it rubs (hand
+           chip shapes of about 2 mm inside clusters of about 8 mm, weighted by where it rubs (hand
            contact from HandPoses.json, config rub zones, a little exposure). The chipped area is the
            middle of the finish's edge_wear coverage_pct (lowered towards its low end when the zones
            below cannot hold their share), solved by bisection in two budgets: the
@@ -644,8 +644,8 @@ def main(argv=None):
         chips = np.zeros(N, np.float32)
         if "wear" in layers:
             # A chip is a blob that starts at a convex edge and reaches a noisy depth into the face:
-            # chip shapes (about 2 mm, domain warped) inside clusters (about 7 mm) along the edge, the
-            # clusters filled in where hands and gear rub. depth(t) = band_max * ((s - t) / (1 - t))^0.6
+            # chip shapes (about 2 mm, domain warped) inside clusters (about 8 mm, long gaps between them)
+            # along the edge, weighted to where hands and gear rub. depth(t) = band_max * ((s - t) / (1 - t))^0.6
             # with s that product; t is solved per finish (below) so the chipped area is the middle of
             # the table's coverage_pct. Most of an edge stays intact: no outline.
             wgt_all = 0.04 + 0.96 * np.clip(np.maximum(hand, rub) + 0.1 * exposure, 0, 1)
@@ -665,7 +665,7 @@ def main(argv=None):
                 if not len(ci):
                     continue
                 nz = smoothstep(0.35, 0.65, warped(P[ci], 1.8, 1.5, seed + 91, 3))
-                cl = 0.15 + 0.85 * smoothstep(0.45, 0.62, warped(P[ci], 7.0, 5.0, seed + 97, 2))
+                cl = smoothstep(0.5, 0.64, warped(P[ci], 8.0, 5.0, seed + 97, 2))
                 s = wgt_all[ci] * cl * nz
                 ar = T[ci] ** 2
                 cov_t = 0.5 * (ew["coverage_pct"][0] + ew["coverage_pct"][1]) / 100.0 * fa

@@ -274,18 +274,40 @@
     ]
    },
    {
-    "name": "rear sight ears",
+    "name": "rear sight ears' tops",
+    "a": [
+     -11,
+     103,
+     -30
+    ],
+    "b": [
+     14,
+     103,
+     -30
+    ],
+    "radius_mm": 7,
+    "strength": 0.5,
     "parts": [
      "sight_rear"
-    ],
-    "strength": 0.6
+    ]
    },
    {
-    "name": "front sight ears and post",
+    "name": "front sight ears' and post's tops",
+    "a": [
+     -11,
+     98,
+     338
+    ],
+    "b": [
+     11,
+     98,
+     338
+    ],
+    "radius_mm": 7,
+    "strength": 0.6,
     "parts": [
      "sight_front"
-    ],
-    "strength": 0.7
+    ]
    },
    {
     "name": "muzzle device and crown",
