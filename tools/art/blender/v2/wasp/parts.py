@@ -70,7 +70,22 @@ def R(q, r):
 
 
 def ring(name, q):
-    return [[(float(p[0]), float(p[1])) for p in r] for r in OL[name]["lo" if q <= 1 else "hi"]]
+    rings_ = [[(float(p[0]), float(p[1])) for p in r] for r in OL[name]["lo" if q <= 1 else "hi"]]
+    if name == "frame" and q <= 1:
+        # the trigger guard's opening: the traced low ring's 29 points showed as facets on the inner
+        # curve in the trigger close-up (round 1 review); the high ring resampled to 48 even steps
+        rings_[1] = resample([(float(p[0]), float(p[1])) for p in OL[name]["hi"][1]], 48)
+    return rings_
+
+
+def resample(pts, n):
+    """A closed polyline at n points evenly spaced along its length."""
+    p = np.asarray(pts, float)
+    q = np.vstack([p, p[:1]])
+    seg = np.linalg.norm(np.diff(q, axis=0), axis=1)
+    t = np.concatenate([[0.0], np.cumsum(seg)])
+    s_ = np.linspace(0.0, t[-1], n, endpoint=False)
+    return [(float(np.interp(v, t, q[:, 0])), float(np.interp(v, t, q[:, 1]))) for v in s_]
 
 
 def xprism(name, pts, x0, x1):
@@ -153,9 +168,12 @@ def mag_section(q, grow=0.0):
 
 def slide_section(q):
     n = S(q, 4, 14)
-    return core.rounded([(-SL_W, -20.0), (SL_W, -20.0), (SL_W, SL_STEP), (SL_W - 0.6, SL_STEP + 0.5),
+    # the step above the serrations: 0.6 mm in over 1.65 mm (20 deg). The 0.5 mm rise (50 deg) made a
+    # 0.78 mm strip that was its own thin UV island, baked with a 12 deg tilt (gate v2 bake_error, round 1
+    # review); at 20 deg the step stays smooth, joins the flank's island and still reads as a line
+    return core.rounded([(-SL_W, -20.0), (SL_W, -20.0), (SL_W, SL_STEP), (SL_W - 0.6, SL_STEP + 1.65),
                          (SL_W - 0.6, 4.0, 5.0), (8.0, SL_TOP, 3.0), (-8.0, SL_TOP, 3.0), (-SL_W + 0.6, 4.0, 5.0),
-                         (-SL_W + 0.6, SL_STEP + 0.5), (-SL_W, SL_STEP)], n)
+                         (-SL_W + 0.6, SL_STEP + 1.65), (-SL_W, SL_STEP)], n)
 
 
 def slide_plan(q):
@@ -177,7 +195,7 @@ def lever_plate(q, grow=0.0, x0=12.5, x1=15.0, name="plate"):
     safety_lever_paddle X 41..51.3, Z -5.2..1.1), grown by `grow` for the slide's recess."""
     g = grow
     hub = core.cylinder(name + "_hub", 5.0 + g, x0, x1, S(q, 16, 64), "x", SAFETY)
-    pad = xprism(name + "_pad", core.rrect(39.6 - g, 51.3 + g, -5.2 - g, 1.1 + g, 3.0 + g, S(q, 3, 10)), x0, x1)
+    pad = xprism(name + "_pad", core.rrect(39.6 - g, 51.3 + g, -5.2 - g, 1.1 + g, 3.1 + g, S(q, 4, 12)), x0, x1)
     web = xprism(name + "_web", [(34.0, -1.6 - g), (40.5, -5.2 - g), (42.0, 1.1 + g), (36.0, 7.7 + g)], x0, x1)
     return core.union(name, [hub, pad, web])
 
@@ -203,8 +221,10 @@ def slide_hard(q):
 def slide_high(o):
     e = H.fill_concave(H.mesh(o), 0.5)
     e = H.edge_break(e, 0.3)
-    serr = [patterns.serration_cutters(52.0, 90.5, -13.4, SL_STEP - 0.1, pitch=2.0, angle_deg=17.0, depth=0.55,
-                                       x_face=side * SL_W, outward=side, count=18, name="_serr%d" % (side > 0))
+    # 20 grooves at 1.9 mm, slanted 17 deg tops forward: counted and measured on the DoD photo (a row
+    # profile across the band gives a 15.7 px = 1.88 mm period; a groove leans 16.7 deg), round 1 review
+    serr = [patterns.serration_cutters(52.0, 90.5, -13.4, SL_STEP - 0.1, pitch=1.9, angle_deg=17.0, depth=0.55,
+                                       x_face=side * SL_W, outward=side, count=20, name="_serr%d" % (side > 0))
             for side in (1.0, -1.0)]
     for c in serr:
         # the cutters' tops reach past the step: stop them at the flat face (z <= SL_STEP). A vertex
@@ -244,7 +264,10 @@ def safety_hard(q):
         hub = core.cylinder("sf_hub", 5.0, 10.4, 14.9, S(q, 16, 64), "x", SAFETY)
         thumb = xprism("sf_thumb", core.rounded([(34.2, -1.4, R(q, 1.0)), (37.4, -4.9, R(q, 1.0)), (40.9, -4.9, R(q, 0.8)),
                                                  (40.9, 2.1, R(q, 0.8)), (36.4, 2.6, R(q, 1.0))], S(q, 2, 6)), 14.5, 17.0)
-        return core.union("safety_r", [plate, hub, thumb])
+        # the paddle's thumb rest: a raised spoon over its front two thirds, so the lever reads as a swept
+        # sculpted paddle, not a flat plate on a drum (round 1 review; the high softens it further)
+        rest = xprism("sf_rest", core.rrect(43.0, 51.0, -4.6, 0.5, 2.5, S(q, 3, 10)), 14.5, 15.6)
+        return core.union("safety_r", [plate, hub, thumb, rest])
     return both_sides(make, "safety")
 
 
@@ -255,7 +278,7 @@ def safety_high(o):
         for k in range(5):
             y = 35.6 + 1.15 * k
             cuts.append(rod("_sfg", (side * 17.3, y - 1.2, 2.8), (side * 17.3, y + 2.2, -5.5), 0.32, 16))
-    e = H.edge_break(H.fill_concave(H.mesh(o), 0.4), 0.3)
+    e = H.edge_break(H.fill_concave(H.mesh(o), 0.8), 0.5)
     return H.subtract(e, H.mesh(cuts), fillet=0.05), 0.06, []
 
 
@@ -266,7 +289,7 @@ def barrel_hard(q):
     c = R(q, 0.3)
     prof = [(92.0, 7.6 - c), (92.0 + c, 7.6), (112.0, 7.6), (115.5, 7.25), (216.8 - 0.5, 7.25), (216.8, 6.75),
             (216.8, 5.4), (215.9, 4.55), (200.0, 4.55), (199.0, 0.0), (103.0, 0.0), (102.0, 4.95), (92.0, 4.95)]
-    o = core.lathe("barrel", prof, S(q, 24, 128), "y")
+    o = core.lathe("barrel", prof, S(q, 32, 128), "y")     # 32 in the low: the crown's rim read faceted at 24
     # locking block under the chamber (hidden in battery, seen through the frame top at lock-back)
     lug = core.prism("lug", core.rrect(-6.0, 6.0, -11.6, -5.0, R(q, 1.0), S(q, 2, 6)), 98.0, 113.0, "y")
     core.boolean(o, [lug], "UNION")
@@ -280,9 +303,24 @@ def barrel_high(o):
 # ============================================================================= hammer, trigger
 
 
+HAMMER_ROOT_R = 14.0        # the hammer root's rear face: an arc about the pivot, close to the frame's rear edge
+
+
+def pivot_arc(r, z0, z1, n=10, centre=None):
+    """Points (X, Z) on the rear half of a circle of radius r about the hammer pivot, from height z0 to z1:
+    a face on this arc turns into itself when the hammer rotates, so the slot behind it never opens."""
+    cx, cz = centre or HAMMER_PIVOT
+    return [(cx - math.sqrt(max(r * r - (z - cz) ** 2, 0.0)), z) for z in np.linspace(z0, z1, n)]
+
+
 def hammer_hard(q):
     o = side_solid("hammer", ring("hammer", q), -3.3, 3.3)
-    root = xprism("_hroot", [(15.2, -9.3), (21.0, -9.3), (22.2, -12.6), (15.2, -12.6)], -3.3, 3.3)
+    # the root fills the frame's hammer slot over the whole travel (round 1 review: decocking opened a
+    # floorless pocket behind it): its rear face is an arc about the pivot, so turning the hammer slides
+    # that face along itself and opens nothing behind it, and its bottom is deep enough (-16.2) that the
+    # rear corner stays under the slot floor (-12.9) at +13.3 deg
+    root = xprism("_hroot", [(21.0, -9.3), (22.2, -12.6), (22.2, -16.2)] + pivot_arc(HAMMER_ROOT_R, -16.2, -9.3, S(q, 6, 16)),
+                  -3.3, 3.3)
     core.boolean(o, [root], "UNION")
     gap = core.offset_poly(OUTLINES["regions"]["slide"], 0.25)
     core.boolean(o, [xprism("_hgap", gap, -10.0, 10.0)])
@@ -348,8 +386,14 @@ def frame_hard(q):
     side = side_solid("fr_side", rr, -25.0, 25.0)
     upper = xprism("fr_upper", [(-5.0, -5.0), (216.0, -5.0), (216.0, -33.95), (63.5, -33.95), (63.5, -28.0), (-5.0, -28.0)],
                    -FR_W, FR_W)
-    tang = core.prism("fr_tang", core.rounded([(5.0, -1.0), (FR_W, 7.0, 6.0), (FR_W, 216.0), (-FR_W, 216.0), (-FR_W, 7.0, 6.0),
-                                               (-5.0, -1.0)], S(q, 3, 10)), -40.0, 0.0, "z")
+    # plan: the dust cover narrows ahead of X 182 to about 17.6 mm at its front (the top view's outline
+    # beside the slide nose: +-12.3 at 186, 10.7 at 190, 9.4 at 200, 8.7 at 206; round 1 review), its
+    # front corners rounded (in the high: in the low each extra plan point runs down the whole frame side)
+    nose = [(FR_W, 181.0, 5.0), (10.4, 191.0, 6.0), (9.2, 204.0, 3.0), (8.6, 209.5, 2.5)]
+    nose = [(x, y, r if q > 1 else 0.0) for x, y, r in nose]
+    tang = core.prism("fr_tang", core.rounded([(5.0, -1.0), (FR_W, 7.0, 6.0)] + [(x, y, r) for x, y, r in nose]
+                                              + [(-x, y, r) for x, y, r in nose[::-1]] + [(-FR_W, 7.0, 6.0),
+                                              (-5.0, -1.0)], S(q, 3, 10)), -40.0, 0.0, "z")
     upper = core.intersect("fr_upper", [upper, tang])
     guard = xprism("fr_guard", [(66.0, -33.0), (140.0, -33.0), (140.0, -70.0), (66.0, -70.0)], -GUARD_W, GUARD_W)
     zones = core.union("fr_zones", [upper, grip_loft(q, rr), guard])
@@ -362,7 +406,7 @@ def frame_hard(q):
     well = core.prism("mag_well", mag_section(q, 0.45), -12.0, 28.0, "z")
     well.data.transform(m)
     cuts = [well,
-            core.box("hammer_slot", -3.65, 3.65, 8.0, 24.0, -12.9, 2.0),
+            core.box("hammer_slot", -3.65, 3.65, 8.0, 24.0, -12.9, 2.0),     # open behind: full cock swings the spur back
             core.box("trigger_slot", -3.2, 3.2, 84.2, 97.6, -34.6, -30.4),
             core.box("guide_channel", -7.6, 7.6, 125.0, 206.0, -23.6, -5.0),
             core.cylinder("bezel_hole", 3.9, -20.0, -14.5, S(q, 12, 48), "x", MAG_REL),
@@ -429,24 +473,28 @@ def panel_high_fn(side):
         # the kept islands (medallion, screws, the thumb notch) come off the field as SDFs: the exact
         # boolean of the field prism and the cylinders came out empty, which left the high without its
         # pocket and the checkering buried under the flat face (only the pyramid tips showed)
-        groove = core.lathe("_med_groove", [(PANEL_OUT - 0.35, MEDALLION[1]), (PANEL_OUT + 2.0, MEDALLION[1]),
-                                            (PANEL_OUT + 2.0, MEDALLION[1] + 0.6), (PANEL_OUT - 0.35, MEDALLION[1] + 0.6)],
+        # the medallion sits 0.3 mm under the panel face inside a 0.6 mm groove (the photo's is flush or
+        # a little under, never proud; round 1 review: a raised plain disc read as a placeholder button)
+        groove = core.lathe("_med_groove", [(PANEL_OUT - 0.6, MEDALLION[1]), (PANEL_OUT + 2.0, MEDALLION[1]),
+                                            (PANEL_OUT + 2.0, MEDALLION[1] + 0.6), (PANEL_OUT - 0.6, MEDALLION[1] + 0.6)],
                             128, "x", MEDALLION[0])
+        sink = core.cylinder("_med_sink", MEDALLION[1] + 0.05, PANEL_OUT - 0.3, PANEL_OUT + 2.0, 128, "x", MEDALLION[0])
         if sx < 0:
             mirror_x(field)
             mirror_x(groove)
+            mirror_x(sink)
             for k in keep:
                 mirror_x(k)
         e = H.subtract(e, H.subtract(H.mesh([field]), H.mesh(keep)), fillet=0.25)
-        e = H.subtract(e, H.mesh([groove]), fillet=0.1)
+        e = H.subtract(e, H.mesh([groove, sink]), fillet=0.1)
         fl = checker_floater(sx, "grip_%s" % ("r" if sx > 0 else "l"))
         return e, 0.1, [fl]
     return high
 
 
 def checker_floater(sx, name):
-    """Diamond checkering on the field, 1.3 mm pitch (dimensions grip_checkering_pitch), aligned with the
-    grip axis: a displaced grid whose pyramid tops are the panel face and whose grooves reach the field
+    """Diamond checkering on the field, 1.37 mm pitch, long diamonds along the grip axis (measured on the
+    DoD photo; dimensions grip_checkering_pitch): a displaced grid whose pyramid tops are the panel face and whose grooves reach the field
     pocket's floor 0.45 mm down (the high's pocket), so the nearest hit is always the checkering."""
     poly = np.asarray(field_outline())
     res = 0.07
@@ -454,7 +502,10 @@ def checker_floater(sx, name):
     u1, v1 = poly.max(0)
     nx, ny = int((u1 - u0) / res) + 2, int((v1 - v0) / res) + 2
     U, V = np.meshgrid(u0 + np.arange(nx) * res, v0 + np.arange(ny) * res)
-    Hh = patterns.checkering(U, V, pitch=1.3, angle=90.0, depth=0.45, flat=0.14, rotate=45.0 - 17.0)
+    # the DoD photo's lattice (FFT of the field under the medallion, round 1 review): two groove families
+    # at 42 and 105 deg from the bore (pack X), 1.37 mm apart, so long diamonds whose axis is the grip's
+    # (73.5 deg) and whose grooves cross at 63 deg; sharp pyramid points (flat 0.05 of the pitch)
+    Hh = patterns.checkering(U, V, pitch=1.37, angle=63.0, depth=0.45, flat=0.05, rotate=73.5)
     cu, cv = (U[:-1, :-1] + U[1:, 1:]) / 2, (V[:-1, :-1] + V[1:, 1:]) / 2
     inside = patterns._inside(poly, cu, cv)
     (mx, mz), mr = MEDALLION
@@ -519,11 +570,22 @@ def takedown_lever_hard(q):
 
 
 def takedown_button_hard(q):
-    return core.cylinder("takedown_btn_r", 4.0, 12.4, 13.8, S(q, 14, 56), "x", (116.0, -19.5))
+    btn = core.cylinder("takedown_btn_r", 4.0, 12.4, 13.8, S(q, 14, 56), "x", (116.0, -19.5))
+    # the takedown lever's right-hand end under the button: a flat oval 9.6 x 4.5 mm (DoD photo)
+    oval = xprism("takedown_oval", core.rrect(115.8, 125.4, -29.4, -24.9, 2.2, S(q, 4, 12)), 12.4, 13.4)
+    return core.union("takedown_btn_r", [btn, oval])
+
+
+# The exposed trigger bar (right side), traced on the DoD photo (8.37 px/mm, round 1 review): a paddle with a
+# big round front end, its straight top just under the slide, and the bar running back and down from its
+# lower rear corner under the grip panel's front edge.
+TRIGGER_BAR = [(80.0, -17.3, 3.0), (95.5, -16.6, 3.5), (99.0, -20.8, 3.5), (96.7, -25.3, 3.0), (83.0, -25.8, 2.0),
+               (75.8, -27.0, 1.0), (66.0, -27.4), (66.0, -24.8), (75.0, -22.8, 2.0), (77.2, -19.5, 2.5)]
 
 
 def trigger_bar_hard(q):
-    return xprism("trigger_bar", core.rrect(77.0, 99.0, -26.4, -16.9, 2.0, S(q, 3, 10)), 12.4, 13.3)
+    pts = [(p[0], p[1], R(q, p[2]) if len(p) > 2 else 0.0) for p in TRIGGER_BAR]
+    return xprism("trigger_bar", core.rounded(pts, S(q, 3, 10)), 12.4, 13.3)
 
 
 def pins_hard(q):
@@ -640,6 +702,8 @@ RIG = {
                 "note": "rest single-action; +12 deg about +Y (pack right) swings the blade rearward"},
     "safety": {"move": "rotate", "pivot": (SAFETY[0], 0.0, SAFETY[1]), "axis": (0, 1, 0), "travel": 55.0,
                "note": "rest up (fire); 55 deg down = safe / decock; a child of Slide (pivot in model space at the slide's rest)"},
+    "trigger_bar": {"move": "slide", "pivot": (88.0, 12.85, -22.0), "axis": (-1, 0, 0), "travel": 4.0,
+                    "note": "rides back 4 mm with the trigger pull (parts.json trigger_bar)"},
     "slide_stop": {"move": "rotate", "pivot": (SLIDE_STOP_PIVOT[0], 0.0, SLIDE_STOP_PIVOT[1]), "axis": (0, 1, 0),
                    "travel": 5.0, "note": "rest down; 5 deg lifts the thumb ledge into the slide's notch (lock-back on empty)"},
     "mag_release": {"move": "slide", "pivot": (MAG_REL[0], -17.0, MAG_REL[1]), "axis": (0, 1, 0), "travel": 3.0,
