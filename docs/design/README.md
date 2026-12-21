@@ -187,8 +187,11 @@ Spec: section 9.
   with at most 8 of air; an item taller than the view under the band goes
   by whole when something follows it and is cut, on a line of its ink, only
   as the last item. A list whose rest view hides nothing (no MORE cue) gets
-  no padding and scrolls no further than its last plate's foot: it never
-  moves its first row away. Headers that name a list (a team's header over its
+  no padding and scrolls no further than its lowest item's box or ink (not
+  a wrap's own box, which runs past its last row by that row's margins): it
+  never moves its first row away. The clip lays itself over the viewport
+  (absolute in code, not only in the sheet), and lets go at the end as laid
+  out too (layout snaps the content's height to the panel's pixels). Headers that name a list (a team's header over its
   seats) sit above the scroll view, not in it, so they never scroll away.
   It walks the
   hierarchy, so a control's own labels beside its content container count,
@@ -198,7 +201,8 @@ Spec: section 9.
   a glyph run or icon unless a scroll fade covers it, one that hides 16
   or more units with neither the fade nor the MORE cue drawn, an item cut by
   16 or more at the clip line or the band (scrolled to the end too), a
-  list with no MORE cue at rest that moves 16 or more at its end, a list
+  list with no MORE cue at rest that moves at its end further than its
+  lowest item's or text's foot below the view, a list
   that hid content at rest whose end keeps its rest clip, and a team header
   inside a scroll view; the snapshot test checks the same at the end in
   Unity.

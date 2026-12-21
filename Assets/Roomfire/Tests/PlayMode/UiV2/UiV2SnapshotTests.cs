@@ -160,9 +160,10 @@ namespace Roomfire.Tests.UiV2
         }
 
         /// <summary>
-        /// The end captures: a list that showed all of it at rest (no MORE cue) does not move at its end (modes
-        /// at 1334 x 750 LARGE had padded a whole row and scrolled the selected mode under the band into blank
-        /// space), and a list that hid content at rest shows its end in the whole view, the band to the natural
+        /// The end captures: a list that showed all of it at rest (no MORE cue) moves at its end no further than
+        /// its lowest item's or text's foot below the view (modes at 1334 x 750 LARGE had padded a whole row and
+        /// scrolled the selected mode under the band into blank space, then moved 13 with every card in view, the
+        /// foot of the cards' wrap taken for content), and a list that hid content at rest shows its end in the whole view, the band to the natural
         /// bottom, never in the rest view's clip with the cue's band left blank under it (the ends had shown one
         /// item fewer than fit and 200 to 600 units of blank).
         /// </summary>
@@ -177,8 +178,10 @@ namespace Roomfire.Tests.UiV2
                 float off = sv.scrollOffset.y;
                 if (!kv.Value)
                 {
-                    if (off >= RfScrollClip.MinHidden || clip.TopShown)
-                        found.Add($"{Name(sv)}: showed all of it at rest yet moved {off:0} at its end" + (clip.TopShown ? " under a top band" : ""));
+                    float allowed = Mathf.Max(0f, Foot(sv) - clip.Natural);
+                    if (off > allowed + 1f || clip.TopShown)
+                        found.Add($"{Name(sv)}: showed all of it at rest yet moved {off:0} at its end (its foot {allowed:0} below the view)"
+                            + (clip.TopShown ? " under a top band" : ""));
                     continue;
                 }
                 if (!clip.HidesAtRest) continue;
@@ -189,6 +192,28 @@ namespace Roomfire.Tests.UiV2
                     found.Add($"{Name(sv)}: its end keeps the rest clip ({view:0} of a {clip.Natural:0} view, {clip.Raised:0} blank under it)");
             }
             return found;
+        }
+
+        /// <summary>The lowest shown item's border box or text's foot in a scroll view's content, measured from the
+        /// view's top at rest (not a wrap's own box, a trailing margin or the container's padding).</summary>
+        public static float Foot(ScrollView sv)
+        {
+            var cc = sv.contentContainer;
+            float top = cc.worldBound.yMin - cc.layout.yMin;
+            float foot = 0f;
+            cc.Query<VisualElement>().ForEach(e =>
+            {
+                if (e == cc) return;
+                bool text = e is TextElement te && !string.IsNullOrEmpty(te.text);
+                if (!text && !RfScrollClip.IsItem(e)) return;
+                for (var p = e; p != null && p != cc; p = p.hierarchy.parent)
+                {
+                    var st = p.resolvedStyle;
+                    if (st.display == DisplayStyle.None || st.visibility == Visibility.Hidden || st.opacity <= 0f) return;
+                }
+                foot = Mathf.Max(foot, e.worldBound.yMax - top);
+            });
+            return foot;
         }
 
         /// <summary>Controls (anything pressable) whose box overlaps a sibling control's box: two places to

@@ -3525,3 +3525,27 @@ Format: date — decision — why.
       passes it yet: the v1 mesh cannot, and the chain test's two receiver
       halves (no sights, 4.9 % of the screen) measure 9.0. The first pass
       has to be the rebuilt CorvinAR7 (B2), with its edge breaks.
+
+118. **2026-12-21 — UI v2 round 4, after its own CI render: a list's foot is
+    its lowest ink, and the clip lays itself over the view.** Amends 116,
+    from the Unity render of 3edc284 and b38ce3e.
+    - A list that shows all of it at rest scrolls no further than its lowest
+      item's border box or ink below the view. The clip had read the foot
+      from its content's children, and a wrap's own box runs past its last
+      row by that row's margins: in the real render the modes page at 1334
+      LARGE still moved 13 at its end with every card in view, the first
+      row's top border under the view's top. The snapshot test and the
+      preview gate now fail a list with no MORE cue at rest that moves
+      further than that foot (they had allowed 16), and the shell test puts
+      its rows in a wrap whose box runs past the view.
+    - RfScrollClip sets its own absolute position, not only the v2 sheet.
+      Without the sheet (the shell tests' panel) the clip sat in the flow,
+      took the height it set from the view's natural height out of that
+      view, and the two chased each other: natural heights near 394 in a
+      500 box, and UI Toolkit's "layout update is struggling".
+    - The end lets go at the laid-out end as well as the one worked out
+      from the children: layout snaps the content's height to the panel's
+      pixels (1.44 units at 1334 x 750), and the scroll clamps there.
+    - Copy: the field sample's description left "letter." alone at LARGEST
+      (the pair holds 14 letters, past the keep rule's 11); it now says
+      "Typed: NOA with a letter in Cyrillic."

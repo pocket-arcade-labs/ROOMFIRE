@@ -635,7 +635,8 @@ namespace Roomfire.Tests.UiV2
         public IEnumerator AListThatShowsAllAtRestDoesNotMoveAtItsEnd()
         {
             // modes at 1334 x 750 LARGE: every card row in view at rest and no MORE cue, yet the end had padded
-            // a whole row and scrolled the first one (the selected mode) under the band into blank space.
+            // a whole row and scrolled the first one (the selected mode) under the band into blank space; then it
+            // moved 13, the foot of the cards' wrap (its last row's margins) taken for content.
             yield return AtHome();
             var box = new VisualElement();
             box.style.position = Position.Absolute;
@@ -650,6 +651,12 @@ namespace Roomfire.Tests.UiV2
             };
             sv.style.flexGrow = 1f;
             sv.contentContainer.style.paddingBottom = 28f;
+            // The rows sit in a wrap whose own box runs 12 past the last one (as a wrap's last row's margins
+            // do), and the wrap has a trailing margin of its own.
+            var wrap = new VisualElement();
+            wrap.style.flexShrink = 0f;
+            wrap.style.paddingBottom = 12f;
+            wrap.style.marginBottom = 12f;
             var rows = new VisualElement[3];
             for (int k = 0; k < 3; k++)
             {
@@ -657,22 +664,24 @@ namespace Roomfire.Tests.UiV2
                 row.AddToClassList("rf-mode");
                 row.style.height = 100f;
                 row.style.flexShrink = 0f;
-                row.style.marginBottom = k == 2 ? 12f : 0f;
                 row.Add(new Label("Mode " + k));
-                sv.Add(row);
+                wrap.Add(row);
             }
+            sv.Add(wrap);
             box.Add(sv);
             var clip = new RfScrollClip();
             box.Add(clip);
             _go.GetComponent<UIDocument>().rootVisualElement.Add(box);
             yield return Settle();
-            // The rows end 8 above the view's natural bottom; their trailing margin and the container's padding
-            // run 32 past it (500 in the box, less anything the panel's theme puts around the viewport).
+            // The rows end 8 above the view's natural bottom; the wrap's foot runs 4 past it, and the trailing
+            // margin and the container's padding 44 (500 in the box, less anything the panel's theme puts around
+            // the viewport).
             float h = Mathf.Floor((clip.Natural - 8f) / 3f);
             foreach (var r in rows) r.style.height = h;
             yield return Settle();
             Assert.Greater(sv.contentContainer.layout.height - sv.contentViewport.layout.height, RfScrollClip.MinHidden,
                 "the margin and padding make it scrollable");
+            Assert.Greater(wrap.layout.yMax, clip.Natural, "and the wrap's own box runs past the view");
             Assert.IsFalse(clip.HidesAtRest, "all three rows are in view at rest");
             Assert.IsFalse(clip.CueShown, "and no MORE cue says otherwise");
             Assert.AreEqual(0f, clip.EndPad, 0.5f, "a list that hides nothing takes no end padding");
@@ -680,10 +689,11 @@ namespace Roomfire.Tests.UiV2
             sv.scrollOffset = new Vector2(0f, Mathf.Max(0f, end));
             yield return null;
             yield return null;
-            Assert.Less(sv.scrollOffset.y, RfScrollClip.MinHidden, "its end is where it rests, or within a few units of it (the trailing margin and padding are not scrolled into)");
+            Assert.AreEqual(0f, sv.scrollOffset.y, 0.5f,
+                "its end is where it rests (the wrap's foot, the trailing margin and the padding are not scrolled into)");
             Assert.IsFalse(clip.TopShown, "no top band over the first row");
-            Assert.GreaterOrEqual(rows[0].worldBound.yMin, sv.contentViewport.worldBound.yMin - RfScrollClip.MinHidden,
-                "the first row stays in view");
+            Assert.GreaterOrEqual(rows[0].worldBound.yMin, sv.contentViewport.worldBound.yMin - 0.5f,
+                "the first row stays in view, its top edge too");
             box.RemoveFromHierarchy();
         }
 
@@ -720,8 +730,10 @@ namespace Roomfire.Tests.UiV2
             after.style.flexShrink = 0f;
             after.style.height = 200f;
             after.style.marginTop = 24f;
+            // What follows runs to the content's end (blank under the last ink is not content: a list whose
+            // ink all fits the view does not scroll).
             var button = new Label("Play again");
-            button.style.height = 60f;
+            button.style.height = 200f;
             button.style.paddingTop = button.style.paddingBottom = 0f;
             after.Add(button);
             sv.Add(after);

@@ -392,8 +392,10 @@ function audit(variant) {
     }
   }
   // 13b. The end (UiV2SnapshotTests.Ends asserts the same on the device's captures): a list that shows all of
-  // it at rest (no MORE cue) does not move 16 or more at its end (modes had padded a whole row and scrolled the
-  // selected mode under the band into blank space), and a list that hid content at rest shows its end in the
+  // it at rest (no MORE cue) moves at its end no further than its lowest item's or text's foot below the view
+  // (modes had padded a whole row and scrolled the selected mode under the band into blank space; then moved
+  // 13 with every card in view, the foot of the cards' wrap taken for content), and a list that hid content
+  // at rest shows its end in the
   // whole view, the band to its natural bottom, not in the rest clip with the cue's band left blank.
   for (const c of document.querySelectorAll('ut-rfscrollclip')) {
     let sv = c.previousElementSibling;
@@ -403,7 +405,22 @@ function audit(variant) {
     const off = vp.scrollTop || 0;
     if (off < 0.5) continue;
     if (c.dataset.hides !== '1') {
-      if (off >= 16) out.layout.push(`${name(sv)} showed all of it at rest yet moved ${off.toFixed(0)} at its end`);
+      const cc = vp.querySelector(':scope > .unity-scroll-view__content-container');
+      const rest = vp.getBoundingClientRect().top - off;
+      let foot = 0;
+      const shownEl = e => {
+        for (let p = e; p && p !== cc; p = p.parentElement) {
+          const cs = getComputedStyle(p);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false;
+        }
+        return true;
+      };
+      for (const e of cc.querySelectorAll(ITEM + ', ut-label')) {
+        if (!shownEl(e) || (e.tagName.toLowerCase() === 'ut-label' && !e.textContent.trim())) continue;
+        foot = Math.max(foot, e.getBoundingClientRect().bottom - rest);
+      }
+      const allowed = Math.max(0, foot - parseFloat(c.dataset.natural));
+      if (off > allowed + 1) out.layout.push(`${name(sv)} showed all of it at rest yet moved ${off.toFixed(0)} at its end (its foot ${allowed.toFixed(0)} below the view)`);
       continue;
     }
     const view = vp.getBoundingClientRect().height;

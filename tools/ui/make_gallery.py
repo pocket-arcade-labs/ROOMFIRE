@@ -379,7 +379,7 @@ page("settings", "Settings", f"""
 page("choices", "Fields and choices", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-top rf-gal-fill">
   <ui:ScrollView class="{w(8)} rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
-    <rf:RfListRow label="Your name" desc="Typed: NOA and a Cyrillic letter." wide="true">
+    <rf:RfListRow label="Your name" desc="Typed: NOA with a letter in Cyrillic." wide="true">
       <rf:RfField class="rf-grow" value="NOA" hint="Your name" max-length="12" error="Latin or Hebrew only" name-field="true" />
     </rf:RfListRow>
     <rf:RfListRow label="Your name" desc="Focused, with its counter." wide="true">

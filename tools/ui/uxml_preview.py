@@ -1606,7 +1606,9 @@ function scrollClip(c) {
   if (!(natural > 0)) return;
   const offset = vp.scrollTop || 0;
   const { ink, items, boxes, left, right } = inkSpans(cc, vr.top - offset);
-  // The content's bottom: the last item's border box, in the content's own space; its end, margin in.
+  // The content's bottom: the lowest item's border box or ink, in the content's own space (not a trailing margin,
+  // the container's padding, or the foot of a wrap's own box, which runs past its last row by that row's margins);
+  // its end, margin in.
   const cr = cc.getBoundingClientRect();
   let bottom = 0, end = 0;
   for (const k of cc.children) {
@@ -1615,6 +1617,8 @@ function scrollClip(c) {
     bottom = Math.max(bottom, kb);
     end = Math.max(end, kb + px(getComputedStyle(k).marginBottom));
   }
+  const inkFoot = ink.concat(boxes).reduce((m, s) => Math.max(m, s[1]), -Infinity);
+  if (inkFoot > -Infinity) bottom = inkFoot;
   let cut = clipSnap(ink.concat(items), natural, natural);
   const limit = natural - CLIP_CUE_BAND;
   if (bottom - cut >= CLIP_MIN_HIDDEN && limit >= natural * 0.5) {
@@ -1677,7 +1681,9 @@ function clipCues(c) {
   // A list that shows all of it at rest scrolls no further than its last plate's foot (RfScrollClip.Apply).
   const cap = Math.max(0, parseFloat(c.dataset.bottom) - parseFloat(c.dataset.natural));
   if (c.dataset.hides !== '1' && offset > cap + 0.5) vp.scrollTop = offset = cap;
-  const released = c.dataset.hides === '1' && offset >= parseFloat(c.dataset.maxEnd) - 0.5;
+  const cc = vp.querySelector(':scope > .unity-scroll-view__content-container');
+  const laidOut = cc.getBoundingClientRect().height - parseFloat(c.dataset.natural);
+  const released = c.dataset.hides === '1' && (offset >= parseFloat(c.dataset.maxEnd) - 0.5 || offset >= laidOut - 0.5);
   const margin = released ? 0 : parseFloat(c.dataset.restMargin);
   vp.style.marginBottom = margin + 'px';
   c.dataset.applied = margin.toFixed(2);

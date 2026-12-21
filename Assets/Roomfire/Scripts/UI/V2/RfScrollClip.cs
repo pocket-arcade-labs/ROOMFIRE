@@ -86,6 +86,10 @@ namespace Roomfire.UI.V2
         {
             AddToClassList(UssClass);
             pickingMode = PickingMode.Ignore;
+            // Laid over the viewport, never in the flow: without the v2 sheet (a panel themed elsewhere) a clip in
+            // flow took the height it set from the view's natural height out of the view, and the two chased
+            // each other (UI Toolkit's "layout update is struggling").
+            style.position = Position.Absolute;
             style.marginLeft = 0f;
             style.marginRight = 0f;
             style.marginTop = 0f;
@@ -193,10 +197,12 @@ namespace Roomfire.UI.V2
             _inkLeft = float.PositiveInfinity;
             _inkRight = float.NegativeInfinity;
             Collect(cc, top);
-            // Content below: the last item's border box, in the content's own space (its trailing margin
-            // and the container's padding are not content). The end, margin in, is what the content's
-            // height is without the end padding this sets.
-            float bottom = 0f, end = 0f;
+            // Content below: the lowest item's border box or ink, in the content's own space. A trailing margin
+            // and the container's padding are not content, and neither is the foot of a wrap's own box, which
+            // runs past its last row by that row's margins (modes at 1334 x 750 LARGE showed every card at rest
+            // yet moved 13 at its end, the first row's top border under the view's top). The end, margin in, is
+            // what the content's height is without the end padding this sets.
+            float bottom = 0f, end = 0f, ink = float.NegativeInfinity;
             for (int k = 0; k < cc.childCount; k++)
             {
                 var c = cc[k];
@@ -204,6 +210,9 @@ namespace Roomfire.UI.V2
                 bottom = Mathf.Max(bottom, c.layout.yMax);
                 end = Mathf.Max(end, c.layout.yMax + c.resolvedStyle.marginBottom);
             }
+            foreach (var s in _ink) ink = Mathf.Max(ink, s.y);
+            foreach (var s in _boxes) ink = Mathf.Max(ink, s.y);
+            if (!float.IsNegativeInfinity(ink)) bottom = ink;
             _contentBottom = bottom;
             _contentEnd = end;
             // At rest, first as if nothing waited below: off the ink, an item from its first ink to its last.
@@ -291,7 +300,10 @@ namespace Roomfire.UI.V2
                 _scroll.scrollOffset = new Vector2(_scroll.scrollOffset.x, cap);
                 return;
             }
-            _released = _hides && offset >= _maxEnd - 0.5f;
+            // The end as laid out too: the content's height snaps to the panel's pixels (1.44 units at 1334 x
+            // 750), and the scroll clamps there, up to a pixel short of the end worked out from the children.
+            _released = _hides && (offset >= _maxEnd - 0.5f
+                                   || offset >= _scroll.contentContainer.layout.height - _natural - 0.5f);
             float margin = _released ? 0f : _restMargin;
             if (Mathf.Abs(margin - _applied) < 0.5f) return;
             _applied = margin;
