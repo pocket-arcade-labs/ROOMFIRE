@@ -222,7 +222,7 @@ function audit(variant) {
   }
   if (variant === 'default') {
     for (const sv of document.querySelectorAll('.rf-gal-page .unity-scroll-view')) {
-      // A scroll view with the fade is long by design (the licences, a detail panel): it says it scrolls.
+      // A scroll view with the fade is long by design (the licences): it says it scrolls.
       if (!visible(sv) || sv.parentElement.querySelector(':scope > ut-rfscrollfade')) continue;
       const vp = sv.querySelector('.unity-scroll-view__content-viewport'), cc = sv.querySelector('.unity-scroll-view__content-container');
       let bottom = -1e9;

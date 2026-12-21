@@ -602,8 +602,9 @@
     transition-property: opacity; transition-duration: 200ms; transition-timing-function: linear; /* spec: Veil */
 }
 .rf-seat__open { flex-grow: 1; align-self: stretch; justify-content: center; }
-/* "more below" on one plate: RfScrollFade draws clear to the plate's colour over the viewport's bottom 64,
-   reaching it at the clip line; only while 16 or more units are hidden, and never over the camera */
+/* "more below" over running text on one plate (the licences): RfScrollFade draws clear to the plate's colour
+   over the viewport's bottom 64, reaching it at the clip line; only while 16 or more units are hidden, and
+   never over the camera. A plate of items (a mode's detail) takes RfScrollClip */
 .rf-scrollfade { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; --rf-fade-color: rgb(17, 18, 20); }
 /* RfScrollClip moves its scroll view's clip line off text and glyphs, and lays itself over the band it
    frees under the last whole item: while content waits below, the MORE cue (a down chevron on a small

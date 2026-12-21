@@ -559,9 +559,10 @@ namespace Roomfire.Tests.UiV2
             box.style.height = 500f;
             var sv = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden };
             sv.style.flexGrow = 1f;
+            var rows = new VisualElement[9];
             for (int k = 0; k < 9; k++)
             {
-                var row = new VisualElement();
+                var row = rows[k] = new VisualElement();
                 row.AddToClassList("rf-lrow");
                 row.style.height = k < 8 ? 150f : 100f;
                 row.style.flexShrink = 0f;
@@ -575,13 +576,14 @@ namespace Roomfire.Tests.UiV2
             yield return Settle();
             Assert.IsTrue(clip.MoreBelow, "rows wait below");
             Assert.IsTrue(clip.CueShown, "and the MORE cue says so");
-            Assert.AreEqual(300f, sv.contentViewport.layout.height, 1f, "two whole rows of 150, never a third cut short, and the cue's band under them");
-            Assert.AreEqual(50f, clip.EndPad, 1f, "the 100-unit last row would leave the end's top edge inside a row");
+            // Layout snaps to the panel's pixels (1.44 units here), so edges are a unit or two off 150k.
+            Assert.AreEqual(rows[2].layout.yMin, sv.contentViewport.layout.height, 2f, "two whole rows, never a third cut short, and the cue's band under them");
+            Assert.AreEqual(50f, clip.EndPad, 3f, "the 100-unit last row would leave the end's top edge inside a row");
             float end = sv.contentContainer.layout.height - sv.contentViewport.layout.height;
             sv.scrollOffset = new Vector2(0f, end);
             yield return null;
             yield return null;
-            Assert.AreEqual(0f, sv.scrollOffset.y % 150f, 1f, "scrolled to its end, the view starts on a row's edge");
+            Assert.AreEqual(rows[7].layout.yMin, sv.scrollOffset.y, 2f, "scrolled to its end, the view starts on a row's edge");
             Assert.IsFalse(clip.CueShown, "nothing waits below the end");
             box.RemoveFromHierarchy();
         }

@@ -347,7 +347,7 @@
                         </rf:RfListRow>
                       </ui:VisualElement>
                     </ui:ScrollView>
-                    <rf:RfScrollFade />
+                    <rf:RfScrollClip />
                   </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
@@ -384,7 +384,7 @@
                         </rf:RfListRow>
                       </ui:VisualElement>
                     </ui:ScrollView>
-                    <rf:RfScrollFade />
+                    <rf:RfScrollClip />
                   </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>

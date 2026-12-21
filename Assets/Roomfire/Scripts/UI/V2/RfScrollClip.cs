@@ -31,7 +31,9 @@ namespace Roomfire.UI.V2
     /// items give way to ink first, and then it cuts as the viewport does.</item>
     /// </list>
     /// Put it right after the ScrollView, in the same parent (it places itself over the band it frees and
-    /// takes no picks). On one plate, <see cref="RfScrollFade"/> is the cue instead.
+    /// takes no picks). It works on one plate too (a mode's detail panel): the viewport's margin leaves the
+    /// plate whole and the cue sits on it. Over running text on one plate (the licences),
+    /// <see cref="RfScrollFade"/> is the cue instead.
     /// </summary>
     [UxmlElement]
     public partial class RfScrollClip : VisualElement
@@ -56,7 +58,7 @@ namespace Roomfire.UI.V2
         private readonly List<Vector2> _all = new List<Vector2>();
         private readonly VisualElement _cue;
         private ScrollView _scroll;
-        private float _applied, _pad, _basePad = float.NaN, _contentBottom, _clip;
+        private float _applied, _pad, _basePad = float.NaN, _contentBottom, _contentEnd, _clip;
 
         public RfScrollClip()
         {
@@ -139,15 +141,18 @@ namespace Roomfire.UI.V2
             _boxes.Clear();
             Collect(cc, top);
             // Content below: the last item's border box, in the content's own space (its trailing margin
-            // and the container's padding are not content).
-            float bottom = 0f;
+            // and the container's padding are not content). The end, margin in, is what the content's
+            // height is without the end padding this sets.
+            float bottom = 0f, end = 0f;
             for (int k = 0; k < cc.childCount; k++)
             {
                 var c = cc[k];
                 if (c.resolvedStyle.display == DisplayStyle.None) continue;
                 bottom = Mathf.Max(bottom, c.layout.yMax);
+                end = Mathf.Max(end, c.layout.yMax + c.resolvedStyle.marginBottom);
             }
             _contentBottom = bottom;
+            _contentEnd = end;
             // First as if nothing waited below: off the ink, an item from its first ink to its last.
             _all.Clear();
             _all.AddRange(_ink);
@@ -184,11 +189,14 @@ namespace Roomfire.UI.V2
         }
 
         // Scrolled to its end, the view shows [max, max + cut] of the content; the end gets padding so max
-        // lands on an item's edge (or between two lines of ink), never inside one.
+        // lands on an item's edge (or between two lines of ink), never inside one. The height without the
+        // pad comes from the children, not from the container's height less the pad last set: the scroll
+        // view and its container report a geometry change in one pass, and the second call would read the
+        // old height with the new pad (the same trap as the viewport's natural height) and undo it.
         private void Pad(VisualElement cc, float view, float offset)
         {
             if (float.IsNaN(_basePad)) _basePad = cc.resolvedStyle.paddingBottom;
-            float height = cc.layout.height - _pad;
+            float height = _contentEnd + _basePad + cc.resolvedStyle.borderBottomWidth;
             float max = height - view;
             float pad = 0f;
             if (max > 0.5f && view > 0f)

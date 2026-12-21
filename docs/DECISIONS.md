@@ -3232,6 +3232,12 @@ Format: date — decision — why.
        and the typeset eyebrow, and measures a row's child at most as wide
        as the row, as Yoga does (an error card's OPEN SETTINGS wrapped in
        Unity and ran out of the card in the preview).
+     - A plate of items scrolls with `RfScrollClip`, not the fade (amends
+       107): on the mode's detail panel the fade left AUTO's label with its
+       toggle cut away (1334 x 750, LARGEST) and AUTO's letter tops under
+       the fade (a guest, LARGEST). The clip keeps each stepper and row whole
+       and puts the MORE cue on the plate; `RfScrollFade` stays for running
+       text (the licences).
      - Kept: the MVP plate matches mvp_v2 (plate on top, the crown floating
        under it); the seat's kit silhouette size is 107's; the icon page's
        name labels are reference labels, not information text.

@@ -79,14 +79,17 @@ Spec: section 9.
 - A wrapped button label beside an icon is as wide as its longest line
   (`RfButton` measures the lines after layout), so the icon stays with the
   lines (JOIN / NOA'S ROOM) at LARGEST text.
-- `RfScrollFade` goes after a `ScrollView` that sits on one plate (a detail
-  panel, the licences): it fades to the plate's colour, which it holds for
-  its last 16 units, so the clip line never shows as a hard edge through a
-  glyph; it is drawn only when 16 or more units are hidden. Under the fade
-  the clip line may run through an item (a stepper's lower half, a toggle's
-  top): the fade is the cue there, and the item is whole once scrolled. Never
-  over the camera or a stack of separate plates (team columns, settings
-  rows, mode cards): there `RfScrollClip`'s MORE cue says it.
+- `RfScrollFade` goes after a `ScrollView` of running text on one plate
+  (the licences): it fades to the plate's colour, which it holds for its
+  last 16 units, so the clip line never shows as a hard edge through a
+  glyph; it is drawn only when 16 or more units are hidden. A plate that
+  holds items (a mode's detail panel: steppers, list rows) takes
+  `RfScrollClip` instead: under a fade the clip line ran through an item
+  (AUTO's label shown, its toggle cut away; AUTO's letter tops under the
+  fade at LARGEST), and the clip keeps each item whole with the MORE cue on
+  the plate. Never over the camera or a stack of separate plates (team
+  columns, settings rows, mode cards): there `RfScrollClip`'s MORE cue says
+  it.
 - Disabled always says why: buttons, toggles, segmented controls, sliders,
   tabs, steppers and mode cards take `disabled` and `disabled-reason`; a tap
   plays ui.reject once and shows the reason at once through the control's

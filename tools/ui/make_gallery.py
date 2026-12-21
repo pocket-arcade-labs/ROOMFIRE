@@ -292,7 +292,7 @@ def mode_page(name, title, guest):
         </rf:RfListRow>
       </ui:VisualElement>
     </ui:ScrollView>
-    <rf:RfScrollFade />
+    <rf:RfScrollClip />
   </ui:VisualElement>
 </ui:VisualElement>
 """, utils=utils)

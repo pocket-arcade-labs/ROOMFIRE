@@ -4,11 +4,12 @@ using UnityEngine.UIElements;
 namespace Roomfire.UI.V2
 {
     /// <summary>
-    /// The "there is more below" cue for a scroll view that sits on ONE plate (the mode detail panel,
-    /// the licences): a 64-unit fade from clear to that plate's own colour, laid over the bottom of the
-    /// scroll view's viewport. Its last <see cref="SolidShare"/> is the plate's colour outright, so the
-    /// clip line itself never shows: a line of text or a value it cuts (the guest's TIME CAP value at
-    /// LARGEST) dissolves into the plate instead of ending on a hard edge at half height. It is drawn only
+    /// The "there is more below" cue for a scroll view of running text on ONE plate (the licences): a
+    /// 64-unit fade from clear to that plate's own colour, laid over the bottom of the scroll view's
+    /// viewport. Its last <see cref="SolidShare"/> is the plate's colour outright, so the clip line itself
+    /// never shows: a line of text it cuts dissolves into the plate instead of ending on a hard edge at
+    /// half height. A plate that holds items (a mode's detail panel: steppers, list rows) takes
+    /// <see cref="RfScrollClip"/> instead, so no item is left as a label without its control. It is drawn only
     /// while at least <see cref="MinHidden"/> units of content are hidden below (measured on the last
     /// item's border box, trailing margins and padding ignored), so a list that fits never shows it.
     /// <list type="bullet">
