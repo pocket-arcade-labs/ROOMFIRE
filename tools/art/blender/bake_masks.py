@@ -58,7 +58,10 @@ Outputs in --out (PNG, rows top to bottom, v = 1 at the top; 16-bit where the va
                           high, value * edge_max_mm. A feature edge bends by edge_sharp_deg or more,
                           or by edge_deg or more over faces so narrow that the bend is tighter than
                           edge_r_max_mm (a bevel's or fillet's segments count, the 30 degree facets of a
-                          coarse cylinder do not)
+                          coarse cylinder do not). An edge counts for a texel only if one of its two
+                          faces looks within 60 degrees of the texel's normal (of its edge_candidates
+                          nearest edge samples, edge_spacing_mm apart; the distance is to the exact
+                          segment): the far side of a thin wall is not this surface's edge
   contact.png       RGBA16 hand contact from HandPoses.json: R the trigger hand (grip_R), G the
                           support hand (support_L), B the reload poses (max), A all of them weighted
   bake_error.png    RGB8  texels counted as bake errors: R ray missed the high, G hit another part's
@@ -115,7 +118,7 @@ OUT = os.path.abspath(opt("--out", os.path.join(os.getcwd(), "masks_" + CFG["nam
 SKIP = set(s for s in opt("--skip", "").split(",") if s)
 NAME = CFG["name"]
 BK = dict(cage_mm=0.6, max_ray_mm=6.0, ao_mm=[1.5, 6.0, 25.0], thickness_mm=10.0, edge_deg=20.0, edge_sharp_deg=45.0, edge_r_max_mm=2.0,
-          edge_max_mm=8.0, curv_mid_mm=0.6, curv_max=2.0, edge_spacing_mm=0.25)
+          edge_max_mm=8.0, curv_mid_mm=0.6, curv_max=2.0, edge_spacing_mm=1.0, edge_candidates=16)
 BK.update(CFG.get("bake", {}))
 # Rays per texel: Cycles samples x the AO node's own samples.
 SAMPLES = {"iter": dict(cycles=1, ao=16), "final": dict(cycles=4, ao=32)}[MODE]
@@ -684,6 +687,7 @@ def feature_edges(objs):
     lim = math.cos(math.radians(BK["edge_deg"]))
     sharp = math.radians(BK["edge_sharp_deg"])
     segs = {"convex": [], "concave": []}
+    segn = {"convex": [], "concave": []}          # the normals of the two faces that meet there
     dg = bpy.context.evaluated_depsgraph_get()
     for o in objs:
         ev = o.evaluated_get(dg)
@@ -735,28 +739,33 @@ def feature_edges(objs):
         conv = ((fc[f2[feat]] - fc[f1[feat]]) * fn[f1[feat]]).sum(1) < 0
         segs["convex"].append(co[ev_[feat[conv]]])
         segs["concave"].append(co[ev_[feat[~conv]]])
+        segn["convex"].append(np.stack([fn[f1[feat[conv]]], fn[f2[feat[conv]]]], 1))
+        segn["concave"].append(np.stack([fn[f1[feat[~conv]]], fn[f2[feat[~conv]]]], 1))
         border = np.nonzero(count == 1)[0]
         segs["convex"].append(co[ev_[border]])
+        fb = fn[f_sorted[np.minimum(first[border], len(f_sorted) - 1)]]
+        segn["convex"].append(np.stack([fb, fb], 1))
     out = {}
     sp = BK["edge_spacing_mm"] / 1000.0
     for k, lst in segs.items():
         s = np.concatenate([x for x in lst if len(x)]) if any(len(x) for x in lst) else np.zeros((0, 2, 3))
+        sn = np.concatenate([x for x in segn[k] if len(x)]) if len(s) else np.zeros((0, 2, 3))
         if not len(s):
-            out[k] = (np.zeros((0, 3)), np.zeros(0, np.int64), s)
+            out[k] = (np.zeros((0, 3)), np.zeros(0, np.int64), s, sn)
             continue
         ln = np.linalg.norm(s[:, 1] - s[:, 0], axis=1)
         n = np.maximum(1, np.ceil(ln / sp).astype(np.int64)) + 1
         seg_idx = np.repeat(np.arange(len(s)), n)
         tt = np.concatenate([np.linspace(0, 1, k_) for k_ in n])
         pts = s[seg_idx, 0] + (s[seg_idx, 1] - s[seg_idx, 0]) * tt[:, None]
-        out[k] = (pts, seg_idx, s)
+        out[k] = (pts, seg_idx, s, sn)
     return out
 
 
 def seg_dist(p, a, b):
     ab = b - a
     t = np.clip(((p - a) * ab).sum(-1) / np.maximum((ab * ab).sum(-1), 1e-18), 0, 1)
-    return np.linalg.norm(p - (a + ab * t[:, None]), axis=-1)
+    return np.linalg.norm(p - (a + ab * t[..., None]), axis=-1)
 
 
 with Timer("edges"):
@@ -764,22 +773,33 @@ with Timer("edges"):
     if "edges" not in SKIP:
         fe = feature_edges(HIGHS if HIGHS else LOWS)
         q = POS_B[COV]
+        nq = NOS_B[COV]
+        K = BK["edge_candidates"]
         for ci, kind in enumerate(("convex", "concave")):
-            pts, seg_idx, segs = fe[kind]
+            pts, seg_idx, segs, segn = fe[kind]
             if not len(pts):
                 continue
             kd = KDTree(len(pts))
             for i, p in enumerate(pts.tolist()):
                 kd.insert(p, i)
             kd.balance()
-            near = np.empty(len(q), np.int64)
-            chunk = 1 << 18
+            d = np.empty(len(q), np.float64)
+            chunk = 1 << 16
             for c0 in range(0, len(q), chunk):
-                near[c0:c0 + chunk] = [kd.find(p)[1] for p in q[c0:c0 + chunk].tolist()]
-            s = segs[seg_idx[near]]
-            d = seg_dist(q, s[:, 0], s[:, 1]) * 1000.0
+                qq, nn = q[c0:c0 + chunk], nq[c0:c0 + chunk]
+                ids = np.array([[r[1] for r in rr] + [rr[-1][1]] * (K - len(rr)) if rr else [0] * K
+                                for rr in (kd.find_n(p, K) for p in qq.tolist())], np.int64)
+                si = seg_idx[ids]
+                s = segs[si]
+                dd = seg_dist(qq[:, None, :], s[..., 0, :], s[..., 1, :])
+                # an edge counts only if one of its faces looks the way the texel does: the edges
+                # of a thin wall's other side (or of a shaft behind a plate) are near in space
+                # but not on this surface
+                ok = np.maximum((segn[si, 0] * nn[:, None]).sum(-1), (segn[si, 1] * nn[:, None]).sum(-1)) > 0.5
+                d[c0:c0 + chunk] = np.where(ok, dd, np.inf).min(1)
+            d = np.minimum(d * 1000.0, BK["edge_max_mm"])
             ch = EDGE[:, :, ci]
-            ch[COV] = np.minimum(d, BK["edge_max_mm"])
+            ch[COV] = d
             log("edges: %s %d segments, %d sample points; median distance %.2f mm" %
                 (kind, len(segs), len(pts), float(np.median(d))))
 
