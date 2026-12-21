@@ -58,8 +58,9 @@ count zero, and the gloves hiding what they cover when the frames are there):
                    a part with no finish fails), and the part's median linear albedo, its luminance and
                    L*, median roughness (1 - smoothness), metallic: luminance inside the finish's
                    lum_range, roughness inside its range, dielectric finishes with at most
-                   dielectric_metal_share_max of metal texels (edge wear) and metal finishes metallic.
-                   Worn texels (metal on a dielectric) are left out of the albedo and roughness medians.
+                   dielectric_metal_share_max of metal texels (edge wear: metal coverage over 0.5,
+                   from F0, map_arrays) and metal finishes metallic. Worn texels (metal on a
+                   dielectric) are left out of the albedo and roughness medians.
                    Hard per finish (pooled) over finish_hard_area_cm2 and per part over
                    part_hard_area_cm2; smaller ones are warnings.
   contrast         finishes.json's "pairs" present on the weapon, by finish_map.contrast(): CIELAB dL*,
@@ -489,6 +490,28 @@ def view_weights(a, g, zb_cache, size=None, hands=None, screen=None):
     return out
 
 
+def screen_points(a, keys=("eject", "muzzle", "rearSight", "frontSight")):
+    """{view: {rig point: [x, y]}}: where the rig's named points (model frame, metres) land on the review
+    screen in the hip and the aim view (the board's 2x crops of the ejection port and the sights)."""
+    rig = a.rig or {}
+    W, H = fp_camera.REVIEW_SIZE
+    out = {}
+    for view in ("hip", "aim"):
+        if view not in rig:
+            continue
+        R = euler(rig.get(view + "Rot", [0, 0, 0]))
+        pos = np.array(rig[view], float)
+        if view == "hip":
+            pos = np.array(fp_camera.hip_on_screen(list(pos), W / H))
+        pts = {k: rig[k] for k in keys if isinstance(rig.get(k), list) and len(rig[k]) == 3}
+        if not pts:
+            continue
+        pc = np.array(list(pts.values()), float) @ R.T + pos
+        sv, z = muzzle_gate.project(pc, (W, H), fp_camera.VIEW_MODEL_FOV)
+        out[view] = {k: [rnd(float(sv[i, 0]), 1), rnd(float(sv[i, 1]), 1)] for i, k in enumerate(pts) if z[i] > 0.01}
+    return out
+
+
 def hand_masks(stats_paths):
     """{view: (H, W) bool} hands pixels from fp_preview masks (G channel) next to the given stats files."""
     out = {}
@@ -837,13 +860,37 @@ def lumpiness(a, gl, seen_l, th):
 # ----------------------------------------------------------------------------- finishes and wear
 
 
+def wear_metal_f0(table, fin):
+    """F0 luminance of the metal under a dielectric finish (its edge_wear "to", default bare aluminium)."""
+    F = table["finishes"]
+    ew = ((F[fin].get("wear") or {}).get("edge_wear") or {}) if isinstance(F[fin].get("wear"), dict) else {}
+    to = str(ew.get("to", "bare_aluminium")).split(" ")[-1]
+    f = F.get(to, {}).get("f0_linear") or {}
+    return float(f.get("target_lum", 0.9))
+
+
 def map_arrays(a, g):
+    """Linear albedo, metal and roughness on the gate's grid. Metal on a dielectric finish is metal
+    COVERAGE, (F0 - 0.04) / (F0_metal - 0.04) with F0 = lerp(0.04, albedo, metallic) per texel averaged
+    over the cell: the composer writes a scratch or chip that covers a share c of a texel as metallic
+    near 1 with a dark albedo whose F0 is 0.04 + c (F0_metal - 0.04) (compose.py metal_cover), so a
+    texel's metallic says nothing about how much of it is metal; its F0 does. On a metal finish it is
+    the metallic itself."""
     res = g["res"]
     d = a.decoded[a.measure]
-    base = load_png(d["_BaseColor"])[..., :3]
-    lin = block_mean(srgb_to_linear(base).astype(np.float32), res)
-    ms = block_mean(load_png(d["_MetallicSmoothness"]), res)
-    return lin, ms[..., 0], 1.0 - ms[..., 3]
+    base = srgb_to_linear(load_png(d["_BaseColor"])[..., :3]).astype(np.float32)
+    msf = load_png(d["_MetallicSmoothness"])
+    f0 = block_mean((0.04 * (1.0 - msf[..., 0]) + (base @ LUMA) * msf[..., 0])[..., None], res)[..., 0]
+    lin = block_mean(base, res)
+    ms = block_mean(msf, res)
+    metal = ms[..., 0].copy()
+    F = a.table["finishes"]
+    for k, fin in enumerate(a.fins):
+        if F[fin]["metallic"] != 0:
+            continue
+        m = g["fid"] == k
+        metal[m] = np.clip((f0[m] - 0.04) / max(wear_metal_f0(a.table, fin) - 0.04, 1e-3), 0.0, 1.0)
+    return lin, metal, 1.0 - ms[..., 3]
 
 
 def finishes(a, g, lin, metal, rough, th):
@@ -1460,6 +1507,7 @@ def gate(repo, name, th, out, work, use_astc=True, cache=None, fp_stats=None, py
     seen = sum(vw.values()) if vw else g["area"]
     rep["seen"] = {v: rnd(w.sum(), 0) for v, w in vw.items()}
     rep["seen"]["hands_occlude"] = sorted(hands)
+    rep["screen_points"] = screen_points(a)
     rep["seen"]["note"] = "screen pixels of the LOD0's visible texels on the 2340 x 1080 review screen; the gloves " \
                           "hide what they cover in the views listed in hands_occlude (fp_preview's hand mask)"
     rep["hf_normal"], hp = hf_normal(a, g, seen, th)
