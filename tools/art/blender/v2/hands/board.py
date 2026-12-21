@@ -13,6 +13,7 @@ Panels:
      the player can see is shown at twice phone size: firing-hand back and guard, fingers on the grip,
      support hand, cuff, sleeve and its tab.
   3. Inspect: the inspect animation, where the view model turns and shows the hands longest.
+  3b. Matched views (round 1): the weapon turned so the hands are seen as in a reference photo, next to it.
   4. Maps: the ASTC-decoded BaseColor, MetallicSmoothness (alpha) and Normal, and per region the
      finish target next to the measured median with L* and roughness.
   5. Footer: triangles, posed collapse, bake error, texture memory, pass marks.
@@ -43,6 +44,14 @@ FRAMES = [("WaspVK9", "hip", ["--pose", "hip"]),
           ("Bastion12", "reload_0.35", ["--pose", "hip", "--anim", "reload", "--anim-t", "0.35"]),
           ("CorvinAR7", "hip", ["--pose", "hip"]),
           ("MorrowM60R", "hip", ["--pose", "hip"])]
+# round 1: matched views, set up like a reference photo in docs/art/reference/Hands (weapon turned in camera
+# space with --pos / --rot, the hands in their game pose), shown beside the photo
+MATCHED = [("CorvinAR7", "match_grip", ["--pos", "-0.074,0.062,0.22", "--rot", "-8,-100,-6", "--hand-poses", "grip_R"],
+            "glove_coyote_grip_and_magazine.jpg"),
+           ("CorvinAR7", "match_guard", ["--pos", "0.22,-0.04,0.42", "--rot", "-10,-110,-60", "--hand-poses", "grip_R,support_L"],
+            "knuckle_guard_sleeve_cuff_reload.jpg"),
+           ("WaspVK9", "match_pistol", ["--pos", "-0.072,0.034,0.25", "--rot", "-5,-95,0"],
+            "pistol_two_hand_grip_side.jpg")]
 INSPECT = [("CorvinAR7", "inspect_0.45", ["--pose", "hip", "--anim", "inspect", "--anim-t", "0.45"]),
            ("WaspVK9", "inspect_0.45", ["--pose", "hip", "--anim", "inspect", "--anim-t", "0.45"])]
 
@@ -202,15 +211,23 @@ def maps_panel(rep, work, width):
 
 
 def footer(rep, width):
-    img = Image.new("RGB", (width, 260), RB.BG)
+    img = Image.new("RGB", (width, 380), RB.BG)
     d = ImageDraw.Draw(img)
     m, p, b, t = rep["mesh"], rep["posed"], rep["bake_error"], rep["texture_memory"]
     lines = ["triangles %d / %d (both hands), slivers %s, degenerate %s" % (
         m["tris_both"], m["budget"], sum(v["sliver_tris"] for v in m["meshes"].values()), sum(v["degenerate_tris"] for v in m["meshes"].values())),
-        "posed over %d poses: flipped %d, under half area %d, under a third %d (reported; wrist-limit poses, integration.md)" % (
-            p["poses"], p["totals"]["flipped"], p["totals"]["under_half"], p["totals"]["under_third"]),
-        "bake: %.3f %% of texels sideways or inward; normal tilt p50 %.1f deg  |  texture memory %.2f MiB (%s)" % (
-            100 * b["bad_share"], b["tilt_p50_p95_deg"][0], t["total_mib"], ", ".join("%s %s" % (k[1:], v["block"]) for k, v in t["maps"].items()))]
+        "posed over %d poses: flipped %d, under half area %d, under a third %d; in the acceptance frames' poses: %s" % (
+            p["poses"], p["totals"]["flipped"], p["totals"]["under_half"], p["totals"]["under_third"],
+            json.dumps(p.get("acceptance_flipped", {}))),
+        "bake: %.3f %% of texels sideways or inward (raw, judged; %.3f %% of it on the floaters' outlines); normal tilt p50 %.1f deg  |  texture memory %.2f MiB (%s)" % (
+            100 * b["bad_share"], 100 * b.get("floater_outline_share", 0), b["tilt_p50_p95_deg"][0], t["total_mib"],
+            ", ".join("%s %s" % (k[1:], v["block"]) for k, v in t["maps"].items()))]
+    if "facets" in rep:
+        lines.append("silhouette facets (max sagitta px, limit %.1f): %s" % (rep["facets"]["max"], ", ".join(
+            "%s %.2f" % (k, v.get("max_px", float("nan"))) for k, v in rep["facets"]["frames"].items())))
+    if "in_room" in rep:
+        lines.append("hands minus weapon L* (min %.0f): %s" % (rep["thresholds"]["hands_minus_weapon_min"], ", ".join(
+            "%s %s" % (k, v.get("hands_minus_weapon_p50")) for k, v in rep["in_room"]["frames"].items())))
     if "rest_iou" in rep:
         lines.append("rest-pose IoU against v1: %s" % json.dumps(rep["rest_iou"]["iou"]))
     br = rep["brief"]
@@ -235,7 +252,7 @@ def main(argv=None):
     th = json.load(open(os.path.join(ROOT, "tools", "art", "blender", "quality_gate_v2.json")))
     room = G.room_backdrop(th, work)
     from concurrent.futures import ThreadPoolExecutor
-    jobs = [(n, t, ar, 2) for n, t, ar in FRAMES + INSPECT]
+    jobs = [(n, t, ar, 2) for n, t, ar in FRAMES + INSPECT] + [(n, t, ar, 1) for n, t, ar, _ in MATCHED]
     gate_jpg = {(n, t, 1): os.path.join(work, "room_%s_%s.jpg" % (n, t)) for n, t, _ in FRAMES}
     jobs += [(n, t, ar, 1) for n, t, ar in FRAMES if not os.path.isfile(gate_jpg[(n, t, 1)])]
     with ThreadPoolExecutor(2) as ex:
@@ -264,6 +281,22 @@ def main(argv=None):
             for c in crops(j, room):
                 cl.append((c, "%s %s (2x)" % (n, t)))
     panels.append(row(cl, W, 560))
+    mv = []
+    for n, t, _, ref in MATCHED:
+        j = by.get((n, t, 1))
+        if not j:
+            continue
+        refim = Image.open(os.path.join(ROOT, "docs", "art", "reference", "Hands", ref)).convert("RGB")
+        mv.append((refim, "reference: " + ref))
+        im = Image.open(with_backdrop(j, room)).convert("RGB")
+        b = hands_boxes(j[:-4] + ".mask.png", pad=0.25)
+        if b:
+            x0, y0 = min(q[0] for q in b), min(q[1] for q in b)
+            x1, y1 = max(q[2] for q in b), max(q[3] for q in b)
+            im = im.crop((x0, y0, x1, y1))
+        mv.append((im, "FPHands %s %s (matched view)" % (n, t)))
+    if mv:
+        panels.append(row(mv, W, 520))
     panels.append(maps_panel(rep, work, W))
     panels.append(footer(rep, W))
     H = sum(p.height for p in panels) + 12 * len(panels)
