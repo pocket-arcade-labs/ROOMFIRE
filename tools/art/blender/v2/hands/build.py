@@ -343,7 +343,19 @@ def guard_footprint(p):
     return np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qy, 0) ** 2) + np.minimum(np.maximum(qx, qy), 0) - 5.0
 
 
-GUARD_T = 3.6                           # the low's knuckle guard bulk; the segments themselves are hp_sdf floaters
+# the low's knuckle guard bulk; the segments themselves are hp_sdf floaters. Round 1: 4.6 mm (was 3.6) under
+# segments that stand 5.6 mm proud (brief: 4 to 6), and the flex gaps between the segments cut into the low
+# (GUARD_GAP deep at the finger columns), so the guard breaks the hand's outline at hip, not only in the normals
+GUARD_T = 4.6
+GUARD_GAP = 1.8
+
+
+def guard_gaps(x):
+    g = np.zeros_like(x)
+    for e in ((MCP["index"][0] + MCP["middle"][0]) / 2, (MCP["middle"][0] + MCP["ring"][0]) / 2,
+              (MCP["ring"][0] + MCP["pinky"][0]) / 2):
+        g += GUARD_GAP * np.exp(-((x - e) / 1.6) ** 2)
+    return g
 
 
 def sd_glove(p, guard=True):
@@ -352,9 +364,16 @@ def sd_glove(p, guard=True):
     for f in FINGERS:
         d = np.minimum(d, smin(base, sd_finger(p, f), 5.0))
     if guard:
-        g = np.maximum(np.maximum(d - GUARD_T, guard_footprint(p)), 3.0 - p[:, 2])
+        # the gaps only through the segments (in front of the bridge, kd > -11)
+        gap = guard_gaps(p[:, 0]) * sstep_np(-13.0, -10.0, p[:, 1] - knuckle_line(p[:, 0]))
+        g = np.maximum(np.maximum(d - GUARD_T + gap, guard_footprint(p)), 3.0 - p[:, 2])
         d = smin(d, g, 1.2)
     return d
+
+
+def sstep_np(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
 
 
 # the sleeve over the cuff: its hem's inner layer clears the cuff by 1.2 to 1.7 mm
@@ -565,9 +584,11 @@ def side_of_col(col, n):
 log("cage: main loft")
 MAIN_Y = [-46.0, -37.0, -27.5, -17.0, -6.0, 3.0, 10.0, 21.0, 31.0, 42.0, 52.0, 63.0]
 rings = []
-lip = [main_ring(CUFF_END + 10.0, 0.0, -2.6), main_ring(CUFF_END - 0.2, 0.0, -2.6), main_ring(CUFF_END - 1.3, 0.0, -1.2)]
-lip[1][:, 1] = CUFF_END - 0.4
-lip[2][:, 1] = CUFF_END - 1.2
+# round 1: the cuff's turned-in lip (two inner bands, 144 triangles) is gone. The sleeve's hem covers the cuff's
+# end by 13 mm and both are skinned 100 % to the forearm there, so the inside of the cuff is never seen; the cuff
+# ends in its rolled edge (one band) and the triangles go to the fingers and the sleeve's folds.
+lip = [main_ring(CUFF_END - 1.3, 0.0, -1.2)]
+lip[0][:, 1] = CUFF_END - 1.2
 for i, pts in enumerate(lip):
     rings.append(add_ring(pts, chain="main", s=float(pts[:, 1].mean()), inner=True))
 for y in MAIN_Y:
@@ -599,12 +620,12 @@ for a in range(len(rings) - 1):
     ra, rb = rings[a], rings[a + 1]
     for i in range(NRING):
         j = (i + 1) % NRING
-        inner = a < 3
+        inner = a < len(lip)
         CAGE.face((ra[i], ra[j], rb[j], rb[i]), col=i, part="main", region="cuff_in" if inner else "glove",
                   side=side_of_col(i, NRING), ring=a)
 
 # the thumb's hole: columns B1-B0 (34), B0-R (35) and R-T0 (0) over the three rows from y=21 to y=52
-r21 = 3 + MAIN_Y.index(21.0)
+r21 = len(lip) + MAIN_Y.index(21.0)
 HOLE_RINGS = list(range(r21, r21 + 4))
 HOLE_COLS = (34, 35, 0)
 drop = [n for n, (f, lab) in enumerate(zip(CAGE.faces, CAGE.flab))
@@ -619,14 +640,17 @@ assert len(hole) == 12, len(hole)
 REMOVED = [rings[r][c] for r in HOLE_RINGS[1:-1] for c in (35, 0)]
 
 
-def tube_rings(name, specs, radius_guess):
+FR16 = 16                               # round 1: finger and thumb sections have 16 sides (brief section 5)
+
+
+def tube_rings(name, specs, radius_guess, nside=FR16):
     """Rings along a finger or the thumb. specs: (s_top, s_bottom) per ring; vertex k sits at angle
-    2 pi k / 12 from the lateral (thumb-side) axis towards the back of the hand."""
+    2 pi k / nside from the lateral (thumb-side) axis towards the back of the hand."""
     out = []
     for st, sb in specs:
         pts, dirs = [], []
-        for k in range(FR):
-            th = 2 * np.pi * k / FR
+        for k in range(nside):
+            th = 2 * np.pi * k / nside
             s = (st + sb) / 2 + (st - sb) / 2 * math.sin(th)
             c, al, lat, dors = chain_point(name, s)
             d = math.cos(th) * lat + math.sin(th) * dors
@@ -637,20 +661,46 @@ def tube_rings(name, specs, radius_guess):
     return out
 
 
+def bridge_12_16(ra, rb, part):
+    """The band from a 12-vertex base ring (the knuckle ring's columns, or the thumb's hole) to the first
+    16-sided ring: quads where the vertices line up by angle, a triangle where the 16 ring gains a vertex
+    (four triangles round the band, two on the back and two on the palm side)."""
+    na, nb = len(ra), len(rb)
+    ta = [360.0 * i / na for i in range(na + 1)]
+    tb = [360.0 * j / nb for j in range(nb + 1)]
+    i = j = 0
+    while i < na or j < nb:
+        A0, B0 = ra[i % na], rb[j % nb]
+        mid = (ta[i] + tb[j]) / 2
+        lab = dict(part=part, region="glove", side="dorsal" if mid < 180.0 else "palmar", ring=0, col=j % nb)
+        if i < na and j < nb and abs(ta[i + 1] - tb[j + 1]) <= abs(ta[i] - tb[j + 1]):
+            CAGE.face((A0, ra[(i + 1) % na], rb[(j + 1) % nb], B0), **lab)
+            i, j = i + 1, j + 1
+        elif j < nb:
+            CAGE.face((A0, rb[(j + 1) % nb], B0), **lab)
+            j += 1
+        else:
+            CAGE.face((A0, ra[(i + 1) % na], B0), **lab)
+            i += 1
+
+
 def cap(ring, name, s_tip):
-    """Close a 12-vertex ring with a 4 x 2 quad grid over the tip."""
+    """Close a 2m+2 vertex ring with an (m-1) x 2 quad grid over the tip, rounded: the middle row is cast
+    along the finger onto the field, so the tip is a dome, not a flat lid."""
+    nside = len(ring)
+    m = (nside - 2) // 2
     c, al, lat, dors = chain_point(name, s_tip)
-    top = [ring[1 + i] for i in range(5)]
-    bot = [ring[11 - i] for i in range(5)]
+    top = [ring[1 + i] for i in range(m)]
+    bot = [ring[nside - 1 - i] for i in range(m)]
     mid = [ring[0]]
-    for i in range(1, 4):
+    for i in range(1, m - 1):
         p = (CAGE.co[top[i]] + CAGE.co[bot[i]]) / 2
         q = cast(sd_glove, p[None], al[None], tmax=20.0, step=0.2)[0][0]
         mid.append(CAGE.add(q, chain=name, s=float(s_tip), tip=True))
-    mid.append(ring[6])
-    for i in range(4):
+    mid.append(ring[m + 1])
+    for i in range(m - 1):
         CAGE.face((top[i], top[i + 1], mid[i + 1], mid[i]), col=i, part=name, region="glove", side="dorsal", ring=99)
-        CAGE.face((mid[i], mid[i + 1], bot[i + 1], bot[i]), col=6 + i, part=name, region="glove", side="palmar", ring=99)
+        CAGE.face((mid[i], mid[i + 1], bot[i + 1], bot[i]), col=m + 1 + i, part=name, region="glove", side="palmar", ring=99)
 
 
 log("cage: fingers")
@@ -666,46 +716,47 @@ for f, name in enumerate(FINGERS):
             + [KNUCKLE[18] if f == 3 else WEB[f]] + [KNUCKLE[35 - 4 * f - 4 + i] for i in range(5)])
     # base[7..11] must run ulnar to radial along the bottom: B(4f+4) .. B(4f) -> ring indices 35-(4f+4) .. 35-4f
     rtip = 0.40 * WIDTH[name]
-    # four loops round the middle (PIP) joint, the one that folds furthest, so a curled finger keeps a
-    # round knuckle; two before the tip so the pad's silhouette is not a box
-    specs = [(8.0, 22.0), (0.62 * L1, 0.64 * L1), (L1 - 5.5, L1 - 5.0), (L1 - 1.8, L1 - 1.8), (L1 + 1.8, L1 + 1.8),
-             (L1 + 5.0, L1 + 5.0), (L1 + 0.5 * L2, L1 + 0.5 * L2), (L1 + L2 - 4.0, L1 + L2 - 4.0), (L1 + L2, L1 + L2),
-             (L1 + L2 + 4.0, L1 + L2 + 4.0), (L1 + L2 + 0.45 * L3, L1 + L2 + 0.45 * L3),
+    # round 1: 16-sided rings at the stations that carry the shape (brief section 5): the slanted exit from
+    # the palm, the proximal shaft's waist, three loops over the PIP (before, on the knuckle peak, after), the
+    # middle shaft's waist, two over the DIP and a two-ring tip wrap before the domed cap
+    specs = [(8.0, 22.0), (0.55 * L1, 0.58 * L1), (L1 - 4.5, L1 - 4.0), (L1, L1), (L1 + 4.0, L1 + 4.5),
+             (L1 + 0.5 * L2, L1 + 0.5 * L2), (L1 + L2 - 3.5, L1 + L2 - 3.5), (L1 + L2 + 3.0, L1 + L2 + 3.0),
              (L1 + L2 + L3 - 1.25 * rtip, L1 + L2 + L3 - 1.25 * rtip),
              (L1 + L2 + L3 - 0.55 * rtip, L1 + L2 + L3 - 0.55 * rtip)]
-    tube = [base] + tube_rings(name, specs, WIDTH[name] / 2)
+    tube = tube_rings(name, specs, WIDTH[name] / 2)
+    bridge_12_16(base, tube[0], name)
     for a in range(len(tube) - 1):
-        for i in range(FR):
-            j = (i + 1) % FR
+        for i in range(FR16):
+            j = (i + 1) % FR16
             CAGE.face((tube[a][i], tube[a][j], tube[a + 1][j], tube[a + 1][i]), col=i, part=name, region="glove",
-                      side=side_of_col(i, FR), ring=a)
+                      side=side_of_col(i, FR16), ring=a + 1)
     cap(tube[-1], name, L1 + L2 + L3)
 
 log("cage: thumb")
 Lm, Lp, Ld = THUMB_LEN
-tspecs = [(33.0, 29.0), (39.0, 38.0), (Lm, Lm), (Lm + 4.0, Lm + 4.0), (Lm + 0.5 * Lp, Lm + 0.5 * Lp),
-          (Lm + Lp - 4.0, Lm + Lp - 4.0), (Lm + Lp, Lm + Lp), (Lm + Lp + 4.0, Lm + Lp + 4.0),
-          (Lm + Lp + 0.45 * Ld, Lm + Lp + 0.45 * Ld), (Lm + Lp + Ld - 1.25 * THUMB_R[2][1], Lm + Lp + Ld - 1.25 * THUMB_R[2][1]),
+tspecs = [(33.0, 29.0), (39.0, 38.0), (Lm + 1.0, Lm + 1.0), (Lm + 0.5 * Lp, Lm + 0.5 * Lp), (Lm + Lp - 3.0, Lm + Lp - 3.0),
+          (Lm + Lp + 3.0, Lm + Lp + 3.0), (Lm + Lp + 0.45 * Ld, Lm + Lp + 0.45 * Ld),
+          (Lm + Lp + Ld - 1.25 * THUMB_R[2][1], Lm + Lp + Ld - 1.25 * THUMB_R[2][1]),
           (Lm + Lp + Ld - 0.55 * THUMB_R[2][1], Lm + Lp + Ld - 0.55 * THUMB_R[2][1])]
 trings = tube_rings("thumb", tspecs, 12.0)
-# match the hole to the first thumb ring: best rotation and direction
-first = np.array([CAGE.co[i] for i in trings[0]])
+# match the hole to the first thumb ring: best rotation and direction (compared on its 12 even angles)
+first12 = np.array([CAGE.co[trings[0][int(round(k * FR16 / 12.0)) % FR16]] for k in range(12)])
 hp = np.array([CAGE.co[i] for i in hole])
 best = None
 for rev in (False, True):
     order = hole[::-1] if rev else hole
     pts = hp[::-1] if rev else hp
     for r in range(12):
-        cost = float(np.sum((np.roll(pts, -r, 0) - first) ** 2))
+        cost = float(np.sum((np.roll(pts, -r, 0) - first12) ** 2))
         if best is None or cost < best[0]:
             best = (cost, list(np.roll(order, -r)))
 hole_ring = best[1]
-ttube = [hole_ring] + trings
-for a in range(len(ttube) - 1):
-    for i in range(FR):
-        j = (i + 1) % FR
-        CAGE.face((ttube[a][i], ttube[a][j], ttube[a + 1][j], ttube[a + 1][i]), col=i, part="thumb", region="glove",
-                  side=side_of_col(i, FR), ring=a)
+bridge_12_16(hole_ring, trings[0], "thumb")
+for a in range(len(trings) - 1):
+    for i in range(FR16):
+        j = (i + 1) % FR16
+        CAGE.face((trings[a][i], trings[a][j], trings[a + 1][j], trings[a + 1][i]), col=i, part="thumb", region="glove",
+                  side=side_of_col(i, FR16), ring=a + 1)
 cap(trings[-1], "thumb", Lm + Lp + Ld)
 
 log("cage: strap, tab, sleeve")
@@ -751,7 +802,7 @@ for n in range(len(border)):
     CAGE.face((T_top[i1][j1], T_top[i0][j0], T_bot[i0][j0], T_bot[i1][j1]), col=n, part="tab", region="tab", side="tab", ring=9)
 
 
-SLEEVE_N = 24
+SLEEVE_N = 28                           # round 1: 28 sides (was 24); the folds break the outline between them
 
 
 def sleeve_dirs():
@@ -759,43 +810,53 @@ def sleeve_dirs():
     return np.outer(np.cos(ang), [1.0, 0, 0]) + np.outer(np.sin(ang), [0, 0, 1.0])
 
 
-def sleeve_ring(y, offset=0.0, scale=1.0):
-    c = np.array([-2.0, y, -1.0])
-    dirs = sleeve_dirs()
-    pts, _ = cast(sd_sleeve_detail, np.tile(c, (SLEEVE_N, 1)), dirs, tmax=80.0, step=0.5)
-    return c + (pts - c) * scale + offset * dirs
-
-
 def _ss(e0, e1, x):
     t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
     return t * t * (3 - 2 * t)
 
 
-# Stacked folds where the sleeve bunches above the hem (brief: 3 to 5 folds 3 to 6 mm deep, 40 to 120 mm
-# above the hem, breaking the silhouette 2 to 4 mm): (y of the crest, depth mm, angle of the fullest
-# side (0 thumb side, pi/2 back of the forearm), how far round the arm it runs (1 all the way), tilt
-# mm per radian). Authored, not periodic: each fold bows and fades out on its own side.
-SLEEVE_FOLDS = ((-62.0, 3.0, 2.8, 0.8, 5.0), (-74.0, 3.6, 2.2, 0.85, 3.5), (-93.0, 3.8, 1.2, 1.0, -2.5),
-                (-113.0, 3.2, 3.6, 0.7, 4.0), (-136.0, 2.8, 0.4, 0.6, -3.0), (-160.0, 2.2, 2.0, 0.55, 6.0),
-                (-188.0, 1.8, 4.0, 0.5, -5.0), (-216.0, 1.5, 1.0, 0.5, 4.0))
+# Stacked compression folds where the sleeve bunches above the hem (brief section 4: 3 to 5 folds 3 to 6 mm
+# deep, breaking the silhouette by 2 to 4 mm, placed differently on each side): (y of the crest, depth mm,
+# angle of the fullest side (0 thumb side, pi/2 back of the forearm), how far round the arm it runs (1 all
+# the way), tilt mm per radian, wobble mm). Round 1: the low's rings follow each fold's crest and trough line
+# (FOLD_RINGS), so the folds are geometry, not only normal map; the first four are the modelled ones, the
+# rest (shallow, up the forearm) live in the high and the normal map. The left arm (the support arm) gets
+# its own set, SLEEVE_FOLDS_L: other depths, other fullest sides and a long diagonal fold up the forearm.
+# The modelled folds' depths were cut by a fifth after the first 1K run: with one crest and one trough ring
+# per fold the outline turned 25 degrees at a crest, 1.6 px of facet in the CorvinAR7 and Bastion12 frames.
+SLEEVE_FOLDS = ((-62.0, 2.8, 2.7, 0.85, 1.0, 1.0), (-83.0, 3.1, 1.3, 0.95, -0.9, 0.9), (-105.0, 2.6, 3.9, 0.75, 1.1, 1.0),
+                (-131.0, 2.4, 0.5, 0.7, -0.8, 0.8), (-160.0, 2.2, 2.0, 0.55, 6.0, 1.5),
+                (-188.0, 1.8, 4.0, 0.5, -5.0, 1.5), (-216.0, 1.5, 1.0, 0.5, 4.0, 1.5))
+SLEEVE_FOLDS_L = ((-62.0, 2.3, 3.5, 0.7, -0.9, 0.8), (-83.0, 2.8, 2.1, 1.0, 1.1, 1.0), (-105.0, 2.1, 0.8, 0.6, -0.8, 0.9),
+                  (-131.0, 2.9, 2.6, 0.9, 2.6, 0.6), (-160.0, 2.2, 2.0, 0.55, 6.0, 1.5),
+                  (-188.0, 1.8, 4.0, 0.5, -5.0, 1.5), (-216.0, 1.5, 1.0, 0.5, 4.0, 1.5))
+N_FOLD_RINGS = 4
+FOLD_TROUGH = 8.5                       # mm from a crest to the trough behind it
 # long creases where the sleeve hangs from the elbow: (angle, depth mm, y start, y end)
 SLEEVE_CREASES = ((0.9, 0.9, -230.0, -70.0), (2.3, 0.7, -215.0, -90.0), (4.0, 0.8, -240.0, -80.0),
                   (5.3, 0.6, -200.0, -100.0))
 SLEEVE_HEM = (SLEEVE_Y[0] - 1.6, -50.0)  # the hem band's outer face: from its rolled edge to its stitch line
 
 
-def sleeve_folds(y, ang):
+def fold_crest_y(fold, ang):
+    yc, dep, ph, ext, tilt, wob = fold
+    da = np.angle(np.exp(1j * (ang - ph)))
+    return yc + tilt * da + wob * np.sin(2.0 * ang + yc)
+
+
+def sleeve_folds(y, ang, folds=SLEEVE_FOLDS):
     """Outward offset (mm) of the sleeve's folds at (y, angle)."""
     out = np.zeros_like(y)
-    for yc, dep, ph, ext, tilt in SLEEVE_FOLDS:
+    for fold in folds:
+        yc, dep, ph, ext, tilt, wob = fold
         da = np.angle(np.exp(1j * (ang - ph)))
         around = np.clip(1.0 - np.abs(da) / (np.pi * ext), 0, 1) ** 0.7
-        yy = yc + tilt * da + 1.5 * np.sin(2.0 * ang + yc)
-        out += dep * around * (np.exp(-((y - yy) / 4.6) ** 2) - 0.35 * np.exp(-((y - yy + 8.5) / 4.0) ** 2))
+        yy = fold_crest_y(fold, ang)
+        out += dep * (0.25 + 0.75 * around) * (np.exp(-((y - yy) / 4.6) ** 2) - 0.35 * np.exp(-((y - yy + FOLD_TROUGH) / 4.0) ** 2))
     return out
 
 
-def sd_sleeve_detail(p):
+def sd_sleeve_detail(p, folds=SLEEVE_FOLDS):
     """The sleeve with its slack: a hem band a little fuller than the cloth above it, the stacked folds,
     a soft swell over the forearm muscle."""
     y = p[:, 1]
@@ -806,21 +867,60 @@ def sd_sleeve_detail(p):
     for a0, dep, y0, y1 in SLEEVE_CREASES:
         da = np.angle(np.exp(1j * (ang - a0 - 0.004 * (y - y0))))
         crease += dep * np.exp(-(da / 0.07) ** 2) * _ss(y0, y0 + 25.0, y) * (1 - _ss(y1 - 25.0, y1, y))
-    return sd_sleeve(p) - swell - band - sleeve_folds(y, ang) + crease
+    return sd_sleeve(p) - swell - band - sleeve_folds(y, ang, folds) + crease
 
 
+def sleeve_ring(y, offset=0.0, scale=1.0, folds=SLEEVE_FOLDS):
+    """One ring of the sleeve: y a number, or one y per direction (a ring along a fold's crest line)."""
+    dirs = sleeve_dirs()
+    yv = np.broadcast_to(np.asarray(y, float), (SLEEVE_N,))
+    c = np.stack([np.full(SLEEVE_N, -2.0), yv, np.full(SLEEVE_N, -1.0)], 1)
+    pts, _ = cast(functools.partial(sd_sleeve_detail, folds=folds), c, dirs, tmax=80.0, step=0.5)
+    return c + (pts - c) * scale + offset * dirs
+
+
+SLEEVE_ANG = np.arctan2(sleeve_dirs()[:, 2], sleeve_dirs()[:, 0])
 # rings: the hem (inner layer's free end, inner layer, the rolled lip, the outer edge, the band's stitch
-# line), then the folds' crests and troughs, the forearm, and a taper into a closed elbow end
+# line), then each modelled fold's crest and trough line, the forearm, and a taper into a closed elbow end
 HEM_RINGS = ((SLEEVE_HEM[1] + 3.0, -3.6, "sleeve_in"), (SLEEVE_Y[0] - 1.2, -3.4, "sleeve_in"),
              (SLEEVE_Y[0] + 0.4, -1.7, "sleeve"), (SLEEVE_Y[0] - 1.6, 0.0, "sleeve"))
-SLEEVE_RINGS_Y = [SLEEVE_HEM[1], -60.0, -68.0, -76.0, -84.0, -94.0, -103.0, -113.0, -123.0, -136.0, -152.0,
-                  -200.0, -246.0]
+SLEEVE_TAIL_Y = [-152.0, -246.0]
+
+
+def sleeve_ring_specs(folds):
+    """(y per direction, offset, scale) for every sleeve ring after the hem rings."""
+    out = [(np.full(SLEEVE_N, SLEEVE_HEM[1]), 0.0, 1.0)]
+    for fold in folds[:N_FOLD_RINGS]:
+        yc = fold_crest_y(fold, SLEEVE_ANG)
+        out.append((yc, 0.0, 1.0))
+        out.append((yc - FOLD_TROUGH, 0.0, 1.0))
+    for y in SLEEVE_TAIL_Y:
+        out.append((np.full(SLEEVE_N, y), 0.0, 1.0))
+    out.append((np.full(SLEEVE_N, -256.0), 0.0, 0.80))
+    return out
+
+
+def sleeve_rings_points(folds):
+    pts = [sleeve_ring(y, off, folds=folds) for y, off, reg in HEM_RINGS]
+    pts += [sleeve_ring(y, off, sc, folds=folds) for y, off, sc in sleeve_ring_specs(folds)]
+    return pts
+
+
+for _a, _b in zip(sleeve_ring_specs(SLEEVE_FOLDS)[:-1], sleeve_ring_specs(SLEEVE_FOLDS)[1:]):
+    assert (_a[0] - _b[0]).min() > 3.0, "sleeve rings cross (R)"
+for _a, _b in zip(sleeve_ring_specs(SLEEVE_FOLDS_L)[:-1], sleeve_ring_specs(SLEEVE_FOLDS_L)[1:]):
+    assert (_a[0] - _b[0]).min() > 3.0, "sleeve rings cross (L)"
+SL_PTS_R = sleeve_rings_points(SLEEVE_FOLDS)
+SL_PTS_L = sleeve_rings_points(SLEEVE_FOLDS_L)
 sl = []
-for y, off, reg in HEM_RINGS:
-    sl.append(add_ring(sleeve_ring(y, off), chain="sleeve", s=y, inner=reg == "sleeve_in"))
-for y in SLEEVE_RINGS_Y:
-    sl.append(add_ring(sleeve_ring(y), chain="sleeve", s=y))
-sl.append(add_ring(sleeve_ring(-256.0, scale=0.80), chain="sleeve", s=-256.0))
+LEFT_CO = {}                            # cage index -> the left arm's position (hand frame, before the mirror)
+for r, (pr, pl) in enumerate(zip(SL_PTS_R, SL_PTS_L)):
+    inner = r < len(HEM_RINGS) and HEM_RINGS[r][2] == "sleeve_in"
+    ys = float(pr[:, 1].mean())
+    ids = add_ring(pr, chain="sleeve", s=ys, inner=inner)
+    for i, q in zip(ids, pl):
+        LEFT_CO[i] = q
+    sl.append(ids)
 for a in range(len(sl) - 1):
     for i in range(SLEEVE_N):
         j = (i + 1) % SLEEVE_N
@@ -828,8 +928,9 @@ for a in range(len(sl) - 1):
         CAGE.face((sl[a][i], sl[a][j], sl[a + 1][j], sl[a + 1][i]), col=i, part="sleeve",
                   region=reg, side="sleeve", ring=a)
 # the elbow end: closed, a shallow dome (it is never meant to be seen; fp_anim_check keeps it out of frame)
-_end = sleeve_ring(-256.0, scale=0.80).mean(0) + np.array([0.0, -5.0, 0.0])
+_end = SL_PTS_R[-1].mean(0) + np.array([0.0, -5.0, 0.0])
 end_c = CAGE.add(_end, chain="sleeve", s=-261.0)
+LEFT_CO[end_c] = SL_PTS_L[-1].mean(0) + np.array([0.0, -5.0, 0.0])
 for i in range(SLEEVE_N):
     j = (i + 1) % SLEEVE_N
     CAGE.face((sl[-1][i], sl[-1][j], end_c), col=i, part="sleeve", region="sleeve_in", side="sleeve", ring=98)
@@ -837,21 +938,33 @@ for i in range(SLEEVE_N):
 # the sleeve's cuff tab: a 2 mm flap, 23 mm across the hem band and 56 mm round it on the ulnar side
 STAB_A = np.linspace(1.55, 3.00, 5)          # angle round the arm (pi/2 the back, pi the ulnar side)
 STAB_Y = np.linspace(-37.5, -59.5, 4)
-st_top, st_bot = [], []
-for y in STAB_Y:
-    c = np.array([-2.0, y, -1.0])
-    dirs = np.stack([np.cos(STAB_A), np.zeros_like(STAB_A), np.sin(STAB_A)], 1)
-    pts, _ = cast(sd_sleeve_detail, np.tile(c, (len(STAB_A), 1)), dirs, tmax=80.0, step=0.5)
-    st_top.append(pts + 2.3 * dirs)
-    st_bot.append(pts + 0.25 * dirs)
-st_top, st_bot = np.array(st_top), np.array(st_bot)
-for (a, b), (da, db) in (((0, 0), (1, 1)), ((0, -1), (1, -2)), ((-1, 0), (-2, 1)), ((-1, -1), (-2, -2))):
-    for g in (st_top, st_bot):
-        g[a, b] = g[a, b] * 0.55 + (g[da, b] + g[a, db]) * 0.225
+
+
+def sleeve_tab_grid(folds):
+    st_top, st_bot = [], []
+    for y in STAB_Y:
+        c = np.array([-2.0, y, -1.0])
+        dirs = np.stack([np.cos(STAB_A), np.zeros_like(STAB_A), np.sin(STAB_A)], 1)
+        pts, _ = cast(functools.partial(sd_sleeve_detail, folds=folds), np.tile(c, (len(STAB_A), 1)), dirs, tmax=80.0, step=0.5)
+        st_top.append(pts + 2.3 * dirs)
+        st_bot.append(pts + 0.25 * dirs)
+    st_top, st_bot = np.array(st_top), np.array(st_bot)
+    for (a, b), (da, db) in (((0, 0), (1, 1)), ((0, -1), (1, -2)), ((-1, 0), (-2, 1)), ((-1, -1), (-2, -2))):
+        for g in (st_top, st_bot):
+            g[a, b] = g[a, b] * 0.55 + (g[da, b] + g[a, db]) * 0.225
+    return st_top, st_bot
+
+
+st_top, st_bot = sleeve_tab_grid(SLEEVE_FOLDS)
+lt_top, lt_bot = sleeve_tab_grid(SLEEVE_FOLDS_L)
 S_top = [[CAGE.add(st_top[i, j], chain="sleeve_tab", s=float(STAB_Y[i])) for j in range(len(STAB_A))]
          for i in range(len(STAB_Y))]
 S_bot = [[CAGE.add(st_bot[i, j], chain="sleeve_tab", s=float(STAB_Y[i])) for j in range(len(STAB_A))]
          for i in range(len(STAB_Y))]
+for i in range(len(STAB_Y)):
+    for j in range(len(STAB_A)):
+        LEFT_CO[S_top[i][j]] = lt_top[i, j]
+        LEFT_CO[S_bot[i][j]] = lt_bot[i, j]
 nI, nJ = len(STAB_Y), len(STAB_A)
 for i in range(nI - 1):
     for j in range(nJ - 1):
@@ -874,7 +987,7 @@ def flipped_faces():
         if lab["region"] != "glove":
             continue
         pts = co[list(f)]
-        nrm = np.cross(pts[2] - pts[0], pts[3] - pts[1])
+        nrm = np.cross(pts[2] - pts[0], pts[-1] - pts[1])   # a quad's diagonals; a triangle's two edges from p1
         out.append((n, nrm, pts.mean(0)))
     cen = np.array([o[2] for o in out])
     g = grad(sd_glove, cen)
@@ -1111,7 +1224,7 @@ def thumb_axis_dist(p):
     return float(np.linalg.norm(a + t * (b - a) - p))
 
 
-WRIST_BAND = tuple(float(v) for v in opt("--wrist-band", "-12,14").split(","))
+WRIST_BAND = tuple(float(v) for v in opt("--wrist-band", "-27,30").split(","))   # round 1: was -12,14 (posed flips 607 -> 424)
 
 
 def weights_for(lab, p):
@@ -1245,13 +1358,18 @@ def tube_cut(o):
         ri = REGIONS.index(rname)
         verts = set(v for f in bm.faces if f[reg] == ri for v in f.verts)
         # vertex nearest the -z direction of each ring: group by rounded y
-        rows = {}
-        for v in verts:
-            rows.setdefault(round(v.co.y, 4), []).append(v)
-        pick = {}
-        for y, vs in rows.items():
-            pick[y] = min(vs, key=lambda v: abs(math.atan2(v.co.x + 0.002, -(v.co.z + 0.001))))
-        chosen = set(pick.values())
+        if rname == "sleeve":
+            # round 1: the sleeve's fold rings are not at one y; every ring has a vertex straight under the
+            # arm (direction 21 of 28), so the cut runs through those
+            chosen = set(v for v in verts if abs(math.atan2(v.co.x + 0.002, -(v.co.z + 0.001))) < 0.02)
+        else:
+            rows = {}
+            for v in verts:
+                rows.setdefault(round(v.co.y, 4), []).append(v)
+            pick = {}
+            for y, vs in rows.items():
+                pick[y] = min(vs, key=lambda v: abs(math.atan2(v.co.x + 0.002, -(v.co.z + 0.001))))
+            chosen = set(pick.values())
         for e in bm.edges:
             if all(v in chosen for v in e.verts) and any(f[reg] == ri for f in e.link_faces):
                 e.seam = True
@@ -1487,6 +1605,12 @@ def detail(high):
     mat = np.full(n, MAT["fabric"], dtype=np.float64)
     seam_d = np.full(n, 99.0)                  # mm to the nearest stitched seam (signed, + is the stitch side)
     seam_a = np.zeros(n)                       # mm along it (stitch phase)
+    # round 1: the grip print's own coordinates (mm, rectified: along and round each finger and the thumb,
+    # x / y on the palm) and its weight (0 to 1: faded out over the joints, at the panel edges and where one
+    # part meets the next, so the print never ends on a UV island's border)
+    pr_u = np.zeros(n)
+    pr_v = np.zeros(n)
+    pr_w = np.zeros(n)
 
     def seam(sel, d, a, depth=0.32, width=0.45):
         """A sewn seam: a groove on d = 0; keep the nearest one for the stitches."""
@@ -1553,7 +1677,18 @@ def detail(high):
         seam(subc, tip[capsel], rad[capsel] * th[capsel], 0.30, 0.42)
         mat[idx[(np.sin(th) < -0.2)]] = MAT["leather"]
         mat[idx[(np.abs(np.sin(th)) <= 0.2) & (side < 7.0) & (tip <= 0)]] = MAT["fourchette"]
-        mat[idx[(tip > 0)]] = MAT["tipwrap"]
+        # round 1: the tip wrap is the palm's leather carried over the tip to a seam on the back; on the palm
+        # side it stays leather (no lighter disc on the finger pad)
+        mat[idx[(tip > 0) & (np.sin(th) > -0.55)]] = MAT["tipwrap"]
+        # grip print: one printed panel per phalanx (glove_coyote_grip_and_magazine.jpg), plain across the
+        # joint creases, faded towards the fourchettes and before the tip
+        w = sstep(0.30, 0.55, -np.sin(th)) * sstep(12.0, 15.0, s)
+        for jl in (L1, L1 + L2):
+            w *= sstep(1.6, 3.4, np.abs(s - jl))
+        w *= 1 - sstep(L1 + L2 + 0.50 * L3, L1 + L2 + 0.62 * L3, s)
+        pr_u[idx] = s
+        pr_v[idx] = rad * th
+        pr_w[idx] = w
 
     # ---- thumb: root seam, flex creases, tip cap, saddle patch
     sel = glove & (part == PARTS.index("thumb")) & (pmax == part)
@@ -1576,7 +1711,14 @@ def detail(high):
     subc[idx[capsel]] = True
     seam(subc, (s - cap_s)[capsel], (rad * th)[capsel], 0.30, 0.42)
     mat[idx[palm_side]] = MAT["leather"]
-    mat[idx[(s > cap_s)]] = MAT["tipwrap"]
+    mat[idx[(s > cap_s) & (np.sin(th) > -0.55)]] = MAT["tipwrap"]
+    w = sstep(0.30, 0.55, -np.sin(th)) * sstep(38.0, 41.0, s)
+    for jl in (Lm, Lm + Lp):
+        w *= sstep(1.6, 3.4, np.abs(s - jl))
+    w *= 1 - sstep(Lm + Lp + 0.50 * Ld, Lm + Lp + 0.62 * Ld, s)
+    pr_u[idx] = s
+    pr_v[idx] = rad * th
+    pr_w[idx] = w
 
     # ---- palm and back of the hand (the main loft)
     sel = glove & (part == PARTS.index("main"))
@@ -1602,6 +1744,27 @@ def detail(high):
     seam(sub, cb[on], qy[on], 0.32, 0.5)
     # palm: leather (the saddle and heel patches are hp_sdf floaters)
     mat[idx[palmar & (qy > -3.0)]] = MAT["leather"]
+    # the palm's print: in the hand's own x / y, faded at the cuff seam, round the palm's sides, before the
+    # finger creases (where the finger parts begin) and round the thumb's root
+    nz = -nrm[idx, 2]
+    tdist = np.array([thumb_axis_dist(qq) for qq in q])
+    w = (palmar * sstep(0.45, 0.75, nz) * sstep(2.0, 6.0, qy) * (1 - sstep(line + 2.0, line + 5.0, qy))
+         * sstep(15.0, 19.0, tdist))
+    pr_u[idx] = qy
+    pr_v[idx] = qx
+    pr_w[idx] = w
+    # tension lines along the metacarpals on the open hand's back (brief section 2): shallow, one per finger,
+    # from the wrist towards each knuckle, fading under the guard and at the wrist
+    for f in FINGERS:
+        a0 = np.array([MCP[f][0] * 0.35 - 1.0, 12.0])
+        b0 = np.array([MCP[f][0], knuckle_line(MCP[f][0]) - 22.0])
+        dvec = (b0 - a0) / np.linalg.norm(b0 - a0)
+        rel = np.stack([qx - a0[0], qy - a0[1]], 1)
+        t_ = rel @ dvec
+        dd = rel @ np.array([-dvec[1], dvec[0]])
+        L_ = np.linalg.norm(b0 - a0)
+        env = sstep(0.0, 0.25 * L_, t_) * (1 - sstep(0.8 * L_, L_, t_))
+        height[idx] += np.where(dors, (0.16 * np.exp(-(dd / 1.6) ** 2) - 0.08 * np.exp(-(np.abs(dd) - 2.6) ** 2 / 1.2)) * env, 0.0)
     # fabric folds across the back of the wrist, where the stretch panel bunches above the cuff
     for yc, amp, bow, w in ((3.5, 0.45, 2.5, 1.4), (8.5, 0.38, -1.8, 1.2), (14.0, 0.28, 3.2, 1.3), (19.0, 0.2, -2.0, 1.5)):
         yy = yc + bow * ((qx + 2.0) / 30.0) ** 2 + 0.8 * np.sin(qx * 0.21 + yc)
@@ -1662,7 +1825,7 @@ def detail(high):
     height[idx] += groove(yy - (SLEEVE_HEM[0] - 2.0), 0.25, 0.8)
     # secondary creases: short, curved, running off each primary fold's crest and fading round the arm
     rng = np.random.default_rng(11)
-    for yc, dep, ph, ext, tilt in SLEEVE_FOLDS:
+    for yc, dep, ph, ext, tilt, _wob in SLEEVE_FOLDS:
         for k in range(5):
             a0 = ph + rng.uniform(-1.6, 1.6) * ext
             da = np.angle(np.exp(1j * (ang - a0)))
@@ -1705,10 +1868,10 @@ def detail(high):
     co_new[disp_sel] += nrm[disp_sel] * height[disp_sel, None]
     high.data.vertices.foreach_set("co", (co_new / 1000.0).ravel())
     high.data.update()
-    return mat, seam_d, seam_a, height
+    return mat, seam_d, seam_a, height, pr_u, pr_v, np.clip(pr_w, 0, 1) * glove
 
 
-HMAT, HSEAM_D, HSEAM_A, HHEIGHT = detail(high)
+HMAT, HSEAM_D, HSEAM_A, HHEIGHT, HPU, HPV, HPW = detail(high)
 log("high: details done")
 
 
@@ -2146,8 +2309,8 @@ def floaters():
                  & (reg == REGIONS.index("glove")))
     x, y = co[:, 0], co[:, 1]
     near = vmask_of(main_dors) & (flange_sdf(x, y) < 3.0)
-    s_seg = slab("g_seg", near, -1.4, 4.6)
-    s_bri = slab("g_bri", near, -1.4, 3.2)
+    s_seg = slab("g_seg", near, -1.4, 5.6)
+    s_bri = slab("g_bri", near, -1.4, 4.0)
     s_fla = slab("g_fla", near, -1.4, 1.1)
     box = ((-46.0, 42.0), (40.0, 112.0))
 
@@ -2341,7 +2504,7 @@ def label_bake(lows, highs_of, size, cage_mm, ray_mm):
     scene.cycles.samples = 1
     scene.cycles.use_denoising = False
     res = {}
-    for attr in ("labm", "lab0", "lab1", "lab2"):
+    for attr in ("labm", "lab0", "lab1", "lab2", "lab3"):
         img = bpy.data.images.new("bake_" + attr, size, size, alpha=False, float_buffer=True)
         img.colorspace_settings.name = "Non-Color"
         mat = emit_attr_material(attr)
@@ -2474,6 +2637,7 @@ attr_face_label(high, "labm", HMAT)
 attr_float_color(high, "lab0", np.stack([HMAT / 32.0, np.clip(HSEAM_D, -8, 8) / 16.0 + 0.5, HHEIGHT / 4.0 + 0.5], 1))
 attr_float_color(high, "lab1", np.stack([HSEAM_A / 2000.0 + 0.5, hc[:, 0], hc[:, 1]], 1))
 attr_float_color(high, "lab2", np.stack([hc[:, 2], np.zeros(len(hc)), np.zeros(len(hc))], 1))
+attr_float_color(high, "lab3", np.stack([HPU / 2000.0 + 0.5, HPV / 2000.0 + 0.5, HPW], 1))
 # pieces per bake part: the fabric high split by part, the floaters copied to every part they overlap
 LOWS = split_by_part(low, "%s_low")
 HIGHS = split_by_part(high, "%s_high")
@@ -2490,6 +2654,7 @@ for k, (fo, bp0, label) in enumerate(FLO):
     attr_float_color(fo, "lab0", np.stack([mat_ / 32.0, np.clip(sd_, -8, 8) / 16.0 + 0.5, np.full(len(fco), 0.5)], 1))
     attr_float_color(fo, "lab1", np.stack([sa_ / 2000.0 + 0.5, fc[:, 0], fc[:, 1]], 1))
     attr_float_color(fo, "lab2", np.stack([fc[:, 2], np.zeros(len(fco)), np.zeros(len(fco))], 1))
+    attr_float_color(fo, "lab3", np.stack([np.full(len(fco), 0.5), np.full(len(fco), 0.5), np.zeros(len(fco))], 1))
     me.transform(Matrix.Scale(0.001, 4))
     me.update()
     lo_box = fco.min(0) - 2.0, fco.max(0) + 2.0
@@ -2564,6 +2729,18 @@ left = low.copy()
 left.data = low.data.copy()
 COLL.objects.link(left)
 left.name = left.data.name = "Hand_L"
+# round 1: the left (support) arm's sleeve has its own folds (SLEEVE_FOLDS_L), same topology and UVs
+_lco = np.empty(len(left.data.vertices) * 3)
+left.data.vertices.foreach_get("co", _lco)
+_lco = _lco.reshape(-1, 3)
+_moved = 0
+for vi, ci in enumerate(LIVE):
+    if ci in LEFT_CO:
+        _lco[vi] = LEFT_CO[ci] / 1000.0
+        _moved += 1
+set_coords(left, _lco)
+log("left sleeve: %d vertices on its own folds" % _moved)
+REPORT["left_sleeve_vertices"] = _moved
 mirror_mesh(left, (1, 0, 0))
 for vg in left.vertex_groups:
     vg.name = vg.name[:-2] + "_L"

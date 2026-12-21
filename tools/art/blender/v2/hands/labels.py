@@ -11,7 +11,8 @@ masks directory where part_id.png, finish_id.png and masks.json list the regions
 fields for textile.py:
 
   hand_fields.npz   seam_d (mm to the nearest stitch line, signed), seam_a (mm along it), height (mm,
-                    the construction relief), contact (RGB: gun hand, support hand, reload poses)
+                    the construction relief), contact (RGB: gun hand, support hand, reload poses), and the
+                    grip print's rectified coordinates print_u / print_v (mm) and weight print_w (round 1)
   contact.png       the glove's contact with the weapons (R gun hand, G support, B reload, A weighted)
                     in place of bake_masks' weapon-side contact, so compose.py's handling drivers follow it
 """
@@ -90,9 +91,15 @@ def main(argv=None):
     height = (l0[..., 2] - 0.5) * 4.0
     seam_a = (l1[..., 0] - 0.5) * 2000.0
     contact = np.stack([l1[..., 1], l1[..., 2], l2[..., 0]], -1).clip(0, 1)
+    extra = {}
+    if "lab3" in L.files:
+        l3 = L["lab3"]
+        extra = {"print_u": ((l3[..., 0] - 0.5) * 2000.0).astype(np.float32),
+                 "print_v": ((l3[..., 1] - 0.5) * 2000.0).astype(np.float32),
+                 "print_w": np.clip(l3[..., 2], 0, 1).astype(np.float32)}
     np.savez_compressed(os.path.join(a.out, "hand_fields.npz"), seam_d=seam_d.astype(np.float32),
                         seam_a=seam_a.astype(np.float32), height=height.astype(np.float32),
-                        contact=contact.astype(np.float32), mat=mat.astype(np.uint8))
+                        contact=contact.astype(np.float32), mat=mat.astype(np.uint8), **extra)
     wsum = np.clip(contact[..., 0] + contact[..., 1] + 0.5 * contact[..., 2], 0, 1)
     c4 = np.concatenate([contact, wsum[..., None]], -1) * cov[..., None]
     pngio.write(os.path.join(a.out, "contact.png"), c4, 16)

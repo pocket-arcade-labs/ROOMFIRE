@@ -7,11 +7,12 @@ does not draw. Runs after compose.py on its outputs.
 <regions dir> is labels.py's output (masks + hand_fields.npz); <compose dir> holds compose.py's
 FPHands_BaseColor / _MetallicSmoothness / _Normal. Layers, per brief.md and
 docs/art/reference/Hands/materials.json:
-  stitches     every seam line baked by build.py (seam_d, seam_a): 3.2 mm stitches of 0.35 mm thread,
-               raised 0.12 mm, needle holes between them; tone-on-tone thread (stitch_thread_coyote on
+  stitches     every seam line baked by build.py (seam_d, seam_a): 3.2 mm stitches with jittered length,
+               gap and tension, in a sewn groove, needle holes between them; tone-on-tone thread (stitch_thread_coyote on
                the glove, sleeve_thread on the sleeve)
-  grip print   rounded diamond cells, 2 mm pitch, about 35 % cover, on the palm and its patches only
-               (not on the tip wraps or fourchettes), worn thin where the weapons rub (glove contact)
+  grip print   a square waffle, 2 mm pitch, 35 % recessed cells, in the print's rectified coordinates
+               (build.py: per phalanx, palm x / y), faded by its weight at joints and panel edges; worn
+               thin where the weapons rub (glove contact). Relief and roughness first, albedo -7 L*
   ripstop      the sleeve's 5.5 mm grid of 0.5 mm reinforcing threads: normal and roughness, albedo x1.04
   abrasion     pilled, paler stretch fabric and pads on convex knuckles and finger backs; scuffed crowns on
                the guard segments and the tab
@@ -145,27 +146,55 @@ def main(argv=None):
     # body and a finer nap, about 0.1 from p5 to p95 on a plain panel
     rough += (0.07 * (noise((H, W), 24, a.seed + 2) - 0.5) * 2 + 0.05 * broad * 2) * (glove | sleeve)
 
-    # ------------------------------------------------------------------ grip print (palm and patches)
+    # ------------------------------------------------------------------ grip print (palm and finger fronts)
+    # Round 1 (review: the first cut was a 45-degree net of near-black lines laid in UV space, sheared from
+    # island to island and clipped at the island borders). Now: a square waffle at 2 mm pitch in the print's
+    # own rectified coordinates (build.py: along and round each phalanx, x / y on the palm), so the cells keep
+    # their size and follow the finger axis; one printed panel per phalanx, faded at the joints, the panel
+    # edges and the part borders by print_w (never cut at a UV border). The cells are recessed leather
+    # between printed lands (glove_coyote_grip_and_magazine.jpg): about 7 L* darker, a little rougher and
+    # 0.05 mm down; the lands are a touch smoother and catch the light. Most of the read is relief and
+    # roughness, not ink.
+    pitch_mm = 2.0
+    cover = 0.35                                        # dark cell area share (brief: 30 to 40 %)
+    half_c = 0.5 * np.sqrt(cover)                       # cell half side, in pitches
+    if "print_u" in hf.files:
+        pu, pv, pw = field("print_u"), field("print_v"), np.clip(field("print_w"), 0, 1)
+    else:                                               # pragma: no cover (labels from before round 1)
+        pu = pv = np.zeros((H, W), np.float32)
+        pw = np.zeros((H, W), np.float32)
     pr = np.isin(region, ["palm", "patch"]) & cov
-    pitch = 2.0 / tm                                    # px per 2 mm
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    u = (xx + yy) / np.sqrt(2) / pitch
-    v = (xx - yy) / np.sqrt(2) / pitch
-    # the print is a net of dark lines round light squares (glove_coyote_grip_and_magazine.jpg), set at
-    # 45 degrees: lines w wide at pitch p cover 1 - (1 - w/p)^2, 35 % at w/p = 0.194
-    du, dv = np.abs(u - np.floor(u) - 0.5), np.abs(v - np.floor(v) - 0.5)
-    half_w = 0.5 * 0.194
-    edge = np.minimum(0.5 - du, 0.5 - dv)               # distance (in pitches) to the nearest line centre
-    cell = np.clip(0.5 - (edge - half_w) * pitch, 0, 1)  # antialiased over one px
+    pw = pw * pr
+    # the coordinates are vertex-interpolated: where one face spans two parts they jump; such texels have
+    # a coordinate gradient far from 1 mm per mm and are faded too
+    gu = np.hypot(*np.gradient(pu)) / np.maximum(tm, 1e-6)
+    gv = np.hypot(*np.gradient(pv)) / np.maximum(tm, 1e-6)
+    pw = pw * (1 - ss(1.6, 2.6, np.maximum(gu, gv)))
+    pw = cv2.GaussianBlur(pw.astype(np.float32), (0, 0), 1.0)
+    fu = pu / pitch_mm
+    fv = pv / pitch_mm
+    du, dv = np.abs(fu - np.floor(fu) - 0.5), np.abs(fv - np.floor(fv) - 0.5)
+    # rounded square cells: a superellipse distance in pitches, antialiased over a texel
+    dcell = (du ** 4 + dv ** 4) ** 0.25
+    aa = np.maximum(tm / pitch_mm, 1e-3)
+    cell = np.clip(0.5 + (half_c * 1.08 - dcell) / aa, 0, 1)
     worn = ss(0.25, 0.9, contact[..., 0] + contact[..., 1] + 0.6 * contact[..., 2]) * noise((H, W), 10, a.seed + 3)
-    cell = cell * pr * (1 - 0.75 * worn)
+    k = cell * pw * (1 - 0.6 * worn)
+    land = (1 - cell) * pw
     pf = W8.get("print", "glove_grip_print_coyote")
-    alb = alb * (1 - cell[..., None]) + rgb(pf) * (1 + 0.15 * broad[..., None]) * cell[..., None]
-    rough = rough * (1 - cell) + rtarget(pf) * cell
-    height += 0.08 * cell
-    rep["grip_print_cover_pct"] = round(100 * float(cell[pr].mean()), 1)
+    alb = alb * (1 - k[..., None]) + rgb(pf) * (1 + 0.10 * broad[..., None]) * k[..., None]
+    rough = rough + 0.07 * k - 0.05 * land
+    height += -0.09 * k
+    Lp = lstar(np.clip(alb, 0, 1))
+    full = pw > 0.9
+    if (full & (k > 0.8)).any() and (full & (land > 0.9)).any():
+        rep["grip_print_cell_minus_land_Lstar"] = round(float(np.median(Lp[full & (k > 0.8)]) - np.median(Lp[full & (land > 0.9)])), 1)
+    rep["grip_print_cover_pct"] = round(100 * float(k[pw > 0.9].mean()), 1) if (pw > 0.9).any() else 0.0
+    rep["grip_print_pitch_mm"] = pitch_mm
+    cell = k                                            # the report leaves the print out of the panel medians
 
     # ------------------------------------------------------------------ ripstop (sleeve)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     rs = sleeve & (region != "sleeve_tab")
     sp = 5.5 / tm
     gx = np.abs(((xx / sp) % 1.0) - 0.5) * sp * tm      # mm to the grid line (lines at cell centres)
@@ -176,7 +205,11 @@ def main(argv=None):
     height += 0.03 * line
 
     # ------------------------------------------------------------------ abrasion and scuffs
-    convex = ss(0.05, 0.4, curv[..., 1]) * ss(0.0, 0.3, curv[..., 0] + 0.1)
+    # round 1: abrasion follows the broad form (curvature blurred over about 1.5 mm), not the rims of the
+    # embossed pad outlines and bars, which otherwise came out as pale printed rings ("stickers")
+    sig = max(1.5 / float(np.median(tm[cov])), 1.0)
+    curvb = cv2.GaussianBlur(curv.astype(np.float32), (0, 0), sig)
+    convex = ss(0.05, 0.4, curvb[..., 1]) * ss(0.0, 0.3, curvb[..., 0] + 0.1)
     pil = noise((H, W), 6, a.seed + 4)
     abr = np.isin(region, ["back", "pad", "rib", "fourchette"]) & cov
     am = convex * (0.4 + 0.6 * noise((H, W), 40, a.seed + 5)) * abr
@@ -199,9 +232,9 @@ def main(argv=None):
     # ------------------------------------------------------------------ grime: creases, seams, gaps, cuff edge
     cav = 1 - np.clip(0.6 * ao[..., 0] + 0.4 * ao[..., 1], 0, 1)
     seamc = (1 - ss(0.3, 1.4, np.abs(seam_d))) * (glove | sleeve)
-    gr = np.clip(ss(0.05, 0.35, cav) + 0.6 * seamc, 0, 1) * (0.5 + 0.5 * noise((H, W), 16, a.seed + 8))
+    gr = np.clip(ss(0.05, 0.35, cav) + 0.35 * seamc, 0, 1) * (0.5 + 0.5 * noise((H, W), 16, a.seed + 8))
     gr *= (glove | sleeve)
-    alb *= (1 - 0.22 * gr)[..., None]
+    alb *= (1 - 0.18 * gr)[..., None]
     rough += 0.03 * gr
 
     # ------------------------------------------------------------------ lint on hook-and-loop
@@ -215,21 +248,38 @@ def main(argv=None):
     # ------------------------------------------------------------------ fade on the sleeve's upper side
     up = ss(0.2, 0.9, nos[..., 1]) * sleeve
     alb *= (1 + 0.06 * up)[..., None]
+    # round 1: the folds' crowns sun- and wash-faded, the troughs a touch darker (curvature of the high)
+    crown = ss(0.02, 0.25, curv[..., 1]) * sleeve
+    trough = ss(0.02, 0.25, -curv[..., 1]) * sleeve
+    alb *= (1 + 0.10 * crown - 0.06 * trough)[..., None]
+    rough += 0.03 * crown
 
     # ------------------------------------------------------------------ stitches (last: thread over all)
     th = W8.get("threads", {})
     t_rgb = np.where(sleeve[..., None], rgb(th.get("sleeve", "sleeve_thread")), rgb(th.get("glove", "stitch_thread_coyote")))
+    # round 1: stitches jitter in length, gap and tension (a hash per stitch), sit in a sewn groove and stay
+    # tone on tone (+3 to +6 L* on the glove): no evenly dashed white lines
     pitch_mm = 3.2
-    ph = (seam_a / pitch_mm) % 1.0
-    along = ss(0.08, 0.22, ph) * (1 - ss(0.78, 0.92, ph))
-    across = 1 - ss(0.12, 0.26, np.abs(seam_d))
+    q = seam_a / pitch_mm
+    nst = np.floor(q)
+    ph = q - nst
+
+    def hash1(nn, salt):
+        x = np.sin(nn * 12.9898 + salt * 78.233) * 43758.5453
+        return x - np.floor(x)
+    a0 = 0.06 + 0.10 * hash1(nst, 1.0)
+    a1 = 0.80 + 0.10 * hash1(nst, 2.0)
+    tw = 0.20 + 0.08 * hash1(nst, 3.0)                 # thread half width (mm): tension
+    along = ss(a0, a0 + 0.10, ph) * (1 - ss(a1 - 0.10, a1, ph))
+    across = 1 - ss(0.5 * tw, tw, np.abs(seam_d))
     st = across * along * (glove | sleeve) * (np.abs(seam_d) < 1.0)
     holes = (1 - ss(0.0, 0.08, np.minimum(ph, 1 - ph))) * across
-    # the thread a touch darker where it dives into the fabric
-    tcol = t_rgb * (0.85 + 0.15 * along)[..., None] * (1 - 0.15 * gr)[..., None]
-    alb = alb * (1 - st[..., None]) + tcol * st[..., None]
+    tcol = t_rgb * (0.92 + 0.12 * along * (0.8 + 0.4 * hash1(nst, 4.0)))[..., None] * (1 - 0.15 * gr)[..., None]
+    alb = alb * (1 - 0.85 * st[..., None]) + tcol * 0.85 * st[..., None]
     rough = rough * (1 - st) + 0.72 * st
-    height += 0.12 * st * np.sqrt(np.clip(1 - (np.abs(seam_d) / 0.2) ** 2, 0, 1) + 0.2) - 0.05 * holes * (glove | sleeve)
+    groove_ch = (1 - ss(0.25, 0.75, np.abs(seam_d))) * (glove | sleeve)
+    height += (0.10 * st * np.sqrt(np.clip(1 - (np.abs(seam_d) / 0.25) ** 2, 0, 1) + 0.2) - 0.06 * groove_ch
+               - 0.05 * holes * (glove | sleeve))
 
     # ------------------------------------------------------------------ height into the normal map
     hb = cv2.GaussianBlur(height, (0, 0), 0.6)
