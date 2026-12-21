@@ -177,3 +177,6 @@ Thumbs.db
 # Python bytecode from tools/
 __pycache__/
 *.pyc
+
+# gate v2 heavy files when --work is pointed inside the repo (default is outside, ~/.cache/roomfire/tools)
+/docs/art/quality_gate_v2/work/

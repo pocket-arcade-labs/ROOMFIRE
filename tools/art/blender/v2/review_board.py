@@ -1,10 +1,10 @@
 """
 The standard review board of a weapon (art pipeline v2): one image a person looks at before an asset
-is called done, with gate v2's numbers on it. Every texture goes through ASTC first (v2/astc.py: base
-colour and metallic-smoothness 6x6, normals 4x4), so the board shows what the phone decodes.
+is called done, with gate v2's numbers on it. Every texture goes through ASTC first at the blocks
+ArtImportRules.cs ships (v2/astc.py shipped_blocks), so the board shows what the phone decodes.
 
     python3 -I tools/art/blender/v2/review_board.py <repo> <Name ...> --out DIR --blender <blender python>
-        --room <room.jpg> [--tools-cache DIR] [--samples 32] [--studio-samples 64] [--hdri FILE]
+        [--cc0 DIR] [--tools-cache DIR] [--samples 32] [--studio-samples 64] [--hdri FILE]
         [--asset-root DIR] [--force] [--no-renders]
 
 Panels, top to bottom:
@@ -18,8 +18,9 @@ Panels, top to bottom:
      3 stops more exposure (the dark finishes all read black at 1x), with L*, roughness, metal share,
      the seen high-pass tilt and pass marks.
   4. In room: fp_preview.py frames at hip, aim, mid-reload (t 0.35) and the shot (fire, 0.02 s), on the
-     2340 x 1080 review screen, iOS light estimate, the room photo, hands on, each with the weapon's
-     p90 / p50 L* and screen share.
+     2340 x 1080 review screen, iOS light estimate, the pinned room backdrop (quality_gate_v2.json
+     "room", built by room_plate.py from a CC0 HDRI), hands on, each with the weapon's p90 / p50 L* and
+     screen share; the gate's readability numbers on the hip frame.
   5. Footer: triangles, degenerate triangles, bake error, texture memory, lumpiness, wear, LOD counts.
 Outputs in <out>: <Name>_board.jpg, <Name>_board.json, the renders and gate v2's report
 (<out>/gate/<Name>_gate_v2.json; the hip frame's stats are its in-room measurement).
@@ -29,6 +30,7 @@ $ROOMFIRE_BLENDER_MAX (2) Blender processes system-wide, checked under the lock 
 $ROOMFIRE_BLENDER_LOCK (quality_gate_v2.run_blender). Renders are reused when newer than the asset
 unless --force.
 """
+import argparse
 import json
 import math
 import os
@@ -276,14 +278,16 @@ def silhouette_panel(rep, width):
         if not e:
             continue
         ok = e["pass"]
-        lines.append(("%s: IoU %.3f (min %.2f, %s, %s)  best-shift IoU %.3f at %s  outline error %.2f mm  missing %d / extra %d mm2" % (
-            v, e["iou"], e["min"], e["weight"], "ok" if ok else ("FAIL" if e["weight"] == "hard" else "warn"), e["best_shift_iou"],
-            ", ".join("%s %+.2f mm" % kv for kv in e["best_shift_mm"].items()), e["mean_outline_error_mm"], e["missing_mm2"],
+        judged = "  photo-traced parts only %.3f (judged)" % e["photo_iou"] if e.get("photo_iou") is not None else ""
+        lines.append(("%s: IoU %.3f%s (min %.2f, %s, %s)  corrected IoU %.3f moving the model %s  outline error %.2f mm  missing %d / extra %d mm2" % (
+            v, e["iou"], judged, e["min"], e["weight"], "ok" if ok else ("FAIL" if e["weight"] == "hard" else "warn"), e["best_shift_iou"],
+            ", ".join("%s %+.2f mm" % kv for kv in e["correction_mm"].items()), e["mean_outline_error_mm"], e["missing_mm2"],
             e["extra_mm2"]), OK if ok else (BAD if e["weight"] == "hard" else WARN)))
     parts = views["side"].get("parts")
     if parts:
-        worst = sorted(parts.items(), key=lambda kv: kv[1]["box_iou"])[:7]
-        lines.append(("side, worst parts (box IoU): " + ",  ".join("%s %.2f" % (k, v["box_iou"]) for k, v in worst), DIM))
+        worst = sorted(parts.items(), key=lambda kv: (-kv[1].get("weight", 1.0), kv[1]["box_iou"]))[:8]
+        lines.append(("side parts (box IoU; constructed parts weigh 0): " + ",  ".join(
+            "%s %.2f%s" % (k, v["box_iou"], "" if v.get("weight", 1.0) else " (constructed)") for k, v in worst), DIM))
     probe = ImageDraw.Draw(Image.new("RGB", (8, 8)))
     H = text_block(probe, (20, 60 + 30 + sh + 10 + th_ + 20), lines, size=22) + 20
     img = Image.new("RGB", (width, H), BG)
@@ -311,7 +315,7 @@ def room_panel(name, out, width):
     th_ = int(tw * 1080 / 2340)
     img = Image.new("RGB", (width, 60 + 2 * (th_ + 44)), BG)
     d = ImageDraw.Draw(img)
-    d.text((20, 14), "In room (fp_preview: the game's shader maths, iOS estimate, room photo, hands; ASTC-decoded maps)", fill=INK, font=font(26, True))
+    d.text((20, 14), "In room (fp_preview: the game's shader maths, iOS estimate, the pinned CC0 room, hands; ASTC-decoded maps)", fill=INK, font=font(26, True))
     stats = {}
     for i, (tag, _) in enumerate(FRAMES):
         x = 20 + (i % 2) * (tw + 20)
@@ -337,8 +341,7 @@ def room_panel(name, out, width):
         else:
             lab = "%s   weapon p90 L* %.1f  p50 %.1f  (%.1f %% of the screen)   hands p50 L* %s   room round it L* %s" % (
                 tag, w["L_p90"], w["L_p50"], w["cover_pct"], h.get("L_p50"), s.get("feed_ring_L"))
-        col = OK if (w.get("L_p90") or 0) >= 30 else BAD
-        d.text((x, y + th_ + 6), lab, fill=col, font=font(21))
+        d.text((x, y + th_ + 6), lab, fill=INK if w else BAD, font=font(21))
     return img, stats
 
 
@@ -347,8 +350,9 @@ def header(rep, width):
     d = ImageDraw.Draw(img)
     ok = rep["pass"]
     d.text((20, 12), "%s   gate v2: %s" % (rep["name"], "PASS" if ok else "FAIL"), fill=OK if ok else BAD, font=font(44, True))
-    d.text((20, 66), "measured on %s (astcenc %s; normals 4x4, others 6x6)   %s" % (
-        rep["measured_on"], rep.get("astcenc"), time.strftime("%Y-%m-%d %H:%M")), fill=DIM, font=font(20))
+    d.text((20, 66), "measured on %s (astcenc %s; shipped blocks %s)   room %s   %s" % (
+        rep["measured_on"], rep.get("astcenc"), ", ".join("%s %s" % (k.strip("_"), v) for k, v in rep.get("astc_blocks", {}).items()),
+        rep.get("room", {}).get("hdri"), time.strftime("%Y-%m-%d %H:%M")), fill=DIM, font=font(20))
     x, y = 20, 104
     for k, v in rep["checks"].items():
         lab, c = mark(v)
@@ -364,24 +368,41 @@ def header(rep, width):
 
 def footer(rep, width):
     t, b, m, l, w = rep["triangles"], rep["bake_error"], rep["texture_memory"], rep["lumpiness"], rep["wear"]
+    ir, ac, rp = rep.get("in_room_hip", {}), rep.get("aim_clean", {}), rep.get("rig_parts") or {}
+    nan = float("nan")
     lines = [
-        ("triangles LOD0 %d (max 15000), degenerate %d (collapsed %d, zero area %d), LODs %s" % (
-            t["lod0_tris"], t["degenerate_tris"], t["collapsed_tris"], t["zero_area_tris"], t["lod_tris"]), OK if t["pass"] else BAD),
-        ("bake error (normal z < 0.26): ASTC 4x4 %.3f%%, 6x6 %.3f%%, PNG %.3f%% (max 1%%)" % (
-            100 * b["area"].get("astc", float("nan")), 100 * b["area"].get("astc_today", float("nan")), 100 * b["area"]["png"]), OK if b["pass"] else BAD),
-        ("texture memory at ASTC (normals 4x4): %.1f MiB (today's 6x6 rule %.1f MiB, max 41)" % (m["total_mib"], m["total_mib_today"]), OK if m["pass"] else BAD),
-        ("lumpiness (low-passed 1.5 mm, 6 mm window, seen): p50 %s deg, area over 2 deg %s (measured on %s of the seen px)" % (
-            l["p50_deg_seen"], l["lumpy_area_seen"], l["measured_share_of_seen"]), OK if l["pass"] else BAD),
+        ("triangles LOD0 %d (max 15000), degenerate %d (short edge %d, zero area %d), slivers %d = %.1f %% (max %.0f %%), LODs %s" % (
+            t["lod0_tris"], t["degenerate_tris"], t["short_edge_tris"], t["zero_area_tris"], t["sliver_tris"],
+            100 * t["sliver_share"], 100 * t["sliver_share_max"], t["lod_tris"]), OK if t["pass"] else BAD),
+        ("bake error (normal z < 0.26): shipped ASTC %.3f%%, planned %.3f%%, PNG %.3f%% (max 1%%); skewed flat islands %d flagged, %d failing (%s)" % (
+            100 * b["area"].get("astc", nan), 100 * b["area"].get("astc_planned", nan), 100 * b["area"]["png"],
+            b["flagged_count"], b["failing_islands"], b["rule"]), OK if b["pass"] else BAD),
+        ("texture memory at the shipped ASTC blocks: %.1f MiB (the plan's blocks %.1f MiB, max 41)" % (m["total_mib"], m["total_mib_planned"]),
+         OK if m["pass"] else BAD),
+        ("lumpiness (low-passed 1.5 mm, 6 mm window in the island, 1 mm in from its rim, seen): p50 %s deg, area over 2 deg %s (measured on %s of the seen px, min %s)" % (
+            l["p50_deg_seen"], l["lumpy_area_seen"], l["measured_share_of_seen"], l.get("measured_share_min")), OK if l["pass"] else BAD),
         ("wear in the hand-contact zone (%s): %s cm2, worn %s vs %s elsewhere (x%s), polish %s roughness" % (
             w.get("contact_source"), w.get("contact_cm2"), w.get("worn_share_contact"), w.get("worn_share_elsewhere"),
             w.get("enrichment"), w.get("polish_rough_delta")), OK if w["pass"] else BAD),
-        ("high-frequency normal: %s of the seen pixels on finishes that reach their minimum; seen screen pixels hip %d, aim %d" % (
-            rep["hf_normal"].get("seen_share_meeting_min"), rep["seen"].get("hip", 0), rep["seen"].get("aim", 0)),
-         OK if rep["hf_normal"].get("pass") else BAD),
+        ("sight picture (aim view, %s of the screen height round the centre): mean |dL*| %s (max %s), metal through the coating %s (max %s)" % (
+            ac.get("radius_frac"), ac.get("mean_abs_dL"), ac.get("dL_max"), ac.get("metal_share"), ac.get("metal_share_max")),
+         OK if ac.get("pass") else (DIM if ac.get("pass") is None else BAD)),
+        ("in room, hip: highlights p99 - p50 L* %s (min %s); weapon p10/p50/p90/p99 L* %s (Phase C target p90 %s); pairs on screen: %s" % (
+            ir.get("highlight_span"), ir.get("span_min"), ir.get("weapon_L_p10_p50_p90_p99"), ir.get("p90_Lstar_target"),
+            ";  ".join("%s/%s dL50 %.2f dL90 %.2f %s" % (p["a"], p["b"], p["dL50"], p["dL90"], {True: "ok", False: "FAIL", None: "not judged"}[p["pass"]])
+                       for p in ir.get("pairs", [])) or "none"), OK if ir.get("pass") else BAD),
+        ("rig vs the pack's moving parts: %s" % (rp.get("note") or ("; ".join("%s: %s" % (k, v.get("problem", "ok")) for k, v in rp.get("parts", {}).items()))),
+         OK if rp.get("pass") else (DIM if rp.get("pass") is None else BAD)),
+        ("high-frequency normal: %s of the seen pixels on finishes inside their range; seen screen pixels hip %d, aim %d (gloves occlude: %s)" % (
+            rep["hf_normal"].get("seen_share_meeting_min"), rep["seen"].get("hip", 0), rep["seen"].get("aim", 0),
+            ", ".join(rep["seen"].get("hands_occlude", [])) or "no"), OK if rep["hf_normal"].get("pass") else BAD),
         ("contrast pairs: " + ";  ".join("%s/%s dL* %.1f dR %.2f dC %.1f %s" % (p["a"], p["b"], p["dLstar"], p["dRough"], p["dChroma"],
-                                                                         "ok" if p["pass"] else "FAIL") for p in rep["contrast"]["pairs"]),
+                                                                         {True: "ok", False: "FAIL", None: "not judged"}[p["pass"]])
+                                         for p in rep["contrast"]["pairs"]),
          OK if rep["contrast"]["pass"] else BAD),
     ]
+    if rep["finish"].get("via_default"):
+        lines.append(("parts finished by the weapon's default only: " + ", ".join("%s %s" % kv for kv in rep["finish"]["via_default"].items()), WARN))
     if rep.get("warnings"):
         lines.append(("warnings (not gated): " + "; ".join(rep["warnings"]), WARN))
     probe = ImageDraw.Draw(Image.new("RGB", (8, 8)))
@@ -438,39 +459,39 @@ def board(name, th, rep, out):
 
 def main(argv):
     global REPO
-
-    def opt(flag, default=None):
-        return argv[argv.index(flag) + 1] if flag in argv else default
-
-    vals = {"--out", "--blender", "--room", "--tools-cache", "--samples", "--studio-samples", "--hdri", "--asset-root"}
-    pos, skip = [], False
-    for x in argv:
-        if skip:
-            skip = False
-            continue
-        if x in vals:
-            skip = True
-            continue
-        if not x.startswith("--"):
-            pos.append(x)
-    REPO = os.path.abspath(pos[0])
-    names = pos[1:]
-    out = os.path.abspath(opt("--out"))
+    th_path = os.path.join(os.path.dirname(HERE), "quality_gate_v2.json")
+    known = sorted(gate.load_thresholds(th_path)["weapons"])
+    ap = argparse.ArgumentParser(description="Review board of a weapon (see the module docstring).")
+    ap.add_argument("repo")
+    ap.add_argument("names", nargs="+", choices=known, metavar="Name", help="one of %s" % ", ".join(known))
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--blender", default=None, help="Blender's python (renders)")
+    ap.add_argument("--cc0", default=None, help="CC0 cache holding the room HDRI (default $ROOMFIRE_CC0)")
+    ap.add_argument("--tools-cache", default=None)
+    ap.add_argument("--samples", type=int, default=32)
+    ap.add_argument("--studio-samples", type=int, default=64)
+    ap.add_argument("--hdri", default=None, help="studio HDRI for the matched view")
+    ap.add_argument("--asset-root", default=None)
+    ap.add_argument("--force", action="store_true")
+    ap.add_argument("--no-renders", action="store_true")
+    a = ap.parse_args(argv)
+    REPO = os.path.abspath(a.repo)
+    out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
-    cache = opt("--tools-cache")
-    th = gate.load_thresholds(os.path.join(os.path.dirname(HERE), "quality_gate_v2.json"))
-    asset_root = os.path.abspath(opt("--asset-root", REPO))
-    args = {"force": "--force" in argv, "samples": int(opt("--samples", 32)), "studio_samples": int(opt("--studio-samples", 64)),
-            "hdri": opt("--hdri")}
+    cache = a.tools_cache
+    th = gate.load_thresholds(th_path)
+    asset_root = os.path.abspath(a.asset_root or REPO)
+    args = {"force": a.force, "samples": a.samples, "studio_samples": a.studio_samples, "hdri": a.hdri}
     work = os.path.join(out, "work")
+    room = gate.room_backdrop(th, work, a.cc0)
     results = {}
-    for name in names:
+    for name in a.names:
         root = gate.astc_root(REPO, asset_root, name, work, cache)
-        if "--no-renders" not in argv:
-            renders(name, th, root, out, opt("--blender"), opt("--room"), args)
-        hip = os.path.join(out, "%s_room_hip.json" % name)
+        if not a.no_renders:
+            renders(name, th, root, out, a.blender, room, args)
+        fp = {v: os.path.join(out, "%s_room_%s.json" % (name, v)) for v in ("hip", "aim")}
         rep = gate.gate(REPO, name, th, os.path.join(out, "gate"), work, cache=cache,
-                        fp_stats=hip if os.path.isfile(hip) else None, asset_root=asset_root)
+                        fp_stats={v: p for v, p in fp.items() if os.path.isfile(p)}, asset_root=asset_root)
         rep["_table"] = json.load(open(os.path.join(REPO, "tools", "art", "texture", "finishes.json")))
         path, stats = board(name, th, rep, out)
         rep.pop("_table")

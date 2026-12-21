@@ -1,5 +1,5 @@
 {
- "_doc": "Thresholds for tools/art/blender/quality_gate_v2.py (art pipeline v2). Every number has its reason next to it (keys starting with _why). Lengths in mm, areas as shares of the measured surface or in cm^2, angles in degrees, memory in MiB (2^20 bytes). The gate measures the maps after an ASTC round trip (normals 4x4, the rest 6x6). Calibration: the current CorvinAR7 (scripted, smooth, the best of the six) and WaspVK9 (generated mesh), baseline in the Phase B foundation run; see the _why entries for what each threshold had to separate.",
+ "_doc": "Thresholds for tools/art/blender/quality_gate_v2.py (art pipeline v2). Every number has its reason next to it (keys starting with _why). Lengths in mm, areas as shares of the measured surface or in cm^2, angles in degrees, memory in MiB (2^20 bytes). The gate measures the maps after an ASTC round trip at the blocks Assets/Roomfire/Editor/ArtImportRules.cs ships (today 6x6 for every map; the plan's 4x4 normal is reported next to it). Calibration: the current CorvinAR7 (scripted, smooth, the best of the six) and WaspVK9 (generated mesh), baseline in the Phase B foundation run, and the round 1 test bed (the v1 CorvinAR7 re-baked and composed by the v2 tools); see the _why entries for what each threshold had to separate.",
  "res": 2048,
  "_why_res": "Gate texel grid: 2048 is the mip a 2340 x 1080 screen samples on a 4K weapon at hip (receiver about 5 texels per mm at 2048, 4 to 6 screen pixels per mm at 0.3 to 0.45 m); a 2K map is measured at its own size.",
  "lod0_tris_max": 15000,
@@ -8,7 +8,9 @@
  "degenerate": {
   "weld_mm": 0.01,
   "min_area_mm2": 0.0001,
-  "_why": "A triangle with two corners within 0.01 mm collapses when Unity welds vertices; one under 0.0001 mm^2 has no usable normal or tangent and shades as a speck. The owner's bar is none (v1 counted 698 on CorvinAR7)."
+  "sliver_deg": 1.0,
+  "sliver_share_max": 0.03,
+  "_why": "One definition with the part kit (tools/art/blender/v2/meshcheck.py). Degenerate: shortest edge under 0.01 mm (the corners merge when Unity welds vertices; an edge test, so two corners on either side of a rounding cell are caught) or area under 0.0001 mm^2 (no usable normal or tangent: shades as a speck); none allowed (v1 counted 698 on CorvinAR7). Sliver: smallest angle under 1 degree, the long thin triangles of planar decimation fans that alias in shading and in the bake; at most 3 % of LOD0 (round 1 review: the kit's first lows had 22 % on the upper receiver)."
  },
  "silhouette": {
   "side_iou_min": 0.9,
@@ -20,7 +22,8 @@
  "hf_normal": {
   "sigma_mm": 1.0,
   "min_seen_share": 0.03,
-  "_why": "Minimum micro-normal strength per finish where the player looks: the seen-weighted median high-pass tilt must reach the finish's hp_tilt_deg_p50 lower bound in tools/art/texture/finishes.json (anodise 0.4, phosphate 1.0, polymer 0.8 to 1.0 degrees, measured on the CC0 micro-detail sources at 1 mm). sigma_mm 1.0 is the table's own definition. A finish under 3 % of the seen pixels (pins, small levers) is reported, not gated: its median is noise. Measured on the 4x4 ASTC normal, the plan's block (G21); the 6x6 and PNG figures are in the report."
+  "upper_factor": 1.5,
+  "_why": "Micro-normal strength per finish where the player looks: the seen-weighted median high-pass tilt must reach the finish's hp_tilt_deg_p50 lower bound in tools/art/texture/finishes.json (anodise 0.4, phosphate 1.0, polymer 0.8 to 1.0 degrees, measured on the CC0 micro-detail sources at 1 mm) and stay under 1.5 x its upper bound: over that the micro is noise or a lumpy bake passing the minimum (round 1 review: the bound was a warning only). Finishes marked patterned in the table (checkering, stipple: modelled or baked relief) are reported, not gated, either way. sigma_mm 1.0 is the table's own definition. A finish under 3 % of the seen pixels (pins, small levers) is reported, not gated: its median is noise. Measured on the normal at the shipped ASTC block; the plan's 4x4 and the PNG figures are in the report."
  },
  "finish": {
   "erode_px": 1,
@@ -56,16 +59,56 @@
   "window_mm": 6.0,
   "lumpy_deg": 2.0,
   "p50_deg_max": 0.45,
-  "lumpy_area_max": 0.18,
-  "_why": "v1's affine-residual measure (6 mm window, 2 degree lumpy level) on a normal map low-passed at 1.5 mm first, so stipple, grain and checkering (features under 2 mm) no longer count as lumps (weapon-art.md root cause 5: v1 punished micro detail). Seen-weighted (hip plus aim). Calibrated on the baseline: the smooth scripted CorvinAR7 measures p50 0.14 degrees and 12.7 % lumpy area, the generated WaspVK9's clay surface p50 0.73 and 20.8 %. p50 0.45 sits between them with room on both sides (v1's 0.8 passed the Wasp); 18 % lumpy area allows the Corvin's machined steps and bevels plus 40 % and still fails the Wasp. Either bound fails."
+  "lumpy_area_max": 0.33,
+  "window_min_valid": 0.5,
+  "rim_mm": 1.0,
+  "measured_share_min": 0.6,
+  "_why": "v1's affine-residual measure (6 mm window, 2 degree lumpy level) on a normal map low-passed at 1.5 mm first, so stipple, grain and checkering (features under 2 mm) no longer count as lumps (weapon-art.md root cause 5: v1 punished micro detail). Seen-weighted (hip plus aim). Round 1 (review M5: full windows only measured 38 % of the seen Corvin and 25 % of the Wasp): a window holds the texels of its own UV island only and needs half of them valid, and a texel is judged 1 mm inside its island's border, where bevels and fillets turn the surface (a step no affine fit follows; judged there, they made the smooth Corvin 28 % lumpy); the gate fails when under 60 % of the seen surface is measured, so a weapon cannot pass on what it hides from the measure. Calibrated on the baseline with this measure: the smooth scripted CorvinAR7 measures p50 0.21 degrees and 23.9 % lumpy area over 68 % of its seen surface, the generated WaspVK9's clay surface p50 2.58 and 57.2 % over 62 %. p50 0.45 sits between them with room on both sides; 33 % lumpy area allows the Corvin's machined steps plus 40 % and still fails the Wasp. Either bound fails."
  },
- "bake_error_area_max": 0.01,
- "_why_bake_error_area_max": "The plan's done criterion (bake error under 1 %): share of the surface whose decoded normal points sideways or inwards (blue < 0.63), v1's bake-health test.",
+ "bake": {
+  "broken_area_max": 0.01,
+  "flat_deg": 2.0,
+  "lowpass_mm": 3.0,
+  "lf_tilt_deg_max": 6.0,
+  "island_area_cm2": 1.0,
+  "island_seen_share": 0.002,
+  "_why": "Two tests (round 1 review M7: the first alone was blind to a 24.6 degree skew over the upper receiver's flank). Broken texels: the plan's done criterion (bake error under 1 %), share of the surface whose decoded normal points sideways or inwards (blue < 0.63), v1's bake-health test. Skewed islands: on a UV island whose low poly is flat (every face normal within 2 degrees of the island's mean) a correct bake is flat at low frequency, so a 3 mm low-passed tangent-space tilt over 6 degrees (twice the steepest machined draft on the receivers, 3 degrees) is a projection error: a ray that hit a neighbouring part or the wrong side of a fillet; islands of 1 cm^2 or 0.2 % of the seen pixels fail, smaller ones are listed. bake_masks.py's hit-distance and lateral-offset test (masks.json bake_error) catches the same at bake time."
+ },
  "texture_memory_mib_max": 41.0,
- "_why_texture_memory_mib_max": "A 4K weapon with BaseColor and MetallicSmoothness at ASTC 6x6 (9.5 MiB each with mips) and the normal at 4x4 (21.3 MiB) is 40.3 MiB: no fourth 4K map (occlusion goes in MetallicSmoothness.G, DECISIONS 75) and no 8K. With view-model art loaded on equip (critique G22) two weapons resident stay near 80 MiB.",
+ "_why_texture_memory_mib_max": "Counted at the blocks ArtImportRules.cs ships (astc.shipped_blocks: 6x6 for every map today, 9.5 MiB a 4K map with mips, 28.5 MiB for BaseColor, MetallicSmoothness and Normal); the plan's 4x4 normal (21.3 MiB) would make it 40.3 MiB, reported as total_mib_planned. 41 MiB leaves no fourth 4K map (occlusion goes in MetallicSmoothness.G, DECISIONS 75) and no 8K. With view-model art loaded on equip (critique G22) two weapons resident stay near 80 MiB.",
+ "room": {
+  "hdri": "anniversary_lounge",
+  "file": "anniversary_lounge_4k.hdr",
+  "sha256": "d9f32b1203688185b7603b911e73754c5ad2e93524a7d76ebf4efb849624942a",
+  "licence": "CC0-1.0",
+  "author": "Greg Zaal",
+  "page": "https://polyhaven.com/a/anniversary_lounge",
+  "yaw": 215.0,
+  "pitch": -8.0,
+  "hfov": 64.0,
+  "size": [2340, 1080],
+  "mean_luma": 0.311,
+  "_why": "The in-room backdrop is made, not found: a pinhole view (64 degrees across, the phone camera's landscape field) of a CC0 interior HDRI pinned by sha256 (tools/art/texture/room_plate.py; the HDRI comes from fetch_cc0.py's cache, library.json lists it for in-room lookdev), exposed so its mean sRGB luma is 0.311, the brightness of the scratch photo Phase A measured on, so the iOS estimate gives the same level (0.622). Yaw 215: a lived-in lounge with a wall, a window and a sofa behind the weapon and no printed text. The gate refuses to run the in-room check when the file is missing or its hash differs (round 1 review: the earlier unpinned photo could be a private one and changed between runs)."
+ },
  "in_room_hip": {
-  "p90_Lstar_min": 30.0,
-  "_why": "The plan's done criterion: weapon p90 L* at least 30 in the in-room hip shot (fp_preview, the game's shader maths, iOS estimate, the reference room photo, hands on, ASTC-decoded maps). Phase A round 2 measured 10 to 15 on every weapon: a near-black cut-out."
+  "span_min": 12.0,
+  "min_px": 1500,
+  "dL50_min": 1.0,
+  "dL90_min": 2.0,
+  "p90_Lstar_target": 30.0,
+  "_why": "DECISIONS (in-room readability): the absolute bar (weapon p90 L* at least 30) is a lighting outcome, not an art one. Under the iOS estimate of an ordinary room (level 0.62) finish-correct black anodise (albedo 0.05 to 0.07) renders near L* 8 at the median and 12 to 14 at p90 whatever the maps do: Phase A measured 10 to 15 on every weapon, the composed test bed 13.6 on this room and 14.2 with no smoothness cap and a photo probe. It stays as p90_Lstar_target, reported, for Phase C (lighting) to reach. What the art must give is form a dark finish can show: highlights, weapon L* p99 minus p50 at least 12 (the speculars and lit edges; the v1 CorvinAR7 the audit called a near-black cut-out measures 11.6 on this room, the composed test bed 14.7, the v1 WaspVK9 16.8), and every judged finish pair on the weapon apart on screen where both have 1500 pixels: median L* 1.0 or p90 L* 2.0 apart (gloss shows in the highlights; the v1 WaspVK9's frame and slide, the same black at the same gloss, measure 0.2 and 1.15 and fail)."
+ },
+ "aim_clean": {
+  "radius_frac": 0.18,
+  "dL_max": 2.0,
+  "metal_share_max": 0.002,
+  "_why": "The sight picture (round 1 review M3/M6): the aim view puts the rear-sight ears and aperture, the charging handle and the rail's rear on the screen centre, where the player looks for the whole of an aimed fight; wear there reads as a broken sight. Texels the aim view shows within 18 % of the screen height of the centre must stay within 2 L* of their part's median on average (the v1 CorvinAR7, clean, 0.15; the round 0 test bed with chips down the ears 2.23) and show no metal through a dielectric coating (at most 0.2 %; the test bed 2.3 %)."
+ },
+ "rig_parts": {
+  "pivot_mm": 3.0,
+  "axis_deg": 5.0,
+  "travel_rel": 0.1,
+  "_why": "Every moving part the reference pack measured (parts.json moves true, animated in game) must be a rig part with a node, its pivot within 3 mm of the pack's (the pack's own pivot confidence is 1 to 2 mm on measured parts), its axis within 5 degrees and its travel within 10 % (round 1 review S3: the rig was never checked against the pack)."
  },
  "weapons": {
   "CorvinAR7": {
