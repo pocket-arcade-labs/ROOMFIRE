@@ -45,9 +45,9 @@
    "takedown_btn_r": [1, 0, 0]
   },
   "zones": [
-   {"name": "front sight dot", "finish": "sight_paint", "a": [0, 46.65, 100.6], "b": [0, 46.65, 102.4], "radius_mm": 1.05, "parts": ["slide"]},
-   {"name": "rear sight dot, right", "finish": "sight_paint", "a": [4.4, 46.9, -58.6], "b": [4.4, 46.9, -56.4], "radius_mm": 1.05, "parts": ["rear_sight"]},
-   {"name": "rear sight dot, left", "finish": "sight_paint", "a": [-4.4, 46.9, -58.6], "b": [-4.4, 46.9, -56.4], "radius_mm": 1.05, "parts": ["rear_sight"]},
+   {"name": "front sight dot", "finish": "sight_paint", "a": [0, 46.65, 100.6], "b": [0, 46.65, 102.4], "radius_mm": 0.95, "parts": ["slide"]},
+   {"name": "rear sight dot, right", "finish": "sight_paint", "a": [4.4, 46.9, -58.6], "b": [4.4, 46.9, -56.4], "radius_mm": 0.95, "parts": ["rear_sight"]},
+   {"name": "rear sight dot, left", "finish": "sight_paint", "a": [-4.4, 46.9, -58.6], "b": [-4.4, 46.9, -56.4], "radius_mm": 0.95, "parts": ["rear_sight"]},
    {"name": "fire dot, right (shows with the safety up)", "finish": "sight_paint", "variant": "marking_red", "a": [12.6, 25.1, -58.7], "b": [14.3, 25.1, -58.7], "radius_mm": 1.6, "parts": ["slide"]},
    {"name": "fire dot, left", "finish": "sight_paint", "variant": "marking_red", "a": [-14.3, 25.1, -58.7], "b": [-12.6, 25.1, -58.7], "radius_mm": 1.6, "parts": ["slide"]}
   ],
@@ -62,12 +62,18 @@
    {"name": "hammer and trigger pivots", "a": [0, 15, -69], "b": [0, 6, -6], "radius_mm": 6, "strength": 0.3}
   ],
   "rub": [
-   {"name": "slide serrations, racked, right", "a": [13.5, 27, -45], "b": [13.5, 27, -7], "radius_mm": 7, "strength": 0.8, "parts": ["slide"]},
-   {"name": "slide serrations, racked, left", "a": [-13.5, 27, -45], "b": [-13.5, 27, -7], "radius_mm": 7, "strength": 0.8, "parts": ["slide"]},
+   {"name": "slide serrations, racked, right", "a": [13.5, 27, -45], "b": [13.5, 27, -7], "radius_mm": 7, "strength": 0.8, "parts": ["slide"], "polish": true},
+   {"name": "slide serrations, racked, left", "a": [-13.5, 27, -45], "b": [-13.5, 27, -7], "radius_mm": 7, "strength": 0.8, "parts": ["slide"], "polish": true},
    {"name": "slide and dust cover front (holster)", "a": [0, 28, 96], "b": [0, 28, 112], "radius_mm": 16, "strength": 0.9},
-   {"name": "slide top edges (holster)", "a": [0, 43, -60], "b": [0, 43, 112], "radius_mm": 8, "strength": 0.4, "parts": ["slide"]},
+   {"name": "slide top edges (holster)", "a": [0, 43, -60], "b": [0, 43, 112], "radius_mm": 14, "strength": 0.7, "parts": ["slide"]},
+   {"name": "open top edges (ejection, cleaning rod, holster)", "a": [0, 37, -3], "b": [0, 37, 98], "radius_mm": 20, "strength": 0.7, "parts": ["slide"]},
+   {"name": "slide rear face edges (racked from behind)", "a": [0, 25, -78], "b": [0, 45, -78], "radius_mm": 20, "strength": 0.6, "parts": ["slide"]},
+   {"name": "frame rail edges under the slide (finish worn through on the sharp edges)", "a": [0, 21, -75], "b": [0, 21, 111], "radius_mm": 18, "strength": 0.6, "parts": ["frame"]},
+   {"name": "trigger guard bottom and front edges", "a": [0, -30, -25], "b": [0, -30, 26], "radius_mm": 6, "strength": 0.7, "parts": ["frame"]},
+   {"name": "muzzle crown (holster, rubbed bright)", "a": [0, 35, 114], "b": [0, 35, 121], "radius_mm": 9, "strength": 1.0, "parts": ["barrel"]},
+   {"name": "front strap grooves, gripped", "a": [0, -40, -38], "b": [0, -80, -48], "radius_mm": 9, "strength": 0.6, "parts": ["frame"], "polish": true},
    {"name": "magazine well mouth", "a": [0, -81.4, -84], "b": [0, -81.4, -40], "radius_mm": 8, "strength": 0.8},
-   {"name": "trigger guard front, support finger", "a": [0, -12, 14], "b": [0, -30, 30], "radius_mm": 8, "strength": 0.5},
+   {"name": "trigger guard front grooves, support finger", "a": [0, -12, 14], "b": [0, -30, 30], "radius_mm": 8, "strength": 0.5, "parts": ["frame"], "polish": true},
    {"name": "backstrap heel and grip bottom (holster, drops)", "a": [0, -65, -97], "b": [0, -82, -92], "radius_mm": 10, "strength": 0.5},
    {"name": "safety levers, worked by the thumb", "parts": ["safety"], "strength": 0.7},
    {"name": "trigger face", "parts": ["trigger"], "strength": 0.6},
@@ -83,6 +89,15 @@
    {"text": "WV9-04173", "center": [12.9, 11.0, 74.0], "right": [0, 0, 1], "up": [0, 1, 0], "height_mm": 1.9, "depth_mm": 0.04, "parts": ["frame"], "reach_mm": 3},
    {"text": "WV9-04173", "center": [-12.9, 11.0, 74.0], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 1.9, "depth_mm": 0.04, "parts": ["frame"], "reach_mm": 3}
   ],
-  "font": "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf"
+  "font": "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf",
+  "roughness": {
+   "resin_coat": 0.59,
+   "anod_type2": 0.39,
+   "phosphate": 0.82
+  },
+  "_why_roughness": "The slide's matte resin coat and the frame's satin anodise are both near-black: they part by sheen (round 1 review: every finish rendered as one grey clay at 0.52 / 0.44). Both inside finishes.json's ranges.",
+  "crest": [
+   {"_why": "handling polish on the convex edges the hip view sees (slide and frame flats meet at radiused edges the edge-wear pass does not find): a dark finish shows its form on a phone by these speculars; in-room highlight span 12.0 without it, the gate's minimum", "parts": ["slide", "frame"], "band_mm": [1.5, 3.0], "rough_delta": 0.18, "lift": 0.6, "lift_to": 0.09, "strength": 1.0}
+  ]
  }
 }
