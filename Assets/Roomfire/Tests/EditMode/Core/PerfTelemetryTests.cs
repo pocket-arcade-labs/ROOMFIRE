@@ -113,6 +113,45 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void AccumulatorCountsLateFramesAndThePacingSpread()
+        {
+            var acc = new FrameAccumulator();
+            // 16.7 and 33.3 ms in turn at a 60 fps target: 40 fps, every long frame late (over 20 ms)
+            // and a hitch (over 25 ms), and a spread of 8.3 ms round the 25 ms mean.
+            for (int i = 0; i < 20; i++)
+            {
+                acc.AddFrame(1f / 60f, 0, 0, 0, 0, 60f);
+                acc.AddFrame(1f / 30f, 0, 0, 0, 0, 60f);
+            }
+            var s = TelemetrySample.Empty;
+            acc.Flush(ref s);
+            Assert.That(s.Fps, Is.EqualTo(40f).Within(0.01f));
+            Assert.That(s.LateFrames, Is.EqualTo(20f));
+            Assert.That(s.Hitches, Is.EqualTo(20f));
+            Assert.That(s.FrameMsSd, Is.EqualTo(8.333f).Within(0.01f));
+            // 22 ms frames miss a 60 Hz slot without being hitches; even 16.7 ms frames spread nothing.
+            for (int i = 0; i < 10; i++) acc.AddFrame(0.022f, 0, 0, 0, 0, 60f);
+            for (int i = 0; i < 30; i++) acc.AddFrame(1f / 60f, 0, 0, 0, 0, 60f);
+            acc.Flush(ref s);
+            Assert.That(s.LateFrames, Is.EqualTo(10f));
+            Assert.That(s.Hitches, Is.EqualTo(0f));
+            for (int i = 0; i < 60; i++) acc.AddFrame(1f / 60f, 0, 0, 0, 0, 60f);
+            acc.Flush(ref s);
+            Assert.That(s.LateFrames, Is.EqualTo(0f));
+            Assert.That(s.FrameMsSd, Is.EqualTo(0f).Within(0.01f));
+            // At a 30 fps target 33 ms is on time; frames without a target count no late frames.
+            for (int i = 0; i < 30; i++) acc.AddFrame(1f / 30f, 0, 0, 0, 0, 30f);
+            acc.Flush(ref s);
+            Assert.That(s.LateFrames, Is.EqualTo(0f));
+            acc.AddFrame(0.05f, 0, 0, 0, 0);
+            acc.AddFrame(0.05f, 0, 0, 0, 0);
+            acc.Flush(ref s);
+            Assert.That(float.IsNaN(s.LateFrames), Is.True);
+            acc.Flush(ref s);
+            Assert.That(float.IsNaN(s.FrameMsSd), Is.True);
+        }
+
+        [Test]
         public void TimeKeepsItsSecondsInALongSoak()
         {
             var log = new PerfTelemetry(2);

@@ -57,6 +57,15 @@ namespace Roomfire.Core
         public float Battery;
         /// <summary>The platform's thermal status as reported (Android PowerManager 0-6, iOS NSProcessInfo 0-3; see the export header).</summary>
         public float Thermal;
+        /// <summary>
+        /// Frames in the second longer than <see cref="FrameAccumulator.LateFactor"/> times the target frame
+        /// time: missed display slots. A 60 fps game on a 90 Hz panel that alternates one and two slots
+        /// (11.1 and 22.2 ms) still averages 60 fps, and its long frames are 1.33 target frames, under a
+        /// hitch's 1.5; these count them (format 3, DECISIONS 108).
+        /// </summary>
+        public float LateFrames;
+        /// <summary>Standard deviation of the second's frame times (ms): uneven pacing at a steady mean.</summary>
+        public float FrameMsSd;
 
         /// <summary>Every field NaN (nothing reported) and the enums at None.</summary>
         public static TelemetrySample Empty
@@ -80,9 +89,11 @@ namespace Roomfire.Core
     {
         /// <summary>A frame longer than this many target frame times is a hitch.</summary>
         public const float HitchFactor = 1.5f;
+        /// <summary>A frame longer than this many target frame times missed its display slot (late).</summary>
+        public const float LateFactor = 1.2f;
 
-        private int _frames, _cpuN, _gpuN, _hitches;
-        private double _seconds, _cpu, _cpuMain, _cpuRender, _gpu, _maxMs;
+        private int _frames, _cpuN, _gpuN, _hitches, _late, _targeted;
+        private double _seconds, _sumSqMs, _cpu, _cpuMain, _cpuRender, _gpu, _maxMs;
 
         public int Frames => _frames;
         public double Seconds => _seconds;
@@ -90,12 +101,15 @@ namespace Roomfire.Core
         /// <summary>
         /// One frame, as <see cref="AddFrame(float, double, double, double, double)"/>, counted as a hitch
         /// when it is longer than <see cref="HitchFactor"/> frames at <paramref name="targetFps"/> (60 when
-        /// not positive).
+        /// not positive) and as late when longer than <see cref="LateFactor"/> frames.
         /// </summary>
         public void AddFrame(float dt, double cpuMs, double cpuMainMs, double cpuRenderMs, double gpuMs, float targetFps)
         {
             AddFrame(dt, cpuMs, cpuMainMs, cpuRenderMs, gpuMs);
-            if (dt > HitchFactor / (targetFps > 0f ? targetFps : 60f)) _hitches++;
+            float frame = 1f / (targetFps > 0f ? targetFps : 60f);
+            _targeted++;
+            if (dt > HitchFactor * frame) _hitches++;
+            if (dt > LateFactor * frame) _late++;
         }
 
         /// <summary>One frame: its length in seconds and FrameTimingManager's times in ms (NaN or 0 when not reported).</summary>
@@ -103,6 +117,7 @@ namespace Roomfire.Core
         {
             _frames++;
             _seconds += dt;
+            _sumSqMs += dt * 1000.0 * (dt * 1000.0);
             if (dt * 1000.0 > _maxMs) _maxMs = dt * 1000.0;
             if (cpuMs > 0)
             {
@@ -128,6 +143,14 @@ namespace Roomfire.Core
             s.CpuRenderMs = _cpuN > 0 ? (float)(_cpuRender / _cpuN) : float.NaN;
             s.GpuMs = _gpuN > 0 ? (float)(_gpu / _gpuN) : float.NaN;
             s.Hitches = _frames > 0 ? _hitches : float.NaN;
+            s.LateFrames = _targeted > 0 ? _late : float.NaN;
+            if (_frames > 1)
+            {
+                double mean = _seconds * 1000.0 / _frames;
+                double variance = _sumSqMs / _frames - mean * mean;
+                s.FrameMsSd = (float)Math.Sqrt(variance > 0 ? variance : 0);
+            }
+            else s.FrameMsSd = float.NaN;
             this = default;
         }
     }
@@ -139,8 +162,8 @@ namespace Roomfire.Core
     /// </summary>
     public sealed class PerfTelemetry
     {
-        /// <summary>The export's format: 2 added the last five columns (measured camera rate, hitches, refresh, battery, thermal).</summary>
-        public const string Format = "roomfire-telemetry/2";
+        /// <summary>The export's format: 2 added five columns (measured camera rate, hitches, refresh, battery, thermal); 3 the late frames and the frame-time deviation.</summary>
+        public const string Format = "roomfire-telemetry/3";
 
         /// <summary>Column names of each row, in <see cref="Get"/> order.</summary>
         public static readonly string[] Columns =
@@ -151,6 +174,7 @@ namespace Roomfire.Core
             "source", "kind", "levelTarget", "level", "light", "lightR", "lightG", "lightB", "darkness", "reflection", "probeShare",
             "cameraFps", "targetFps", "exposureMs", "exposureOffset", "levelRaw",
             "cameraFpsMeasured", "hitches", "refreshHz", "battery", "thermal",
+            "lateFrames", "frameMsSd",
         };
 
         private readonly TelemetrySample[] _ring;
@@ -237,6 +261,8 @@ namespace Roomfire.Core
                 case 43: return s.RefreshHz;
                 case 44: return s.Battery;
                 case 45: return s.Thermal;
+                case 46: return s.LateFrames;
+                case 47: return s.FrameMsSd;
                 default: throw new ArgumentOutOfRangeException(nameof(column));
             }
         }
@@ -292,6 +318,8 @@ namespace Roomfire.Core
                 case 43: s.RefreshHz = v; break;
                 case 44: s.Battery = v; break;
                 case 45: s.Thermal = v; break;
+                case 46: s.LateFrames = v; break;
+                case 47: s.FrameMsSd = v; break;
                 default: throw new ArgumentOutOfRangeException(nameof(column));
             }
         }
@@ -380,6 +408,7 @@ namespace Roomfire.Core
             sb.Append("[ROOMFIRE] telemetry t=").Append(F(s.Time, "0")).Append(" fps=").Append(F(s.Fps, "0.0"))
               .Append(" max=").Append(F(s.FrameMsMax, "0.0")).Append("ms cpu=").Append(F(s.CpuMs, "0.0"))
               .Append(" gpu=").Append(F(s.GpuMs, "0.0")).Append(" hitches=").Append(F(s.Hitches, "0"))
+              .Append(" late=").Append(F(s.LateFrames, "0")).Append(" sd=").Append(F(s.FrameMsSd, "0.0"))
               .Append(" cam=").Append(F(s.CameraFps, "0")).Append("/").Append(F(s.CameraFpsMeasured, "0"))
               .Append(" hz=").Append(F(s.RefreshHz, "0")).Append(" bat=").Append(F(s.Battery, "0.00"))
               .Append(" therm=").Append(F(s.Thermal, "0"))

@@ -46,6 +46,7 @@ namespace Roomfire.CameraRig
         private string _status = "";
         private float _statusUntil;
         private int _cameraFrames;
+        private long _lastCameraStamp = long.MinValue;
         private float _lastSampleAt;
         private bool _skipFrame;
         private Action<ARCameraFrameEventArgs> _onCameraFrame;
@@ -79,12 +80,34 @@ namespace Roomfire.CameraRig
             if (_camera != null && _onCameraFrame != null) _camera.frameReceived -= _onCameraFrame;
         }
 
-        private void OnCameraFrame(ARCameraFrameEventArgs args) => _cameraFrames++;
+        /// <summary>
+        /// Counts a camera frame only when its timestamp moves: ARCameraManager raises frameReceived in
+        /// every Update in which the session reports a latest frame, which can be the same camera image
+        /// again when the game runs faster than the camera, so a 30 Hz camera at 60 fps could read as
+        /// 60. Without a timestamp every event counts.
+        /// </summary>
+        private void OnCameraFrame(ARCameraFrameEventArgs args)
+        {
+            if (args.timestampNs.HasValue)
+            {
+                long stamp = args.timestampNs.Value;
+                if (stamp == _lastCameraStamp) return;
+                _lastCameraStamp = stamp;
+            }
+            _cameraFrames++;
+        }
 
-        /// <summary>The first frame after a resume spans the whole pause: it is not a frame time.</summary>
+        /// <summary>
+        /// The first frame after a resume spans the whole pause: it is not a frame time. The camera count
+        /// and its second start again at the resume, so the first sample is not frames-before-the-pause
+        /// over a span that includes it.
+        /// </summary>
         private void OnApplicationPause(bool paused)
         {
-            if (!paused) _skipFrame = true;
+            if (paused) return;
+            _skipFrame = true;
+            _cameraFrames = 0;
+            _lastSampleAt = Time.realtimeSinceStartup;
         }
 
         private void Awake()
@@ -204,7 +227,7 @@ namespace Roomfire.CameraRig
                 case 3:
                     AccessibilitySettings.ReduceFlashing = !AccessibilitySettings.ReduceFlashing;
                     _overlay.SetFlashLabel(AccessibilitySettings.ReduceFlashing);
-                    SetStatus("Reduce flashing " + (AccessibilitySettings.ReduceFlashing ? "on: no muzzle light or glow" : "off"));
+                    SetStatus("Reduce flashing " + (AccessibilitySettings.ReduceFlashing ? "on: a steady flash, no light or glow" : "off"));
                     break;
             }
         }
@@ -278,6 +301,8 @@ namespace Roomfire.CameraRig
             Add("refreshHz", Screen.currentResolution.refreshRateRatio.value.ToString("0.##", CultureInfo.InvariantCulture));
             Add("hitchMs", (1000f * FrameAccumulator.HitchFactor / (Application.targetFrameRate > 0 ? Application.targetFrameRate : 60))
                 .ToString("0.0", CultureInfo.InvariantCulture));
+            Add("lateMs", (1000f * FrameAccumulator.LateFactor / (Application.targetFrameRate > 0 ? Application.targetFrameRate : 60))
+                .ToString("0.0", CultureInfo.InvariantCulture));
             Add("thermalScale", DeviceThermal.Scale);
             Add("reduceFlashing", AccessibilitySettings.ReduceFlashing ? "on" : "off");
             if (_frameRate != null)
@@ -296,7 +321,8 @@ namespace Roomfire.CameraRig
             }
             Add("arState", ARSession.state.ToString());
             Add("units", "ms for times; lumens, brightness 0-1, cct in K as reported; source 0 none 1 lumens 2 brightness 3 main-light; kind 0 none 1 level 2 full; " +
-                         "cameraFps the configuration's rate, cameraFpsMeasured the frames delivered; hitches frames over hitchMs; battery 0-1; thermal as thermalScale");
+                         "cameraFps the configuration's rate, cameraFpsMeasured the new camera images delivered; hitches frames over hitchMs; lateFrames frames over lateMs; " +
+                         "frameMsSd the frame times' standard deviation; battery 0-1; thermal as thermalScale");
             return h;
         }
 
@@ -308,6 +334,7 @@ namespace Roomfire.CameraRig
             t.Length = 0;
             t.Append("TELEMETRY  ").Append(_log.Count).Append(" s kept   four fingers 1.5 s to hide\n");
             t.Append("fps ").Append(PerfTelemetry.F(s.Fps, "0.0")).Append("   hitches ").Append(PerfTelemetry.F(s.Hitches, "0"))
+             .Append("   late ").Append(PerfTelemetry.F(s.LateFrames, "0")).Append("   sd ").Append(PerfTelemetry.F(s.FrameMsSd, "0.0"))
              .Append("   worst ").Append(PerfTelemetry.F(s.FrameMsMax, "0.0"))
              .Append(" ms   cpu ").Append(PerfTelemetry.F(s.CpuMs, "0.0")).Append(" (main ").Append(PerfTelemetry.F(s.CpuMainMs, "0.0"))
              .Append(", render ").Append(PerfTelemetry.F(s.CpuRenderMs, "0.0")).Append(")   gpu ").Append(PerfTelemetry.F(s.GpuMs, "0.0")).Append(" ms\n");
