@@ -25,9 +25,10 @@ namespace Roomfire.Tests.UiV2
     ///
     /// The numbers after the file name are the base64 length and the PNG byte count, so a truncated log
     /// is caught. The 2340x1080 phone is also rendered at LARGE and LARGEST text, in RTL and in RTL at
-    /// LARGE and LARGEST (gallery_lobby_2340x1080_xl_rtl.png), and the 1334x750 phone at LARGE and
-    /// LARGEST, the tightest fits. At LARGEST each page whose scroll views overflow is captured a second
-    /// time scrolled to the end (gallery_modes_2340x1080_xl_end.png), so the rows below the fold are seen. The test
+    /// LARGE and LARGEST (gallery_lobby_2340x1080_xl_rtl.png), and the 1334x750 phone at LARGE, LARGEST
+    /// and LARGEST in RTL, the tightest fits. At LARGE and LARGEST each page whose scroll views overflow is
+    /// captured a second time scrolled to the end (gallery_modes_2340x1080_xl_end.png), so the rows below
+    /// the fold, and the top edge at the end, are seen. The test
     /// fails only if the gallery can't load, renders nothing at all, or a page stops advancing frames
     /// (a watchdog, not the 15-minute timeout); without a graphics device it is inconclusive.
     /// </summary>
@@ -52,11 +53,12 @@ namespace Roomfire.Tests.UiV2
         };
 
         /// <summary>What is rendered: (size index, variant index, also scrolled to the end). Every variant
-        /// on the wide phone; the default, LARGE and LARGEST on the small one; scrolled at LARGEST.</summary>
+        /// on the wide phone; the default, LARGE, LARGEST and LARGEST in RTL on the small one; scrolled at
+        /// LARGE and LARGEST (rows hide below the fold from LARGE on).</summary>
         private static readonly (int Size, int Variant, bool Scrolled)[] Plan =
         {
-            (0, 0, false), (0, 1, false), (0, 2, true), (0, 3, false), (0, 4, false), (0, 5, true),
-            (1, 0, false), (1, 1, false), (1, 2, true),
+            (0, 0, false), (0, 1, true), (0, 2, true), (0, 3, false), (0, 4, false), (0, 5, true),
+            (1, 0, false), (1, 1, true), (1, 2, true), (1, 5, false),
         };
 
         /// <summary>Builds the v2 font assets in the editor first, if they are missing (reflection: the editor assembly is not referenced).</summary>

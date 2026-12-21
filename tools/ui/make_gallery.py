@@ -23,7 +23,12 @@ def w(span):
     return f"rf-w-{span}"
 
 
-def band(n, total, title, utils=""):
+def band(n, total, title, utils="", eyebrow=None):
+    """The page's top band. A page with its own eyebrow (the screen's real one, rf-gal-band--own) keeps it on
+    a device too, where RfGalleryHost names the page and the variant in every other eyebrow."""
+    if eyebrow:
+        return (f'<rf:RfTopBand class="rf-gal-band rf-gal-band--own" nav="Back" eyebrow="{eyebrow}" title="{title}">'
+                f"{utils}</rf:RfTopBand>")
     return (f'<rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · {n} of {total}" title="{title}">'
             f"{utils}</rf:RfTopBand>")
 
@@ -34,10 +39,10 @@ FSI, PDI = "&#x2068;", "&#x2069;"  # first-strong isolate: how UiText.Name wraps
 MAYA = FSI + "מאיה" + PDI
 
 
-def page(name, title, body, utils="", cls="", overlay=""):
+def page(name, title, body, utils="", cls="", overlay="", eyebrow=None):
     """A gallery page. <overlay> goes on top of the whole page, band included, as RfShell's overlay layer
     sits on top of the screens and the chrome."""
-    PAGES.append((name, title, body, utils, cls, overlay))
+    PAGES.append((name, title, body, utils, cls, overlay, eyebrow))
 
 
 def st(item, caption, cls=""):
@@ -95,7 +100,7 @@ page("tags", "Tags, notices, toasts", f"""
   </ui:VisualElement>
   <ui:VisualElement class="{w(6)}">
     <rf:RfToastHost class="rf-gal-inline" preview-text="Dana and 2 others joined" />
-    <rf:RfToastHost class="rf-gal-inline rf-gal-mt" preview-text="Phone is hot" preview-detail="Effects lowered. Take a break soon." preview-warn="true" />
+    <rf:RfToastHost class="rf-gal-inline rf-gal-mt" preview-text="Phone is hot" preview-detail="Effects lowered. Take a break." preview-warn="true" />
     <rf:RfToastHost class="rf-gal-inline rf-gal-mt" preview-text="{MAYA} joined" />
   </ui:VisualElement>
 </ui:VisualElement>
@@ -115,7 +120,7 @@ page("lobby", "Lobby", f"""
   <ui:VisualElement class="rf-gal-room">
     <rf:RfArPlate class="rf-gal-at" style="left: 10%; top: 40px;" player="Yoav" team="Ally" status="Syncing" sync="7" stem="64" />
     <rf:RfArPlate class="rf-gal-at" style="right: 4%; top: 150px;" player="Dana" team="Enemy" status="AtBase" stem="96" />
-    <rf:RfArPlate class="rf-gal-at" style="left: 27%; top: 250px;" player="Gal" team="Enemy" mvp="true" />
+    <rf:RfArPlate class="rf-gal-at rf-gal-at--gal" player="Gal" team="Enemy" mvp="true" />
   </ui:VisualElement>
   <ui:VisualElement class="rf-gal-seats">
     <rf:RfTeamHeader team="Enemy" team-name="Bravo" count="3/4" />
@@ -222,22 +227,29 @@ def lobby_screen(primary='<rf:RfButton class="rf-w-3 rf-gal-primary rf-gal-chrom
 """
 
 
-page("lobby-screen", "Noa's room", lobby_screen(), utils=LOBBY_UTILS)
+# The band carries the screen's real eyebrow (lobby_v2): at LARGEST it wraps, the room code whole.
+HOSTING = "You are hosting · room K7Q 2PX"
+page("lobby-screen", "Noa's room", lobby_screen(), utils=LOBBY_UTILS, eyebrow=HOSTING)
 
 # 5, 6. The same screen under a dialog and under the pause sheet, in RfShell's layer order: the overlay
 # layer is the focus scrim over the screen's UI and its chrome (the veil under the screens only dims
 # the camera), and only the card moves. The dead primary under it is dimmed with everything else.
-page("lobby-dialog", "Noa's room · a dialog", lobby_screen(), utils=LOBBY_UTILS, overlay="""
+page("lobby-dialog", "Noa's room", lobby_screen(), utils=LOBBY_UTILS, eyebrow=HOSTING, overlay="""
 <rf:RfDialog class="rf-overlay--on" title="Close the room?" body="Everyone goes back home. Their kits and names stay." action="Close room" />
 """)
-page("lobby-sheet", "Noa's room · the pause sheet", lobby_screen(), utils=LOBBY_UTILS, overlay="""
+# The pause sheet (pause_v2): the match keeps running, so it never says PAUSED. It runs from the screen's
+# reading edge to the primary's column (RfShell.ShowSheet frames it on the grid: the safe inset and the
+# 32 margin outside its content, the top band's top and the action bar's bottom), so RESUME, the accent
+# primary, sits where the persistent primary sat, under the thumb, and covers it whole.
+page("lobby-sheet", "Noa's room", lobby_screen(), utils=LOBBY_UTILS, eyebrow=HOSTING, overlay="""
 <ui:VisualElement class="rf-sheet-layer rf-overlay--on">
   <ui:VisualElement class="rf-plate rf-plate--solid rf-gal-pause">
-    <ui:Label class="rf-t-eyebrow" text="TEAM DEATHMATCH · 4:12 LEFT" />
-    <ui:Label class="rf-t-title rf-gal-pause__title" text="PAUSED" />
-    <rf:RfButton variant="Primary" icon="play" text="Resume" />
-    <rf:RfButton class="rf-gal-mt" variant="Secondary" icon="settings" text="Settings" />
+    <ui:Label class="rf-t-eyebrow" text="MENU · MATCH RUNNING" />
+    <ui:Label class="rf-t-title rf-gal-pause__title" text="TEAM DEATHMATCH" />
+    <ui:Label class="rf-t-body" text="4:12 left. You can still be hit." />
+    <rf:RfButton class="rf-gal-pause__first" variant="Secondary" icon="settings" text="Settings" />
     <rf:RfButton class="rf-gal-mt" variant="Tertiary" icon="exit" text="Leave match" />
+    <rf:RfButton class="rf-gal-pause__resume" variant="Primary" icon="play" text="Resume" />
   </ui:VisualElement>
 </ui:VisualElement>
 """)
@@ -251,7 +263,7 @@ def mode_page(name, title, guest):
              '<ui:Label class="rf-t-body rf-gal-ml12" text="Set by NOA (host)" /></ui:VisualElement>') if guest else ""
     utils = ""
     page(name, title, f"""
-<ui:VisualElement class="rf-gal-row rf-gal-top">
+<ui:VisualElement class="rf-gal-row rf-gal-top rf-gal-fill">
   <ui:VisualElement class="rf-gal-modesbox">
   <ui:ScrollView class="rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
   <ui:VisualElement class="rf-gal-wrap">
@@ -337,7 +349,7 @@ page("armoury", "Armoury", f"""
 # 8. Settings: vertical tabs and list rows with every control, in a scroll view. Controls share one
 # column (one left edge); toggles sit at its end.
 page("settings", "Settings", f"""
-<ui:VisualElement class="rf-gal-row rf-gal-top">
+<ui:VisualElement class="rf-gal-row rf-gal-top rf-gal-fill">
   <rf:RfTabList class="{w(3)}" tabs="Controls:aim|Audio:volume|Accessibility:access|Privacy:privacy|About:info" selected="0" />
   <ui:VisualElement class="{w(9)} rf-gal-scrollbox">
     <ui:ScrollView class="rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
@@ -366,7 +378,7 @@ page("settings", "Settings", f"""
 # the rest and says why), TEXT SIZE's own control, the unanswered consent choices (nothing is
 # preselected) with CONTINUE disabled until both are answered, and a disabled toggle row.
 page("choices", "Fields and choices", f"""
-<ui:VisualElement class="rf-gal-row rf-gal-top">
+<ui:VisualElement class="rf-gal-row rf-gal-top rf-gal-fill">
   <ui:ScrollView class="{w(8)} rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
     <rf:RfListRow label="Your name" desc="Typed: NOA and a Cyrillic letter." wide="true">
       <rf:RfField class="rf-grow" value="NOA" hint="Your name" max-length="12" error="Latin or Hebrew only" name-field="true" />
@@ -384,7 +396,7 @@ page("choices", "Fields and choices", f"""
   <rf:RfScrollClip />
   <ui:VisualElement class="{w(4)} rf-gal-col">
     {st('<rf:RfButton variant="Primary" text="Continue" disabled="true" disabled-reason="Answer both first" />', "DISABLED UNTIL ANSWERED")}
-    {st('<ui:VisualElement class="rf-plate rf-gal-pad"><rf:RfSegmented options="Off|UI|All" selected="1" disabled="true" disabled-reason="This phone can&apos;t vibrate" /></ui:VisualElement>', "SEGMENTED · DISABLED", "rf-gal-mt")}
+    {st('<rf:RfSegmented options="Off|UI|All" selected="1" disabled="true" disabled-reason="This phone can&apos;t vibrate" />', "SEGMENTED · DISABLED", "rf-gal-mt")}
     {st('<ui:VisualElement class="rf-plate rf-gal-pad"><rf:RfSlider value="0.6" ticks="11" steps="10" readout="true" disabled="true" disabled-reason="Set by the host" /></ui:VisualElement>', "SLIDER · DISABLED", "rf-gal-mt")}
   </ui:VisualElement>
 </ui:VisualElement>
@@ -394,7 +406,7 @@ page("choices", "Fields and choices", f"""
 page("consent", "Consent choices", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-top">
   <ui:VisualElement class="{w(8)}">
-    <rf:RfListRow label="Your face in clips" desc="Blurred on every phone, in every clip." wide="true">
+    <rf:RfListRow label="Your face in clips" desc="Blurred is blurred on every phone in this room." wide="true">
       <rf:RfSegmented options="Show|Blur" icons="face|faceblur" />
     </rf:RfListRow>
     <rf:RfListRow label="Record your view" desc="For your recap. Clips stay on your phone." wide="true" class="rf-gal-last">
@@ -414,13 +426,13 @@ page("errors", "When something goes wrong", f"""
   <rf:RfErrorCard icon="camera" kind="Full screen" title="Camera is off" body="ROOMFIRE can't see your room. Allow the camera in Settings." action="Open settings" />
   <rf:RfErrorCard icon="host" kind="Sheet" title="{MAYA}'s phone left" body="Holding the room for &lt;b&gt;0:38&lt;/b&gt;. Stay in place." action="Leave room" action-kind="Secondary" progress="0.84" />
   <rf:RfErrorCard icon="scanret" kind="Banner" title="Sync slipped" body="Shots may miss. Aim at a synced phone." action="Resync" />
-  <rf:RfErrorCard icon="clips" kind="Empty" title="No clips yet" body="Turn on RECORD YOUR VIEW, then play a match." action="Privacy" action-kind="Secondary" />
+  <rf:RfErrorCard icon="clips" kind="Empty" title="No clips yet" body="Turn on recording in Privacy, then play a match." action="Privacy" action-kind="Secondary" />
 </ui:VisualElement>
 """, utils="")
 
 page("errors-2", "When something goes wrong", f"""
 <ui:VisualElement class="rf-gal-row rf-gal-stretch">
-  <rf:RfErrorCard icon="thermal" kind="Toast" title="Phone is hot" body="Effects lowered. Take a break soon." action="OK" action-kind="Tertiary" />
+  <rf:RfErrorCard icon="thermal" kind="Toast" title="Phone is hot" body="Effects lowered. Take a break." action="OK" action-kind="Tertiary" />
   <rf:RfErrorCard icon="battery" kind="Toast" title="Battery 12%" body="About 10 min of play left." action="OK" action-kind="Tertiary" />
   <rf:RfErrorCard icon="wifi" kind="Full screen" title="No local network" body="Phones can't find each other. Allow it in Settings." action="Open settings" />
   <rf:RfErrorCard icon="qr" kind="Sheet" title="Can't find the room" body="Join NOA's Wi-Fi, or type the room code." action="Type code" action-kind="Secondary" />
@@ -487,13 +499,13 @@ page("names", "Names in seats", f"""
     {st(seat_col([
       f'<rf:RfSeat{MAY_CLIP} player="{LONG[1]}" status="NeedsSync" rec="true" />',
       f'<rf:RfSeat{MAY_CLIP} player="Christopher" status="Reconnecting" rec="true" />',
-      f'<rf:RfSeat{MAY_CLIP} player="{LONG[3]}" status="Synced" rec="true" />']), "MAY ELLIPSISE: WIDE TAG, OR A RUN OF W")}
+      f'<rf:RfSeat{MAY_CLIP} player="{LONG[3]}" status="Synced" rec="true" />']), "MAY ELLIPSISE: A WIDE TAG OR TWELVE WS")}
   </ui:VisualElement>
 </ui:VisualElement>
 """)
 
 page("names-2", "Names on plates and in copy", f"""
-<ui:VisualElement class="rf-gal-row rf-gal-top">
+<ui:VisualElement class="rf-gal-row rf-gal-top rf-gal-fill">
   <ui:ScrollView class="{w(8)} rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
     <ui:VisualElement class="rf-gal-plates">
       <rf:RfArPlate player="{LONG[1]}" team="Ally" status="NeedsSync" stem="0" />
@@ -506,7 +518,7 @@ page("names-2", "Names on plates and in copy", f"""
     <rf:RfToastHost class="rf-gal-inline rf-gal-mt" preview-text="{HE} joined" />
   </ui:ScrollView>
   <rf:RfScrollClip />
-  <ui:ScrollView class="{w(4)} rf-gal-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
+  <ui:ScrollView class="{w(4)} rf-gal-scroll rf-gal-sidecol" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
     <rf:RfErrorCard icon="host" kind="Sheet" title="{{0}}'s phone left" title-name="{LONG[1]}" body="Holding the room for &lt;b&gt;0:38&lt;/b&gt;. Stay in place." action="Leave room" action-kind="Secondary" />
     {st(f'<rf:RfButton variant="Primary" text="Play again" sub="Waiting for {LONG[1]}, {HE}" sub-short="Waiting for 2" sub-one-line="true" />', "SUB-LINE AT THE CAP: ITS SHORT FORM", "rf-gal-mt " + w(3))}
   </ui:ScrollView>
@@ -516,7 +528,7 @@ page("names-2", "Names on plates and in copy", f"""
 
 # 15. Settings > About > Licences: every third-party font and library's full licence, in the app.
 page("licences", "Licences", f"""
-<ui:VisualElement class="rf-gal-row rf-gal-top">
+<ui:VisualElement class="rf-gal-row rf-gal-top rf-gal-fill">
   <rf:RfTabList class="{w(3)}" tabs="Controls:aim|Audio:volume|Accessibility:access|Privacy:privacy|About:info" selected="4" />
   <ui:VisualElement class="{w(9)} rf-plate rf-gal-licences">
     <rf:RfLicences />
@@ -581,9 +593,9 @@ def build():
         '    <Style src="Gallery.uss" />',
         '    <ui:VisualElement name="rf-gallery" class="rf-v2 rf-gal" picking-mode="Ignore">',
     ]
-    for k, (name, title, body, utils, cls, overlay) in enumerate(PAGES, 1):
+    for k, (name, title, body, utils, cls, overlay, eyebrow) in enumerate(PAGES, 1):
         out.append(f'        <ui:VisualElement name="page-{name}" class="rf-gal-page {cls}">')
-        out.append("            " + band(k, total, title, utils))
+        out.append("            " + band(k, total, title, utils, eyebrow))
         out.append('            <ui:VisualElement class="rf-gal-body">')
         for line in body.strip("\n").split("\n"):
             out.append("                " + line)

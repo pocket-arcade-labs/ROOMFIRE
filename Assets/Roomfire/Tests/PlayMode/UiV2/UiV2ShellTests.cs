@@ -524,5 +524,66 @@ namespace Roomfire.Tests.UiV2
             yield return Wait(0.3f);
             Assert.IsNull(_shell.Toasts.Queue.Current, "the clock runs again after a re-attach");
         }
+
+        [UnityTest]
+        public IEnumerator ASheetSitsOnThePrimarysColumnsInsideTheSafeArea()
+        {
+            yield return AtHome();
+            var sheet = new VisualElement();
+            sheet.Add(new Label("TEAM DEATHMATCH"));
+            var gap = new VisualElement();
+            gap.style.flexGrow = 1;
+            sheet.Add(gap);
+            var resume = new RfButton("Resume", RfButtonVariant.Primary);
+            sheet.Add(resume);
+            _shell.ShowSheet("pause", sheet);
+            yield return Settle();
+            var g = _shell.Grid;
+            var wb = sheet.worldBound;
+            var st = sheet.resolvedStyle;
+            Assert.AreEqual(g.ColumnStart(10), wb.xMin + st.borderLeftWidth + st.paddingLeft, 1f, "its content starts on the primary's first column");
+            Assert.AreEqual(g.Right, wb.xMax - st.borderRightWidth - st.paddingRight, 1f, "and ends on the grid's edge, inside the safe inset");
+            Assert.AreEqual(g.Width, wb.xMax, 1f, "the sheet itself runs to the screen's edge");
+            Assert.AreEqual(g.ActionBarTop + UiGrid.ActionBarHeight, resume.worldBound.yMax, 1f, "its last button sits where the primary does");
+        }
+
+        [UnityTest]
+        public IEnumerator AListThatHidesRowsSaysSoAndItsEndStartsOnARow()
+        {
+            yield return AtHome();
+            var box = new VisualElement();
+            box.style.position = Position.Absolute;
+            box.style.left = 0f;
+            box.style.top = 0f;
+            box.style.width = 600f;
+            box.style.height = 500f;
+            var sv = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden };
+            sv.style.flexGrow = 1f;
+            for (int k = 0; k < 9; k++)
+            {
+                var row = new VisualElement();
+                row.AddToClassList("rf-lrow");
+                row.style.height = k < 8 ? 150f : 100f;
+                row.style.flexShrink = 0f;
+                row.Add(new Label("Row " + k));
+                sv.Add(row);
+            }
+            box.Add(sv);
+            var clip = new RfScrollClip();
+            box.Add(clip);
+            _go.GetComponent<UIDocument>().rootVisualElement.Add(box);
+            yield return Settle();
+            Assert.IsTrue(clip.MoreBelow, "rows wait below");
+            Assert.IsTrue(clip.CueShown, "and the MORE cue says so");
+            Assert.AreEqual(300f, sv.contentViewport.layout.height, 1f, "two whole rows of 150, never a third cut short, and the cue's band under them");
+            Assert.AreEqual(50f, clip.EndPad, 1f, "the 100-unit last row would leave the end's top edge inside a row");
+            float end = sv.contentContainer.layout.height - sv.contentViewport.layout.height;
+            sv.scrollOffset = new Vector2(0f, end);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(0f, sv.scrollOffset.y % 150f, 1f, "scrolled to its end, the view starts on a row's edge");
+            Assert.IsFalse(clip.CueShown, "nothing waits below the end");
+            box.RemoveFromHierarchy();
+        }
     }
 }

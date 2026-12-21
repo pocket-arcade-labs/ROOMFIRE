@@ -292,6 +292,25 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void AnIndentedLicenceReflowsAndKeepsItsHeadingsAndItems()
+        {
+            // the Apache 2.0 text indents every paragraph: the indent alone never starts a line
+            string src = "                                 Apache License\n                           Version 2.0, January 2004\n\n" +
+                         "      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner.\n\n" +
+                         "      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n" +
+                         "          http://www.apache.org/licenses/LICENSE-2.0\n";
+            var p = UiText.ReflowLicence(src);
+            Assert.That(p, Is.EqualTo(new[]
+            {
+                "Apache License",
+                "Version 2.0, January 2004",
+                "\"Licensor\" shall mean the copyright owner or entity authorized by the copyright owner.",
+                "(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and",
+                "http:/\u2060/\u2060www.apache.org/\u2060licenses/\u2060LICENSE-\u20602.0",
+            }));
+        }
+
+        [Test]
         public void NamesComposeAndKeepTheHebrewGeresh()
         {
             Assert.That(UiText.FilterName("Jose\u0301", out string p1), Is.EqualTo("Jos\u00E9"), "a decomposed accent is composed, not dropped");

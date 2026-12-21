@@ -118,6 +118,8 @@ namespace Roomfire.UI.V2
             RfTheme.SetBoldMarkers(_gallery, _variant == 6);
             for (int k = 0; k < _bands.Count; k++)
             {
+                // A page that shows a screen's real eyebrow (the lobby's room code) keeps it.
+                if (_bands[k].ClassListContains("rf-gal-band--own")) continue;
                 string eyebrow = "Component gallery · " + (k + 1) + " of " + _bands.Count;
                 _bands[k].Eyebrow = _variant == 0 ? eyebrow : eyebrow + " · " + Variants[_variant];
             }

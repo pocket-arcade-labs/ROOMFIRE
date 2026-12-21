@@ -341,13 +341,18 @@ namespace Roomfire.UI.V2
             return true;
         }
 
-        /// <summary>Opens a sheet (the pause sheet) on the overlay layer: from x +48 over 220 ms; ui.sheet.close on its way out.</summary>
+        /// <summary>
+        /// Opens a sheet (the pause sheet) on the overlay layer: from x +48 over 220 ms; ui.sheet.close on its way out.
+        /// The sheet is framed on the grid (<see cref="FrameSheet"/>), so its content keeps the safe inset.
+        /// </summary>
         public bool ShowSheet(string id, VisualElement sheet, UiBackPolicy back = UiBackPolicy.Pop)
         {
             if (Stack.HasOverlay(id)) return false;
             var layer = new VisualElement { name = "rf-sheet-layer" };
             layer.AddToClassList("rf-sheet-layer");
             layer.focusable = true;
+            sheet.AddToClassList("rf-sheet");
+            FrameSheet(sheet);
             layer.Add(sheet);
             // A tap on the scrim beside the sheet closes a sheet that back would close (no system back on iPhone).
             layer.RegisterCallback<PointerDownEvent>(evt =>
@@ -359,6 +364,30 @@ namespace Roomfire.UI.V2
             _overlayViews[id] = new OverlayView { Layer = layer, Card = sheet, Move = RfMove.Sheet, Back = back };
             Stack.PushOverlay(id, back);
             return true;
+        }
+
+        // A sheet runs from one gutter before the primary's columns (10 to 12, 1 to 3 in RTL) to the screen's
+        // edge, full height. Its padding keeps the content on those three columns, from the band's top to the
+        // action bar's bottom: its last button sits where the primary was, and the safe inset (in the grid's
+        // margin) is never crowded. Re-framed when the grid moves (rotation, notch side, text direction).
+        private void FrameSheet(VisualElement sheet)
+        {
+            var g = Grid;
+            if (g.Width <= 0f || g.Height <= 0f) return;
+            float start = g.ColumnStart(_rtl ? 1 : 10), end = start + g.SpanWidth(3);
+            float from = _rtl ? 0f : start - UiGrid.Gutter;
+            float to = _rtl ? end + UiGrid.Gutter : g.Width;
+            var s = sheet.style;
+            s.position = Position.Absolute;
+            s.left = from;
+            s.right = StyleKeyword.Auto;
+            s.top = 0f;
+            s.width = to - from;
+            s.height = g.Height;
+            s.paddingLeft = _rtl ? start : UiGrid.Gutter;
+            s.paddingRight = _rtl ? UiGrid.Gutter : g.Width - end;
+            s.paddingTop = UiGrid.TopBandTop + _safeTop;
+            s.paddingBottom = g.Height - g.ActionBarTop - UiGrid.ActionBarHeight;
         }
 
         /// <summary>Closes an overlay by id, or the top one (a dialog's own CANCEL or action calls this).</summary>
@@ -661,6 +690,8 @@ namespace Roomfire.UI.V2
             PrimaryButton.style.top = StyleKeyword.Auto;
             PrimaryButton.style.bottom = g.Height - g.ActionBarTop - UiGrid.ActionBarHeight;
             _safeTop = top;
+            foreach (var v in _overlayViews.Values)
+                if (v.Move == RfMove.Sheet) FrameSheet(v.Card);
             GridChanged?.Invoke(g);
             UpdateInsets();
         }

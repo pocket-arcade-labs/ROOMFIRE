@@ -79,7 +79,7 @@ namespace Roomfire.UI.V2
 
         public override VisualElement contentContainer => _utils;
 
-        [UxmlAttribute("eyebrow")] public string Eyebrow { get => _eyebrow.text; set { _eyebrow.text = UiText.Caps(value); RfDom.Show(_eyebrow, !string.IsNullOrEmpty(value)); } }
+        [UxmlAttribute("eyebrow")] public string Eyebrow { get => _eyebrow.text; set { _eyebrow.text = UiText.Keep(UiText.Caps(value)); RfDom.Show(_eyebrow, !string.IsNullOrEmpty(value)); } }
         [UxmlAttribute("title")] public string Title { get => _title.text; set => _title.text = UiText.Keep(UiText.Caps(value)); }
         [UxmlAttribute("nav")]
         public RfNav Nav

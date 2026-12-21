@@ -146,14 +146,17 @@ def clip_name(raw, mx=10):
 
 
 def reflow_licence(text):
-    """UiText.ReflowLicence: paragraphs joined back from the hard wrap, rules dropped."""
+    """UiText.ReflowLicence: paragraphs joined back from the hard wrap (however deep the source indents
+    them), rules dropped; a list item or a line left of its paragraph's first line starts a paragraph; a
+    word joiner after each slash and hyphen of a web address."""
     paras, cur = [], []
+    first = [0]
 
     def flush():
         p = " ".join(cur).strip()
         cur.clear()
         if p and not all(c in "-=_* " for c in p):
-            paras.append(p)
+            paras.append(" ".join(re.sub(r"([/-])(?=.)", "\\1\u2060", w) if "://" in w else w for w in p.split(" ")))
     for raw in text.replace("\r\n", "\n").split("\n"):
         line = raw.rstrip()
         t = line.strip()
@@ -163,8 +166,12 @@ def reflow_licence(text):
         if len(t) >= 3 and all(c in "-=_*" for c in t):
             flush()
             continue
-        if line.startswith("  ") or t.startswith("- ") or t.startswith("* ") or re.match(r"^(\d+|[A-Za-z])[.)] ", t):
+        indent = len(line) - len(line.lstrip())
+        if (t.startswith("- ") or t.startswith("* ") or re.match(r"^(\d+|[A-Za-z])[.)] ", t)
+                or re.match(r"^\([A-Za-z0-9]{1,4}\) ", t) or (cur and indent < first[0])):
             flush()
+        if not cur:
+            first[0] = indent
         cur.append(t)
     flush()
     return paras
@@ -435,7 +442,7 @@ def x_RfTopBand(a):
     n.cls("rf-topband--no-nav", nav == "None")
     n.add(x_RfIconButton({"icon": "close" if nav == "Close" else "back"})).hide(nav == "None")
     t = el(n, "rf-topband__titles")
-    label(t, caps(a.get("eyebrow", "")), "rf-topband__eyebrow rf-t-eyebrow").hide(not a.get("eyebrow"))
+    label(t, keep(caps(a.get("eyebrow", ""))), "rf-topband__eyebrow rf-t-eyebrow").hide(not a.get("eyebrow"))
     label(t, keep(caps(a.get("title", ""))), "rf-topband__title rf-t-ctitle")
     n.content = el(n, "rf-topband__utils")
     return n
@@ -790,8 +797,13 @@ def x_RfErrorCard(a):
 
 
 def x_RfScrollClip(a):
-    """RfScrollClip: no box; the page script moves its scroll view's clip line off ink, as RfScrollClip.Refresh does."""
-    return Node("RfScrollClip", "rf-scrollclip")
+    """RfScrollClip: the page script moves its scroll view's clip line off ink and places the MORE cue (a down
+    chevron on a small plate) in the band it frees while content waits below, as RfScrollClip.Refresh does."""
+    n = Node("RfScrollClip", "rf-scrollclip")
+    n.style.update({"margin": "0", "visibility": "hidden"})
+    cue = el(n, "rf-scrollclip__cue")
+    icon(cue, "down", 0, "rf-ic-32 rf-scrollclip__icon")
+    return n
 
 
 def x_RfScrollFade(a):
@@ -1239,8 +1251,10 @@ VARIANT_CLASSES = sorted({c for classes, _ in VARIANTS.values() for c in classes
 # Runtime behaviour the C# controls run after layout, mirrored so the preview shows what the device shows:
 #  - RfSeat.Fit: the name comes first (marks to line 2, the name one step down, the kit only where it fits);
 #  - RfButton.FitSub: a one-line sub-line takes its short form when the full one doesn't fit;
+#  - RfButton.FitLabel: a label that wraps beside its icon is as wide as its longest line;
 #  - RfTopBand.FitWrap: .rf-topband--wrapped when the utilities took a second line;
 #  - RfScrollClip.Refresh: a scroll view's clip line moves up off any line of text or glyph it would cut;
+#    while content waits below, off any item it would cut, leaving the band its MORE cue takes;
 #  - RfScrollFade.Refresh: the fade shows only while 16 or more units hide below the viewport (the last
 #    item's border box), and sits over the viewport, ending on its bottom edge.
 PAGE_SCRIPT = """
@@ -1313,6 +1327,30 @@ function seatFit(seat) {
   let kitW = 0;
   if (kitSet) kitW = 56 + px(getComputedStyle(kit).marginLeft);  // RfSeat.KitBox
   seat.classList.toggle('rf-seat--no-kit', onTwo || !kitSet || status + kitW > inner + 0.5);
+}
+// RfButton.FitLabel: a label that wraps beside its icon is as wide as its longest line (greedy lines at
+// plain spaces, 4 of slack), so the icon and the lines centre as one block.
+function fitLabel(btn) {
+  const lab = btn.querySelector(':scope > .rf-btn__row > .rf-btn__label');
+  const ic = btn.querySelector(':scope > .rf-btn__row > .rf-btn__icon');
+  if (!lab) return;
+  lab.style.width = '';
+  if (!shown(ic)) return;
+  const bs = getComputedStyle(btn), is = getComputedStyle(ic);
+  const room = btn.getBoundingClientRect().width - px(bs.paddingLeft) - px(bs.paddingRight) - px(bs.borderLeftWidth) - px(bs.borderRightWidth)
+             - ic.getBoundingClientRect().width - px(is.marginLeft) - px(is.marginRight);
+  const text = lab.textContent;
+  if (!(room > 0) || !text || textWidth(lab, text) <= room + 0.5) return;
+  let widest = 0, line = null;
+  for (const w of text.split(' ')) {
+    const next = line === null ? w : line + ' ' + w;
+    if (line === null || textWidth(lab, next) <= room + 0.5) { line = next; continue; }
+    widest = Math.max(widest, textWidth(lab, line));
+    line = w;
+  }
+  widest = Math.max(widest, textWidth(lab, line));
+  const target = Math.ceil(widest) + 4;
+  if (target < room) lab.style.width = target + 'px';
 }
 function fitSub(sub) {
   const run = sub.querySelector('ut-run') || sub;
@@ -1394,40 +1432,54 @@ function bandWrap(band) {
   band.classList.toggle('rf-topband--wrapped', wrapped);
 }
 // RfScrollClip.Refresh: the viewport's bottom edge moves up off any ink it would cut (a label's text box,
-// a glyph, a picture, a control's frame), never by more than half the viewport.
+// a glyph, a picture, a control's frame), never by more than half the viewport. While 16 or more units
+// wait below, an item is whole or out of view (its border box) and the cut leaves the 56-unit band the
+// MORE cue takes; the content's end gets padding so its last scroll position starts on an item's edge.
+// The preview is never scrolled (offset 0): the snapshot test's _end captures show the scrolled state.
 const CLIP_FRAMES = ['rf-toggle', 'rf-seg', 'rf-ibtn', 'rf-field', 'rf-tag', 'rf-meter', 'rf-slider',
                      'rf-btn--primary', 'rf-btn--secondary', 'rf-btn--paper'];
-// An item is one span from its first ink to its last: the cut never lands inside it.
-const CLIP_ITEMS = ['rf-mode', 'rf-weapon', 'rf-seat', 'rf-lrow', 'rf-stepper'];
+const CLIP_ITEMS = ['rf-mode', 'rf-weapon', 'rf-seat', 'rf-lrow', 'rf-stepper', 'rf-toast', 'rf-ecard', 'rf-arplate'];
+const CLIP_MIN_HIDDEN = 16, CLIP_CUE_BAND = 56;
 function inkSpans(cc, top) {
-  const out = [];
+  const ink = [], items = [], boxes = [];
   const walk = e => {
     let lo = Infinity, hi = -Infinity;
     for (const c of e.children) {
       const cs = getComputedStyle(c);
       if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
       const tag = c.tagName.toLowerCase();
-      let ink = false, text = false;
-      if (tag === 'ut-label') { ink = text = c.textContent.trim().length > 0; }
-      else if (tag === 'ut-rficon') ink = true;
-      else if (cs.backgroundImage && cs.backgroundImage !== 'none') ink = true;
-      else ink = CLIP_FRAMES.some(k => c.classList.contains(k));
-      if (ink) {
+      let isInk = false, text = false;
+      if (tag === 'ut-label') { isInk = text = c.textContent.trim().length > 0; }
+      else if (tag === 'ut-rficon') isInk = true;
+      else if (cs.backgroundImage && cs.backgroundImage !== 'none') isInk = true;
+      else isInk = CLIP_FRAMES.some(k => c.classList.contains(k));
+      if (isInk) {
         const r = c.getBoundingClientRect();
         let y0 = r.top, y1 = r.bottom;
         if (text) { y0 += px(cs.paddingTop) + px(cs.borderTopWidth); y1 -= px(cs.paddingBottom) + px(cs.borderBottomWidth); }
-        if (y1 > y0) { out.push([y0 - top, y1 - top]); lo = Math.min(lo, y0 - top); hi = Math.max(hi, y1 - top); }
+        if (y1 > y0) { ink.push([y0 - top, y1 - top]); lo = Math.min(lo, y0 - top); hi = Math.max(hi, y1 - top); }
       }
       if (tag === 'ut-label') continue;
       const [a, b] = walk(c);
       if (a >= b) continue;
       lo = Math.min(lo, a); hi = Math.max(hi, b);
-      if (CLIP_ITEMS.some(k => c.classList.contains(k))) out.push([a, b]);
+      if (!CLIP_ITEMS.some(k => c.classList.contains(k))) continue;
+      items.push([a, b]);
+      const br = c.getBoundingClientRect();
+      boxes.push([br.top - top, br.bottom - top]);
     }
     return [lo, hi];
   };
   walk(cc);
-  return out;
+  return { ink, items, boxes };
+}
+function clipSnap(spans, from, natural) {
+  let y = from, moved = true;
+  while (moved) {
+    moved = false;
+    for (const [a, b] of spans) if (a < y - 0.5 && b > y + 0.5) { y = a; moved = true; }
+  }
+  return y < natural * 0.5 ? natural : y;
 }
 function scrollClip(c) {
   let sv = c.previousElementSibling;
@@ -1441,16 +1493,49 @@ function scrollClip(c) {
   const box = vp.parentElement, bs = getComputedStyle(box);
   const natural = box.getBoundingClientRect().bottom - px(bs.borderBottomWidth) - px(bs.paddingBottom) - vr.top;
   if (!(natural > 0)) return;
-  const ink = inkSpans(cc, vr.top);
-  let y = natural, moved = true;
-  while (moved) {
-    moved = false;
-    for (const [a, b] of ink) if (a < y - 0.5 && b > y + 0.5) { y = a; moved = true; }
+  const { ink, items, boxes } = inkSpans(cc, vr.top);
+  // The content's bottom: the last item's border box, in the content's own space.
+  const cr = cc.getBoundingClientRect();
+  let bottom = 0;
+  for (const k of cc.children) if (shown(k)) bottom = Math.max(bottom, k.getBoundingClientRect().bottom - cr.top);
+  let cut = clipSnap(ink.concat(items), natural, natural);
+  const limit = natural - CLIP_CUE_BAND;
+  if (bottom - cut >= CLIP_MIN_HIDDEN && limit >= natural * 0.5) {
+    let whole = clipSnap(ink.concat(boxes), limit, natural);
+    if (whole >= natural) whole = clipSnap(ink.concat(items), limit, natural);
+    if (whole < natural) cut = whole;
   }
-  if (y < natural * 0.5) y = natural;
-  const margin = Math.max(0, natural - y);
+  const margin = Math.max(0, natural - cut);
   c.dataset.applied = margin.toFixed(2);
   vp.style.marginBottom = margin + 'px';
+  // The end pad: the last scroll position (content height - view) lands on an item's edge.
+  const base = c.dataset.basePad !== undefined ? parseFloat(c.dataset.basePad) : px(getComputedStyle(cc).paddingBottom);
+  c.dataset.basePad = base;
+  const height = cr.height - (parseFloat(c.dataset.endPad) || 0);
+  const max = height - cut;
+  let pad = 0;
+  if (max > 0.5 && cut > 0) {
+    let t = max, moved = true;
+    while (moved) {
+      moved = false;
+      for (const [a, b] of boxes.concat(ink)) if (a < t - 0.5 && b > t + 0.5) { t = b; moved = true; }
+    }
+    pad = t - max;
+    if (pad > cut * 0.5) pad = 0;
+  }
+  c.dataset.endPad = pad.toFixed(2);
+  cc.style.paddingBottom = (base + pad) + 'px';
+  // The cue: over the freed band, shown while content waits below and the band holds it.
+  const more = bottom - cut >= CLIP_MIN_HIDDEN;
+  c.dataset.more = more ? '1' : '0';
+  const cue = more && margin >= CLIP_CUE_BAND - 0.5;
+  c.style.visibility = cue ? 'visible' : 'hidden';
+  const pr = c.parentElement.getBoundingClientRect(), pcs = getComputedStyle(c.parentElement);
+  const v = vp.getBoundingClientRect();
+  c.style.left = (v.left - pr.left - px(pcs.borderLeftWidth)) + 'px';
+  c.style.width = v.width + 'px';
+  c.style.top = (v.top + cut - pr.top - px(pcs.borderTopWidth)) + 'px';
+  c.style.height = margin + 'px';
 }
 // RfErrorCard.FitTitle: the name keeps the most letters for which its word fits the title's line.
 function fitTitle(t) {
@@ -1462,12 +1547,30 @@ function fitTitle(t) {
   const run = t.querySelector('ut-run') || t;
   run.textContent = pick;
 }
+// Yoga measures a child of a row (its flex basis) at most as wide as the row's content box, unless the
+// child has a width of its own: a button with a long label in an error card's action row wraps its label
+// there, where a browser takes the label's one-line width and runs the button past the row.
+function yogaClamp() {
+  for (const e of document.querySelectorAll('#rf-panel .ut')) {
+    const p = e.parentElement;
+    if (!p || !p.classList.contains('ut')) continue;
+    const pcs = getComputedStyle(p);
+    if (!pcs.flexDirection.startsWith('row') || pcs.display !== 'flex' || pcs.overflow === 'scroll') continue;
+    const cs = getComputedStyle(e);
+    if (cs.position === 'absolute' || cs.display === 'none') continue;
+    const m = e.computedStyleMap();
+    if (String(m.get('width')) !== 'auto' || String(m.get('flex-basis')) !== 'auto' || String(m.get('max-width')) !== 'none') continue;
+    e.style.maxWidth = '100%';
+  }
+}
 window.rfLayout = () => {
+  yogaClamp();
   for (const b of document.querySelectorAll('.rf-topband')) bandWrap(b);
   for (const e of document.querySelectorAll('.rf-pressable')) pressScale(e);
   for (const t of document.querySelectorAll('[data-title-fits]')) fitTitle(t);
   for (let pass = 0; pass < 2; pass++) for (const s of document.querySelectorAll('.rf-seat')) seatFit(s);
   for (const s of document.querySelectorAll('.rf-btn__sub[data-sub-short]')) fitSub(s);
+  for (const b of document.querySelectorAll('.rf-btn')) fitLabel(b);
   for (let pass = 0; pass < 2; pass++) for (const c of document.querySelectorAll('ut-rfscrollclip')) scrollClip(c);
   for (const sv of document.querySelectorAll('.unity-scroll-view')) scrollers(sv);
   for (const f of document.querySelectorAll('ut-rfscrollfade')) fade(f);

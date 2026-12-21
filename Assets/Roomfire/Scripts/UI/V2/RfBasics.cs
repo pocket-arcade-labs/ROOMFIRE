@@ -385,6 +385,7 @@ namespace Roomfire.UI.V2
             _press.Identity = () => _text + "\u001F" + _iconName;
             _press.Inert = () => _disarmedUntil > 0 && Time.realtimeSinceStartupAsDouble < _disarmedUntil;
             _sub.RegisterCallback<GeometryChangedEvent>(_ => FitSub());
+            RegisterCallback<GeometryChangedEvent>(_ => FitLabel());
             // A blocked action explains itself (spec 3R): the reason goes to the toast host of the shell this
             // button is in (none in the gallery). A tap while loading is silent: it is not a mistake.
             _press.Rejected = () =>
@@ -420,6 +421,45 @@ namespace Roomfire.UI.V2
 
         private string CurrentSub() => _disabled && !string.IsNullOrEmpty(_disabledReason) ? _disabledReason : _subText;
 
+        // A label that wraps beside its icon is as wide as its longest line, not the whole row: a wrapped
+        // text box fills its line, so centred lines drifted away from the icon at LARGEST text ("->" at the
+        // edge, "JOIN" / "NOA'S ROOM" in the middle). The lines are found as the generator breaks them
+        // (greedy, at plain spaces), and the row (icon and label) centres as one block.
+        private void FitLabel()
+        {
+            if (_label.panel == null) return;
+            var ist = _icon.resolvedStyle;
+            bool icon = ist.display != DisplayStyle.None;
+            float room = contentRect.width;
+            if (icon) room -= ist.width + ist.marginLeft + ist.marginRight;
+            float target = -1f;
+            string text = _label.text;
+            if (icon && room > 0f && !float.IsNaN(room) && !string.IsNullOrEmpty(text) && Measure(text) > room + 0.5f)
+            {
+                float widest = 0f;
+                string line = null;
+                foreach (var w in text.Split(' '))
+                {
+                    string next = line == null ? w : line + " " + w;
+                    if (line == null || Measure(next) <= room + 0.5f) { line = next; continue; }
+                    widest = Mathf.Max(widest, Measure(line));
+                    line = w;
+                }
+                widest = Mathf.Max(widest, Measure(line));
+                // 4 of slack: the generator's own measure of a line may round up a little.
+                target = Mathf.Ceil(widest) + 4f;
+                if (target >= room) target = -1f;
+            }
+            if (Mathf.Abs(target - _labelFit) < 0.5f) return;
+            _labelFit = target;
+            if (target > 0f) _label.style.width = target;
+            else _label.style.width = StyleKeyword.Null;
+        }
+
+        private float _labelFit = -1f;
+
+        private float Measure(string t) => _label.MeasureTextSize(t, 0f, MeasureMode.Undefined, 0f, MeasureMode.Undefined).x;
+
         // Checked once the button is on a panel, after its attributes and setters all ran: a UXML button
         // sets disabled before its reason, and a warning per setter call was noise.
         private void WarnIfNoReason()
@@ -454,6 +494,8 @@ namespace Roomfire.UI.V2
             _icon.Icon = icon;
             RfDom.SetClass(_icon, "rf-ic--dir", RfIcon.IsDirectional(icon));
             RfDom.Show(_icon, RfIcon.Has(icon));
+            // The label's text or icon may have changed without the button's size: fit it once laid out.
+            if (panel != null) schedule.Execute(FitLabel);
 
             if (_inline && _hit == null)
             {

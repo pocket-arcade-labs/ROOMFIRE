@@ -26,6 +26,11 @@
 .rf-gal-row.rf-gal-wrap > * { margin-bottom: 16px; }
 .rf-gal-row > .rf-gal-modesbox { width: 1232px; margin-right: 0; flex-shrink: 0; } /* 4 cards a row; 3 at LARGE and LARGEST */
 .rf-gal-modesbox .rf-mode { margin-right: 16px; margin-bottom: 16px; }
+/* right to left the cards' 16 trails on their left, the grid starts on the band's edge (the row's -32 takes
+   the box's 32) and the detail plate on the other one: a mirror, never 16 past the content edge */
+.rtl .rf-gal-modesbox .rf-mode { margin-right: 0; margin-left: 16px; }
+.rtl .rf-gal-row > .rf-gal-modesbox { margin-right: 32px; }
+.rtl .rf-gal-row > .rf-gal-detailbox { margin-right: 0; }
 .rf-gal-col { flex-direction: column; }
 .rf-gal-util { margin-right: 12px; flex-shrink: 0; }
 .rtl .rf-gal-util { margin-right: 0; margin-left: 12px; }
@@ -49,6 +54,10 @@
 .rf-gal-capsm { margin-bottom: 12px; }
 .rf-gal-plates { flex-direction: row; flex-wrap: wrap; }
 .rf-gal-plates > * { margin-right: 32px; margin-bottom: 24px; }
+.rtl .rf-gal-plates { flex-direction: row-reverse; } /* the plates start on the reading edge, as the toasts under them */
+.rtl .rf-gal-plates > * { margin-right: 0; margin-left: 32px; }
+/* a side column's samples (names-2: the sheet and the primary) hug the reading edge in both directions */
+.rtl .rf-gal-sidecol .unity-scroll-view__content-container { align-items: flex-end; }
 .rf-gal-mt { margin-top: 24px; }
 .rf-gal-inline { position: relative; top: 0; align-items: flex-start; }
 .rtl .rf-gal-inline { align-items: flex-end; }
@@ -71,6 +80,9 @@
 .rf-gal-at--yoav { right: 2%; top: 16px; }
 .rf-text--l .rf-gal-at--dana, .rf-text--xl .rf-gal-at--dana { top: 16px; }
 .rf-text--l .rf-gal-at--yoav { top: 150px; }
+/* the lobby page's MVP plate: under DANA's with a clear gap at every size (it crowded her by 15 at LARGEST) */
+.rf-gal-at--gal { left: 27%; top: 250px; }
+.rf-text--l .rf-gal-at--gal, .rf-text--xl .rf-gal-at--gal { top: 300px; }
 /* LARGEST: the strips keep their rule lines, so the room's middle holds one plate (two would touch) */
 .rf-text--xl .rf-gal-at--yoav { display: none; }
 
@@ -82,7 +94,7 @@
 .rf-gal-scrollbox.rf-gal-grow { flex-shrink: 1; }
 .rf-gal-col.rf-gal-detail { padding-bottom: 28px; }
 .rf-gal-keep { flex-shrink: 0; } /* the weapon cards widen at LARGEST; the stat plate gives way, not this */
-.rf-gal-fit { max-height: 720px; } /* a detail plate scrolls once LARGEST text makes it taller */
+.rf-gal-fit { flex-shrink: 1; } /* a detail plate scrolls once LARGEST text makes it taller than the page */
 .rf-gal-para { margin-top: 12px; }
 .rf-gal-steppers { margin-top: 4px; border-top-width: var(--rf-hair); border-color: var(--rf-line); } /* the sheet ends level with the card grid (modes_v2) */
 .rf-gal-last { border-bottom-width: 0; }
@@ -133,7 +145,7 @@
 .rf-gal-st__s { flex-grow: 1; align-self: stretch; justify-content: center; align-items: flex-start; }
 .rtl .rf-gal-st__s { align-items: flex-end; }
 .rf-gal-st__cap { margin-top: auto; padding-top: 8px; color: var(--rf-ink-3); }
-.rf-gal-st__s > .rf-btn, .rf-gal-st__s > .rf-plate { align-self: stretch; }
+.rf-gal-st__s > .rf-btn, .rf-gal-st__s > .rf-plate, .rf-gal-st__s > .rf-seg { align-self: stretch; }
 /* a row of captioned buttons keeps one height when a label wraps (LARGEST): each fills its sample */
 .rf-gal-caps .rf-gal-st__s > .rf-btn { flex-grow: 1; }
 /* the inline strip: each sample over the middle of its caption, the icon buttons' and the tertiary's
@@ -155,10 +167,15 @@
 .rf-gal-kit--bastion { background-image: url("Gallery/kit_bastion.png"); }
 
 /* licences: the text scrolls inside a plate */
-.rf-gal-licences { height: 720px; padding: 32px 32px 0 32px; flex-shrink: 0; }
+.rf-gal-licences { padding: 32px 32px 0 32px; flex-shrink: 0; }
 
-/* settings: rows scroll inside the page, as they will on the real screen at LARGE and LARGEST */
-.rf-gal-scroll { height: 720px; }
+/* Pages that scroll (settings, choices, modes, names-2, licences) fill the page down to 32 above its
+   bottom, as a real screen fills what its chrome leaves: the 1334x750 phone's taller panel shows more,
+   and nothing stands empty under a clipped list. Their scroll views take the row's height. */
+.rf-gal-row.rf-gal-fill { flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.rf-gal-fill > .rf-gal-scroll, .rf-gal-fill > .rf-gal-scrollbox, .rf-gal-fill > .rf-gal-modesbox,
+.rf-gal-fill > .rf-gal-detailbox, .rf-gal-fill > .rf-gal-licences { align-self: stretch; }
+.rf-gal-scrollbox > .rf-gal-scroll, .rf-gal-modesbox > .rf-gal-scroll { flex-grow: 1; flex-shrink: 1; min-height: 0; }
 
 /* motion: a live shell runs in this stage on a device */
 .rf-gal-stage { height: 560px; background-color: #2A2B2E; border-radius: 6px; overflow: hidden; padding: 32px; }
@@ -251,10 +268,26 @@
 .rtl .rf-gal-strip-arena { margin-left: 0; margin-right: 32px; }
 .rtl .rf-gal-strip__col { margin-left: 0; margin-right: 24px; }
 .rtl .rf-gal-kitimg { margin-right: 0; margin-left: 24px; }
+.rtl .rf-gal-kitplate .rf-gal-strip__col { margin-right: 0; }
+/* LARGE and LARGEST stack the strips and drop their glyphs: no gap at the reading start, as in LTR */
+.rtl.rf-text--l .rf-gal-strip-arena, .rtl.rf-text--xl .rf-gal-strip-arena,
+.rtl.rf-text--l .rf-gal-strip__col, .rtl.rf-text--xl .rf-gal-strip__col { margin-right: 0; }
 
-/* the pause sheet over the lobby: a solid plate from the reading end, full height */
-.rf-gal-pause { width: 560px; flex-grow: 1; padding: 64px 40px; border-radius: 0; }
-.rf-gal-pause__title { margin-top: 8px; margin-bottom: 40px; }
+/* The pause sheet over the lobby (pause_v2), framed as RfShell.ShowSheet frames it on the grid: a solid
+   plate from the screen's reading edge to 32 before the primary's column (the body is 1816 wide and
+   centred, so that is 446 past the panel's middle), its content the primary's 430 wide, from the band's
+   top (40) to the action bar's bottom (89 above the panel's: the notched iPhone's 57 inset and 32). The
+   safe inset and the margin stay outside the content, and RESUME lands on the persistent primary. */
+.rf-gal-pause {
+    position: absolute; top: 0; bottom: 0; left: 50%; right: 0; margin-left: 446px;
+    padding: 40px 0 89px 32px; border-radius: 0; border-width: 0; align-items: flex-start;
+}
+.rf-gal-pause > * { width: 430px; }
+.rtl .rf-gal-pause { left: 0; right: 50%; margin-left: 0; margin-right: 446px; padding: 40px 32px 89px 0; align-items: flex-end; }
+.rf-gal-pause__title { margin-top: 8px; margin-bottom: 8px; white-space: normal; }
+.rf-gal-pause > .unity-label { white-space: normal; }
+.rf-gal-pause__first { margin-top: 32px; }
+.rf-gal-pause__resume { margin-top: auto; }
 /* a guest's mode sheet: who sets the values, and a value shown as information */
 .rf-gal-setby { margin-top: 16px; }
 .rf-gal-setby .rf-icon { color: var(--rf-ink-2); }

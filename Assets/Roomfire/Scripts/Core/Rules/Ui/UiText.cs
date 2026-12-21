@@ -262,13 +262,27 @@ namespace Roomfire.Core
         public const int KeepLastWords = 11;
 
         /// <summary>
+        /// Most characters a name in capitals may hold (spaces and punctuation in) and still be kept as one
+        /// unit by <see cref="Keep"/>: an error card's body line holds about 14 at LARGEST text, and a
+        /// longer unit would be one word wider than the line, which the text generator cuts inside a word
+        /// ("RECORD YOUR VI" / "EW,"). A longer name breaks as words do.
+        /// </summary>
+        public const int KeepNameChars = 12;
+
+        /// <summary>
         /// Typesets copy so a line never breaks where it reads badly (spec 2.1), with no-break spaces
-        /// (U+00A0) in place of three kinds of space:
+        /// (U+00A0) in place of five kinds of space:
         /// <list type="bullet">
-        /// <item>before a middle dot: the "·" stays with the word before it ("TEAM DEATHMATCH ·", never a
-        /// line that starts with the dot or a dot left alone);</item>
+        /// <item>after a middle dot: the "·" goes with the word after it, so a line never ends on the dot
+        /// ("TEAM DEATHMATCH" / "· 4:12 LEFT", never "TEAM DEATHMATCH ·" / "4:12 LEFT");</item>
         /// <item>between a number and the word after it: a value keeps its unit or noun ("4:12 LEFT",
         /// "30 downs", "4.2 m");</item>
+        /// <item>after a word that leans on the next one: a one-letter word, an article and a negation
+        /// ("a", "I", "an", "the", "no", "not"), so no line ends on "a" ("Take a" / "break soon.") and a
+        /// negation stays with what it denies ("RENDERS," / "NOT FINAL ART");</item>
+        /// <item>inside a name in capitals in sentence-case copy, up to <see cref="KeepNameChars"/>
+        /// characters: a control's or a screen's name is one unit ("Open FACE BLUR in ...", never "FACE" /
+        /// "BLUR");</item>
         /// <item>between the last two words of a paragraph of three or more words, when they hold at most
         /// <see cref="KeepLastWords"/> letters together: no orphan ("CAPTURE / THE FLAG", "at the end of the
         /// / match.").</item>
@@ -283,33 +297,113 @@ namespace Roomfire.Core
             var c = s.ToCharArray();
             // Visible characters: outside <...> tags, and not an isolate or a joiner.
             var visible = new bool[c.Length];
-            bool inTag = false;
+            bool inTag = false, lower = false;
             for (int k = 0; k < c.Length; k++)
             {
                 if (c[k] == '<' && s.IndexOf('>', k) > k) inTag = true;
                 visible[k] = !inTag && !IsMark(c[k]);
+                if (visible[k] && char.IsLower(c[k])) lower = true;
                 if (c[k] == '>') inTag = false;
             }
             int Prev(int k) { for (k--; k >= 0; k--) if (visible[k]) return k; return -1; }
             int Next(int k) { for (k++; k < c.Length; k++) if (visible[k]) return k; return -1; }
-            for (int k = 0; k < c.Length; k++)
-            {
-                if (c[k] != ' ' || !visible[k]) continue;
-                int p = Prev(k), n = Next(k);
-                if (p < 0 || n < 0 || c[p] == '\n' || c[n] == '\n') continue;
-                if (c[n] == '\u00B7') c[k] = '\u00A0';
-                else if (char.IsDigit(c[p]) && char.IsLetter(c[n])) c[k] = '\u00A0';
-            }
-            // Orphans, per paragraph: the last space between words (a plain or a no-break one).
+            // Paragraph by paragraph ("\n"): the words lean only inside one of three or more words, and the
+            // last two are joined only while another space can still break the paragraph.
             int start = 0;
             while (start <= c.Length)
             {
                 int end = start;
                 while (end < c.Length && c[end] != '\n') end++;
+                bool three = Words(c, visible, start, end) >= 3;
+                for (int k = start; k < end; k++)
+                {
+                    if (c[k] != ' ' || !visible[k]) continue;
+                    int p = Prev(k), n = Next(k);
+                    if (p < start || n < 0 || n >= end || IsSpace(c[n])) continue;
+                    if (c[p] == '\u00B7') c[k] = '\u00A0';
+                    else if (char.IsDigit(c[p]) && char.IsLetter(c[n])) c[k] = '\u00A0';
+                    else if (c[n] == '\u00B7' || !three) continue;
+                    else if (Leans(Word(c, visible, k, -1))) c[k] = '\u00A0';
+                    else if (lower && IsCapsWord(Word(c, visible, k, -1)) && IsCapsWord(Word(c, visible, k, +1))
+                             && CapsRun(c, visible, start, end, k) <= KeepNameChars) c[k] = '\u00A0';
+                }
                 KeepLast(c, visible, start, end);
                 start = end + 1;
             }
             return new string(c);
+        }
+
+        /// <summary>Words in c[start, end): runs of visible characters between spaces (a "·" is not a word).</summary>
+        private static int Words(char[] c, bool[] visible, int start, int end)
+        {
+            int words = 0;
+            bool inWord = false;
+            for (int k = start; k < end; k++)
+            {
+                if (!visible[k]) continue;
+                bool sp = IsSpace(c[k]);
+                if (!sp && !inWord && c[k] != '\u00B7') words++;
+                inWord = !sp;
+            }
+            return words;
+        }
+
+        /// <summary>Words that lean on the next one (<see cref="Keep"/>): a line never ends on them.</summary>
+        private static readonly string[] Leaners = { "a", "i", "an", "the", "no", "not" };
+
+        private static bool Leans(string w)
+        {
+            foreach (var l in Leaners) if (string.Equals(w, l, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        /// <summary>A word in capitals: two or more letters, all upper case (trailing punctuation aside).</summary>
+        private static bool IsCapsWord(string w)
+        {
+            int letters = 0;
+            foreach (char ch in w)
+            {
+                if (char.IsLower(ch)) return false;
+                if (char.IsLetter(ch)) letters++;
+                else if (letters == 0 || (ch != ',' && ch != '.' && ch != ';' && ch != ':' && ch != '!' && ch != '?')) return false;
+            }
+            return letters >= 2;
+        }
+
+        /// <summary>Length of the name in capitals around the space at <paramref name="k"/>: its words in
+        /// c[start, end) and the single spaces between them, in visible characters.</summary>
+        private static int CapsRun(char[] c, bool[] visible, int start, int end, int k)
+        {
+            int chars = 0, words = 0;
+            for (int dir = -1; dir <= 1; dir += 2)
+            {
+                int j = k;
+                while (true)
+                {
+                    string w = Word(c, visible, j, dir);
+                    if (!IsCapsWord(w)) break;
+                    chars += w.Length;
+                    words++;
+                    int q = j + dir;
+                    while (q >= start && q < end && !(visible[q] && IsSpace(c[q]))) q += dir;
+                    if (q < start || q >= end) break;
+                    j = q;
+                }
+            }
+            return chars + words - 1;
+        }
+
+        /// <summary>The visible word before (dir -1) or after (dir +1) the space at <paramref name="k"/>.</summary>
+        private static string Word(char[] c, bool[] visible, int k, int dir)
+        {
+            var sb = new StringBuilder();
+            for (int j = k + dir; j >= 0 && j < c.Length; j += dir)
+            {
+                if (!visible[j]) continue;
+                if (IsSpace(c[j]) || c[j] == '\n') break;
+                if (dir < 0) sb.Insert(0, c[j]); else sb.Append(c[j]);
+            }
+            return sb.ToString();
         }
 
         private static bool IsMark(char ch) =>
@@ -339,19 +433,26 @@ namespace Roomfire.Core
             if (inWord) words++;
             if (words < 3 || gap < 0 || gapSpaces != 1 || c[gap] != ' ') return;
             if (letters > KeepLastWords || lastLetters == 0) return;
+            // Never the paragraph's last place to break: a run with no break left splits inside a word.
+            bool other = false;
+            for (int k = start; k < end && !other; k++) other = k != gap && visible[k] && c[k] == ' ';
+            if (!other) return;
             c[gap] = '\u00A0';
         }
 
         /// <summary>
         /// A licence as the app shows it: paragraphs reflowed (the source's hard 70-column wrap joined back
-        /// into lines), rules of dashes or equals signs dropped, one blank line between paragraphs. A line
-        /// that starts a list item ("1.", "-", "a)") or is indented keeps its own line.
+        /// into lines, however deep the source indents its paragraphs), rules of dashes or equals signs
+        /// dropped, one blank line between paragraphs. A line that starts a list item ("1.", "-", "a)",
+        /// "(a)") or sits left of its paragraph's first line (a centred heading) starts a paragraph of its
+        /// own. A web address never breaks inside: a word joiner follows each of its slashes and hyphens.
         /// </summary>
         public static string[] ReflowLicence(string text)
         {
             var paras = new System.Collections.Generic.List<string>();
             if (string.IsNullOrEmpty(text)) return paras.ToArray();
             var cur = new StringBuilder();
+            int firstIndent = 0;
             void Flush()
             {
                 string p = cur.ToString().Trim();
@@ -359,7 +460,7 @@ namespace Roomfire.Core
                 if (p.Length == 0) return;
                 bool rule = true;
                 foreach (char c in p) if (c != '-' && c != '=' && c != '_' && c != '*' && c != ' ') { rule = false; break; }
-                if (!rule) paras.Add(p);
+                if (!rule) paras.Add(GlueAddresses(p));
             }
             foreach (var raw in text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
             {
@@ -369,9 +470,12 @@ namespace Roomfire.Core
                 bool isRule = true;
                 foreach (char c in t) if (c != '-' && c != '=' && c != '_' && c != '*') { isRule = false; break; }
                 if (isRule && t.Length >= 3) { Flush(); continue; }
-                bool item = line.StartsWith("  ") || t.StartsWith("- ") || t.StartsWith("* ") || StartsNumbered(t);
+                int indent = line.Length - line.TrimStart().Length;
+                bool item = t.StartsWith("- ") || t.StartsWith("* ") || StartsNumbered(t) || StartsLettered(t)
+                            || (cur.Length > 0 && indent < firstIndent);
                 if (item) Flush();
-                if (cur.Length > 0) cur.Append(' ');
+                if (cur.Length == 0) firstIndent = indent;
+                else cur.Append(' ');
                 cur.Append(t);
             }
             Flush();
@@ -383,6 +487,35 @@ namespace Roomfire.Core
             int k = 0;
             while (k < t.Length && (char.IsDigit(t[k]) || (k == 0 && char.IsLetter(t[k]) && t.Length > 1 && (t[1] == ')' || t[1] == '.')))) k++;
             return k > 0 && k < t.Length && (t[k] == '.' || t[k] == ')') && k + 1 < t.Length && t[k + 1] == ' ';
+        }
+
+        // "(a) You must ...", "(iv) ..."
+        private static bool StartsLettered(string t)
+        {
+            int close = t.IndexOf(") ", StringComparison.Ordinal);
+            if (!t.StartsWith("(") || close < 2 || close > 5) return false;
+            for (int k = 1; k < close; k++) if (!char.IsLetterOrDigit(t[k])) return false;
+            return true;
+        }
+
+        // A word joiner (U+2060, an empty glyph in every face) after each slash and hyphen of a web address.
+        private static string GlueAddresses(string p)
+        {
+            if (p.IndexOf("://", StringComparison.Ordinal) < 0) return p;
+            var words = p.Split(' ');
+            for (int w = 0; w < words.Length; w++)
+            {
+                if (words[w].IndexOf("://", StringComparison.Ordinal) < 0) continue;
+                var sb = new StringBuilder();
+                string word = words[w];
+                for (int k = 0; k < word.Length; k++)
+                {
+                    sb.Append(word[k]);
+                    if ((word[k] == '/' || word[k] == '-') && k + 1 < word.Length) sb.Append('\u2060');
+                }
+                words[w] = sb.ToString();
+            }
+            return string.Join(" ", words);
         }
 
         /// <summary>

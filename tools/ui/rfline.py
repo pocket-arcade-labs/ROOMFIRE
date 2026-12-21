@@ -234,18 +234,22 @@ _MARKS = "\u2066\u2067\u2068\u2069\u200e\u200f\u2060"
 
 
 def keep(s):
-    """UiText.Keep: no-break spaces before a middle dot, between a number and the word after it, and
-    between the last two words of a paragraph of three or more (at most 11 letters together). Rich-text
-    tags and isolate marks are skipped; idempotent. Both renderers' copy and the gallery's lint use it."""
+    """UiText.Keep: no-break spaces after a middle dot, between a number and the word after it, after a
+    word that leans on the next (a, I, an, the, no, not) and inside a name in capitals in sentence-case
+    copy of at most 12 characters (both in paragraphs of three or more words), and between the last two words of a paragraph of
+    three or more (at most 11 letters together, never its last place to break). Rich-text tags and
+    isolate marks are skipped; idempotent. Both renderers' copy and the gallery's lint use it."""
     if not s or " " not in s:
         return s
     c = list(s)
     visible = [False] * len(c)
-    in_tag = False
+    in_tag = lower = False
     for k, ch in enumerate(c):
         if ch == "<" and s.find(">", k) > k:
             in_tag = True
         visible[k] = not in_tag and ch not in _MARKS
+        if visible[k] and ch.islower():
+            lower = True
         if ch == ">":
             in_tag = False
 
@@ -261,24 +265,92 @@ def keep(s):
                 return j
         return -1
 
-    for k, ch in enumerate(c):
-        if ch != " " or not visible[k]:
-            continue
-        p, n = prev(k), nxt(k)
-        if p < 0 or n < 0 or c[p] == "\n" or c[n] == "\n":
-            continue
-        if c[n] == "\u00b7":
-            c[k] = NBSP
-        elif c[p].isdigit() and c[n].isalpha():
-            c[k] = NBSP
     start = 0
     while start <= len(c):
         end = start
         while end < len(c) and c[end] != "\n":
             end += 1
+        three = _words(c, visible, start, end) >= 3
+        for k in range(start, end):
+            if c[k] != " " or not visible[k]:
+                continue
+            p, n = prev(k), nxt(k)
+            if p < start or n < 0 or n >= end or c[n] in (" ", NBSP):
+                continue
+            if c[p] == "\u00b7":
+                c[k] = NBSP
+            elif c[p].isdigit() and c[n].isalpha():
+                c[k] = NBSP
+            elif c[n] == "\u00b7" or not three:
+                continue
+            elif _word(c, visible, k, -1).lower() in _LEANERS:
+                c[k] = NBSP
+            elif (lower and _caps_word(_word(c, visible, k, -1)) and _caps_word(_word(c, visible, k, 1))
+                  and _caps_run(c, visible, start, end, k) <= KEEP_NAME_CHARS):
+                c[k] = NBSP
         _keep_last(c, visible, start, end)
         start = end + 1
     return "".join(c)
+
+
+_LEANERS = ("a", "i", "an", "the", "no", "not")  # UiText.Leaners
+KEEP_NAME_CHARS = 12  # UiText.KeepNameChars: a longer name in capitals breaks as words do
+
+
+def _caps_run(c, visible, start, end, k):
+    """UiText.CapsRun: the name in capitals around the space at k, in visible characters."""
+    chars = words = 0
+    for d in (-1, 1):
+        j = k
+        while True:
+            w = _word(c, visible, j, d)
+            if not _caps_word(w):
+                break
+            chars += len(w)
+            words += 1
+            q = j + d
+            while start <= q < end and not (visible[q] and c[q] in (" ", NBSP)):
+                q += d
+            if not start <= q < end:
+                break
+            j = q
+    return chars + words - 1
+
+
+def _words(c, visible, start, end):
+    words, in_word = 0, False
+    for k in range(start, end):
+        if not visible[k]:
+            continue
+        sp = c[k] in (" ", NBSP)
+        if not sp and not in_word and c[k] != "\u00b7":
+            words += 1
+        in_word = not sp
+    return words
+
+
+def _word(c, visible, k, d):
+    out = []
+    j = k + d
+    while 0 <= j < len(c):
+        if visible[j]:
+            if c[j] in (" ", NBSP, "\n"):
+                break
+            out.append(c[j])
+        j += d
+    return "".join(reversed(out) if d < 0 else out)
+
+
+def _caps_word(w):
+    letters = 0
+    for ch in w:
+        if ch.islower():
+            return False
+        if ch.isalpha():
+            letters += 1
+        elif letters == 0 or ch not in ",.;:!?":
+            return False
+    return letters >= 2
 
 
 def _keep_last(c, visible, start, end):
@@ -309,5 +381,8 @@ def _keep_last(c, visible, start, end):
     if words < 3 or gap < 0 or gap_spaces != 1 or c[gap] != " ":
         return
     if letters > KEEP_LAST_WORDS or last_letters == 0:
+        return
+    # never the paragraph's last place to break: a run with no break left splits inside a word
+    if not any(k != gap and visible[k] and c[k] == " " for k in range(start, end)):
         return
     c[gap] = NBSP

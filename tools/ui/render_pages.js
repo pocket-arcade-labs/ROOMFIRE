@@ -21,6 +21,8 @@
 //    works out what a device shows: Auto shows one for any content past the viewport, hit boxes too);
 //  - the clip line: a scroll view's viewport that cuts through a line of text or a glyph (RfScrollClip
 //    moves it off them), unless a scroll fade is drawn over the cut;
+//  - hidden content: a scroll view that hides 16 or more units below with neither a scroll fade nor its
+//    RfScrollClip's MORE cue drawn;
 //  - right to left: a text field whose typed text starts at the left edge.
 //  - the panel: text outside a scroll view that runs past the panel's edge (cut through its letters).
 // Text clipped by an overflow-hidden box (an ellipsised name) is measured as drawn, inside the clip.
@@ -271,6 +273,21 @@ function audit(variant) {
       if (rects.some(r => r.height > 0.5 && r.top < vb - 1 && r.bottom > vb + 1)) { cut = l; break; }
     }
     if (cut) out.layout.push(`${name(sv)} cuts through ${cut.tagName.toLowerCase() === 'ut-label' ? short(cut) : 'a glyph'} at its clip line`);
+  }
+  // 12. Hidden content has a cue: a scroll view that hides 16 or more units below its viewport shows a
+  // scroll fade or its RfScrollClip's MORE cue (whole rows hidden behind blank space read as "no more").
+  for (const sv of document.querySelectorAll('.unity-scroll-view')) {
+    if (!visible(sv)) continue;
+    const vp = sv.querySelector(':scope > .unity-scroll-view__content-viewport');
+    const cc = vp && vp.querySelector(':scope > .unity-scroll-view__content-container');
+    if (!cc) continue;
+    let bottom = -1e9;
+    for (const c of cc.children) if (getComputedStyle(c).display !== 'none') bottom = Math.max(bottom, c.getBoundingClientRect().bottom);
+    const hidden = bottom - vp.getBoundingClientRect().bottom;
+    if (hidden < 16) continue;
+    const cues = [...sv.parentElement.querySelectorAll(':scope > ut-rfscrollfade, :scope > ut-rfscrollclip')];
+    if (cues.some(f => getComputedStyle(f).visibility !== 'hidden' && visible(f))) continue;
+    out.layout.push(`${name(sv)} hides ${hidden.toFixed(0)} below with no cue`);
   }
   // 11. Right to left: typed text starts at the right edge.
   if (document.querySelector('.rf-v2.rtl')) {
