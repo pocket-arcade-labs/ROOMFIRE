@@ -912,6 +912,7 @@ def main(argv=None):
         nrm = t * ((t * u).sum(2, keepdims=True) / np.maximum(t[:, :, 2:3], 1e-6)) - u
         nrm /= np.maximum(np.linalg.norm(nrm, axis=2, keepdims=True), 1e-6)
         nrm[~cov] = (0, 0, 1)
+        del hmap, du, dv, sx, sy, det, base, t, u           # full-size temporaries (memory at 4K)
 
     # ------------------------------------------------------------------ pack and write
     with Timer("write"):
@@ -926,12 +927,11 @@ def main(argv=None):
             o[idx] = vals
             return G.fill(o)
 
-        bc = img3(to_srgb(alb), 0.0)
-        ms = img3(np.stack([metal, occ, np.where(chips > 0.5, 1 / 3.0, detail), 1 - rough], 1), 0.0)
-        nm = G.fill(nrm * 0.5 + 0.5)
-        pngio.write(os.path.join(a.out, name + "_BaseColor.png"), bc, 8)
-        pngio.write(os.path.join(a.out, name + "_MetallicSmoothness.png"), ms, 8)
-        pngio.write(os.path.join(a.out, name + "_Normal.png"), nm, 8)
+        # one full-size image at a time (the peak memory at 4K is here)
+        pngio.write(os.path.join(a.out, name + "_BaseColor.png"), img3(to_srgb(alb), 0.0), 8)
+        pngio.write(os.path.join(a.out, name + "_MetallicSmoothness.png"),
+                    img3(np.stack([metal, occ, np.where(chips > 0.5, 1 / 3.0, detail), 1 - rough], 1), 0.0), 8)
+        pngio.write(os.path.join(a.out, name + "_Normal.png"), G.fill(nrm * 0.5 + 0.5), 8)
         if a.debug:
             for nm_, arr in (("convex", convex), ("concave", concave), ("drive", drive), ("hand", hand), ("rub", rub),
                              ("exposure", exposure), ("cavity", cavity), ("chips", chips), ("scratch", scratch_m),
