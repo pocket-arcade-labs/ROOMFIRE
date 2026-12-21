@@ -20,7 +20,7 @@ writes <out>/gate/gate_hands.json and the in-room frames. Exit status 1 on a har
                 part_hard_area_cm2 is judged.
   pairs         finishes.json pairs between glove finishes, on the coyote variants by their base name
                 (glove_stretch_coyote judged as glove_stretch), by finish_map.contrast.
-  brief         brief.md section 3 numbers: back minus guard L* at least 5 (pair) and the sleeve's hue
+  brief         brief.md section 3 and 8 numbers: back minus guard L* at least 8 and the sleeve's hue
                 at least 40 degrees from the glove's (coyote against ranger green); glove thread minus
                 panel 3 to 8 L* (brief table "+6 L*"), sleeve thread within 4 L* of the ripstop (the
                 finish table's sleeve_thread: tone on tone, seams read by relief), from
@@ -28,15 +28,15 @@ writes <out>/gate/gate_hands.json and the in-room frames. Exit status 1 on a har
                 spread (p95 - p5) of each glove fabric region at least 0.08 (no constant-roughness
                 plastic).
   bake_error    share of covered texels whose decoded normal points sideways or inwards (z < 0.26),
-                judged outside the floaters' outlines (their walls bake sideways by construction; that
-                share is reported apart, with the raw share).
+                judged raw (the share on the floaters' outlines is reported apart).
   texture_memory  the three maps at the shipped blocks with full mips, MiB (budget texture_mib_max).
-  posed         collapsed and flipped triangles over the 18 HandPoses.json poses (build_report.json):
-                reported; the wrist-limit flips are an integration note, not an art fix (integration.md).
+  posed         collapsed and flipped triangles over the 18 HandPoses.json poses (build_report.json),
+                judged on the poses the acceptance frames show: no flipped triangle (posed_frames).
   in_room       fp_preview frames (iOS estimate, pinned CC0 room backdrop) of the hands on weapons: the
-                hands' median L* minus the weapon's at least hands_minus_weapon_min, 6 (brief item 1: the
-                v1 hands sat 2 to 4.5 L* over the weapon and merged with it; 6 is the table's glove /
-                polymer furniture pair); hands p90 L* reported.
+                hands' median L* minus the weapon's at least hands_minus_weapon_min, 9 (brief section 8;
+                the v1 hands sat 2 to 4.5 L* over the weapon and merged with it); hands p90 L* reported.
+  facets        brief section 8: the largest silhouette facet (sagitta, px) in the reference frames
+                (facets()) at most facet_px_max, 1.2.
   sleeve_end    fp_anim_check.py on a staged root with these hands: no open sleeve end on screen.
 """
 import argparse
@@ -65,7 +65,8 @@ TH = {
     "sliver_share_max": 0.03,
     "rest_iou_min": 0.80,
     "part_hard_area_cm2": 20.0,
-    "back_minus_guard_min": 5.0,
+    # brief.md section 8 (round 1: restored to the brief's own numbers; the first cut had lowered them)
+    "back_minus_guard_min": 8.0,
     "sleeve_glove_hue_min_deg": 40.0,
     "thread_minus_panel": [3.0, 8.0],
     "rough_spread_min": 0.08,
@@ -73,9 +74,17 @@ TH = {
     "bake_bad_share_max": 0.002,
     # DECISIONS 119's residency table counts the hands at 10.1 MiB (three 2K maps, 4x4 normals, mips)
     "texture_mib_max": 10.2,
-    # finishes.json's glove_stretch / polymer_furniture pair asks 6 L* on the albedo; on screen the v1
-    # charcoal hands sat 2 to 4.5 L* over the weapon (colour test, same room and frames)
-    "hands_minus_weapon_min": 6.0,
+    # brief.md section 8: the hands' in-room median L* at least 9 over the weapon's in the reference frames
+    # (v1's charcoal hands sat 2 to 4.5 over it)
+    "hands_minus_weapon_min": 9.0,
+    # brief.md section 8: no silhouette facet over 1.2 px in the reference frames (WaspVK9 hip, Bastion12
+    # reload, a CorvinAR7 support-hand frame), measured on the frames' hand masks (facets())
+    "facet_px_max": 1.2,
+    "facet_frames": ["WaspVK9:hip", "Bastion12:reload@0.35", "CorvinAR7:hip"],
+    # brief section 7 / review round 1: no flipped triangle in the poses the acceptance frames show
+    "posed_flipped_max": 0,
+    "posed_frames": ["WaspVK9/grip_R", "WaspVK9/support_L", "Bastion12/grip_R", "Bastion12/reload_magazine_L",
+                     "CorvinAR7/grip_R", "CorvinAR7/support_L", "MorrowM60R/grip_R", "MorrowM60R/support_L"],
     "thread_minus_panel_sleeve": [-4.0, 4.0],
     "frames": "WaspVK9:hip,Bastion12:reload@0.35,CorvinAR7:hip,MorrowM60R:hip",
 }
@@ -274,10 +283,9 @@ FLOATER_REGIONS = ("guard", "flange", "pad", "rib", "patch", "tab", "sleeve_tab"
 
 
 def bake_error(m, regions):
-    """v1's bake-health test (decoded normal z < 0.26: sideways or inward). The floaters (guard, pads,
-    ribs, patches, tabs) stand 0.8 to 4.6 mm proud with a wall where they meet the glove, which bakes
-    sideways by construction over about a texel: their outline (2 texels either side of a floater
-    region's border) is reported apart and the judged share leaves it out."""
+    """v1's bake-health test (decoded normal z < 0.26: sideways or inward), judged on the raw share of
+    covered texels (round 1: the first cut judged it with the floaters' outlines left out; that share is
+    still reported, as floater_outline_share and bad_share_off_outlines)."""
     cov = np.asarray(Image.open(os.path.join(regions, "coverage.png")).convert("L")) > 127
     cov = G.erode(cov, 2)
     man = json.load(open(os.path.join(regions, "masks.json")))
@@ -291,9 +299,10 @@ def bake_error(m, regions):
     tilt = np.degrees(np.arccos(np.clip(z[cov], -1, 1)))
     raw = float(bad.sum()) / max(int(cov.sum()), 1)
     share = float((bad & ~band).sum()) / max(int(cov.sum()), 1)
-    return {"bad_share": rnd(share, 5), "bad_share_raw": rnd(raw, 5), "floater_outline_share": rnd(float((bad & band).sum()) / max(int(cov.sum()), 1), 5),
+    return {"bad_share": rnd(raw, 5), "bad_share_off_outlines": rnd(share, 5),
+            "floater_outline_share": rnd(float((bad & band).sum()) / max(int(cov.sum()), 1), 5),
             "max": TH["bake_bad_share_max"], "tilt_p50_p95_deg": [rnd(np.percentile(tilt, q), 2) for q in (50, 95)],
-            "pass": bool(share <= TH["bake_bad_share_max"])}
+            "pass": bool(raw <= TH["bake_bad_share_max"])}
 
 
 def texture_memory(tex, blocks):
@@ -308,12 +317,95 @@ def texture_memory(tex, blocks):
 
 
 def posed(rep):
+    """Collapsed and flipped triangles over every HandPoses.json pose (build_report.json); judged on the
+    poses the acceptance frames show (posed_frames): no flipped triangle."""
     P = rep.get("posed", {})
     tot = {k: sum(v[k] for v in P.values()) for k in ("under_half", "under_third", "flipped")}
     worst = sorted(P.items(), key=lambda kv: -kv[1]["flipped"])[:4]
+    acc = {k: P[k]["flipped"] for k in TH["posed_frames"] if k in P}
+    bad = {k: v for k, v in acc.items() if v > TH["posed_flipped_max"]}
     return {"poses": len(P), "totals": tot, "p1_ratio_mean": rnd(np.mean([v["p1_ratio"] for v in P.values()]), 3) if P else None,
-            "worst_flipped": {k: v["flipped"] for k, v in worst}, "judged": False,
-            "note": "linear-blend skinning at the wrist-limit poses; see integration.md"}
+            "worst_flipped": {k: v["flipped"] for k, v in worst}, "acceptance_flipped": acc, "max": TH["posed_flipped_max"],
+            "failing": bad, "pass": not bad,
+            "note": "the flips sit at the solver's wrist limits in HandPoses.json (brief section 7 targets); see integration.md"}
+
+
+def facets(maskpng, up=4, eps=0.8, amin=6.0, amax=60.0, lmin=8.0, straight=0.6, occl_run=35.0, blur=0.8, debug_jpg=None):
+    """Silhouette facets of the hands in an fp_preview frame (brief section 8, at most 1.2 px). The hand
+    mask's outline (traced at 1/4 px) is simplified to straight runs (Douglas-Peucker, eps px); a corner
+    between two runs that are both straight to within `straight` px and at least lmin px long, turning by
+    amin..amax degrees, is a facet, and its sagitta (the gap a smooth curve through it would leave) is
+    min(run) x angle / 8 px. The frame's border is left out, and so are corners next to the weapon (3 px)
+    with a run longer than occl_run px: the mask cannot tell which is in front, and a long straight run
+    against the weapon is the weapon's edge occluding the hand. Returns the facets, largest first."""
+    import cv2
+    mk = np.asarray(Image.open(maskpng).convert("RGB")).astype(np.float32) / 255
+    hm, wm = mk[..., 1], mk[..., 0] > 0.5
+    H, W = hm.shape
+    # the mask's edge steps by whole pixels where the object index decides (no antialiasing against the
+    # weapon): a 0.8 px blur takes the steps out before the outline is traced
+    hm = cv2.GaussianBlur(hm, (0, 0), blur)
+    big = cv2.resize(hm, (W * up, H * up), interpolation=cv2.INTER_LINEAR) > 0.5
+    cs, _ = cv2.findContours(big.astype(np.uint8), cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+    near_w = cv2.dilate(wm.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+    out = []
+    for c in cs:
+        if len(c) < 30 * up:
+            continue
+        cc = c[:, 0, :].astype(np.float64) / up
+        pos = {tuple(p): i for i, p in enumerate(c[:, 0, :])}
+        vi = [pos[tuple(p)] for p in cv2.approxPolyDP(c, eps * up, True).reshape(-1, 2)]
+        n = len(vi)
+        if n < 4:
+            continue
+
+        def run(i0, i1):
+            a, b = cc[i0], cc[i1]
+            L = float(np.linalg.norm(b - a))
+            if L < lmin:
+                return False, L
+            seg = cc[i0:i1 + 1] if i1 > i0 else np.vstack([cc[i0:], cc[:i1 + 1]])
+            t = (b - a) / L
+            return bool(np.abs((seg - a) @ np.array([-t[1], t[0]])).max() <= straight), L
+        for k in range(n):
+            i0, i1, i2 = vi[k - 1], vi[k], vi[(k + 1) % n]
+            ok1, l1 = run(i0, i1)
+            ok2, l2 = run(i1, i2)
+            if not (ok1 and ok2):
+                continue
+            t1, t2 = (cc[i1] - cc[i0]) / l1, (cc[i2] - cc[i1]) / l2
+            ang = float(np.degrees(np.arccos(np.clip(t1 @ t2, -1, 1))))
+            x, y = int(round(cc[i1][0])), int(round(cc[i1][1]))
+            if not (amin <= ang <= amax) or x < 3 or y < 3 or x > W - 4 or y > H - 4:
+                continue
+            if near_w[y, x] and max(l1, l2) > occl_run:
+                continue                        # a long straight run along the weapon: its edge occluding
+            out.append({"sagitta_px": rnd(min(l1, l2) * math.radians(ang) / 8.0, 2), "xy": [x, y],
+                        "turn_deg": rnd(ang, 1), "run_px": rnd(min(l1, l2), 1)})
+    out.sort(key=lambda f: -f["sagitta_px"])
+    if debug_jpg:
+        im = cv2.imread(maskpng[:-9] + ".jpg")
+        if im is not None:
+            for f in out:
+                col = (0, 0, 255) if f["sagitta_px"] > TH["facet_px_max"] else (0, 255, 255)
+                cv2.circle(im, tuple(f["xy"]), 6, col, 1)
+            cv2.imwrite(debug_jpg, im)
+    return out
+
+
+def facet_check(rows, work):
+    res = {}
+    for fr in TH["facet_frames"]:
+        r = rows.get(fr)
+        if not r or "jpg" not in r:
+            res[fr] = {"pass": False, "note": "frame not rendered"}
+            continue
+        mp = r["jpg"][:-4] + ".mask.png"
+        f = facets(mp, debug_jpg=os.path.join(work, "facets_" + os.path.basename(r["jpg"])))
+        mx = f[0]["sagitta_px"] if f else 0.0
+        res[fr] = {"max_px": mx, "over": sum(1 for q in f if q["sagitta_px"] > TH["facet_px_max"]), "worst": f[:5],
+                   "pass": bool(mx <= TH["facet_px_max"])}
+    return {"frames": res, "max": TH["facet_px_max"], "pass": all(v["pass"] for v in res.values())}
 
 
 # ----------------------------------------------------------------------------- staged root, in-room
@@ -409,6 +501,7 @@ def main(argv=None):
     root = stage(out, work, not a.no_astc)
     if not a.no_room:
         rep["in_room"] = in_room(root, work, a.blender, a.frames)
+        rep["facets"] = facet_check(rep["in_room"]["frames"], work)
     if not a.no_anim:
         rep["sleeve_end"] = sleeve_end(root, work, a.blender)
     hard = [k for k, v in rep.items() if isinstance(v, dict) and v.get("pass") is False]
