@@ -19,9 +19,9 @@ is physical:
   micro    the finish's CC0 micro sources (library.json; fetched by fetch_cc0.py): the displacement,
            high-passed and laid triplanar at its detail_tile scale, band-limited to the texel, as a
            height whose strength is set so the finish meets the low end of its hp_tilt target; the
-           roughness source high-passed at the finish's roughness_detail_amp (low end everywhere, high
-           end under the hands). --micro shader leaves the micro normal to the shader's tiling detail
-           normal (MetallicSmoothness.B) and keeps only the roughness breakup.
+           roughness source high-passed, its p10 / p90 at the finish's roughness_detail_amp (low end
+           everywhere, high end under the hands). --micro shader leaves the micro normal to the
+           shader's tiling detail normal (MetallicSmoothness.B) and keeps only the roughness breakup.
   scratch  directional micro-scratches, mostly along each part's axis (config compose.axes, default
            the bore) with shorter drags at 20 to 25 degrees, tapered, of varied length. Only where
            things drag: exposed faces looking sideways or down (slings, pouches, holsters) in drag
@@ -551,7 +551,10 @@ def main(argv=None):
                     if src is not None:
                         r = triplanar(src, P[m], Nm[m], T[m], scale, seed + 57 * k)
                         a_ = amp[0] + (amp[1] - amp[0]) * np.clip(hand[m] + 0.5 * rub[m], 0, 1)
-                        rough[m] += np.clip(r, -2.5, 2.5) / 2.5 * a_
+                        # the table's roughness_detail_amp as the p10 / p90 deviation (1.28 sd of the
+                        # sampled pattern, which band-limiting to the texel has made fainter than the source)
+                        r = r / max(float(np.std(r)), 1e-6)
+                        rough[m] += np.clip(r, -2.5, 2.5) / 1.28 * a_
                         info["rough_source"] = rs[0]
                         info["rough_amp"] = amp
                 report["finishes"].setdefault(fname, {})["micro"] = info
