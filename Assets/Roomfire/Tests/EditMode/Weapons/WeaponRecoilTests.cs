@@ -95,6 +95,13 @@ namespace Roomfire.Tests
         }
 
         /// <summary>
+        /// The weapons whose hip leaves nothing behind the trigger on screen, so their back is the rear
+        /// quarter of what shows (DECISIONS 105, 108: TallowDMR's hip now shows its rear sight). Any other
+        /// weapon that falls back, or one of these that no longer does, fails: the framing moved.
+        /// </summary>
+        private static readonly HashSet<string> RearQuarterAtHip = new HashSet<string> { "Bastion12" };
+
+        /// <summary>
         /// One shot at the hip (19.5:9 framing) or aimed: the largest on-screen move of the muzzle against
         /// that of every vertex behind the trigger on screen at rest (in front of the near plane), or of the
         /// rear quarter of what is on screen when nothing behind the trigger is.
@@ -127,7 +134,7 @@ namespace Roomfire.Tests
             Vector3 muzzle = V(rig.muzzle);
 
             // The back of the weapon: every vertex behind the trigger that is on screen at rest. A hip that
-            // leaves all of that under the screen's edge (Bastion12 and TallowDMR at their nose-up hips) has
+            // leaves all of that under the screen's edge (Bastion12 at its nose-up hip, RearQuarterAtHip) has
             // no back on screen to lead the muzzle, so there the back is the rear quarter of what shows,
             // from its rearmost point to the muzzle.
             var rear = new List<Vector3>();
@@ -143,7 +150,12 @@ namespace Roomfire.Tests
                 if (v.z < 0f) { rear.Add(v); rearRest.Add(ScreenPx(p)); }
             }
             Assert.That(shown.Count, Is.GreaterThan(0), name + ": nothing of the weapon on screen");
-            if (rear.Count == 0)
+            bool rearQuarter = rear.Count == 0;
+            bool expected = !aimed && RearQuarterAtHip.Contains(name);
+            Assert.That(rearQuarter, Is.EqualTo(expected),
+                $"{name} {(aimed ? "aimed" : "at the hip")}: {(rearQuarter ? "nothing behind the trigger is on screen, so the back would be the rear quarter" : "the back behind the trigger is on screen")}, " +
+                $"expected {(expected ? "the rear quarter" : "the back")} (RearQuarterAtHip)");
+            if (rearQuarter)
             {
                 float zCut = zMin + 0.25f * (muzzle.z - zMin);
                 foreach (var v in shown)
@@ -165,7 +177,8 @@ namespace Roomfire.Tests
                     rearMax = Mathf.Max(rearMax, (ScreenPx(lp + lr * rear[i]) - rearRest[i]).magnitude);
             }
             Assert.That(muzzleMax, Is.GreaterThanOrEqualTo(rearMax),
-                $"{name} {(aimed ? "aimed" : "at the hip")}: one shot moves the muzzle {muzzleMax:F0} px and the back of the weapon {rearMax:F0} px (of {ScreenHeight:F0} px high)");
+                $"{name} {(aimed ? "aimed" : "at the hip")}: one shot moves the muzzle {muzzleMax:F0} px and the back of the weapon " +
+                $"({(rearQuarter ? "rear quarter of what shows" : "behind the trigger")}) {rearMax:F0} px (of {ScreenHeight:F0} px high)");
         }
     }
 }

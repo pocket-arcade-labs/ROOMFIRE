@@ -311,8 +311,13 @@ def synthetic():
                     _box(-0.022, 0.022, 0.0, 0.07, 0.16, 0.36),         # handguard
                     _tube(0.008, 0.36, 0.48, 0.035),                    # barrel
                     _box(-0.006, 0.006, 0.06, 0.10, 0.33, 0.35))        # front sight
-    rig = {"muzzle": [0.0, 0.035, 0.48], "eject": [0.016, 0.04, 0.05],
-           "hip": [0.2427, -0.1651, 0.44], "hipRot": [-5.5, -9.0, 4.0]}   # fp_camera long-gun hip
+    import os
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import fp_camera
+    hip, hip_rot = fp_camera.hip_pose("long")   # the shipping long-gun hip, so the self-test follows it
+    rig = {"muzzle": [0.0, 0.035, 0.48], "eject": [0.016, 0.04, 0.05], "hip": hip, "hipRot": hip_rot}
     return co, tri, rig
 
 
