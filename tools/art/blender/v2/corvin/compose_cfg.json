@@ -1,0 +1,59 @@
+{
+ "about": "compose section of the CorvinAR7 v2 asset config (build.py writes it into <work>/chain_cfg.json). Model frame mm: Unity x right, y up, z forward; from the pack frame (x, y, z) -> (x, z + 35, y).",
+ "seed": 7,
+ "axes": {
+  "default": [0, 0, 1],
+  "magazine": [0, -0.973, 0.232],
+  "grip": [0, -0.891, -0.454],
+  "trigger": [0, -1, 0],
+  "selector": [0, 0, 1],
+  "bolt_catch": [0, 1, 0],
+  "mag_release": [1, 0, 0]
+ },
+ "zones": [
+  {"finish": "bare_steel", "frame": "part_bbox", "anchor": "bolt_carrier", "a": [0.5, 0.5, 1.0], "b": [0.5, 0.5, 1.0], "radius_mm": 4.5, "parts": ["bolt_carrier"]},
+  {"finish": "brass", "a": [0, 15.5, 42], "b": [0, 15.5, 104.5], "radius_mm": 5.2, "parts": ["magazine"]}
+ ],
+ "carbon": [
+  {"name": "ejection port and deflector", "a": [14, 43.5, 12], "b": [14, 43.5, 104], "radius_mm": 16, "strength": 1.0},
+  {"name": "bolt face", "frame": "part_bbox", "anchor": "bolt_carrier", "a": [0.5, 0.5, 0.92], "b": [0.5, 0.5, 1.0], "radius_mm": 10, "strength": 1.0},
+  {"name": "muzzle device", "a": [0, 35, 466], "b": [0, 35, 518], "radius_mm": 15, "strength": 1.0}
+ ],
+ "oil": [
+  {"name": "bolt carrier", "a": [0, 37, -85], "b": [0, 37, 110], "radius_mm": 16, "strength": 0.8},
+  {"name": "fire control", "a": [0, 3.3, -1], "b": [0, 10.2, 20], "radius_mm": 9, "strength": 0.5},
+  {"name": "charging handle", "a": [0, 53, -90], "b": [0, 53, 8], "radius_mm": 7, "strength": 0.4}
+ ],
+ "rub": [
+  {"name": "magazine well mouth", "a": [0, -28.9, 26], "b": [0, -28.9, 110], "radius_mm": 10, "strength": 0.8},
+  {"name": "charging handle latch", "a": [-21, 53, -86], "b": [-12, 53, -80], "radius_mm": 7, "strength": 0.9},
+  {"name": "takedown pin bosses", "a": [-16, 18.9, -50.97], "b": [16, 18.9, -50.97], "radius_mm": 6, "strength": 0.7},
+  {"name": "pivot pin bosses", "a": [-16, 19.72, 114.17], "b": [16, 19.72, 114.17], "radius_mm": 6, "strength": 0.7},
+  {"name": "top rail and its slot edges (optics, sling, rests)", "a": [0, 66.6, -76], "b": [0, 66.6, 370], "radius_mm": 5, "strength": 0.45, "parts": ["receiver_upper", "handguard"]},
+  {"name": "rear sight ears' tops", "a": [-11, 105, -30], "b": [11, 105, -30], "radius_mm": 7, "strength": 0.5, "parts": ["sight_rear"]},
+  {"name": "front sight ears' and post's tops", "a": [-11, 101, 340], "b": [11, 101, 340], "radius_mm": 7, "strength": 0.6, "parts": ["sight_front"]},
+  {"name": "muzzle device and crown", "a": [0, 35, 466], "b": [0, 35, 517], "radius_mm": 14, "strength": 0.9},
+  {"name": "trigger guard bar (gear drag)", "a": [0, -40, -12], "b": [0, -40, 34], "radius_mm": 6, "strength": 0.5, "parts": ["receiver_lower"]},
+  {"name": "trigger face", "parts": ["trigger"], "strength": 0.6},
+  {"name": "selector, worked by the thumb", "parts": ["selector"], "strength": 0.5},
+  {"name": "bolt catch and magazine release, pressed", "parts": ["bolt_catch", "mag_release"], "strength": 0.6},
+  {"name": "magazine floorplate (dropped, dragged)", "a": [0, -146, 68], "b": [0, -138, 125], "radius_mm": 10, "strength": 0.9, "parts": ["magazine"]},
+  {"name": "magazine feed lips and top", "a": [0, 14, 41], "b": [0, 14, 96], "radius_mm": 8, "strength": 0.7, "parts": ["magazine"]},
+  {"name": "magazine front corners below the well (pouch drag)", "a": [0, -31, 109], "b": [0, -121, 130.4], "radius_mm": 8, "strength": 0.6, "parts": ["magazine"]},
+  {"name": "magazine rear corners below the well (pouch drag)", "a": [0, -31, 35.2], "b": [0, -125, 60.6], "radius_mm": 8, "strength": 0.6, "parts": ["magazine"]},
+  {"name": "magazine ribs' crowns, left (pouch drag)", "a": [-11.5, -35, 58], "b": [-11.5, -115, 69], "radius_mm": 3.5, "strength": 0.6, "parts": ["magazine"]},
+  {"name": "magazine ribs' crowns, left (pouch drag)", "a": [-11.5, -35, 64], "b": [-11.5, -115, 77], "radius_mm": 3.5, "strength": 0.6, "parts": ["magazine"]},
+  {"name": "magazine ribs' crowns, right (pouch drag)", "a": [11.5, -35, 58], "b": [11.5, -115, 69], "radius_mm": 3.5, "strength": 0.6, "parts": ["magazine"]},
+  {"name": "magazine ribs' crowns, right (pouch drag)", "a": [11.5, -35, 64], "b": [11.5, -115, 77], "radius_mm": 3.5, "strength": 0.6, "parts": ["magazine"]},
+  {"name": "receiver lower rear (gear, slings)", "a": [-16, 15, -88], "b": [16, 15, -88], "radius_mm": 10, "strength": 0.5, "parts": ["receiver_lower"]},
+  {"name": "stock heel and toe (shoulder, ground)", "a": [0, 53, -300], "b": [0, -71, -289], "radius_mm": 8, "strength": 0.6, "parts": ["stock"]}
+ ],
+ "markings": [
+  {"text": "SAFE", "center": [-11.2, 5.5, -17.0], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 2.2, "depth_mm": 0.05, "parts": ["receiver_lower"], "reach_mm": 3},
+  {"text": "SEMI", "center": [-11.2, 17.4, -30.14], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 2.2, "depth_mm": 0.05, "parts": ["receiver_lower"], "reach_mm": 3},
+  {"text": "AUTO", "center": [-11.2, 5.5, -43.6], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 2.2, "depth_mm": 0.05, "parts": ["receiver_lower"], "reach_mm": 3},
+  {"text": "CAL 5.56", "center": [-13.2, -9.0, 70.0], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 1.8, "depth_mm": 0.04, "parts": ["receiver_lower"], "reach_mm": 3},
+  {"text": "RF7-0418", "center": [-13.2, -13.0, 70.0], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 1.8, "depth_mm": 0.04, "parts": ["receiver_lower"], "reach_mm": 3}
+ ],
+ "font": "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf"
+}
