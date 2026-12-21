@@ -386,3 +386,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   the ejection port and the bake's worst UV islands; the part kit lays out
   UVs at a set texel density, keeps low-poly slivers rare and runs two
   receiver halves through the whole chain.
+- Weapon surfaces (art pipeline v2, game side): every weapon now carries a
+  fine tiling surface texture on every phone, picked per spot by the map
+  (bead-blast grain, moulded stipple or phosphate grit), built from three
+  public-domain scans; normal maps ship at the sharper ASTC 4x4; the shine
+  is no longer capped at satin, and edges and fine detail are kept from
+  sparkling by specular anti-aliasing instead (the existing weapons keep
+  their satin cap until they are rebuilt). Only the default weapon, the one
+  in your hands and the next one picked stay loaded: the lobby pick or the
+  respawn loadout loads in the background, so a swap does not wait. Weapon
+  art in memory drops from 190 MiB (all six, at boot) to 40 MiB at home and
+  in PvE and at most 150 MiB in a match. Not yet seen on a phone.

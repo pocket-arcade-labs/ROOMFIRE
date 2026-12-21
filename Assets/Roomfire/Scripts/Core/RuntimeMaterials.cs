@@ -22,14 +22,14 @@ namespace Roomfire
         public const string WeaponShader = "Roomfire/Weapon";
         /// <summary>
         /// Global keyword of the high shading tier. Roomfire/Weapon no longer reads it: the detail normal
-        /// it gated runs on every tier since DECISIONS 118 (one Texture2DArray sample). Kept as the
+        /// it gated runs on every tier since DECISIONS 119 (one Texture2DArray sample). Kept as the
         /// switch for a later tier-only feature, and the tier stays in the telemetry export.
         /// </summary>
         public const string HighTierKeyword = "ROOMFIRE_TIER_HIGH";
         /// <summary>
         /// Smoothness scale of a weapon material's URP Lit copy (map alpha x this, at most the material's
         /// _SmoothnessMax). Lit has neither the cap nor the weapon shader's geometric specular AA, so its
-        /// copy stays as satin as the 0.7 cap kept every weapon before DECISIONS 118. fp_preview's
+        /// copy stays as satin as the 0.7 cap kept every weapon before DECISIONS 119. fp_preview's
         /// LIT_SMOOTHNESS_MAX is checked against it (tools/ci/repo_checks.py).
         /// </summary>
         public const float LitSmoothnessMax = 0.7f;
@@ -175,7 +175,7 @@ namespace Roomfire
 
         /// <summary>
         /// Destroys the Lit copies made of <paramref name="prefab"/>'s materials, so the copies (and the
-        /// maps they share) do not keep released view-model art loaded (ViewModelArt, DECISIONS 118).
+        /// maps they share) do not keep released view-model art loaded (ViewModelArt, DECISIONS 119).
         /// </summary>
         public static void ForgetLitFallbacks(GameObject prefab)
         {

@@ -8,7 +8,7 @@
 //
 // On top of URP's own BRDF (GGX direct specular, the same reflection probe blending) it adds these,
 // all on the virtual object only, never on the camera frame:
-//   1. Geometric specular anti-aliasing (DECISIONS 118, in place of the 0.7 smoothness cap of
+//   1. Geometric specular anti-aliasing (DECISIONS 119, in place of the 0.7 smoothness cap of
 //      DECISIONS 63): the screen-space change of the shading normal (geometry, normal map and detail)
 //      widens the GGX lobe, alpha^2 += min(2 * _SpecularAAVariance * (|ddx N|^2 + |ddy N|^2),
 //      _SpecularAAThreshold^2) (Kaplanyan et al. 2016, Tokuyoshi 2019; HDRP's NormalFiltering), so
@@ -33,7 +33,7 @@
 //      probe is scaled by lerp(1, _SkyOcclusion, saturate(N.y)) and the main light by
 //      lerp(1, _OverheadOcclusion, saturate(L.y)), so up-facing parts are lit less from above while
 //      side and down faces keep the room's light. Additional lights (the muzzle flash) are left as they are.
-//   7. Tiling detail normals on every quality tier (DECISIONS 118): one Texture2DArray sample
+//   7. Tiling detail normals on every quality tier (DECISIONS 119): one Texture2DArray sample
 //      (_DetailNormalArray: grain, stipple, grit, tools/art/texture/detail_normals.py) whose slice is
 //      the detail class, round(MetallicSmoothness.B * 3) on the v2 maps (_DetailMaskFromMap = 1;
 //      compose.py writes 0 none, 1/3 grain, 2/3 stipple, 1 grit) or the material's _DetailClass on

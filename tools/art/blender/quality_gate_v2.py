@@ -21,7 +21,7 @@ quality_gate_v2.json next to this file.
 
 Everything is measured on the maps as the phone decodes them: each PNG is compressed and decompressed
 with Arm's astcenc (v2/astc.py) at the block Assets/Roomfire/Editor/ArtImportRules.cs ships for it
-(astc.shipped_blocks: 4x4 normals and 6x6 the rest since DECISIONS 118); the normal metrics are also reported at the plan's 4x4
+(astc.shipped_blocks: 4x4 normals and 6x6 the rest since DECISIONS 119); the normal metrics are also reported at the plan's 4x4
 (critique G21, "astc_planned") and on the PNG. --no-astc measures the PNGs (no encoder needed).
 
 The in-room frames are fp_preview.py renders (the game's shader maths, iOS estimate, hands on) on the

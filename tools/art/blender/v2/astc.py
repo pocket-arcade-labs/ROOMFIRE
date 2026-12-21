@@ -17,7 +17,7 @@ How each map class is compressed. The block is read from Assets/Roomfire/Editor/
   *_BaseColor            sRGB (astcenc -ts: sRGB in, sRGB out), shipped 6x6
   *_MetallicSmoothness   linear RGBA (-tl), smoothness in alpha, shipped 6x6
   *_Occlusion            linear (-tl), shipped 6x6
-  *_Normal               linear, shipped 4x4 since DECISIONS 118 (critique G21; 6x6 before). XYZ
+  *_Normal               linear, shipped 4x4 since DECISIONS 119 (critique G21; 6x6 before). XYZ
                          encoding (the player setting's default: RGB stored as is). DXT5nm-style encoding
                          would store X and Y only (astcenc -normal); the board can show it with mode
                          "normal_ag".

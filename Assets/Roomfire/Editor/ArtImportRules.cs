@@ -11,7 +11,7 @@ namespace Roomfire.EditorTools
     /// all keep their full 4K source and compress on phones to ASTC 4x4 (normal maps: 6x6 smeared the
     /// micro-normal and edge breaks of the v2 maps, critique G21) or ASTC 6x6 (the rest); the weapon
     /// shader's tiling detail normals (<see cref="DetailNormalsArray"/>) import as a three-slice
-    /// Texture2DArray, linear, ASTC 4x4 (DECISIONS 118); models import at
+    /// Texture2DArray, linear, ASTC 4x4 (DECISIONS 119); models import at
     /// 1 unit = 1 m with the axis conversion baked in, no animation, no colliders, and then turned
     /// half a turn about y (<see cref="TurnHalfAboutY"/>, DECISIONS 113).
     /// The generated interior (Resources/Lighting, tools/lighting) imports as a cubemap with
@@ -60,7 +60,7 @@ namespace Roomfire.EditorTools
         /// textures too, since this class also has OnPreprocessTexture. CI imports nearly every asset on
         /// every run anyway (no .meta files in git, so each checkout's GUIDs are new).
         /// 1: models turned half a turn about y (DECISIONS 113).
-        /// 2: normal maps ASTC 4x4 on phones, the detail normals a Texture2DArray (DECISIONS 118).
+        /// 2: normal maps ASTC 4x4 on phones, the detail normals a Texture2DArray (DECISIONS 119).
         /// </summary>
         public override uint GetVersion() => 2;
 

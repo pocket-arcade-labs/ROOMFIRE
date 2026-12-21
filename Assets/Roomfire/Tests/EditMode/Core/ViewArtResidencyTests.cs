@@ -4,7 +4,7 @@ using Roomfire.Core;
 
 namespace Roomfire.Tests
 {
-    /// <summary>Which weapons' view-model art stays loaded (DECISIONS 118): pinned default, equipped, one preload.</summary>
+    /// <summary>Which weapons' view-model art stays loaded (DECISIONS 119): pinned default, equipped, one preload.</summary>
     public class ViewArtResidencyTests
     {
         private const int Wasp = WeaponCatalog.WaspSidearm, Halden = WeaponCatalog.HaldenSmg, Corvin = WeaponCatalog.CorvinRifle,

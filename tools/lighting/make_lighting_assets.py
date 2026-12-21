@@ -13,7 +13,7 @@
    (DECISIONS 71); the game scales it by the light level and tints it with part of the
    estimated light colour (ArLightEstimator, DECISIONS 67 and 71).
    (Step 2, the procedural RoomfireMicroDetail_Normal.png the weapon shader's high tier tiled, was
-   retired by DECISIONS 118: the detail normals are now built from CC0 scans by
+   retired by DECISIONS 119: the detail normals are now built from CC0 scans by
    tools/art/texture/detail_normals.py and run on every tier.)
 
 Deterministic: the same script writes the same bytes. Needs numpy and Pillow.

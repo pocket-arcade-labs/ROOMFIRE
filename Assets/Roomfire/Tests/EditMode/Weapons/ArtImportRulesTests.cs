@@ -10,7 +10,7 @@ namespace Roomfire.Tests
     /// The phone texture formats ArtImportRules gives the weapon and hand art, read back from the importers
     /// of a real import (CI imports every asset of a fresh checkout): normal maps at ASTC 4x4, every other
     /// map at ASTC 6x6, on Android and iOS alike, and the weapon shader's detail normals as a three-slice
-    /// 256 px Texture2DArray at ASTC 4x4 (DECISIONS 118). tools/art/blender/v2/astc.py reads the same rule
+    /// 256 px Texture2DArray at ASTC 4x4 (DECISIONS 119). tools/art/blender/v2/astc.py reads the same rule
     /// from the source for gate v2 and the composer, so a format that drifts here makes the gate measure
     /// maps that do not ship. Every failure lists each texture with the format it got.
     /// </summary>

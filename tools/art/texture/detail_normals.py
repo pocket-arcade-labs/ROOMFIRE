@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build the weapon shader's tiling detail normals from the CC0 library (art pipeline v2, DECISIONS 118).
+Build the weapon shader's tiling detail normals from the CC0 library (art pipeline v2, DECISIONS 119).
 
     python3 tools/art/texture/detail_normals.py [--cc0 <cache dir>] [--out <png>] [--report <json>]
                                                 [--preview <png>]

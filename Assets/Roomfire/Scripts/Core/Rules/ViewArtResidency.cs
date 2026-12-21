@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Roomfire.Core
 {
     /// <summary>
-    /// Which weapons' view-model art (model, material, 4K maps) stays loaded (DECISIONS 118). Before it,
+    /// Which weapons' view-model art (model, material, 4K maps) stays loaded (DECISIONS 119). Before it,
     /// GameConfig held every weapon's prefab, so loading the config from Resources loaded all six weapons'
     /// maps: 190 MiB at ASTC 6x6, 252 MiB with 4x4 normals. Now the art loads when a weapon is equipped and
     /// at most three weapons' art is resident (40 to 150 MiB):

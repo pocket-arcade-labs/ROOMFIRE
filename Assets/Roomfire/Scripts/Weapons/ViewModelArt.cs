@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Roomfire.Weapons
 {
     /// <summary>
-    /// Loads weapon view-model art when it is needed and lets it go after (DECISIONS 118). GameConfig used
+    /// Loads weapon view-model art when it is needed and lets it go after (DECISIONS 119). GameConfig used
     /// to reference every weapon's prefab, so loading it from Resources loaded all six weapons' models
     /// and 4K maps for the whole session. A definition now names its art (WeaponViewArt under
     /// Resources/ViewModels) and this keeps what <see cref="ViewArtResidency"/> says: the default weapon,

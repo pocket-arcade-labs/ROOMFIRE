@@ -3549,3 +3549,85 @@ Format: date — decision — why.
     - Copy: the field sample's description left "letter." alone at LARGEST
       (the pair holds 14 letters, past the keep rule's 11); it now says
       "Typed: NOA with a letter in Cyrillic."
+
+119. **2026-12-21 — Art pipeline v2, game side: tiling detail normals by
+    class on every tier, specular anti-aliasing for the 0.7 cap, normal
+    maps at ASTC 4x4, and view-model art loaded on equip.** Plan B1's shader
+    items that 117 left waiting; builds on the v2 pipeline and gate (117)
+    and the audit's G21 (normals) and G22 (memory).
+    - Detail normals. Three 256 px tiles, 8 mm of surface each, built by
+      `tools/art/texture/detail_normals.py` from `detail_normals.json`: a
+      crop of a CC0 scan (grain from plastered_wall_03, stipple from
+      white_stucco, grit from rubberized_track; credited in
+      THIRD_PARTY_NOTICES), made periodic, high-passed, soft-clipped at 2
+      deviations and stored at a median tilt of 8 degrees. They ship as one
+      strip that imports as a three-slice Texture2DArray (linear, mips,
+      ASTC 4x4, 0.25 MiB). RoomfireWeapon reads the class from
+      MetallicSmoothness.B as compose.py writes it (round(B x 3): 0 none,
+      1 grain, 2 stipple, 3 grit), samples the array once and blends it
+      over the map's normal (RNM) at 0.07, 0.12 or 0.15 (about 0.6, 1.0
+      and 1.2 degrees on the weapon). It runs on every tier: the
+      ROOMFIRE_TIER_HIGH variant is gone (56 variants for 58) and the
+      keyword stays only as a switch for a later tier-only feature. The
+      tiling is each weapon's mesh at 8 mm a tile: ProjectSetup measures
+      the imported mesh's area-weighted median millimetres per UV unit
+      (55.8 tiles per UV unit on WaspVK9, 89.7 HaldenPDW4, 94.5 TallowDMR,
+      98.7 CorvinAR7, 102.1 Bastion12, 125.6 MorrowM60R; 90 if it cannot).
+    - Contract for the rebuilt assets (B2). The v1 maps' blue channel is
+      not a class, so a material reads B only when its rig.json says
+      `"detailMask": true`. Without it the whole material gets one class
+      (grain on the weapons, stipple on the hands) and keeps the v1 cap
+      below. A v2 export that leaves the flag out ships with the wrong
+      detail and a satin cap.
+    - Smoothness. The hard 0.7 cap is replaced by geometric specular
+      anti-aliasing on the final shading normal (the screen-space normal
+      variance widens roughness: variance 0.15, kernel at most 0.2 squared,
+      as in the Core RP's NormalFiltering; in float). v2 materials are
+      uncapped (_SmoothnessMax 1). v1 materials keep 0.7 as a guard only:
+      their covered texels never pass it (p99 0.56 to 0.58) but their UV
+      gutters are 1.0. The URP Lit fallback has no anti-aliasing, so it
+      stays at most 0.7 (RuntimeMaterials.LitSmoothnessMax, checked against
+      fp_preview by repo_checks). compose.py's roughness floor drops from
+      0.3 to 0.2; fp_preview and studio_view emulate the anti-aliasing from
+      the rendered normals.
+    - Normal maps ship at ASTC 4x4 on Android and iOS (ArtImportRules
+      version 2; the other maps stay 6x6), which astc.py and gate v2 now
+      measure as shipped. A 4K map with mips is 21.3 MiB at 4x4 against
+      9.5 at 6x6: every weapon's maps loaded at once would grow from 190.0
+      to 252.1 MiB, which only loading on equip makes affordable.
+    - View-model art loads on equip. GameConfig held every definition's
+      ViewModelPrefab, so loading it from Resources kept all six weapons'
+      models and maps for the session. ProjectSetup now writes one
+      WeaponViewArt per weapon to Resources/ViewModels and names it in
+      WeaponDefinition.ViewArtResource (ViewModelPrefab stays empty;
+      a definition with its own prefab bypasses the loader). ViewModelArt
+      keeps what ViewArtResidency (Core, tested) keeps: the default weapon,
+      pinned (home, PvE and every match's end equip it), the equipped one
+      and one preload. MpFlow preloads the lobby pick on entering and on
+      every loadout step; the equips come in the lobby, while dead or on
+      going home, seconds after the pick, so the swap finds the art loaded.
+      An equip nothing preloaded finishes its load at once (a hitch).
+      Released art drops its references and Lit fallback copies and
+      Resources.UnloadUnusedAssets runs a frame later, only after a release.
+      The telemetry export lists the resident ids and the texture memory.
+    - Resident texture memory, ASTC with mips, maps only:
+
+      | | weapons | hands | detail | total |
+      |---|---|---|---|---|
+      | before (6x6, all six) | 190.0 | 7.1 | - | 197.2 MiB |
+      | 4x4 normals, all six | 252.1 | 10.1 | 0.25 | 262.5 MiB |
+      | after: home and PvE (CorvinAR7) | 40.3 | 10.1 | 0.25 | 50.7 MiB |
+      | after: a match with another 4K weapon | 90.2 | 10.1 | 0.25 | 100.5 MiB |
+      | after: at most (default + two 4K weapons) | 140.0 | 10.1 | 0.25 | 150.3 MiB |
+
+      A 4K weapon with occlusion is 49.8 MiB, CorvinAR7 (no occlusion map)
+      40.3, WaspVK9 (2K) 12.5.
+    - Checked here: the shader through DXC for Vulkan, Metal and GLES 3
+      (56 of 56 variants each), the player assemblies for Android and iOS,
+      the editor assembly, the residency tests (dotnet) and repo_checks
+      (the strengths and tile size agree across the recipe, the shader and
+      ProjectSetup). Waiting for Unity: the importer's own compiles, the
+      array import and the ASTC formats (ArtImportRulesTests), the loader
+      tests (ViewModelArtTests), the measured tiling. Waiting for a phone:
+      the look of the detail and the anti-aliasing, the memory the export
+      reports, and no hitch on a swap.

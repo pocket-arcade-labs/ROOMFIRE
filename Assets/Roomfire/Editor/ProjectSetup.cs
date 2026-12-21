@@ -391,7 +391,7 @@ namespace Roomfire.EditorTools
         /// <summary>
         /// The weapon shader's tiling detail normals (tools/art/texture/detail_normals.py): grain, stipple
         /// and grit, a three-slice Texture2DArray (ArtImportRules), picked per texel by the v2 maps'
-        /// MetallicSmoothness.B or per material on the v1 maps (DECISIONS 118).
+        /// MetallicSmoothness.B or per material on the v1 maps (DECISIONS 119).
         /// </summary>
         public const string WeaponDetailNormals = Root + "/Art/Shared/RoomfireDetail_Normals.png";
         /// <summary>Surface one detail tile covers (detail_normals.json tile_mm; repo_checks compares them).</summary>
@@ -407,7 +407,7 @@ namespace Roomfire.EditorTools
         public const float V1SmoothnessMax = 0.7f;
 
         /// <summary>
-        /// Roomfire/Weapon look values, the same as the shader's own defaults (DECISIONS 63, 118), written
+        /// Roomfire/Weapon look values, the same as the shader's own defaults (DECISIONS 63, 119), written
         /// on every run so the materials are deterministic. Tune here, then re-run Setup Project.
         /// </summary>
         private static readonly (string Name, float Value)[] WeaponLook =
@@ -462,7 +462,7 @@ namespace Roomfire.EditorTools
                 string defPath = $"{Root}/Data/Weapons/{WeaponCatalog.DisplayNames[id].Replace(' ', '_')}.asset";
                 var def = AssetDatabase.LoadAssetAtPath<WeaponDefinition>(defPath);
                 if (def == null) continue;
-                // The model is named, not held (DECISIONS 118): the config loads with every definition,
+                // The model is named, not held (DECISIONS 119): the config loads with every definition,
                 // and a held prefab would load all six weapons' maps with it.
                 def.ViewModelPrefab = null;
                 def.ViewArtResource = ViewArtAsset(art, model);
@@ -558,7 +558,7 @@ namespace Roomfire.EditorTools
 
         /// <summary>
         /// Resources/ViewModels/&lt;art&gt;.asset, the holder of one weapon's model that ViewModelArt loads
-        /// on equip (DECISIONS 118); returns its Resources path for WeaponDefinition.ViewArtResource.
+        /// on equip (DECISIONS 119); returns its Resources path for WeaponDefinition.ViewArtResource.
         /// </summary>
         private static string ViewArtAsset(string art, GameObject model)
         {

@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Roomfire.Tests
 {
     /// <summary>
-    /// View-model art loads on equip (DECISIONS 118). Setup Project leaves WeaponDefinition.ViewModelPrefab
+    /// View-model art loads on equip (DECISIONS 119). Setup Project leaves WeaponDefinition.ViewModelPrefab
     /// empty and names a WeaponViewArt under Resources instead, so the game config, which every scene loads
     /// from Resources, no longer drags every weapon's model and 4K maps into memory. Built here the same
     /// way from the real imported models in a throwaway folder (CI's test run has no Setup Project):

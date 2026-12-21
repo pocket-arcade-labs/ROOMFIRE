@@ -176,7 +176,7 @@ namespace Roomfire.Weapons
         public RecoilProfile Recoil;
 
         [Header("View model")]
-        [Tooltip("Resources path of the weapon's view-model art (a WeaponViewArt: model and material), loaded only while the weapon is equipped or about to be (ViewModelArt, DECISIONS 118). Setup Project writes it.")]
+        [Tooltip("Resources path of the weapon's view-model art (a WeaponViewArt: model and material), loaded only while the weapon is equipped or about to be (ViewModelArt, DECISIONS 119). Setup Project writes it.")]
         public string ViewArtResource;
         [Tooltip("A model the definition holds itself (tests, hand-made weapons): loaded whenever the config is, so Setup Project leaves it empty and sets ViewArtResource. Both empty: the procedural placeholder.")]
         public GameObject ViewModelPrefab;

@@ -9,8 +9,12 @@ components under their own licenses:
 | Saira typeface (four static instances) | google/fonts `Saira[wdth,wght].ttf`, Version 1.101 | SIL Open Font License 1.1 | `Assets/Roomfire/Fonts/Saira/` (`OFL.txt` alongside) |
 | Rubik typeface (Hebrew subset, 500/700/800) | google/fonts `Rubik[wght].ttf`, Version 2.300 | SIL Open Font License 1.1 | `Assets/Roomfire/Fonts/Rubik/` (`OFL.txt` alongside) |
 | ZXing.Net | 0.16.10 | Apache License 2.0 | `Assets/Plugins/ZXing/` (notice alongside) |
+| Weapon detail normals, derived from three Poly Haven scans: `plastered_wall_03` (Rob Tuytel), `white_stucco` (Amal Kumar), `rubberized_track` (Charlotte Baglioni) | `polyhaven.com/a/<id>`, files hashed in the recipe's report | CC0 1.0 (public domain dedication) | `Assets/Roomfire/Art/Shared/RoomfireDetail_Normals.png` (built by `tools/art/texture/detail_normals.py` from `detail_normals.json`) |
 
 Unity packages are used under the Unity Companion License / Unity terms.
+
+CC0 asks for no notice; the Poly Haven scans are credited above and in `tools/art/texture/library.json`
+as a courtesy, and no licence text ships in the app for them.
 
 The Saira and Rubik files are Modified Versions under the OFL, built by `tools/ui/make_fonts.py`
 from the pinned google/fonts sources: static instances of the variable fonts, OpenType `tnum`/`case`

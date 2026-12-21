@@ -64,7 +64,7 @@ namespace Roomfire.Weapons
 
         /// <summary>
         /// Swaps to <paramref name="def"/>: its art is loaded now unless <see cref="Preload"/> already did
-        /// (DECISIONS 118), and the art no longer kept is let go a frame later.
+        /// (DECISIONS 119), and the art no longer kept is let go a frame later.
         /// </summary>
         public void Equip(WeaponDefinition def)
         {

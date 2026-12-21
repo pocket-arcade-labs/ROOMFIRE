@@ -12,7 +12,7 @@ up = v0 + dv (r + 0.5) mm, in the pack's frame; --frame maps it to Unity model s
 Unity z (mm) + oz, up = fy Unity y (mm) + oy (quality_gate_v2.json's "frame"). Light: a studio HDRI
 (--hdri, else Blender's bundled studio.exr) at low strength with a large soft key, a rim, a fill and a
 top light: the asset's best case, for judging shape and material against the photo. The game's
-smoothness cap is gone (DECISIONS 118: geometric specular AA instead, which acts on the normal's change
+smoothness cap is gone (DECISIONS 119: geometric specular AA instead, which acts on the normal's change
 within a pixel, and Cycles' pixel filter integrates that itself), so --smoothness-max defaults to 1. An
 18 % grey card (diffuse, facing the camera, in the canvas's bottom-right corner, outside the weapon) sets the exposure: the board scales the linear render so the card reads 0.18,
 which puts a diffuse surface at its albedo under the key, so a near-black finish reads near-black.

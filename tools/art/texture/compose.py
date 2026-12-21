@@ -1259,7 +1259,7 @@ def main(argv=None):
     # ------------------------------------------------------------------ pack and write
     with Timer("write"):
         # floor just under the finish table's smoothest range (brass 0.22): RoomfireWeapon has no smoothness
-        # cap since DECISIONS 118 (geometric specular AA keeps edges and sub-pixel detail from sparkling)
+        # cap since DECISIONS 119 (geometric specular AA keeps edges and sub-pixel detail from sparkling)
         rough = np.clip(rough, 0.2, 1.0)
         alb = np.clip(alb, 0.012, 1.0)
         metal = np.clip(metal, 0, 1)

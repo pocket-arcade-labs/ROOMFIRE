@@ -183,7 +183,7 @@ def preview_constant_errors():
 
 def detail_normal_errors():
     """The detail normals' recipe, the shader's per-class strengths and ProjectSetup's tile size agree
-    (DECISIONS 118): detail_normals.json shader_strength per slice = _DetailStrengths' default =
+    (DECISIONS 119): detail_normals.json shader_strength per slice = _DetailStrengths' default =
     ProjectSetup.DetailStrengths, and tile_mm = ProjectSetup.DetailTileMm."""
     import json
     shader, setup = read_text(WEAPON_SHADER), read_text(PROJECT_SETUP_CS)
