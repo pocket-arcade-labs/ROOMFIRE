@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -8,15 +9,36 @@ namespace Roomfire.EditorTools
     /// Blender exports identically on every machine and in CI:
     /// textures named *_Normal are normal maps, *_MetallicSmoothness and *_Occlusion are linear,
     /// all keep their full 4K source and compress to ASTC 6x6 on phones; models import at
-    /// 1 unit = 1 m with the axis conversion baked in, no animation, no colliders.
+    /// 1 unit = 1 m with the axis conversion baked in, no animation, no colliders, and then turned
+    /// half a turn about y (<see cref="TurnHalfAboutY"/>, DECISIONS 113).
     /// The generated interior (Resources/Lighting, tools/lighting) imports as a cubemap with
     /// specular convolution, so rougher metal samples blurrier mips of it.
+    ///
+    /// The half turn. Every model under Art/ is a Blender export (tools/art/blender: the weapons, built
+    /// in parts or not, and FPHands) written with axis_forward -Z, axis_up Y; the file declares the
+    /// standard Y-up right-handed axes. Every tool in the repository (the builders' turn for Unity, the
+    /// rig and hand-pose files, fp_preview, the muzzle and quality gates, the numpy FBX readers) takes
+    /// Unity's import of such a file to be (-x, y, z) of the file's coordinates. With the axis conversion
+    /// baked in, Unity 6 gives (x, y, -z) instead: the same picture turned half a turn about y, so every
+    /// weapon's muzzle pointed back at the eye and the rig's muzzle socket floated 2-44 cm past the butt
+    /// (the build #10 "fires from its back part and you can't see its barrel"). CI's own import measured
+    /// it on build #11 (WeaponSocketTests, WeaponRecoilTests); DECISIONS 113 has the proof. Rather than
+    /// re-export every model and change every tool, the import is turned back here, so Unity's model
+    /// space is the one the files, rig.json, HandPoses.json and the tools all share. The import itself
+    /// is not measured: the turn is fixed. WeaponSocketTests and FPHandsImportTests fail, naming the
+    /// transform that fits, if it is ever wrong again (a Unity upgrade, an importer setting).
     /// </summary>
     public sealed class ArtImportRules : AssetPostprocessor
     {
         public const string ArtRoot = "Assets/Roomfire/Art/";
         public const string HandsRoot = ArtRoot + "Hands/";
         public const string LightingRoot = "Assets/Roomfire/Resources/Lighting/";
+
+        /// <summary>
+        /// Bump whenever what these rules produce changes, so every editor (and CI's cached Library)
+        /// imports the art again. 1: models turned half a turn about y (DECISIONS 113).
+        /// </summary>
+        public override uint GetVersion() => 1;
 
         private void OnPreprocessTexture()
         {
@@ -96,15 +118,110 @@ namespace Roomfire.EditorTools
             }
         }
 
+        private void OnPostprocessModel(GameObject root)
+        {
+            if (!assetPath.StartsWith(ArtRoot)) return;
+            TurnHalfAboutY(root.transform);
+            LodLevelsHoldTheirParts(root);
+        }
+
+        /// <summary>
+        /// Turns everything under <paramref name="root"/> half a turn about the root's y axis through its
+        /// origin: R = diag(-1, 1, -1), a rotation (no mirror, so no winding change), its own inverse.
+        /// Every frame below the root is conjugated by R (position (x, y, z) to (-x, y, -z), rotation
+        /// (x, y, z, w) to (-x, y, -z, w), scale unchanged) and every mesh's data is turned by R once:
+        /// vertices, normals, tangents (w kept), blend-shape deltas, and bind poses B to R B R. Every
+        /// vertex, skinned or not, and every bone then ends at R times where it was, and the skin still
+        /// matches its bones. The root keeps its own transform (identity, WeaponSocketTests).
+        /// Renderer, skin and LOD bounds follow: R keeps an axis-aligned box axis-aligned and its size.
+        /// </summary>
+        private static void TurnHalfAboutY(Transform root)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t == root) continue;
+                t.localPosition = Turn(t.localPosition);
+                t.localRotation = Turn(t.localRotation);
+            }
+            var turned = new HashSet<Mesh>();
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+                if (mf.sharedMesh != null && turned.Add(mf.sharedMesh)) TurnMesh(mf.sharedMesh);
+            foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (smr.sharedMesh != null && turned.Add(smr.sharedMesh)) TurnMesh(smr.sharedMesh);
+                var b = smr.localBounds;
+                smr.localBounds = new Bounds(Turn(b.center), b.size);
+            }
+            foreach (var g in root.GetComponentsInChildren<LODGroup>(true))
+                g.localReferencePoint = Turn(g.localReferencePoint);
+        }
+
+        private static Vector3 Turn(Vector3 v) => new Vector3(-v.x, v.y, -v.z);
+        private static Quaternion Turn(Quaternion q) => new Quaternion(-q.x, q.y, -q.z, q.w);
+
+        private static void TurnMesh(Mesh mesh)
+        {
+            var v = mesh.vertices;
+            for (int i = 0; i < v.Length; i++) v[i] = Turn(v[i]);
+            mesh.vertices = v;
+            var n = mesh.normals;
+            if (n.Length > 0)
+            {
+                for (int i = 0; i < n.Length; i++) n[i] = Turn(n[i]);
+                mesh.normals = n;
+            }
+            var tg = mesh.tangents;
+            if (tg.Length > 0)
+            {
+                for (int i = 0; i < tg.Length; i++) tg[i] = new Vector4(-tg[i].x, tg[i].y, -tg[i].z, tg[i].w);
+                mesh.tangents = tg;
+            }
+            var bp = mesh.bindposes;
+            if (bp.Length > 0)
+            {
+                var r = Matrix4x4.Scale(new Vector3(-1f, 1f, -1f));
+                for (int i = 0; i < bp.Length; i++) bp[i] = r * bp[i] * r;
+                mesh.bindposes = bp;
+            }
+            TurnBlendShapes(mesh);
+            mesh.RecalculateBounds();
+        }
+
+        private static void TurnBlendShapes(Mesh mesh)
+        {
+            int shapes = mesh.blendShapeCount;
+            if (shapes == 0) return;
+            int count = mesh.vertexCount;
+            var frames = new List<(string name, float weight, Vector3[] dv, Vector3[] dn, Vector3[] dt)>();
+            for (int s = 0; s < shapes; s++)
+            {
+                for (int f = 0; f < mesh.GetBlendShapeFrameCount(s); f++)
+                {
+                    var dv = new Vector3[count];
+                    var dn = new Vector3[count];
+                    var dt = new Vector3[count];
+                    mesh.GetBlendShapeFrameVertices(s, f, dv, dn, dt);
+                    for (int i = 0; i < count; i++)
+                    {
+                        dv[i] = Turn(dv[i]);
+                        dn[i] = Turn(dn[i]);
+                        dt[i] = Turn(dt[i]);
+                    }
+                    frames.Add((mesh.GetBlendShapeName(s), mesh.GetBlendShapeFrameWeight(s, f), dv, dn, dt));
+                }
+            }
+            mesh.ClearBlendShapes();
+            foreach (var fr in frames) mesh.AddBlendShapeFrame(fr.name, fr.weight, fr.dv, fr.dn, fr.dt);
+        }
+
         /// <summary>
         /// A weapon built in parts (CorvinAR7) has its moving parts as children of the _LOD0 node.
         /// Make the imported LODGroup's levels hold every renderer under each _LODn node, children
         /// included, so the parts are culled with LOD0 instead of drawing on top of LOD1 and LOD2.
         /// Additive: a level that already lists them is left as it is.
         /// </summary>
-        private void OnPostprocessModel(GameObject root)
+        private static void LodLevelsHoldTheirParts(GameObject root)
         {
-            if (!assetPath.StartsWith(ArtRoot)) return;
             var group = root.GetComponentInChildren<LODGroup>();
             if (group == null) return;
             var lods = group.GetLODs();
