@@ -1,0 +1,2098 @@
+{
+ "about": "Finish table for the weapons (CorvinAR7, WaspVK9, HaldenPDW4, Bastion12, TallowDMR, MorrowM60R) and the first-person glove and sleeve: the colour, roughness, micro-detail and wear targets the art pipeline v2 texture composer builds to and gate v2 measures against. Real types per DECISIONS 41/42; no maker names or brand marks anywhere, function markings (SAFE / SEMI / FIRE, selector pictograms) and invented codes allowed.",
+ "units": {
+  "albedo_linear": "diffuse base colour, linear sRGB primaries (the PNG stores it sRGB-encoded; convert before comparing)",
+  "f0_linear": "metals only: specular colour at normal incidence, linear; it is the base colour of a metallic texel",
+  "lum": "Y = 0.2126 R + 0.7152 G + 0.0722 B of the linear colour",
+  "Lstar": "CIE L* of Y (116 Y^(1/3) - 16)",
+  "roughness": "perceptual roughness as URP uses it: 1 - smoothness (MetallicSmoothness alpha)",
+  "hp_tilt_deg_p50": "median angle between the tangent-space normal and its own local mean (Gaussian sigma 1 mm on the surface): the micro-normal's strength, bevels and panel lines excluded",
+  "coverage_pct": "percent of the finish's texels",
+  "feature_mm": "physical size of the micro-detail's features on the weapon"
+ },
+ "contrast_rule": "Two finishes that meet on screen are separable when their target albedo L* differ by at least min_dLstar, or their roughness by at least min_dRough, or their CIELAB chroma (a*, b*) by at least min_dChroma. A 0 means that criterion is not used for the pair. Measured on medians of the composed maps by gate v2; 'at_targets' is the table checked against itself.",
+ "references": [
+  "Published physically based albedo charts (DONTNOD, Unreal Engine and Substance PBR guides): dielectrics 0.02 (charcoal, black rubber) to 0.8 (fresh snow, white paint) linear; nothing natural below about 0.012.",
+  "Real-Time Rendering (4th ed.) F0 table: iron (0.56, 0.57, 0.58), aluminium (0.91, 0.92, 0.92), chromium (0.55, 0.56, 0.55), brass about (0.91, 0.78, 0.42); dielectrics 0.02 to 0.05 (glass and plastics 0.04 to 0.05).",
+  "Refractive indices: polyamide 1.53, anodic alumina 1.6 to 1.7, paint resins about 1.5, rubber 1.52.",
+  "weapon-art.md (overhaul audit) suggested targets: anodised 0.04-0.05 / 0.45-0.6, parkerised 0.05-0.07 / 0.7-0.85, dry-film magazine 0.09-0.12 grey-green, polymer 0.02-0.03 / 0.65-0.8."
+ ],
+ "shader_notes": [
+  "RoomfireWeapon caps smoothness at 0.7 (roughness >= 0.30) until geometric specular AA replaces the cap (B1): bare_steel, brass and paint_baked targets below 0.30 are clamped on device today.",
+  "URP's dielectric F0 is a fixed 0.04; anodised oxide is about 0.05: the difference is not worth a shader change.",
+  "The micro-normal ships as the tiling detail normal picked per texel by MetallicSmoothness.B (plan B1); hp_tilt targets are for the composed result, on all tiers once the detail runs on all tiers."
+ ],
+ "layers": {
+  "carbon": {
+   "albedo_towards": [
+    0.012,
+    0.011,
+    0.01
+   ],
+   "rough_delta": [
+    0.04,
+    0.15
+   ],
+   "note": "dry soot; per finish where"
+  },
+  "oil": {
+   "albedo_mult": [
+    0.75,
+    0.9
+   ],
+   "rough_delta": [
+    -0.2,
+    -0.08
+   ],
+   "note": "wet film near moving parts"
+  },
+  "dust": {
+   "albedo_towards": [
+    0.2,
+    0.18,
+    0.15
+   ],
+   "rough_towards": 0.88,
+   "mask": "cavity x up-facing x AO",
+   "max_opacity": 0.45
+  },
+  "hand_contact": "computed from Assets/Roomfire/Art/Hands/HandPoses.json (plan B1 bake_masks.py); every 'handling' and 'polish' entry and the edge-wear share inside the contact mask use it",
+  "wear_shape": "chips from curvature x contact x domain-warped noise, broken into islands; no continuous light outline along an edge (the v1 look the audit called 'an outline')"
+ },
+ "finishes": {
+  "anod_hardcoat": {
+   "what": "Hard-coat (type III) anodised aluminium, dyed black: rifle upper and lower receivers, free-float handguard, charging handle, receiver extension, carry-handle and flip sights, shotgun receiver.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.044,
+     0.045,
+     0.046
+    ],
+    "lum_range": [
+     0.035,
+     0.055
+    ],
+    "target_lum": 0.0449,
+    "target_Lstar": 25.2
+   },
+   "roughness": {
+    "target": 0.52,
+    "range": [
+     0.45,
+     0.6
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "plastered_wall_03"
+    ],
+    "feature_mm": 0.05,
+    "hp_tilt_deg_p50": [
+     0.4,
+     1.0
+    ],
+    "roughness_sources": [
+     "blue_metal_plate"
+    ],
+    "roughness_detail_amp": [
+     0.04,
+     0.08
+    ]
+   },
+   "wear": {
+    "edge_wear": {
+     "to": "bare_aluminium",
+     "coverage_pct": [
+      0.5,
+      3.0
+     ],
+     "in_contact_or_rub_mask_min_pct": 70,
+     "band_mm": [
+      0.3,
+      1.5
+     ],
+     "max_continuous_mm": 15,
+     "where": "mag-well flare and mouth, takedown and pivot pin bosses, charging-handle latch, rail and slot edges, receiver corners where it rubs gear; chipped, never an outline"
+    },
+    "handling_polish": {
+     "rough_delta": [
+      -0.12,
+      -0.06
+     ],
+     "albedo_mult": [
+      1.0,
+      1.06
+     ],
+     "where": "hand-contact mask from HandPoses.json (support hand on the handguard, trigger hand at the mag well and selector)"
+    },
+    "scratches": {
+     "width_mm": [
+      0.05,
+      0.25
+     ],
+     "albedo": "towards bare_aluminium at 15 to 40 percent",
+     "direction": "mostly along the bore; holster and sling drags on the sides"
+    },
+    "carbon": {
+     "where": "ejection port edges, forward-assist side of the port, under the dust cover",
+     "albedo_mult": [
+      0.5,
+      0.75
+     ],
+     "rough_delta": [
+      0.04,
+      0.1
+     ]
+    },
+    "markings": "engraved or roll-stamped function markings (SAFE / SEMI / FIRE, invented serial and rail-slot numbers) as normal-map relief with the anodise unbroken; no colour fill"
+   },
+   "tint_notes": "Not pure grey: hard-coat reads very slightly green-grey to warm-grey depending on batch. Upper, lower and handguard are anodised separately, so give each part a batch offset: luminance x0.92 to x1.08 and R-B shift up to +-0.003 (a just-visible difference, never two colours).",
+   "why": "Dielectric (DECISIONS 70): the anodic oxide is a transparent ceramic (n about 1.6 to 1.7, F0 about 0.05; URP uses 0.04) over dyed pores, so the black is diffuse absorption, not metal. Published PBR charts put the darkest real dielectrics (charcoal, black paint, rubber) at 0.02 to 0.05 linear; dyed hard-coat sits at the top of that band (photographs read it as dark grey beside black polymer). Hard-coat is matte-satin from the bead blast under it: GGX 0.45 to 0.60. weapon-art.md target 0.04-0.05 / 0.45-0.60."
+  },
+  "anod_type2": {
+   "what": "Decorative (type II) black anodised aluminium, bead-blasted: the pistol frame.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.034,
+     0.033,
+     0.032
+    ],
+    "lum_range": [
+     0.026,
+     0.042
+    ],
+    "target_lum": 0.0331,
+    "target_Lstar": 21.3
+   },
+   "roughness": {
+    "target": 0.44,
+    "range": [
+     0.38,
+     0.52
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "plastered_wall_03"
+    ],
+    "feature_mm": 0.04,
+    "hp_tilt_deg_p50": [
+     0.3,
+     0.8
+    ],
+    "roughness_sources": [
+     "blue_metal_plate"
+    ],
+    "roughness_detail_amp": [
+     0.03,
+     0.06
+    ]
+   },
+   "wear": {
+    "edge_wear": {
+     "to": "bare_aluminium",
+     "coverage_pct": [
+      0.5,
+      2.5
+     ],
+     "in_contact_or_rub_mask_min_pct": 70,
+     "band_mm": [
+      0.2,
+      1.0
+     ],
+     "max_continuous_mm": 12,
+     "where": "trigger-guard front, dust-cover edges, frame rails under the slide, magazine-well mouth, the beavertail"
+    },
+    "handling_polish": {
+     "rough_delta": [
+      -0.1,
+      -0.05
+     ],
+     "albedo_mult": [
+      1.0,
+      1.05
+     ],
+     "where": "grip frame front and back strap"
+    },
+    "scratches": {
+     "width_mm": [
+      0.05,
+      0.2
+     ],
+     "albedo": "towards bare_aluminium at 15 to 35 percent",
+     "direction": "holster direction (along the bore)"
+    }
+   },
+   "tint_notes": "Faintly warm (R/B 1.02 to 1.08): thin type II on bead-blasted aluminium often reads brown-black next to a steel slide's coating. Must not match resin_coat exactly (see pairs).",
+   "why": "Thinner oxide than type III, so slightly darker and smoother (more sheen) than a rifle receiver."
+  },
+  "resin_coat": {
+   "what": "Baked black resin coating over phosphated steel: the pistol slide (and its integral front blade).",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.031,
+     0.032,
+     0.033
+    ],
+    "lum_range": [
+     0.025,
+     0.04
+    ],
+    "target_lum": 0.0319,
+    "target_Lstar": 20.8
+   },
+   "roughness": {
+    "target": 0.52,
+    "range": [
+     0.42,
+     0.6
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "linoleum_brown"
+    ],
+    "feature_mm": 0.1,
+    "hp_tilt_deg_p50": [
+     0.4,
+     1.0
+    ],
+    "roughness_sources": [
+     "blue_metal_plate"
+    ],
+    "roughness_detail_amp": [
+     0.03,
+     0.06
+    ]
+   },
+   "wear": {
+    "edge_wear": {
+     "to": "bare_steel",
+     "coverage_pct": [
+      1.0,
+      4.0
+     ],
+     "in_contact_or_rub_mask_min_pct": 60,
+     "band_mm": [
+      0.3,
+      1.5
+     ],
+     "max_continuous_mm": 20,
+     "where": "holster wear: muzzle end, front corners, slide-serration ridges, the top flat's edges, safety-lever shoulders, the ejection-port edge"
+    },
+    "handling_polish": {
+     "rough_delta": [
+      -0.1,
+      -0.05
+     ],
+     "albedo_mult": [
+      1.0,
+      1.05
+     ],
+     "where": "rear serrations (racking)"
+    },
+    "carbon": {
+     "where": "ejection port, barrel hood, muzzle",
+     "albedo_mult": [
+      0.5,
+      0.75
+     ],
+     "rough_delta": [
+      0.04,
+      0.1
+     ]
+    }
+   },
+   "tint_notes": "Neutral to faintly cool (B/R 1.00 to 1.06).",
+   "why": "A polymer-resin coat is a dielectric paint film (n about 1.5, F0 0.04) with a dull satin cure: diffuse black at the bottom of the dielectric band, roughness just above the frame's."
+  },
+  "paint_baked": {
+   "what": "Baked black lacquer over phosphated stamped steel: the roller-delayed SMG's receiver, cocking tube and handle, barrel, stock struts and sights.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.028,
+     0.028,
+     0.029
+    ],
+    "lum_range": [
+     0.022,
+     0.036
+    ],
+    "target_lum": 0.0281,
+    "target_Lstar": 19.3
+   },
+   "roughness": {
+    "target": 0.38,
+    "range": [
+     0.3,
+     0.46
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "linoleum_brown"
+    ],
+    "feature_mm": 0.15,
+    "hp_tilt_deg_p50": [
+     0.3,
+     0.8
+    ],
+    "roughness_sources": [
+     "blue_metal_plate"
+    ],
+    "roughness_detail_amp": [
+     0.04,
+     0.08
+    ]
+   },
+   "wear": {
+    "edge_wear": {
+     "to": "phosphate then bare_steel",
+     "coverage_pct": [
+      1.0,
+      4.0
+     ],
+     "in_contact_or_rub_mask_min_pct": 60,
+     "band_mm": [
+      0.5,
+      3.0
+     ],
+     "max_continuous_mm": 20,
+     "where": "paint chips with sharp edges (islands 0.5 to 3 mm) on stamped edges, weld beads, the cocking-handle slot and the magazine-well lip; phosphate grey shows first, bare steel only in the centre of the deepest chips"
+    },
+    "handling_polish": {
+     "rough_delta": [
+      -0.06,
+      -0.02
+     ],
+     "where": "cocking handle, the receiver where the support hand sits"
+    },
+    "carbon": {
+     "where": "ejection port, muzzle",
+     "albedo_mult": [
+      0.5,
+      0.75
+     ],
+     "rough_delta": [
+      0.06,
+      0.12
+     ]
+    }
+   },
+   "tint_notes": "Neutral black; the semi-gloss is what tells it from the polymer beside it.",
+   "why": "Lacquer is a smooth dielectric film: the same near-black albedo as polymer but clearly lower roughness, which is the read of a painted stamped receiver."
+  },
+  "phosphate": {
+   "what": "Manganese phosphate (parkerised) steel, dry: barrels, gas blocks, front-sight bases, muzzle devices, stamped and machined steel receivers, magazine tubes, bipods, small steel parts that are not black-oxided.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.061,
+     0.062,
+     0.062
+    ],
+    "lum_range": [
+     0.05,
+     0.08
+    ],
+    "target_lum": 0.0618,
+    "target_Lstar": 29.9
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "rubberized_track",
+     "white_stucco"
+    ],
+    "feature_mm": 0.08,
+    "hp_tilt_deg_p50": [
+     1.0,
+     2.5
+    ],
+    "roughness_sources": [
+     "rubberized_track"
+    ],
+    "roughness_detail_amp": [
+     0.03,
+     0.06
+    ]
+   },
+   "wear": {
+    "edge_wear": {
+     "to": "bare_steel",
+     "coverage_pct": [
+      1.0,
+      5.0
+     ],
+     "in_contact_or_rub_mask_min_pct": 60,
+     "band_mm": [
+      0.3,
+      1.5
+     ],
+     "max_continuous_mm": 20,
+     "where": "muzzle crown and device edges, sight ears and posts, operating-rod handle, bolt-lug faces, the pump's action bars, bipod feet, carry-handle grip"
+    },
+    "oil": {
+     "to": "phosphate_oiled",
+     "where": "recesses, around moving parts, under the hand"
+    },
+    "carbon": {
+     "where": "muzzle device slots and face, gas port, ejection port",
+     "albedo_mult": [
+      0.45,
+      0.7
+     ],
+     "rough_delta": [
+      0.03,
+      0.08
+     ]
+    },
+    "heat": {
+     "where": "machine-gun barrel near the gas cylinder and muzzle",
+     "albedo": "straw to blue-grey temper tint at 5 to 15 percent, metallic stays 0"
+    }
+   },
+   "tint_notes": "Neutral grey. The marksman rifle's older parkerising reads greener (G/R 1.02 to 1.06); the machine gun's darker (luminance x0.85). Lighter and rougher than anodising: the two must not merge on the carbine (barrel against handguard and receiver).",
+   "why": "A porous crystalline conversion coating: no metallic reflection, strong diffuse scattering and a very matte grit (GGX 0.70 to 0.85 dry). It holds oil, which darkens it and lowers roughness (phosphate_oiled). weapon-art.md target 0.05-0.07 / 0.70-0.85; the old palette had 0.033 / 0.55, darker and shinier than the anodising it should contrast with."
+  },
+  "phosphate_oiled": {
+   "what": "Oiled manganese phosphate: bolt carrier and bolt, operating rod, pump action bars, the inside of the receiver where the bolt runs.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.041,
+     0.042,
+     0.042
+    ],
+    "lum_range": [
+     0.032,
+     0.055
+    ],
+    "target_lum": 0.0418,
+    "target_Lstar": 24.3
+   },
+   "roughness": {
+    "target": 0.58,
+    "range": [
+     0.5,
+     0.66
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "rubberized_track"
+    ],
+    "feature_mm": 0.08,
+    "hp_tilt_deg_p50": [
+     0.8,
+     2.0
+    ],
+    "roughness_sources": [
+     "blue_metal_plate"
+    ],
+    "roughness_detail_amp": [
+     0.04,
+     0.08
+    ]
+   },
+   "wear": {
+    "rub_lines": {
+     "to": "bare_steel",
+     "coverage_pct": [
+      3.0,
+      10.0
+     ],
+     "where": "long burnished lines in the direction of travel on the carrier's rails, cam-pin track, bolt lugs and the op-rod's bearing faces; 1 to 4 mm wide, bright in the middle, soft-edged"
+    },
+    "carbon": {
+     "where": "bolt face, gas key, rear of the carrier",
+     "albedo_mult": [
+      0.35,
+      0.6
+     ],
+     "rough_delta": [
+      0.05,
+      0.15
+     ]
+    }
+   },
+   "tint_notes": "Neutral, a touch darker and warmer than dry phosphate (oil film).",
+   "why": "Oil fills the coating's pores: less diffuse scattering (darker) and a smoother top surface (roughness down 0.15 to 0.25). Reads as wet-dark with bright rub lines, which is how a carrier looks through the port."
+  },
+  "black_oxide": {
+   "what": "Black-oxide (blued) small steel parts: pins, screws, springs, sling swivels, extractor, roll pins.",
+   "metallic": 1,
+   "f0_linear": {
+    "target_rgb": [
+     0.1,
+     0.1,
+     0.108
+    ],
+    "lum_range": [
+     0.08,
+     0.14
+    ],
+    "target_lum": 0.1006,
+    "target_Lstar": 37.9
+   },
+   "roughness": {
+    "target": 0.45,
+    "range": [
+     0.35,
+     0.55
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "brushed_concrete_03"
+    ],
+    "feature_mm": 0.1,
+    "hp_tilt_deg_p50": [
+     0.3,
+     1.0
+    ],
+    "anisotropic": true
+   },
+   "wear": {
+    "edge_wear": {
+     "to": "bare_steel",
+     "coverage_pct": [
+      2.0,
+      8.0
+     ],
+     "band_mm": [
+      0.2,
+      0.6
+     ],
+     "where": "pin and screw heads, spring coils' outer faces"
+    }
+   },
+   "tint_notes": "Neutral to faintly cool (B/R 1.00 to 1.08). Keep F0 at or below 0.12 while the shader's reflection is the fallback probe (DECISIONS 71: a 0.14 blued top mirrored the room like bronze).",
+   "why": "A thin magnetite film over steel keeps a metallic, specular character with low reflectance (F0 roughly 0.08 to 0.15). Only small parts carry it, so its exact value matters less than its difference from the matte coatings around it."
+  },
+  "bare_steel": {
+   "what": "Bare steel where the finish is worn through or never applied: edge wear under every steel finish, bolt face, muzzle crown, extractor, feed ramps, trigger face, rub lines.",
+   "metallic": 1,
+   "f0_linear": {
+    "target_rgb": [
+     0.54,
+     0.55,
+     0.56
+    ],
+    "lum_range": [
+     0.45,
+     0.6
+    ],
+    "target_lum": 0.5486,
+    "target_Lstar": 79.0
+   },
+   "roughness": {
+    "target": 0.36,
+    "range": [
+     0.28,
+     0.5
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "brushed_concrete_03"
+    ],
+    "feature_mm": 0.05,
+    "hp_tilt_deg_p50": [
+     0.3,
+     1.0
+    ],
+    "anisotropic": true
+   },
+   "wear": {
+    "note": "this is the wear target; it carries rub direction (anisotropic micro-scratches along the motion) and darkens with grime in the chips' recessed centres (x0.85)"
+   },
+   "tint_notes": "Iron F0 is (0.56, 0.57, 0.58): neutral, a hair cool. Never warm.",
+   "why": "Measured F0 of iron (published PBR tables: 0.56, 0.57, 0.58); burnished by contact to GGX 0.28 to 0.45, abraded wear rougher. The current shader caps smoothness at 0.7 (roughness 0.30 minimum) until geometric specular anti-aliasing replaces the cap (B1)."
+  },
+  "bare_aluminium": {
+   "what": "Bare aluminium where hard-coat or type II anodising is worn through.",
+   "metallic": 1,
+   "f0_linear": {
+    "target_rgb": [
+     0.86,
+     0.87,
+     0.88
+    ],
+    "lum_range": [
+     0.75,
+     0.92
+    ],
+    "target_lum": 0.8686,
+    "target_Lstar": 94.7
+   },
+   "roughness": {
+    "target": 0.4,
+    "range": [
+     0.3,
+     0.5
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "plastered_wall_03",
+     "brushed_concrete_03"
+    ],
+    "feature_mm": 0.05,
+    "hp_tilt_deg_p50": [
+     0.3,
+     1.0
+    ]
+   },
+   "wear": {
+    "note": "wear target for anod_hardcoat, anod_type2 and mag_dryfilm. Bright silver-grey, so keep its coverage small and broken (see the coated finishes' edge_wear)."
+   },
+   "tint_notes": "Aluminium F0 is (0.91, 0.92, 0.92), whiter and brighter than steel: worn anodised edges must read silver, worn phosphate edges steel-grey. The old palette used 0.36 for both, which made worn aluminium look like dull steel.",
+   "why": "Published F0 of aluminium (0.913, 0.922, 0.924), a little lower for scuffed and naturally oxidised edges."
+  },
+  "mag_dryfilm": {
+   "what": "Aluminium magazine body with a grey-green dry-film lubricant coating (the carbine's 30-round magazine).",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.08,
+     0.088,
+     0.076
+    ],
+    "lum_range": [
+     0.065,
+     0.11
+    ],
+    "target_lum": 0.0854,
+    "target_Lstar": 35.1
+   },
+   "roughness": {
+    "target": 0.62,
+    "range": [
+     0.55,
+     0.7
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "plastered_wall_03",
+     "linoleum_brown"
+    ],
+    "feature_mm": 0.1,
+    "hp_tilt_deg_p50": [
+     0.6,
+     1.5
+    ],
+    "roughness_sources": [
+     "blue_metal_plate"
+    ],
+    "roughness_detail_amp": [
+     0.04,
+     0.08
+    ]
+   },
+   "wear": {
+    "edge_wear": {
+     "to": "bare_aluminium",
+     "coverage_pct": [
+      2.0,
+      6.0
+     ],
+     "in_contact_or_rub_mask_min_pct": 50,
+     "band_mm": [
+      0.3,
+      2.0
+     ],
+     "max_continuous_mm": 25,
+     "where": "feed lips, the ribs' crowns, floorplate edges and the body's corners"
+    },
+    "scratches": {
+     "width_mm": [
+      0.1,
+      0.4
+     ],
+     "direction": "lengthwise drag marks from pouches",
+     "albedo": "towards bare_aluminium at 20 to 50 percent"
+    },
+    "dust": {
+     "where": "floorplate and the lower body",
+     "albedo": "towards (0.20, 0.18, 0.15)"
+    }
+   },
+   "tint_notes": "Grey with a green cast: G/R 1.04 to 1.12, B/R 0.90 to 1.00. Clearly lighter than the receiver: the magazine is the one value step the reference photos show on the carbine.",
+   "why": "Dry-film coatings are pigmented solid-lubricant films, lighter and greener than black anodising, matte. weapon-art.md target 0.09-0.12 grey-green; 0.065 to 0.11 keeps the step without a pale magazine under warm room light."
+  },
+  "polymer_furniture": {
+   "what": "Black glass-filled polyamide furniture, moulded matte: stocks, pistol grips, polymer handguards, the SMG's trigger group, the shotgun's stock and forend, the machine gun's butt, forearm and grip.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.027,
+     0.027,
+     0.028
+    ],
+    "lum_range": [
+     0.02,
+     0.035
+    ],
+    "target_lum": 0.0271,
+    "target_Lstar": 18.8
+   },
+   "roughness": {
+    "target": 0.66,
+    "range": [
+     0.55,
+     0.76
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "linoleum_brown"
+    ],
+    "feature_mm": 0.15,
+    "hp_tilt_deg_p50": [
+     0.8,
+     2.0
+    ],
+    "panels": {
+     "sources": [
+      "white_stucco"
+     ],
+     "feature_mm": [
+      0.3,
+      0.8
+     ],
+     "hp_tilt_deg_p50": [
+      3.0,
+      6.0
+     ],
+     "where": "grip side panels and stipple zones; checkering as modelled or normal-baked pyramids at 1.0 to 1.5 mm pitch"
+    }
+   },
+   "wear": {
+    "burnish": {
+     "rough_delta": [
+      -0.25,
+      -0.12
+     ],
+     "albedo_mult": [
+      1.0,
+      1.15
+     ],
+     "where": "edges and every hand-contact zone (grip front strap, stock comb under the cheek)"
+    },
+    "scuffs": {
+     "albedo": "stress-whitened lines up to 0.06 to 0.08 linear, 0.1 to 0.4 mm wide, sparse"
+    },
+    "dust": {
+     "where": "recesses, ribs' roots, up-facing cavities",
+     "albedo": "up to 0.06",
+     "rough": "towards 0.85"
+    }
+   },
+   "tint_notes": "Neutral black. Must sit clearly below the anodised and phosphate metal around it (see pairs).",
+   "why": "Glass-filled nylon: n about 1.53 (F0 0.044); carbon-black pigmented polymers measure about 0.02 to 0.04 albedo. A moulded matte skin scatters to GGX 0.55 to 0.75; burnishing (hands, edges) smooths it toward 0.45. weapon-art.md target 0.02-0.03 / 0.65-0.80."
+  },
+  "polymer_grip": {
+   "what": "Checkered black polymer pistol-grip panels.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.026,
+     0.026,
+     0.027
+    ],
+    "lum_range": [
+     0.02,
+     0.034
+    ],
+    "target_lum": 0.0261,
+    "target_Lstar": 18.4
+   },
+   "roughness": {
+    "target": 0.58,
+    "range": [
+     0.48,
+     0.7
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "linoleum_brown",
+     "white_stucco"
+    ],
+    "feature_mm": 0.15,
+    "hp_tilt_deg_p50": [
+     1.0,
+     2.5
+    ],
+    "checkering": "pyramids at 1.0 to 1.5 mm pitch, modelled or baked; their tops burnish first"
+   },
+   "wear": {
+    "burnish": {
+     "rough_delta": [
+      -0.2,
+      -0.1
+     ],
+     "where": "checkering tops under the palm and fingers"
+    },
+    "dust": {
+     "where": "checkering valleys",
+     "albedo": "up to 0.05"
+    }
+   },
+   "tint_notes": "Neutral black, a shade glossier than furniture on the smooth borders.",
+   "why": "Same material as polymer_furniture with a smoother mould finish on pistol grips."
+  },
+  "rubber": {
+   "what": "Black rubber: recoil and butt pads, grip sleeves.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.024,
+     0.024,
+     0.024
+    ],
+    "lum_range": [
+     0.018,
+     0.03
+    ],
+    "target_lum": 0.024,
+    "target_Lstar": 17.5
+   },
+   "roughness": {
+    "target": 0.84,
+    "range": [
+     0.75,
+     0.92
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "rubberized_track"
+    ],
+    "feature_mm": 0.4,
+    "hp_tilt_deg_p50": [
+     2.0,
+     5.0
+    ]
+   },
+   "wear": {
+    "bloom": {
+     "albedo_add": [
+      0.005,
+      0.015
+     ],
+     "rough_delta": [
+      0.02,
+      0.05
+     ],
+     "where": "a greyish waxy bloom in recesses and on flats away from the shoulder"
+    },
+    "scuffs": {
+     "albedo": "lighter grey, 0.04 to 0.06, on edges and the heel and toe"
+    }
+   },
+   "tint_notes": "Neutral; never shinier than polymer.",
+   "why": "Carbon-black rubber measures 0.02 to 0.03 albedo (tyre rubber about 0.02 to 0.03 in published charts) and scatters almost fully diffusely."
+  },
+  "walnut_oiled": {
+   "what": "Oil-finished walnut: the marksman rifle's stock (and wooden handguard if modelled in wood).",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.12,
+     0.055,
+     0.026
+    ],
+    "lum_range": [
+     0.045,
+     0.1
+    ],
+    "target_lum": 0.0667,
+    "target_Lstar": 31.0
+   },
+   "roughness": {
+    "target": 0.55,
+    "range": [
+     0.45,
+     0.66
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "walnut_veneer",
+     "european_walnut_veneer_04"
+    ],
+    "feature_mm": 0.3,
+    "hp_tilt_deg_p50": [
+     0.5,
+     1.5
+    ],
+    "grain": "the source's luminance pattern regraded to this colour: latewood and figure 20 to 40 percent darker than the mean, grain along the stock's length, pores rougher (+0.05 to +0.10)"
+   },
+   "wear": {
+    "handling": {
+     "albedo_mult": [
+      0.75,
+      0.9
+     ],
+     "rough_delta": [
+      -0.12,
+      -0.05
+     ],
+     "where": "wrist of the stock and the forend under the hands: oil and grime darken and polish"
+    },
+    "dings": {
+     "albedo_mult": [
+      1.25,
+      1.6
+     ],
+     "where": "edges, toe and heel of the butt: dents and scratches expose lighter fresh wood, 0.3 to 3 mm"
+    },
+    "dust": {
+     "where": "inletting edges and the butt plate's seam"
+    }
+   },
+   "tint_notes": "Red-brown: G/R 0.42 to 0.50, B/R 0.18 to 0.25 (oiled walnut is more saturated and darker than the raw veneer scans, which measure about G/R 0.56, B/R 0.32).",
+   "why": "Raw walnut veneer measures about 0.14 to 0.19 luminance in the CC0 scans; an oil finish darkens wood by roughly a third and adds a satin sheen (GGX 0.45 to 0.65)."
+  },
+  "brass": {
+   "what": "Cartridge brass: the machine gun's belted rounds, shotgun shell heads, rounds visible in a magazine.",
+   "metallic": 1,
+   "f0_linear": {
+    "target_rgb": [
+     0.88,
+     0.74,
+     0.42
+    ],
+    "lum_range": [
+     0.55,
+     0.8
+    ],
+    "target_lum": 0.7467,
+    "target_Lstar": 89.2
+   },
+   "roughness": {
+    "target": 0.32,
+    "range": [
+     0.22,
+     0.45
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "brushed_concrete_03"
+    ],
+    "feature_mm": 0.05,
+    "hp_tilt_deg_p50": [
+     0.2,
+     0.8
+    ]
+   },
+   "wear": {
+    "tarnish": {
+     "f0_mult": [
+      0.65,
+      0.85
+     ],
+     "rough_delta": [
+      0.05,
+      0.15
+     ],
+     "where": "patches, more on old rounds"
+    },
+    "carbon": {
+     "where": "case mouths",
+     "albedo_mult": [
+      0.5,
+      0.7
+     ]
+    }
+   },
+   "tint_notes": "Published brass F0 is about (0.91, 0.78, 0.42); tarnished rounds darker and browner.",
+   "why": "Metal: colour is all in F0. Belts and shells are the only warm metal in the set."
+  },
+  "shell_hull": {
+   "what": "Shotgun shell plastic hull.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.3,
+     0.04,
+     0.03
+    ],
+    "lum_range": [
+     0.06,
+     0.12
+    ],
+    "target_lum": 0.0946,
+    "target_Lstar": 36.8
+   },
+   "roughness": {
+    "target": 0.48,
+    "range": [
+     0.38,
+     0.6
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "linoleum_brown"
+    ],
+    "feature_mm": 0.1,
+    "hp_tilt_deg_p50": [
+     0.3,
+     0.8
+    ]
+   },
+   "wear": {
+    "scuffs": {
+     "albedo_mult": [
+      1.1,
+      1.3
+     ],
+     "where": "crimp and rim"
+    }
+   },
+   "tint_notes": "Red is the default; a dark green hull (0.04, 0.09, 0.05) is the alternative. Printing on the hull is invented, never a maker's name.",
+   "why": "Coloured polyethylene; saturated dielectric."
+  },
+  "sight_paint": {
+   "what": "Matte off-white paint: sight dots, painted function-marking fill.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.62,
+     0.62,
+     0.58
+    ],
+    "lum_range": [
+     0.45,
+     0.75
+    ],
+    "target_lum": 0.6171,
+    "target_Lstar": 82.8
+   },
+   "roughness": {
+    "target": 0.65,
+    "range": [
+     0.55,
+     0.8
+    ]
+   },
+   "micro_normal": {
+    "sources": [],
+    "hp_tilt_deg_p50": [
+     0.0,
+     0.5
+    ]
+   },
+   "wear": {
+    "grime": {
+     "albedo_mult": [
+      0.75,
+      0.95
+     ],
+     "where": "dot edges"
+    }
+   },
+   "tint_notes": "Off-white, slightly warm; never pure white (0.8+), which blooms on a phone.",
+   "why": "White paints measure about 0.6 to 0.8; dots are small and dirty, so the low end.",
+   "variants": {
+    "marking_red": [
+     0.3,
+     0.035,
+     0.025
+    ],
+    "marking_white_dirty": [
+     0.45,
+     0.45,
+     0.42
+    ]
+   }
+  },
+  "polymer_follower": {
+   "what": "Magazine follower, only seen when a magazine is out of the gun.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.045,
+     0.06,
+     0.035
+    ],
+    "lum_range": [
+     0.035,
+     0.075
+    ],
+    "target_lum": 0.055,
+    "target_Lstar": 28.1
+   },
+   "roughness": {
+    "target": 0.55,
+    "range": [
+     0.45,
+     0.65
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "linoleum_brown"
+    ],
+    "feature_mm": 0.1,
+    "hp_tilt_deg_p50": [
+     0.4,
+     1.0
+    ]
+   },
+   "wear": {},
+   "tint_notes": "Green by default (tan variant).",
+   "why": "Coloured moulded polymer; included so a reload never shows an untextured follower.",
+   "variants": {
+    "tan": [
+     0.22,
+     0.16,
+     0.09
+    ]
+   }
+  },
+  "glove_stretch": {
+   "what": "Stretch woven softshell (polyester-elastane) on the glove back and finger backs.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.056,
+     0.058,
+     0.061
+    ],
+    "lum_range": [
+     0.045,
+     0.075
+    ],
+    "target_lum": 0.0578,
+    "target_Lstar": 28.8
+   },
+   "roughness": {
+    "target": 0.84,
+    "range": [
+     0.76,
+     0.92
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "bi_stretch",
+     "cotton_jersey"
+    ],
+    "feature_mm": 0.2,
+    "hp_tilt_deg_p50": [
+     2.0,
+     6.0
+    ]
+   },
+   "wear": {
+    "abrasion": {
+     "albedo_mult": [
+      1.2,
+      1.4
+     ],
+     "rough_delta": [
+      0.02,
+      0.05
+     ],
+     "where": "knuckles and finger backs: pilled, paler and fuzzier"
+    },
+    "grime": {
+     "where": "creases at the joints and the seams",
+     "albedo": "dust layer at up to 45 percent"
+    }
+   },
+   "tint_notes": "Default charcoal grey, neutral to faintly cool (B/R 1.02 to 1.10). The coyote variant (lum about 0.15, L* 46) separates the hands from every weapon finish by hue and value; choosing it is an owner decision.",
+   "why": "Dyed synthetic textiles: black 0.02 to 0.04, charcoal 0.04 to 0.08. The item 9 review found 0.018 (sRGB 0.14) read as a black mitten and moved to about 0.037; 0.045 to 0.075 lets the weave and seams show under a dim room. Fabric has fibre sheen URP Lit cannot do; keep roughness high and let the rim term carry the grazing sheen.",
+   "variants": {
+    "coyote": [
+     0.2,
+     0.14,
+     0.08
+    ]
+   }
+  },
+  "glove_synthleather": {
+   "what": "Synthetic leather on the palm, finger fronts and the reinforcement patches.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.074,
+     0.066,
+     0.058
+    ],
+    "lum_range": [
+     0.052,
+     0.085
+    ],
+    "target_lum": 0.0671,
+    "target_Lstar": 31.1
+   },
+   "roughness": {
+    "target": 0.64,
+    "range": [
+     0.55,
+     0.72
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "leather_white",
+     "leather_red_02"
+    ],
+    "feature_mm": 0.15,
+    "hp_tilt_deg_p50": [
+     1.5,
+     4.0
+    ],
+    "creases": "leather_red_02's crease network in the flex zones (palm lines, finger joints)"
+   },
+   "wear": {
+    "polish": {
+     "rough_delta": [
+      -0.2,
+      -0.1
+     ],
+     "albedo_mult": [
+      0.8,
+      0.9
+     ],
+     "where": "palm heel, the thumb web, fingertips: polished and oil-darkened where the grip sits"
+    },
+    "creases": {
+     "where": "flex lines",
+     "albedo_mult": [
+      0.85,
+      0.95
+     ]
+    }
+   },
+   "tint_notes": "Warm grey (R/B 1.15 to 1.35), a step lighter than the fabric so the palm construction reads.",
+   "why": "Synthetic leathers are pigmented PU films over a backing: dielectric, satin when new (GGX 0.55 to 0.7) and polished by use to about 0.45.",
+   "variants": {
+    "coyote": [
+     0.215,
+     0.16,
+     0.105
+    ]
+   }
+  },
+  "glove_tpr": {
+   "what": "Moulded thermoplastic rubber: knuckle guard, strap pull tab.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.03,
+     0.03,
+     0.031
+    ],
+    "lum_range": [
+     0.022,
+     0.04
+    ],
+    "target_lum": 0.0301,
+    "target_Lstar": 20.1
+   },
+   "roughness": {
+    "target": 0.62,
+    "range": [
+     0.52,
+     0.72
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "rubberized_track"
+    ],
+    "feature_mm": 0.3,
+    "hp_tilt_deg_p50": [
+     1.0,
+     3.0
+    ]
+   },
+   "wear": {
+    "scuffs": {
+     "albedo": "lighter grey 0.045 to 0.06 on the segment edges, small cuts"
+    }
+   },
+   "tint_notes": "Neutral black, a step darker than the fabric under it.",
+   "why": "Like rubber but moulded with a smoother skin."
+  },
+  "glove_pad": {
+   "what": "Foam-backed padded fabric panels on the finger backs.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.07,
+     0.072,
+     0.075
+    ],
+    "lum_range": [
+     0.058,
+     0.09
+    ],
+    "target_lum": 0.0718,
+    "target_Lstar": 32.2
+   },
+   "roughness": {
+    "target": 0.86,
+    "range": [
+     0.78,
+     0.92
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "bi_stretch"
+    ],
+    "feature_mm": 0.2,
+    "hp_tilt_deg_p50": [
+     2.0,
+     5.0
+    ]
+   },
+   "wear": {
+    "abrasion": {
+     "albedo_mult": [
+      1.2,
+      1.5
+     ],
+     "where": "pad faces"
+    }
+   },
+   "tint_notes": "A shade lighter than the stretch fabric so the panels read.",
+   "why": "Same textile family as glove_stretch.",
+   "variants": {
+    "coyote": [
+     0.23,
+     0.165,
+     0.095
+    ]
+   }
+  },
+  "glove_neoprene": {
+   "what": "Neoprene cuff.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.044,
+     0.045,
+     0.047
+    ],
+    "lum_range": [
+     0.035,
+     0.058
+    ],
+    "target_lum": 0.0449,
+    "target_Lstar": 25.2
+   },
+   "roughness": {
+    "target": 0.78,
+    "range": [
+     0.7,
+     0.86
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "scuba_suede"
+    ],
+    "feature_mm": 0.2,
+    "hp_tilt_deg_p50": [
+     1.5,
+     4.0
+    ]
+   },
+   "wear": {
+    "abrasion": {
+     "albedo_mult": [
+      1.1,
+      1.3
+     ],
+     "where": "cuff edge"
+    }
+   },
+   "tint_notes": "Neutral, darker than the glove back.",
+   "why": "Laminated knit over closed-cell rubber foam."
+  },
+  "glove_hookloop": {
+   "what": "Hook-and-loop wrist strap.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.032,
+     0.032,
+     0.034
+    ],
+    "lum_range": [
+     0.024,
+     0.042
+    ],
+    "target_lum": 0.0321,
+    "target_Lstar": 20.9
+   },
+   "roughness": {
+    "target": 0.9,
+    "range": [
+     0.84,
+     0.96
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "bi_stretch"
+    ],
+    "feature_mm": 0.3,
+    "hp_tilt_deg_p50": [
+     3.0,
+     7.0
+    ],
+    "note": "plus procedural fuzz"
+   },
+   "wear": {
+    "lint": {
+     "albedo_add": [
+      0.005,
+      0.02
+     ],
+     "where": "the loop side"
+    }
+   },
+   "tint_notes": "Neutral black.",
+   "why": "Nylon loops: very rough, dark."
+  },
+  "stitch_thread": {
+   "what": "Bonded nylon thread on every seam (tone on tone).",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.085,
+     0.085,
+     0.082
+    ],
+    "lum_range": [
+     0.06,
+     0.11
+    ],
+    "target_lum": 0.0848,
+    "target_Lstar": 35.0
+   },
+   "roughness": {
+    "target": 0.72,
+    "range": [
+     0.62,
+     0.82
+    ]
+   },
+   "micro_normal": {
+    "sources": [],
+    "hp_tilt_deg_p50": [
+     0.0,
+     0.0
+    ],
+    "note": "the stitch relief is modelled per seam"
+   },
+   "wear": {
+    "grime": {
+     "albedo_mult": [
+      0.8,
+      0.95
+     ]
+    }
+   },
+   "tint_notes": "A step lighter than the fabric it sews.",
+   "why": "Thread catches light at the stitch crowns; lighter than the panel so seams read.",
+   "variants": {
+    "sleeve": [
+     0.062,
+     0.072,
+     0.04
+    ],
+    "coyote": [
+     0.25,
+     0.19,
+     0.12
+    ]
+   }
+  },
+  "sleeve_ripstop": {
+   "what": "Nylon-cotton ripstop sleeve in ranger green.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.068,
+     0.078,
+     0.048
+    ],
+    "lum_range": [
+     0.055,
+     0.095
+    ],
+    "target_lum": 0.0737,
+    "target_Lstar": 32.6
+   },
+   "roughness": {
+    "target": 0.84,
+    "range": [
+     0.76,
+     0.92
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "stretch_poplin"
+    ],
+    "feature_mm": 0.15,
+    "hp_tilt_deg_p50": [
+     1.5,
+     4.0
+    ],
+    "ripstop_grid": {
+     "pitch_mm": [
+      5.0,
+      6.0
+     ],
+     "thread_width_mm": [
+      0.4,
+      0.6
+     ],
+     "height_mm": 0.03
+    }
+   },
+   "wear": {
+    "fade": {
+     "albedo_mult": [
+      1.08,
+      1.2
+     ],
+     "desaturate": [
+      0.1,
+      0.2
+     ],
+     "where": "fold crowns and the forearm top"
+    },
+    "grime": {
+     "where": "cuff hem, fold valleys",
+     "albedo_mult": [
+      0.8,
+      0.9
+     ]
+    }
+   },
+   "tint_notes": "Olive-grey green: G/R 1.08 to 1.20, B/R 0.60 to 0.75. Must stay distinguishable from the glove (hue).",
+   "why": "Dyed textile; field-green fabrics measure about 0.05 to 0.09 luminance."
+  },
+  "sleeve_knit": {
+   "what": "Knit sleeve alternative (combat-shirt style).",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.066,
+     0.076,
+     0.047
+    ],
+    "lum_range": [
+     0.055,
+     0.095
+    ],
+    "target_lum": 0.0718,
+    "target_Lstar": 32.2
+   },
+   "roughness": {
+    "target": 0.88,
+    "range": [
+     0.8,
+     0.95
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "cotton_jersey"
+    ],
+    "feature_mm": 0.2,
+    "hp_tilt_deg_p50": [
+     1.5,
+     4.0
+    ]
+   },
+   "wear": {
+    "fade": {
+     "albedo_mult": [
+      1.05,
+      1.15
+     ],
+     "where": "elbow side and forearm top"
+    }
+   },
+   "tint_notes": "As sleeve_ripstop.",
+   "why": "Knit scatters more than a woven ripstop: rougher."
+  }
+ },
+ "pairs": [
+  {
+   "a": "anod_hardcoat",
+   "b": "polymer_furniture",
+   "min_dLstar": 4.0,
+   "min_dRough": 0.1,
+   "min_dChroma": 6.0,
+   "where": "carbine receiver against grip and stock; shotgun receiver against stock",
+   "at_targets": {
+    "dLstar": 6.4,
+    "dRough": 0.14,
+    "dChroma": 0.4,
+    "passes": true
+   }
+  },
+  {
+   "a": "anod_hardcoat",
+   "b": "phosphate",
+   "min_dLstar": 3.0,
+   "min_dRough": 0.15,
+   "min_dChroma": 6.0,
+   "where": "carbine barrel and gas block against handguard and receiver",
+   "at_targets": {
+    "dLstar": 4.6,
+    "dRough": 0.26,
+    "dChroma": 0.4,
+    "passes": true
+   }
+  },
+  {
+   "a": "anod_hardcoat",
+   "b": "mag_dryfilm",
+   "min_dLstar": 6.0,
+   "min_dRough": 0.08,
+   "min_dChroma": 6.0,
+   "where": "carbine magazine in the well",
+   "at_targets": {
+    "dLstar": 9.9,
+    "dRough": 0.1,
+    "dChroma": 4.3,
+    "passes": true
+   }
+  },
+  {
+   "a": "anod_hardcoat",
+   "b": "phosphate_oiled",
+   "min_dLstar": 0.0,
+   "min_dRough": 0.0,
+   "min_dChroma": 6.0,
+   "where": "bolt carrier through the port: separated by the port's shadow and the carrier's rub lines, not by base values",
+   "at_targets": {
+    "dLstar": 1.0,
+    "dRough": 0.06,
+    "dChroma": 0.4,
+    "passes": true
+   }
+  },
+  {
+   "a": "anod_type2",
+   "b": "resin_coat",
+   "min_dLstar": 1.5,
+   "min_dRough": 0.06,
+   "min_dChroma": 6.0,
+   "where": "pistol frame under the slide: just visibly two materials",
+   "at_targets": {
+    "dLstar": 0.5,
+    "dRough": 0.08,
+    "dChroma": 1.3,
+    "passes": true
+   }
+  },
+  {
+   "a": "anod_type2",
+   "b": "polymer_grip",
+   "min_dLstar": 3.0,
+   "min_dRough": 0.1,
+   "min_dChroma": 6.0,
+   "where": "pistol frame against the grip panels",
+   "at_targets": {
+    "dLstar": 2.9,
+    "dRough": 0.14,
+    "dChroma": 1.3,
+    "passes": true
+   }
+  },
+  {
+   "a": "resin_coat",
+   "b": "phosphate",
+   "min_dLstar": 4.0,
+   "min_dRough": 0.15,
+   "min_dChroma": 6.0,
+   "where": "pistol slide against the barrel hood",
+   "at_targets": {
+    "dLstar": 9.1,
+    "dRough": 0.26,
+    "dChroma": 0.6,
+    "passes": true
+   }
+  },
+  {
+   "a": "paint_baked",
+   "b": "polymer_furniture",
+   "min_dLstar": 0.0,
+   "min_dRough": 0.2,
+   "min_dChroma": 6.0,
+   "where": "SMG receiver against handguard and trigger group: same black, separated by gloss",
+   "at_targets": {
+    "dLstar": 0.4,
+    "dRough": 0.28,
+    "dChroma": 0.0,
+    "passes": true
+   }
+  },
+  {
+   "a": "phosphate",
+   "b": "polymer_furniture",
+   "min_dLstar": 6.0,
+   "min_dRough": 0.08,
+   "min_dChroma": 6.0,
+   "where": "rifle, shotgun and machine-gun metal against black furniture",
+   "at_targets": {
+    "dLstar": 11.0,
+    "dRough": 0.12,
+    "dChroma": 0.7,
+    "passes": true
+   }
+  },
+  {
+   "a": "phosphate",
+   "b": "walnut_oiled",
+   "min_dLstar": 0.0,
+   "min_dRough": 0.15,
+   "min_dChroma": 6.0,
+   "where": "marksman rifle's metal against the stock (also by hue)",
+   "at_targets": {
+    "dLstar": 1.2,
+    "dRough": 0.23,
+    "dChroma": 21.4,
+    "passes": true
+   }
+  },
+  {
+   "a": "phosphate",
+   "b": "rubber",
+   "min_dLstar": 8.0,
+   "min_dRough": 0.0,
+   "min_dChroma": 6.0,
+   "where": "butt plates and pads",
+   "at_targets": {
+    "dLstar": 12.4,
+    "dRough": 0.06,
+    "dChroma": 0.3,
+    "passes": true
+   }
+  },
+  {
+   "a": "polymer_furniture",
+   "b": "rubber",
+   "min_dLstar": 0.0,
+   "min_dRough": 0.12,
+   "min_dChroma": 6.0,
+   "where": "recoil pad on the stock",
+   "at_targets": {
+    "dLstar": 1.4,
+    "dRough": 0.18,
+    "dChroma": 0.6,
+    "passes": true
+   }
+  },
+  {
+   "a": "glove_stretch",
+   "b": "anod_hardcoat",
+   "min_dLstar": 3.0,
+   "min_dRough": 0.15,
+   "min_dChroma": 6.0,
+   "where": "support hand on the carbine's handguard",
+   "at_targets": {
+    "dLstar": 3.6,
+    "dRough": 0.32,
+    "dChroma": 0.7,
+    "passes": true
+   }
+  },
+  {
+   "a": "glove_stretch",
+   "b": "polymer_furniture",
+   "min_dLstar": 6.0,
+   "min_dRough": 0.1,
+   "min_dChroma": 6.0,
+   "where": "hands on grips and stocks",
+   "at_targets": {
+    "dLstar": 10.0,
+    "dRough": 0.18,
+    "dChroma": 0.7,
+    "passes": true
+   }
+  },
+  {
+   "a": "glove_synthleather",
+   "b": "polymer_furniture",
+   "min_dLstar": 6.0,
+   "min_dRough": 0.0,
+   "min_dChroma": 6.0,
+   "where": "palm and fingers wrapped round a grip",
+   "at_targets": {
+    "dLstar": 12.3,
+    "dRough": 0.02,
+    "dChroma": 4.0,
+    "passes": true
+   }
+  },
+  {
+   "a": "glove_synthleather",
+   "b": "polymer_grip",
+   "min_dLstar": 6.0,
+   "min_dRough": 0.0,
+   "min_dChroma": 6.0,
+   "where": "pistol grip in the palm",
+   "at_targets": {
+    "dLstar": 12.7,
+    "dRough": 0.06,
+    "dChroma": 4.0,
+    "passes": true
+   }
+  },
+  {
+   "a": "glove_synthleather",
+   "b": "anod_hardcoat",
+   "min_dLstar": 4.0,
+   "min_dRough": 0.08,
+   "min_dChroma": 6.0,
+   "where": "palm on the handguard and the magazine well",
+   "at_targets": {
+    "dLstar": 5.9,
+    "dRough": 0.12,
+    "dChroma": 4.0,
+    "passes": true
+   }
+  },
+  {
+   "a": "glove_synthleather",
+   "b": "mag_dryfilm",
+   "min_dLstar": 3.0,
+   "min_dRough": 0.0,
+   "min_dChroma": 6.0,
+   "where": "a magazine in the hand during a reload",
+   "at_targets": {
+    "dLstar": 3.9,
+    "dRough": 0.02,
+    "dChroma": 3.6,
+    "passes": true
+   }
+  },
+  {
+   "a": "glove_synthleather",
+   "b": "walnut_oiled",
+   "min_dLstar": 0.0,
+   "min_dRough": 0.08,
+   "min_dChroma": 6.0,
+   "where": "hand on the marksman rifle's wrist and forend (also by hue)",
+   "at_targets": {
+    "dLstar": 0.1,
+    "dRough": 0.09,
+    "dChroma": 17.9,
+    "passes": true
+   }
+  },
+  {
+   "a": "glove_synthleather",
+   "b": "resin_coat",
+   "min_dLstar": 6.0,
+   "min_dRough": 0.0,
+   "min_dChroma": 6.0,
+   "where": "thumb against the pistol slide",
+   "at_targets": {
+    "dLstar": 10.4,
+    "dRough": 0.12,
+    "dChroma": 4.1,
+    "passes": true
+   }
+  },
+  {
+   "a": "glove_stretch",
+   "b": "glove_synthleather",
+   "min_dLstar": 1.5,
+   "min_dRough": 0.12,
+   "min_dChroma": 6.0,
+   "where": "back and palm meet at the finger sides",
+   "at_targets": {
+    "dLstar": 2.3,
+    "dRough": 0.2,
+    "dChroma": 4.7,
+    "passes": true
+   }
+  },
+  {
+   "a": "glove_stretch",
+   "b": "glove_tpr",
+   "min_dLstar": 5.0,
+   "min_dRough": 0.12,
+   "min_dChroma": 6.0,
+   "where": "knuckle guard on the glove back",
+   "at_targets": {
+    "dLstar": 8.8,
+    "dRough": 0.22,
+    "dChroma": 0.7,
+    "passes": true
+   }
+  },
+  {
+   "a": "glove_stretch",
+   "b": "glove_pad",
+   "min_dLstar": 2.5,
+   "min_dRough": 0.0,
+   "min_dChroma": 6.0,
+   "where": "pads on the finger backs",
+   "at_targets": {
+    "dLstar": 3.4,
+    "dRough": 0.02,
+    "dChroma": 0.2,
+    "passes": true
+   }
+  },
+  {
+   "a": "glove_stretch",
+   "b": "glove_neoprene",
+   "min_dLstar": 2.5,
+   "min_dRough": 0.0,
+   "min_dChroma": 6.0,
+   "where": "cuff against the back of the hand",
+   "at_targets": {
+    "dLstar": 3.6,
+    "dRough": 0.06,
+    "dChroma": 0.3,
+    "passes": true
+   }
+  },
+  {
+   "a": "glove_neoprene",
+   "b": "sleeve_ripstop",
+   "min_dLstar": 4.0,
+   "min_dRough": 0.0,
+   "min_dChroma": 6.0,
+   "where": "cuff against the sleeve (also by hue)",
+   "at_targets": {
+    "dLstar": 7.4,
+    "dRough": 0.06,
+    "dChroma": 11.7,
+    "passes": true
+   }
+  }
+ ],
+ "weapons": {
+  "CorvinAR7": {
+   "real_type": "M4-pattern carbine (DECISIONS 41/42)",
+   "parts": {
+    "receiver_upper": "anod_hardcoat (batch A)",
+    "receiver_lower": "anod_hardcoat (batch B: luminance x1.05, R-B +0.002)",
+    "handguard": "anod_hardcoat (batch C: luminance x0.94)",
+    "buffer_tube": "anod_hardcoat (batch B)",
+    "charging_handle": "anod_hardcoat (batch A)",
+    "sight_rear": "anod_hardcoat (batch A)",
+    "sight_front": "phosphate (post and base are steel)",
+    "barrel": "phosphate (and the gas block and flash hider)",
+    "bolt_carrier": "phosphate_oiled (bolt face bare_steel)",
+    "dust_cover": "phosphate",
+    "trigger": "phosphate",
+    "selector": "phosphate (markings engraved on the receiver)",
+    "bolt_catch": "phosphate",
+    "mag_release": "phosphate",
+    "pins_screws": "black_oxide",
+    "grip": "polymer_furniture (checkered panel)",
+    "stock": "polymer_furniture",
+    "magazine": "mag_dryfilm (follower polymer_follower)"
+   },
+   "changes_from_v1": "barrel and front sight blued -> phosphate; bolt carrier bare -> phosphate_oiled with rub lines; handguard anod_dark -> a hard-coat batch; worn edges go to bare aluminium (F0 0.86) instead of a dull 0.36"
+  },
+  "WaspVK9": {
+   "real_type": "M9-pattern service pistol",
+   "parts": {
+    "slide": "resin_coat",
+    "frame (default)": "anod_type2",
+    "barrel": "phosphate (hood and muzzle seen)",
+    "grip_r / grip_l": "polymer_grip",
+    "hammer, trigger, safety_r/l, slide_stop, takedown_lever, takedown_btn_r, trigger_bar, mag_catch_r/l": "phosphate",
+    "screw_*": "black_oxide",
+    "lanyard_loop": "black_oxide",
+    "mag_base": "polymer_furniture",
+    "rear_sight": "phosphate (dovetailed steel, white dots sight_paint)",
+    "front_sight": "resin_coat (integral to the slide, white dot sight_paint)"
+   },
+   "changes_from_v1": "slide blued metal (metallic 1) -> resin_coat dielectric; frame anod_dark -> anod_type2 a step apart from the slide; grips polymer -> polymer_grip; magazine base blued -> polymer"
+  },
+  "HaldenPDW4": {
+   "real_type": "roller-delayed 9 mm SMG, A3 pattern (retractable stock)",
+   "parts": {
+    "receiver, cocking tube, cocking handle, barrel, sight drum and hood, front sight, stock struts": "paint_baked",
+    "handguard, trigger group, grip": "polymer_furniture",
+    "butt pad": "rubber",
+    "magazine": "paint_baked (or phosphate)",
+    "pins": "black_oxide",
+    "selector pictograms": "sight_paint variants marking_white_dirty / marking_red"
+   }
+  },
+  "Bastion12": {
+   "real_type": "military pump shotgun, 20 in barrel, synthetic furniture",
+   "parts": {
+    "receiver": "anod_hardcoat (flat black batch, rough +0.05)",
+    "barrel, magazine tube, heat shield, bayonet lug": "phosphate",
+    "trigger guard, safety": "anod_hardcoat",
+    "action bars": "phosphate_oiled",
+    "stock, forend": "polymer_furniture",
+    "recoil pad": "rubber",
+    "ghost-ring sights": "phosphate",
+    "shells": "shell_hull with brass heads"
+   }
+  },
+  "TallowDMR": {
+   "real_type": "M14-pattern marksman rifle, walnut stock",
+   "parts": {
+    "stock (and wooden handguard)": "walnut_oiled",
+    "receiver, barrel, operating rod, gas cylinder, flash suppressor, sights, butt plate, trigger guard": "phosphate (greener variant, G/R 1.04)",
+    "operating rod rails, bolt": "phosphate_oiled",
+    "magazine": "phosphate",
+    "pins, screws, sling swivels": "black_oxide"
+   }
+  },
+  "MorrowM60R": {
+   "real_type": "M60-pattern general-purpose machine gun",
+   "parts": {
+    "receiver, feed cover, feed tray, barrel, gas cylinder, bipod, carry handle": "phosphate (darker variant x0.85, barrel heat tint)",
+    "butt, forearm, pistol grip": "polymer_furniture",
+    "shoulder rest / butt pad": "rubber",
+    "belt rounds": "brass",
+    "belt links": "phosphate",
+    "pins": "black_oxide"
+   }
+  },
+  "FPHands": {
+   "parts": {
+    "back of hand and finger backs": "glove_stretch",
+    "palm, finger fronts, patches": "glove_synthleather",
+    "knuckle guard, tab": "glove_tpr",
+    "finger-back pads": "glove_pad",
+    "cuff": "glove_neoprene",
+    "strap": "glove_hookloop",
+    "seams": "stitch_thread",
+    "sleeve": "sleeve_ripstop"
+   },
+   "owner_decision": "glove colour: charcoal (default, continues item 9) or the coyote variants"
+  }
+ }
+}
