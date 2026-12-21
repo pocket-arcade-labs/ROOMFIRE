@@ -25,6 +25,7 @@ Stages (in this order; --stages picks a subset):
 Blender runs wait for a slot: at most 2 processes of the given Blender python system-wide.
 """
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -112,6 +113,10 @@ def main():
             run([py, "-I", gate, REPO, NAME, "--asset-root", root, "--write-seen", os.path.join(work, "seen"),
                  "--seen-size", str(size)], lf)
         elif st == "compose":
+            # the compose section follows compose_cfg.json (edited between compose runs; build writes the rest)
+            c = json.load(open(cfg))
+            c["compose"] = json.load(open(os.path.join(HERE, "compose_cfg.json")))
+            json.dump(c, open(cfg, "w"), indent=1)
             run([py, "-I", os.path.join(REPO, "tools", "art", "texture", "compose.py"), masks, cfg, "--out", art,
                  "--seen", os.path.join(work, "seen", NAME + "_seen.png"), "--report",
                  os.path.join(work, "compose_report.json")] + extra, lf)
