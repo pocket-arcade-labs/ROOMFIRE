@@ -69,7 +69,7 @@ namespace Roomfire.EditorTools
 
         private static void Folders()
         {
-            foreach (var f in new[] { "Scenes", "Data", "Data/Weapons", "Data/Enemies", "Settings", "Resources", "Resources/UI" })
+            foreach (var f in new[] { "Scenes", "Data", "Data/Weapons", "Data/Enemies", "Settings", "Resources", "Resources/UI", "Resources/" + ViewArtFolder })
                 Directory.CreateDirectory(Path.Combine(Root, f));
             AssetDatabase.Refresh();
         }
@@ -457,11 +457,15 @@ namespace Roomfire.EditorTools
                 if (model == null) continue;
 
                 ArtMaterial(dir, art, fbx, weaponShader, onLit, detail, 1f);
+                model = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);   // reimported if the remap changed
 
                 string defPath = $"{Root}/Data/Weapons/{WeaponCatalog.DisplayNames[id].Replace(' ', '_')}.asset";
                 var def = AssetDatabase.LoadAssetAtPath<WeaponDefinition>(defPath);
                 if (def == null) continue;
-                def.ViewModelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+                // The model is named, not held (DECISIONS 118): the config loads with every definition,
+                // and a held prefab would load all six weapons' maps with it.
+                def.ViewModelPrefab = null;
+                def.ViewArtResource = ViewArtAsset(art, model);
                 def.Hands = hands;
                 // Animation sizes and recoil are code (WeaponAnimProfile.For, RecoilProfile.For), written
                 // on every run like WeaponLook, so an asset made before a change picks it up.
@@ -481,7 +485,7 @@ namespace Roomfire.EditorTools
                     def.AimRotation = Point(rig.aimRot, out p) ? p : Vector3.zero;
                     if (Point(rig.gripHand, out p)) def.GripHandPosition = p;
                     if (Point(rig.supportHand, out p)) def.SupportHandPosition = p;
-                    def.Parts = MovingParts(rig.parts, def.ViewModelPrefab, art);
+                    def.Parts = MovingParts(rig.parts, model, art);
                 }
                 EditorUtility.SetDirty(def);
             }
@@ -547,6 +551,27 @@ namespace Roomfire.EditorTools
                 importer.AddRemap(slot, mat);
                 importer.SaveAndReimport();
             }
+        }
+
+        /// <summary>Folder under Resources of the weapons' <see cref="WeaponViewArt"/> holders.</summary>
+        public const string ViewArtFolder = "ViewModels";
+
+        /// <summary>
+        /// Resources/ViewModels/&lt;art&gt;.asset, the holder of one weapon's model that ViewModelArt loads
+        /// on equip (DECISIONS 118); returns its Resources path for WeaponDefinition.ViewArtResource.
+        /// </summary>
+        private static string ViewArtAsset(string art, GameObject model)
+        {
+            string path = $"{Root}/Resources/{ViewArtFolder}/{art}.asset";
+            var holder = AssetDatabase.LoadAssetAtPath<WeaponViewArt>(path);
+            if (holder == null)
+            {
+                holder = ScriptableObject.CreateInstance<WeaponViewArt>();
+                AssetDatabase.CreateAsset(holder, path);
+            }
+            holder.Prefab = model;
+            EditorUtility.SetDirty(holder);
+            return ViewArtFolder + "/" + art;
         }
 
         /// <summary>

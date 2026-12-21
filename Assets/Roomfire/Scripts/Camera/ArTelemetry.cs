@@ -298,6 +298,10 @@ namespace Roomfire.CameraRig
             Add("shadingTier", RuntimeMaterials.RequestedTier + " -> " + (RuntimeMaterials.HighTier ? "High" : "Low") +
                                " (Auto by " + RuntimeMaterials.HighTierBasis + ")");
             Add("customWeaponShader", RuntimeMaterials.CustomWeaponShader ? "on" : "off");
+            // Weapon view-model art loaded now (DECISIONS 118: the default, the equipped weapon and one
+            // preload) and the memory of every texture loaded, the figure the load-on-equip change moves.
+            Add("viewArt", Roomfire.Weapons.ViewModelArt.ResidentIds() + " (all textures " +
+                           (Texture.currentTextureMemory / 1048576.0).ToString("0", CultureInfo.InvariantCulture) + " MiB)");
             Add("frameTimingStats", FrameTimingManager.IsFeatureEnabled() ? "on" : "off");
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {

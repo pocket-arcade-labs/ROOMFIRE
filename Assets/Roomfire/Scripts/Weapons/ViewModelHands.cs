@@ -43,9 +43,9 @@ namespace Roomfire.Weapons
         /// The poses are in the weapon's model space, so the hands' root takes the spawned model's root
         /// transform (identity for an FBX imported with the axis conversion baked in).
         /// </summary>
-        public void Bind(WeaponDefinition def, GameObject model)
+        public void Bind(WeaponDefinition def, GameObject model, bool hasArt)
         {
-            var rig = def != null && def.ViewModelPrefab != null ? def.Hands : null;
+            var rig = def != null && hasArt ? def.Hands : null;
             int grip = rig != null ? rig.FindPose(def.Id, HandRig.GripRight) : -1;
             if (rig == null || rig.Prefab == null || grip < 0)
             {

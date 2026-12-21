@@ -176,7 +176,9 @@ namespace Roomfire.Weapons
         public RecoilProfile Recoil;
 
         [Header("View model")]
-        [Tooltip("Hands + weapon prefab. Null uses the procedural placeholder.")]
+        [Tooltip("Resources path of the weapon's view-model art (a WeaponViewArt: model and material), loaded only while the weapon is equipped or about to be (ViewModelArt, DECISIONS 118). Setup Project writes it.")]
+        public string ViewArtResource;
+        [Tooltip("A model the definition holds itself (tests, hand-made weapons): loaded whenever the config is, so Setup Project leaves it empty and sets ViewArtResource. Both empty: the procedural placeholder.")]
         public GameObject ViewModelPrefab;
         [Tooltip("Camera space, metres, where the trigger sits, framed for a 19.5:9 landscape phone, 30 degrees top to bottom: the trigger is below the bottom edge on the right, so the weapon comes up from the lower right corner seen mostly from its left side (fp_camera.py solves it from a place on the screen; rig files carry each weapon's). The default is fp_camera's long-gun target.")]
         public Vector3 HipPosition = new Vector3(0.2427f, -0.1651f, 0.44f);

@@ -86,7 +86,7 @@ namespace Roomfire.Weapons
         /// Finds the definition's moving parts under the freshly spawned view model and records their rest
         /// poses. Call after every weapon spawn; allocates (once per equip), Evaluate does not.
         /// </summary>
-        public void Bind(WeaponDefinition def, GameObject model)
+        public void Bind(WeaponDefinition def, GameObject model, bool hasArt)
         {
             _magazine = _bolt = _charge = _trigger = _catch = _release = _dust = -1;
             _lastShot = -100f;
@@ -94,7 +94,7 @@ namespace Roomfire.Weapons
             _boltLocked = false;
             _dustOpen = 0f;
             _dustOpening = false;
-            var src = def != null && def.Parts != null && model != null && def.ViewModelPrefab != null ? def.Parts : NoParts;
+            var src = def != null && def.Parts != null && model != null && hasArt ? def.Parts : NoParts;
             var parts = new Part[src.Length];
             int n = 0;
             foreach (var p in src)

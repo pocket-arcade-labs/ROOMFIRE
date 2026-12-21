@@ -17,6 +17,7 @@ namespace Roomfire.Weapons
 
         private Transform _modelRoot;
         private GameObject _model;
+        private bool _modelIsArt;
         private PlayerInputState _input;
 
         public static WeaponRig Create(Camera worldCamera, PlayerInputState input, WeaponDefinition def, GameConfig config)
@@ -33,6 +34,7 @@ namespace Roomfire.Weapons
         {
             _modelRoot = transform;
             RuntimeMaterials.ConfigureWeaponShading(config.CustomWeaponShader, config.WeaponShadingTier);
+            ViewModelArt.Init(config.DefaultWeaponId);
             Controller = gameObject.AddComponent<WeaponController>();
             Controller.Init(worldCamera, input, def);
             _model = SpawnModel(def);
@@ -60,6 +62,10 @@ namespace Roomfire.Weapons
             Controller.DryFired += () => Haptics.Pulse(0.25f, 1f);
         }
 
+        /// <summary>
+        /// Swaps to <paramref name="def"/>: its art is loaded now unless <see cref="Preload"/> already did
+        /// (DECISIONS 118), and the art no longer kept is let go a frame later.
+        /// </summary>
         public void Equip(WeaponDefinition def)
         {
             if (_model != null) Destroy(_model);
@@ -76,23 +82,29 @@ namespace Roomfire.Weapons
         /// </summary>
         public bool Inspect() => ViewAnim != null && ViewAnim.StartInspect();
 
+        /// <summary>Starts loading <paramref name="def"/>'s view-model art in the background: it is the loadout picked for the next equip.</summary>
+        public void Preload(WeaponDefinition def) => ViewModelArt.Preload(def);
+
         private void Update()
         {
             if (_input != null && _input.ConsumeInspect()) Inspect();
+            ViewModelArt.Tick();
         }
 
         private void Bind(WeaponDefinition def)
         {
-            ViewAnim.Bind(def, _model);
-            Hands.Bind(def, _model);
+            ViewAnim.Bind(def, _model, _modelIsArt);
+            Hands.Bind(def, _model, _modelIsArt);
         }
 
         private GameObject SpawnModel(WeaponDefinition def)
         {
             GameObject m;
-            if (def.ViewModelPrefab != null)
+            var prefab = ViewModelArt.Acquire(def);
+            _modelIsArt = prefab != null;
+            if (prefab != null)
             {
-                m = Instantiate(def.ViewModelPrefab, _modelRoot, false);
+                m = Instantiate(prefab, _modelRoot, false);
                 // View-model renderers never cast or receive shadows (they live on their own camera).
                 // Weapon materials drop to stock URP Lit when the custom shader is off or unsupported.
                 foreach (var r in m.GetComponentsInChildren<Renderer>())

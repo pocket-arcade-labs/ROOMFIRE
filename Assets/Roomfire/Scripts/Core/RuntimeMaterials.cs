@@ -173,6 +173,26 @@ namespace Roomfire
             return lit;
         }
 
+        /// <summary>
+        /// Destroys the Lit copies made of <paramref name="prefab"/>'s materials, so the copies (and the
+        /// maps they share) do not keep released view-model art loaded (ViewModelArt, DECISIONS 118).
+        /// </summary>
+        public static void ForgetLitFallbacks(GameObject prefab)
+        {
+            if (prefab == null || LitFallbacks.Count == 0) return;
+            foreach (var r in prefab.GetComponentsInChildren<Renderer>(true))
+            {
+                r.GetSharedMaterials(MaterialScratch);
+                foreach (var m in MaterialScratch)
+                {
+                    if (m == null || !LitFallbacks.TryGetValue(m, out var lit)) continue;
+                    LitFallbacks.Remove(m);
+                    if (lit != null) Object.Destroy(lit);
+                }
+                MaterialScratch.Clear();
+            }
+        }
+
         private static void SetKeyword(Material m, string keyword, bool on)
         {
             if (on) m.EnableKeyword(keyword);

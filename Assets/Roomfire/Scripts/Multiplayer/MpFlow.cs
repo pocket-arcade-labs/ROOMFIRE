@@ -181,6 +181,8 @@ namespace Roomfire.Multiplayer
             _hud.SetLevel("LEVEL " + Progression.LevelForXp(LoadXp()));
             _hud.SetWeapon(WeaponName(_weaponId), ClassName(_weaponId));
             _hud.ShowHome(PlayerPrefs.GetString(NamePref, "PLAYER"));
+            // the loadout the next match equips: its art loads now, in the background (DECISIONS 118)
+            _weapon.Preload(_config.GetWeapon(_weaponId));
         }
 
         private void StepWeapon(int delta)
@@ -190,6 +192,7 @@ namespace Roomfire.Multiplayer
             PlayerPrefs.SetInt(WeaponPref, _weaponId);
             _hud.SetWeapon(WeaponName(_weaponId), ClassName(_weaponId));
             if (_match != null) _match.SetLoadout(_weaponId);
+            _weapon.Preload(_config.GetWeapon(_weaponId));
         }
 
         private static string WeaponName(int id) =>
