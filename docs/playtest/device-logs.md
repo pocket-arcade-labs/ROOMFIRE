@@ -28,7 +28,9 @@ reports, one sample a second for the last 15 minutes.
   to show it, and again to hide it. During a fight four fingers are play, so
   there the hold only hides the panel; open it from the menu. A panel on the
   left shows the latest second: frames per second, hitches (frames longer
-  than 1.5 frame times) and the longest frame, CPU and GPU time in ms, the
+  than 1.5 frame times), late frames (longer than 1.2 frame times: a missed
+  display slot), the spread of frame times (sd, ms) and the longest frame,
+  CPU and GPU time in ms, the
   camera's frame rate as configured and as actually delivered, the display's
   refresh rate, the battery and the phone's heat (thermal) state, every light
   value the phone reported (lumens, brightness, colour temperature, main
@@ -38,13 +40,13 @@ reports, one sample a second for the last 15 minutes.
   share sheet: AirDrop, Mail or Files on an iPhone; on Android the file is
   also saved in `Download/ROOMFIRE`. **CLEAR** empties the log, **CLOSE**
   hides the panel. **FLASH FULL / FLASH REDUCED** switches Reduce flashing
-  (no muzzle light and no glow round the flash) for the check below; it
-  stays as set.
+  (no muzzle light and no glow round the flash, and one steady flash through
+  a burst instead of one per shot) for the check below; it stays as set.
 - For a light check, play a few minutes in the room, switch a lamp off and
   on, then export. For a performance check, play a full Defend the Room
   wave or a match first.
 
-The file is one JSON object: `"format": "roomfire-telemetry/2"`; header
+The file is one JSON object: `"format": "roomfire-telemetry/3"`; header
 fields (device, OS, GPU and graphics API, memory, screen and refresh rate,
 shading tier and what decided it, render scale and MSAA, the camera
 configuration before and after the game picked one, whether the frame rate
@@ -56,7 +58,11 @@ reported nothing. Format 2 adds the columns `cameraFpsMeasured` (camera
 frames the AR session delivered in that second), `hitches`, `refreshHz`,
 `battery` (0-1) and `thermal` (Android 0 none to 6 shutdown, API 29 and
 later; iPhone 0 nominal to 3 critical), and keeps the time in seconds with
-one decimal however long the session.
+one decimal however long the session. Format 3 adds `lateFrames` (frames
+longer than the header's `lateMs`, 1.2 frame times) and `frameMsSd` (the
+standard deviation of the second's frame times, ms), and counts a camera
+image in `cameraFpsMeasured` once, however often the AR session hands it
+over.
 
 ## Phase A device check (build #11, internal)
 
@@ -65,23 +71,39 @@ telemetry and a screen recording. The narrowest screen first: the 16:9
 phones show least of the weapon.
 
 1. **Barrel and muzzle at hip, all six weapons.** Look at the TallowDMR and
-   the Bastion12 first: on 16:9 their bore is 15.4 and 16.3 degrees off the
+   the Bastion12 first: on 16:9 their bore is 16.1 and 16.3 degrees off the
    eye's ray (the gate's floor is 13), and the Bastion's barrel hides most of
    its own muzzle face (about 100 px of the last 15 mm show). The barrel must
-   read as a barrel, and the tracer must leave the muzzle along it.
-2. **Flash at the muzzle front at hip, and round the front sight when
-   aiming**, on all six. Fire single shots and a burst.
-3. **Reduce flashing**: switch FLASH REDUCED on the panel, fire a burst: only
-   the small burst and flames at the muzzle, no light on the weapon and no
-   glow. Switch it back.
-4. **Light follows a lamp within about 1 s**: play in the room, switch a lamp
+   read as a barrel, and the tracer must leave the muzzle along it. The
+   TallowDMR's rear sight sits wholly inside the right edge and does not
+   flicker against it as the gun sways.
+2. **Flash at the muzzle front at hip, and on the front sight when
+   aiming**, on all six. Fire single shots and a burst. Aimed, the burst sits
+   on the front sight's post just under the point of aim. Aim at a target 5
+   to 8 m away (a drone, or a mark on the wall) and hold a 2 s burst: the
+   target must stay readable through it. If it does not, say on which
+   weapon.
+3. **Reduce flashing**: switch FLASH REDUCED on the panel, fire a 2 s burst
+   with an automatic weapon: one steady flash at the muzzle (and on the front
+   sight when aiming) that comes on with the first shot and goes off when
+   you stop, no flicker with the shots, no light on the weapon and no glow.
+   A pump shotgun still flashes with every shot. Take a few hits: the red
+   edge flash comes back at most three times a second. Switch it back.
+4. **On a tablet, if there is one** (an iPad or an Android tablet; the build
+   installs on them): hip and aimed bursts on the MorrowM60R and the
+   HaldenPDW4. The flash must look no bigger than on a phone held as far
+   away. Without a tablet, say so in the report: the flash on large screens
+   is then checked only in emulation (DECISIONS 108).
+5. **Light follows a lamp within about 1 s**: play in the room, switch a lamp
    off and on, export.
-5. **Frame rate**: 58 fps or better over 30 s of fire, and a logged 10-minute
+6. **Frame rate**: 58 fps or better over 30 s of fire, and a logged 10-minute
    soak (a full Defend the Room wave or a match), then export. In the export,
    compare `cameraFps` with `cameraFpsMeasured` and look at `hitches`,
-   `thermal` and `refreshHz` (DECISIONS 105 says what to do when the soak
-   fails).
-6. **Android only**:
+   `lateFrames`, `frameMsSd`, `thermal` and `refreshHz` (DECISIONS 105 says
+   what to do when the soak fails). Late frames in most seconds, or a spread
+   over about 3 ms at a steady 60 fps, is judder. On the Pixel, `refreshHz`
+   must read 60 or 120 in play: a 90 Hz panel cannot show 60 fps evenly.
+7. **Android only**:
    - the camera configuration switch: three frames after the AR session
      starts the game picks a 60 fps camera configuration where the phone has
      one. The camera feed must not freeze, go black or change its framing
@@ -91,15 +113,20 @@ phones show least of the weapon.
      level comes from the pixel intensity / 0.5 (`brightness` / 0.5). Check
      the weapon is neither black nor glowing in a dim room and under a lamp,
      and send the export (`brightness`, `source`, `level` columns).
-7. **Drones on the floor**: the contact shadow under Skitters and Breachers
+8. **Drones on the floor**: the contact shadow under Skitters and Breachers
    reads as them standing on the floor, not floating.
-8. **HUD on the notch side**: hold the phone with the notch (or camera
+9. **HUD on the notch side**: hold the phone with the notch (or camera
    hole) on each side in turn. Nothing of the HUD sits under the notch or
    the home indicator, the crosshair is on the screen's centre, and the
-   weapon name and ammo count read on their dark plate over the weapon.
-9. **Reload and hands**: reload each long gun with a round in the
-   magazine: the gun comes up and turns, the gun hand stays on the grip
-   and the other hand goes to the magazine and back, never off the screen.
+   weapon name and ammo count read on their dark plates over the weapon
+   and against a white wall.
+10. **Reload, inspect and hands**: reload each long gun with a round in the
+    magazine: the gun comes up and turns, the gun hand stays on the grip
+    and the other hand closes on the magazine (the shotgun's loading port,
+    the machine gun's feed tray) and comes back, never off the screen. At
+    no moment does the open end of a sleeve show inside the screen: the
+    arms always run off its edge. Tap RELOAD with a full magazine: the
+    support hand lets go and drops while the gun hand turns the weapon.
 
 ## iPhone (needs a Mac with Xcode)
 

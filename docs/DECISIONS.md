@@ -2239,7 +2239,8 @@ Format: date — decision — why.
        `--rf-plate-control` (0.74, plates are 0.6) and AIM's rim
        `--rf-rim-control` (ink at 0.5, was the 0.28 hairline). Over the six
        renders: AIM's rim against the weapon just outside it 1.6-1.9:1 ->
-       2.7-3.3:1, against its own fill 2.5-2.8 -> 4.2-4.5; the background
+       2.7-3.3:1, against its own fill 2.5-2.8 -> 4.2-4.5 (sRGB composites;
+       108 has them in linear light); the background
        showing through the ring between icon and rim (L* standard
        deviation) FIRE 2.9-4.9 -> 1.8-3.1, AIM 6.4-11.3 -> 4.3-7.5; ink on
        the brightest 10% of the backing AIM 7.8-9.3:1 -> 10.8-12.0:1. Flat
@@ -2332,10 +2333,11 @@ Format: date — decision — why.
 
 105. **2026-12-19 — Phase A review round 1: the flash where the eye looks
     when aiming, flash size by class, a nose-up hip, hands in view, an ammo
-    scrim, fuller telemetry, and what waits for Phase B.** Amends 91, 92,
-    98, 102 and 103. Numbers are from emulated frames on the shipping LOD0,
-    rig files and solved hands (2340 x 1080 unless 16:9 is said), not from a
-    device.
+    scrim, fuller telemetry, and what waits for Phase B.** Amends 88, 91,
+    92, 98, 99, 101, 102 and 103. Numbers are from emulated frames on the
+    shipping LOD0, rig files and solved hands (2340 x 1080 unless 16:9 is
+    said), not from a device. Its hot-pixel counts and HUD contrasts were
+    emulated in sRGB and run high; 108 gives them in linear light.
     - Aimed flash (`WeaponEffects`, `MuzzleFlash.SightBurstDegrees`):
       aiming, the rear sight and the receiver hid the muzzle and the burst,
       so the SMG, rifle and marksman rifle showed 41-148 hot pixels a shot
@@ -2348,7 +2350,8 @@ Format: date — decision — why.
       3616-4148, HaldenPDW4 3140-3244, CorvinAR7 3720-4012, Bastion12
       5716-6852, TallowDMR 4352-5008, MorrowM60R 5720-7192 (de22924: 310-3059
       at one roll). It draws over the rear sight, centred on the front
-      sight, where the eye is.
+      sight, where the eye is. (108: about half these counts in linear
+      light; the burst now sits on the front post, under the point of aim.)
     - Aimed recoil (`RecoilProfile.AimPivotDepth`, amends 91): aimed, the
       shoulder pivot is 10 cm behind the eye and the rear sight a few
       centimetres in front of it, so the rear moved 1.04-1.25 times as far
@@ -2364,7 +2367,8 @@ Format: date — decision — why.
       shotgun 1.8, marksman and LMG 1.9. Hot area at the hip, rolls 0-180:
       WaspVK9 2960-3176, HaldenPDW4 3628-3952, CorvinAR7 3948-4076,
       Bastion12 4660-4996, TallowDMR 4944-5152, MorrowM60R 4988-5264 (was
-      1.1k on the marksman rifle to 4.8k on the pistol).
+      1.1k on the marksman rifle to 4.8k on the pistol). (108: 1270-2628 in
+      linear light, in the same order.)
     - Muzzle light (corrects 92): in URP a light's culling mask picks the
       cameras that use it, not the objects it lights, so with the Enemy
       layer in it the world camera took the light and lit every lit surface
@@ -2381,7 +2385,8 @@ Format: date — decision — why.
       through the crosshair: long guns (-5.5, -9, 4) with the trigger at
       (0.95, -1.40) of the half-extents, the pistol (-3, -11, 4),
       HaldenPDW4 (-6, -10, 6), CorvinAR7 (-5.5, -9, 4), TallowDMR (-6, -10,
-      4) (at the shared hip its 16:9 bore was 14.98, a warning), MorrowM60R
+      4) (at the shared hip its 16:9 bore was 14.98, a warning; its own hip
+      since 108), MorrowM60R
       its own (1.0, -1.15) at 0.46 m, (-4.5, -10, 4). The angle is now
       2.1-4.4 degrees (16:9 2.1-5.2), the bore 17.2-21.0 degrees off the
       eye's ray (16:9 15.4-19.1, so none warns), muzzle-end pixels WaspVK9
@@ -2390,7 +2395,8 @@ Format: date — decision — why.
       the muzzle 1.11-1.55 times as far as the back of the gun (16:9
       1.16-1.59); Bastion12 and TallowDMR now show nothing behind the
       trigger, so `WeaponRecoilTests` compares them with the rear quarter of
-      what shows (1.17, 1.18). A search of hips with the line through the
+      what shows (1.17, 1.18; TallowDMR's receiver shows again at its 108
+      hip). A search of hips with the line through the
       crosshair and the bore at least 15 degrees on 16:9 also found smaller
       yaws (-5 to -6, with the nose up 2.5-3.5); keeping the -9 yaw and
       raising the nose changes the side-on read Phase A was for the least.
@@ -2421,7 +2427,8 @@ Format: date — decision — why.
       brightest tenth of what was behind them. Each now carries
       `--rf-scrim` itself (radius 14, its padding taken back by the
       offsets, so the text keeps its place): 6.2-6.7:1 for the name and
-      8.5-8.7:1 for the count on all six. Two plates, not one block behind
+      8.5-8.7:1 for the count on all six (108: 4.6-5.1 and 5.7-5.9 in
+      linear light, and the plates are now the strong plate). Two plates, not one block behind
       both: a block would cover AIM's top. At the nose-up hips the
       readout clears every weapon but MorrowM60R. FIRE still covers the
       HaldenPDW4's drum and AIM the rifles' rails; the HUD redesign moves
@@ -2696,6 +2703,184 @@ Format: date — decision — why.
        toast, Android tablets and foldables (not excluded yet: a store-step
        item), a ZXing.Net copyright line (upstream ships none) and a role-level
        RTL text alignment are open.
+
+108. **2026-12-21 — Phase A review round 2: no sleeve end in the view, the
+    support hand on the magazine, the aimed flash on the front post, a flash
+    no bigger than on a phone, one steady flash with reduce flashing, and
+    the numbers in linear light.** Amends 88, 103 and 105. Numbers are from
+    emulated frames on the shipping LOD0, rig files and solved hands (2340 x
+    1080 unless 16:9 is said): the fp_preview iOS estimate for the look, and
+    the numpy shot-frame emulator for the flash, which now converts the
+    flash's sRGB tints, textures and the light colour to linear as Unity
+    does in this Linear project. Nothing yet from a device or from Unity.
+    - Sleeve ends (review M1, a regression from 105's reload): the support
+      hand left the handguard while the weapon rolled into its reload hold,
+      so the open end of its sleeve swung into the frame twice a magazine
+      (HaldenPDW4: 8 frames on 19.5:9 with the end up to 239 px inside, 6 on
+      16:9). `ViewModelTimeline` now takes the hand off from t 0 to 0.16 and
+      back from 0.84 to 1, while the weapon rolls in from 0.06 to 0.24 and
+      back from 0.76 to 0.94; on the CorvinAR7 the weapon rolls back from
+      0.66 to 0.84 (`PartsLowerStart`, `PartsLowerEnd`, was 0.86-1), while
+      the hand is still on the charging handle. The new `fp_anim_check.py`
+      poses the weapon and hands as the game does (through `fp_anim`) for
+      the hip, the aim and every 0.05 of the reload, the empty reload and
+      the inspect, on 19.5:9 and 16:9, and fails a frame where any vertex of
+      a sleeve's open end is visible less than 40 px outside the frame, or a
+      visible patch of sleeve touches no edge. All six: 570 frames, none
+      failing; the closest an end comes is 102 px outside (MorrowM60R
+      reload, t 0.3).
+    - Support hand on the magazine (review S4, amends 105's reload): on the
+      four weapons whose magazine does not move the hand was an open palm
+      parked beside it. `hand_poses.py` now solves a `reload_magazine_L`
+      pose that follows nothing for them, at a `mag_anchor` in its CFG (the
+      magazine's top on the HaldenPDW4 and TallowDMR, the shotgun's loading
+      port, the LMG's feed tray), the palm 75 mm under it on the left face;
+      the CorvinAR7's pose on its moving magazine comes from the same solve,
+      unchanged. Gap and penetration: HaldenPDW4 3.76 / 0.56 mm, Bastion12
+      4.11 / 0.71, TallowDMR 2.88 / 0, MorrowM60R 3.96 / 0.59.
+      `ViewModelHands` blends to it while the reload's HandAway is up; a
+      weapon without one (the pistol) still sends the hand out of view.
+      Hands at t 0.35 on 19.5:9: WaspVK9 5.4 %, HaldenPDW4 5.8, CorvinAR7
+      1.8, Bastion12 11.8, TallowDMR 5.9, MorrowM60R 10.7. Still hand art
+      for Phase B: the TallowDMR's palm lies flat on the magazine with
+      straight fingers, the Bastion12's reads as palming the receiver over
+      the port, and the magazines do not move.
+    - Inspect: the support hand lets go and drops out of view while the gun
+      hand turns the weapon (`InspectPose.HandAway`, in over the first fifth
+      and out over the last; `WeaponDefinition.InspectHandAway`, default (0,
+      -0.30, -0.05) m). Hands during an inspect: 0.3-3.1 % of the screen,
+      the WaspVK9's gun hand 12.4.
+    - TallowDMR hip (review S3, amends 105): its rear sight's ears ended 6
+      px (19.5:9) and 19 px (16:9) past the right edge, so idle sway would
+      flicker them against it. The hip is now (0.88, -1.35) of the
+      half-extents at 0.50 m, rotation (-6.5, -10, 4) (was (0.95, -1.40) at
+      0.44 m, (-6, -10, 4)): the ears stay 81 and 54 px inside, the bore is
+      17.9 / 16.1 degrees off the eye's ray and the muzzle end shows 242 /
+      211 px (19.5:9 / 16:9; the gate report is regenerated). The receiver
+      behind the trigger now shows, so one hip shot is measured against it:
+      the muzzle moves 1.50 times as far (aimed 1.50). Weapon p90 L* 15.4 at
+      the hip (16:9 15.9), 15.2 aimed.
+    - Recoil test: `WeaponRecoilTests` names the weapons whose hip shows
+      nothing behind the trigger (`RearQuarterAtHip`: Bastion12) and fails
+      if another weapon falls back to the rear quarter of what shows, or a
+      listed one stops; its message names the comparison. The numpy port of
+      the test passes on all six (hip / aimed): WaspVK9 1.55 / 1.44,
+      HaldenPDW4 1.20 / 1.35, CorvinAR7 1.11 / 1.46, Bastion12 1.17 / 1.38,
+      TallowDMR 1.50 / 1.50, MorrowM60R 1.27 / 2.49. `muzzle_gate.py`'s
+      self-test takes its hip from `fp_camera.hip_pose("long")` instead of a
+      copy.
+    - Aimed sight burst (review S2, amends 105): centred on the line of
+      sight it covered 41-73 % of the 25 px round the crosshair on each shot
+      frame (L* up by more than 30 on the idle frame, linear; the review's
+      63-90 % was emulated in sRGB) and read as a four-ray glint on the rear
+      sight. It now sits on the front post: 0.6 of its width under the front
+      sight's tip along the eye's line to the muzzle, never past the muzzle
+      (`MuzzleFlash.SightBurstDrop`; the tip is the aim pose's line of sight
+      at the muzzle's depth, so mid-aim it rides the gun), 2.9 degrees wide
+      on the pistol, 3.4 on the SMG, rifle and marksman rifle, 3.0 on the
+      shotgun and LMG, drawn with its own texture
+      (`MuzzleFlashTexture.GetSight`: a dim core, a ragged hot ring and nine
+      uneven tongues, the side ones longest), with the glow round it at a
+      steady 0.25 opacity and both following the eased aim blend as the gun
+      does (was the linear one). Shot frames at rolls 0, 45, 60, 90 and 135,
+      share of the 25 px round the crosshair: WaspVK9 7-24 %, HaldenPDW4
+      0-0.2, CorvinAR7 0, Bastion12 7-29, TallowDMR 3-13, MorrowM60R 0-0.7;
+      the burst's centre 51-72 px under the point of aim; hot area aimed
+      1618-2343, 2001-2193, 1980-2239, 2660-3322, 1854-2301 and 3444-4627
+      px, all over the 1500 floor. The upper tongues still touch the aim
+      circle on the WaspVK9 and Bastion12, where the muzzle sits closest
+      under the tip and stops the burst 51 and 57 px under the point of aim.
+      Mid-aim (blend 0.25-0.75) the burst stays 63-72 px down the post on
+      the HaldenPDW4, CorvinAR7 and MorrowM60R, and at the muzzle, 42-59 px
+      from the tip, on the other three, where the muzzle is closer than the
+      drop.
+    - Flash size on large screens (review M1): the view-model camera's field
+      of view is fixed (30 degrees top to bottom), so the flash is the same
+      share of every screen and its visual angle grows with the screen. With
+      this round's burst and no cap the worst 10 x 7.5 degree window at 30
+      cm was 31.3 % flashing on a 12.9-inch iPad Pro (MorrowM60R aimed; the
+      review measured 32.5 % with round 1's) and 22.2 % on an 11-inch,
+      against WCAG 2.3.1's 25 %. The build installs on iPads (targetDevice
+      is left at iPhone and iPad; 93's iPhone-only is a store step) and on
+      Android tablets and foldables. `MuzzleFlash.PhysicalScale` now sizes
+      the burst, flames, glow and sight burst by the smaller of 1 and 7 cm
+      over the screen's short side (native pixels over `Screen.dpi`), 0.6
+      when the dpi is unknown, read at start and again on a shot when it
+      changes; the light keeps its class size. Worst window at 30 cm,
+      default / reduce flashing: iPhone 12 3.6 / 1.9 %, iPad mini 8.3-inch
+      (scale 0.60) 3.5 / 1.7, iPad 11-inch (0.44) 3.3 / 1.4, iPad Pro
+      12.9-inch (0.36) 3.2 / 1.1. `MuzzleFlashTests` holds the scales and
+      the 12.9-inch share under 12 %.
+    - Reduce flashing (review S1, amends 105): it turned the light and glow
+      off but the burst, flames and sight burst still switched on and off at
+      10-14.2 Hz where the player looks. `MuzzleFlash.FlashGate` now starts
+      a flash at most once in 0.34 s and holds it unchanged (no new roll or
+      light) while shots keep coming within 0.16 s, so a burst of automatic
+      fire is one steady flash and a slow weapon (the pump, 80 rounds a
+      minute) still flashes every shot: at most 3 onsets in any second (WCAG
+      2.3.2), tested at 80-850 rounds a minute at 30 and 60 fps. The damage
+      edge flash reads the setting too (`DamageFeedback.CanRestartFlash`):
+      with it on, a stream of hits restarts it at most 3 times a second.
+    - Photosensitivity method, the baseline for C1's bloom and C2's room
+      pulse: an idle frame and a shot frame per weapon, hip and aimed,
+      default and reduce flashing, rolls 0, 45, 90 and 135, in linear light;
+      a pixel flashes when its relative luminance changes by 0.1 or more and
+      the darker frame is under 0.8; the score is the flashing share of the
+      worst 10 x 7.5 degree window at 30, 35 and 40 cm on the screen's
+      physical size (limit 25 %). A phone is about 7 times under it, and
+      with the cap no screen measured is over 3.6 %.
+    - Hot-pixel counts in linear light (corrects 105, whose counts treated
+      the sRGB colours as linear and run about 2x high), round 1's flash,
+      rolls 0, 45, 60, 90 and 135: aimed WaspVK9 1688-2334, HaldenPDW4
+      1838-1900, CorvinAR7 2100-2183, Bastion12 3560-4526, TallowDMR
+      2297-3031, MorrowM60R 2932-4021; at the hip 1270-1336, 1359-1549,
+      1724-1813, 2224-2350, 2553-2628 and 2265-2406 (TallowDMR at its new
+      hip 2357-2395). The order by class holds: the pistol's is the
+      smallest.
+    - HUD readout (review S3, amends 105 and 103): UI Toolkit blends in
+      linear light in this project, and 105's composites blended in sRGB, so
+      the plates darkened a bright wall less than claimed. In linear light
+      round 1's readout was 4.6-5.1:1 (name) and 5.7-5.9:1 (count) over the
+      six weapons (105 said 6.2-6.7 and 8.5-8.7) and 1.7 and 2.0:1 over a
+      white wall. `#weapon-name` and `#ammo` now sit on `--rf-plate-strong`
+      (0.86) and the name is full ink: name 11.5-12.2:1, count 10.3-10.8,
+      the dim reserve 8.1-8.6 over the weapons; over a white wall name and
+      count 5.2:1, the reserve 3.7 (32 px, large text). AIM's rim in linear
+      light, over this round's hips: 4.3-5.3:1 against the weapon just
+      outside it and 4.0-5.5 against its own fill (103 said 2.7-3.3 and
+      4.2-4.5), but 2.1-3.6 against the room outside it on the brightest
+      walls; FIRE's rim 9.0-11.1 against its fill and 5.4-10.9 outside. The
+      HUD redesign takes AIM's place and rim.
+    - Telemetry `roomfire-telemetry/3` (review S4 and S5, amends 105): per
+      second also `lateFrames`, frames over 1.2 target frame times (missed
+      display slots: a 60 fps game alternating 11.1 and 22.2 ms on a 90 Hz
+      panel averages 60 and has no 1.5-frame hitch), and `frameMsSd`, the
+      frame times' standard deviation; the header adds `lateMs`.
+      `cameraFpsMeasured` counts a camera image once: `ARCameraManager`
+      raises `frameReceived` in every Update that has a latest frame, so a
+      repeated `timestampNs` is skipped. After a resume the camera count and
+      its second start again.
+    - Frame pacing (review S5): Android builds set `optimizedFramePacing`
+      (Swappy) in `ProjectSetup` instead of leaving it to the generated
+      settings, so frames are paced to whole display slots instead of
+      alternating one and two. A 90 Hz panel cannot show 60 fps evenly, so
+      the Pixel check reads lateFrames, frameMsSd and refreshHz, which
+      should be 60 or 120 in play.
+    - Not taken, and why: the near-black view model (weapon p90 L* 10.7-16.8
+      in this round's frames against a room of 39-50, hands the same value)
+      stays Phase B and C, and 105's rule stands that build #12 does not go
+      to the owner without its light rig and materials (review S1); mitten
+      hands, the pistol's grip hands, the TallowDMR's thumbs-up support hand
+      and the MorrowM60R's handless aim are Phase B hand art (S5); FIRE over
+      the HaldenPDW4's drum and the rear sights, AIM over the rails, and the
+      MorrowM60R's leaf behind the ammo plate are the HUD redesign's (S6); a
+      degree less pitch on the WaspVK9 would mean a new hip, hands and gate
+      run for a hip that passes; the shotgun's 10.1 degree kick, flat
+      sleeves, claw-like inspect fingers and the composites' fixed "30 /
+      120" are for the device check and Phase B; the four round-1 turntables
+      that differ from f06bc99 only by render noise stay (history); no
+      shader or pipeline-state warm-up exists and the first shot may hitch
+      on Vulkan, older than Phase A, left for its own change.
 
 109. **2026-12-21 — UI v2 against the real UI Toolkit render: each label
      its own direction, tracking in hundredths of an em, selectors that

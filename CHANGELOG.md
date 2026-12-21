@@ -216,6 +216,19 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   sit on small dark plates so they read over the gun and bright walls.
   Drones cast a darker contact shadow so they stand on the floor, and the
   muzzle's light no longer reaches the room, only the weapon and hands.
+- Weapon review round 2: during a reload the support hand closes on the
+  magazine (the shotgun's loading port, the machine gun's feed tray) instead
+  of waving beside it, and no cut-off sleeve end shows at the screen's edge;
+  in an inspect the support hand lets go; the marksman rifle sits a little
+  further out at the hip so its rear sight stays inside the screen. When
+  aiming, the flash bursts on the front sight just under the point of aim,
+  so it no longer sits on the target in automatic fire. On tablets and other
+  large screens the flash is no bigger than on a phone. With reduce flashing
+  on, a burst of automatic fire shows one steady flash, and the red edge
+  flash for incoming hits restarts at most three times a second. The weapon
+  name and ammo count sit on darker plates, the name in full white, so they
+  read against a white wall. Android builds turn on frame pacing, and the
+  telemetry export also counts late frames and the spread of frame times.
 - If Defend the Room or a multiplayer match hits an error while playing, the
   game now returns to the menu and says so, in every build, instead of
   freezing. A part that fails at start-up no longer leaves pieces of itself
