@@ -22,7 +22,8 @@ the game's metre frame. No brand names or maker marks anywhere: function marking
 | `moulded` | `drafted` (parting-plane outline extruded with draft both ways and a face round), `parting_line` ridge, `ejector_marks`, `gate_vestige`, `texture_panel_outline`, `normal_of` | outline (y, z) on the plane x = mid |
 | `patterns` | height functions (numpy, no Blender): `checkering`, `knurl`, `serrations`, `stipple`; `height_image`, `normal_from_height`, `slope_stats`; floaters: `floater_plane`, `floater_cylinder` (normal-only meshes for the bake); `serration_cutters` (geometry serrations: slanted V grooves to subtract) | floater: u = x, v = y, z out of the face |
 | `review` | Cycles CPU review scenes: `matcap` (Workbench matcap rebuilt as an emission lookup, `review.MATCAP`), `studio` (finish table albedo / roughness / metallic, soft key, rim, fill, top, AgX), `camera` (ortho or perspective at a target from a direction), `render` | scene in mm |
-| `proof` | the worked example and regression: real parts of CorvinAR7 and WaspVK9, stats and renders | pack frames |
+| `uv` | `layout([(obj, px_per_mm)], size, margin_px=16)`: smart-project each part, scale it to its texel density (hero parts 8 px/mm at 4096, the rest 4), pack every island in one atlas with the margin; reports the density p10/p50/p90, islands and atlas share, and raises when the atlas does not hold them | object frame, mm |
+| `proof` | the worked example and regression: real parts of CorvinAR7 and WaspVK9, stats and renders; `chain` runs the v2 chain on the two receiver halves (lows to the allocated budget, UVs, decimated highs, bake scene, FBX and rig) | pack frames |
 
 `hp_sdf.py` (one level up) holds the SDF route:
 
@@ -37,10 +38,15 @@ obj, info = H.to_mesh(body, "part_high", voxel=0.15)                   # info: s
 
 Also `profile_body` (exact intersection of side, top and section outlines), `loft_y` (skin through
 measured sections), `offset`, `fill_concave` (closing), `smooth`, `lowpoly` (the scripted cage: one
-chamfer segment on convex edges, concave edges split, weighted normals, triangulated),
-`fp_visibility` (screen share of each part from a first-person eye, BVH ray grid), `allocate`
-(triangle budget by that share), `surface_error` (high poly against its hard source),
-`decimate_planar`.
+chamfer segment on convex edges, concave edges split, boolean strips under 0.06 mm collapsed while
+the mesh stays closed, thin faces' long edges cut so no triangle is longer than 40 x the face's
+width (`core.split_long_faces`), triangulated, coplanar pairs flipped to the better diagonal,
+weighted normals), `fp_visibility` (screen share of each part from a first-person eye, BVH ray grid;
+`eye_from_rig` gives the game's hip or aim eye at its 30 degree view-model field), `allocate`
+(triangle budget by that share, with a warning when the floors alone exceed it), `surface_error`
+(distance from points on one mesh to another: p50, p90, max), `decimate_collapse` (a whole high
+poly; 0.2 x the triangles moved a receiver half by at most 0.013 mm) and `decimate_planar` (small
+parts only: quadratic on big flats).
 
 ## How the SDF fillets stay exact (and what it cost to find out)
 
@@ -108,8 +114,8 @@ lower 1.31 %, upper 0.92 % of the screen, so `allocate(6000, floor=300)` splits 
   finish at 0.12 to 0.15 mm; the cost grows roughly with (1 / voxel)^2 to ^3 and with the radius
   over the voxel. Keep blend radii to what the reference shows.
 * **High-poly density.** Grid to Mesh emits even triangles: 1 to 3 M per receiver half or slide at
-  0.12 to 0.15 mm. They are bake sources only; `decimate_planar` or `to_mesh(adaptivity=...)` before
-  storing one. Grid to Mesh also leaves tens to a few hundred degenerate triangles per million;
+  0.12 to 0.15 mm. They are bake sources only; `decimate_collapse` (45 s for a 3.9 M triangle
+  lower receiver) or `to_mesh(adaptivity=...)` before storing one. Grid to Mesh also leaves tens to a few hundred degenerate triangles per million;
   harmless in a bake source. The low poly is the scripted cage and must be clean (0 degenerate
   on both receiver halves).
 * **Coplanar faces under a round union** bulge by r (1 - 1/sqrt 2) (lower tower rear face
@@ -127,6 +133,12 @@ lower 1.31 %, upper 0.92 % of the screen, so `allocate(6000, floor=300)` splits 
   (convex_only) skips edges with a neighbour shorter than 2 x width, and `H.lowpoly` tidies after
   the bevel, but a thin wall anywhere still shrinks every chamfer: check that the triangle count
   rose after the bevel.
+* **Proof lows against their highs** (the round 1 chain, `proof.py chain`): the lows close what
+  the highs leave open (the buffer tower's bore, the fire-control pocket, the pin holes), so 10.5 %
+  of the low surface finds no high within the 6 mm cage (bake_masks miss share; lower 18.5 %,
+  upper 3.7 %). The low has to come from the same cutters as the high. The upper's lows at
+  segment levels 2 to 4 come out of the booleans with open or non-manifold edges, so the budget
+  search keeps level 1 (5,546 triangles against an allocation of 5,092, slivers 3.6 %).
 * **What the proof parts leave out or approximate**: the trigger guard (only its ears), grip,
   charging handle, port door and buffer tube are separate parts not built here; the buffer tower is
   a plain cylinder; the selector lever and magazine button are simple; the forward-assist fairing

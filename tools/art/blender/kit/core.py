@@ -573,6 +573,58 @@ def shade_smooth(o, smooth=True):
     return o
 
 
+def split_long_faces(o, max_aspect=40.0, min_width=0.01):
+    """Cut the long edges of thin faces so no triangle of theirs is longer than max_aspect x the face's
+    width (2 x area / perimeter: a strip's height). Quads get the same cuts on both long edges and stay
+    a strip of quads; an n-gon strip (a rail's side band with every slot's corners on one edge) gets
+    vertices on its bare edge too, so the triangulation can join the two sides instead of fanning caps
+    from two corners (round 1 review S5)."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    cuts = {}
+    for f in bm.faces:
+        if len(f.verts) < 4:
+            continue
+        ln = [x.calc_length() for x in f.edges]
+        width = 2.0 * f.calc_area() / max(sum(ln), 1e-12)
+        if width <= min_width:
+            continue                     # a degenerate face: cutting it would only multiply slivers
+        lim = max_aspect * width
+        for e, L in zip(f.edges, ln):
+            if len(e.link_faces) != 2 or any(len(lf.verts) == 3 and lf.calc_area() < 1e-9 for lf in e.link_faces):
+                continue                 # never cut an open, non-manifold or zero-area neighbour's edge
+            n = int(math.ceil(L / lim)) - 1
+            if n > 0:
+                cuts[e] = max(cuts.get(e, 0), n)
+    by_n = {}
+    for e, n in cuts.items():
+        by_n.setdefault(n, []).append(e)
+    for n, es in by_n.items():
+        bmesh.ops.subdivide_edges(bm, edges=es, cuts=n, use_grid_fill=False)
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
+    return sum(cuts.values())
+
+
+split_long_quads = split_long_faces
+
+
+def beautify_planar(o, planar_deg=0.5):
+    """Flip edges between two coplanar triangles to the better diagonal (shape unchanged)."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    lim = math.radians(planar_deg)
+    es = [e for e in bm.edges if len(e.link_faces) == 2 and all(len(f.verts) == 3 for f in e.link_faces)
+          and e.calc_face_angle(math.pi) < lim]
+    if es:
+        bmesh.ops.beautify_fill(bm, faces=list({f for e in es for f in e.link_faces}), edges=es)
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
+    return len(es)
+
+
 def triangulate(o):
     m = o.modifiers.new("tri", "TRIANGULATE")
     m.quad_method = "BEAUTY"

@@ -19,6 +19,10 @@ stages:
   sheet     bent shell with pressed rib, weld bead, rivet row; drafted moulded panel with parting
             line and stipple panel
   lowpoly   the lower receiver's low-poly cage (chamfered, weighted normals) with health numbers
+  chain     the v2 chain on the receiver halves: lows to the allocated budget, UVs at 8 px/mm, the
+            receiver highs (--highs <receiver.blend>) decimated, a bake scene and an FBX + rig for
+            bake_masks.py, compose.py and gate v2 [--name CorvinAR7] [--budget 6000] [--atlas 4096]
+            [--px-per-mm 8] [--decimate-ratio 0.2]
 
 Frames: the receiver uses the CorvinAR7 pack frame (mm, x right, y forward, z up from the bore);
 the slide the WaspVK9 pack frame converted to x right, y forward (X), z up from the bore.
@@ -578,30 +582,59 @@ def stage_sheet():
     shots(objs, views, "anod_hardcoat", mats)
 
 
-def lower_low():
-    body = H.profile_body("lw_lo", side=lower_side(2, 6), top=lower_top(2))
-    tower = core.cylinder("tower_lo", 17.5, LOWER_REAR, TOWER_FRONT, 24, "y")
-    mw, mw_side, _ = magwell_shells(2)
+def lower_low(q=1, chamfer=0.6):
+    """q: the segment level (q 1 is the proof's original count; each step adds arc segments everywhere)."""
+    body = H.profile_body("lw_lo", side=lower_side(1 + q, 3 + 3 * q), top=lower_top(1 + q))
+    tower = core.cylinder("tower_lo", 17.5, LOWER_REAR, TOWER_FRONT, 12 * (q + 1), "y")
+    mw, mw_side, _ = magwell_shells(1 + q)
     block = core.intersect("block_lo", [mw, mw_side])
-    ear_f = core.prism("tg_ear_f_lo", [(33.9, -62.0), (41.1, -62.0)] + core.arc(TG_FRONT, 3.6, 0.0, -180.0, 6), -6.8, 6.8, "x")
-    ear_r = core.prism("tg_ear_r_lo", core.rounded([(-21.5, -40.0), (-12.8, -40.0), (-12.8, -76.0, 3.0), (-21.5, -76.0, 3.0)], 2), -4.8, 4.8, "x")
+    ear_f = core.prism("tg_ear_f_lo", [(33.9, -62.0), (41.1, -62.0)] + core.arc(TG_FRONT, 3.6, 0.0, -180.0, 3 + 3 * q), -6.8, 6.8, "x")
+    ear_r = core.prism("tg_ear_r_lo", core.rounded([(-21.5, -40.0), (-12.8, -40.0), (-12.8, -76.0, 3.0), (-21.5, -76.0, 3.0)], 1 + q), -4.8, 4.8, "x")
     body = core.union("lower_low", [body, tower, block, ear_f, ear_r])
-    core.boolean(body, [rbox("mw_cav_lo", -11.45, 11.45, 36.6, 105.6, -95.0, 30.0, 2.5, 2), rbox("tslot_lo", -3.4, 3.4, -6.0, 21.0, -60.0, -30.0, 1.4, 1),
+    core.boolean(body, [rbox("mw_cav_lo", -11.45, 11.45, 36.6, 105.6, -95.0, 30.0, 2.5, 1 + q), rbox("tslot_lo", -3.4, 3.4, -6.0, 21.0, -60.0, -30.0, 1.4, q),
                         core.box("ear_gap_lo", -2.7, 2.7, 30.0, 45.0, -80.0, -61.0)])
-    return H.lowpoly(body, "lower_low", chamfer=0.6)
+    return H.lowpoly(body, "lower_low", chamfer=chamfer)
 
 
-def upper_low():
-    body = H.profile_body("up_lo", side=upper_side(2, 4), front=upper_section(2))
+def upper_low(q=1, chamfer=0.5):
+    body = H.profile_body("up_lo", side=upper_side(1 + q, 2 + 2 * q), front=upper_section(1 + q))
     rail = rails.picatinny(UPPER_REAR_TOP, UPPER_FRONT, phase=-19.78, top_z=RT, base_z=20.4, end_chamfer=1.0, name="rail_lo", slots=False)
-    fa = fa_fairing("fa_lo", stations=7, n=4, ring=16)
-    defl = deflector("defl_lo", n=1)
+    fa = fa_fairing("fa_lo", stations=4 + 3 * q, n=2 + 2 * q, ring=8 + 8 * q)
+    defl = deflector("defl_lo", n=q)
     body = core.union("upper_low", [body, rail, fa, defl])
     cuts = rails.picatinny_slot_cutters(UPPER_REAR_TOP, UPPER_FRONT, -19.78, RT)
-    cuts += [core.box("lug_lo", -6.6, 6.6, 104.0, 130.0, -40.0, PARTING + 0.4), bolt_bore("bore_lo", -90.0, 125.0, 10),
-             core.prism("port_lo", core.rrect(27.0, 101.0, 2.0, 15.0, 2.0, 2), 0.0, 25.0, "x")]
+    cuts += [core.box("lug_lo", -6.6, 6.6, 104.0, 130.0, -40.0, PARTING + 0.4), bolt_bore("bore_lo", -90.0, 125.0, 10 * q),
+             core.prism("port_lo", core.rrect(27.0, 101.0, 2.0, 15.0, 2.0, 1 + q), 0.0, 25.0, "x")]
     core.boolean(body, cuts)
-    return H.lowpoly(body, "upper_low", chamfer=0.5)
+    return H.lowpoly(body, "upper_low", chamfer=chamfer)
+
+
+def low_to_budget(build, budget, q_max=4):
+    """The finest segment level whose low fits its triangle allocation (round 1 review M1: the
+    allocation drives the segment counts instead of being reported next to them); when none fits, the
+    level with the fewest triangles. Every level up to q_max is built: the count is not monotonic in q
+    (the long-face split follows the faces' widths, which the segment counts change). A level whose
+    low has open or non-manifold edges (a collapsed boolean strip can leave them) is not a candidate
+    while a closed one exists."""
+    best, tried = None, []
+
+    def rank(q, n, closed):
+        # closed before open; then under budget before over; then finer (under) or smaller (over)
+        return (closed, n <= budget, q if n <= budget else -n)
+
+    for q in range(1, q_max + 1):
+        o = build(q)
+        n = core.tri_count(o)
+        h = core.health(o)
+        closed = h["open_edges"] == 0 and h["nonmanifold_edges"] == 0
+        tried.append((q, n) if closed else (q, n, "open %d, non-manifold %d" % (h["open_edges"], h["nonmanifold_edges"])))
+        if best is None or rank(q, n, closed) > best[3]:
+            if best is not None:
+                core.remove([best[1]])
+            best = (q, o, n, rank(q, n, closed))
+        else:
+            core.remove([o])
+    return best[:3], tried
 
 
 def stage_lowpoly():
@@ -611,11 +644,16 @@ def stage_lowpoly():
     lo, up = lower_low(), upper_low()
     record("lower_low", lo)
     record("upper_low", up)
-    eye, target = Vector((-55.0, -330.0, 75.0)), Vector((0.0, 10.0, -15.0))
+    import fp_camera
+    repo = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
+    rig = json.load(open(os.path.join(repo, "Assets", "Roomfire", "Art", "Weapons", "CorvinAR7", "CorvinAR7.rig.json")))
+    eye, fwd, upv = H.eye_from_rig(rig, "hip")
+    target = eye + fwd * 300.0
     t = time.time()
-    share = H.fp_visibility([lo, up], eye, target - eye)
+    share = H.fp_visibility([lo, up], eye, fwd, upv, fov_deg=fp_camera.VIEW_MODEL_FOV)
     split = H.allocate(share, 6000, floor=300)
-    STATS["fp_visibility"] = {"eye_mm": list(eye), "target_mm": list(target), "share": share, "seconds": round(time.time() - t, 1),
+    STATS["fp_visibility"] = {"eye_mm": [round(v, 1) for v in eye], "forward": [round(v, 3) for v in fwd],
+                              "fov_deg": fp_camera.VIEW_MODEL_FOV, "share": share, "seconds": round(time.time() - t, 2),
                               "allocate_6000": split}
     log("fp share", share, "split", split)
     views = [("left", RECEIVER_RIGHT[0], (-1, 0, 0), RECEIVER_RIGHT[1], True),
@@ -624,8 +662,132 @@ def stage_lowpoly():
     shots([lo, up], views, "anod_hardcoat")
 
 
+def stage_chain():
+    """The v2 chain end to end on the two receiver halves (round 1 review M1). Takes the receiver
+    stage's highs (--highs <receiver.blend> saved by `receiver ... --save-blend`); builds the lows at
+    the finest segment level their share of the budget allows (fp_visibility from the game's hip
+    camera, rig.json, then allocate()); lays the UVs out per part at the hero density (kit/uv.py);
+    decimates the highs (decimate_collapse) and measures what that and the SDF cost against the hard
+    source; writes <out>/chain/bake.blend (metres, the builders' working frame: -x right, y forward,
+    z up, origin on the trigger blade) for bake_masks.py, and <out>/chain/root/Assets/Roomfire/Art/
+    Weapons/<--name>/<name>.fbx and .rig.json (exported as the builders export) for gate v2."""
+    import fp_camera
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "texture"))
+    from kit import uv as kuv
+    name = opt("--name", "CorvinAR7")
+    budget = int(opt("--budget", 6000))
+    size = int(opt("--atlas", 4096))
+    repo = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
+    rig_src = json.load(open(os.path.join(repo, "Assets", "Roomfire", "Art", "Weapons", "CorvinAR7", "CorvinAR7.rig.json")))
+    highs_path = os.path.abspath(opt("--highs", os.path.join(OUT, "receiver.blend")))
+    with bpy.data.libraries.load(highs_path, link=False) as (src, dst):
+        dst.objects = [n for n in src.objects if n in ("lower_high", "upper_high")]
+    highs = {}
+    for o in dst.objects:
+        core.collection().objects.link(o)
+        highs[o.name] = o
+    assert set(highs) == {"lower_high", "upper_high"}, "no receiver highs in %s" % highs_path
+    STATS["highs"] = {k: core.tri_count(v) for k, v in highs.items()}
+    # --- budget: screen share from the game's hip camera, then the finest lows that fit
+    lo1, up1 = lower_low(1), upper_low(1)
+    eye, fwd, upv = H.eye_from_rig(rig_src, "hip")
+    t = time.time()
+    share = H.fp_visibility([lo1, up1], eye, fwd, upv, fov_deg=fp_camera.VIEW_MODEL_FOV)
+    vis_s = round(time.time() - t, 2)
+    core.remove([lo1, up1])
+    share = {"lower_low": share["lower_low"], "upper_low": share["upper_low"]}
+    alloc = H.allocate(share, budget, floor=300)
+    (ql, lo, nl), tl = low_to_budget(lambda q: lower_low(q), alloc["lower_low"])
+    (qu, up, nu), tu = low_to_budget(lambda q: upper_low(q), alloc["upper_low"])
+    STATS["budget"] = {"eye_mm": [round(v, 1) for v in eye], "forward": [round(v, 3) for v in fwd], "fov_deg": fp_camera.VIEW_MODEL_FOV,
+                       "share": share, "fp_visibility_s": vis_s, "budget": budget, "allocate": alloc,
+                       "lower": {"level": ql, "tris": nl, "tried": tl}, "upper": {"level": qu, "tris": nu, "tried": tu}}
+    log("budget", json.dumps(STATS["budget"]))
+    record("lower_low", lo)
+    record("upper_low", up)
+    lo["part"], up["part"] = "receiver_lower", "receiver_upper"
+    # --- UVs: one atlas, hero density
+    dens = float(opt("--px-per-mm", 8.0))
+    STATS["uv"] = kuv.layout([(lo, dens), (up, dens)], size=size, margin_px=16)
+    log("uv", json.dumps(STATS["uv"]))
+    # --- highs: decimated on their flats; what the SDF and the decimation moved
+    # the hard-edged source: the same shells and booleans with no chamfer at a fine segment level, so
+    # high vs source is what the SDF's edge breaks and fillets moved (about r (1 - 1/sqrt 2) at an edge,
+    # nothing on the flats) plus the source's own facets (under 0.03 mm at level 4)
+    err = {}
+    for key, low, src_build in (("lower_high", lo, lambda: lower_low(4, chamfer=0.0)),
+                                ("upper_high", up, lambda: upper_low(4, chamfer=0.0))):
+        h = highs[key]
+        full = core.duplicate(h, key + "_full")
+        src = src_build()
+        t = time.time()
+        H.decimate_collapse(h, ratio=float(opt("--decimate-ratio", 0.2)))
+        t_dec = time.time() - t
+        e_dec = H.surface_error(h, full, samples=20000)
+        # from the source (and the low) to the high: where the source has surface, how far the high
+        # moved it; the high's own extra detail (pockets, cavities the low leaves out) does not count
+        e_src = H.surface_error(src, full, samples=20000)
+        e_low = H.surface_error(low, full, samples=20000)
+        err[key] = {"tris_full": core.tri_count(full), "tris": core.tri_count(h), "decimate_seconds": round(t_dec, 1),
+                    "seconds": round(time.time() - t, 1),
+                    "decimated_vs_full_mm": {k: round(v, 4) for k, v in e_dec.items()},
+                    "source_to_high_mm": {k: round(v, 4) for k, v in e_src.items()},
+                    "low_to_high_mm": {k: round(v, 4) for k, v in e_low.items()}}
+        core.remove([full, src])
+        h["part"] = low["part"]
+        log("high", key, json.dumps(err[key]))
+    STATS["highs_decimated"] = err
+    # --- the bake scene: metres, the builders' working frame (x negated: -x right), z from the bore to
+    # the trigger-blade origin (+35 mm), names with _low / _high
+    to_work = Matrix.Translation((0.0, 0.0, 0.035)) @ Matrix.Scale(0.001, 4) @ Matrix.Scale(-1.0, 4, (1, 0, 0))
+    out_objs = []
+    for o, nm in ((lo, "receiver_lower_low"), (up, "receiver_upper_low"),
+                  (highs["lower_high"], "receiver_lower_high"), (highs["upper_high"], "receiver_upper_high")):
+        o.data.transform(to_work)
+        o.data.flip_normals()
+        o.data.update()
+        if nm.endswith("_low"):
+            core.weighted_normals(o, keep_sharp=True)
+        o.name = nm
+        out_objs.append(o)
+    keep = set(out_objs)
+    core.remove([o for o in bpy.data.objects if o not in keep])
+    cdir = os.path.join(OUT, "chain")
+    os.makedirs(cdir, exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(cdir, "bake.blend"))
+    # --- the game's files: LOD0 as the builders export it (mirror y, DECISIONS 43; FBX -Z forward, Y up)
+    art = os.path.join(cdir, "root", "Assets", "Roomfire", "Art", "Weapons", name)
+    os.makedirs(art, exist_ok=True)
+    root_o, low_o = None, []
+    for o in (up, lo):
+        d = core.duplicate(o, "%s_LOD0" % name if o is up else "receiver_lower")
+        d.data.transform(Matrix.Scale(-1.0, 4, (0, 1, 0)))
+        d.data.flip_normals()
+        d.data.update()
+        core.weighted_normals(d, keep_sharp=True)
+        low_o.append(d)
+    root_o = low_o[0]
+    low_o[1].parent = root_o
+    low_o[1].matrix_parent_inverse = Matrix.Identity(4)
+    bpy.ops.object.select_all(action="DESELECT")
+    for d in low_o:
+        d.select_set(True)
+    bpy.context.view_layer.objects.active = root_o
+    bpy.ops.export_scene.fbx(filepath=os.path.join(art, name + ".fbx"), use_selection=True, apply_scale_options="FBX_SCALE_UNITS",
+                             axis_forward="-Z", axis_up="Y", bake_space_transform=True, object_types={"MESH"},
+                             mesh_smooth_type="OFF", use_tspace=True, path_mode="STRIP", embed_textures=False)
+    rig = {k: rig_src[k] for k in ("name", "muzzle", "lengthM", "hip", "hipRot", "aim", "aimRot", "eject", "rearSight", "frontSight")
+           if k in rig_src}
+    rig["triangles"] = nl + nu
+    rig["parts"] = [{"name": "receiver_upper", "node": "%s_LOD0" % name}, {"name": "receiver_lower", "node": "receiver_lower"}]
+    rig["note"] = "chain test asset (proof.py chain): the two receiver halves only, posed with CorvinAR7's hip and aim"
+    json.dump(rig, open(os.path.join(art, name + ".rig.json"), "w"), indent=1)
+    STATS["files"] = {"bake_blend": os.path.join(cdir, "bake.blend"), "fbx": os.path.join(art, name + ".fbx")}
+    log("wrote", json.dumps(STATS["files"]))
+
+
 STAGES = {"receiver": stage_receiver, "slide": stage_slide, "rail": stage_rail, "pins": stage_pins, "turned": stage_turned,
-          "patterns": stage_patterns, "sheet": stage_sheet, "lowpoly": stage_lowpoly}
+          "patterns": stage_patterns, "sheet": stage_sheet, "lowpoly": stage_lowpoly, "chain": stage_chain}
 for STAGE in STAGE_LIST:
     if STAGE != STAGE_LIST[0]:
         bpy.ops.wm.read_factory_settings(use_empty=True)

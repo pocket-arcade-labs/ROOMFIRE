@@ -448,9 +448,25 @@ def sources(e, out=None):
     return out
 
 
+def decimate_collapse(o, ratio=0.2):
+    """Quadric edge collapse of an SDF high poly to ratio x its triangles. The SDF's dense flats cost
+    nothing to collapse (zero quadric error) and the edge breaks keep their segments longest, so 0.2
+    moves the surface by hundredths of a mm (measure it with surface_error). Use it on a whole high:
+    the planar dissolve (decimate_planar) joins faces into ever larger n-gons and is quadratic on a
+    multi-million-triangle receiver (round 1: still joining after 19 minutes)."""
+    m = o.modifiers.new("dec", "DECIMATE")
+    m.decimate_type = "COLLAPSE"
+    m.ratio = ratio
+    m.use_collapse_triangulate = True
+    core.apply_mods(o)
+    core.triangulate(o)
+    return o
+
+
 def decimate_planar(o, angle_deg=0.25):
     """Dissolve near-planar faces of an SDF mesh (flats come out as dense quads). Keeps edges and
-    rounds; typically halves a machined part's high poly."""
+    rounds; typically halves a machined part's high poly. Small parts only: quadratic on big flats
+    (decimate_collapse for a whole receiver)."""
     m = o.modifiers.new("dec", "DECIMATE")
     m.decimate_type = "DISSOLVE"
     m.angle_limit = math.radians(angle_deg)
@@ -463,26 +479,55 @@ def decimate_planar(o, angle_deg=0.25):
 # ============================================================================= low poly
 
 
-def lowpoly(objs, name, chamfer=0.6, angle=30.0, weld=1e-3):
+def lowpoly(objs, name, chamfer=0.6, angle=30.0, weld=1e-3, max_aspect=40.0, min_feature=0.06):
     """The scripted low-poly cage from hard-edged shells (the same profile code as the high poly at a
     lower segment count): one-segment chamfers on convex edges sharper than angle, concave edges kept
-    sharp and split (the bake carries their fillets), weighted normals, triangulated."""
+    sharp and split (the bake carries their fillets), weighted normals, triangulated. A chamfer strip
+    0.6 mm wide and 100 mm long is two triangles with a 0.3 degree corner: every thin face's edges longer
+    than max_aspect x its width are cut first (core.split_long_faces), features under min_feature mm
+    (boolean strips and steps) are collapsed before the chamfer, and the triangulation flips
+    edges between coplanar triangles to their better diagonal (core.beautify_planar), so slivers
+    (smallest angle under 1 degree, v2/meshcheck.py) stay rare (round 1 review S5)."""
     o = core.join(objs, name) if isinstance(objs, (list, tuple)) else objs
     o.name = name
     core.clean(o, dissolve_deg=0.5, merge=weld)
+    if min_feature:
+        # the booleans leave strips and steps a few hundredths of a mm wide where two surfaces nearly
+        # meet (a rail's base on the receiver's crown): under half a texel at 8 px/mm, they are slivers
+        # and nothing else; collapsing them moves the surface by at most min_feature. Kept only when
+        # the mesh stays closed (a collapse across a thin wall can open it).
+        before = o.data.copy()
+        h0 = core.health(o)
+        core.tidy(o, dist=min_feature)
+        h1 = core.health(o)
+        if h1["open_edges"] + h1["nonmanifold_edges"] > h0["open_edges"] + h0["nonmanifold_edges"]:
+            old_me = o.data
+            o.data = before
+            bpy.data.meshes.remove(old_me)
+        else:
+            bpy.data.meshes.remove(before)
     core.bevel(o, chamfer, 1, angle=angle, convex_only=True, harden=True)
     core.tidy(o)            # chamfers clamped on short edges leave zero-length edges: collapse them
+    if max_aspect:
+        core.split_long_faces(o, max_aspect)
     core.triangulate(o)
+    if max_aspect:
+        core.beautify_planar(o)
+        core.weighted_normals(o, keep_sharp=True)
     return o
 
 
 def allocate(weights, budget, floor=60, ceiling=None):
     """Share a triangle budget between parts in proportion to their first-person weight (screen
-    area x attention, see fp_visibility()). floor: minimum per part. Returns {part: triangles}."""
+    area x attention, see fp_visibility()). floor: minimum per part. Returns {part: triangles}. When
+    the floors alone exceed the budget it says so (the parts get their floors and the sum is over)."""
     names = list(weights)
     w = np.array([max(0.0, float(weights[n])) for n in names])
     out = {n: floor for n in names}
     left = budget - floor * len(names)
+    if left < 0:
+        print("[hp_sdf] WARNING allocate: %d parts x floor %d = %d triangles, over the budget %d" %
+              (len(names), floor, floor * len(names), budget), flush=True)
     if left > 0 and w.sum() > 0:
         share = w / w.sum() * left
         for n, s in zip(names, share):
@@ -492,10 +537,11 @@ def allocate(weights, budget, floor=60, ceiling=None):
     return out
 
 
-def fp_visibility(objs, eye, forward, up=(0.0, 0.0, 1.0), fov_deg=52.0, aspect=2340 / 1080, res=(234, 108)):
+def fp_visibility(objs, eye, forward, up=(0.0, 0.0, 1.0), fov_deg=30.0, aspect=2340 / 1080, res=(234, 108)):
     """Screen share of each object seen from a first-person eye (rays through a res grid, nearest hit
-    wins, so parts hidden behind others get nothing). Positions in the objects' frame. Returns
-    {object name: share of the screen}."""
+    wins, so parts hidden behind others get nothing). Positions in the objects' frame; fov_deg is the
+    vertical field of view (default the game's view-model camera, fp_camera.VIEW_MODEL_FOV 30; take the
+    eye from the rig's hip pose: eye_from_rig()). Returns {object name: share of the screen}."""
     trees = []
     for o in objs:
         co, tri = core.arrays(o)
@@ -521,6 +567,24 @@ def fp_visibility(objs, eye, forward, up=(0.0, 0.0, 1.0), fov_deg=52.0, aspect=2
                 counts[bi] += 1
     total = W * Hh
     return {o.name: float(c / total) for o, c in zip(objs, counts)}
+
+
+def eye_from_rig(rig, view="hip", aspect=2340 / 1080):
+    """The game's camera in the pack frame (mm: x right, y forward, z up from the bore) from a rig.json
+    pose: the weapon sits at R @ p + pos in camera space (Unity: x right, y up, z forward, metres;
+    fp_camera's narrow-screen hip shift applied), so the camera is at -R^T pos in model space. Unity
+    model space to the pack frame: (x, z, y - 0.035) x 1000. Returns (eye, forward, up)."""
+    import fp_camera
+    import muzzle_gate
+    R = muzzle_gate.euler(*rig.get(view + "Rot", [0, 0, 0]))
+    pos = np.array(rig[view], float)
+    if view == "hip":
+        pos = np.array(fp_camera.hip_on_screen(list(pos), aspect))
+    e = -R.T @ pos
+    f = R.T @ np.array([0.0, 0.0, 1.0])
+    u = R.T @ np.array([0.0, 1.0, 0.0])
+    to_pack = lambda v, point: (v[0] * 1000, v[2] * 1000, (v[1] - (0.035 if point else 0.0)) * 1000)
+    return Vector(to_pack(e, True)), Vector(to_pack(f, False)).normalized(), Vector(to_pack(u, False)).normalized()
 
 
 # ============================================================================= measurement
