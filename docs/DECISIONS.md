@@ -3165,3 +3165,73 @@ Format: date — decision — why.
       reference for the flash cap is a look trade-off kept from 108; with
       reduce flashing the TallowDMR (220 rounds a minute, 0.27 s apart)
       flashes every other shot, as the 0.34 s rule means.
+
+112. **2026-12-21 — UI v2 review of the real render, round 2: hidden content
+     says so, a sheet sits on the grid, a unit of copy fits a line.**
+     Amends 107 and 110.
+     The second reviews of the CI snapshots (c2433ef) found settings and
+     choices at LARGE and LARGEST hiding whole rows behind blank space, a
+     guest's TIME CAP stranded at LARGEST, the pause sheet's buttons 45 px
+     from the screen's edge, RTL wraps that did not mirror, and copy that
+     still broke badly. The game's USS and C# were changed; the preview then
+     does the same and its gate catches the first case.
+     - Hidden content (replaces 107's "the clipped item's own edge is the
+       cue" for lists over the camera): while 16 or more units wait below,
+       `RfScrollClip` shows items whole or not at all (border box: a seat
+       cut 15 units short read as a sliced seat), keeps 56 units under the
+       cut for a MORE cue (a down chevron on a 96 x 40 plate, which reads
+       over the camera where a fade can't) and hides it at the end; the
+       content's end gets the padding that puts its last scroll position on
+       an item's edge (settings at LARGEST showed OFF / UI / ALL under the
+       band with its label cut away). The blank band under the cue is the
+       price of whole rows. On one plate the fade stays the cue, and under
+       it the cut may run through an item. The gate fails a scroll view that
+       hides 16 or more units with neither cue drawn.
+     - Sheets: `RfShell.ShowSheet` frames a sheet on the grid: full height
+       from one gutter before the primary's columns to the screen's edge,
+       content on those columns from the band's top to the action bar's
+       bottom, so the safe inset is kept and RESUME lands where the primary
+       was (pause_v2); re-framed when the grid moves. The gallery's pause
+       sheet titles the match and says MENU · MATCH RUNNING: PAUSED
+       contradicted a match that keeps running.
+     - Copy (amends 110): `UiText.Keep` binds a "·" to the word after it
+       (110 bound it before, so lines ended on the dot); in a paragraph of
+       three or more words a leaning word ("a", "I", "an", "the", "no",
+       "not") binds to the next, and a name in capitals in sentence-case copy
+       is one unit up to 12 characters; the last two words join only while
+       the paragraph keeps another place to break ("No clips yet" once had
+       none and broke inside a word). A unit wider than an error card's line
+       at LARGEST (about 14 characters) is cut inside a word by the
+       generator, so the rule stops there and long units are rewritten:
+       "Turn on recording in Privacy, then play a match.", "Effects lowered.
+       Take a break.". "NEED / 1 MORE PLAYER" stays: NEED joined to the rest
+       is 18 characters, over a line of the disabled button's sub-line at
+       LARGEST. The band's eyebrow wraps (YOU ARE HOSTING / · ROOM K7Q 2PX)
+       instead of ellipsising, is typeset, and the gallery's lobby pages
+       show the host's real eyebrow (`rf-gal-band--own`, left alone by
+       `RfGalleryHost`).
+     - Licences: a hard-wrapped line starts a paragraph only at a list
+       marker ("1.", "-", "(a)") or left of its paragraph's first line, not
+       because it is indented (every Apache line is), and a web address
+       takes a word joiner after each "/" and "-" so it never breaks after
+       "https://".
+     - Smaller: a guest's read-only stepper sits on one line at LARGE and
+       LARGEST (stacked, its label was stranded and 8:00 sliced); a wrapped
+       button label beside an icon is as wide as its longest line, so the
+       icon stays with it; the slider's readout sits at the track's end
+       (no ragged "40%"); in RTL the mode grid, the names page's plates and
+       side column mirror and the lobby strips drop their leading margins
+       when they stack; the consent copy is the mock's ("Blurred is blurred
+       on every phone in this room."); the gallery's scrolling rows fill the
+       page instead of a fixed 720, so the 1334 x 750 renders show an
+       iPhone SE's height; the lobby's GAL plate sits lower at LARGE and
+       LARGEST, off DANA.
+     - Snapshots: `_end` captures at LARGE too, and the 1334 x 750 phone in
+       RTL at LARGEST.
+     - Preview: mirrors the MORE cue and end padding, the button label fit
+       and the typeset eyebrow, and measures a row's child at most as wide
+       as the row, as Yoga does (an error card's OPEN SETTINGS wrapped in
+       Unity and ran out of the card in the preview).
+     - Kept: the MVP plate matches mvp_v2 (plate on top, the crown floating
+       under it); the seat's kit silhouette size is 107's; the icon page's
+       name labels are reference labels, not information text.

@@ -87,6 +87,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   is one step lighter and the pause sheet's RESUME is the primary. The
   snapshot test also renders Hebrew at LARGE and LARGEST, the small phone
   at LARGE and every overflowing page scrolled to its end.
+- UI v2, second review of the real render: a list that hides rows says so
+  with a MORE chevron under its last whole row, and scrolled to its end it
+  starts on a row; the pause sheet keeps clear of the notch and its RESUME
+  sits where the primary was; a guest's mode values stay on one line at
+  large text; Hebrew layouts mirror the mode grid and name plates; the top
+  band's eyebrow wraps instead of cutting off; copy keeps "a" with the next
+  word and a "·" with the word after it; licences read as paragraphs and
+  their web addresses never break; a wrapped button label keeps its icon.
 - A performance and light log on the phone, in every build: hold four
   fingers on the screen for 1.5 s (F10 in the editor) to see the frame
   rate, CPU and GPU time and every value the AR light estimate reports,
