@@ -1,0 +1,4 @@
+{
+ "about": "compose.py config for FPHands v2: the regions and their finishes come from labels.py (finishes.json weapons.FPHands); textile.py draws the glove's own layers after compose",
+ "compose": {"seed": 7}
+}

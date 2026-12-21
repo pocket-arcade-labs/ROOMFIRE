@@ -1,0 +1,11 @@
+{
+ "name": "FPHands",
+ "low": {"path": "$HANDS_OUT/bake/bake.blend", "objects": "_low", "to_model": [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
+         "offset_mm": [0, 0, 0]},
+ "high": {"path": "$HANDS_OUT/bake/bake.blend", "objects": "_high", "to_low": "none", "floater_offset_mm": 0.05},
+ "finishes": "tools/art/texture/finishes.json",
+ "finish_override": {"main": "glove_stretch_coyote", "index": "glove_stretch_coyote", "middle": "glove_stretch_coyote",
+                     "ring": "glove_stretch_coyote", "pinky": "glove_stretch_coyote", "thumb": "glove_stretch_coyote",
+                     "sleeve": "sleeve_ripstop"},
+ "bake": {"cage_mm": 2.5, "max_ray_mm": 8.0, "ao_mm": [1.5, 6.0, 25.0], "thickness_mm": 10.0}
+}
