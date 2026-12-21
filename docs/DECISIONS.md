@@ -3243,3 +3243,74 @@ Format: date — decision — why.
      - Kept: the MVP plate matches mvp_v2 (plate on top, the crown floating
        under it); the seat's kit silhouette size is 107's; the icon page's
        name labels are reference labels, not information text.
+
+113. **2026-12-21 — The weapons and hands were imported turned half round;
+    the import turns them back.** Corrects 43. Root cause of the owner's
+    build #10 report, "the weapon fires from its back part and you can't see
+    its barrel".
+    - Found by build #11's CI (28be514, job "Unity EditMode + PlayMode"):
+      the first run of Unity's own FBX importer against the rig files failed
+      11 EditMode tests. On all six weapons the rig's muzzle socket was 23 to
+      436 mm in front of the imported mesh's front face, and the mesh reached
+      exactly as far behind the trigger as the muzzle should be in front of
+      it (WaspVK9 "muzzle z 0.1200 vs mesh front 0.0970 (rear -0.1200)"); the
+      CorvinAR7's selector sat on the right; and three aimed recoil checks
+      and the TallowDMR's hip framing failed.
+    - Proof (on the committed FBX and rig files, with the v2 numpy FBX
+      reader and the Phase A numpy port of WeaponRecoilTests, emulating the
+      tests' own float formatting): the tools' geometry turned half about
+      y, R = diag(-1, 1, -1), reproduces every failure message (the six
+      muzzle gaps to 3e-7 m, the selector's "0.0143"), the recoil failures
+      to 0.001 px (CI's muzzle against back of the weapon, aimed: HaldenPDW4
+      32.3148 against 48.9849 px, Bastion12 192.4608 against 596.1260,
+      TallowDMR 138.6514 against 298.2879; and the TallowDMR's back on screen
+      at the hip) and every recoil check that passed. Of the eight sign
+      flips of the axes, a mirror in z also reproduces the muzzles and
+      recoil but not the selector's side; a point inversion reproduces the
+      muzzles and the selector but only 6 of the 12 recoil outcomes; the
+      tools' own belief reproduces no failure.
+    - Why: the exporters (weapon_from_mesh, build_corvin_ar7, build_hands)
+      write axis_forward -Z, axis_up Y, and the file declares the standard
+      Y-up right-handed axes. 43 took Unity's import to be (-x, y, z) of the
+      file and turned the export to suit, before any device build had shown
+      a weapon. With the axis conversion baked in (ArtImportRules), Unity 6
+      gives (x, y, -z): the same picture turned half a turn about y. Every
+      Blender and numpy tool (fp_preview, the muzzle and quality gates,
+      fp_anim, the hand pose solver, both numpy FBX readers) models the
+      import as 43 believed, so no emulator render could show it, while the
+      game drew the gun turned round about its trigger: on the five long
+      guns none of the barrel's end was on screen (it was up to 0.26 m behind
+      the eye at the hip and 0.53 m aimed), the stock pointed away, and the
+      flash and tracer started 0.02 to 0.44 m beyond the butt, where
+      WeaponEffects puts the rig's muzzle. The CorvinAR7's parts moved about
+      pivots on the other side of the gun, and the hands' bones were turned
+      about their forearms, so the arms ran back towards the eye. The
+      emulated work of 105, 108 and 111 is unaffected, but none of it was
+      ever seen on a phone; build #11's device check items 1, 2 and 10 are
+      void.
+    - Fix: `ArtImportRules` turns every model under Art/ back after import,
+      by conjugation with R: local positions and rotations below the root,
+      vertices, normals, tangents, blend-shape deltas, bind poses (R B R),
+      skin and LOD bounds; the root stays identity and the skin stays bound
+      (checked numerically through ViewModelHands' own math: exact).
+      `GetVersion` is 1, so cached Libraries import the art again. The fix
+      lives in the importer because one fixed turn there makes Unity's model
+      space the one the files, rig.json, HandPoses.json, every tool and the
+      Phase B rebuilds already share; re-exporting would have meant changing
+      every one of them. Turning the axis conversion off instead was not
+      taken: what Unity then does with these files is not known here, and
+      only a CI run could say. Nothing in the game compensated for the
+      turn: WeaponRig instantiates the model at identity, WeaponEffects and
+      WeaponAnimator use the rig's model-space numbers as they are,
+      ViewModelHands takes its rests from the bind poses and the forearms
+      from the poses, and ProjectSetup copies the rig files' numbers.
+    - Guards: WeaponSocketTests prints the imported LOD0 bounds in every
+      failure, and `ImportFitsTheRigUnturned` scores each weapon's import
+      against its rig as built, turned half about y, mirrored in x or z and
+      point-inverted, and names the best fit. `FPHandsImportTests` is the
+      first check of the hands' import: every bone's rest position and every
+      skin's bind pose within 2 mm of FPHands.rig.json's heads, and each
+      hand's mesh on its own side around its own bones. The hands' turn is
+      inferred (same exporter axes, same importer settings, and the file's
+      rest and bind poses match the rig to 5 microns), not measured; the
+      next CI run measures it.
