@@ -2,8 +2,9 @@
 
 The machined, stamped and moulded parts every weapon shares, built from code to real dimensions,
 and the signed-distance-field route that turns a part's profiles into a high poly with true
-fillets. Weapon builders (tools/art/blender/v2) call these; `proof.py` builds real parts of the
-first two weapons with them and renders them for review.
+fillets. The v2 weapon builders (plan B2, not written yet) will call these; until then `proof.py`
+builds real parts of the first two weapons with them, runs them through the chain and renders them
+for review.
 
 Run everything with the headless Blender module (`<blender python> -I ...`). Units are
 millimetres while a part is built (one Blender unit = 1 mm: the exact boolean solver and the 0.1 to

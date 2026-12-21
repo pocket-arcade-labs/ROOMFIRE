@@ -1,6 +1,6 @@
 """
-Read a binary FBX the way Unity imports it, with numpy and the standard library only (no Blender), for
-gate v2 and the review board.
+Read a binary FBX as the game holds it (Unity's import, then ArtImportRules), with numpy and the
+standard library only (no Blender), for gate v2 and the review board.
 
     import fbx_read
     mesh = fbx_read.load_lod("Assets/Roomfire/Art/Weapons/CorvinAR7/CorvinAR7.fbx", lod=0)
@@ -11,11 +11,13 @@ gate v2 and the review board.
     python3 -I fbx_read.py <file.fbx> [--lod 0]      prints the nodes, layers and counts
 
 Space. Unity model space: metres, x right, y up, z forward. The files are Blender exports that declare
-the standard axis system (Y up, Z front, X coord, right handed) and UnitScaleFactor 100; Unity reads a
-position (x, y, z) as (-x, y, z), a mirror, so every vector (normals, tangents, binormals) is mirrored
-the same way: a tangent-space normal composes as t x + b y + n z in either space. Node transforms are
-translations only in these files (rotation 0, scale 1, asserted: a file that breaks this fails loudly
-rather than measuring the wrong shape). A weapon built in parts carries its other parts as children of
+the standard axis system (Y up, Z front, X coord, right handed) and UnitScaleFactor 100. This reader
+returns a position (x, y, z) as (-x, y, z), a mirror, which is where the model ends up in the game.
+Unity's own import gives (x, y, -z) (DECISIONS 113, which corrects 43); ArtImportRules then turns
+every model under Art/ back with R = diag(-1, 1, -1), and the two together are this mirror. Every
+vector (normals, tangents, binormals) is mirrored the same way: a tangent-space normal composes as
+t x + b y + n z in either space. Node transforms are translations only in these files (rotation 0,
+scale 1, asserted: a file that breaks this fails loudly rather than measuring the wrong shape). A weapon built in parts carries its other parts as children of
 the _LOD<n> node; every mesh under that node is read, each triangle tagged with its node's name.
 Polygons are fan-triangulated as the exporter's triangles already are (the builders export triangles).
 
