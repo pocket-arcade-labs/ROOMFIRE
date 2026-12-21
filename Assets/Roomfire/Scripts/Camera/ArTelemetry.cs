@@ -289,6 +289,12 @@ namespace Roomfire.CameraRig
             Add("graphicsApi", SystemInfo.graphicsDeviceType.ToString());
             Add("memoryMb", SystemInfo.systemMemorySize.ToString(CultureInfo.InvariantCulture));
             Add("screen", Screen.width + "x" + Screen.height + " @" + Screen.dpi.ToString("0", CultureInfo.InvariantCulture) + " dpi");
+            var display = Display.main;
+            Add("display", display != null ? display.systemWidth + "x" + display.systemHeight : "none");
+            Add("panelDpi", ScreenDensity.Dpi.ToString("0.#", CultureInfo.InvariantCulture) + " (" + ScreenDensity.Source + ")");
+            // The muzzle flash's size cap on this screen (MuzzleFlash.PhysicalScale; 0.6 when the dpi is unknown).
+            Add("flashCap", Roomfire.Weapons.WeaponEffects.ScreenScale().ToString("0.###", CultureInfo.InvariantCulture) +
+                            " (short side " + Roomfire.Weapons.WeaponEffects.ScreenShortSidePx().ToString("0", CultureInfo.InvariantCulture) + " px)");
             Add("shadingTier", RuntimeMaterials.RequestedTier + " -> " + (RuntimeMaterials.HighTier ? "High" : "Low") +
                                " (Auto by " + RuntimeMaterials.HighTierBasis + ")");
             Add("customWeaponShader", RuntimeMaterials.CustomWeaponShader ? "on" : "off");
@@ -299,6 +305,8 @@ namespace Roomfire.CameraRig
                 Add("msaa", urp.msaaSampleCount.ToString(CultureInfo.InvariantCulture));
             }
             Add("refreshHz", Screen.currentResolution.refreshRateRatio.value.ToString("0.##", CultureInfo.InvariantCulture));
+            Add("displayModes", DisplayRefresh.Modes);
+            Add("displayModeRequest", DisplayRefresh.Requested);
             Add("hitchMs", (1000f * FrameAccumulator.HitchFactor / (Application.targetFrameRate > 0 ? Application.targetFrameRate : 60))
                 .ToString("0.0", CultureInfo.InvariantCulture));
             Add("lateMs", (1000f * FrameAccumulator.LateFactor / (Application.targetFrameRate > 0 ? Application.targetFrameRate : 60))

@@ -59,7 +59,8 @@ namespace Roomfire.Core
         public float Thermal;
         /// <summary>
         /// Frames in the second longer than <see cref="FrameAccumulator.LateFactor"/> times the target frame
-        /// time: missed display slots. A 60 fps game on a 90 Hz panel that alternates one and two slots
+        /// time: frames that probably missed their display slot (a frame time alone cannot show what the
+        /// display did with the frame). A 60 fps game on a 90 Hz panel that alternates one and two slots
         /// (11.1 and 22.2 ms) still averages 60 fps, and its long frames are 1.33 target frames, under a
         /// hitch's 1.5; these count them (format 3, DECISIONS 108).
         /// </summary>

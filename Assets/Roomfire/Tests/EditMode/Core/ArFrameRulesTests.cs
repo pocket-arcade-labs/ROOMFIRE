@@ -39,6 +39,19 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void AsksFor60HzOnA90HzPanelSo60FpsIsNotRoundedDownTo45()
+        {
+            Assert.That(ArFrameRules.PickRefresh(90f, new[] { 60f, 90f }, 60), Is.EqualTo(60f));
+            Assert.That(ArFrameRules.PickRefresh(90f, new[] { 60f, 90f, 120f }, 60), Is.EqualTo(60f), "the lowest that works");
+            Assert.That(ArFrameRules.PickRefresh(60f, new[] { 60f, 90f }, 60), Is.EqualTo(0f), "already even");
+            Assert.That(ArFrameRules.PickRefresh(120f, new[] { 60f, 120f }, 60), Is.EqualTo(0f), "120 shows 60 evenly");
+            Assert.That(ArFrameRules.PickRefresh(59.94f, new[] { 59.94f, 90f }, 60), Is.EqualTo(0f), "59.94 counts as 60");
+            Assert.That(ArFrameRules.PickRefresh(90f, new[] { 90f }, 60), Is.EqualTo(0f), "nothing better offered");
+            Assert.That(ArFrameRules.PickRefresh(90f, new[] { 60f, 90f }, 30), Is.EqualTo(0f), "30 divides 90");
+            Assert.That(ArFrameRules.PickRefresh(90f, null, 60), Is.EqualTo(0f));
+        }
+
+        [Test]
         public void MatchesTheCameraOnlyWhenItKeepsUp()
         {
             Assert.That(ArFrameRules.MatchCameraRate(60, 60), Is.True);

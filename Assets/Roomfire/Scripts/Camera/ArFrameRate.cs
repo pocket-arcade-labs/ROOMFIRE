@@ -159,6 +159,9 @@ namespace Roomfire.CameraRig
             }
             Debug.Log("[ROOMFIRE] Camera " + Configuration + ", camera " + fps + " fps, target " + _targetFps +
                       " fps, matching " + (match ? "on" : "off"));
+            // Matching, the game runs at the camera's rate; otherwise at the target. Either must divide the
+            // display's refresh rate or Unity rounds it down (60 on a 90 Hz panel ran at 45).
+            DisplayRefresh.Request(match ? fps : _targetFps);
         }
     }
 }

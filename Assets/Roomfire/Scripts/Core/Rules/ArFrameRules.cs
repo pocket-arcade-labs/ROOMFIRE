@@ -44,5 +44,32 @@ namespace Roomfire.Core
         /// up with the target. <paramref name="cameraFps"/> 0 (not known) does not match.
         /// </summary>
         public static bool MatchCameraRate(int cameraFps, int targetFps) => cameraFps > 0 && cameraFps >= targetFps;
+
+        /// <summary>
+        /// The display refresh rate (Hz) to ask Android for, or 0 to keep the current one. On Android Unity
+        /// rounds Application.targetFrameRate down to a rate that divides the display's current refresh
+        /// rate, so 60 on a 90 Hz panel (a Pixel 6 with Smooth Display on) runs at 45. When the target does
+        /// not divide <paramref name="current"/>, the lowest of the offered <paramref name="rates"/> at or
+        /// above the target that it divides (within 0.5 Hz: 59.94 counts as 60); 0 when the current rate
+        /// already works or none does.
+        /// </summary>
+        public static float PickRefresh(float current, float[] rates, int targetFps)
+        {
+            if (targetFps <= 0 || rates == null || Divides(targetFps, current)) return 0f;
+            float best = 0f;
+            for (int i = 0; i < rates.Length; i++)
+            {
+                float r = rates[i];
+                if (r >= targetFps - 0.5f && Divides(targetFps, r) && (best == 0f || r < best)) best = r;
+            }
+            return best;
+        }
+
+        private static bool Divides(int fps, float hz)
+        {
+            if (!(hz > 0f)) return false;
+            double k = System.Math.Round(hz / (double)fps);
+            return k >= 1 && System.Math.Abs(hz - k * fps) < 0.5;
+        }
     }
 }
