@@ -1,0 +1,305 @@
+{
+ "pack": "CorvinAR7",
+ "fetch": "python3 -I docs/art/reference/fetch_refs.py CorvinAR7 <out dir>",
+ "committed_images": [
+  {
+   "file": "side_right_peo_ras.jpg",
+   "source_id": "peo_m4_ras_right",
+   "size_px": [
+    2048,
+    871
+   ],
+   "crop_of_source_px": null,
+   "shows": "right side, full carbine with fixed front sight base, quad rail and collapsible stock, on a white studio background (primary reference; the receivers, grip, trigger guard, magazine, barrel and flash hider of the side mask and every photo dimension come from it)",
+   "made": "3840 px thumbnail resized to 2048 px wide; a small maker stamp on the upper receiver blurred"
+  },
+  {
+   "file": "side_right_rectified_0p5mm.jpg",
+   "source_id": "peo_m4_ras_right",
+   "size_px": [
+    1760,
+    560
+   ],
+   "crop_of_source_px": null,
+   "shows": "the same photo levelled and perspective-rectified into the pack frame: measure on it directly",
+   "made": "yaw-perspective rectified (tools in the scratchpad), frame grid y -340..540 mm, z 80..-200 mm, 0.5 mm/px; the same maker stamp blurred"
+  },
+  {
+   "file": "left_receiver_closeup.jpg",
+   "source_id": "m4_left_closeup",
+   "size_px": [
+    980,
+    720
+   ],
+   "crop_of_source_px": [
+    520,
+    60,
+    1500,
+    780
+   ],
+   "shows": "left side of the receivers as seen in first person: selector at SEMI (lever down), bolt catch, magazine catch arm, charging handle latch, folded rear sight",
+   "made": "crop x 520..1500, y 60..780 of the 1920 px thumbnail; manufacturer markings blurred"
+  },
+  {
+   "file": "right_port_open_closeup.jpg",
+   "source_id": "m4a1_right_open_port",
+   "size_px": [
+    1500,
+    1000
+   ],
+   "crop_of_source_px": [
+    900,
+    80,
+    2400,
+    1080
+   ],
+   "shows": "right side with the dust cover open and hanging under the port, bolt carrier visible, forward assist, brass deflector, castle nut",
+   "made": "crop x 900..2400, y 80..1080 of the 3840 px thumbnail; a maker stamp on the upper receiver blurred"
+  },
+  {
+   "file": "parts_field_strip.jpg",
+   "source_id": "parts_field_strip",
+   "size_px": [
+    1920,
+    1314
+   ],
+   "crop_of_source_px": null,
+   "shows": "field-stripped parts: charging handle, bolt carrier group, buffer and spring, receivers, magazines",
+   "made": "1920 px thumbnail, unchanged except a blurred marking on the lower receiver"
+  },
+  {
+   "file": "manual_fm3-22-9_fig2-3.jpg",
+   "source_id": "manual_fm3_22_9",
+   "size_px": [
+    1155,
+    722
+   ],
+   "crop_of_source_px": null,
+   "shows": "manual figure 2-3: carbine and adapter rail sections (parts view from the Army field manual)",
+   "made": "figure 2-3 cropped from a 200 dpi render of the manual page"
+  },
+  {
+   "file": "accessory_slot_drawing.jpg",
+   "source_id": "accessory_slot_drawing",
+   "size_px": [
+    956,
+    382
+   ],
+   "crop_of_source_px": null,
+   "shows": "dimensioned drawing of the free-float handguard's accessory slot (32 x 7 mm at 40 mm pitch)",
+   "made": "original, unchanged"
+  }
+ ],
+ "sources": [
+  {
+   "id": "peo_m4_ras_right",
+   "title": "PEO M4 Carbine RAS.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:PEO_M4_Carbine_RAS.jpg",
+   "licence": "Public domain",
+   "licence_note": "PD-USGov-Military-Army",
+   "author": "PEO Soldier, U.S. Army (photo courtesy of PEO Soldier)",
+   "credit": "Photo courtesy of PEO Soldier",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/PEO_M4_Carbine_RAS.jpg/3840px-PEO_M4_Carbine_RAS.jpg",
+   "fetched_as": "w3840_PEO_M4_Carbine_RAS.jpg",
+   "sha256": "167c74553914767d9784458ceccd83b7ec8a8b9ef6267ad9981a468046b5b9c2",
+   "size_px": [
+    3840,
+    1634
+   ],
+   "original_size_px": [
+    3942,
+    1677
+   ],
+   "committed_as": [
+    "side_right_peo_ras.jpg",
+    "side_right_rectified_0p5mm.jpg"
+   ],
+   "used_for": "side silhouette (receivers, grip, trigger guard, magazine, castle nut, barrel, flash hider), every photo dimension, finish ratios"
+  },
+  {
+   "id": "peo_m4_soldier_right",
+   "title": "M4 PEO Soldier.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:M4_PEO_Soldier.jpg",
+   "licence": "Public domain",
+   "licence_note": "PD-USGov-Military-Army",
+   "author": "PEO Soldier, U.S. Army",
+   "credit": "Photo courtesy of PEO Soldier",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/8/8a/M4_PEO_Soldier.jpg",
+   "fetched_as": "M4_PEO_Soldier.jpg",
+   "sha256": "ecc3ca421dd1c0570f8c7d56d21c9a88061e7520102515c842e451e6dda0d866",
+   "size_px": [
+    1024,
+    382
+   ],
+   "original_size_px": [
+    1024,
+    382
+   ],
+   "committed_as": [
+    "../m4a1_right_peo_soldier.jpg"
+   ],
+   "used_for": "6-position stock silhouette (registered by ECC on the receivers)",
+   "note": "the original file, already committed as docs/art/reference/m4a1_right_peo_soldier.jpg"
+  },
+  {
+   "id": "m4a1_right_open_port",
+   "title": "Coltm4a1.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Coltm4a1.jpeg",
+   "licence": "CC BY-SA 3.0",
+   "licence_note": "https://creativecommons.org/licenses/by-sa/3.0",
+   "author": "Jackolmos",
+   "credit": "",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Coltm4a1.jpeg/3840px-Coltm4a1.jpeg",
+   "fetched_as": "w3840_Coltm4a1.jpeg",
+   "sha256": "c50524d2ca75510069d1c6a447bcb9da16ac8f2ad4d1e57c641d123ecd1febc5",
+   "size_px": [
+    3840,
+    1379
+   ],
+   "original_size_px": [
+    3992,
+    1434
+   ],
+   "committed_as": [
+    "right_port_open_closeup.jpg"
+   ],
+   "used_for": "open dust cover and bolt carrier, independent cross-check of the muzzle position, stock look"
+  },
+  {
+   "id": "m4_left_closeup",
+   "title": "Colt m4 carbin,Used by Taiwan Taipei City swat team,left side.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Colt_m4_carbin,Used_by_Taiwan_Taipei_City_swat_team,left_side.jpg",
+   "licence": "CC BY-SA 4.0",
+   "licence_note": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "TWJunDa2002",
+   "credit": "",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Colt_m4_carbin%2CUsed_by_Taiwan_Taipei_City_swat_team%2Cleft_side.jpg/1920px-Colt_m4_carbin%2CUsed_by_Taiwan_Taipei_City_swat_team%2Cleft_side.jpg",
+   "fetched_as": "w1920_Colt_m4_carbin_Used_by_Taiwan_Taipei_City_swat_team_left_side.jpg",
+   "sha256": "5444aba57c5b078c2793e0ad3284ee60c145e24e292f673063e6e703d30764a6",
+   "size_px": [
+    1920,
+    846
+   ],
+   "original_size_px": [
+    3654,
+    1610
+   ],
+   "committed_as": [
+    "left_receiver_closeup.jpg"
+   ],
+   "used_for": "left side seen in first person: selector (SEMI = lever down), bolt catch, magazine catch arm, charging handle latch, folded rear sight, magazine left side"
+  },
+  {
+   "id": "parts_field_strip",
+   "title": "AR-15 disassembled noBG.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:AR-15_disassembled_noBG.jpg",
+   "licence": "CC BY-SA 4.0",
+   "licence_note": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "BigBattles (photo); Auge=mit (composition, cut-out, retouching)",
+   "credit": "",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/AR-15_disassembled_noBG.jpg/1920px-AR-15_disassembled_noBG.jpg",
+   "fetched_as": "w1920_AR-15_disassembled_noBG.jpg",
+   "sha256": "e2d8ce7f259ad762b106d1421b78dac9c4f7d1c1c886159b157ae25e29a01f58",
+   "size_px": [
+    1920,
+    1314
+   ],
+   "original_size_px": [
+    3170,
+    2170
+   ],
+   "committed_as": [
+    "parts_field_strip.jpg"
+   ],
+   "used_for": "parts view: charging handle, bolt carrier group, buffer and spring, receivers, magazines"
+  },
+  {
+   "id": "manual_fm3_22_9",
+   "title": "FM 3-22.9 Rifle Marksmanship M16- (and) M4-Series Weapons August 2008.pdf",
+   "page": "https://commons.wikimedia.org/wiki/File:FM_3-22.9_Rifle_Marksmanship_M16-_(and)_M4-Series_Weapons_August_2008.pdf",
+   "licence": "Public domain",
+   "licence_note": "PD-USGov-Military-Army; distribution statement A (approved for public release)",
+   "author": "Headquarters, Department of the Army",
+   "credit": "",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/9/93/FM_3-22.9_Rifle_Marksmanship_M16-_%28and%29_M4-Series_Weapons_August_2008.pdf",
+   "fetched_as": "FM_3-22.9_August_2008.pdf",
+   "sha256": null,
+   "size_px": null,
+   "original_size_px": null,
+   "committed_as": [
+    "manual_fm3-22-9_fig2-3.jpg"
+   ],
+   "used_for": "manual parts view: adapter rail sections, carrying handle, carbine and the modular weapon system",
+   "note": "the whole PDF; figure 2-3 is on manual page 2-3 (the committed crop came from a 200 dpi render of that page, made before this pack's fetch log existed, so no sha256 is recorded)"
+  },
+  {
+   "id": "accessory_slot_drawing",
+   "title": "M-LOK dimensions.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:M-LOK_dimensions.jpg",
+   "licence": "CC BY-SA 4.0",
+   "licence_note": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "Francis Flinch",
+   "credit": "",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/M-LOK_dimensions.jpg",
+   "fetched_as": "M-LOK_dimensions.jpg",
+   "sha256": "c46de7ed27f3df2dd90aa58c3ff0beff867d25955a69239f4db124f3d4215443",
+   "size_px": [
+    956,
+    382
+   ],
+   "original_size_px": [
+    956,
+    382
+   ],
+   "committed_as": [
+    "accessory_slot_drawing.jpg"
+   ],
+   "used_for": "handguard accessory slot size and pitch (32 x 7 mm, 40 mm pitch)"
+  },
+  {
+   "id": "peo_m16a4_right",
+   "title": "PEO M16A4 Rifle.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:PEO_M16A4_Rifle.jpg",
+   "licence": "Public domain",
+   "licence_note": "PD-USGov-Military-Army",
+   "author": "PEO Soldier, U.S. Army (photo courtesy of PEO Soldier)",
+   "credit": "Photo courtesy of PEO Soldier",
+   "fetch_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/PEO_M16A4_Rifle.jpg/3840px-PEO_M16A4_Rifle.jpg",
+   "fetched_as": "w3840_PEO_M16A4_Rifle.jpg",
+   "sha256": "3eb0bd1ce867deb1d042ad4014ca4cdd21a0cc6bdbc79b3609cc2bb7662c0724",
+   "size_px": [
+    3840,
+    1197
+   ],
+   "original_size_px": [
+    4736,
+    1476
+   ],
+   "committed_as": [],
+   "used_for": "cross-check only: same studio, fixed-stock rifle measured against its published overall length"
+  }
+ ],
+ "considered_not_used": [
+  {
+   "title": "M16A4.jpg",
+   "why": "U.S. Marine Corps photo illustration; looks like a left side but shows the right-side parts, so the image is mirrored: not used for geometry"
+  },
+  {
+   "title": "PEO M4 Carbine RAS M68 CCO.png",
+   "why": "a different photo of the same rifle type, tilted and fitted with a different stock: not a side view that can be registered"
+  },
+  {
+   "title": "210125-A-IE830-3752Y.jpg",
+   "why": "soldiers in the field, no usable orthographic view"
+  },
+  {
+   "title": "(other Commons side views)",
+   "why": "cluttered backgrounds or civilian variants with prominent manufacturer markings"
+  },
+  {
+   "title": "several small originals (an upper receiver close-up, a carbine side view, a magazine, a disassembly view)",
+   "why": "queued; Commons answered 429 for every original-size request during this pass"
+  }
+ ],
+ "not_from_commons": "The Higgsfield look targets in the scratchpad (m4_left_v2_4k, m4_right_4k) were used only for look; nothing was measured from them and they are not committed."
+}

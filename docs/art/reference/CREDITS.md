@@ -30,3 +30,14 @@ Widths (x) that no source gives are estimates and are marked as such in
 
 AI-generated orthographic views (Higgsfield) were used only to check the left side and top, which
 the photo does not show; they are not traced and not committed.
+
+## CorvinAR7 reference pack (art pipeline v2)
+
+`CorvinAR7/` is the v2 reference pack for this carbine: seven reference images (three public domain:
+two from a PEO Soldier studio photo and one figure from FM 3-22.9; four CC BY-SA crops and drawings),
+the side silhouette rectified and scaled to 0.25 mm per pixel with constructed top and front views,
+and `dimensions.json`, `finishes.json`, `parts.json` and `sources.json`. Every file is credited in
+`CorvinAR7/CREDITS.md`; `python3 -I docs/art/reference/fetch_refs.py CorvinAR7 <out dir>` downloads
+the sources again. Where the pack and the 1024 px trace above differ, the pack wins: it measures on a
+perspective-rectified 3840 px photo, and the differences are listed under `discrepancies` in
+`CorvinAR7/dimensions.json`.

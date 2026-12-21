@@ -1,0 +1,141 @@
+{
+ "schema": "roomfire.reference.finishes/1",
+ "asset": "CorvinAR7",
+ "method": "Albedo is linear base colour (0..1), roughness is the metallic-roughness value. Ranges come from typical values for each process; the photo column is the median linear luminance of each part in the PEO-RAS photo relative to the receivers (high-key studio light, so only the ratios mean anything). Parts not in that photo have no ratio.",
+ "photo_relative_luminance": {
+  "source": "photo:peo_m4_ras_right (rectified, labels eroded 9 px)",
+  "values": {
+   "receiver_set": 1.0,
+   "magazine": 1.73,
+   "grip": 0.82,
+   "trigger_guard": 0.92,
+   "castle_nut": 0.79,
+   "barrel": 0.77,
+   "flash_hider": 0.75
+  },
+  "warmth_R_minus_B_srgb": {
+   "receiver_set": 8,
+   "magazine": 10,
+   "grip": 12,
+   "barrel": 15,
+   "flash_hider": 16,
+   "castle_nut": 17
+  }
+ },
+ "finishes": [
+  {
+   "id": "anodised_hardcoat",
+   "process": "Type III hard anodising, black (aluminium)",
+   "metallic": 0.0,
+   "albedo_linear": [
+    0.035,
+    0.06
+   ],
+   "roughness": [
+    0.45,
+    0.6
+   ],
+   "colour": "near-neutral charcoal; worn edges go grey-silver (bare aluminium, metallic 1, albedo 0.55..0.65)",
+   "why": "Receivers, handguard, buffer tube, sights and trigger guard of the type are anodised aluminium; a dielectric dye layer, satin. Photo: the receivers are the reference (1.00) and the most neutral surface (R-B 8)."
+  },
+  {
+   "id": "phosphate",
+   "process": "manganese phosphate (parkerising) on steel, oiled",
+   "metallic": 0.0,
+   "albedo_linear": [
+    0.05,
+    0.08
+   ],
+   "roughness": [
+    0.7,
+    0.85
+   ],
+   "colour": "grey-black with a faint green-brown cast, flatter than the anodising; oiled areas drop to 0.5..0.6 roughness",
+   "why": "Barrel, flash hider, castle nut, end plate, pins and springs. Photo: 0.75..0.79 of the receivers and warmer (R-B 15..17), so a slightly warmer, darker value than the anodising."
+  },
+  {
+   "id": "phosphate_carrier",
+   "process": "phosphate bolt carrier and bolt, oily",
+   "metallic": 0.0,
+   "albedo_linear": [
+    0.05,
+    0.08
+   ],
+   "roughness": [
+    0.35,
+    0.55
+   ],
+   "colour": "black-grey, shiny with oil; bright steel rubs on the rails and the cam pin track",
+   "why": "Seen through the open port (right_port_open_closeup.jpg); carriers run wet."
+  },
+  {
+   "id": "steel_small_parts",
+   "process": "phosphate or black oxide on steel",
+   "metallic": 0.0,
+   "albedo_linear": [
+    0.04,
+    0.07
+   ],
+   "roughness": [
+    0.55,
+    0.75
+   ],
+   "colour": "black; finger-contact faces (trigger face, selector paddle, bolt catch paddle, magazine button) polish toward bare steel (metallic 1, albedo 0.5..0.6, roughness 0.3..0.45) on the edges",
+   "why": "Trigger, selector, bolt catch, magazine release, dust cover, takedown and pivot pin heads."
+  },
+  {
+   "id": "magazine_dry_film",
+   "process": "aluminium body with dry-film lubricant coating",
+   "metallic": 0.0,
+   "albedo_linear": [
+    0.08,
+    0.13
+   ],
+   "roughness": [
+    0.55,
+    0.75
+   ],
+   "colour": "grey with a faint green-brown cast, clearly lighter than the receivers; follower tan or olive polymer",
+   "why": "Photo: 1.73 times the receivers, the lightest part of the weapon, and the right_port_open_closeup magazine is a light grey too."
+  },
+  {
+   "id": "polymer",
+   "process": "glass-filled nylon, moulded (grip, stock)",
+   "metallic": 0.0,
+   "albedo_linear": [
+    0.025,
+    0.045
+   ],
+   "roughness": [
+    0.6,
+    0.8
+   ],
+   "colour": "black, neutral; grip checkering and stock texture read through the normal map, not the colour",
+   "why": "Photo ratio 0.82 for the grip is lighting (diffuse plastic catching the studio light), not a lighter material; keep polymer just below the anodising."
+  }
+ ],
+ "parts": {
+  "receiver_upper": "anodised_hardcoat",
+  "receiver_lower": "anodised_hardcoat",
+  "handguard": "anodised_hardcoat",
+  "buffer_tube": "anodised_hardcoat",
+  "sight_rear": "anodised_hardcoat",
+  "sight_front": "anodised_hardcoat",
+  "trigger_guard": "anodised_hardcoat",
+  "charging_handle": "anodised_hardcoat",
+  "barrel": "phosphate",
+  "flash_hider": "phosphate",
+  "castle_nut_end_plate": "phosphate",
+  "bolt_carrier": "phosphate_carrier",
+  "trigger": "steel_small_parts",
+  "selector": "steel_small_parts",
+  "bolt_catch": "steel_small_parts",
+  "mag_release": "steel_small_parts",
+  "dust_cover": "steel_small_parts",
+  "pins": "steel_small_parts",
+  "magazine": "magazine_dry_film",
+  "grip": "polymer",
+  "stock": "polymer"
+ },
+ "markings": "Only function markings (SAFE, SEMI, AUTO; invented non-brand codes). No manufacturer names or logos: the left_receiver_closeup.jpg markings are blurred for that reason."
+}

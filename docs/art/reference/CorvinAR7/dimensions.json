@@ -1,0 +1,753 @@
+{
+ "schema": "roomfire.reference.dimensions/1",
+ "asset": "CorvinAR7",
+ "real_type": "M4-pattern 5.56 mm carbine",
+ "configuration": {
+  "summary": "Flat-top M4A1-type carbine: 14.5 in barrel with the launcher groove, low-profile gas block under a 10 in free-float handguard with a full-length top rail, folding front and rear sights (deployed), A2-pattern flash hider, 6-position stock, A2-pattern grip, aluminium 30-round magazine, SAFE/SEMI/AUTO lower.",
+  "why": "This is how CorvinAR7 is built today (tools/art/blender/build_corvin_ar7.py, tools/art/weapons/CorvinAR7.json) and it is a coherent real configuration: the common free-float upgrade of an M4-pattern carbine. Kept as is. The nearest issued equivalent (a 13 in rail with mid-length gas) would change the silhouette and the hands for no gain.",
+  "photo_differences": "The measured photo (PEO-RAS) has a fixed front sight base and quad rail (replaced by the constructed handguard and folding sights in silhouette_side), a collapsible stock of another type (replaced by the 6-position stock from the registered soldier photo) and a burst lower (same outline as AUTO)."
+ },
+ "frame": {
+  "units": "mm",
+  "x": "weapon right",
+  "y": "forward along the bore; origin = the current build's trigger reference (upper receiver front face at y = 114.72)",
+  "z": "up from the bore axis"
+ },
+ "registration": {
+  "peo_ras_rectification": {
+   "model": "level by +0.88 deg, then u(Y) = (a Y + b) / (c Y + 1), v = v_bore(u) - Z k / (1 + c Y), frame y = Y - 19.78",
+   "a": 4.65157564922601,
+   "b": 1384.7711292594336,
+   "c": 6.490679563834232e-05,
+   "k_px_per_mm": 4.5055,
+   "fit": "28 rail slot centres (13 receiver, 15 quad rail; the second run's offset fitted): residual rms 0.27 px = 0.06 mm, max 0.56 px = 0.12 mm",
+   "check": "the rail height over the bore falls from 142.5 to 140.6 px along the gun, matching k / (1 + c Y) within 0.35 %",
+   "uncertainty": "y within the rails (y -24..300): +-0.2 mm; extrapolated to the muzzle (y 517): +-8 mm (perspective model, see discrepancies); z: +-1.2 % (rail height assumption)"
+  },
+  "soldier_stock": {
+   "method": "ECC affine on silhouettes against the rectified PEO-RAS mask, region y -84..125 (receivers, grip, magazine)",
+   "region_iou": 0.9637,
+   "edge_distance_mm": {
+    "median": 0.55,
+    "p75": 1.1,
+    "p90": 2.45
+   },
+   "note": "The p90 includes real differences between the two rifles (magazine, controls). The 1024 px photo is non-uniformly scaled (3.6 % more px/mm vertically); the affine absorbs it locally."
+  },
+  "second_right_photo_cross_check": {
+   "method": "affine from 8 lower-receiver landmarks of the second right-side photo (source m4a1_right_open_port)",
+   "rms_mm": 1.28,
+   "max_mm": 2.67,
+   "predicted_muzzle_y": 515.4,
+   "measured_muzzle_y": 516.6,
+   "predicted_flash_hider_shoulder_y": 469.8,
+   "measured": 468.0
+  }
+ },
+ "silhouettes": {
+  "mm_per_px": 0.25,
+  "colours": "white (255) = weapon, black (0) = background, 8-bit PNG",
+  "side": {
+   "file": "silhouette_side.png",
+   "view": "orthographic from the right, muzzle to the image right, up = +z",
+   "size_px": [
+    3520,
+    1120
+   ],
+   "y_range_mm": [
+    -340.0,
+    540.0
+   ],
+   "z_range_mm": [
+    80.0,
+    -200.0
+   ],
+   "origin_px": [
+    1360.0,
+    320.0
+   ],
+   "pixel_centre": "y = -340 + 0.25 (col + 0.5), z = 80 - 0.25 (row + 0.5)",
+   "labels_file": "silhouette_side_parts.png",
+   "labels": {
+    "1": {
+     "part": "receiver_set (upper, lower, charging handle, forward assist, dust cover, controls)",
+     "source": "photo:peo_m4_ras_right"
+    },
+    "2": {
+     "part": "pistol_grip",
+     "source": "photo:peo_m4_ras_right"
+    },
+    "3": {
+     "part": "trigger_guard_trigger",
+     "source": "photo:peo_m4_ras_right"
+    },
+    "4": {
+     "part": "magazine",
+     "source": "photo:peo_m4_ras_right"
+    },
+    "5": {
+     "part": "castle_nut_end_plate",
+     "source": "photo:peo_m4_ras_right"
+    },
+    "6": {
+     "part": "barrel",
+     "source": "photo:peo_m4_ras_right"
+    },
+    "7": {
+     "part": "flash_hider",
+     "source": "photo:peo_m4_ras_right"
+    },
+    "8": {
+     "part": "stock (6-position, 2 clicks out)",
+     "source": "photo:peo_m4_soldier_right (registered), translated -33.0 mm"
+    },
+    "9": {
+     "part": "buffer_tube (exposed)",
+     "source": "constructed: receiver extension OD 29.16 mm, lower rib"
+    },
+    "10": {
+     "part": "handguard (free-float, 255 mm)",
+     "source": "constructed: configuration dimensions"
+    },
+    "11": {
+     "part": "barrel_nut (gap)",
+     "source": "constructed"
+    },
+    "12": {
+     "part": "rear_sight (folding, deployed)",
+     "source": "constructed: current build dimensions"
+    },
+    "13": {
+     "part": "front_sight (folding, deployed)",
+     "source": "constructed: current build dimensions"
+    }
+   },
+   "photo_fraction": 0.7572,
+   "state": "rest: magazine in, dust cover closed, sights deployed, stock 2 clicks out",
+   "extent_y": [
+    -303.875,
+    516.875
+   ],
+   "extent_z": [
+    -183.375,
+    72.375
+   ]
+  },
+  "top": {
+   "mm_per_px": 0.25,
+   "size_px": [
+    3520,
+    360
+   ],
+   "y_range_mm": [
+    -340.0,
+    540.0
+   ],
+   "x_range_mm_top_to_bottom": [
+    -45.0,
+    45.0
+   ],
+   "pixel_centre": "y = -340 + 0.25 (col + 0.5); x = -45 + 0.25 (row + 0.5), +x = weapon right",
+   "origin_px": [
+    1360.0,
+    180.0
+   ],
+   "file": "silhouette_top.png",
+   "view": "orthographic from above, muzzle to the image right, weapon right side toward the image bottom",
+   "source": "constructed: the side label map extruded with the per-part widths in this file (no orthographic top photo on Commons)",
+   "confidence": "low"
+  },
+  "front": {
+   "mm_per_px": 0.25,
+   "size_px": [
+    360,
+    1120
+   ],
+   "x_range_mm_left_to_right": [
+    45.0,
+    -45.0
+   ],
+   "z_range_mm": [
+    80.0,
+    -200.0
+   ],
+   "pixel_centre": "x = 45 - 0.25 (col + 0.5) (image right = weapon left); z = 80 - 0.25 (row + 0.5)",
+   "origin_px": [
+    180.0,
+    320.0
+   ],
+   "file": "silhouette_front.png",
+   "view": "orthographic from the muzzle looking aft, weapon left side toward the image right",
+   "source": "constructed as the top view",
+   "confidence": "low"
+  },
+  "gate_advice": "Weight the side IoU fully. Use top and front only as gross-error bounds (widths are estimates for the receivers, grip and stock) until a real top or front view is found."
+ },
+ "dimensions": [
+  {
+   "id": "upper_receiver_front_face_y",
+   "value": 114.72,
+   "unit": "mm",
+   "what": "upper receiver front face (barrel nut seat)",
+   "source": "photo:peo_m4_ras_right (rectified); anchor of the frame, equal to the current build's UF",
+   "confidence": "high",
+   "note": "The frame is anchored here so every builder constant stays in the same frame."
+  },
+  {
+   "id": "upper_receiver_rear_y",
+   "value": -81.3,
+   "unit": "mm",
+   "what": "upper receiver rear face",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "medium"
+  },
+  {
+   "id": "charging_handle_rear_y",
+   "value": -85.0,
+   "unit": "mm",
+   "what": "rear face of the charging handle T",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "medium"
+  },
+  {
+   "id": "charging_handle_top_z",
+   "value": 37.2,
+   "unit": "mm",
+   "what": "top of the charging handle latch over the bore",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "medium"
+  },
+  {
+   "id": "rail_top_z",
+   "value": 31.65,
+   "unit": "mm",
+   "what": "top of the receiver rail over the bore",
+   "source": "previous trace; published flat-top 31.2 to 31.7 mm (docs/art/reference/CREDITS.md)",
+   "confidence": "medium",
+   "note": "Sets the vertical scale of the rectification. The horizontal (slot) scale implies 31.26 mm if pixels are square; the flash hider diameter (21.75 to 22.0 against the published 21.8 to 22.2) supports 31.65. Treat z as +-1.2 %."
+  },
+  {
+   "id": "rail_slot_pitch",
+   "value": 10.0,
+   "unit": "mm",
+   "what": "MIL-STD-1913 slot pitch (0.394 in)",
+   "source": "MIL-STD-1913",
+   "confidence": "high",
+   "note": "Horizontal scale of every measurement."
+  },
+  {
+   "id": "rail_slot_width",
+   "value": 5.23,
+   "unit": "mm",
+   "what": "slot width (0.206 in)",
+   "source": "MIL-STD-1913; measured 5.3 on the photo",
+   "confidence": "high"
+  },
+  {
+   "id": "rail_top_width",
+   "value": 21.2,
+   "unit": "mm",
+   "what": "rail top width (0.835 in)",
+   "source": "MIL-STD-1913",
+   "confidence": "high"
+  },
+  {
+   "id": "rail_slot_depth",
+   "value": 3.0,
+   "unit": "mm",
+   "what": "slot depth (0.118 in); the side silhouette shows 2.0",
+   "source": "MIL-STD-1913; silhouette depth measured",
+   "confidence": "high"
+  },
+  {
+   "id": "receiver_rail_slot_phase_y",
+   "value": -19.78,
+   "unit": "mm",
+   "what": "receiver rail slot centres at y = -19.78 + 10 k (k = -4..13); the handguard rail continues the phase",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "high"
+  },
+  {
+   "id": "takedown_pin",
+   "value": [
+    -50.97,
+    -16.1
+   ],
+   "unit": "mm (y, z)",
+   "what": "rear takedown pin centre",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "high"
+  },
+  {
+   "id": "pivot_pin",
+   "value": [
+    114.17,
+    -15.28
+   ],
+   "unit": "mm (y, z)",
+   "what": "front pivot pin centre",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "high",
+   "note": "Pin spacing 165.1 mm."
+  },
+  {
+   "id": "selector_axis",
+   "value": [
+    -30.14,
+    -27.08
+   ],
+   "unit": "mm (y, z)",
+   "what": "selector axis (shaft end on the right)",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "high",
+   "note": "The current build has SEL = (-37, -32): 7 mm too far back, 5 mm too low."
+  },
+  {
+   "id": "hammer_pin",
+   "value": [
+    19.72,
+    -24.79
+   ],
+   "unit": "mm (y, z)",
+   "what": "hammer pin (the upper, forward fire-control pin)",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "high",
+   "note": "The current build has HAMMER_PIN = (-6.3, -38) behind and below the trigger pin: reversed."
+  },
+  {
+   "id": "trigger_pin",
+   "value": [
+    -0.83,
+    -31.74
+   ],
+   "unit": "mm (y, z)",
+   "what": "trigger pin (the lower, rear fire-control pin); the trigger pivot",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "high",
+   "note": "The current build has TRIG_PIN = (12, -31)."
+  },
+  {
+   "id": "mag_release_button",
+   "value": [
+    35.14,
+    -26.88
+   ],
+   "unit": "mm (y, z)",
+   "what": "magazine release button centre (right side)",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "high"
+  },
+  {
+   "id": "magwell_front_flare_corner",
+   "value": [
+    111.7,
+    -57.3
+   ],
+   "unit": "mm (y, z)",
+   "what": "front-bottom corner of the magazine well flare",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "high"
+  },
+  {
+   "id": "dust_cover",
+   "value": {
+    "y": [
+     25.5,
+     103.0
+    ],
+    "z": [
+     0.5,
+     16.0
+    ]
+   },
+   "unit": "mm",
+   "what": "closed dust cover plate (port window slightly smaller: y 27..101, z 2..15)",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "medium"
+  },
+  {
+   "id": "dust_cover_hinge",
+   "value": {
+    "z": 0.0,
+    "x": 12.8
+   },
+   "unit": "mm",
+   "what": "hinge rod axis, parallel to y, at the bottom of the port",
+   "source": "photo:peo_m4_ras_right (rectified) (z); x estimated from the receiver width",
+   "confidence": "medium"
+  },
+  {
+   "id": "brass_deflector",
+   "value": {
+    "y": [
+     3.0,
+     22.0
+    ],
+    "z": [
+     12.0,
+     30.0
+    ]
+   },
+   "unit": "mm",
+   "what": "brass deflector behind the port (right side)",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "medium"
+  },
+  {
+   "id": "forward_assist_button",
+   "value": [
+    -74.5,
+    12.5
+   ],
+   "unit": "mm (y, z)",
+   "what": "forward assist button face centre (right side, axis parallel to y)",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "medium"
+  },
+  {
+   "id": "castle_nut",
+   "value": {
+    "y": [
+     -95.5,
+     -84.0
+    ],
+    "od": 35.0
+   },
+   "unit": "mm",
+   "what": "castle nut and end plate",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "high"
+  },
+  {
+   "id": "buffer_tube_od",
+   "value": 29.16,
+   "unit": "mm",
+   "what": "carbine receiver extension (1.148 in)",
+   "source": "mil-spec receiver extension",
+   "confidence": "high"
+  },
+  {
+   "id": "handguard",
+   "value": {
+    "y": [
+     115.32,
+     370.5
+    ],
+    "z": [
+     -19.0,
+     31.65
+    ],
+    "width": 39.2
+   },
+   "unit": "mm",
+   "what": "free-float handguard, 255.2 mm (10.0 in), full-length top rail at receiver height",
+   "source": "configuration (current build); constructed",
+   "confidence": "medium",
+   "note": "Configuration choice, not measured: a common free-float upgrade of the M4 pattern."
+  },
+  {
+   "id": "accessory_slot",
+   "value": {
+    "length": 32.0,
+    "width": 7.0,
+    "pitch": 40.0,
+    "corner_radius": 2.38
+   },
+   "unit": "mm",
+   "what": "accessory slot pattern on the handguard sides (32 x 7 mm slots, 8 mm webs)",
+   "source": "photo:accessory_slot_drawing",
+   "confidence": "high",
+   "note": "The current build uses 26 x 5.8 mm at 35 mm pitch."
+  },
+  {
+   "id": "barrel_od",
+   "value": {
+    "ahead_of_handguard": 18.5,
+    "launcher_groove": 15.25,
+    "after_groove": 18.75,
+    "at_flash_hider": 18.2
+   },
+   "unit": "mm",
+   "what": "barrel diameters visible ahead of the handguard (round: side height = diameter)",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "medium"
+  },
+  {
+   "id": "launcher_groove_y",
+   "value": [
+    387.0,
+    409.0
+   ],
+   "unit": "mm",
+   "what": "the reduced-diameter groove for the under-barrel launcher mount",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "high"
+  },
+  {
+   "id": "flash_hider",
+   "value": {
+    "shoulder_y": 468.0,
+    "muzzle_y": 516.6,
+    "od": 21.9,
+    "slots": 5,
+    "bottom_closed": true
+   },
+   "unit": "mm",
+   "what": "A2-pattern flash hider; muzzle face chamfer starts at 514.5",
+   "source": "photo:peo_m4_ras_right (rectified); published OD 0.86 to 0.875 in",
+   "confidence": "medium",
+   "note": "Muzzle 14 mm ahead of the current build (502.4): see discrepancies."
+  },
+  {
+   "id": "sight_line_z",
+   "value": 66.5,
+   "unit": "mm",
+   "what": "rear aperture centre and front post tip over the bore (2.6 in published)",
+   "source": "configuration; published sight height 2.6 in",
+   "confidence": "high"
+  },
+  {
+   "id": "rear_sight_aperture",
+   "value": [
+    -30.0,
+    66.5
+   ],
+   "unit": "mm (y, z)",
+   "what": "folding rear sight aperture centre (deployed)",
+   "source": "configuration (current build)",
+   "confidence": "medium"
+  },
+  {
+   "id": "front_sight_post_tip",
+   "value": [
+    338.0,
+    66.5
+   ],
+   "unit": "mm (y, z)",
+   "what": "folding front sight post tip (deployed); sight radius 368 mm",
+   "source": "configuration (current build)",
+   "confidence": "medium"
+  },
+  {
+   "id": "magazine_edges",
+   "value": {
+    "rear": [
+     [
+      34.6,
+      -66
+     ],
+     [
+      37.4,
+      -80
+     ],
+     [
+      43.4,
+      -100
+     ],
+     [
+      47.9,
+      -120
+     ],
+     [
+      54.1,
+      -140
+     ],
+     [
+      60.6,
+      -160
+     ],
+     [
+      68.6,
+      -180
+     ]
+    ],
+    "front": [
+     [
+      108.9,
+      -66
+     ],
+     [
+      107.1,
+      -80
+     ],
+     [
+      111.4,
+      -100
+     ],
+     [
+      117.4,
+      -120
+     ],
+     [
+      124.6,
+      -140
+     ],
+     [
+      132.1,
+      -160
+     ]
+    ]
+   },
+   "unit": "mm (y, z)",
+   "what": "30-round magazine side outline below the well",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "high"
+  },
+  {
+   "id": "magazine_bottom_z",
+   "value": -183.5,
+   "unit": "mm",
+   "what": "lowest point of the magazine floorplate",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "high"
+  },
+  {
+   "id": "magazine_width",
+   "value": 22.4,
+   "unit": "mm",
+   "what": "magazine body width (0.882 in), ribs proud by about 0.1",
+   "source": "published USGI specification",
+   "confidence": "high"
+  },
+  {
+   "id": "grip",
+   "value": {
+    "bottom_z": -144.75,
+    "rear_y": -107.5,
+    "front_strap_angle_deg": 29.7
+   },
+   "unit": "mm / deg",
+   "what": "A2-pattern grip: lowest point, rearmost point, front strap angle from vertical",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "high"
+  },
+  {
+   "id": "trigger_guard_bottom_z",
+   "value": -77.5,
+   "unit": "mm",
+   "what": "underside of the trigger guard",
+   "source": "photo:peo_m4_ras_right (rectified)",
+   "confidence": "medium"
+  },
+  {
+   "id": "stock",
+   "value": {
+    "length_from_castle_nut": 175.5,
+    "butt_height": 126.5,
+    "top_z": 21.5,
+    "toe_z": -108.5
+   },
+   "unit": "mm",
+   "what": "6-position stock body (photo is the stock closed)",
+   "source": "photo:peo_m4_soldier_right (registered)",
+   "confidence": "medium"
+  },
+  {
+   "id": "stock_positions",
+   "value": {
+    "count": 6,
+    "spacing": 16.5,
+    "travel": 82.6,
+    "rest_clicks_out": 2
+   },
+   "unit": "mm",
+   "what": "stock adjustment: 6 positions over 3.25 in",
+   "source": "published overall lengths 29.75 / 33.0 in",
+   "confidence": "high"
+  },
+  {
+   "id": "butt_rear_y",
+   "value": {
+    "closed": -271.0,
+    "rest": -304.0
+   },
+   "unit": "mm",
+   "what": "rear face of the butt",
+   "source": "photo:peo_m4_soldier_right (registered)",
+   "confidence": "medium"
+  },
+  {
+   "id": "overall_length",
+   "value": {
+    "closed": 787.6,
+    "rest": 820.6,
+    "open": 870.1
+   },
+   "unit": "mm",
+   "what": "muzzle face to butt",
+   "source": "derived from the masks",
+   "confidence": "medium",
+   "note": "Published 29.75 in closed (756) and 33.0 in open (838): the photos measure 30 mm longer. See discrepancies."
+  },
+  {
+   "id": "upper_receiver_body_width",
+   "value": 26.0,
+   "unit": "mm",
+   "what": "upper receiver width below the rail",
+   "source": "estimate",
+   "confidence": "low"
+  },
+  {
+   "id": "lower_receiver_width",
+   "value": 24.4,
+   "unit": "mm",
+   "what": "lower receiver width; magazine well 26.8",
+   "source": "estimate (current build)",
+   "confidence": "low"
+  },
+  {
+   "id": "forward_assist_reach_x",
+   "value": 24.0,
+   "unit": "mm",
+   "what": "how far the forward assist button stands right of the centre line",
+   "source": "estimate",
+   "confidence": "low"
+  },
+  {
+   "id": "charging_handle_latch_reach_x",
+   "value": -21.0,
+   "unit": "mm",
+   "what": "how far the charging handle latch stands left of the centre line",
+   "source": "estimate",
+   "confidence": "low"
+  }
+ ],
+ "discrepancies": [
+  {
+   "what": "muzzle position",
+   "values": {
+    "this_pack": 516.6,
+    "current_build": 502.4,
+    "soldier_photo_affine": 505,
+    "second_right_photo_affine": 515.4
+   },
+   "explanation": "The PEO-RAS photo has perspective (the quad rail's slot pitch is 2.2 % smaller than the receiver rail's, and the rail height shrinks by the same rate), so lengths far from the receiver grow when rectified. The old trace and the soldier photo were not rectified. The second right-side photo (independent rifle, little perspective) agrees with this pack within 1.2 mm. Against it: the published A2 flash hider length 1.75 in (44.5) is shorter than the 48.6 measured here."
+  },
+  {
+   "what": "overall length",
+   "values": {
+    "photos_closed": 787.6,
+    "published_closed": 755.7,
+    "published_open": 838.2
+   },
+   "explanation": "Both independent photos (soldier and second right-side photo, stocks closed) give 776 to 788 mm closed. The receiver scale rests on the rail slot pitch (MIL-STD-1913), and the same method gives the published 39.6 in of a fixed-stock rifle (PEO M16A4 photo, unrectified: 994 mm against the published 1006.6, 1.3 % short, the direction perspective causes). Not resolved; B2 should follow the photos for the parts and flag the overall length."
+  },
+  {
+   "what": "fire-control pin and selector positions in the current build",
+   "values": {
+    "selector": "(-37, -32) vs (-30.1, -27.1)",
+    "trigger_pin": "(12, -31) vs (-0.8, -31.7)",
+    "hammer_pin": "(-6.3, -38) vs (19.7, -24.8)"
+   },
+   "explanation": "Measured on the pin heads in the rectified photo; the hammer pin is the forward, upper one."
+  },
+  {
+   "what": "selector rotation direction in the current build",
+   "values": {
+    "current_build": "safe forward, semi up",
+    "photo": "lever down at SEMI"
+   },
+   "explanation": "The left-side close-up shows the lever pointing down with its indicator at SEMI; SAFE is the lever pointing aft, AUTO the lever pointing forward."
+  }
+ ]
+}

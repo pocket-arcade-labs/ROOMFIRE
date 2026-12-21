@@ -1,0 +1,459 @@
+{
+ "schema": "roomfire.reference.parts/1",
+ "asset": "CorvinAR7",
+ "frame": "mm; x weapon right, y forward, z up from the bore (dimensions.json frame). Rotations follow the right-hand rule about the axis.",
+ "parts": [
+  {
+   "id": "receiver_upper",
+   "what": "flat-top upper receiver with rail, forward assist housing, brass deflector, port",
+   "finish": "anodised_hardcoat",
+   "seen_first_person": true,
+   "moves": false
+  },
+  {
+   "id": "receiver_lower",
+   "what": "lower receiver with magazine well, fire-control pocket, buffer tower",
+   "finish": "anodised_hardcoat",
+   "seen_first_person": true,
+   "moves": false
+  },
+  {
+   "id": "handguard",
+   "what": "free-float handguard with full-length top rail and side accessory slots",
+   "finish": "anodised_hardcoat",
+   "seen_first_person": true,
+   "moves": false
+  },
+  {
+   "id": "barrel",
+   "what": "barrel with the launcher groove, low-profile gas block hidden under the handguard",
+   "finish": "phosphate",
+   "seen_first_person": true,
+   "moves": false
+  },
+  {
+   "id": "flash_hider",
+   "what": "A2-pattern flash hider, five slots, bottom closed",
+   "finish": "phosphate",
+   "seen_first_person": true,
+   "moves": false
+  },
+  {
+   "id": "buffer_tube",
+   "what": "receiver extension with castle nut and end plate (sling loop)",
+   "finish": "anodised_hardcoat",
+   "seen_first_person": false,
+   "moves": false
+  },
+  {
+   "id": "grip",
+   "what": "A2-pattern pistol grip",
+   "finish": "polymer",
+   "seen_first_person": true,
+   "moves": false
+  },
+  {
+   "id": "trigger_guard",
+   "what": "hinged trigger guard",
+   "finish": "anodised_hardcoat",
+   "seen_first_person": true,
+   "moves": false
+  },
+  {
+   "id": "sight_rear",
+   "what": "folding rear sight, two apertures",
+   "finish": "anodised_hardcoat",
+   "seen_first_person": true,
+   "moves": true,
+   "motion": {
+    "kind": "rotate",
+    "pivot": [
+     0.0,
+     -30.0,
+     43.0
+    ],
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "travel_deg": 90.0,
+    "states": {
+     "rest": "deployed (0)",
+     "folded": "folded flat (folds forward, -90)"
+    },
+    "source": "configuration; folded state seen on left_receiver_closeup.jpg",
+    "confidence": "medium"
+   }
+  },
+  {
+   "id": "sight_front",
+   "what": "folding front sight with post",
+   "finish": "anodised_hardcoat",
+   "seen_first_person": true,
+   "moves": true,
+   "motion": {
+    "kind": "rotate",
+    "pivot": [
+     0.0,
+     343.5,
+     41.0
+    ],
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "travel_deg": 90.0,
+    "states": {
+     "rest": "deployed (0)",
+     "folded": "folded flat (folds aft, +90)"
+    },
+    "source": "configuration",
+    "confidence": "low"
+   }
+  },
+  {
+   "id": "charging_handle",
+   "what": "charging handle with the latch on the left",
+   "finish": "anodised_hardcoat",
+   "seen_first_person": true,
+   "moves": true,
+   "motion": {
+    "kind": "slide",
+    "pivot": [
+     0.0,
+     -85.0,
+     25.0
+    ],
+    "axis": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "travel_mm": 80.0,
+    "states": {
+     "rest": "forward, latched",
+     "pulled": "80 mm back, carries the bolt carrier with it"
+    },
+    "rules": "Does not move when firing (the carrier runs under it). Only moved by hand: charging and clearing.",
+    "latch": {
+     "kind": "rotate",
+     "pivot": [
+      -10.0,
+      -80.0,
+      28.0
+     ],
+     "axis": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "travel_deg": 12.0,
+     "note": "the left latch swings out as the hand pulls"
+    },
+    "source": "travel estimate (equal to the carrier stroke)",
+    "confidence": "low"
+   }
+  },
+  {
+   "id": "bolt_carrier",
+   "what": "bolt carrier group, seen through the open port",
+   "finish": "phosphate_carrier",
+   "seen_first_person": false,
+   "moves": true,
+   "motion": {
+    "kind": "slide",
+    "pivot": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "axis": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "travel_mm": 82.0,
+    "states": {
+     "rest": "in battery (0)",
+     "cycle": "0 -> 82 -> 0 per shot at 700 rpm (86 ms)",
+     "locked_open": "about 70 mm back, held by the bolt catch after the last round"
+    },
+    "source": "stroke estimate (current build); locked-open position estimate",
+    "confidence": "low"
+   }
+  },
+  {
+   "id": "dust_cover",
+   "what": "ejection port cover",
+   "finish": "steel_small_parts",
+   "seen_first_person": false,
+   "moves": true,
+   "motion": {
+    "kind": "rotate",
+    "pivot": [
+     12.8,
+     64.0,
+     0.0
+    ],
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "travel_deg": 175.0,
+    "states": {
+     "rest": "closed (0)",
+     "open": "175: swung out and down, lying on the receiver under the hinge"
+    },
+    "rules": "Springs open the first time the carrier moves (first shot or charging) and stays open; only a hand closes it.",
+    "source": "open state seen on right_port_open_closeup.jpg (cover hangs under the hinge); hinge line measured (dimensions.json)",
+    "confidence": "medium",
+    "note": "The current build opens it 110 degrees."
+   }
+  },
+  {
+   "id": "magazine",
+   "what": "30-round aluminium magazine",
+   "finish": "magazine_dry_film",
+   "seen_first_person": true,
+   "moves": true,
+   "motion": {
+    "kind": "slide",
+    "pivot": [
+     0.0,
+     71.0,
+     -64.0
+    ],
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "travel_mm": 150.0,
+    "states": {
+     "rest": "seated, caught by the magazine catch",
+     "out": "dropped clear of the well (the lips clear after about 65 mm)"
+    },
+    "rules": "Falls free when the release is pressed; inserted straight up until the catch clicks.",
+    "source": "photo (well is vertical); travel for the animation",
+    "confidence": "medium"
+   }
+  },
+  {
+   "id": "trigger",
+   "what": "single-stage trigger",
+   "finish": "steel_small_parts",
+   "seen_first_person": true,
+   "moves": true,
+   "motion": {
+    "kind": "rotate",
+    "pivot": [
+     0.0,
+     -0.83,
+     -31.74
+    ],
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "travel_deg": 12.0,
+    "states": {
+     "rest": "forward",
+     "pulled": "blade back about 6 mm"
+    },
+    "source": "pivot measured (trigger pin); travel estimate",
+    "confidence": "medium",
+    "note": "The current build pivots at (12, -31)."
+   }
+  },
+  {
+   "id": "selector",
+   "what": "selector, lever on the left, indicator on the right",
+   "finish": "steel_small_parts",
+   "seen_first_person": true,
+   "moves": true,
+   "motion": {
+    "kind": "rotate",
+    "pivot": [
+     -13.5,
+     -30.14,
+     -27.08
+    ],
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "travel_deg": 180.0,
+    "states": {
+     "SAFE": "0: lever points aft",
+     "SEMI": "90: lever points down",
+     "AUTO": "180: lever points forward"
+    },
+    "source": "axis measured; SEMI = lever down seen on left_receiver_closeup.jpg",
+    "confidence": "medium",
+    "note": "The current build sits at (-37, -32) and turns safe-forward to semi-up: both wrong."
+   }
+  },
+  {
+   "id": "mag_release",
+   "what": "magazine release button (right) with the catch bar across the well",
+   "finish": "steel_small_parts",
+   "seen_first_person": false,
+   "moves": true,
+   "motion": {
+    "kind": "slide",
+    "pivot": [
+     14.0,
+     35.14,
+     -26.88
+    ],
+    "axis": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "travel_mm": 3.0,
+    "states": {
+     "rest": "out",
+     "pressed": "3 mm in; the catch on the left moves out"
+    },
+    "source": "button centre measured; travel estimate",
+    "confidence": "medium"
+   }
+  },
+  {
+   "id": "bolt_catch",
+   "what": "bolt catch on the left behind the magazine well",
+   "finish": "steel_small_parts",
+   "seen_first_person": true,
+   "moves": true,
+   "motion": {
+    "kind": "rotate",
+    "pivot": [
+     -15.0,
+     23.0,
+     -14.0
+    ],
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "travel_deg": 8.0,
+    "states": {
+     "rest": "down",
+     "locked": "top lifted into the carrier path (holds the carrier open)",
+     "released": "paddle top pressed: back to rest, carrier runs forward"
+    },
+    "source": "position seen on left_receiver_closeup.jpg (right behind the well, upper half); pivot and travel estimates",
+    "confidence": "low"
+   }
+  },
+  {
+   "id": "stock",
+   "what": "6-position stock",
+   "finish": "polymer",
+   "seen_first_person": false,
+   "moves": true,
+   "motion": {
+    "kind": "slide",
+    "pivot": [
+     0.0,
+     -200.0,
+     0.0
+    ],
+    "axis": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "travel_mm": 82.6,
+    "states": {
+     "positions": "6, 16.5 mm apart; 1 = closed",
+     "rest": "position 3 (2 clicks out, -33.0 mm from closed)"
+    },
+    "lock_lever": {
+     "kind": "rotate",
+     "pivot": [
+      0.0,
+      -150.0,
+      -55.0
+     ],
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "travel_deg": -15.0,
+     "note": "pulled down to release"
+    },
+    "source": "published 3.25 in of travel; rest position kept from the current build",
+    "confidence": "medium"
+   }
+  },
+  {
+   "id": "forward_assist",
+   "what": "forward assist button (right)",
+   "finish": "steel_small_parts",
+   "seen_first_person": false,
+   "moves": true,
+   "motion": {
+    "kind": "slide",
+    "pivot": [
+     16.0,
+     -74.5,
+     12.5
+    ],
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "travel_mm": 5.0,
+    "states": {
+     "rest": "out",
+     "pressed": "in"
+    },
+    "source": "position measured; not animated in game",
+    "confidence": "low"
+   }
+  },
+  {
+   "id": "takedown_pin",
+   "what": "rear takedown pin",
+   "finish": "steel_small_parts",
+   "seen_first_person": true,
+   "moves": false,
+   "position": [
+    -50.97,
+    -16.1
+   ]
+  },
+  {
+   "id": "pivot_pin",
+   "what": "front pivot pin",
+   "finish": "steel_small_parts",
+   "seen_first_person": true,
+   "moves": false,
+   "position": [
+    114.17,
+    -15.28
+   ]
+  },
+  {
+   "id": "hammer",
+   "what": "hammer (inside the lower; pin head visible on both sides)",
+   "finish": "steel_small_parts",
+   "seen_first_person": false,
+   "moves": false,
+   "pin": [
+    19.72,
+    -24.79
+   ]
+  }
+ ]
+}
