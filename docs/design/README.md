@@ -90,15 +90,19 @@ Spec: section 9.
   the plate. Never over the camera or a stack of separate plates (team
   columns, settings rows, mode cards): there `RfScrollClip`'s MORE cue says
   it. Its content's end gets just enough padding that the last scroll
-  position starts between two lines of text (a label's lines are its height
-  split into lines of the height it measures for one), so the top edge
-  never slices a line at the end either.
+  position puts an item's edge under the clip's top band (see below), so the
+  top edge never slices a row at the end either.
 - Disabled always says why: buttons, toggles, segmented controls, sliders,
   tabs, steppers and mode cards take `disabled` and `disabled-reason`; a tap
   plays ui.reject once and shows the reason at once through the control's
   shell (a reason toast replaces whatever is on screen). In a list row the
-  reason also takes the row's description line. A value that is not yours to
-  change is `read-only` (a guest's mode sheet), not disabled.
+  reason also takes the row's description line; a toggle, segmented control,
+  slider, tab list or value stepper standing on its own draws it right under
+  itself (`RfReasonLine`: a lock and the reason in body copy, inserted as the
+  control's next sibling), so the reason is on screen before anyone taps. A
+  disabled button says it in its sub-line (`sub-short` at LARGEST). A value
+  that is not yours to change is `read-only` (a guest's mode sheet), not
+  disabled.
 - Sound and haptics: `UiFeedback.Play(UiCues.Press)` and so on;
   `UiFeedback.PlaySelect(direction)` for selection controls (one voice, a
   bounded pitch run) and `UiFeedback.PlayFrom(id, control)` for per-control
@@ -147,25 +151,36 @@ Spec: section 9.
   case, a shorter clause). Controls apply it to their titles, bodies,
   eyebrows and button labels; the gallery's own labels are typeset by
   `make_gallery.py`, whose `--check` also lints the copy. The band's eyebrow
-  wraps (YOU ARE HOSTING / · ROOM K7Q 2PX) rather than ellipsise.
+  wraps rather than ellipsise, and only between its " · " groups, the dot
+  dropped (YOU ARE HOSTING / ROOM K7Q 2PX): `RfTopBand` measures the full
+  line and breaks it there when it does not fit.
 - Scroll views clip between items, not through them, and never hide
   content without a word: an `RfScrollClip` placed after a ScrollView moves
   the viewport's bottom edge up to the top of any text, icon or control
   frame it would cut (never above half the viewport). While nothing waits
   below it keeps an item (a mode or weapon card, seat, list row, stepper,
-  toast, error card, AR plate) from its first ink to its last. While 16 or
-  more units wait below, an item is whole or out of view, plate included,
-  and the cut leaves 56 units for the MORE cue (a down chevron on a small
-  plate, centred under the last item; it reads over the camera, where a
-  fade can't) until the view is scrolled to its end. The content's end gets
-  just enough padding that its last scroll position starts on an item's
-  edge, so the top edge never slices a row at the end either. It walks the
+  toast, error card, AR plate, any plate) from its first ink to its last.
+  While 16 or more units wait below, an item is whole or out of view, plate
+  included, and the cut leaves 56 units for the MORE cue (a down chevron on
+  a small unframed plate at the view's foot, centred on the content's ink;
+  it reads over the camera, where a fade can't) until the view is scrolled
+  to its end. Scrolled 16 or more, a solid top band (an up chevron, 48 tall,
+  across the view) says content waits above and hides what passes under
+  it. The content's end gets just enough padding that its last scroll
+  position puts an item's edge (never a line inside a card) under the band,
+  with at most 8 of air; an item taller than the view under the band goes
+  by whole when something follows it and is cut, on a line of its ink, only
+  as the last item. Headers that name a list (a team's header over its
+  seats) sit above the scroll view, not in it, so they never scroll away.
+  It walks the
   hierarchy, so a control's own labels beside its content container count,
   and takes the viewport's natural height from its box, not from the
   viewport (whose height already lost the margin it set); scrolling still
   reaches everything. The preview gate fails a scroll view whose edge cuts
-  a glyph run or icon unless a scroll fade covers it, and one that hides 16
-  or more units with neither the fade nor the MORE cue drawn.
+  a glyph run or icon unless a scroll fade covers it, one that hides 16
+  or more units with neither the fade nor the MORE cue drawn, an item cut by
+  16 or more at the clip line or the band (scrolled to the end too), and a
+  team header inside a scroll view.
 - The top band wraps rather than overlap: its utilities never shrink, the
   title shrinks and wraps first, and when the utilities drop to their own
   line the band takes `rf-topband--wrapped` (`RfTopBand.Wrapped`).
@@ -258,7 +273,11 @@ review); never edit `Gallery.uxml` by hand. The weapon and kit images in
    hides 16 or more units with no cue (fade or MORE) drawn; in RTL, a field whose
    typed text is not right-aligned; text outside a scroll view that runs
    off the panel; a child partly visible inside an
-   overflow-hidden row; at DEFAULT a gallery scroll view that hides a sample,
+   overflow-hidden row; an item cut by 16 or more at a clip line or under the
+   top band, a team header inside a scroll view, a disabled control with a
+   reason that no visible label says, and content within 32 of the panel's
+   bottom on a page that is not a composed screen; in RTL, a gallery row
+   that does not mirror; at DEFAULT a gallery scroll view that hides a sample,
    and a seat name that ellipsises (except captioned stress seats,
    `rf-gal-may-clip`); a scroll fade drawn with less than 16 units hidden or
    over the accent primary. An overlay covers what is under it. Text and
@@ -310,7 +329,11 @@ review); never edit `Gallery.uxml` by hand. The weapon and kit images in
    log between `RFSNAP1` markers: the 2340x1080 phone at DEFAULT, LARGE,
    LARGEST, RTL, RTL LARGE and RTL LARGEST, the 1334x750 phone at DEFAULT,
    LARGE, LARGEST and RTL LARGEST, and at LARGE and LARGEST each page whose
-   scroll views overflow once more scrolled to the end (`_end`). Collect them with
+   scroll views overflow once more scrolled to the end (`_end`). After each
+   capture, at rest and at the end, it also fails on what the gate checks for
+   in Unity's own layout: an item cut at a clip line or under the top band, a
+   team header inside a scroll view, and a disabled control whose reason is
+   not drawn. Collect them with
 
        python3 tools/ui/fetch_snapshots.py --run <run id> --out Temp/ui_snapshots
        python3 tools/ui/fetch_snapshots.py --job <job id>   # or --log job.log

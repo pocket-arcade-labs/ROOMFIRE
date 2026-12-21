@@ -3343,3 +3343,63 @@ Format: date — decision — why.
       y, and each hand's mesh holds all 18 of its heads: Unity had turned
       the hands too, so the turn stays on all of Art/. No import root
       warned. Not yet seen on a phone.
+
+114. **2026-12-21 — UI v2 review of the real render, round 3: headers stay,
+     a scrolled list says so at its top, its end starts on a whole card, a
+     disabled control on its own says why under it.** Amends 107, 110 and 112.
+     The third reviews of the CI snapshots (e411c0e) found the lobby's team
+     headers scrolling away with their seats, names-2 at LARGEST scrolled to
+     its end with the error card cut in half under the top edge, the actions
+     page's inline strip left-aligned in RTL, and a standalone disabled
+     segmented control and slider whose reason only showed on a tap.
+     - Headers (amends 107): a team header names its column and sits above
+       the scroll view (`rf-gal-team`: header, ScrollView, `RfScrollClip`),
+       never in it. The gate and the snapshot test fail a team header inside
+       a scroll view. No runtime lobby screen uses this layout yet (the
+       match HUD's lobby is v1), so only the gallery changed.
+     - Top of a scrolled list (amends 112): scrolled 16 or more, `RfScrollClip`
+       draws a solid 48-unit band across the view's top with an up chevron;
+       what scrolls under it is hidden, never shown cut. The MORE cue lost its
+       frame (a hint, not a button), sits at the view's foot (8 above the
+       natural bottom) and is centred on the content's ink, not the viewport.
+     - The end (amends 112): the end padding snaps to an item's edge, never
+       to a line of text inside an item: the last scroll position puts the
+       band, up to 8 of air, then a whole item. names-2 at LARGEST had
+       snapped to a line inside the error card, and a pad of more than half
+       the view had been dropped. An item taller than the view under the
+       band goes by whole when something follows it; only as the last item
+       is it cut, on a line of its ink. Any plate in a scroll view is now an
+       item (the lobby's ARENA strip showed its eyebrow and a sliver at
+       LARGEST). The snapshot test checks every capture, at rest and at the
+       end, for an item cut by 16 or more at the clip line or under the
+       band, with the gate's rule (an item taller than the view less the
+       cue band is exempt).
+     - Disabled says why before the tap (amends 110): a toggle, segmented
+       control, slider, tab list or value stepper that is not in a list row
+       inserts `RfReasonLine` as its next sibling (a lock and the reason in
+       body copy) while it is disabled with a reason; in a list row the
+       row's description still says it, once. The gate and the snapshot test
+       fail a disabled control whose reason no visible label says. START
+       MATCH at LARGEST says "1 MORE PLAYER" (`sub-short`).
+     - RTL: the actions page's inline strip sits at the right with its order
+       mirrored; the gate compares each gallery row's placement with the
+       same page in LTR and fails a row that does not mirror (full-width and
+       centred rows skip).
+     - The band's eyebrow (amends 112): it breaks only between its " · "
+       groups, the dot dropped (YOU ARE HOSTING / ROOM K7Q 2PX), measured by
+       `RfTopBand` after layout.
+     - Smaller: the join stepper's third step reads SYNCED once done; the
+       bar's plates share one height; LEAVE ROOM's tertiary plate fills its
+       sample; the gallery's content keeps 32 off the panel's bottom (the
+       gate fails it); copy follows the spec: the consent label "Your face in
+       other phones' clips", the weapon stat "Reload speed" with "+0.4
+       slower", S&D "Needs 8 players", and the pause sheet's eyebrow THE
+       MATCH KEEPS RUNNING with "4:12 left. You can still be hit. Stand still
+       while you read."
+     - Kept: steppers stay stacked at LARGE and LARGEST (their controls are
+       384 and 408 wide in a 528 plate, so the name does not fit beside
+       them, and a wrapping row left 65 units of dead space in Unity); no
+       peek of the next row under the MORE cue (it would show a cut item);
+       the seat's kit art and names stay 107's; danger in a field is an icon,
+       not a red border; the pause sheet's LEAVE MATCH takes no sub-line (it
+       ran out of the sheet at LARGEST).

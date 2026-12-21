@@ -98,6 +98,16 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   The mode's detail panel shows each setting whole with the MORE chevron
   (a label no longer sits over its half-hidden switch), and the licences,
   scrolled to their end, start on a whole line.
+- UI v2, third review of the real render: the lobby's team headers stay put
+  while their seats scroll; a scrolled list shows an up chevron on a solid
+  band across its top, and scrolled to its end it starts on a whole card,
+  never inside one; the MORE chevron sits unframed at the list's foot,
+  centred on the cards; a disabled switch, segmented control, slider, tab
+  list or stepper that stands on its own says why right under it; the
+  actions page mirrors in Hebrew; the band's eyebrow breaks only between
+  its parts (YOU ARE HOSTING / ROOM K7Q 2PX); START MATCH at the largest
+  text says "1 MORE PLAYER"; the join steps read SYNCED once done; copy
+  fixes on the consent, mode and pause pages.
 - A performance and light log on the phone, in every build: hold four
   fingers on the screen for 1.5 s (F10 in the editor) to see the frame
   rate, CPU and GPU time and every value the AR light estimate reports,
