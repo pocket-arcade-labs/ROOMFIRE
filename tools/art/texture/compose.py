@@ -4,10 +4,20 @@ three shipped maps of a weapon (BaseColor, MetallicSmoothness, Normal) composed 
 mask bakes of tools/art/blender/bake_masks.py and the measured finish table
 tools/art/texture/finishes.json. No Blender: it runs beside the two Blender slots.
 
-    python3 compose.py <masks dir> <asset config.json> --out <dir> [--seed N]
+    python3 compose.py <masks dir> <asset config.json> --out <dir> [--seed N] [--size N]
         [--finishes tools/art/texture/finishes.json] [--library tools/art/texture/library.json]
-        [--cc0 <cache dir> (default $ROOMFIRE_CC0)] [--layers base,micro,scratch,wear,polish,
-        carbon,oil,dust,smudge,markings] [--micro map|shader] [--debug] [--report out.json]
+        [--cc0 <cache dir> (default $ROOMFIRE_CC0)] [--allow-missing-cc0] [--layers base,micro,
+        scratch,wear,polish,carbon,oil,dust,smudge,markings] [--micro map|shader] [--seen <png>]
+        [--no-astc-aim] [--tools-cache DIR] [--debug] [--report out.json]
+
+--size resamples the masks (ids and geometry nearest, smooth fields by area) for a quick look at 1K;
+chips, scratches and the micro cannot be judged there. A missing CC0 micro source stops the run
+unless --allow-missing-cc0 (or --micro shader). Each part's finish is finish_map.resolve's (the
+reading the bake and gate v2 share); a part with none stops the run. --seen is the gate's seen
+texture (quality_gate_v2.py --write-seen; default <masks>/<name>_seen.png or <masks>/seen.png): its
+hip and aim weights weight the micro's measured tilt, and its sight picture plus every texel the aim
+view shows (G over about 0.04), grown 1.5 mm, is the aim exclusion: no chips, no polish and no dust
+there.
 
 Every layer is driven by a mask that means something, never by noise over the whole gun. Noise only
 shapes a layer inside its mask (chips inside the edge-and-contact zone, soot grain inside the port's
@@ -18,27 +28,35 @@ is physical:
            finish zones from the config (the bolt face in bare steel on a phosphate carrier).
   micro    the finish's CC0 micro sources (library.json; fetched by fetch_cc0.py): the displacement,
            high-passed and laid triplanar at its detail_tile scale, band-limited to the texel, as a
-           height whose strength is set so the finish meets the low end of its hp_tilt target; the
+           height whose strength is set so the finish's seen-weighted median tilt AFTER the shipped
+           ASTC normal block (astc.py round trip, two iterations) is the middle of its hp_tilt band,
+           at most 0.05 mm of relief (MICRO_MAX_MM; the report says when a finish is capped); the
            roughness source high-passed, its p10 / p90 at the finish's roughness_detail_amp (low end
            everywhere, high end under the hands). --micro shader leaves the micro normal to the
            shader's tiling detail normal (MetallicSmoothness.B) and keeps only the roughness breakup.
-  scratch  directional micro-scratches, mostly along each part's axis (config compose.axes, default
-           the bore) with shorter drags at 20 to 25 degrees, tapered, of varied length. Only where
-           things drag: exposed faces looking sideways or down (slings, pouches, holsters) in drag
-           patches, the hand contact and the rub zones; the drag mask sets the line density. One line
-           in five cuts the coating (towards the finish's wear metal at its scratches percentage),
-           the rest only burnish it; polymer scuffs; rub lines in the direction of travel on oiled
-           parts.
-  wear     chipped edge wear: blobs that start at a convex edge (bake edge distance, or high
-           curvature on rounded edges) and reach a noisy depth up to the finish's band into the face;
-           chip shapes of about 2 mm inside clusters of about 8 mm, weighted by where it rubs (hand
-           contact from HandPoses.json, config rub zones, a little exposure), rare on the faces that
-           look back at the shooter (sheltered, and the sight picture). The chipped area is the
-           middle of the finish's edge_wear coverage_pct (lowered towards its low end when the zones
-           below cannot hold their share), solved by bisection in two budgets: the
-           table's in_contact_or_rub_mask_min_pct plus 10 points inside the contact-or-rub zones, the
-           rest outside, so most of an edge stays intact (no outline). Chips show the substrate (bare
-           aluminium under anodising, bare steel under phosphate) with a grimier floor, 0.03 mm deep.
+  scratch  long fine lines in clusters (finishes.json wear.scratches: width, a log-normal length of
+           the table's median, curvature, count per dm2, cut share): each line runs along its
+           part's axis (config compose.axes) projected on the face, 70 % within 5 degrees, the rest
+           at 18 to 28; a sharp start, a thinning end, small gaps. Lines start where things drag
+           (exposed faces looking sideways or down, drag patches, hand contact and rub zones, a
+           little on convex surfaces), never in the aim exclusion. A cut line goes through the
+           coating: metallic rises by the line's coverage of the texel towards the wear metal
+           (metal_cover: the diffuse stays the coating's, so the dielectric never lightens),
+           roughness towards 0.3. A burnish line changes roughness only (the table's
+           burnish_rough_delta). Polymer gets scuffs; oiled parts rub lines.
+  wear     edge wear that starts at a convex edge (bake edge distance, or high curvature on
+           rounded edges) and reaches a noisy depth up to the finish's band into the face, weighted
+           by where it rubs (hand contact from HandPoses.json, config rub zones, a little exposure),
+           rare on the faces that look back at the shooter and nowhere in the aim exclusion. Its
+           shape is the finish's edge_wear.shape: chips (runs of irregular length from two noise
+           scales, each chip at least 0.6 mm and 2.5 texels: a morphological opening removes the
+           rest), streaks (the same stretched along the part's axis, at least 0.3 mm), or burnish
+           (a soft thinned band, no chips). The worn area is the middle of the table's coverage_pct
+           (lowered towards its low end when the zones cannot hold their share; the clusters widen
+           first), solved by bisection in two budgets: the table's in_contact_or_rub_mask_min_pct
+           plus 10 points inside the contact-or-rub zones, the rest outside, so most of an edge
+           stays intact. A chip shows the substrate as metal_cover coverage at a duller F0
+           (CHIP_F0) and roughness 0.5, darker towards its floor, 0.03 mm deep.
   polish   handling polish and polymer burnish under the hands (contact), and burnish on edges.
   carbon   soot from config carbon zones (ejection port, bolt face, muzzle), falling off with
            distance, denser in recesses and concave corners, in soft patches of a few mm.
@@ -54,8 +72,10 @@ Outputs (in --out, named <name>_*.png, all the size of the masks):
   <name>_Normal.png             RGB tangent space, OpenGL (+y), the high bake with the composed
                                 detail on top (reoriented normal mapping)
   compose_report.json           per finish: medians of albedo (L*), roughness and metallic, wear and
-                                contact shares, hp_tilt; the finish table's contrast pairs on the
-                                composed medians; texture memory at ASTC; timings
+                                contact shares, lines, the micro's tilt after ASTC; the part ->
+                                finish map; the finish table's contrast pairs on the composed
+                                medians (finish_map.contrast; unjudged pairs say so); texture memory
+                                at the shipped ASTC blocks; timings
 The detail-mask id in MetallicSmoothness.B picks the shader's tiling detail normal (plan B1; read by
 the RoomfireWeapon shader once it samples it on every tier): 0 none, 1/3 grain (bead-blast anodise,
 bare metal), 2/3 skin (moulded polymer, stipple), 1 grit (phosphate). Four levels 0.33 apart survive
@@ -63,7 +83,9 @@ ASTC. Gutters are filled from the nearest covered texel, so mips do not bleed bl
 
 Asset config: the bake config (bake_masks.py) with a "compose" section:
   {"seed": 7, "axes": {"default": [0, 0, 1], "magazine": [0, -0.96, 0.28]},
-   "zones":   [{"finish": "bare_steel", "a": [x,y,z], "b": [x,y,z], "radius_mm": 4, "parts": ["bolt_carrier"]}],
+   "zones":   [{"finish": "bare_steel", "a": [x,y,z], "b": [x,y,z], "radius_mm": 4, "parts": ["bolt_carrier"]},
+               {"finish": "bare_steel", "frame": "part_bbox", "anchor": "bolt_carrier", "a": [0.5, 0.5, 1.0],
+                "b": [0.5, 0.5, 1.0], "radius_mm": 4}],   # a, b as fractions of the anchor part's box
    "carbon":  [{"name": "ejection port", "a": [..], "b": [..], "radius_mm": 20, "strength": 1.0}],
    "oil":     [{"name": "bolt", "a": [..], "b": [..], "radius_mm": 25, "strength": 0.6}],
    "rub":     [{"name": "magazine well mouth", "a": [..], "b": [..], "radius_mm": 10, "strength": 0.8},
@@ -72,7 +94,9 @@ Asset config: the bake config (bake_masks.py) with a "compose" section:
                  "depth_mm": 0.05, "parts": ["receiver_lower"], "reach_mm": 3}],
    "font": "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf",
    "shelter_toward": [0, 0, -1]}                  # faces looking this way chip rarely (default: against axes.default)
-Points are model frame mm (Unity: x right, y up, z forward, origin on the trigger blade). Text on the
+Points are model frame mm (Unity: x right, y up, z forward, origin on the trigger blade), or with
+"frame": "part_bbox" and "anchor": "<part>" fractions of that part's bounding box, so a zone, rub,
+carbon, oil or marking centre follows its part when the part moves (zones, rub, carbon, oil, markings). Text on the
 weapon's left side (-x) reads with right [0, 0, -1] and up [0, 1, 0]; on the right side, right [0, 0, 1].
 """
 import argparse
@@ -80,6 +104,7 @@ import json
 import math
 import os
 import re
+import shutil
 import sys
 import time
 
@@ -88,6 +113,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(REPO, "tools", "art", "blender", "v2"))
+import finish_map  # noqa: E402
 import pngio  # noqa: E402
 
 try:
@@ -101,6 +128,15 @@ DETAIL_CLASS = {"plastered_wall_03": 1, "brushed_concrete_03": 1, "linoleum_brow
                 "scuba_suede": 2, "stretch_poplin": 2, "cotton_jersey": 2, "walnut_veneer": 2,
                 "european_walnut_veneer_04": 2}
 TIMES = {}
+# Polyline kinds the table describes in words only (finishes.json wear.scuffs, wear.rub_lines); scratches
+# read their numbers from wear.scratches.
+SCUFF = {"width_mm": [0.1, 0.4], "length_mm": {"median": 12, "max": 40}, "curvature_deg_per_10mm": [0, 8],
+         "count_per_dm2": [1.0, 2.0]}
+RUB = {"width_mm": [1.0, 4.0], "length_mm": {"median": 60, "max": 120}, "curvature_deg_per_10mm": [0, 0.5]}
+CUT_ROUGH = 0.3          # a fresh cut in aluminium or steel (finishes.json scratches "cut": roughness about 0.3)
+CHIP_ROUGH = 0.5         # a chip's floor: torn, oxidised, gritty metal, matte (round 1 review: chips darker or matte)
+MICRO_MAX_MM = 0.05      # never more than 0.05 mm of relief from a micro source
+CHIP_F0 = 0.6            # ... and duller than the bare metal's polished F0 (round 1 renders: 0.7 read as white dashes)
 
 
 def rp(p):
@@ -126,25 +162,40 @@ def log(*a):
 
 # ============================================================================= colour helpers
 
-LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
+LUMA = np.array(finish_map.LUMA, np.float32)
 
 
 def lstar(y):
-    y = np.asarray(y, np.float64)
-    return np.where(y > 0.008856, 116 * np.cbrt(y) - 16, 903.3 * y)
-
-
-def lab(rgb):
-    """CIELAB of linear sRGB (D65)."""
-    m = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]])
-    xyz = np.asarray(rgb, np.float64) @ m.T / np.array([0.95047, 1.0, 1.08883])
-    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
-    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+    return finish_map.lstar(np.asarray(y, np.float64))
 
 
 def to_srgb(c):
-    c = np.clip(c, 0, 1)
-    return np.where(c <= 0.0031308, 12.92 * c, 1.055 * np.power(c, 1 / 2.4) - 0.055)
+    return finish_map.linear_to_srgb(np.asarray(c, np.float64))
+
+
+def metal_cover(base, c, f0):
+    """Albedo and metallic of a texel whose fraction c (0..1) is bare metal of F0 f0 under a dielectric
+    coating of linear albedo base: the area average the shader should see, diffuse base (1 - c) and
+    specular F0 0.04 (1 - c) + f0 c, solved for the metallic workflow (diffuse A (1 - m), F0
+    lerp(0.04, A, m)): x = 1 - m is the root under 1 of 0.04 x^2 - (b + f) x + b = 0 on the
+    luminances (b the diffuse, f the F0 target), A = b / x in the coating's hue moving to the metal's
+    as the specular takes over. A sub-texel line of bare metal is then metal (dark diffuse, bright
+    specular), never a lighter dielectric dash (round 1 review). base (n, 3), c (n,), f0 (3,).
+    Returns A (n, 3), m (n,), and w (n,) the specular's share that is the metal's (for roughness)."""
+    c = np.clip(c, 0.0, 1.0).astype(np.float64)
+    lb = np.maximum(base.astype(np.float64) @ LUMA, 1e-5)
+    lf = float(np.asarray(f0, np.float64) @ LUMA)
+    b = lb * (1 - c)
+    f = 0.04 * (1 - c) + lf * c
+    sq = np.sqrt(np.maximum((b + f) ** 2 - 0.16 * b, 0.0))
+    x = 2 * b / np.maximum(b + f + sq, 1e-9)             # the small root, stable as b -> 0
+    lum_a = (b + f + sq) / 2                             # = b / x, the albedo's luminance
+    w = lf * c / np.maximum(lf * c + 0.04 * (1 - c), 1e-9)
+    hue = (base / lb[:, None]) * (1 - w[:, None]) + (np.asarray(f0, np.float64) / max(lf, 1e-6)) * w[:, None]
+    A = np.clip(hue * lum_a[:, None], 0.0, 1.0)
+    m = np.where(c > 0, 1 - x, 0.0)
+    A = np.where((c > 0)[:, None], A, base)
+    return A.astype(np.float32), m.astype(np.float32), w.astype(np.float32)
 
 
 def smoothstep(e0, e1, x):
@@ -374,6 +425,15 @@ def main(argv=None):
     ap.add_argument("--cc0", default=os.environ.get("ROOMFIRE_CC0", ""))
     ap.add_argument("--layers", default=",".join(LAYERS))
     ap.add_argument("--micro", default="map", choices=("map", "shader"))
+    ap.add_argument("--allow-missing-cc0", action="store_true",
+                    help="compose without a CC0 micro source that is not in the cache (else an error)")
+    ap.add_argument("--size", type=int, default=None, help="output size (default the masks'); masks are resampled")
+    ap.add_argument("--seen", default=None,
+                    help="seen texture from quality_gate_v2.py --write-seen (default <masks>/seen.png, or "
+                         "<masks>/<name>_seen.png, if there): wear stays out of what the aim view looks at")
+    ap.add_argument("--no-astc-aim", action="store_true",
+                    help="skip the ASTC loop that sets each finish's micro strength on the decoded normal map")
+    ap.add_argument("--tools-cache", default=None, help="astcenc cache (default $ROOMFIRE_TOOLS_CACHE)")
     ap.add_argument("--debug", action="store_true", help="write each layer's mask as a PNG into <out>/layers")
     ap.add_argument("--report", default=None)
     a = ap.parse_args(argv)
@@ -384,7 +444,7 @@ def main(argv=None):
     cfg = json.load(open(a.config))
     cc = cfg.get("compose", {})
     seed = a.seed if a.seed is not None else int(cc.get("seed", 7))
-    fin = json.load(open(rp(a.finishes)))
+    fin = finish_map.load(rp(a.finishes))
     lib = {t["id"]: t for t in json.load(open(rp(a.library)))["textures"]}
     man = json.load(open(os.path.join(a.masks, "masks.json")))
     name = man["name"]
@@ -392,22 +452,34 @@ def main(argv=None):
     if a.debug:
         os.makedirs(dbg, exist_ok=True)
 
-    def mask(fn):
-        return pngio.to_float(pngio.read(os.path.join(a.masks, fn)))
+    size0 = int(man["size"])
+    size = a.size or size0
+    scale = size0 / float(size)
+
+    def raw(fn, nearest=True):
+        """A mask at the output size: ids, coverage and the geometry nearest (one texel's own value, no
+        mixing across an island's border), smooth fields by area."""
+        img = pngio.read(os.path.join(a.masks, fn))
+        if size != size0:
+            img = cv2.resize(img, (size, size), interpolation=cv2.INTER_NEAREST if nearest else cv2.INTER_AREA)
+        return img
+
+    def mask(fn, nearest=False):
+        return pngio.to_float(raw(fn, nearest))
 
     # ------------------------------------------------------------------ masks
     with Timer("load"):
-        cov = pngio.read(os.path.join(a.masks, "coverage.png")) > 127
-        part_id = pngio.read(os.path.join(a.masks, "part_id.png")).astype(np.int32)
-        isl = pngio.read(os.path.join(a.masks, "island_id.png")).astype(np.int32)
-        tmm = mask("texel_mm.png") * man["texel_mm_max"]
+        cov = raw("coverage.png") > 127
+        part_id = raw("part_id.png").astype(np.int32)
+        isl = raw("island_id.png").astype(np.int32)
+        tmm = mask("texel_mm.png", True) * man["texel_mm_max"] * scale
         G = Grid(cov, isl, tmm)
         H, W = cov.shape
         idx = np.nonzero(cov)
         N = len(idx[0])
         lo, hi = (np.array(v, np.float32) for v in man["bbox_mm"])
-        P = mask("position.png")[idx] * (hi - lo) + lo                        # model frame mm
-        Nm = mask("normal_os.png")[idx] * 2 - 1
+        P = mask("position.png", True)[idx] * (hi - lo) + lo                  # model frame mm
+        Nm = mask("normal_os.png", True)[idx] * 2 - 1
         Nm /= np.maximum(np.linalg.norm(Nm, axis=1, keepdims=True), 1e-6)
         nts = mask("normal_ts.png") * 2 - 1
         ao = mask("ao.png")[idx]
@@ -418,18 +490,47 @@ def main(argv=None):
         T = tmm[idx]
         parts = man["parts"]
         pid = part_id[idx]
-        log("%s: %dx%d, %d covered texels, %d parts" % (name, W, H, N, len(parts) - 1))
+        log("%s: %dx%d (masks %d), %d covered texels, %d parts" % (name, W, H, size0, N, len(parts) - 1))
+        by_part = {i: np.nonzero(pid == i)[0] for i in range(1, len(parts))}
+        part_box = {}
+
+    def anchor_pt(z, key):
+        """A config point: model-frame mm, or with "frame": "part_bbox" a fraction of the "anchor"
+        part's bounding box ([0, 0, 0] its min corner, [1, 1, 1] its max), so a zone follows the part
+        when the model is rebuilt or moved (round 1 review S9)."""
+        v = np.asarray(z[key], np.float32)
+        if z.get("frame") != "part_bbox":
+            return v
+        i = parts.index(z["anchor"])
+        if i not in part_box:
+            pp = P[by_part[i]]
+            part_box[i] = (pp.min(0), pp.max(0))
+        lo_, hi_ = part_box[i]
+        return lo_ + (hi_ - lo_) * v
+
+    def zone_dist(z):
+        return seg_dist(P, anchor_pt(z, "a"), anchor_pt(z, "b"))
 
     # ------------------------------------------------------------------ finishes per texel
     wcfg = fin["weapons"].get(name, {}).get("parts", {})
     F = fin["finishes"]
-    part_finish = dict(man["part_finish"])
+    # one reading of the table with the bake and the gate (finish_map.py); the bake's own record is
+    # checked against it, and a part with no finish stops the composer
+    res = finish_map.resolve(fin, name, parts[1:], cfg.get("finish_override"))
+    if res["unassigned"]:
+        sys.exit("compose: parts with no finish in %s weapons.%s.parts: %s" % (a.finishes, name, ", ".join(res["unassigned"])))
+    part_finish = res["finish"]
+    stale = {p: (man["part_finish"].get(p), f) for p, f in part_finish.items() if man["part_finish"].get(p) != f}
+    if stale:
+        log("WARNING the masks were baked with other finishes (bake -> table): %s" % stale)
+    if res["via_default"]:
+        log("parts on the weapon's default finish only: %s" % ", ".join(res["via_default"]))
     fid_names = sorted(set(part_finish.values()) | {z["finish"] for z in cc.get("zones", [])})
     fidx = np.zeros(N, np.int32)
     for i, p in enumerate(parts[1:], start=1):
         fidx[pid == i] = fid_names.index(part_finish[p])
     for z in cc.get("zones", []):
-        inz = seg_dist(P, z["a"], z["b"]) <= z["radius_mm"]
+        inz = zone_dist(z) <= z["radius_mm"]
         if z.get("parts"):
             inz &= np.isin(pid, [parts.index(q) for q in z["parts"] if q in parts])
         fidx[inz] = fid_names.index(z["finish"])
@@ -474,7 +575,7 @@ def main(argv=None):
             # a capsule (a, b, radius_mm), optionally only on some parts, or whole parts (parts alone)
             inp = np.isin(pid, [parts.index(q) for q in z["parts"] if q in parts]) if z.get("parts") else True
             if "a" in z:
-                d = seg_dist(P, z["a"], z["b"])
+                d = zone_dist(z)
                 r = z.get("strength", 1.0) * (1 - smoothstep(0.4 * z["radius_mm"], z["radius_mm"], d)) * inp
             else:
                 r = z.get("strength", 1.0) * np.asarray(inp, np.float32)
@@ -493,19 +594,45 @@ def main(argv=None):
             conv_band[m] = 1 - smoothstep(0.35 * bw, bw, edge[m, 0])
         conv_curv = smoothstep(0.25, 1.0, curv[:, 0]) * smoothstep(0.08, 0.5, curv[:, 1] + 0.05)
         convex = np.clip(np.maximum(conv_band, conv_curv), 0, 1)
+        convex_wide = 1 - smoothstep(0.5, 2.5, edge[:, 0])            # within about 2 mm of a convex edge
         concave = np.maximum(1 - smoothstep(0.2, 1.2, edge[:, 1]), smoothstep(0.3, 1.2, -curv[:, 1]))
+        # What the aim view looks at (the gate's own seen weights, quality_gate_v2.py --write-seen): the
+        # sight picture near the screen centre and every texel the aim view shows at some size (rear
+        # sight, charging handle, the top rail's rear). No chips, scratches or dust there; a soft
+        # burnish (roughness) only. Softened over about 1.5 mm so the wear fades out, not cut off.
+        az = np.zeros(N, np.float32)
+        seen_w = None
+        seen_path = a.seen or next((q for q in (os.path.join(a.masks, "seen.png"), os.path.join(a.masks, name + "_seen.png"))
+                                    if os.path.isfile(q)), None)
+        aim_info = {"seen": seen_path}
+        if seen_path:
+            sn = pngio.read(seen_path)
+            if sn.shape[0] != H:
+                sn = cv2.resize(sn, (W, H), interpolation=cv2.INTER_NEAREST)
+            sn = sn.astype(np.float32) / 255.0
+            raw_az = np.maximum((sn[..., 2] > 0.5).astype(np.float32), smoothstep(0.04, 0.2, sn[..., 1]))
+            soft = G.blur(raw_az, 1.5 / max(float(np.median(T)), 1e-6))
+            az = np.clip(np.maximum(raw_az[idx], 1.5 * soft[idx]), 0, 1)
+            seen_w = (sn[..., 0] ** 2 + sn[..., 1] ** 2)[idx]
+            aim_info.update({"excluded_area_pct": round(100 * float((T ** 2 * (az > 0.5)).sum() / (T ** 2).sum()), 2),
+                             "sight_picture_texels": int((sn[..., 2] > 0.5).sum())})
+            log("aim exclusion from %s: %.2f %% of the surface" % (seen_path, aim_info["excluded_area_pct"]))
+        else:
+            log("WARNING no seen texture (quality_gate_v2.py --write-seen): wear is not kept out of the aim view")
 
     def axis_of(pi):
         ax = cc.get("axes", {}).get(parts[pi], cc.get("axes", {}).get("default", [0, 0, 1]))
         ax = np.array(ax, np.float32)
         return ax / np.linalg.norm(ax)
 
-    report = {"name": name, "size": W, "seed": seed, "layers": sorted(layers), "micro": a.micro, "finishes": {}}
+    report = {"name": name, "size": W, "masks_size": size0, "seed": seed, "layers": sorted(layers), "micro": a.micro,
+              "finishes": {}, "part_finish": part_finish, "via_default": res["via_default"], "aim_exclusion": aim_info}
 
     # ------------------------------------------------------------------ micro (CC0)
     with Timer("micro"):
         cc0 = a.cc0 or os.path.join(os.environ.get("TMPDIR", "/tmp"), "roomfire-cc0")
         src_cache = {}
+        missing_cc0 = []
 
         def source(sid, kind):
             key = (sid, kind)
@@ -518,7 +645,11 @@ def main(argv=None):
                 path = os.path.join(cc0, "textures", sid, fn)
                 src_cache[key] = Source(path, t["mm_per_px"]) if os.path.isfile(path) else None
                 if src_cache[key] is None:
-                    log("WARNING missing CC0 source %s (run tools/art/texture/fetch_cc0.py)" % path)
+                    msg = "missing CC0 source %s (run tools/art/texture/fetch_cc0.py, or set --cc0 / $ROOMFIRE_CC0)" % path
+                    if not (a.allow_missing_cc0 or a.micro == "shader"):
+                        sys.exit("compose: " + msg + "; --allow-missing-cc0 composes without it")
+                    log("WARNING " + msg)
+                    missing_cc0.append(path)
             return src_cache[key]
 
         micro_info = {}
@@ -538,7 +669,8 @@ def main(argv=None):
                     scale = (t["mm_per_px"]) / (tile["covers_mm"] / tile["crop_px"])
                     if src is not None:
                         h = triplanar(src, P[m], Nm[m], T[m], scale, seed + 31 * k)
-                        target = float(mn.get("hp_tilt_deg_p50", [0.5, 1.0])[0])
+                        band_ = mn.get("hp_tilt_deg_p50", [0.5, 1.0])
+                        target = 0.5 * (float(band_[0]) + float(band_[1]))      # the middle of the band
                         # the height amplitude is solved after the slope is known (see normals below)
                         info["source"] = srcs[0]
                         info["target_tilt_deg"] = target
@@ -563,114 +695,196 @@ def main(argv=None):
 
     # ------------------------------------------------------------------ scratches
     with Timer("scratch"):
-        scratch_m = np.zeros(N, np.float32)
-        deep_m = np.zeros(N, np.float32)
+        cut_c = np.zeros(N, np.float32)          # share of the texel a scratch through the coating bares
+        burn_d = np.zeros(N, np.float32)         # roughness change of scratches in the coating only
+        scuff_c = np.zeros(N, np.float32)        # polymer scuffs (stress-whitened)
+        rubl_c = np.zeros(N, np.float32)         # rub lines in the direction of travel (oiled parts)
+        scratch_m = np.zeros(N, np.float32)      # every line (debug and report)
         if "scratch" in layers:
-            # Where things drag: outer faces that look sideways or down (slings, pouches, holsters, the
-            # ground), in drag patches, plus the hands' contact and the rub capsules. The line field is
-            # only switched on where this mask is: a lattice cell holds a live line with a probability
-            # that follows it, so dense where gear drags and nearly none in sheltered places.
+            # Separate polylines, not a field: each scratch starts where gear and hands drag (exposed
+            # faces looking sideways or down in drag patches, the hand-contact and rub zones, near convex
+            # edges), in clusters (one drag leaves a few), runs along its part's axis (some at 18 to 28
+            # degrees), bends gently (the finish's curvature_deg_per_10mm), has a log-normal length
+            # (most 20 to 60 mm), a sharp start and a thinning end, and breaks now and then. The table's
+            # count_per_dm2 sets how many per finish; nothing starts where the aim view looks.
             side = np.abs(Nm[:, 0]) ** 2 + 0.5 * np.clip(-Nm[:, 1], 0, 1) ** 2
-            patch = smoothstep(0.42, 0.62, warped(P, 14.0, 10.0, seed + 13, 3))
-            dragm = np.clip(exposure * np.clip(0.25 + 0.75 * side, 0, 1) * (0.15 + 0.85 * patch)
-                            + 0.6 * np.maximum(hand, rub), 0, 1)
-            # families: (angle from the part's axis in radians, lattice spacing mm, half width mm,
-            # segment length mm, share of the live probability)
-            fams = ((0.0, 1.1, 0.05, 14.0, 1.0), (0.45, 1.7, 0.04, 6.0, 0.35), (-0.38, 1.9, 0.04, 5.0, 0.3))
-            # the lines that cut the coating come in episodes (one drag leaves a bunch of parallel
-            # cuts): about a fifth of the lines overall, half of them inside an episode, few outside
-            episode = smoothstep(0.55, 0.72, warped(P, 9.0, 6.0, seed + 19, 2))
-            for i in range(1, len(parts)):
-                m = np.nonzero((pid == i) & (dragm > 0.02))[0]
-                if not len(m):
-                    continue
-                ax = axis_of(i)
-                # two in-surface directions across the scratches: the two model axes least like ax
-                b1 = np.cross(ax, [0, 1, 0] if abs(ax[1]) < 0.9 else [1, 0, 0])
-                b1 /= np.linalg.norm(b1)
-                b2 = np.cross(ax, b1)
-                p, n = P[m], Nm[m]
-                dens = 0.02 + 0.16 * dragm[m]
-                p_deep = 0.08 + 0.5 * episode[m]
-                acc = np.zeros(len(m), np.float32)
-                deep = np.zeros(len(m), np.float32)
-                for fam, (bb, other) in enumerate(((b1, b2), (b2, b1))):
-                    wgt = np.abs(n @ other) ** 2          # a face whose normal is 'other' spans ax and bb
-                    for di, (ang, spacing, wid, seg, share) in enumerate(fams):
-                        dirv = ax * math.cos(ang) + bb * math.sin(ang)
-                        acr = bb * math.cos(ang) - ax * math.sin(ang)
-                        along, across = p @ dirv, p @ acr
-                        sd = seed + 11 + fam + 5 * di
-                        wob = (vnoise2(along / 14.0, across / 3.0, sd) - 0.5) * 0.8
-                        cell = np.floor(across / spacing + wob)
-                        fr = across / spacing + wob - cell
-                        ci = cell.astype(np.int64)
-                        x = along / seg + _hash(ci, seed=sd + 3) * 7
-                        segi = np.floor(x).astype(np.int64)
-                        t_ = (x - segi).astype(np.float32)
-                        live = _hash(ci, segi, seed=sd + 29) < dens * share
-                        lw = (wid / spacing) * (0.4 + 1.2 * _hash(ci, segi, seed=sd + 41))
-                        # filtered over the texel: a line narrower than a texel keeps its energy, not its width
-                        fw = 0.5 * T[m] / spacing
-                        line = (1 - smoothstep(lw, lw + fw, np.abs(fr - 0.5))) * np.minimum(1.0, 2 * lw / np.maximum(2 * lw, fw))
-                        lenf = 0.3 + 0.7 * _hash(ci, segi, seed=sd + 53)          # tapered, of varied length
-                        taper = smoothstep(0.0, 0.12, t_) * (1 - smoothstep(lenf - 0.15, lenf, t_))
-                        v = wgt * line * live * taper
-                        acc = np.maximum(acc, v)
-                        deep = np.maximum(deep, v * (_hash(ci, segi, seed=sd + 67) < p_deep))
-                scratch_m[m] = acc
-                deep_m[m] = deep
-            for k, fname in enumerate(fid_names):
-                m = fidx == k
-                w = fspec(fname).get("wear", {})
-                sc, sc_poly, rl = w.get("scratches"), w.get("scuffs"), w.get("rub_lines")
-                if sc:
-                    # about one in five lines, in episodes, cuts through the coating (the table's
-                    # 'towards bare metal' share); the rest only burnish it: a touch lighter and smoother
-                    lo_, hi_ = pct_range(sc.get("albedo"), (0.15, 0.4))
-                    tgt = fcolour(w.get("edge_wear", {}).get("to", "bare_aluminium").split(" ")[-1])
-                    kd = (lo_ + (hi_ - lo_) * fbm3(P[m] / 3.0, 2, seed + 71)) * deep_m[m]
-                    ks = 0.04 * scratch_m[m]
-                    kk = np.maximum(kd, ks)[:, None]
-                    alb[m] = alb[m] * (1 - kk) + tgt * kk
-                    rough[m] -= 0.04 * scratch_m[m]
-                    height[m] -= 0.003 * scratch_m[m] + 0.006 * deep_m[m]
-                elif sc_poly:
-                    lo_a = 0.07
-                    k_ = 0.6 * scratch_m[m]
-                    alb[m] = np.maximum(alb[m], alb[m] * (1 - k_[:, None]) + lo_a * k_[:, None])
-                    rough[m] += 0.04 * k_
-                if rl:
-                    # burnished lines in the direction of travel: the same line field, wider and soft
-                    wide = smoothstep(0.2, 0.9, scratch_m[m]) * exposure[m]
-                    tgt = fcolour(rl.get("to", "bare_steel"))
-                    k_ = 0.35 * wide
-                    alb[m] = alb[m] * (1 - k_[:, None]) + tgt * 0.25 * k_[:, None]
-                    rough[m] -= 0.12 * wide
+            patch = smoothstep(0.45, 0.7, warped(P, 25.0, 15.0, seed + 13, 3))
+            dragm = np.clip(exposure * np.clip(0.25 + 0.75 * side, 0, 1) * (0.1 + 0.9 * patch)
+                            + 0.7 * np.maximum(hand, rub) + 0.35 * convex_wide, 0, 1) * (1 - az)
+            rng = np.random.RandomState(seed + 211)
+            lines_info = {}
 
-    # ------------------------------------------------------------------ chipped edge wear
+            def draw(fm, spec, n, kind):
+                """n polylines over the texels fm (one finish); returns [(texel indices, coverage,
+                burnish coverage, cut, rough delta)] per line."""
+                fin_set = np.zeros(N, bool)
+                fin_set[fm] = True
+                wgt = dragm[fm].astype(np.float64) ** 2 + 1e-4
+                prob = wgt / wgt.sum()
+                n_cl = max(1, int(round(n / 3.0)))
+                centres = rng.choice(fm, size=n_cl, p=prob)
+                lo_w, hi_w = spec["width_mm"]
+                ln = spec.get("length_mm", {})
+                med, mx = float(ln.get("median", 35)), float(ln.get("max", 140))
+                kap_lo, kap_hi = spec.get("curvature_deg_per_10mm", [0.0, 4.0])
+                cut_lo, cut_hi = spec.get("cut_share", [0.0, 0.0])
+                rd_lo, rd_hi = spec.get("burnish_rough_delta", [-0.1, -0.05])
+                out = []
+                for li in range(n):
+                    c0 = centres[rng.randint(n_cl)]
+                    pi = int(pid[c0])
+                    cand_all = by_part[pi][fin_set[by_part[pi]]]
+                    # the start: about 8 mm from the cluster's centre, on the same part and finish
+                    off = rng.normal(0, 8.0, 3)
+                    off -= Nm[c0] * float(off @ Nm[c0])
+                    near = cand_all[np.argmin(np.linalg.norm(P[cand_all] - (P[c0] + off), axis=1))]
+                    p0, n0 = P[near], Nm[near]
+                    ax = axis_of(pi)
+                    tt = ax - n0 * float(ax @ n0)
+                    if np.linalg.norm(tt) < 0.35:              # a face across the axis: drag along its long side
+                        alt = np.array([0, 1, 0], np.float32) if abs(n0[1]) < 0.7 else np.array([1, 0, 0], np.float32)
+                        tt = alt - n0 * float(alt @ n0)
+                    tt /= np.linalg.norm(tt)
+                    if kind == "rub":
+                        phi = math.radians(rng.normal(0, 0.5))
+                    elif rng.rand() < 0.7:
+                        phi = math.radians(rng.normal(0, 5.0))
+                    else:
+                        phi = math.radians(rng.uniform(18, 28)) * (1 if rng.rand() < 0.5 else -1)
+                    t = tt * math.cos(phi) + np.cross(n0, tt) * math.sin(phi)
+                    b = np.cross(n0, t)
+                    L = float(np.clip(med * math.exp(0.5 * rng.randn()), 6.0, mx))
+                    kap = math.radians(rng.uniform(kap_lo, kap_hi)) / 10.0 * (1 if rng.rand() < 0.5 else -1)
+                    w0 = math.exp(rng.uniform(math.log(lo_w), math.log(hi_w)))
+                    sv = np.arange(-L / 2, L / 2 + 0.25, 0.5)
+                    th = kap * sv
+                    xs = np.concatenate([[0], np.cumsum(np.cos(th[1:]) * 0.5)])
+                    ys = np.concatenate([[0], np.cumsum(np.sin(th[1:]) * 0.5)])
+                    i0 = len(sv) // 2
+                    xs, ys = xs - xs[i0], ys - ys[i0]
+                    d = P[cand_all] - p0
+                    u = d @ t
+                    keep = (u >= xs[0] - 0.5) & (u <= xs[-1] + 0.5)
+                    cand, d, u = cand_all[keep], d[keep], u[keep]
+                    v, h = d @ b, d @ n0
+                    ymax = float(np.abs(ys).max())
+                    wide = max(3 * w0, 1.6 * float(np.median(T[cand])) if len(cand) else 0.2, 1.0 if kind == "rub" else 0.0)
+                    keep = (np.abs(v) <= ymax + wide + 1.0) & (np.abs(h) < 0.8) & (Nm[cand] @ n0 > 0.7)
+                    cand, u, v = cand[keep], u[keep], v[keep]
+                    if not len(cand):
+                        continue
+                    su = np.interp(u, xs, sv)
+                    dperp = np.abs(v - np.interp(u, xs, ys)) * np.cos(kap * su)
+                    q = (su + L / 2) / L
+                    taper = smoothstep(0.0, 0.05, q) * (1 - smoothstep(0.55, 1.0, q)) ** 0.6
+                    gaps = smoothstep(0.12, 0.32, vnoise2(su / 5.0, np.full(len(su), 0.5 + li, np.float32), seed + 223 + li))
+                    Tc = T[cand]
+                    wl = w0 * (0.45 + 0.55 * taper)
+                    fw = np.maximum(wl, Tc)
+                    cov_ = np.minimum(1.0, wl / Tc) * (1 - smoothstep(0.5 * fw, 0.5 * fw + 0.6 * Tc, dperp)) * (taper > 0.02) * gaps
+                    wb = np.maximum(3 * wl, 1.6 * Tc)
+                    cov_b = (1 - smoothstep(0.5 * wb, 0.5 * wb + 0.6 * Tc, dperp)) * (taper > 0.02) * gaps
+                    cut = bool(rng.rand() < rng.uniform(cut_lo, cut_hi)) if cut_hi > 0 else False
+                    out.append((cand, cov_.astype(np.float32), cov_b.astype(np.float32), cut, rng.uniform(rd_lo, rd_hi), L))
+                return out
+
+            for k, fname in enumerate(fid_names):
+                fm = np.nonzero(fidx == k)[0]
+                w = fspec(fname).get("wear", {})
+                if not len(fm):
+                    continue
+                area_dm2 = float((T[fm] ** 2).sum()) / 1e4
+                jobs = []
+                sc = w.get("scratches")
+                if sc and isinstance(sc.get("length_mm"), dict):
+                    jobs.append(("scratch", sc, int(round(rng.uniform(*sc["count_per_dm2"]) * area_dm2))))
+                if w.get("scuffs"):
+                    jobs.append(("scuff", SCUFF, int(round(rng.uniform(*SCUFF["count_per_dm2"]) * area_dm2))))
+                if w.get("rub_lines"):
+                    rl = w["rub_lines"]
+                    covm = 0.5 * (rl.get("coverage_pct", [3, 10])[0] + rl.get("coverage_pct", [3, 10])[1]) / 100.0
+                    n_r = int(round(covm * area_dm2 * 1e4 / (2.5 * RUB["length_mm"]["median"])))
+                    jobs.append(("rub", RUB, max(2, n_r)))
+                for kind, spec, n in jobs:
+                    lines = draw(fm, spec, n, kind) if n > 0 else []
+                    info = {"lines": len(lines), "per_dm2": round(len(lines) / max(area_dm2, 1e-9), 2),
+                            "length_mm_p10_p50_p90": [round(float(np.percentile([l[5] for l in lines], q)), 1)
+                                                      for q in (10, 50, 90)] if lines else None}
+                    for cand, cv, cb, cut, rdel, L in lines:
+                        scratch_m[cand] = np.maximum(scratch_m[cand], np.maximum(cv, 0.5 * cb))
+                        if kind == "scratch":
+                            if cut:
+                                cut_c[cand] = 1 - (1 - cut_c[cand]) * (1 - cv)
+                            else:
+                                burn_d[cand] = np.minimum(burn_d[cand], rdel * cb)
+                        elif kind == "scuff":
+                            scuff_c[cand] = np.maximum(scuff_c[cand], cv)
+                        else:
+                            rubl_c[cand] = np.maximum(rubl_c[cand], cb)
+                    if kind == "scratch":
+                        info["cut"] = int(sum(1 for l in lines if l[3]))
+                    lines_info.setdefault(fname, {})[kind] = info
+                # the finish's material changes
+                aimk = 1 - az[fm]
+                if cut_c[fm].any():
+                    tgt = w.get("edge_wear", {}).get("to", "bare_aluminium").split(" ")[-1]
+                    cc_ = cut_c[fm] * aimk
+                    cc_ = np.where(cc_ >= 0.03, cc_, 0.0)       # a trace under 3 % of a texel is not drawn
+                    A_, m_, ws = metal_cover(alb[fm], cc_, fcolour(tgt))
+                    alb[fm], metal[fm] = A_, np.maximum(metal[fm], m_)
+                    rough[fm] = rough[fm] * (1 - ws) + CUT_ROUGH * ws
+                    height[fm] -= 0.006 * cc_
+                    lines_info[fname]["scratch"]["cut_area_pct"] = round(100 * float((T[fm] ** 2 * cc_).sum()) / (area_dm2 * 1e4), 4)
+                if burn_d[fm].any():
+                    rough[fm] += burn_d[fm] * aimk
+                    lines_info[fname]["scratch"]["burnish_area_pct"] = round(
+                        100 * float((T[fm] ** 2 * (burn_d[fm] < -0.02)).sum()) / (area_dm2 * 1e4), 3)
+                if scuff_c[fm].any():
+                    k_ = 0.6 * scuff_c[fm] * aimk
+                    alb[fm] = np.maximum(alb[fm], alb[fm] * (1 - k_[:, None]) + 0.07 * k_[:, None])
+                    rough[fm] += 0.04 * k_
+                if rubl_c[fm].any():
+                    rc = 0.35 * rubl_c[fm] * aimk
+                    A_, m_, ws = metal_cover(alb[fm], rc, fcolour(w["rub_lines"].get("to", "bare_steel")))
+                    alb[fm], metal[fm] = A_, np.maximum(metal[fm], m_)
+                    rough[fm] -= 0.12 * rubl_c[fm] * aimk
+            report["scratches"] = lines_info
+            for fname, e in lines_info.items():
+                log("lines %-18s %s" % (fname, json.dumps(e)))
+
+    # ------------------------------------------------------------------ edge wear
     with Timer("wear"):
         chips = np.zeros(N, np.float32)
         if "wear" in layers:
-            # A chip is a blob that starts at a convex edge and reaches a noisy depth into the face:
-            # chip shapes (about 2 mm, domain warped) inside clusters (about 8 mm, long gaps between them)
-            # along the edge, weighted to where hands and gear rub. depth(t) = band_max * ((s - t) / (1 - t))^0.6
-            # with s that product; t is solved per finish (below) so the chipped area is the middle of
-            # the table's coverage_pct. Most of an edge stays intact: no outline.
+            # Edge wear starts at a convex edge (bake edge distance, or high curvature on rounded edges)
+            # and reaches a noisy depth into the face, in clusters along the edge, weighted to where hands
+            # and gear rub. Its shape is the finish's (finishes.json edge_wear.shape):
+            #   chips    separate chips (shapes of about 2 mm inside clusters of about 8 mm), each at least
+            #            0.6 mm wide and long and 2.5 texels (an opening removes anything thinner: no
+            #            stripes down a face, no ragged one-texel teeth), the bare metal dull and matte
+            #   streaks  the same, stretched 4 x along the part's axis (a magazine's drag streaks)
+            #   burnish  no chips: a soft rubbed band where the coating thins and the metal grows through
+            # depth(t) = band_max * ((s - t) / (1 - t))^0.6 with s the product of the weights and the
+            # noise; t is solved per finish so the worn area is the middle of the table's coverage_pct.
+            # Nothing wears where the aim view looks (az): the sight picture keeps its coating.
             wgt_all = 0.04 + 0.96 * np.clip(np.maximum(hand, rub) + 0.1 * exposure, 0, 1)
             wgt_all *= 0.75 + 0.25 * (1 - thick)        # thin lips and flanges chip first
             # faces that look back at the shooter (config compose.shelter_toward, default against the
-            # bore) are sheltered from knocks by the body and the stock, and they are the sight
-            # picture: a charging pull rubs them (polish) more than it chips them
+            # bore) are sheltered from knocks by the body and the stock
             sh = np.asarray(cc.get("shelter_toward", [-v for v in cc.get("axes", {}).get("default", [0, 0, 1])]),
                             np.float32)
             sh /= max(float(np.linalg.norm(sh)), 1e-6)
             wgt_all *= 1 - 0.85 * smoothstep(0.3, 0.8, Nm @ sh)
+            wgt_all *= 1 - smoothstep(0.2, 0.5, az)        # none at all once the aim view's share is half
+            part_ax = np.zeros((N, 3), np.float32)
+            for i in range(1, len(parts)):
+                part_ax[by_part[i]] = axis_of(i)
             for k, fname in enumerate(fid_names):
                 ew = fspec(fname).get("wear", {}).get("edge_wear")
                 fm = np.nonzero(fidx == k)[0]
                 if not ew or not len(fm):
                     continue
+                shape = ew.get("shape", "chips")
                 band = ew.get("band_mm", [0.3, 1.0])
                 # distance from a convex edge: the feature edges', or on rounded edges the detector
                 # does not see, how far the curvature is from sharp
@@ -680,27 +894,63 @@ def main(argv=None):
                 fa = float((T[fm] ** 2).sum())
                 if not len(ci):
                     continue
-                nz = smoothstep(0.35, 0.65, warped(P[ci], 1.8, 1.5, seed + 91, 3))
-                cl = smoothstep(0.5, 0.64, warped(P[ci], 8.0, 5.0, seed + 97, 2))
-                s = wgt_all[ci] * cl * nz
+                Pn = P[ci]
+                if shape == "streaks":
+                    axc = part_ax[ci]
+                    Pn = Pn - 0.75 * (Pn * axc).sum(1, keepdims=True) * axc
+                # two scales, so the chips along a long edge come in runs of irregular length (a
+                # single 1.8 mm noise leaves evenly spaced dashes down a straight edge)
+                nz = smoothstep(0.38, 0.62, 0.55 * warped(Pn, 1.8, 1.5, seed + 91, 3)
+                                + 0.45 * warped(Pn, 5.0, 3.5, seed + 93, 2))
+                clw = warped(Pn, 8.0, 5.0, seed + 97, 2)
+                cl = smoothstep(0.5, 0.64, clw)
+                s = wgt_all[ci] * cl * (nz if shape != "burnish" else 0.5 + 0.5 * nz)
                 ar = T[ci] ** 2
                 cov_t = 0.5 * (ew["coverage_pct"][0] + ew["coverage_pct"][1]) / 100.0 * fa
                 fw = 0.5 * T[ci]
+                # the opening that keeps only chips of the minimum size, in texels of this finish
+                tmed = float(np.median(T[ci]))
+                min_mm = 0.6 if shape == "chips" else 0.3
+                kpx = int(max(3, math.ceil(max(min_mm / tmed, 2.5))))
+                kpx += 1 - kpx % 2
+                kern = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kpx, kpx))
+                ry, rx = idx[0][ci], idx[1][ci]
+                y0, y1, x0, x1 = ry.min() - kpx, ry.max() + kpx + 1, rx.min() - kpx, rx.max() + kpx + 1
+                y0, x0 = max(y0, 0), max(x0, 0)
+                sub = np.zeros((min(y1, H) - y0, min(x1, W) - x0), np.float32)
+
+                def opened(c):
+                    if shape == "burnish":
+                        return c
+                    sub[:] = 0
+                    sub[ry - y0, rx - x0] = c
+                    return cv2.morphologyEx(sub, cv2.MORPH_OPEN, kern)[ry - y0, rx - x0]
 
                 def chip(t):
                     dpt = band[1] * np.clip((s - t) / (1 - t), 0, 1) ** 0.6
-                    return dpt, smoothstep(-fw, fw, dpt - e) * (dpt > 0)
+                    if shape == "burnish":
+                        return dpt, (1 - smoothstep(0.2 * dpt, dpt + fw, e)) * (dpt > 0)
+                    return dpt, opened(smoothstep(-fw, fw, dpt - e) * (dpt > 0))
 
-                # Two budgets: the table's share of the chipped area inside the hand-contact and rub
-                # zones (its minimum plus 10 points) is solved there first, the rest outside them, so
-                # the wear sits where hands and gear touch even when those zones are a small part of
-                # the edges. Each budget is met by bisection on t.
+                # Two budgets: the table's share of the worn area inside the hand-contact and rub zones
+                # (its minimum plus 10 points) is solved there first, the rest outside them, so the wear
+                # sits where hands and gear touch. Each budget is met by bisection on t.
                 zone = np.maximum(hand[ci], rub[ci]) > 0.2
                 share_in = min(0.95, (ew.get("in_contact_or_rub_mask_min_pct") or 60) / 100.0 + 0.1)
-                # when the zones' edges cannot hold that share of the middle coverage, the coverage
-                # comes down towards the table's low end rather than the wear spilling out of them
+                # when the zones' edges cannot hold that share of the table's minimum once chips under
+                # the minimum size are gone, the clusters along the edge widen (their threshold comes
+                # down in steps) before the coverage is allowed under the table's low end
+                cl_thr = 0.5
                 cap = float((ar[zone] * chip(0.0)[1][zone]).sum())
+                while cap < 1.1 * share_in * ew["coverage_pct"][0] / 100.0 * fa and cl_thr > 0.15 and shape != "burnish":
+                    cl_thr -= 0.06
+                    s = wgt_all[ci] * smoothstep(cl_thr, cl_thr + 0.14, clw) * nz
+                    cap = float((ar[zone] * chip(0.0)[1][zone]).sum())
+                # when the zones' edges still cannot hold that share of the middle coverage, the coverage
+                # comes down towards the table's low end rather than the wear spilling out of them
                 cov_t = max(ew["coverage_pct"][0] / 100.0 * fa, min(cov_t, cap / share_in))
+                if shape != "burnish":
+                    cov_t *= 1.03                             # the merged opening below trims 1 to 2 %
                 dpt = np.zeros(len(ci), np.float32)
                 c = np.zeros(len(ci), np.float32)
                 rest = cov_t
@@ -709,7 +959,7 @@ def main(argv=None):
                         continue
                     budget = rest if budget is None else budget
                     lo_t, hi_t = 0.0, 0.999
-                    for _ in range(30):
+                    for _ in range(22):
                         mid = 0.5 * (lo_t + hi_t)
                         if float((ar[g] * chip(mid)[1][g]).sum()) > budget:
                             lo_t = mid
@@ -718,23 +968,47 @@ def main(argv=None):
                     d_, c_ = chip(hi_t)
                     dpt[g], c[g] = d_[g], c_[g]
                     rest = max(0.0, cov_t - float((ar * c).sum()))
+                if shape != "burnish":
+                    c = opened(c)                             # the two budgets' chips, merged, at size
                 chips[ci] = np.maximum(chips[ci], c)
                 tgt = ew.get("to", "bare_aluminium").split(" ")[-1]
-                on = c[:, None]
-                # the chip's floor holds grime: darker towards its middle, away from the bright rim
-                core = smoothstep(0.4, 1.0, (dpt - e) / np.maximum(dpt, 1e-6))
-                alb[ci] = alb[ci] * (1 - on) + fcolour(tgt) * (1 - 0.18 * core)[:, None] * on
-                metal[ci] = np.maximum(metal[ci], c * (1.0 if fspec(tgt).get("metallic") else 0.0))
-                rough[ci] = rough[ci] * (1 - c) + frough(tgt) * c
-                height[ci] -= 0.03 * c
+                f0 = fcolour(tgt)
+                metal_fin = bool(fspec(fname).get("metallic"))
+                if shape == "burnish":
+                    # the coating rubs thin: a little of the metal under it, and polish
+                    if metal_fin:
+                        k_ = (0.4 * c)[:, None]
+                        alb[ci] = alb[ci] * (1 - k_) + f0 * k_
+                    else:
+                        A_, m_, ws = metal_cover(alb[ci], 0.4 * c, f0)
+                        alb[ci], metal[ci] = A_, np.maximum(metal[ci], m_)
+                    rough[ci] -= 0.15 * c
+                else:
+                    # a chip's floor: dull, matte bare metal, grimier towards its middle; its rim a
+                    # partial texel of metal (metal_cover), never a lighter dielectric
+                    core = smoothstep(0.4, 1.0, (dpt - e) / np.maximum(dpt, 1e-6))
+                    A_, m_, ws = metal_cover(alb[ci], c, f0 * CHIP_F0)
+                    A_ *= (1 - 0.3 * core * c)[:, None]
+                    alb[ci] = A_
+                    metal[ci] = np.maximum(metal[ci], m_) if not metal_fin else metal[ci]
+                    rough[ci] = rough[ci] * (1 - ws) + CHIP_ROUGH * ws
+                    height[ci] -= 0.03 * c
                 inside = np.maximum(hand[ci], rub[ci]) > 0.2
                 got = float((ar * c).sum())
+                n_chips = None
+                if shape != "burnish":
+                    sub[:] = 0
+                    sub[ry - y0, rx - x0] = c > 0.5
+                    n_chips = int(cv2.connectedComponents(sub.astype(np.uint8))[0] - 1)
                 report["finishes"].setdefault(fname, {})["edge_wear"] = {
-                    "coverage_pct": round(100 * got / fa, 3), "target_pct": ew["coverage_pct"],
+                    "shape": shape, "coverage_pct": round(100 * got / fa, 3), "target_pct": ew["coverage_pct"],
                     "in_contact_or_rub_pct": round(100 * float((ar * c * inside).sum()) / max(got, 1e-9), 1),
                     "in_contact_or_rub_min_pct": ew.get("in_contact_or_rub_mask_min_pct"),
+                    "in_aim_view_pct": round(100 * float((ar * c * (az[ci] > 0.5)).sum()) / max(got, 1e-9), 3),
                     "chipped_share_of_edge_band_pct": round(100 * got / max(float(ar[e < band[0] * 2].sum()), 1e-9), 1),
-                    "to": tgt}
+                    "min_size_mm": min_mm if shape != "burnish" else None, "opening_px": kpx if shape != "burnish" else None,
+                    "chips": n_chips, "cluster_threshold": round(cl_thr, 2), "to": tgt}
+
         # polymer burnish on edges is in the polish layer
 
     # ------------------------------------------------------------------ handling polish and burnish
@@ -747,19 +1021,23 @@ def main(argv=None):
                 if not hp:
                     continue
                 rd, am = hp.get("rough_delta", [0, 0]), hp.get("albedo_mult", [1, 1])
-                amt = np.clip(hand[m], 0, 1)
+                # a handled surface is polished across the patch the hand rests on, falling off only at
+                # its rim (the contact mask's median inside the zones is about 0.4; round 1 measured the
+                # proportional polish at -0.026, under half the table's low end)
+                amt = smoothstep(0.05, 0.5, hand[m])
                 if "burnish" in w:
                     amt = np.maximum(amt, 0.5 * convex[m] * (0.3 + 0.7 * drive[m]))
                 var = fbm3(P[m] / 4.0, 2, seed + 111)
                 rough[m] += amt * (rd[1] + (rd[0] - rd[1]) * var)
-                alb[m] *= (1 + amt * (am[0] - 1 + (am[1] - am[0]) * var))[:, None]
+                # where the aim view looks the polish is roughness only (the sight picture keeps its tone)
+                alb[m] *= (1 + amt * (1 - az[m]) * (am[0] - 1 + (am[1] - am[0]) * var))[:, None]
 
     # ------------------------------------------------------------------ carbon
     with Timer("carbon"):
         carbon = np.zeros(N, np.float32)
         if "carbon" in layers:
             for z in cc.get("carbon", []):
-                d = seg_dist(P, z["a"], z["b"])
+                d = zone_dist(z)
                 near = np.nonzero(d < z["radius_mm"])[0]
                 if not len(near):
                     continue
@@ -790,7 +1068,7 @@ def main(argv=None):
         oil = np.zeros(N, np.float32)
         if "oil" in layers:
             for z in cc.get("oil", []):
-                d = seg_dist(P, z["a"], z["b"])
+                d = zone_dist(z)
                 near = np.nonzero(d < z["radius_mm"])[0]
                 if not len(near):
                     continue
@@ -815,6 +1093,7 @@ def main(argv=None):
             grit = fbm3(P[cand] / 0.6, 3, seed + 171)
             dust[cand] = np.clip(dm[cand] * smoothstep(0.35, 0.7, grit + 0.2 * dm[cand]), 0, 1) * ld["max_opacity"]
             dust *= 1 - 0.8 * hand                     # hands wipe it off where they hold
+            dust *= 1 - az                             # and the sight picture is kept clean
             dc = dust[:, None]
             alb = alb * (1 - dc) + np.array(ld["albedo_towards"], np.float32) * dc
             rough = rough * (1 - dust) + ld["rough_towards"] * dust
@@ -840,7 +1119,7 @@ def main(argv=None):
                     ridges = 0.5 + 0.5 * np.sin(2 * np.pi * r[near] / 0.45 + 3 * vnoise3(P[ci] / 2.0, seed + 197))
                     smudge[ci] = np.maximum(smudge[ci], ell * (0.55 + 0.45 * ridges) * hand[ci])
             rough -= 0.07 * smudge * (metal < 0.5)
-            alb *= (1 + 0.03 * smudge)[:, None]
+            alb *= (1 + 0.03 * smudge * (1 - az))[:, None]
 
     # ------------------------------------------------------------------ markings
     with Timer("markings"):
@@ -856,7 +1135,7 @@ def main(argv=None):
                 ImageDraw.Draw(img).text((4 - bbox[0], 4 - bbox[1]), mk["text"], fill=255, font=font)
                 g = np.asarray(img, np.float32) / 255.0
                 g = cv2.GaussianBlur(g, (0, 0), 0.6)
-                c = np.array(mk["center"], np.float32)
+                c = anchor_pt(mk, "center")
                 r_ = np.array(mk["right"], np.float32)
                 r_ /= np.linalg.norm(r_)
                 u_ = np.array(mk["up"], np.float32)
@@ -885,35 +1164,97 @@ def main(argv=None):
 
     # ------------------------------------------------------------------ normals
     with Timer("normal"):
-        # micro amplitude per finish: solved so the composed micro alone has its target median tilt
-        hmap = np.zeros((H, W), np.float32)
+        base_n = nts / np.maximum(np.linalg.norm(nts, axis=2, keepdims=True), 1e-6)
+
+        def build(amps):
+            """The composed normal: the high bake, then (reoriented normal mapping) the relief of every
+            layer with each finish's micro at its amplitude (mm per unit of its high-passed source)."""
+            hmap = np.zeros((H, W), np.float32)
+            hh = height.copy()
+            for fname, (m, h, target) in micro_info.items():
+                hh[m] += amps[fname] * h
+            hmap[idx] = hh
+            du, dv = G.grad(hmap)
+            det = np.stack([-du / np.maximum(tmm, 1e-6), -dv / np.maximum(tmm, 1e-6), np.ones_like(du)], -1)
+            del du, dv, hmap
+            det /= np.linalg.norm(det, axis=2, keepdims=True)
+            t = base_n + np.array([0, 0, 1], np.float32)
+            det *= np.array([-1, -1, 1], np.float32)
+            n_ = t * ((t * det).sum(2, keepdims=True) / np.maximum(t[:, :, 2:3], 1e-6)) - det
+            n_ /= np.maximum(np.linalg.norm(n_, axis=2, keepdims=True), 1e-6)
+            n_[~cov] = (0, 0, 1)
+            return n_
+
+        sig_hp = 1.0 / max(float(np.median(T)), 1e-6)       # finishes.json hp_tilt: 1 mm on the surface
+        wts = seen_w if seen_w is not None and seen_w.sum() > 0 else T ** 2
+
+        def hp_p50(n_img):
+            """Per finish, the (seen-weighted, as gate v2) median high-pass tilt of a normal map."""
+            mean_n = G.blur(n_img, sig_hp)
+            mean_n /= np.maximum(np.linalg.norm(mean_n, axis=2, keepdims=True), 1e-6)
+            hp_ = np.degrees(np.arccos(np.clip((n_img * mean_n).sum(2), -1, 1)))[idx]
+            out = {}
+            for fname, (m, h, target) in micro_info.items():
+                ww = wts[m] if wts[m].sum() > 0 else T[m] ** 2
+                o = np.argsort(hp_[m])
+                cw = np.cumsum(ww[o])
+                out[fname] = float(hp_[m][o][np.searchsorted(cw, 0.5 * cw[-1])])
+            return out, hp_
+
+        # first guess: each finish's micro alone at the middle of its hp_tilt band
         tilt_info = {}
+        amps = {}
         if micro_info:
+            hmap = np.zeros((H, W), np.float32)
             for fname, (m, h, target) in micro_info.items():
                 hmap[idx[0][m], idx[1][m]] = h
             du, dv = G.grad(hmap)
             slope = np.hypot(du[idx], dv[idx]) / np.maximum(T, 1e-6)          # per unit amplitude (mm / mm)
+            del hmap, du, dv
             for fname, (m, h, target) in micro_info.items():
                 med = float(np.median(slope[m])) if len(m) else 0.0
-                amp = math.tan(math.radians(target)) / max(med, 1e-6)
-                amp = min(amp, 0.05)                    # never more than 0.05 mm of relief from a micro source
-                height[m] += amp * h
-                tilt_info[fname] = {"amplitude_mm": round(amp, 5), "unit_slope_median": round(med, 4)}
-        hmap[:] = 0
-        hmap[idx] = height
-        du, dv = G.grad(hmap)
-        sx = -du / np.maximum(tmm, 1e-6)
-        sy = -dv / np.maximum(tmm, 1e-6)
-        det = np.stack([sx, sy, np.ones_like(sx)], -1)
-        det /= np.linalg.norm(det, axis=2, keepdims=True)
-        base = nts / np.maximum(np.linalg.norm(nts, axis=2, keepdims=True), 1e-6)
-        # reoriented normal mapping: base then detail
-        t = base + np.array([0, 0, 1], np.float32)
-        u = det * np.array([-1, -1, 1], np.float32)
-        nrm = t * ((t * u).sum(2, keepdims=True) / np.maximum(t[:, :, 2:3], 1e-6)) - u
-        nrm /= np.maximum(np.linalg.norm(nrm, axis=2, keepdims=True), 1e-6)
-        nrm[~cov] = (0, 0, 1)
-        del hmap, du, dv, sx, sy, det, base, t, u           # full-size temporaries (memory at 4K)
+                amps[fname] = min(math.tan(math.radians(target)) / max(med, 1e-6), MICRO_MAX_MM)
+                tilt_info[fname] = {"target_deg": round(target, 3), "unit_slope_median": round(med, 4),
+                                    "amplitude_mm_first": round(amps[fname], 5)}
+        nrm = build(amps)
+        # The phone samples the normal map after ASTC (the block ArtImportRules.cs ships), which flattens
+        # the finest relief: each finish's amplitude is set again on the decoded map so its seen median
+        # lands in the middle of its band as the gate measures it (round 1 review S3).
+        if micro_info and not a.no_astc_aim:
+            try:
+                import astc
+                block = astc.shipped_blocks(REPO)["_Normal"]
+                tmpd = os.path.join(a.out, ".astc_aim")
+                os.makedirs(tmpd, exist_ok=True)
+                for it in range(2):
+                    src_ = os.path.join(tmpd, "n.png")
+                    pngio.write(src_, G.fill(nrm * 0.5 + 0.5), 8)
+                    astc.roundtrip(src_, os.path.join(tmpd, "n_astc.png"), block, "linear", cache=a.tools_cache)
+                    dec = pngio.to_float(pngio.read(os.path.join(tmpd, "n_astc.png")))[..., :3] * 2 - 1
+                    dec /= np.maximum(np.linalg.norm(dec, axis=2, keepdims=True), 1e-6)
+                    got, _ = hp_p50(dec)
+                    del dec
+                    for fname, (m, h, target) in micro_info.items():
+                        r_ = float(np.clip(target / max(got[fname], 1e-3), 0.5, 2.5))
+                        tilt_info[fname].setdefault("astc_p50_iter", []).append(round(got[fname], 3))
+                        amps[fname] = min(amps[fname] * r_, MICRO_MAX_MM)
+                    nrm = build(amps)
+                pngio.write(src_, G.fill(nrm * 0.5 + 0.5), 8)
+                astc.roundtrip(src_, os.path.join(tmpd, "n_astc.png"), block, "linear", cache=a.tools_cache)
+                dec = pngio.to_float(pngio.read(os.path.join(tmpd, "n_astc.png")))[..., :3] * 2 - 1
+                dec /= np.maximum(np.linalg.norm(dec, axis=2, keepdims=True), 1e-6)
+                got, _ = hp_p50(dec)
+                del dec
+                for fname in micro_info:
+                    tilt_info[fname]["astc_p50_final"] = round(got[fname], 3)
+                    tilt_info[fname]["astc_block"] = block
+                shutil.rmtree(tmpd, ignore_errors=True)
+            except Exception as ex:                    # no encoder (offline, no cache): the PNG's numbers stand
+                log("WARNING ASTC aim skipped: %s" % ex)
+        for fname in micro_info:
+            tilt_info[fname]["amplitude_mm"] = round(amps[fname], 5)
+            tilt_info[fname]["capped"] = bool(amps[fname] >= MICRO_MAX_MM - 1e-9)
+        del base_n
 
     # ------------------------------------------------------------------ pack and write
     with Timer("write"):
@@ -977,28 +1318,23 @@ def main(argv=None):
         for pr in fin.get("pairs", []):
             if pr["a"] in med and pr["b"] in med:
                 (ca, ra), (cb, rb) = med[pr["a"]], med[pr["b"]]
-                la, lb = lab(ca), lab(cb)
-                dl, dr = abs(float(la[0] - lb[0])), abs(ra - rb)
-                dc = float(np.hypot(la[1] - lb[1], la[2] - lb[2]))
-                mins = (pr["min_dLstar"], pr["min_dRough"], pr["min_dChroma"])     # as gate v2 reads them
-                ok = ((mins[0] > 0 and dl >= mins[0]) or (mins[1] > 0 and dr >= mins[1])
-                      or (mins[2] > 0 and dc >= mins[2]) or mins == (0, 0, 0))
-                pairs.append({"a": pr["a"], "b": pr["b"], "dLstar": round(dl, 2), "dRough": round(dr, 3),
-                              "dChroma": round(dc, 2), "passes": bool(ok)})
+                c_ = finish_map.contrast(pr, ca, ra, cb, rb)            # the gate's own test
+                pairs.append({"a": pr["a"], "b": pr["b"], "dLstar": round(c_["dLstar"], 2), "dRough": round(c_["dRough"], 3),
+                              "dChroma": round(c_["dChroma"], 2), "judged": finish_map.judged(pr), "passes": c_["pass"]})
         report["pairs"] = pairs
         report["layer_coverage_pct"] = {k: round(100 * float((v > 0.5).mean()), 3) for k, v in
                                         (("chips", chips), ("scratch", scratch_m), ("carbon", carbon), ("oil", oil),
                                          ("dust", dust / 0.45), ("smudge", smudge), ("markings", marks))}
 
-        def astc(block):
-            tot, s = 0, W
-            while s >= 1:
-                tot += math.ceil(s / block) * math.ceil(s / block) * 16
-                s //= 2
-            return tot / 2 ** 20
-        report["memory_mib"] = {"BaseColor_astc6x6": round(astc(6), 2), "MetallicSmoothness_astc6x6": round(astc(6), 2),
-                                "Normal_astc6x6": round(astc(6), 2), "Normal_astc4x4": round(astc(4), 2),
-                                "total_6x6": round(3 * astc(6), 2), "total_normal_4x4": round(2 * astc(6) + astc(4), 2)}
+        try:
+            import astc as astc_mod
+            blocks = astc_mod.shipped_blocks(REPO)
+            mem = {k[1:] + "_astc" + b: round(astc_mod.memory_bytes(W, H, b) / 2 ** 20, 2)
+                   for k, b in blocks.items() if k in ("_BaseColor", "_MetallicSmoothness", "_Normal")}
+            mem["total_shipped"] = round(sum(mem.values()), 2)
+            report["memory_mib"] = mem
+        except Exception as ex:                        # the import rules moved: say so, do not guess
+            report["memory_mib"] = {"error": str(ex)}
         report["tilt_deg_all_p50_p90"] = [round(float(np.percentile(tilt[cov], q)), 2) for q in (50, 90)]
         report["bake_error_pct"] = man.get("bake_error", {}).get("area_pct")
         TIMES["total"] = round(time.time() - T0, 2)
@@ -1011,7 +1347,7 @@ def main(argv=None):
             e.get("edge_wear", {}).get("coverage_pct", "-")))
     for p in report["pairs"]:
         log("pair %-18s %-18s dL* %5.2f dR %.3f dC %5.2f %s" % (p["a"], p["b"], p["dLstar"], p["dRough"], p["dChroma"],
-                                                                  "ok" if p["passes"] else "FAIL"))
+                                                                  {True: "ok", False: "FAIL", None: "not judged"}[p["passes"]]))
     log("timings %s" % json.dumps(TIMES))
     return report
 
