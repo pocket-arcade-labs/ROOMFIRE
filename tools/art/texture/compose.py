@@ -32,7 +32,8 @@ is physical:
   wear     chipped edge wear: blobs that start at a convex edge (bake edge distance, or high
            curvature on rounded edges) and reach a noisy depth up to the finish's band into the face;
            chip shapes of about 2 mm inside clusters of about 8 mm, weighted by where it rubs (hand
-           contact from HandPoses.json, config rub zones, a little exposure). The chipped area is the
+           contact from HandPoses.json, config rub zones, a little exposure), rare on the faces that
+           look back at the shooter (sheltered, and the sight picture). The chipped area is the
            middle of the finish's edge_wear coverage_pct (lowered towards its low end when the zones
            below cannot hold their share), solved by bisection in two budgets: the
            table's in_contact_or_rub_mask_min_pct plus 10 points inside the contact-or-rub zones, the
@@ -575,6 +576,9 @@ def main(argv=None):
             # families: (angle from the part's axis in radians, lattice spacing mm, half width mm,
             # segment length mm, share of the live probability)
             fams = ((0.0, 1.1, 0.05, 14.0, 1.0), (0.45, 1.7, 0.04, 6.0, 0.35), (-0.38, 1.9, 0.04, 5.0, 0.3))
+            # the lines that cut the coating come in episodes (one drag leaves a bunch of parallel
+            # cuts): about a fifth of the lines overall, half of them inside an episode, few outside
+            episode = smoothstep(0.55, 0.72, warped(P, 9.0, 6.0, seed + 19, 2))
             for i in range(1, len(parts)):
                 m = np.nonzero((pid == i) & (dragm > 0.02))[0]
                 if not len(m):
@@ -586,6 +590,7 @@ def main(argv=None):
                 b2 = np.cross(ax, b1)
                 p, n = P[m], Nm[m]
                 dens = 0.02 + 0.16 * dragm[m]
+                p_deep = 0.08 + 0.5 * episode[m]
                 acc = np.zeros(len(m), np.float32)
                 deep = np.zeros(len(m), np.float32)
                 for fam, (bb, other) in enumerate(((b1, b2), (b2, b1))):
@@ -611,7 +616,7 @@ def main(argv=None):
                         taper = smoothstep(0.0, 0.12, t_) * (1 - smoothstep(lenf - 0.15, lenf, t_))
                         v = wgt * line * live * taper
                         acc = np.maximum(acc, v)
-                        deep = np.maximum(deep, v * (_hash(ci, segi, seed=sd + 67) < 0.2))
+                        deep = np.maximum(deep, v * (_hash(ci, segi, seed=sd + 67) < p_deep))
                 scratch_m[m] = acc
                 deep_m[m] = deep
             for k, fname in enumerate(fid_names):
@@ -619,8 +624,8 @@ def main(argv=None):
                 w = fspec(fname).get("wear", {})
                 sc, sc_poly, rl = w.get("scratches"), w.get("scuffs"), w.get("rub_lines")
                 if sc:
-                    # one in five lines cuts through the coating (the table's 'towards bare metal'
-                    # share); the rest only burnish it: a touch lighter and smoother
+                    # about one in five lines, in episodes, cuts through the coating (the table's
+                    # 'towards bare metal' share); the rest only burnish it: a touch lighter and smoother
                     lo_, hi_ = pct_range(sc.get("albedo"), (0.15, 0.4))
                     tgt = fcolour(w.get("edge_wear", {}).get("to", "bare_aluminium").split(" ")[-1])
                     kd = (lo_ + (hi_ - lo_) * fbm3(P[m] / 3.0, 2, seed + 71)) * deep_m[m]
@@ -653,6 +658,13 @@ def main(argv=None):
             # the table's coverage_pct. Most of an edge stays intact: no outline.
             wgt_all = 0.04 + 0.96 * np.clip(np.maximum(hand, rub) + 0.1 * exposure, 0, 1)
             wgt_all *= 0.75 + 0.25 * (1 - thick)        # thin lips and flanges chip first
+            # faces that look back at the shooter (config compose.shelter_toward, default against the
+            # bore) are sheltered from knocks by the body and the stock, and they are the sight
+            # picture: a charging pull rubs them (polish) more than it chips them
+            sh = np.asarray(cc.get("shelter_toward", [-v for v in cc.get("axes", {}).get("default", [0, 0, 1])]),
+                            np.float32)
+            sh /= max(float(np.linalg.norm(sh)), 1e-6)
+            wgt_all *= 1 - 0.85 * smoothstep(0.3, 0.8, Nm @ sh)
             for k, fname in enumerate(fid_names):
                 ew = fspec(fname).get("wear", {}).get("edge_wear")
                 fm = np.nonzero(fidx == k)[0]
