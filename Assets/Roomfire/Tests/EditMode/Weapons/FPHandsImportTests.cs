@@ -12,11 +12,12 @@ namespace Roomfire.Tests
     /// WeaponSocketTests. HandPoses.json (every weapon's grip, support and reload poses) and the hand pose
     /// solver work in the rig's 'Unity model space of FPHands.fbx'; ViewModelHands puts each forearm at its
     /// pose's position and turns every bone from its bind pose, so the import's bones and skin must be where
-    /// the rig says or every pose lands wrong. FPHands.fbx is a Blender export with the weapons' axes, so it
-    /// took the same half turn about y as them on build #11 (ArtImportRules, DECISIONS 113); nothing else
+    /// the rig says or every pose lands wrong. FPHands.fbx is a Blender export with the weapons' axes and
+    /// importer settings, so it is taken to have had the same half turn about y as them until build #11, and
+    /// ArtImportRules turns it back with them (DECISIONS 113); that is inferred, not measured: nothing else
     /// tests the hands' import. Measured in the rest pose: the imported prefab's own transforms (the poses
     /// are written to instances at runtime, never to the asset) and, independently, each skin's bind poses.
-    /// On a failure the message names the turn or mirror of the rig that fits the import.
+    /// Every message lists each candidate turn or mirror of the rig against the import and the ones that fit.
     /// </summary>
     public sealed class FPHandsImportTests
     {
@@ -53,13 +54,13 @@ namespace Roomfire.Tests
 
         /// <summary>
         /// Each candidate's worst distance between the imported bone positions and the rig's heads with their
-        /// axes scaled by it, as lines for a message, and the index of the best fit.
+        /// axes scaled by it, as lines for a message ending with every candidate within the tolerance.
         /// </summary>
-        private static int Fit(Dictionary<string, Vector3> imported, Dictionary<string, Vector3> heads, out float[] worst, out string report)
+        private static void Fit(Dictionary<string, Vector3> imported, Dictionary<string, Vector3> heads, out float[] worst, out string report)
         {
             worst = new float[Candidates.Length];
             var lines = new List<string>();
-            int best = 0;
+            var fits = new List<string>();
             for (int i = 0; i < Candidates.Length; i++)
             {
                 string at = "";
@@ -68,11 +69,10 @@ namespace Roomfire.Tests
                     float d = (kv.Value - Vector3.Scale(Candidates[i].Axes, heads[kv.Key])).magnitude;
                     if (d >= worst[i]) { worst[i] = d; at = kv.Key; }
                 }
-                if (worst[i] < worst[best]) best = i;
+                if (worst[i] <= Tolerance) fits.Add(Candidates[i].Name);
                 lines.Add($"{Candidates[i].Name} {worst[i] * 1000f:F1} mm (worst {at})");
             }
-            report = string.Join("; ", lines) + $"; best fit: {Candidates[best].Name}";
-            return best;
+            report = string.Join("; ", lines) + "; fits: " + (fits.Count > 0 ? string.Join(", ", fits) : "none");
         }
 
         [Test]

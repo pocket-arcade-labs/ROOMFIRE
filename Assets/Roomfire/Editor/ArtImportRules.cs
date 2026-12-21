@@ -21,12 +21,22 @@ namespace Roomfire.EditorTools
     /// Unity's import of such a file to be (-x, y, z) of the file's coordinates. With the axis conversion
     /// baked in, Unity 6 gives (x, y, -z) instead: the same picture turned half a turn about y, so every
     /// weapon's muzzle pointed back at the eye and the rig's muzzle socket floated 2-44 cm past the butt
-    /// (the build #10 "fires from its back part and you can't see its barrel"). CI's own import measured
-    /// it on build #11 (WeaponSocketTests, WeaponRecoilTests); DECISIONS 113 has the proof. Rather than
-    /// re-export every model and change every tool, the import is turned back here, so Unity's model
-    /// space is the one the files, rig.json, HandPoses.json and the tools all share. The import itself
-    /// is not measured: the turn is fixed. WeaponSocketTests and FPHandsImportTests fail, naming the
-    /// transform that fits, if it is ever wrong again (a Unity upgrade, an importer setting).
+    /// (the build #10 "fires from its back part and you can't see its barrel"). CI's own import had
+    /// measured it on every Unity test run since WeaponSocketTests was added after build #10 (first run
+    /// 6c7ed4c, 2026-12-18), and the failures went unread until build #11's run; DECISIONS 113 has the
+    /// proof. Rather than re-export every model and change every tool, the import is turned back here,
+    /// so Unity's model space is the one the files, rig.json, HandPoses.json and the tools all share.
+    /// The import itself is not measured: the turn is fixed. WeaponSocketTests and FPHandsImportTests
+    /// fail, naming the transforms that fit, if it is ever wrong again (a Unity upgrade, an importer
+    /// setting).
+    ///
+    /// So the exporters' axes are frozen: a change to axis_forward, axis_up or bake_space_transform in
+    /// weapon_from_mesh, build_corvin_ar7 or build_hands must remove this turn in the same change, or
+    /// the models are turned twice. A rebuilt file keeps several top-level nodes (the _LOD0/1/2 layout,
+    /// FPHands' rig and meshes), so Unity gives it an identity root: the turn is about the root and
+    /// leaves the root's own transform alone, and warns if that transform is not identity. Unity builds
+    /// FPHands' Generic Avatar before this runs, so the Avatar may describe the skeleton before the turn;
+    /// nothing reads it (ViewModelHands disables the Animator, which has no controller).
     /// </summary>
     public sealed class ArtImportRules : AssetPostprocessor
     {
@@ -35,8 +45,10 @@ namespace Roomfire.EditorTools
         public const string LightingRoot = "Assets/Roomfire/Resources/Lighting/";
 
         /// <summary>
-        /// Bump whenever what these rules produce changes, so every editor (and CI's cached Library)
-        /// imports the art again. 1: models turned half a turn about y (DECISIONS 113).
+        /// Bump whenever what these rules produce changes, so a local Library imports the art again:
+        /// textures too, since this class also has OnPreprocessTexture. CI imports nearly every asset on
+        /// every run anyway (no .meta files in git, so each checkout's GUIDs are new).
+        /// 1: models turned half a turn about y (DECISIONS 113).
         /// </summary>
         public override uint GetVersion() => 1;
 
@@ -137,6 +149,11 @@ namespace Roomfire.EditorTools
         /// </summary>
         private static void TurnHalfAboutY(Transform root)
         {
+            if (root.localPosition.sqrMagnitude > 1e-8f || Quaternion.Angle(root.localRotation, Quaternion.identity) > 0.01f ||
+                (root.localScale - Vector3.one).sqrMagnitude > 1e-8f)
+                Debug.LogWarning($"ArtImportRules: {root.name}'s import root is not identity (position {root.localPosition}, " +
+                                 $"rotation {root.localEulerAngles}, scale {root.localScale}); the half turn about y assumes it is " +
+                                 "(a file with one top-level node? DECISIONS 113)");
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {
                 if (t == root) continue;

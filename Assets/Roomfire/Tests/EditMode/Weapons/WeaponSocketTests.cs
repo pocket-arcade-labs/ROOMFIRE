@@ -18,8 +18,9 @@ namespace Roomfire.Tests
     /// through the view-model camera, the way ViewModelMotion places it. A model turned round, upside
     /// down, mirrored or in the wrong units, or a socket from the butt, fails here, not on the phone.
     /// CI is the only Unity the project has, so every failure prints the imported LOD0 bounds, and
-    /// <see cref="ImportFitsTheRigUnturned"/> names the turn or mirror that fits a wrong import
-    /// (build #11's was turned half about y: ArtImportRules, DECISIONS 113).
+    /// <see cref="ImportFitsTheRigUnturned"/> names the turns or mirrors that fit a wrong import
+    /// (the import these tests failed on from 6c7ed4c to build #11 was turned half about y:
+    /// ArtImportRules, DECISIONS 113).
     /// </summary>
     public sealed class WeaponSocketTests
     {
@@ -220,10 +221,11 @@ namespace Roomfire.Tests
 
         /// <summary>
         /// The import is the rig's model as built: not turned or mirrored. Scores the import against the rig as
-        /// each candidate turn or mirror of it (<see cref="FitScore"/>) and prints them all with the LOD0 bounds,
-        /// so a wrong import names the transform that fits it: build #11's fitted "turned half about y" on all
-        /// six (DECISIONS 113). Only a weapon with parts on one side (CorvinAR7) tells a mirror in x from the
-        /// model as built; on the others the two score alike.
+        /// each candidate turn or mirror of it (<see cref="FitScore"/>) and prints them all with the LOD0 bounds
+        /// and every candidate that fits (score at most 1), so a wrong import names the transforms that fit it.
+        /// A weapon without parts on one side barely tells a mirror in x from the model as built, or a mirror in
+        /// z from a half turn about y: on build #11's import the half turn fitted all six and the model as built
+        /// none, and a mirror in z fitted too on all but the CorvinAR7 and the MorrowM60R (DECISIONS 113).
         /// </summary>
         [Test]
         public void ImportFitsTheRigUnturned([ValueSource(nameof(Weapons))] string name)
@@ -233,15 +235,15 @@ namespace Roomfire.Tests
             var b = BoundsOf(verts);
             var scores = new float[Candidates.Length];
             var lines = new List<string>();
-            int best = 0;
+            var fits = new List<string>();
             for (int i = 0; i < Candidates.Length; i++)
             {
                 scores[i] = FitScore(model, rig, verts, b, Candidates[i].Axes, out var detail);
-                if (scores[i] < scores[best]) best = i;
+                if (scores[i] <= 1f) fits.Add(Candidates[i].Name);
                 lines.Add($"{Candidates[i].Name} {scores[i]:F2} ({detail})");
             }
             string report = $"{name}: imported LOD0 bounds {Describe(b)}; fit to the rig (1 = at the tolerance): " +
-                            string.Join("; ", lines) + $"; best fit: {Candidates[best].Name}";
+                            string.Join("; ", lines) + "; fits: " + (fits.Count > 0 ? string.Join(", ", fits) : "none");
             TestContext.WriteLine(report);
             Assert.That(scores[0], Is.LessThanOrEqualTo(1f), report);
         }
