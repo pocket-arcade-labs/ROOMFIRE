@@ -97,6 +97,7 @@ namespace Roomfire.UI
         /// <summary>Edge flash alone, for damage with no direction (the player's own, or an unknown source).</summary>
         public void Flash(float damage, float now)
         {
+            if (!DamageFeedback.CanRestartFlash(now - _flashAt, AccessibilitySettings.ReduceFlashing)) return;
             if (DamageFeedback.FlashAlpha(now - _flashAt, _flashDamage) > DamageFeedback.FlashAlpha(0f, damage)) return;
             _flashAt = now;
             _flashDamage = damage;

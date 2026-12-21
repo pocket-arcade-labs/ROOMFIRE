@@ -159,6 +159,28 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void ReduceFlashingRestartsTheEdgeFlashAtMostThreeTimesASecond()
+        {
+            Assert.That(DamageFeedback.CanRestartFlash(0.05f, false), Is.True);
+            Assert.That(DamageFeedback.CanRestartFlash(0.05f, true), Is.False);
+            Assert.That(DamageFeedback.CanRestartFlash(0.33f, true), Is.False);
+            Assert.That(DamageFeedback.CanRestartFlash(0.34f, true), Is.True);
+            Assert.That(DamageFeedback.CanRestartFlash(float.PositiveInfinity, true), Is.True);
+            // Hits every 0.1 s for 3 s: at most 3 starts in any second.
+            float last = float.NegativeInfinity;
+            var starts = new System.Collections.Generic.List<float>();
+            for (int i = 0; i < 30; i++)
+            {
+                float now = i * 0.1f;
+                if (!DamageFeedback.CanRestartFlash(now - last, true)) continue;
+                last = now;
+                starts.Add(now);
+            }
+            for (int i = 0; i < starts.Count; i++)
+                Assert.That(starts.FindAll(t => t >= starts[i] && t < starts[i] + 1f).Count, Is.LessThanOrEqualTo(3));
+        }
+
+        [Test]
         public void HapticGrowsWithDamage()
         {
             Assert.That(DamageFeedback.HapticIntensity(0f), Is.EqualTo(0.4f).Within(1e-5f));

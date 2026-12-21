@@ -59,6 +59,14 @@ namespace Roomfire.Core
             return 1f - (age - ArcHoldSeconds) / (ArcSeconds - ArcHoldSeconds);
         }
 
+        /// <summary>
+        /// Whether a hit <paramref name="sinceLast"/> seconds after the edge flash last started may start it
+        /// again. With reduce flashing at most 3 starts a second (WCAG 2.3.1), as the muzzle flash
+        /// (MuzzleFlash.ReduceMinOnsetGap, DECISIONS 108): a stream of hits keeps one flash fading.
+        /// </summary>
+        public static bool CanRestartFlash(float sinceLast, bool reduceFlashing) =>
+            !reduceFlashing || !(sinceLast < MuzzleFlash.ReduceMinOnsetGap);
+
         /// <summary>Edge-flash opacity <paramref name="age"/> seconds after a hit of <paramref name="damage"/>.</summary>
         public static float FlashAlpha(float age, float damage)
         {
