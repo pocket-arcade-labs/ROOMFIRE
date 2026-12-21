@@ -378,3 +378,11 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - Device builds start only once Unity's own editor and play-mode tests pass
   on the same tree, so a build sent for testing can no longer carry a
   failure those tests already found.
+- Art pipeline v2 tools (round 1 review): weapon wear is written as metal
+  showing through by coverage, never as a lighter coating, and is kept out
+  of what the sights show; scratches are long fine lines along each part;
+  the quality gate measures metal the same way and draws its seen weights
+  as a texture; the review board adds close-ups of the sight picture and
+  the ejection port and the bake's worst UV islands; the part kit lays out
+  UVs at a set texel density, keeps low-poly slivers rare and runs two
+  receiver halves through the whole chain.

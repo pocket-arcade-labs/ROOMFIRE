@@ -3481,3 +3481,47 @@ Format: date — decision — why.
     - The preview measures text per word for its gates (a browser hangs a
       wrapped line's closing space past a right-aligned label's edge, where
       TextCore draws nothing).
+
+117. **2026-12-21 — Art pipeline v2, round 1 review: how wear is written into
+    the maps, the micro's ship path, and in-room readability.** From the
+    techart and tools reviews of the pipeline v2 foundation (plan B1).
+    - Wear is metal by coverage, never a lighter coating. A cut scratch or a
+      chip that covers a share c of a texel is written as metallic near 1
+      with a dark albedo, chosen so the RoomfireWeapon shader's diffuse
+      (0.96 A (1 - m)) stays the coating's and its F0 (lerp(0.04, A, m)) is
+      0.04 + c (F0_metal - 0.04) (compose.py metal_cover). A burnish line
+      changes roughness only. Chips are at least 0.6 mm and 2.5 texels,
+      dull (F0 x 0.6, roughness 0.5) and darker towards the floor. The
+      earlier lightened scratches and full-metal chips read as white dashes
+      in the room.
+    - Gate v2 reads metal on a coating the same way: as coverage from F0,
+      not as texels with metallic over 0.5 (which counted every scratched
+      texel as bare metal and failed the bolt carrier at 6.3 %).
+    - Known limit: at a far mip the metallic workflow cannot hold a dark
+      diffuse under a bright F0, so worn texels average to a faint haze in
+      proportion to their coverage. Keep cut coverage small (the test bed:
+      0.032 % of the anodised surface cut, 0.49 % chipped).
+    - Nothing wears, polishes or gathers dust in the sight picture: gate
+      v2 writes the aim view's seen weights and its sight-picture zone as a
+      texture (quality_gate_v2.py --write-seen), and the composer keeps
+      every texel the aim view shows, grown 1.5 mm, out of the wear
+      (aim_clean on the test bed: mean |dL*| 0.0, metal 0.0).
+    - The micro ships in the normal map. Its relief is composed at the
+      amplitude that puts each finish's seen-weighted median tilt in the
+      middle of its hp_tilt band after the ASTC 6x6 block ArtImportRules
+      ships (two round trips through astcenc), at most 0.05 mm. The detail
+      mask id in MetallicSmoothness.B is written but RoomfireWeapon does not
+      read it; plan B1's shader items (4x4 normals, 40.3 MiB for the
+      weapons' maps; specular anti-aliasing; the detail normal on every
+      tier) are game-side and wait for Unity and a device.
+    - In-room readability: the absolute bar (weapon p90 L* at least 30) is a
+      lighting outcome and stays a reported Phase C target. The gate asks
+      for highlights (weapon L* p99 - p50 at least 12 on the pinned room) and
+      for judged finish pairs apart on screen. The test bed's 14.7 that set
+      the 12 came from the white dashes this round removed: with the
+      finish-correct maps it measures 11.6, the same as the v1 CorvinAR7 the
+      audit called a near-black cut-out, because the highlights come from
+      the mesh's edges, not from the maps. The bar stays at 12. No asset
+      passes it yet: the v1 mesh cannot, and the chain test's two receiver
+      halves (no sights, 4.9 % of the screen) measure 9.0. The first pass
+      has to be the rebuilt CorvinAR7 (B2), with its edge breaks.
