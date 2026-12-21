@@ -17,6 +17,9 @@ namespace Roomfire.Tests
     /// right way up and not mirrored, and the hip pose keeping the muzzle on a 16:9 and a 19.5:9 screen
     /// through the view-model camera, the way ViewModelMotion places it. A model turned round, upside
     /// down, mirrored or in the wrong units, or a socket from the butt, fails here, not on the phone.
+    /// CI is the only Unity the project has, so every failure prints the imported LOD0 bounds, and
+    /// <see cref="ImportFitsTheRigUnturned"/> names the turn or mirror that fits a wrong import
+    /// (build #11's was turned half about y: ArtImportRules, DECISIONS 113).
     /// </summary>
     public sealed class WeaponSocketTests
     {
@@ -77,6 +80,9 @@ namespace Roomfire.Tests
             return b;
         }
 
+        private static string Describe(Bounds b) =>
+            $"min ({b.min.x:F4}, {b.min.y:F4}, {b.min.z:F4}) max ({b.max.x:F4}, {b.max.y:F4}, {b.max.z:F4})";
+
         private static float Nearest(List<Vector3> points, Vector3 p)
         {
             float best = float.MaxValue;
@@ -116,26 +122,28 @@ namespace Roomfire.Tests
             var verts = Lod0(model, name);
             var b = BoundsOf(verts);
             var muzzle = V(rig.muzzle);
+            string lod0 = $"; imported LOD0 bounds {Describe(b)}, muzzle socket ({muzzle.x:F4}, {muzzle.y:F4}, {muzzle.z:F4})";
 
             // Units: the imported model is as long as the builder measured it (a centimetre or inch import
             // is 100 or 39 times off).
-            Assert.That(b.size.z, Is.EqualTo(rig.lengthM).Within(0.005f), $"{name}: imported length {b.size.z:F4} m, rig says {rig.lengthM:F4} m");
+            Assert.That(b.size.z, Is.EqualTo(rig.lengthM).Within(0.005f), $"{name}: imported length {b.size.z:F4} m, rig says {rig.lengthM:F4} m" + lod0);
             // Turned round: the muzzle socket is on the mesh's front face (+z), not 0.2-1.1 m away at the butt.
-            Assert.That(Mathf.Abs(muzzle.z - b.max.z), Is.LessThan(0.003f), $"{name}: muzzle z {muzzle.z:F4} vs mesh front {b.max.z:F4} (rear {b.min.z:F4})");
-            Assert.That(muzzle.x, Is.InRange(b.min.x, b.max.x), name + ": muzzle x outside the mesh");
-            Assert.That(muzzle.y, Is.InRange(b.min.y, b.max.y), name + ": muzzle y outside the mesh");
+            Assert.That(Mathf.Abs(muzzle.z - b.max.z), Is.LessThan(0.003f), $"{name}: muzzle z {muzzle.z:F4} vs mesh front {b.max.z:F4} (rear {b.min.z:F4})" + lod0);
+            Assert.That(muzzle.x, Is.InRange(b.min.x, b.max.x), name + ": muzzle x outside the mesh" + lod0);
+            Assert.That(muzzle.y, Is.InRange(b.min.y, b.max.y), name + ": muzzle y outside the mesh" + lod0);
             // Upside down: the socket on the bore sits on the barrel's end (within 14 mm on all six); with
             // the model flipped it is 30-61 mm from any vertex.
             float gap = Nearest(verts, muzzle);
-            Assert.That(gap, Is.LessThan(0.02f), $"{name}: nearest vertex {gap * 1000f:F1} mm from the muzzle socket");
+            Assert.That(gap, Is.LessThan(0.02f), $"{name}: nearest vertex {gap * 1000f:F1} mm from the muzzle socket" + lod0);
 
             if (rig.eject != null && rig.eject.Length == 3)
             {
                 var e = V(rig.eject);
-                Assert.That(e.z, Is.InRange(b.min.z, muzzle.z), name + ": ejection port not between butt and muzzle");
-                Assert.That(e.x, Is.GreaterThanOrEqualTo(-0.002f), name + ": ejection port on the left");
+                string port = $"; ejection port ({e.x:F4}, {e.y:F4}, {e.z:F4})" + lod0;
+                Assert.That(e.z, Is.InRange(b.min.z, muzzle.z), name + ": ejection port not between butt and muzzle" + port);
+                Assert.That(e.x, Is.GreaterThanOrEqualTo(-0.002f), name + ": ejection port on the left" + port);
                 float eg = Nearest(verts, e);
-                Assert.That(eg, Is.LessThan(0.015f), $"{name}: ejection port {eg * 1000f:F1} mm from the receiver");
+                Assert.That(eg, Is.LessThan(0.015f), $"{name}: ejection port {eg * 1000f:F1} mm from the receiver" + port);
             }
         }
 
@@ -158,13 +166,84 @@ namespace Roomfire.Tests
                     var node = Find(model.transform, t => t.name == part.node);
                     Assert.IsNotNull(node, $"{name}: no node {part.node} for part {part.name}");
                     var b = BoundsOf(Vertices(model, node));
+                    string where = $"; {part.name} bounds {Describe(b)}, pivot ({part.pivot[0]:F4}, {part.pivot[1]:F4}, {part.pivot[2]:F4}); " +
+                                   $"imported LOD0 bounds {Describe(BoundsOf(Lod0(model, name)))}";
                     Assert.That(Mathf.Sign(b.center.x), Is.EqualTo(Mathf.Sign(part.pivot[0])),
-                        $"{name}: {part.name} centre x {b.center.x:F4}, pivot x {part.pivot[0]:F4}: the model is mirrored");
-                    Assert.That(b.center.x, Is.EqualTo(part.pivot[0]).Within(0.005f), $"{name}: {part.name} is not at its pivot's side");
+                        $"{name}: {part.name} centre x {b.center.x:F4}, pivot x {part.pivot[0]:F4}: the model is mirrored" + where);
+                    Assert.That(b.center.x, Is.EqualTo(part.pivot[0]).Within(0.005f), $"{name}: {part.name} is not at its pivot's side" + where);
                     checkedParts++;
                 }
             }
             if (checkedParts == 0) Assert.Ignore("no weapon is built in parts with a part on one side");
+        }
+
+        /// <summary>The ways an import can be the rig's model turned or mirrored: each scales the model's axes.</summary>
+        private static readonly (string Name, Vector3 Axes)[] Candidates =
+        {
+            ("as built (identity)", new Vector3(1f, 1f, 1f)),
+            ("turned half about y", new Vector3(-1f, 1f, -1f)),
+            ("mirrored in x", new Vector3(-1f, 1f, 1f)),
+            ("mirrored in z", new Vector3(1f, 1f, -1f)),
+            ("point inversion", new Vector3(-1f, -1f, -1f)),
+        };
+
+        /// <summary>
+        /// How well the import fits the rig's model with its axes scaled by <paramref name="axes"/>: the worst
+        /// of the rig's expectations, each miss over its tolerance (1 = at the tolerance): the muzzle socket on
+        /// the mesh's front face (3 mm) and on the barrel's end (nearest vertex, 20 mm), the ejection port on
+        /// the receiver (15 mm), each part built on one side on that side (centre x at its pivot's, 5 mm).
+        /// </summary>
+        private static float FitScore(GameObject model, Rig rig, List<Vector3> verts, Bounds b, Vector3 axes, out string detail)
+        {
+            var parts = new List<string>();
+            float worst = 0f;
+            void Miss(string what, float metres, float tolerance)
+            {
+                worst = Mathf.Max(worst, metres / tolerance);
+                parts.Add($"{what} {metres * 1000f:F1} mm");
+            }
+            var muzzle = Vector3.Scale(axes, V(rig.muzzle));
+            Miss("front", Mathf.Abs(muzzle.z - (axes.z > 0f ? b.max.z : b.min.z)), 0.003f);
+            Miss("muzzle", Nearest(verts, muzzle), 0.02f);
+            if (rig.eject != null && rig.eject.Length == 3) Miss("port", Nearest(verts, Vector3.Scale(axes, V(rig.eject))), 0.015f);
+            if (rig.parts != null)
+                foreach (var part in rig.parts)
+                {
+                    if (part.pivot == null || part.pivot.Length != 3 || Mathf.Abs(part.pivot[0]) < 0.005f) continue;
+                    var node = Find(model.transform, t => t.name == part.node);
+                    if (node == null) continue;
+                    Miss(part.name, Mathf.Abs(BoundsOf(Vertices(model, node)).center.x - axes.x * part.pivot[0]), 0.005f);
+                }
+            detail = string.Join(", ", parts);
+            return worst;
+        }
+
+        /// <summary>
+        /// The import is the rig's model as built: not turned or mirrored. Scores the import against the rig as
+        /// each candidate turn or mirror of it (<see cref="FitScore"/>) and prints them all with the LOD0 bounds,
+        /// so a wrong import names the transform that fits it: build #11's fitted "turned half about y" on all
+        /// six (DECISIONS 113). Only a weapon with parts on one side (CorvinAR7) tells a mirror in x from the
+        /// model as built; on the others the two score alike.
+        /// </summary>
+        [Test]
+        public void ImportFitsTheRigUnturned([ValueSource(nameof(Weapons))] string name)
+        {
+            if (!Load(name, out var model, out var rig)) Assert.Ignore(name + " is not built");
+            var verts = Lod0(model, name);
+            var b = BoundsOf(verts);
+            var scores = new float[Candidates.Length];
+            var lines = new List<string>();
+            int best = 0;
+            for (int i = 0; i < Candidates.Length; i++)
+            {
+                scores[i] = FitScore(model, rig, verts, b, Candidates[i].Axes, out var detail);
+                if (scores[i] < scores[best]) best = i;
+                lines.Add($"{Candidates[i].Name} {scores[i]:F2} ({detail})");
+            }
+            string report = $"{name}: imported LOD0 bounds {Describe(b)}; fit to the rig (1 = at the tolerance): " +
+                            string.Join("; ", lines) + $"; best fit: {Candidates[best].Name}";
+            TestContext.WriteLine(report);
+            Assert.That(scores[0], Is.LessThanOrEqualTo(1f), report);
         }
 
         [Test]
