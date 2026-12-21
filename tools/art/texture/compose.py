@@ -638,6 +638,16 @@ def main(argv=None):
             bw = band[0] + (band[1] - band[0]) * fbm3(P[m] / 6.0, 2, seed + 5)
             conv_band[m] = 1 - smoothstep(0.35 * bw, bw, edge[m, 0])
         conv_curv = smoothstep(0.25, 1.0, curv[:, 0]) * smoothstep(0.08, 0.5, curv[:, 1] + 0.05)
+        # Rounded edges (opt-in, compose.edge_wear_round {"h": [h_min, h_full] 1/mm, "parts": [...]}): a
+        # radius-3 slide edge has a mean curvature near 0.17 /mm, under conv_curv's thresholds and far
+        # from any feature edge, so no wear ever started there (WaspVK9 round 2 review: edge wear 0.13 %
+        # against the table's 1-4 %). The high's mid-scale curvature drives the edge wear on them.
+        conv_round = np.zeros(N, np.float32)
+        ewr = cc.get("edge_wear_round")
+        if ewr:
+            h0, h1 = ewr.get("h", [0.06, 0.25])
+            inr = np.isin(pid, [parts.index(q) for q in ewr.get("parts", parts[1:]) if q in parts])
+            conv_round = (smoothstep(h0, h1, curv[:, 1]) * inr).astype(np.float32)
         convex = np.clip(np.maximum(conv_band, conv_curv), 0, 1)
         convex_wide = 1 - smoothstep(0.5, 2.5, edge[:, 0])            # within about 2 mm of a convex edge
         concave = np.maximum(1 - smoothstep(0.2, 1.2, edge[:, 1]), smoothstep(0.3, 1.2, -curv[:, 1]))
@@ -940,7 +950,7 @@ def main(argv=None):
                 band = ew.get("band_mm", [0.3, 1.0])
                 # distance from a convex edge: the feature edges', or on rounded edges the detector
                 # does not see, how far the curvature is from sharp
-                ed = np.minimum(edge[fm, 0], (1 - conv_curv[fm]) * band[1] * 3)
+                ed = np.minimum(edge[fm, 0], (1 - np.maximum(conv_curv[fm], conv_round[fm])) * band[1] * 3)
                 ci = fm[ed < band[1]]
                 e = ed[ed < band[1]]
                 fa = float((T[fm] ** 2).sum())
@@ -1363,6 +1373,17 @@ def main(argv=None):
             tilt_info[fname]["amplitude_mm"] = round(amps[fname], 5)
             tilt_info[fname]["capped"] = bool(amps[fname] >= micro_cap(fname) - 1e-9)
         del base_n
+
+    # ------------------------------------------------------------------ cavity darkening (per asset)
+    # compose.cavity_darken [{"parts": [...], "amount": a}]: the fine occlusion (ao.png R, the bake's
+    # smallest radius) darkens the albedo in the listed parts' pockets, so a checkered field reads as
+    # dark diamond pockets round lighter lands (WaspVK9 round 2 review: soft noisy bumps); the normal map
+    # alone shows them only where the light grazes.
+    for cd in cc.get("cavity_darken", []):
+        inp = np.isin(pid, [parts.index(q) for q in cd["parts"] if q in parts])
+        occf = np.clip(1.0 - ao[:, 0], 0.0, 1.0)
+        alb *= (1.0 - float(cd.get("amount", 0.5)) * smoothstep(0.05, 0.6, occf) * inp)[:, None]
+        report.setdefault("cavity_darken", []).append({"parts": cd["parts"], "texels": int((inp & (occf > 0.2)).sum())})
 
     # ------------------------------------------------------------------ pack and write
     with Timer("write"):
