@@ -163,8 +163,14 @@ def main(argv=None):
     else:                                               # pragma: no cover (labels from before round 1)
         pu = pv = np.zeros((H, W), np.float32)
         pw = np.zeros((H, W), np.float32)
-    pr = np.isin(region, ["palm", "patch"]) & cov
-    pw = pw * pr
+    # round 2: the print also runs onto the finger sides (fourchettes), as the reference glove's does, and
+    # its weight is feathered 1.5 mm inside the printed regions instead of being cut by their face-constant
+    # labels (the round 2 review: stepped, pasted-rectangle borders on the palm heel)
+    pr = np.isin(region, ["palm", "patch", "fourchette"]) & cov
+    ft = max(0.75 / float(np.median(tm[cov])), 1.0)
+    pr_in = cv2.erode(pr.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=int(round(ft))) > 0
+    pr_soft = cv2.GaussianBlur(pr_in.astype(np.float32), (0, 0), ft) * pr
+    pw = pw * pr_soft
     # the coordinates are vertex-interpolated: where one face spans two parts they jump; such texels have
     # a coordinate gradient far from 1 mm per mm and are faded too
     gu = np.hypot(*np.gradient(pu)) / np.maximum(tm, 1e-6)
@@ -182,9 +188,13 @@ def main(argv=None):
     k = cell * pw * (1 - 0.6 * worn)
     land = (1 - cell) * pw
     pf = W8.get("print", "glove_grip_print_coyote")
-    alb = alb * (1 - k[..., None]) + rgb(pf) * (1 + 0.10 * broad[..., None]) * k[..., None]
+    # round 2: the relief is 0.22 mm (was 0.09: gone at phone scale, review) on a softened cell profile, so
+    # the lands catch the key light; the ink is 0.85 of the print colour (cells about 5.5 L* under the
+    # lands, brief: 6 or less)
+    alb = alb * (1 - 0.85 * k[..., None]) + rgb(pf) * (1 + 0.10 * broad[..., None]) * 0.85 * k[..., None]
     rough = rough + 0.07 * k - 0.05 * land
-    height += -0.09 * k
+    cell_soft = np.clip(0.5 + (half_c * 1.08 - dcell) / np.maximum(aa, 0.12), 0, 1)
+    height += -0.22 * cell_soft * pw * (1 - 0.6 * worn)
     Lp = lstar(np.clip(alb, 0, 1))
     full = pw > 0.9
     if (full & (k > 0.8)).any() and (full & (land > 0.9)).any():
@@ -224,8 +234,9 @@ def main(argv=None):
     # ------------------------------------------------------------------ polish (synthetic leather)
     lea = np.isin(region, ["palm", "patch", "tipwrap"]) & cov
     touch = cv2.GaussianBlur(np.clip(contact[..., 0] + contact[..., 1] + 0.5 * contact[..., 2], 0, 1), (0, 0), 6)
-    tip = (region == "tipwrap") * 0.5
-    pol = np.clip(touch * 1.4 + tip, 0, 1) * lea * (0.5 + 0.5 * noise((H, W), 20, a.seed + 7))
+    # round 2: the fingertips are no longer polished on top of the leather's own smoothness (with the
+    # paler leather it made a bright disc on every tip, the review's 'stickers')
+    pol = np.clip(touch * 1.4, 0, 1) * lea * (0.5 + 0.5 * noise((H, W), 20, a.seed + 7))
     rough -= 0.08 * pol
     alb *= (1 - 0.06 * pol)[..., None]
 
@@ -254,6 +265,38 @@ def main(argv=None):
     alb *= (1 + 0.10 * crown - 0.06 * trough)[..., None]
     rough += 0.03 * crown
 
+    # ------------------------------------------------------------------ region borders, antialiased
+    # round 2: the regions come from face-constant labels at one texel per sample, so a border between two
+    # finishes stepped by about 1 mm (review nit); a narrow band along every border is blended with its
+    # blur (the floaters' outlines are real edges in the normal map and keep theirs)
+    fid = mask("finish_id.png").astype(np.int32)
+    edge = (cv2.dilate(fid.astype(np.uint8), np.ones((3, 3), np.uint8)) != cv2.erode(fid.astype(np.uint8), np.ones((3, 3), np.uint8))) & cov
+    # sized in mm, not texels (sigma 1 texel at 2048): at 1K a texel-sized band covered twice the area and
+    # took 0.6 L* out of the narrow pad and rib panels
+    sg = max(0.5, edge.shape[0] / 2048.0)
+    band = cv2.GaussianBlur(edge.astype(np.float32), (0, 0), sg)
+    band = np.clip(band * 2.0, 0, 1) * cov
+    covf = cov.astype(np.float32)
+    ab = cv2.GaussianBlur((alb * covf[..., None]).astype(np.float32), (0, 0), sg) / np.maximum(cv2.GaussianBlur(covf, (0, 0), sg), 1e-4)[..., None]
+    alb = alb * (1 - band[..., None]) + ab * band[..., None]
+    rb_ = cv2.GaussianBlur((rough * covf).astype(np.float32), (0, 0), sg) / np.maximum(cv2.GaussianBlur(covf, (0, 0), sg), 1e-4)
+    rough = rough * (1 - band) + rb_ * band
+
+    # ------------------------------------------------------------------ tip wrap: the same value as the back
+    # round 2 (review: elliptical stickers on the tips): the wrap's leather takes the back panel's albedo
+    # (within 1 L*, its hue kept) and the rough end of the leather range, so the wrap reads by its seam's
+    # relief, not as a paler cap
+    tw_m = (region == "tipwrap") & cov
+    bk_m = (region == "back") & cov
+    if tw_m.any() and bk_m.any():
+        Lnow = lstar(np.clip(alb, 0, 1))
+        dl = float(np.median(Lnow[tw_m]) - np.median(Lnow[bk_m]) - 1.0)
+        # L* ~ 116 Y^(1/3): scale the albedo by ((L - dl + 16) / (L + 16))^3
+        fac = ((np.median(Lnow[tw_m]) - dl + 16.0) / (np.median(Lnow[tw_m]) + 16.0)) ** 3
+        alb = np.where(tw_m[..., None], alb * fac, alb)
+        rough = np.where(tw_m, np.maximum(rough, 0.68), rough)
+        rep["tipwrap_minus_back_Lstar"] = round(float(np.median(lstar(np.clip(alb, 0, 1))[tw_m]) - np.median(Lnow[bk_m])), 1)
+
     # ------------------------------------------------------------------ stitches (last: thread over all)
     th = W8.get("threads", {})
     t_rgb = np.where(sleeve[..., None], rgb(th.get("sleeve", "sleeve_thread")), rgb(th.get("glove", "stitch_thread_coyote")))
@@ -275,11 +318,19 @@ def main(argv=None):
     st = across * along * (glove | sleeve) * (np.abs(seam_d) < 1.0)
     holes = (1 - ss(0.0, 0.08, np.minimum(ph, 1 - ph))) * across
     tcol = t_rgb * (0.92 + 0.12 * along * (0.8 + 0.4 * hash1(nst, 4.0)))[..., None] * (1 - 0.15 * gr)[..., None]
-    alb = alb * (1 - 0.85 * st[..., None]) + tcol * 0.85 * st[..., None]
+    # round 2: the tip wrap's seam is relief only (no thread colour: the review's outlined discs), and the
+    # sleeve's thread is lifted 8 % with a shallower groove and no needle holes: its -1.6 L* in the map
+    # rendered as black dashes once the groove's shading and occlusion added to it
+    near_tip = cv2.dilate(((region == "tipwrap") & cov).astype(np.uint8), np.ones((3, 3), np.uint8),
+                          iterations=max(int(round(1.5 / float(np.median(tm[cov])))), 1)) > 0
+    st_col = st * ~near_tip
+    tcol = tcol * np.where(sleeve, 1.08, 1.0)[..., None]
+    alb = alb * (1 - 0.85 * st_col[..., None]) + tcol * 0.85 * st_col[..., None]
     rough = rough * (1 - st) + 0.72 * st
     groove_ch = (1 - ss(0.25, 0.75, np.abs(seam_d))) * (glove | sleeve)
-    height += (0.10 * st * np.sqrt(np.clip(1 - (np.abs(seam_d) / 0.25) ** 2, 0, 1) + 0.2) - 0.06 * groove_ch
-               - 0.05 * holes * (glove | sleeve))
+    gdep = np.where(sleeve, 0.03, 0.06)
+    height += (0.10 * st * np.sqrt(np.clip(1 - (np.abs(seam_d) / 0.25) ** 2, 0, 1) + 0.2) - gdep * groove_ch
+               - 0.05 * holes * glove)
 
     # ------------------------------------------------------------------ height into the normal map
     hb = cv2.GaussianBlur(height, (0, 0), 0.6)
