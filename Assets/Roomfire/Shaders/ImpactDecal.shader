@@ -5,8 +5,6 @@
 // what is there, darker where the relief turns away from the light, cracks or is covered in soot, and adds
 // only what the shot laid bare (plaster, chipped wood, bright steel):
 //     frame = add + frame * keep        Blend One OneMinusSrcAlpha, 1 - keep in alpha
-// (Blend One SrcAlpha with keep itself is the same sum, but in the pictures our tests draw with Mesa's
-// software renderer that form was stored without its sRGB encoding: nearly black holes.)
 // The crater is parallax: eight steps along the eye's ray through the depth map, then the light of the
 // room on its normal, its own shadow, and less light the deeper it goes.
 //

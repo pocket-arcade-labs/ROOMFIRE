@@ -16,6 +16,9 @@ namespace Roomfire.Tests.Art
     /// A plain room seen by the game's own world camera, light and materials, for tests that print pictures of
     /// what the game draws, the way UiV2SnapshotTests prints the UI (tools/ui/fetch_snapshots.py decodes them).
     /// It plays at 30 fixed steps a second whatever the renderer's speed; only the pictures are drawn large.
+    /// Drawn in floats and encoded here: into an sRGB texture, the OpenGL editor these tests run in blends
+    /// see-through things without the encoding, and dust and plaster come out nearly black. Phones (Metal,
+    /// Vulkan) blend in linear light, as these pictures do.
     /// Without a graphics device the tests are inconclusive.
     /// </summary>
     public abstract class ArtScene : IPrebuildSetup
@@ -60,8 +63,8 @@ namespace Roomfire.Tests.Art
             var root = Keep(new GameObject(GetType().Name)).transform;
             Eye = ArRig.Create(root).WorldCamera;
             foreach (var look in Eye.GetComponents<EditorLookCamera>()) look.enabled = false;
-            _large = Keep(new RenderTexture(Size.x, Size.y, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 });
-            _small = Keep(new RenderTexture(Size.x / 20, Size.y / 20, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB));
+            _large = Keep(new RenderTexture(Size.x, Size.y, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear) { antiAliasing = 4 });
+            _small = Keep(new RenderTexture(Size.x / 20, Size.y / 20, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear));
             Eye.targetTexture = _small;
             Eye.fieldOfView = 46f;
 
@@ -121,15 +124,23 @@ namespace Roomfire.Tests.Art
         {
             Eye.targetTexture = _large;
             Eye.Render();
-            var tex = new Texture2D(Size.x, Size.y, TextureFormat.RGB24, false);
+            var light = new Texture2D(Size.x, Size.y, TextureFormat.RGBAHalf, false, true);
             var prev = RenderTexture.active;
             RenderTexture.active = _large;
-            tex.ReadPixels(new Rect(0, 0, Size.x, Size.y), 0, 0);
-            tex.Apply();
+            light.ReadPixels(new Rect(0, 0, Size.x, Size.y), 0, 0);
             RenderTexture.active = prev;
             Eye.targetTexture = _small;
+            var px = light.GetPixels();
+            Object.Destroy(light);
+            var bytes = new Color32[px.Length];
+            for (int i = 0; i < px.Length; i++) bytes[i] = new Color32(Byte(px[i].r), Byte(px[i].g), Byte(px[i].b), 255);
+            var tex = new Texture2D(Size.x, Size.y, TextureFormat.RGB24, false);
+            tex.SetPixels32(bytes);
+            tex.Apply();
             return tex;
         }
+
+        private static byte Byte(float linear) => (byte)Mathf.RoundToInt(Mathf.LinearToGammaSpace(Mathf.Clamp01(linear)) * 255f);
 
         private static void Box(Transform parent, Material material, Vector3 at, Vector3 size)
         {
