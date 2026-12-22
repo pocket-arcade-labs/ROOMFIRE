@@ -67,6 +67,8 @@ namespace Roomfire.Tests.Art
             Assert.AreEqual(11, _marks.Count, "a pellet left no mark");
             yield return Run(2.4f);
             Capture("impact_4_shotgun_after.png");
+            Aim(new Vector3(0.12f, 1.46f, WallZ - 0.5f), new Vector3(0.27f, 1.41f, WallZ));
+            Capture("impact_4_shotgun_close.png");
             Aim(new Vector3(1.05f, 1.5f, 2.62f), new Vector3(0.2f, 1.38f, WallZ));
             Capture("impact_5_from_the_side.png");
 
