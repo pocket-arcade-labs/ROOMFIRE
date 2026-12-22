@@ -1,4 +1,4 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:rf="Roomfire.UI">
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:rf="Roomfire.UI" xmlns:v2="Roomfire.UI.V2">
     <!-- Same-room multiplayer (spec §5): lobby, QR join, origin marker, match HUD, death and results.
          Sits above the weapon HUD; empty space passes touches through. -->
     <ui:VisualElement name="mp" class="rf-mp" picking-mode="Ignore">
@@ -54,10 +54,11 @@
         <ui:VisualElement name="mp-marker" class="rf-mp__marker rf-hidden">
             <ui:VisualElement name="mp-marker-image" class="rf-mp__marker-image" />
             <ui:VisualElement class="rf-mp__marker-side">
+                <v2:RfIcon icon="sync" size="64" class="rf-mp__marker-icon" />
                 <ui:Label text="HOLD THIS PHONE STILL" class="rf-mp__marker-title" />
                 <ui:Label text="Friends point their camera at this square until it locks." class="rf-mp__marker-text" />
             </ui:VisualElement>
-            <ui:Button name="mp-marker-done" text="DONE" class="rf-cta rf-mp__marker-done" />
+            <ui:Button name="mp-marker-done" text="DONE" class="rf-cta rf-cta--paper rf-mp__marker-done" />
         </ui:VisualElement>
 
         <!-- Client: scanning the join QR or the origin marker -->
@@ -96,27 +97,34 @@
             <!-- Friend-or-foe plates over the other players, behind every other match element. -->
             <rf:PlayerTagLayer name="mp-tags" class="rf-fill" picking-mode="Ignore" />
             <rf:DamageArcs name="mp-damage" class="rf-fill rf-damage-arcs" picking-mode="Ignore" />
-            <ui:VisualElement class="rf-mp__top" picking-mode="Ignore">
-                <ui:VisualElement name="mp-score-own" class="rf-plate rf-mp__score" picking-mode="Ignore">
+            <!-- One strip: your side, the clock, the other side. -->
+            <ui:VisualElement class="rf-plate rf-mp__top" picking-mode="Ignore">
+                <ui:VisualElement name="mp-score-own" class="rf-mp__score" picking-mode="Ignore">
+                    <v2:RfIcon icon="ally" size="32" class="rf-mp__mark" />
+                    <ui:Label name="mp-score-own-label" text="ALPHA" class="rf-caption rf-mp__side" picking-mode="Ignore" />
                     <ui:Label name="mp-score-own-value" text="0" class="rf-mp__score-value" picking-mode="Ignore" />
-                    <ui:Label name="mp-score-own-label" text="ALPHA" class="rf-caption" picking-mode="Ignore" />
                 </ui:VisualElement>
-                <ui:VisualElement class="rf-plate rf-mp__clock" picking-mode="Ignore">
+                <ui:VisualElement class="rf-mp__clock" picking-mode="Ignore">
                     <ui:Label name="mp-clock" text="10:00" class="rf-mp__clock-value" picking-mode="Ignore" />
                     <ui:Label name="mp-mode-tag" text="TDM" class="rf-caption" picking-mode="Ignore" />
                 </ui:VisualElement>
-                <ui:VisualElement name="mp-score-other" class="rf-plate rf-mp__score" picking-mode="Ignore">
+                <ui:VisualElement name="mp-score-other" class="rf-mp__score" picking-mode="Ignore">
                     <ui:Label name="mp-score-other-value" text="0" class="rf-mp__score-value" picking-mode="Ignore" />
-                    <ui:Label name="mp-score-other-label" text="BRAVO" class="rf-caption" picking-mode="Ignore" />
+                    <ui:Label name="mp-score-other-label" text="BRAVO" class="rf-caption rf-mp__side" picking-mode="Ignore" />
+                    <v2:RfIcon icon="enemy" size="32" class="rf-mp__mark" />
                 </ui:VisualElement>
             </ui:VisualElement>
+            <!-- Killer, weapon, victim: always left to right, whatever script a name is in. -->
             <ui:VisualElement name="mp-feed" class="rf-mp__feed" picking-mode="Ignore">
-                <ui:Label name="mp-feed-0" text="" class="rf-mp__feed-line" picking-mode="Ignore" />
-                <ui:Label name="mp-feed-1" text="" class="rf-mp__feed-line" picking-mode="Ignore" />
-                <ui:Label name="mp-feed-2" text="" class="rf-mp__feed-line" picking-mode="Ignore" />
+                <ui:Label name="mp-feed-0" text="" language-direction="LTR" class="rf-mp__feed-line" picking-mode="Ignore" />
+                <ui:Label name="mp-feed-1" text="" language-direction="LTR" class="rf-mp__feed-line" picking-mode="Ignore" />
+                <ui:Label name="mp-feed-2" text="" language-direction="LTR" class="rf-mp__feed-line" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:VisualElement class="rf-plate rf-mp__health" picking-mode="Ignore">
-                <ui:Label name="mp-health" text="100" class="rf-mp__health-value" picking-mode="Ignore" />
+                <ui:VisualElement class="rf-mp__health-row" picking-mode="Ignore">
+                    <ui:Label name="mp-health" text="100" class="rf-mp__health-value" picking-mode="Ignore" />
+                    <ui:Label text="HP" class="rf-caption rf-mp__health-unit" picking-mode="Ignore" />
+                </ui:VisualElement>
                 <ui:VisualElement class="rf-mp__health-track" picking-mode="Ignore">
                     <ui:VisualElement name="mp-health-fill" class="rf-mp__health-fill" picking-mode="Ignore" />
                 </ui:VisualElement>
@@ -138,13 +146,15 @@
             <ui:Label name="mp-protected" text="SPAWN PROTECTION" class="rf-caption rf-mp__protected rf-glyph rf-hidden" picking-mode="Ignore" />
         </ui:VisualElement>
 
-        <!-- Death: kill-cam, walk-back, spectating -->
+        <!-- Death: kill-cam, walk-back, spectating. A card at the bottom, so the room stays in view to walk in. -->
         <ui:VisualElement name="mp-dead" class="rf-mp__dead rf-hidden" picking-mode="Ignore">
-            <ui:Label name="mp-dead-title" text="ELIMINATED" class="rf-mp__dead-title rf-glyph" picking-mode="Ignore" />
-            <ui:Label name="mp-dead-by" text="" class="rf-label rf-mp__dead-by rf-glyph" picking-mode="Ignore" />
-            <ui:Label name="mp-dead-hint" text="" class="rf-caption rf-mp__wrap rf-glyph" picking-mode="Ignore" />
-            <ui:VisualElement class="rf-mp__hold-track" picking-mode="Ignore">
-                <ui:VisualElement name="mp-hold-fill" class="rf-mp__hold-fill" picking-mode="Ignore" />
+            <ui:VisualElement class="rf-plate rf-mp__dead-card" picking-mode="Ignore">
+                <ui:Label name="mp-dead-title" text="ELIMINATED" class="rf-mp__dead-title" picking-mode="Ignore" />
+                <ui:Label name="mp-dead-by" text="" language-direction="LTR" class="rf-label rf-mp__dead-by" picking-mode="Ignore" />
+                <ui:Label name="mp-dead-hint" text="" class="rf-caption rf-mp__wrap rf-mp__dead-hint" picking-mode="Ignore" />
+                <ui:VisualElement class="rf-mp__hold-track" picking-mode="Ignore">
+                    <ui:VisualElement name="mp-hold-fill" class="rf-mp__hold-fill" picking-mode="Ignore" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 

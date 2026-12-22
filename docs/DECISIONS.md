@@ -3878,3 +3878,23 @@ Format: date — decision — why.
      the magazine instead of holding it. Safety, hammer and trigger bar are
      modelled but not driven. Compared with v1 in first person before
      shipping; not yet judged on a phone.
+127. **2026-12-22 — The in-match screens take the v2 look; v1 stays only as
+     structure.** Decision 125 left the match HUD, the sync code screen and
+     the death panel on v1, so the game changed typeface and colours the
+     moment a match started. Their layouts and code stay; their sheets now
+     use the v2 values: Saira in place of Inter, orange accent, yellow enemy
+     (`ColorScheme` too, so lines in the room match), 6-unit corners, 32-unit
+     text floor, RF Line v2 icons (a cartridge glyph, `fire`, was added: 88).
+     - Score, clock and mode are one strip, with the ally chevron and enemy
+       diamond. The death text is a card at the bottom instead of the middle,
+       so the room stays in view while the player walks back.
+     - The same tokens restyle the room scan, the run results, the share
+       screen and the recap cards.
+     - `UiV2FontSetup` writes `Generated/HudFonts.uss` for these sheets, and
+       the game's own panel gets the text settings and the ICU data. Names in
+       the feed, the tags and the death card use the advanced generator, so a
+       Hebrew name reads right; feed lines stay left to right (killer,
+       weapon, victim).
+     - `HudSnapshotTests` draws nine in-match screens at both reference
+       phones and fails when parts overlap or leave the panel.
+     Not yet judged on a phone.

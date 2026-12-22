@@ -44,7 +44,7 @@ namespace Roomfire.UI
         };
         private static readonly Color32[] Enemy =
         {
-            new Color32(240, 128, 40, 255),
+            new Color32(233, 212, 74, 255),
             new Color32(240, 228, 66, 255),
             new Color32(240, 228, 66, 255),
             new Color32(250, 130, 170, 255),

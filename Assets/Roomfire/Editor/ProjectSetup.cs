@@ -43,8 +43,8 @@ namespace Roomfire.EditorTools
             AppIcons.Apply();
             var rp = RenderPipeline();
             Xr();
+            UiV2Assets(); // before the config, which takes its font sheet and text settings
             ConfigAssets();
-            UiV2Assets();
             WeaponArt();
             AlwaysIncludedShaders();
             Scenes();
@@ -59,8 +59,9 @@ namespace Roomfire.EditorTools
             AssetDatabase.Refresh();
         }
 
-        /// <summary>UI v2 font assets, RfFonts.uss and the v2 panel (only what is missing). The shipped UI
-        /// does not use them yet, so a failure here warns instead of stopping the build.</summary>
+        /// <summary>The UI's font assets and generated sheets (only what is missing). Without them every
+        /// screen still draws from the TTFs, minus the Hebrew fallback, so a failure here warns instead of
+        /// stopping the build.</summary>
         private static void UiV2Assets()
         {
             try { UiV2FontSetup.Build(false); }
@@ -302,6 +303,9 @@ namespace Roomfire.EditorTools
             panel.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
             panel.match = 0.5f;
             panel.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(Root + "/Resources/UI/RoomfireTheme.tss");
+            var uiText = AssetDatabase.LoadAssetAtPath<PanelTextSettings>(UiV2FontSetup.TextSettingsPath);
+            if (uiText != null) panel.textSettings = uiText; // Hebrew player names, wherever a name is drawn
+            UiV2FontSetup.AdvancedText(panel); // the game's own panel needs the bidi data too, not only the gallery's
             EditorUtility.SetDirty(panel);
 
             string configPath = $"{Root}/Resources/{GameConfig.ResourcePath}.asset";
@@ -333,6 +337,7 @@ namespace Roomfire.EditorTools
             {
                 AssetDatabase.LoadAssetAtPath<StyleSheet>(Root + "/Resources/UI/Tokens.uss"),
                 AssetDatabase.LoadAssetAtPath<StyleSheet>(Root + "/Resources/UI/Hud.uss"),
+                AssetDatabase.LoadAssetAtPath<StyleSheet>(UiV2FontSetup.HudFontsUss), // null when not generated: the views skip it
             };
             EditorUtility.SetDirty(config);
         }

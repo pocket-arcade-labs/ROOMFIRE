@@ -1,9 +1,13 @@
-/* ROOMFIRE design tokens. One type family (Inter 500/600/700), 8 pt grid,
-   flat fills, 1 px hairlines. No glow, no gradients, no emoji (spec §9). */
+/* Tokens of the in-match screens (HUD, sync code, room scan, share, recap cards). One type family with
+   the menus (Saira), the same colours, corners and strokes as v2/Tokens.uss (DECISIONS 127).
+   Flat fills, hairlines. No glow, no gradients, no emoji (spec §9). */
 :root {
-    --rf-font-medium: url("../../UI/Fonts/Inter-Medium.ttf");
-    --rf-font-semibold: url("../../UI/Fonts/Inter-SemiBold.ttf");
-    --rf-font-bold: url("../../UI/Fonts/Inter-Bold.ttf");
+    /* UiV2FontSetup repeats every rule that uses one of these with the prewarmed font asset
+       (Generated/HudFonts.uss), which also brings the Hebrew fallback. */
+    --rf-font-medium: url("../../Fonts/Saira/Saira-Medium.ttf");
+    --rf-font-semibold: url("../../Fonts/Saira/SairaSemiCondensed-Bold.ttf");
+    --rf-font-bold: url("../../Fonts/Saira/SairaSemiCondensed-ExtraBold.ttf");
+    --rf-font-display: url("../../Fonts/Saira/SairaSemiExpanded-ExtraBold.ttf");
 
     --rf-space-1: 8px;
     --rf-space-2: 16px;
@@ -12,18 +16,19 @@
     --rf-space-6: 48px;
     --rf-space-8: 64px;
 
-    /* Smallest text anywhere is 28 units (about 11 pt on a 390 pt iPhone, 10 on a 375 pt one or a
-       360 dp Android, by arithmetic); HUD labels over live video are 32, the ammo prompt 36. */
-    --rf-type-caption: 28px;
+    /* Smallest text anywhere is 32 units, as in the menus; the ammo prompt is 36. */
+    --rf-type-caption: 32px;
     --rf-type-body: 32px;
     --rf-type-prompt: 36px;
     --rf-type-title: 48px;
     --rf-type-display: 96px;
 
     --rf-ink: rgb(242, 241, 236);
-    --rf-ink-dim: rgba(242, 241, 236, 0.64);
-    --rf-plate: rgba(14, 15, 16, 0.6);
-    --rf-plate-strong: rgba(14, 15, 16, 0.86);
+    --rf-ink-dim: rgba(242, 241, 236, 0.72);
+    --rf-plate: rgba(17, 18, 20, 0.86);
+    --rf-plate-strong: rgba(17, 18, 20, 0.93);
+    --rf-stroke-line: rgba(242, 241, 236, 0.28);
+    --rf-track: rgba(242, 241, 236, 0.16);
     /* FIRE and AIM, which sit over the dark receiver at hip: denser than a plate, still see-through. */
     --rf-plate-control: rgba(14, 15, 16, 0.74);
     --rf-rim-control: rgba(242, 241, 236, 0.5);
@@ -31,7 +36,7 @@
     --rf-scrim: rgba(14, 15, 16, 0.55);
     /* Plain white behind the origin marker, so the camera scanning it sees high contrast. */
     --rf-marker-paper: rgb(255, 255, 255);
-    --rf-hairline: rgba(242, 241, 236, 0.28);
+    --rf-hairline: rgba(242, 241, 236, 0.14);
     /* Colour is reserved for meaning, and every colour cue also has a shape, place or label.
        Accent marks what matters on a screen and is its own hue, never a team's or danger's.
        Ally and enemy are per viewer (ColorScheme.cs): your side is always the ally colour while
@@ -39,15 +44,16 @@
        confirmed in the accent. The ally, enemy, accent, danger and ok values are swapped by the
        colour-blind presets below, and ColorScheme.cs repeats ally and enemy for lines drawn in
        the room (repo_checks.py keeps the two in step). */
-    --rf-accent: rgb(244, 200, 56);
+    --rf-accent: rgb(240, 90, 40);
+    --rf-accent-press: rgb(212, 72, 26);
     /* Text and glyphs on an accent fill. */
     --rf-on-accent: rgb(14, 15, 16);
     --rf-ally: rgb(76, 145, 224);
-    --rf-enemy: rgb(240, 128, 40);
+    --rf-enemy: rgb(233, 212, 74);
     --rf-danger: rgb(214, 64, 52);
     --rf-ok: rgb(120, 190, 110);
 
-    --rf-radius: 8px;
+    --rf-radius: 6px;
     --rf-hairline-width: 1px;
     /* Touch floor: 144 units is about 50 pt on a 375 pt iPhone and 53 dp on a 360 dp Android,
        over the 44 pt and 48 dp platform minimums. Gap between neighbouring targets. */
@@ -64,6 +70,7 @@
    that a plain green would meet. Proposals until checked on phones. */
 .rf-palette--protan {
     --rf-accent: rgb(214, 130, 200);
+    --rf-accent-press: rgb(180, 100, 168);
     --rf-ally: rgb(86, 180, 233);
     --rf-enemy: rgb(240, 228, 66);
     --rf-danger: rgb(240, 96, 0);
@@ -71,6 +78,7 @@
 }
 .rf-palette--deutan {
     --rf-accent: rgb(214, 130, 200);
+    --rf-accent-press: rgb(180, 100, 168);
     --rf-ally: rgb(86, 180, 233);
     --rf-enemy: rgb(240, 228, 66);
     --rf-danger: rgb(213, 94, 0);
@@ -78,6 +86,7 @@
 }
 .rf-palette--tritan {
     --rf-accent: rgb(190, 150, 250);
+    --rf-accent-press: rgb(158, 118, 218);
     --rf-ally: rgb(64, 196, 200);
     --rf-enemy: rgb(250, 130, 170);
     --rf-danger: rgb(176, 24, 24);

@@ -6,6 +6,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- The match HUD, sync code screen, death card, room scan, run results, share
+  screen and recap cards now match the new menus: same typeface, colours and
+  icons, one score strip, and Hebrew player names that read correctly.
 - The VK-9 Wasp is rebuilt in separate parts: the slide cycles on every
   shot and locks back when empty, the magazine comes out on reload, and the
   smeared surfaces of the first version are gone.

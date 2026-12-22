@@ -203,7 +203,7 @@ namespace Roomfire.UI
         private static readonly Color Shadow = new Color(0f, 0f, 0f, 0.6f);
 
         private Color _ink = new Color(0.949f, 0.945f, 0.925f);
-        private Color _kill = new Color(0.957f, 0.784f, 0.22f);
+        private Color _kill = new Color(0.941f, 0.353f, 0.157f);
         private HitConfirmKind _kind;
         private float _shownAt = float.NegativeInfinity;
         private float _elapsed = float.PositiveInfinity;

@@ -1,0 +1,233 @@
+using System.Collections;
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
+
+namespace Roomfire.Tests.UiV2
+{
+    /// <summary>
+    /// The in-match screens (Hud, MpHud, PveHud, ShareScreen) drawn from their layouts with values in them,
+    /// at the two reference phones: no plate, button or label runs over another or off the panel, and each
+    /// prints its picture to the log (hud_match_2340x1080.png, read with tools/ui/fetch_snapshots.py).
+    /// </summary>
+    public sealed class HudSnapshotTests
+    {
+        private static readonly string[] Sheets = { "UI/Tokens", "UI/Hud", "UI/MpHud", "UI/PveHud", "UI/ShareScreen", "UI/v2/Generated/HudFonts" };
+        private RenderTexture _rt;
+        private PanelSettings _panel;
+        private GameObject _go;
+        private VisualElement _root;
+
+        private IEnumerator Open(Vector2Int size)
+        {
+            _rt = new RenderTexture(size.x, size.y, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            _rt.Create();
+            _panel = UiV2TextTests.Panel(_rt);
+            _panel.clearColor = true;
+            _panel.colorClearValue = new Color32(0xB9, 0xB2, 0xA6, 0xFF); // a lit wall behind the match
+            _go = new GameObject("HudSnapshotTests");
+            var doc = _go.AddComponent<UIDocument>();
+            doc.panelSettings = _panel;
+            yield return null;
+            _root = doc.rootVisualElement;
+            foreach (var s in Sheets)
+            {
+                var sheet = Resources.Load<StyleSheet>(s);
+                if (sheet != null) _root.styleSheets.Add(sheet);
+                else Assert.AreEqual(Sheets[Sheets.Length - 1], s, "a style sheet is missing"); // only the generated one may be
+            }
+        }
+
+        [TearDown]
+        public void Close()
+        {
+            if (_go != null) Object.Destroy(_go);
+            if (_panel != null) { _panel.targetTexture = null; Object.Destroy(_panel); }
+            if (_rt != null) { _rt.Release(); Object.Destroy(_rt); }
+        }
+
+        private void Layer(string tree, Color? veil = null)
+        {
+            var asset = Resources.Load<VisualTreeAsset>(tree);
+            Assert.IsNotNull(asset, tree);
+            var layer = asset.Instantiate();
+            layer.style.position = Position.Absolute;
+            layer.style.left = layer.style.top = layer.style.right = layer.style.bottom = 0f;
+            if (veil.HasValue) layer.style.backgroundColor = veil.Value;
+            _root.Add(layer);
+        }
+
+        private void Set(string name, bool on = true) => Find(name).EnableInClassList("rf-hidden", !on);
+        private void Text(string name, string text) => _root.Q<Label>(name).text = text;
+        private void Fill(string name, float percent) => Find(name).style.width = Length.Percent(percent);
+
+        private VisualElement Find(string name)
+        {
+            var e = _root.Q(name);
+            Assert.IsNotNull(e, name);
+            return e;
+        }
+
+        private void Match()
+        {
+            Layer("UI/Hud");
+            Layer("UI/MpHud");
+            Set("hud");
+            Set("record", false);
+            Set("mp-match");
+            Text("mode-label", "TEAM DEATHMATCH");
+            Text("weapon-name", "TALLOW DMR");
+            Find("mp-score-own").AddToClassList("rf-mp__score--ally");
+            Find("mp-score-other").AddToClassList("rf-mp__score--enemy");
+            Text("mp-score-own-value", "18");
+            Text("mp-score-other-value", "24");
+            Text("mp-clock", "06:42");
+            Text("mp-feed-0", "NOA  TALLOW DMR  ITAI");
+            Text("mp-feed-1", "\u05DE\u05D0\u05D9\u05D4  WASP VK-9  DANA"); // a Hebrew name
+            Text("mp-feed-2", "GAL CALLED ROOM SCAN");
+            Find("mp-feed-0").AddToClassList("rf-mp__feed-line--mine");
+        }
+
+        private void Build(string id)
+        {
+            var veil = new Color(17f / 255f, 18f / 255f, 20f / 255f, 0.93f);
+            switch (id)
+            {
+                case "match": Match(); break;
+                case "objective":
+                    Match();
+                    foreach (var n in new[] { "mp-interact", "mp-objective", "mp-streak-1", "mp-overcharge", "mp-protected", "ammo-prompt" }) Set(n);
+                    Text("mp-mode-tag", "S&D");
+                    Text("mp-objective", "PLANT AT A OR B");
+                    Text("ammo-prompt", "LOW AMMO");
+                    Text("ammo-mag", "3");
+                    Text("mp-health", "22");
+                    Fill("mp-health-fill", 22f);
+                    Fill("mp-interact-fill", 45f);
+                    Find("mp").AddToClassList("rf-mp--hurt");
+                    Find("right-cluster").AddToClassList("rf-ammo-low");
+                    break;
+                case "dead":
+                    Match();
+                    Set("mp-dead");
+                    Text("mp-health", "0");
+                    Fill("mp-health-fill", 0f);
+                    Text("mp-dead-by", "BY CHRISTOPHER \u00B7 TALLOW DMR \u00B7 4 M");
+                    Text("mp-dead-hint", "WALK BACK TO YOUR BASE RING AND HOLD STILL");
+                    Fill("mp-hold-fill", 60f);
+                    break;
+                case "marker":
+                    Layer("UI/MpHud", Color.white);
+                    Set("mp-marker");
+                    Find("mp-marker-image").style.width = Find("mp-marker-image").style.height = 780f; // 5 cm on a 460 dpi phone, at most
+                    Find("mp-marker-image").style.backgroundColor = Color.black;
+                    break;
+                case "cam": Layer("UI/Hud"); Set("hud"); break;
+                case "pve":
+                    Layer("UI/Hud");
+                    Layer("UI/PveHud");
+                    Set("hud");
+                    Set("record", false);
+                    Text("mode-label", "DEFEND THE ROOM");
+                    Text("pve-wave", "WAVE 7");
+                    Text("pve-left", "4 LEFT");
+                    Text("pve-score", "2340");
+                    break;
+                case "pvescan": Layer("UI/PveHud", veil); Set("pve-top", false); Set("pve-scan"); break;
+                case "pveover":
+                    Layer("UI/PveHud", veil);
+                    Set("pve-top", false);
+                    Set("pve-over");
+                    Set("pve-over-record");
+                    Text("pve-over-score", "2340");
+                    break;
+                case "share": Layer("UI/ShareScreen", veil); Find("share-rendering").style.display = DisplayStyle.None; break;
+            }
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator EveryInMatchScreenFits()
+        {
+            var defects = new List<string>();
+            bool draws = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+            var stack = Application.GetStackTraceLogType(LogType.Log);
+            Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
+            try
+            {
+                foreach (var size in UiV2SnapshotTests.Sizes)
+                {
+                    yield return Open(size);
+                    foreach (var id in new[] { "match", "objective", "dead", "marker", "cam", "pve", "pvescan", "pveover", "share" })
+                    {
+                        _root.Clear();
+                        Build(id);
+                        for (int i = 0; i < 8; i++) yield return null;
+                        string file = "hud_" + id + "_" + size.x + "x" + size.y + ".png";
+                        Audit(file, defects);
+                        if (draws) Print(file, size);
+                    }
+                    Close();
+                    yield return null;
+                }
+            }
+            finally
+            {
+                Application.SetStackTraceLogType(LogType.Log, stack);
+            }
+            Assert.IsEmpty(defects, "in-match screens with defects:\n" + string.Join("\n", defects));
+        }
+
+        // The parts that own a place on the screen: none may touch another or leave the panel.
+        private static readonly string[] Parts =
+        {
+            "status", "record", "btn-menu", "btn-reload", "weapon-name", "ammo", "btn-aim", "btn-fire", "mp-score-own", "mp-score-other", "mp-feed",
+            "mp-objective", "mp-interact", "mp-streaks", "mp-marker-image", "mp-marker-done", "pve-top", "pve-again", "pve-recap", "pve-menu",
+        };
+
+        private void Audit(string file, List<string> defects)
+        {
+            var boxes = new List<(string Name, Rect Rect)>();
+            foreach (var n in Parts) Take(n, _root.Q(n), boxes);
+            Take("health", _root.Q(className: "rf-mp__health"), boxes);
+            Take("dead card", _root.Q(className: "rf-mp__dead-card"), boxes);
+            Take("marker text", _root.Q(className: "rf-mp__marker-side"), boxes);
+            var panel = _root.worldBound;
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                var a = boxes[i].Rect;
+                if (a.xMin < -0.5f || a.yMin < -0.5f || a.xMax > panel.width + 0.5f || a.yMax > panel.height + 0.5f)
+                    defects.Add(file + ": " + boxes[i].Name + " leaves the panel " + a);
+                for (int k = i + 1; k < boxes.Count; k++)
+                {
+                    var b = boxes[k].Rect;
+                    float w = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin), h = Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin);
+                    if (w > 1f && h > 1f) defects.Add(file + ": " + boxes[i].Name + " over " + boxes[k].Name + " by " + w.ToString("0") + "x" + h.ToString("0"));
+                }
+            }
+        }
+
+        private static void Take(string name, VisualElement e, List<(string, Rect)> boxes)
+        {
+            if (e == null || e.worldBound.width < 1f || e.worldBound.height < 1f) return;
+            for (var p = e; p != null; p = p.parent)
+                if (p.resolvedStyle.display == DisplayStyle.None) return;
+            boxes.Add((name, e.worldBound));
+        }
+
+        private void Print(string file, Vector2Int size)
+        {
+            var prev = RenderTexture.active;
+            RenderTexture.active = _rt;
+            var tex = new Texture2D(size.x, size.y, TextureFormat.RGBA32, false);
+            tex.ReadPixels(new Rect(0, 0, size.x, size.y), 0, 0);
+            tex.Apply();
+            RenderTexture.active = prev;
+            UiV2SnapshotTests.Print(file, tex.EncodeToPNG());
+            Object.Destroy(tex);
+        }
+    }
+}

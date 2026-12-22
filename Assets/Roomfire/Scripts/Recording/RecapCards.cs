@@ -101,6 +101,8 @@ namespace Roomfire.Recording
             var root = _doc.rootVisualElement;
             root.styleSheets.Add(Resources.Load<StyleSheet>("UI/Tokens"));
             root.styleSheets.Add(Resources.Load<StyleSheet>("UI/RecapCards"));
+            var fonts = Resources.Load<StyleSheet>("UI/v2/Generated/HudFonts"); // built with the project; the TTFs serve without it
+            if (fonts != null) root.styleSheets.Add(fonts);
             root.Q("cards").AddToClassList(width >= height ? "rc-root--wide" : "rc-root--tall");
 
             _intro = root.Q("intro");

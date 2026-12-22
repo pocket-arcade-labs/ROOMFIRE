@@ -44,7 +44,7 @@ each line (pass / fail + note). Attach clips to the milestone PR.
 - [ ] FIRE works while another finger holds AIM (multi-touch).
 - [ ] Ammo counter matches shots fired; low-ammo colour at ≤ 25%.
 - [ ] Reload progress bar matches the reload time.
-- [ ] Text is Inter only; icons are crisp line icons; no glow, gradients or emoji.
+- [ ] Text is Saira only; icons are crisp line icons; no glow, gradients or emoji.
 
 ## Clips
 - [ ] REC starts recording: indicator turns on, seconds count up.

@@ -1,4 +1,4 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:rf="Roomfire.UI">
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:rf="Roomfire.UI" xmlns:v2="Roomfire.UI.V2">
     <ui:VisualElement name="root" class="rf-root">
 
         <ui:VisualElement name="hud" class="rf-hidden">
@@ -13,12 +13,12 @@
                     <ui:VisualElement name="top-right">
                         <ui:VisualElement name="record" class="rf-plate">
                             <ui:VisualElement class="rf-button__ring" picking-mode="Ignore"><ui:VisualElement class="rf-button__ring-ink" picking-mode="Ignore" /></ui:VisualElement>
-                            <rf:LineIcon name="record-icon" icon="Record" />
+                            <v2:RfIcon name="record-icon" icon="rec" size="40" />
                             <ui:Label name="record-time" text="REC" />
                         </ui:VisualElement>
                         <ui:VisualElement name="btn-menu" class="rf-button">
                             <ui:VisualElement class="rf-button__ring" picking-mode="Ignore"><ui:VisualElement class="rf-button__ring-ink" picking-mode="Ignore" /></ui:VisualElement>
-                            <rf:LineIcon icon="Menu" />
+                            <v2:RfIcon icon="pausebars" size="48" />
                         </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
@@ -27,7 +27,7 @@
                     <ui:VisualElement name="left-cluster">
                         <ui:VisualElement name="btn-reload" class="rf-button">
                             <ui:VisualElement class="rf-button__ring" picking-mode="Ignore"><ui:VisualElement class="rf-button__ring-ink" picking-mode="Ignore" /></ui:VisualElement>
-                            <rf:LineIcon icon="Reload" />
+                            <v2:RfIcon icon="refresh" size="40" />
                             <ui:Label text="RELOAD" class="rf-button-label" />
                         </ui:VisualElement>
                     </ui:VisualElement>
@@ -41,12 +41,12 @@
                         <ui:VisualElement name="reload-bar"><ui:VisualElement name="reload-fill" /></ui:VisualElement>
                         <ui:VisualElement name="btn-aim" class="rf-button rf-button--over-weapon">
                             <ui:VisualElement class="rf-button__ring" picking-mode="Ignore"><ui:VisualElement class="rf-button__ring-ink" picking-mode="Ignore" /></ui:VisualElement>
-                            <rf:LineIcon icon="Aim" />
+                            <v2:RfIcon icon="target" size="40" />
                             <ui:Label text="AIM" class="rf-button-label" />
                         </ui:VisualElement>
                         <ui:VisualElement name="btn-fire" class="rf-button rf-button--fire rf-button--over-weapon">
                             <ui:VisualElement class="rf-button__ring" picking-mode="Ignore"><ui:VisualElement class="rf-button__ring-ink" picking-mode="Ignore" /></ui:VisualElement>
-                            <rf:LineIcon icon="Fire" />
+                            <v2:RfIcon icon="fire" size="64" />
                             <ui:Label text="FIRE" class="rf-button-label" />
                         </ui:VisualElement>
                     </ui:VisualElement>

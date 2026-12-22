@@ -1,4 +1,4 @@
-/* Recap cards. Same tokens as the HUD: Inter only, 8 pt grid, flat fills, hairlines.
+/* Recap cards. Same tokens as the HUD: Saira only, 8 pt grid, flat fills, hairlines.
    The panel is 1080 units on the frame's short side: 1920 x 1080 for the 16:9 recap
    (rc-root--wide), 1080 x 1920 for the 9:16 version (rc-root--tall). */
 .rc-root {
@@ -27,7 +27,8 @@
 }
 
 .rc-display {
-    -unity-font: var(--rf-font-bold);
+    -unity-text-generator: advanced;
+    -unity-font: var(--rf-font-display);
     font-size: 128px;
     color: var(--rf-ink);
     -unity-text-align: middle-center;
@@ -69,7 +70,7 @@
 .rc-root--tall .rc-display { max-width: 952px; }
 
 .rc-stat-value {
-    -unity-font: var(--rf-font-bold);
+    -unity-font: var(--rf-font-display);
     font-size: var(--rf-type-display);
     color: var(--rf-ink);
 }

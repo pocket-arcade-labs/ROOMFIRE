@@ -1,4 +1,4 @@
-/* Share screen. Uses the tokens from Tokens.uss: 8 pt grid, Inter, flat plates, hairlines.
+/* Share screen. Uses the tokens from Tokens.uss: 8 pt grid, Saira, flat plates, hairlines.
    Landscape: the video fills the left, a 640-unit column on the right holds the title, the format
    switch and the share buttons, so nothing stacks taller than the phone's short side. */
 .rf-share {
@@ -17,7 +17,7 @@
 }
 .rf-share__rendering { flex-grow: 1; justify-content: center; align-items: stretch; padding: 0 var(--rf-space-6); }
 .rf-share__status { -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-body); color: var(--rf-ink); -unity-text-align: middle-center; margin-bottom: var(--rf-space-3); }
-.rf-share__progress { height: 8px; background-color: var(--rf-hairline); border-radius: 4px; overflow: hidden; }
+.rf-share__progress { height: 8px; background-color: var(--rf-track); border-radius: 0; overflow: hidden; }
 .rf-share__progress-fill { height: 100%; width: 0%; background-color: var(--rf-accent); }
 .rf-share__percent { -unity-font: var(--rf-font-medium); font-size: var(--rf-type-caption); color: var(--rf-ink-dim); -unity-text-align: middle-center; margin-top: var(--rf-space-2); }
 .rf-share__preview { flex-grow: 1; align-items: center; justify-content: center; }
@@ -28,7 +28,7 @@
 .rf-share__format-option {
     flex-grow: 1; flex-basis: 0; min-height: var(--rf-touch-min); margin: 0;
     -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-caption); color: var(--rf-ink); letter-spacing: 1px;
-    background-color: rgba(0, 0, 0, 0); border-width: var(--rf-hairline-width); border-color: var(--rf-hairline); border-radius: var(--rf-radius);
+    background-color: rgba(0, 0, 0, 0); border-width: 2px; border-color: var(--rf-stroke-line); border-radius: var(--rf-radius);
 }
 .rf-share__format-option:first-child { margin-right: var(--rf-space-2); }
 .rf-share__format-option--on { background-color: var(--rf-ink); border-color: var(--rf-ink); color: var(--rf-on-accent); }
@@ -36,7 +36,7 @@
 .rf-share__target {
     width: 32%; min-height: var(--rf-touch-min); margin: 0 0 var(--rf-space-2) 0;
     -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-caption); color: var(--rf-ink); letter-spacing: 1px;
-    background-color: var(--rf-plate); border-width: var(--rf-hairline-width); border-color: var(--rf-hairline); border-radius: var(--rf-radius);
+    background-color: var(--rf-plate); border-width: 2px; border-color: var(--rf-stroke-line); border-radius: var(--rf-radius);
 }
 .rf-share__target--primary { background-color: var(--rf-accent); border-color: var(--rf-accent); color: var(--rf-on-accent); }
 .rf-share__target--wide { width: 100%; }

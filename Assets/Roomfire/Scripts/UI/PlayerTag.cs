@@ -36,7 +36,7 @@ namespace Roomfire.UI
 
         private readonly Label _name;
         private Color _ally = new Color32(76, 145, 224, 255);
-        private Color _enemy = new Color32(240, 128, 40, 255);
+        private Color _enemy = new Color32(233, 212, 74, 255);
         private Allegiance _side;
         private float _size;
         private string _shownName;

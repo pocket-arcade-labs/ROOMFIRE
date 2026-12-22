@@ -6,7 +6,7 @@ namespace Roomfire.UI.V2
     /// <summary>RF Line v2 path data on a 24-unit grid. "F:" marks a filled glyph.</summary>
     public static class RfIconData
     {
-        public const int Count = 87;
+        public const int Count = 88;
 
         public static readonly IReadOnlyDictionary<string, string> Paths = new Dictionary<string, string>
         {
@@ -39,6 +39,7 @@ namespace Roomfire.UI.V2
             ["face"] = "M2 12 C5 6.5 19 6.5 22 12 C19 17.5 5 17.5 2 12 Z M12 14.5 A2.5 2.5 0 1 0 12 9.5 A2.5 2.5 0 1 0 12 14.5 Z",
             ["faceblur"] = "M2 12 C5 6.5 19 6.5 22 12 C19 17.5 5 17.5 2 12 Z M12 14.5 A2.5 2.5 0 1 0 12 9.5 A2.5 2.5 0 1 0 12 14.5 Z M4 20 L20 4",
             ["ffa"] = "M2 7 V2 H7 M17 2 H22 V7 M22 17 V22 H17 M7 22 H2 V17 M12 7 A5 5 0 1 1 11.99 7 Z M12 12 V12.01",
+            ["fire"] = "M8.5 21 V9.5 C8.5 6.5 10 4.2 12 2.8 C14 4.2 15.5 6.5 15.5 9.5 V21 Z M8.5 16.5 H15.5",
             ["friends"] = "M9 10.5 A3.5 3.5 0 1 0 9 3.5 A3.5 3.5 0 1 0 9 10.5 Z M2 20 V18.5 A3.5 3.5 0 0 1 5.5 15 H12.5 A3.5 3.5 0 0 1 16 18.5 V20 M15.5 3.8 A3.5 3.5 0 0 1 15.5 10.2 M18.5 15 A3.5 3.5 0 0 1 22 18.5 V20",
             ["gun"] = "M2 7 V2 H7 M17 2 H22 V7 M22 17 V22 H17 M7 22 H2 V17 M9 6 V18 M15 6 V18 M9 9 H15 M9 12 H15 M9 15 H15",
             ["hand"] = "M8 12 V5 A1.5 1.5 0 0 1 11 5 V11 M11 10 V3.5 A1.5 1.5 0 0 1 14 3.5 V11 M14 10 V5 A1.5 1.5 0 0 1 17 5 V14 C17 18 15 21 11.5 21 C8.5 21 7 19.5 5 16 L3.5 13 A1.5 1.5 0 0 1 6 11.5 L8 14",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export RF Line v2 (87 glyphs) for design review and for the game.
+"""Export RF Line v2 (88 glyphs) for design review and for the game.
 
 Writes, from docs/design/icons/rf-line-v2.json:
   docs/design/icons/rf-line-v2-<size>.svg   one sprite per size (32 40 48 64 96); every

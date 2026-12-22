@@ -18,7 +18,7 @@
 .rf-mp__player {
     font-size: var(--rf-type-caption); -unity-font: var(--rf-font-semibold); color: var(--rf-ink);
     border-width: 1px; border-color: var(--rf-hairline); border-radius: var(--rf-radius);
-    padding: 8px 16px; margin: 4px; letter-spacing: 1px;
+    padding: 8px 16px; margin: 4px; letter-spacing: 1px; -unity-text-generator: advanced;
 }
 /* Team colour is per viewer; the chip text also carries the fixed team name. */
 .rf-mp__player--ally { border-color: var(--rf-ally); }
@@ -38,8 +38,9 @@
 .rf-mp__marker-image { position: absolute; left: 50%; top: 50%; translate: -50% -50%; -unity-background-scale-mode: scale-to-fit; flex-shrink: 0; }
 .rf-mp__marker-side { position: absolute; left: var(--rf-space-3); top: 50%; translate: 0 -50%; width: 400px; }
 .rf-mp__marker-done { position: absolute; right: var(--rf-space-3); top: 50%; translate: 0 -50%; width: 400px; margin-top: 0; }
+.rf-mp__marker-icon { color: rgb(14, 15, 16); margin-bottom: var(--rf-space-2); }
 .rf-mp__marker-title { font-size: var(--rf-type-title); white-space: normal; -unity-font: var(--rf-font-bold); color: rgb(14, 15, 16); margin-bottom: var(--rf-space-1); }
-.rf-mp__marker-text { font-size: var(--rf-type-caption); -unity-font: var(--rf-font-medium); color: rgb(60, 62, 64); white-space: normal; margin-bottom: var(--rf-space-3); }
+.rf-mp__marker-text { font-size: var(--rf-type-body); -unity-font: var(--rf-font-medium); color: rgba(14, 15, 16, 0.72); white-space: normal; }
 
 .rf-mp__scan { position: absolute; left: 0; top: 0; right: 0; bottom: 0; flex-direction: row; align-items: center; justify-content: space-between; padding: var(--rf-space-3); }
 /* Landscape: what to scan on the left, the frame in the middle of the screen, CANCEL on the right. */
@@ -55,28 +56,35 @@
    the Overcharge status at the middle of the left edge, and the press-and-hold plate above health
    under the left thumb. The weapon owns x 40-71% and y 53-100% of the screen (the barrel, muzzle
    and support hand at hip, decision 103): no in-match element sits there. */
-.rf-mp__top { position: absolute; top: var(--rf-space-3); left: 50%; translate: -50% 0; flex-direction: row; align-items: flex-start; }
-.rf-mp__top > .rf-plate { margin: 0 var(--rf-space-1); }
-.rf-mp__score { min-width: 180px; align-items: center; border-top-width: 6px; }
-/* The viewer's own side is always the first (left) plate, so place says ally without colour. */
-.rf-mp__score--ally { border-top-color: var(--rf-ally); }
-.rf-mp__score--enemy { border-top-color: var(--rf-enemy); }
-.rf-mp__score-value { font-size: var(--rf-type-title); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
-.rf-mp__clock { min-width: 200px; align-items: center; }
+.rf-mp__top { position: absolute; top: var(--rf-space-3); left: 50%; translate: -50% 0; flex-direction: row; align-items: stretch; padding: 0; }
+.rf-mp__score { flex-direction: row; align-items: center; justify-content: center; min-width: 272px; padding: 0 var(--rf-space-2); border-bottom-width: 6px; border-bottom-color: rgba(0, 0, 0, 0); }
+/* The viewer's own side is always the first (left) plate, and each side has its mark (ally a solid
+   chevron, enemy a hollow diamond), so the side reads without colour. */
+.rf-mp__score--ally { border-bottom-color: var(--rf-ally); }
+.rf-mp__score--enemy { border-bottom-color: var(--rf-enemy); }
+.rf-mp__mark { display: none; }
+.rf-mp__score--ally > .rf-mp__mark { display: flex; color: var(--rf-ally); }
+.rf-mp__score--enemy > .rf-mp__mark { display: flex; color: var(--rf-enemy); }
+.rf-mp__side { margin: 0 12px; }
+.rf-mp__score-value { font-size: 64px; -unity-font: var(--rf-font-display); color: var(--rf-ink); min-width: 48px; -unity-text-align: middle-center; }
+.rf-mp__clock { min-width: 200px; align-items: center; justify-content: center; padding: 6px var(--rf-space-2); border-left-width: 1px; border-right-width: 1px; border-color: var(--rf-hairline); }
 .rf-mp__clock-value { font-size: var(--rf-type-title); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
 .rf-mp__feed { position: absolute; top: 200px; right: var(--rf-space-3); align-items: flex-end; }
 .rf-mp__feed-line {
     font-size: var(--rf-type-body); -unity-font: var(--rf-font-semibold); color: var(--rf-ink); background-color: var(--rf-plate);
     padding: 6px 12px; margin-bottom: 6px; border-radius: var(--rf-radius); border-width: 2px; border-color: rgba(0, 0, 0, 0);
-    max-width: 480px; white-space: normal; -unity-text-align: middle-right;
+    max-width: 480px; white-space: normal; -unity-text-align: middle-right; -unity-text-generator: advanced;
 }
 /* A line about the local player (their kill, their death, their killstreak) is ringed in ink. */
 .rf-mp__feed-line--mine { border-color: var(--rf-ink); }
 .rf-mp__feed-line--empty { display: none; }
-.rf-mp__health { position: absolute; left: 222px; bottom: var(--rf-space-4); width: 232px; }
-.rf-mp__health-value { font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
-.rf-mp__health-track { height: 6px; background-color: var(--rf-hairline); margin-top: 6px; }
-.rf-mp__health-fill { height: 6px; width: 100%; background-color: var(--rf-ink); }
+.rf-mp__health { position: absolute; left: 198px; bottom: var(--rf-space-4); width: 256px; padding: 4px var(--rf-space-2) 14px; }
+.rf-mp__health-row { flex-direction: row; align-items: flex-end; }
+.rf-mp__health-value { font-size: 64px; -unity-font: var(--rf-font-display); color: var(--rf-ink); }
+.rf-mp__health-unit { margin-left: 10px; margin-bottom: 5px; }
+.rf-mp__health-track { height: 8px; background-color: var(--rf-track); margin-top: 4px; }
+.rf-mp__health-fill { height: 8px; width: 100%; background-color: var(--rf-ink); }
+.rf-mp--hurt .rf-mp__health-value { color: var(--rf-danger); }
 .rf-mp--hurt .rf-mp__health-fill { background-color: var(--rf-danger); }
 /* Above the crosshair, clear of its widest spread (gap 120 + 14 tick), so it never meets the ammo
    prompt below it; MpHud moves it with the crosshair onto the screen centre. */
@@ -88,11 +96,14 @@
     --rf-hitmarker-ink: var(--rf-ink); --rf-hitmarker-kill: var(--rf-accent);
 }
 
-.rf-mp__dead { position: absolute; left: 0; right: 0; bottom: 0; top: 0; align-items: center; justify-content: center; padding: var(--rf-space-6); }
-.rf-mp__dead-title { font-size: var(--rf-type-display); -unity-font: var(--rf-font-bold); color: var(--rf-ink); letter-spacing: 8px; }
-.rf-mp__dead-by { margin: var(--rf-space-1) 0 var(--rf-space-3); -unity-text-align: middle-center; }
-.rf-mp__hold-track { width: 480px; height: 8px; background-color: var(--rf-hairline); margin-top: var(--rf-space-3); }
-.rf-mp__hold-fill { height: 8px; width: 0; background-color: var(--rf-ok); }
+/* Between the health plate and AIM on a 16:9 phone, on the grid's bottom line. */
+.rf-mp__dead { position: absolute; left: 0; right: 0; bottom: 0; top: 0; align-items: center; justify-content: flex-end; padding-bottom: var(--rf-space-4); }
+.rf-mp__dead-card { width: 880px; padding: var(--rf-space-3) var(--rf-space-4) var(--rf-space-4); }
+.rf-mp__dead-title { font-size: 64px; -unity-font: var(--rf-font-display); color: var(--rf-ink); }
+.rf-mp__dead-by { white-space: normal; letter-spacing: 2.94px; -unity-text-generator: advanced; }
+.rf-mp__dead-hint { margin-top: var(--rf-space-1); -unity-font: var(--rf-font-medium); letter-spacing: 0; }
+.rf-mp__hold-track { align-self: stretch; height: 8px; background-color: var(--rf-track); margin-top: var(--rf-space-3); }
+.rf-mp__hold-fill { height: 8px; width: 0; background-color: var(--rf-accent); }
 
 .rf-mp__board { align-self: stretch; }
 .rf-mp__row { flex-direction: row; justify-content: space-between; padding: 10px 16px; border-bottom-width: 1px; border-bottom-color: var(--rf-hairline); }
@@ -100,18 +111,18 @@
 /* Ally rows carry their bar on the left, enemy rows on the right, so the side reads without colour. */
 .rf-mp__row--ally { border-left-width: 6px; border-left-color: var(--rf-ally); }
 .rf-mp__row--enemy { border-right-width: 6px; border-right-color: var(--rf-enemy); }
-.rf-mp__cell { font-size: var(--rf-type-caption); -unity-font: var(--rf-font-semibold); color: var(--rf-ink); min-width: 96px; -unity-text-align: middle-right; }
+.rf-mp__cell { font-size: var(--rf-type-caption); -unity-font: var(--rf-font-semibold); color: var(--rf-ink); min-width: 96px; -unity-text-align: middle-right; -unity-text-generator: advanced; }
 .rf-mp__cell--name { min-width: 320px; -unity-text-align: middle-left; }
 
 
-.rf-mp__objective { position: absolute; top: 152px; left: 50%; max-width: 960px; translate: -50% 0; -unity-text-align: middle-center; white-space: normal; color: var(--rf-ink); padding: 8px 16px; }
+.rf-mp__objective { position: absolute; top: 176px; left: 50%; max-width: 960px; translate: -50% 0; -unity-text-align: middle-center; white-space: normal; color: var(--rf-ink); padding: 8px 16px; }
 /* Right of the streak column (24 + 260) and 16 clear of it, above the health plate: x 20-38% of a
    2340x1080 iPhone, 21-39% of a 2622x1206 one with its wider inset, out of the weapon's 40-71%. */
-.rf-mp__interact { position: absolute; left: 300px; bottom: 120px; width: 380px; min-height: var(--rf-touch-min); align-items: center; justify-content: center; border-width: 2px; border-color: var(--rf-ink); }
+.rf-mp__interact { position: absolute; left: 300px; bottom: 184px; width: 380px; min-height: var(--rf-touch-min); align-items: center; justify-content: center; border-width: 2px; border-color: var(--rf-ink); }
 .rf-mp__interact--pressed { background-color: var(--rf-plate-strong); }
 .rf-mp__interact-label { margin-bottom: 8px; }
-.rf-mp__interact-track { width: 320px; height: 6px; background-color: var(--rf-hairline); }
-.rf-mp__interact-fill { height: 6px; width: 0; background-color: var(--rf-ink); }
+.rf-mp__interact-track { width: 320px; height: 8px; background-color: var(--rf-track); }
+.rf-mp__interact-fill { height: 8px; width: 0; background-color: var(--rf-accent); }
 
 .rf-mp__level { color: var(--rf-ink-dim); margin-bottom: var(--rf-space-2); letter-spacing: 2px; }
 .rf-mp__loadout { align-items: center; min-width: 520px; }
@@ -119,7 +130,7 @@
 .rf-mp__streaks { position: absolute; left: var(--rf-space-3); top: 50%; translate: 0 -50%; align-items: flex-start; }
 .rf-mp__streak {
     min-width: 260px; min-height: var(--rf-touch-min); margin-bottom: var(--rf-space-1);
-    font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-ink); letter-spacing: 1px;
+    font-size: var(--rf-type-body); -unity-font: var(--rf-font-semibold); color: var(--rf-ink); letter-spacing: 4.69px;
     background-color: var(--rf-plate-strong); border-width: 2px; border-color: var(--rf-ink); border-radius: var(--rf-radius);
 }
 /* Overcharge is a status, not a button: the last tile of the streak column, ink on the strong plate
@@ -131,5 +142,5 @@
     border-left-width: 6px; border-left-color: var(--rf-accent);
 }
 .rf-mp__xp { margin-top: var(--rf-space-1); }
-.rf-mp__xp-track { align-self: stretch; height: 6px; background-color: var(--rf-hairline); margin: var(--rf-space-1) 0 var(--rf-space-2); }
+.rf-mp__xp-track { align-self: stretch; height: 6px; background-color: var(--rf-track); margin: var(--rf-space-1) 0 var(--rf-space-2); }
 .rf-mp__xp-fill { height: 6px; width: 0; background-color: var(--rf-ink); }

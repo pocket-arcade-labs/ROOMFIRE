@@ -3,25 +3,25 @@
 .rf-pve__top {
     /* Landscape: top centre, between the mode plate and REC / MENU. */
     position: absolute; top: var(--rf-space-3); left: 50%; translate: -50% 0;
-    flex-direction: row; align-items: flex-start;
+    flex-direction: row; align-items: stretch; padding: 0;
 }
-.rf-pve__health { width: 232px; }
-.rf-pve__top > .rf-plate { margin: 0 var(--rf-space-1); }
-.rf-pve__health-value { font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
-.rf-pve__health-track { height: 6px; background-color: var(--rf-hairline); margin-top: 6px; }
-.rf-pve__health-fill { height: 6px; width: 100%; background-color: var(--rf-ink); }
+.rf-pve__health { width: 272px; padding: 4px var(--rf-space-2) 12px; }
+.rf-pve__health-row { flex-direction: row; align-items: flex-end; }
+.rf-pve__health-value { font-size: 64px; -unity-font: var(--rf-font-display); color: var(--rf-ink); }
+.rf-pve__unit { margin-left: 10px; margin-bottom: 5px; }
+.rf-pve__health-track { height: 8px; background-color: var(--rf-track); margin-top: 4px; }
+.rf-pve__health-fill { height: 8px; width: 100%; background-color: var(--rf-ink); }
+.rf-pve--hurt .rf-pve__health-value { color: var(--rf-danger); }
 .rf-pve--hurt .rf-pve__health-fill { background-color: var(--rf-danger); }
-.rf-pve__wave { align-items: center; min-width: 220px; }
-.rf-pve__wave-label { font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-ink); letter-spacing: 2px; }
-.rf-pve__score { align-items: flex-end; min-width: 160px; }
-/* In-match labels read at a glance over live video: body size, not the caption floor. */
-.rf-pve__top .rf-caption { font-size: var(--rf-type-body); }
-.rf-pve__score-value { font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
+.rf-pve__wave { align-items: center; justify-content: center; min-width: 272px; padding: 6px var(--rf-space-2); border-left-width: 1px; border-right-width: 1px; border-color: var(--rf-hairline); }
+.rf-pve__wave-label { font-size: var(--rf-type-title); -unity-font: var(--rf-font-bold); color: var(--rf-ink); letter-spacing: 2.08px; }
+.rf-pve__score { align-items: center; justify-content: center; min-width: 272px; padding: 6px var(--rf-space-2); }
+.rf-pve__score-value { font-size: var(--rf-type-title); -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
 
 .rf-pve__banner {
     position: absolute; left: 0; right: 0; top: 34%;
-    font-size: var(--rf-type-display); -unity-font: var(--rf-font-bold); color: var(--rf-ink);
-    -unity-text-align: middle-center; letter-spacing: 8px;
+    font-size: var(--rf-type-display); -unity-font: var(--rf-font-display); color: var(--rf-ink);
+    -unity-text-align: middle-center;
     transition-property: opacity, translate; transition-duration: 0.25s;
 }
 .rf-pve__banner--out { opacity: 0; translate: 0 -24px; }
@@ -35,10 +35,10 @@
     padding: 8px 16px; margin-right: var(--rf-space-1); letter-spacing: 1px;
 }
 .rf-pve__check--done { color: var(--rf-ink); border-color: var(--rf-ok); }
-.rf-pve__progress { height: 6px; background-color: var(--rf-hairline); margin-bottom: var(--rf-space-3); }
+.rf-pve__progress { height: 6px; background-color: var(--rf-track); margin-bottom: var(--rf-space-3); }
 .rf-pve__progress-fill { height: 6px; width: 0; background-color: var(--rf-ink); }
 
 .rf-pve__stats { flex-direction: row; justify-content: space-between; margin-bottom: var(--rf-space-3); }
 .rf-pve__stat { align-items: center; min-width: 180px; }
-.rf-pve__stat-value { font-size: 72px; -unity-font: var(--rf-font-bold); color: var(--rf-ink); }
+.rf-pve__stat-value { font-size: 72px; -unity-font: var(--rf-font-display); color: var(--rf-ink); }
 .rf-pve__record { font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-accent); letter-spacing: 2px; margin-bottom: var(--rf-space-3); -unity-text-align: middle-center; }

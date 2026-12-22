@@ -4,18 +4,21 @@
         <!-- Damage direction: arcs round the crosshair toward the enemy, and an edge flash. -->
         <rf:DamageArcs name="pve-damage" class="rf-fill rf-damage-arcs" picking-mode="Ignore" />
 
-        <ui:VisualElement name="pve-top" class="rf-pve__top" picking-mode="Ignore">
-            <ui:VisualElement class="rf-plate rf-pve__health" picking-mode="Ignore">
-                <ui:Label name="pve-health-value" text="100" class="rf-pve__health-value" picking-mode="Ignore" />
+        <ui:VisualElement name="pve-top" class="rf-plate rf-pve__top" picking-mode="Ignore">
+            <ui:VisualElement class="rf-pve__health" picking-mode="Ignore">
+                <ui:VisualElement class="rf-pve__health-row" picking-mode="Ignore">
+                    <ui:Label name="pve-health-value" text="100" class="rf-pve__health-value" picking-mode="Ignore" />
+                    <ui:Label text="HP" class="rf-caption rf-pve__unit" picking-mode="Ignore" />
+                </ui:VisualElement>
                 <ui:VisualElement class="rf-pve__health-track" picking-mode="Ignore">
                     <ui:VisualElement name="pve-health-fill" class="rf-pve__health-fill" picking-mode="Ignore" />
                 </ui:VisualElement>
             </ui:VisualElement>
-            <ui:VisualElement class="rf-plate rf-pve__wave" picking-mode="Ignore">
+            <ui:VisualElement class="rf-pve__wave" picking-mode="Ignore">
                 <ui:Label name="pve-wave" text="WAVE 1" class="rf-pve__wave-label" picking-mode="Ignore" />
                 <ui:Label name="pve-left" text="" class="rf-caption" picking-mode="Ignore" />
             </ui:VisualElement>
-            <ui:VisualElement class="rf-plate rf-pve__score" picking-mode="Ignore">
+            <ui:VisualElement class="rf-pve__score" picking-mode="Ignore">
                 <ui:Label name="pve-score" text="0" class="rf-pve__score-value" picking-mode="Ignore" />
                 <ui:Label text="SCORE" class="rf-caption" picking-mode="Ignore" />
             </ui:VisualElement>
