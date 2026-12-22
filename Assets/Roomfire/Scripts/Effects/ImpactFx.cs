@@ -195,7 +195,8 @@ namespace Roomfire.Effects
                 ImpactDecals.Instance.Add(plaster ? MarkKind.Plaster : MarkKind.Hard, p.Point, p.Normal, p.On, wall, under, scale);
 
             Vector3 back = Vector3.Reflect(p.Direction, p.Normal);
-            Vector3 dust = plaster ? under : Vector3.Lerp(under, new Vector3(0.62f, 0.60f, 0.56f) * white, 0.45f);
+            // Dust in the air is lit from every side: a quarter more than the plaster it was.
+            Vector3 dust = plaster ? under * 1.25f : Vector3.Lerp(under, new Vector3(0.62f, 0.60f, 0.56f) * white, 0.45f);
             int puffs = share < 1f ? (order < 4 ? 1 : 0) : 3;
             for (int i = 0; i < puffs; i++)
             {
@@ -225,14 +226,14 @@ namespace Roomfire.Effects
 
         /// <summary>
         /// Broken plaster in this light: nearly white, tinted by the light as the wall shows it. As bright as
-        /// the brightest white in the picture, but never darker than the paint, nor so much lighter than a
+        /// the brightest white in the picture, but always lighter than the paint, nor so much lighter than a
         /// dark wall that it glows (tools/art/fx/decals.py draws its pictures with the same sums).
         /// </summary>
         public static Vector3 Plaster(Vector3 wall, float white)
         {
             float grey = Mathf.Max(RoomColour.Luminance(wall), 0.005f);
             Vector3 tint = Vector3.Lerp(new Vector3(1f, 0.985f, 0.955f), wall / grey, 0.35f);
-            return tint * Mathf.Clamp(white * 0.9f, grey * 1.05f, grey * 1.9f);
+            return tint * Mathf.Min(Mathf.Clamp(white * 0.95f, grey * 1.4f, grey * 2.2f), 0.92f);
         }
 
         /// <summary>What shows under the surface of a thing: its own colour, paler (fresh wood, torn cloth, chipped board).</summary>

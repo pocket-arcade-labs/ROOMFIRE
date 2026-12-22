@@ -4,7 +4,9 @@
 // A real wall is the camera's picture, already in the frame. So a mark never paints a wall colour: it keeps
 // what is there, darker where the relief turns away from the light, cracks or is covered in soot, and adds
 // only what the shot laid bare (plaster, chipped wood, bright steel):
-//     frame = add + frame * keep        Blend One SrcAlpha, keep in alpha
+//     frame = add + frame * keep        Blend One OneMinusSrcAlpha, 1 - keep in alpha
+// (Blend One SrcAlpha with keep itself is the same sum, but in the pictures our tests draw with Mesa's
+// software renderer that form was stored without its sRGB encoding: nearly black holes.)
 // The crater is parallax: eight steps along the eye's ray through the depth map, then the light of the
 // room on its normal, its own shadow, and less light the deeper it goes.
 //
@@ -34,7 +36,7 @@ Shader "Roomfire/ImpactDecal"
         {
             Name "ImpactDecal"
             Tags { "LightMode" = "UniversalForward" }
-            Blend One SrcAlpha, Zero One
+            Blend One OneMinusSrcAlpha, Zero One
             ZWrite Off
             Offset -1, -1
             Cull Back
@@ -145,7 +147,7 @@ Shader "Roomfire/ImpactDecal"
                 half3 add = i.under.rgb * (tone * 2.0h * relief * cavity * shows)
                           + i.around.rgb * (clamp(keep - 1.0h, 0.0h, 0.6h) * (1.0h - shows));
                 keep = saturate(keep) * (1.0h - shows);
-                return half4(add * i.around.w, lerp(1.0h, keep, i.around.w));
+                return half4(add, 1.0h - keep) * i.around.w;
             }
             ENDHLSL
         }

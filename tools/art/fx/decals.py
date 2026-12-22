@@ -414,7 +414,7 @@ def preview(mask, normal, folder, textures):
             if row == 0:
                 # ImpactFx.Plaster, in a room whose white things are 0.62 bright
                 tint = np.array([1.0, 0.985, 0.955]) * 0.65 + est / grey * 0.35
-                under = tint * np.clip(0.62 * 0.9, grey * 1.05, grey * 1.9)
+                under = tint * min(np.clip(0.62 * 0.95, grey * 1.4, grey * 2.2), 0.92)
             elif row == 1:
                 under = est * 1.05 + (grey * 0.45 + 0.03) * np.array([1.0, 0.95, 0.88])
             else:
