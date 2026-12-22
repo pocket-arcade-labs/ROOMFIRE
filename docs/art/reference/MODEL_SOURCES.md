@@ -30,3 +30,14 @@ moving parts, last changed on 2026-12-18.
 - The shapes follow real firearm types (DECISIONS 41). A licence for the file does not cover design or
   trademark claims by a maker.
 - Detail normals on all six: Poly Haven, CC0 (`THIRD_PARTY_NOTICES.md`).
+
+## Candidates, not in the game
+
+Two builds of the VK-9 Wasp by our own script (`tools/art/blender/original/wasp.py`), from no traced outline
+and no generated mesh. Slide, trigger and magazine are separate nodes. They wait for the owner's choice;
+decision 41 stands until then.
+
+- `ArtSource/Weapons/WaspClassic`: drawn by eye to look like the shipped Wasp, so it still follows the same
+  real type in its general shape.
+- `ArtSource/Weapons/WaspOriginal`: a made-up angular design; the shipped Wasp gave only its size and hand
+  position.

@@ -1,0 +1,106 @@
+{
+  "name": "WaspClassic",
+  "muzzle": [
+    0.0,
+    0.0326,
+    0.119
+  ],
+  "lengthM": 0.2167,
+  "triangles": 10578,
+  "hip": [
+    0.1268,
+    -0.0766,
+    0.52
+  ],
+  "hipRot": [
+    -3.0,
+    -11.0,
+    4.0
+  ],
+  "aim": [
+    0.0,
+    -0.0479,
+    0.3838
+  ],
+  "aimRot": [
+    0.22,
+    0.0,
+    0.0
+  ],
+  "eject": [
+    0.012,
+    0.034,
+    0.01
+  ],
+  "gripHand": [
+    0.0,
+    -0.045,
+    -0.058
+  ],
+  "supportHand": [
+    0.0,
+    -0.045,
+    -0.029
+  ],
+  "parts": [
+    {
+      "name": "frame",
+      "node": "WaspClassic_LOD0",
+      "triangles": 5578
+    },
+    {
+      "name": "bolt_carrier",
+      "node": "Slide",
+      "triangles": 3060,
+      "pivot": [
+        0,
+        0.03,
+        0
+      ],
+      "move": "slide",
+      "axis": [
+        0,
+        0,
+        -1
+      ],
+      "travel": 0.026,
+      "units": "metres"
+    },
+    {
+      "name": "trigger",
+      "node": "Trigger",
+      "triangles": 184,
+      "pivot": [
+        0,
+        0.003,
+        0
+      ],
+      "move": "rotate",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "travel": 12,
+      "units": "degrees"
+    },
+    {
+      "name": "magazine",
+      "node": "Magazine",
+      "triangles": 1756,
+      "pivot": [
+        0,
+        -0.06,
+        -0.066
+      ],
+      "move": "slide",
+      "axis": [
+        0,
+        -0.97,
+        -0.243
+      ],
+      "travel": 0.12,
+      "units": "metres"
+    }
+  ]
+}
