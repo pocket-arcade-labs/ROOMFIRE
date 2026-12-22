@@ -156,7 +156,7 @@ hands in the lower right of the frame.
 - **Assist:** dealt ≥ 20 damage to the victim within the 10 s before death and
   is not the killer.
 - **K/D** displayed with two decimals; deaths of 0 show kills as K/D.
-- **Kill feed:** top-left, 5 rows max, 4 s per row.
+- **Kill feed:** on the right under MENU (DECISIONS 85), the last 3, 5 s each.
 - **Scoreboard + MVP:** end of match, team totals, per-player score/K/D/assists.
   MVP = highest score; ties → most kills → fewest deaths → earliest join.
 - **XP/levels:** XP = match score + 500 win bonus + 100 completion bonus.

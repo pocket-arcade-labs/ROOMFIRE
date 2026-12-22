@@ -161,7 +161,11 @@ jobs:
           retention-days: 14
       # After the upload above, so a build the store would refuse can still be tried on a phone.
       - name: What Google Play checks
-        run: python3 tools/ci/store_checks.py build/Android
+        run: |
+          echo "== who asks for each permission (the manifest merger's report)"
+          find Library/Bee/Android -name "manifest-merger-*-report.txt" -path "*launcher*" 2>/dev/null | head -1 \
+            | xargs -r grep -A1 "^uses-permission#" | grep -v "^--" | sed "s#$PWD/##g" | cut -c1-220 || true
+          python3 tools/ci/store_checks.py build/Android
       - name: Upload to Play Internal Testing
         if: needs.secrets-check.outputs.play == 'true' && needs.secrets-check.outputs.android_sign == 'true' && (startsWith(github.ref, 'refs/tags/') || inputs.upload)
         uses: r0adkll/upload-google-play@v1
@@ -234,7 +238,9 @@ jobs:
           echo "== project.pbxproj: ARKit lib and framework references"
           grep -n -E "libUnityARKit|ARKit\.framework|UnityARKit\.m" "$X/Unity-iPhone.xcodeproj/project.pbxproj" | head -30
           echo "== Info.plist keys"
-          grep -n -A1 -E "NSCameraUsageDescription|UIRequiredDeviceCapabilities|MinimumOSVersion" "$X/Info.plist"
+          grep -n -A1 -E "UsageDescription|MinimumOSVersion|NSBonjourServices" "$X/Info.plist"
+          echo "== devices (1 is the iPhone, 2 the iPad)"
+          grep -o "TARGETED_DEVICE_FAMILY = [^;]*" "$X/Unity-iPhone.xcodeproj/project.pbxproj" | sort | uniq -c
           grep -n -A4 "UIRequiredDeviceCapabilities" "$X/Info.plist"
           echo "== Data/UnitySubsystems"
           find "$X/Data/UnitySubsystems" -type f 2>/dev/null

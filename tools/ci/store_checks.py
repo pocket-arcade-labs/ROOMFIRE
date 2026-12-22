@@ -23,6 +23,8 @@ ANDROID = "http://schemas.android.com/apk/res/android"
 PERMISSIONS = {
     "android.permission.CAMERA": "the room, through ARCore",
     "android.permission.RECORD_AUDIO": "the player's voice in a full-match video, asked for when such a match begins",
+    "android.permission.MODIFY_AUDIO_SETTINGS": "the engine, with the microphone; granted without a question",
+    "android.permission.BLUETOOTH": "the engine, with the microphone: a voice through a wireless headset; granted without a question",
     "android.permission.VIBRATE": "shots, hits and reloads",
     "android.permission.INTERNET": "the phones in the room to each other; ARCore and ML Kit to Google",
     "android.permission.ACCESS_NETWORK_STATE": "whether there is a network, for the same two",
