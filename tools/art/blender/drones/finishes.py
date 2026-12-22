@@ -32,6 +32,9 @@ FINISH = {
     # Panel gaps and vent rims are thin strips laid on the surface while baking: the paint without its chips
     # (a ray cast into a strip meets its other side at once and would call all of it an edge).
     "seam": dict(color=(0.070, 0.079, 0.064), metal=0.0, smooth=0.38, chip=0.0, under=None, dust=1.1, dent=0.0),
+    # What players wear (designs.plates): dark grey paint, and the ceramic under it where the plate broke.
+    "graphite": dict(color=(0.050, 0.053, 0.058), metal=0.0, smooth=0.42, chip=1.0, under=(0.33, 0.325, 0.31), dust=0.5, dent=0.10),
+    "ceramic": dict(color=(0.300, 0.288, 0.262), metal=0.0, smooth=0.24, chip=0.0, under=None, dust=0.5, dent=0.30),
     "orange": dict(color=(0.560, 0.150, 0.022), metal=0.0, smooth=0.42, chip=1.25, under=(0.34, 0.33, 0.31), dust=0.9, dent=0.06),
     "cast": dict(color=(0.026, 0.027, 0.029), metal=0.35, smooth=0.44, chip=0.55, under=(0.24, 0.235, 0.225), dust=1.0, dent=0.05),
     "polymer": dict(color=(0.017, 0.0175, 0.019), metal=0.0, smooth=0.36, chip=0.25, under=(0.05, 0.05, 0.052), dust=1.0, dent=0.0),
@@ -223,7 +226,7 @@ def material(name):
     grain = g.noise(p, 0.55, 3, 0.6, seed=4.0)
     tone = g.add(g.add(g.mul(fade, 0.42), g.mul(runs, 0.34)), g.add(g.mul(grain, 0.10), 0.57))   # mean about 1
     color = f["color"]
-    if name == "armour":
+    if name in ("armour", "graphite"):
         color = _paint_marks(g, p, n, color if not _marks else g.mix(color, color, 0.0))
     scale = g.node("ShaderNodeCombineXYZ")
     for s in scale.inputs:
@@ -247,7 +250,7 @@ def material(name):
         nick = g.mul(g.step(g.noise(p, 0.30, 2, 0.5, seed=11.0), 0.755, 0.775), g.step(zone, 0.3, 0.7))   # stray nicks on the flats
         bare = g.math("MAXIMUM", g.step(wear, 0.250, 0.285), g.mul(nick, 0.9 if f["chip"] >= 1 else 0.0))
         primer = g.math("MAXIMUM", g.step(wear, 0.165, 0.195), g.mul(nick, 0.0))
-        color = g.mix(color, (0.150, 0.140, 0.120) if name in ("armour", "orange") else f["under"], g.mul(primer, 0.75))
+        color = g.mix(color, (0.150, 0.140, 0.120) if name in ("armour", "graphite", "orange") else f["under"], g.mul(primer, 0.75))
         color = g.mix(color, f["under"], bare)
         metal = g.add(g.mul(bare, 1.0 - f["metal"] if name != "polymer" else 0.0), f["metal"])
         smooth = g.add(g.mul(smooth, g.sub(1.0, bare)), g.mul(bare, 0.50 if name != "polymer" else 0.30))

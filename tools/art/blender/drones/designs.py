@@ -13,6 +13,7 @@ A Solid is in the low model and in the high one; a Float lies on the surface and
 baking: bolts, seams, vents. Marks are paint (finishes.mark).
 """
 import math
+import random
 
 import bmesh
 from mathutils import Matrix, Vector
@@ -55,6 +56,8 @@ class Design:
     def __init__(self, name, size, budget, floor):
         self.name, self.size, self.budget, self.floor = name, size, budget, floor
         self.parts, self.points = [], {}
+        self.home = "Enemies"          # folder under Assets/Roomfire/Art
+        self.reach = 60.0              # mm a ray looks for the way out of a gap (build.hidden_faces)
 
     def new(self, name, **kw):
         p = Part(name, **kw)
@@ -577,7 +580,91 @@ def breacher():
     return d
 
 
-BUILD = {"Skitter": skitter, "Warden": warden, "Breacher": breacher}
+# ----------------------------------------------------------------------------- the plate a player loses
+
+def plates():
+    """A player's chest plate, broken by one round: a painted skin over ceramic on a woven back, each layer
+    torn along its own line. The pieces stand a little apart, as they are a moment after the hit; the
+    origin is the middle of the whole plate, 26 x 30 cm. ImpactFx.Down throws them."""
+    d = Design("Plates", 1024, 5000, None)
+    d.home, d.reach = "Fx", 260.0
+    outline = [(-130, -112), (-96, -150), (96, -150), (130, -112), (130, 84), (74, 150), (34, 150), (24, 138), (-24, 138), (-34, 150), (-74, 150), (-130, 84)]
+    raised = [(-54, -92), (-40, -108), (40, -108), (54, -92), (54, 84), (38, 102), (-38, 102), (-54, 84)]
+    hub, degrees = (14.0, 22.0), (24, 82, 143, 196, 262, 318)
+
+    def front(x):
+        """The plate's face: flat in the middle, its sides folded back round the ribs."""
+        return 4.0 + max(0.0, abs(x) - 66.0) * 0.62
+
+    def layer(d0, d1):
+        xs = (-140, -66, 66, 140)
+        return [(x, front(x) + d0) for x in xs] + [(x, front(x) + d1) for x in reversed(xs)]
+
+    def crack(k, shift, seed):
+        """The k-th crack from the hole outwards, moved shift mm to its left; every layer (seed) breaks a little differently."""
+        a, main, own = math.radians(degrees[k % 6]), random.Random(100 + k % 6), random.Random(1000 * seed + k % 6)
+        r, side, pts = 10.0 + main.uniform(0, 7), 0.0, []
+        while r < 420:
+            side = side * 0.55 + main.uniform(-8.5, 8.5)
+            s = side + shift + own.uniform(-1.8, 1.8)
+            pts.append((hub[0] + math.cos(a) * r - math.sin(a) * s, hub[1] + math.sin(a) * r + math.cos(a) * s))
+            r += main.uniform(13, 30)
+        return pts
+
+    def cut(shape_xz, k, d0, d1, gap, seed):
+        wedge = crack(k, gap, seed) + crack(k + 1, -gap, seed)[::-1]
+        o = core.intersect("piece", [core.prism("o", shape_xz, -60, 90, "y"), core.prism("w", wedge, -70, 100, "y"), core.prism("l", layer(d0, d1), -400, 400, "z")])
+        return core.clean(o, dissolve_deg=0.3, merge=0.05)
+
+    for k in range(6):
+        a = math.radians((degrees[k] + degrees[(k + 1) % 6] + (360 if k == 5 else 0)) / 2)
+        apart = Matrix.Translation(Vector((math.cos(a), -0.15, math.sin(a))) * 46)
+        # Each layer is let into the one it lies on, so nothing between them is left to texture.
+        skin, tile = cut(outline, k, 0.0, 3.4, 2.4, 1), cut(outline, k, 3.0, 9.6, -0.4, 2)
+        back, panel = cut(outline, k, 9.2, 11.8, 4.6, 3), cut(raised, k, -3.2, 0.4, 3.4, 4)
+        core.boolean(tile, [skin], keep=True)
+        core.boolean(tile, [back], keep=True)
+        if len(panel.data.polygons):
+            core.boolean(skin, [panel], keep=True)
+        layers = [(skin, "graphite", 0.9), (tile, "ceramic", 0.7), (back, "polymer", 0.0), (panel, "graphite", 1.0)]
+        body = skin
+        mid = sum((v.co for v in body.data.vertices), Vector()) / len(body.data.vertices)
+        p = d.new("Piece%d" % k, pivot=apart @ mid, cage=3.0)
+        for o, fin, bev in layers:
+            if len(o.data.polygons):
+                p.add(core.transform(o, apart), fin, bev)
+        # What the wedge holds: bolts round the rim, two latches, two buckles.
+        lo, hi = degrees[k], degrees[(k + 1) % 6] + (360 if k == 5 else 0)
+
+        def mine(x, z, margin=5.0):
+            t = math.degrees(math.atan2(z - hub[1], x - hub[0])) % 360
+            return any(lo + margin < t + turn < hi - margin for turn in (0, 360))
+        for x, z in ((-116, 72), (116, 72), (-62, 136), (62, 136), (-118, -100), (118, -100), (-86, -138), (86, -138), (-118, -14), (118, -14)):
+            if mine(x, z):
+                n = Vector((math.copysign(0.62, x), -1, 0)) if abs(x) > 66 else -Y
+                p.lay(core.transform(core.place(bolt(6.2), Vector((x, front(x), z)), n.normalized(), x_hint=(0.1, 0.2, 1)), apart), "steel")
+        for x, z in ((-42, -88), (42, -88), (-42, 80), (42, 80)):
+            if mine(x, z):
+                p.lay(core.transform(core.place(bolt(5.0), Vector((x, front(x) - 3.2, z)), -Y, x_hint=(0.1, 0.2, 1)), apart), "steel")
+        for x in (-92, 92):
+            n = Vector((math.copysign(0.62, x), -1, 0)).normalized()     # the folded side's face
+            if mine(x, 108):                                             # quick-release tab
+                at = Vector((x, front(x), 106)) + n * 2.0
+                p.add(core.transform(slab([(-10, -13), (10, -13), (10, 7), (6, 13), (-6, 13), (-10, 7)], 11.0, at + n * 0.6, n), apart), "orange", 1.2)
+                p.lay(core.transform(slab([(-6, -2), (6, -2), (6, 1), (-6, 1)], 1.0, at + n * 0.9 - Z * 4, n), apart), "void")
+            if mine(x, -64):                                             # strap buckle, and what is left of the strap
+                at = Vector((x, front(x), -58)) + n * 2.6
+                p.add(core.transform(slab([(-20, -15), (-17, -18), (17, -18), (20, -15), (20, 15), (17, 18), (-17, 18), (-20, 15)], 6.0, at, n), apart), "polymer", 1.3)
+                for z in (-8.5, 8.5):
+                    p.lay(core.transform(slab([(-15, -3), (15, -3), (15, 3), (-15, 3)], 1.2, at + n * 3.0 + Z * z, n), apart), "void")
+                hang = (n + Z * 0.16).normalized()
+                p.add(core.transform(slab([(-15, 8), (15, 8), (14.5, -30), (10, -37), (7, -31), (1, -42), (-4, -33), (-9, -39), (-15.5, -34)], 2.2, at + n * 4.6 - Z * 14, hang), apart), "rubber", 0.6)
+        if mine(-22, 62):
+            finishes.mark(finishes.stencil("02"), tuple(apart @ Vector((-24, front(0) - 3.2, 66))), X, -Y, 38, 24, (0.62, 0.61, 0.56), reach=6)
+    return d
+
+
+BUILD = {"Skitter": skitter, "Warden": warden, "Breacher": breacher, "Plates": plates}
 
 
 def make(name):

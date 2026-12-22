@@ -1,7 +1,8 @@
 """
-The three drones of "Defend the Room": Skitter, Warden, Breacher (spec section 4), built from code.
+The three drones of "Defend the Room": Skitter, Warden, Breacher (spec section 4), built from code; and
+Plates, the broken armour of a player who goes down (DECISIONS 132).
 
-    <blender python> -I tools/art/blender/drones/build.py <Skitter|Warden|Breacher|all> --work DIR
+    <blender python> -I tools/art/blender/drones/build.py <Skitter|Warden|Breacher|Plates|all> --work DIR
         [--stages draft,bake,export,look] [--views front,back,side,ahead] [--size N] [--samples N] [--ship]
 
 (always) designs.py's parts: a low mesh per moving part (bevelled, weighted normals, hidden faces
@@ -12,7 +13,7 @@ bake     Cycles: tangent normal, occlusion, colour, metallic and smoothness from
          lows. The finishes are node materials in object space (finishes.py), so wear and dirt run
          across UV seams and parts.
 export   <work>/<Name>/<Name>.fbx and the three maps; --ship copies them into
-         Assets/Roomfire/Art/Enemies/<Name>/.
+         Assets/Roomfire/Art/Enemies/<Name>/ (Plates: Art/Fx/Plates/).
 look     Cycles pictures of the exported lows with the baked maps: <work>/<Name>/look_*.png.
 
 Frame while building: millimetres, +z up, -y forward (the drone faces -y), origin at the enemy's root
@@ -124,7 +125,7 @@ def shape(design):
             core.weighted_normals(f.obj, keep_sharp=True, angle=40.0)
             hi.append(core.duplicate(f.obj, "hi"))
         low = join(lo, part.name)
-        gone = [] if part.emissive else hidden_faces(low)
+        gone = [] if part.emissive else hidden_faces(low, reach=design.reach)
         drop_faces(low, gone)
         core.triangulate(low)
         lows[part.name] = low
@@ -232,7 +233,8 @@ def bake(lows, highs, design, size, samples, out):
         o.hide_render = False
 
     px = {k: pixels(i, size) for k, i in images.items()}
-    cover = coverage(lows, design, size)
+    # A ray that met nothing leaves black, which no normal is: such texels are filled like the gutters.
+    cover = coverage(lows, design, size) & (px["normal"].sum(-1) > 0.1)
     for k in px:
         px[k] = fill(px[k], cover, (0.5, 0.5, 1.0) if k == "normal" else None)
     save(os.path.join(out, design.name + "_Normal.png"), px["normal"])
@@ -505,7 +507,7 @@ def run(name):
         baked_material(design, work)
         pictures(nodes, design, work, "look")
     if "--ship" in sys.argv:
-        art = os.path.join(REPO, "Assets", "Roomfire", "Art", "Enemies", name)
+        art = os.path.join(REPO, "Assets", "Roomfire", "Art", design.home, name)
         os.makedirs(art, exist_ok=True)
         for f in (name + ".fbx", name + "_BaseColor.png", name + "_Normal.png", name + "_MetallicSmoothness.png"):
             shutil.copyfile(os.path.join(work, f), os.path.join(art, f))
