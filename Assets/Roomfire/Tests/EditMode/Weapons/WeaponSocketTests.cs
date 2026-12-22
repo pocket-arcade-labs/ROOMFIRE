@@ -64,10 +64,11 @@ namespace Roomfire.Tests
         }
 
         /// <summary>Every vertex of <paramref name="node"/> and its children, in the model root's space.</summary>
-        private static List<Vector3> Vertices(GameObject model, Transform node)
+        /// <param name="own">Only the part's own mesh, without the parts that hang on it (the belt on its bandoleer).</param>
+        private static List<Vector3> Vertices(GameObject model, Transform node, bool own = false)
         {
             var list = new List<Vector3>();
-            foreach (var mf in node.GetComponentsInChildren<MeshFilter>(true))
+            foreach (var mf in own ? node.GetComponents<MeshFilter>() : node.GetComponentsInChildren<MeshFilter>(true))
             {
                 var m = model.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
                 foreach (var v in mf.sharedMesh.vertices) list.Add(m.MultiplyPoint3x4(v));
@@ -170,7 +171,7 @@ namespace Roomfire.Tests
                     if (part.pivot == null || part.pivot.Length != 3 || Mathf.Abs(part.pivot[0]) < 0.005f) continue;
                     var node = Find(model.transform, t => t.name == part.node);
                     Assert.IsNotNull(node, $"{name}: no node {part.node} for part {part.name}");
-                    var b = BoundsOf(Vertices(model, node));
+                    var b = BoundsOf(Vertices(model, node, own: true));
                     string where = $"; {part.name} bounds {Describe(b)}, pivot ({part.pivot[0]:F4}, {part.pivot[1]:F4}, {part.pivot[2]:F4}); " +
                                    $"imported LOD0 bounds {Describe(BoundsOf(Lod0(model, name)))}";
                     Assert.That(Mathf.Sign(b.center.x), Is.EqualTo(Mathf.Sign(part.pivot[0])),
@@ -219,7 +220,7 @@ namespace Roomfire.Tests
                     if (part.pivot == null || part.pivot.Length != 3 || Mathf.Abs(part.pivot[0]) < 0.005f) continue;
                     var node = Find(model.transform, t => t.name == part.node);
                     if (node == null) continue;
-                    Miss(part.name, Mathf.Abs(BoundsOf(Vertices(model, node)).center.x - axes.x * part.pivot[0]), 0.005f);
+                    Miss(part.name, Mathf.Abs(BoundsOf(Vertices(model, node, own: true)).center.x - axes.x * part.pivot[0]), 0.005f);
                 }
             detail = string.Join(", ", parts);
             return worst;

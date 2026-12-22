@@ -111,7 +111,7 @@ def facts():
         "aimRot": [0.0, 0.0, 0.0],
         "gripHand": [0.0, -0.062, -0.068],
         "supportHand": [0.0, -0.011, 0.235],
-        "eject": B.model_point(368.0, 23.0, -4.0),
+        "eject": B.model_point(342.0, 23.0, -1.0),
         "rearSight": B.model_point(P.APERTURE_X, 0.0, P.SIGHT_Z),
         "frontSight": B.model_point(P.POST_X, 0.0, P.SIGHT_Z),
         "states": {
