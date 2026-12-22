@@ -6,6 +6,11 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- The turret, the flags, the dog tags and the charge stand in your room. The
+  turret drops ahead of you, turns its gun on the nearest enemy and falls apart
+  when its time is up; flags wave on their poles and ride on the back of
+  whoever carries them; the charge blinks and beeps faster until it is defused
+  or blows up.
 - Drones in Defend the Room break through your own wall: it cracks, bricks and
   plaster fly into the room and stay on the floor, and the drone comes out of a
   dark hole you can look and shoot into. With no wall in sight they climb out of

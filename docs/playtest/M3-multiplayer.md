@@ -34,10 +34,10 @@ devices, OS, build, network, room size and lighting.
 - [ ] LAN hit latency under 80 ms (fire to hit marker, measured on video at 240 fps).
 
 ## Objective modes
-- [ ] Domination: three rings on the line between bases; standing alone in one fills it in 5 s; both teams inside freezes it.
-- [ ] CTF: walking into the enemy flag ring picks it up; carrying it home with yours at home scores; a dropped flag returns after 15 s or on touch by its team.
-- [ ] Kill Confirmed: a tag appears where a player fell; the other team picking it up scores, your team denies it.
-- [ ] S&D: HOLD TO PLANT shows only for attackers inside A or B; 4 s plants; defenders defuse in 6 s; the clock switches to the fuse; dead players watch until the round ends.
+- [ ] Domination: three flags with A, B and C, a ring round each, on the line between bases; the cloth takes the owner's colour; standing alone in one fills it in 5 s; both teams inside freezes it.
+- [ ] CTF: walking into the enemy flag ring picks it up; carrying it home with yours at home scores; a dropped flag returns after 15 s or on touch by its team. The flag is seen on its carrier's back on every phone but theirs, and leaning where it was dropped.
+- [ ] Kill Confirmed: a pair of dog tags turns in the air where a player fell; the other team picking it up scores, your team denies it.
+- [ ] S&D: HOLD TO PLANT shows only for attackers inside A or B; 4 s plants; defenders defuse in 6 s; the clock switches to the fuse; dead players watch until the round ends. The charge is on the floor from the plant on, blinks and beeps faster, and blows up or goes dark when defused, on every phone at the same moment.
 - [ ] The status line under the scores matches what is on the floor on every phone.
 
 ## Death and respawn

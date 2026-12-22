@@ -235,6 +235,36 @@ def breakout():
     return dsp.fade(at(2.0, [(0, placed(dsp.saturate(before, 1.6), 0.3), 1), (n, after, 1)]), 0, 0.15)
 
 
+# ---------------------------------------------------------------- what stands in the room in a match
+
+def sentry_drop():
+    """A turret lands on its legs: its weight, the legs' play, then a latch, its motors and a bolt (SentryView: awake 0.2 s after it lands)."""
+    r = dsp.rng("sentrydrop")
+    servo = run_up(r, 0.30, 260, [(0, 0.5), (0.5, 1.5), (1, 1.1)], 1.2, 420, 7500, [(0, 0), (0.12, 1), (0.8, 0.8), (1, 0)])
+    x = at(1.1, [(0, unit(jet(r, 0.22, 0.0006, 0.024, 170, 3200)), 1.0), (0, sweep(150, 56, 0.4, 0.02, 0.06), 0.55), (0.0004, part(r, 0.7, 210, 6800, 0.30, 40, 0.80, 0.0009, 0.6), 0.85),
+                 (0.055, part(r, 0.3, 380, 7600, 0.12, 26, 0.80, 0.0006, 0.7), 0.34), (0.088, part(r, 0.2, 520, 8200, 0.08, 20, 0.80, 0.0005, 0.7), 0.20),
+                 (0.02, unit(jet(r, 0.3, 0.02, 0.07, 1400, 7000)), 0.12), (0.17, part(r, 0.1, 1100, 9500, 0.05, 18, 0.8, 0.0004, 0.8), 0.42), (0.19, servo, 0.30),
+                 (0.50, part(r, 0.12, 760, 9500, 0.05, 22, 0.80, 0.0004, 0.8), 0.55), (0.565, part(r, 0.16, 430, 8600, 0.08, 26, 0.80, 0.0005, 0.7), 0.75)])
+    return placed(dsp.saturate(x, 2.0), 0.35)
+
+
+def charge_beep():
+    """The charge counts: a piezo disc driven by a square wave, 60 ms, its own case round it."""
+    n = dsp.samples(0.062)
+    t = dsp.seconds(n)
+    x = band(np.sign(np.sin(2 * math.pi * 2140 * t)), 1500, 12000) * (1 - np.exp(-t / 0.0006)) * np.minimum(1, (0.062 - t) / 0.003)
+    return placed(at(0.08, [(0, unit(x), 1)]), 0.30, 0.30)
+
+
+def charge_blast():
+    """The charge goes off in a room: the biggest thing in the game. The case, the room answering, everything that fell coming down."""
+    r = dsp.rng("chargeblast")
+    more = [(0.012, unit(jet(r, 1.7, 0.02, 0.34, 70, 1300)), 0.55), (0.035, unit(crackle(r, 1.6, 1700, 0.42, 700, 9000)), 0.30), (0.02, unit(jet(r, 1.0, 0.01, 0.16, 1500, 9000)), 0.16)]
+    more += [(0.16 + 1.2 * r.random() ** 1.3, part(r, 0.3, r.uniform(180, 900), 7500, 0.12, 22, 0.78, 0.0008, 0.7), r.uniform(0.05, 0.20)) for _ in range(22)]
+    x = boom(r, 2.0, 0.0034, 0.13, 90, 4200, 4.2, (125, 34, 1.0, 0.05, 0.20), more, 0.9, 0.7, 0.12)
+    return dsp.fade(x[:dsp.samples(2.3)], 0, 0.5)
+
+
 # ---------------------------------------------------------------- the player
 
 def hurt(take):

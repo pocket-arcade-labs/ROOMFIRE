@@ -103,11 +103,11 @@ namespace Roomfire.Tests
 
         /// <summary>
         /// The weapons whose hip shows too little behind the trigger to count (<see cref="BackMinVertices"/>),
-        /// so their back is the rear quarter of what shows (DECISIONS 105, 108, 111: the TallowDMR's hip
-        /// shows one vertex 0.09 mm behind the trigger, 2 px inside the frame). Any other weapon that falls
+        /// so their back is the rear quarter of what shows (DECISIONS 105, 108, 111; the TallowDMR was one
+        /// until it was rebuilt with its pistol grip in the frame, DECISIONS 141). Any other weapon that falls
         /// back, or one of these that no longer does, fails: the framing moved.
         /// </summary>
-        private static readonly HashSet<string> RearQuarterAtHip = new HashSet<string> { "Bastion12", "TallowDMR" };
+        private static readonly HashSet<string> RearQuarterAtHip = new HashSet<string> { "Bastion12" };
 
         /// <summary>The back counts as on screen when at least this many vertices at least
         /// <see cref="BackBehindTrigger"/> behind the trigger are at least <see cref="BackInsidePx"/> inside

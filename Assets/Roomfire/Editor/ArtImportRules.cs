@@ -47,6 +47,8 @@ namespace Roomfire.EditorTools
         public const string HandsRoot = ArtRoot + "Hands/";
         /// <summary>The PvE drones: their meshes stay readable, for bullet marks on the real surface (MeshTrace).</summary>
         public const string EnemiesRoot = ArtRoot + "Enemies/";
+        /// <summary>The turret and the modes' objects: readable for the same reason, and because the turret's parts are thrown when it breaks.</summary>
+        public const string GearRoot = ArtRoot + "Gear/";
         /// <summary>Atlases of the impact effects (tools/art/fx) lie right in here: data, not pictures, in cells that must not wrap (DECISIONS 132).</summary>
         public const string EffectsRoot = ArtRoot + "Fx/";
         // App icons go to the OS launcher through Player Settings, not to the GPU: no art texture rule
@@ -73,8 +75,9 @@ namespace Roomfire.EditorTools
         /// 4: the impact effects' atlases linear, clamped, with their alpha (DECISIONS 132).
         /// 5: the sounds and the music (DECISIONS 133).
         /// 6: *_Surface maps are data, *_Color maps keep their alpha (the breach, DECISIONS 140).
+        /// 7: the turret's and the modes' objects' meshes readable (DECISIONS 142).
         /// </summary>
-        public override uint GetVersion() => 6;
+        public override uint GetVersion() => 7;
 
         /// <summary>
         /// The sounds (tools/audio/make.py) are unpacked when they load, in the background, so a shot starts on
@@ -202,7 +205,7 @@ namespace Roomfire.EditorTools
             mi.importCameras = false;
             mi.importLights = false;
             mi.addCollider = false;
-            mi.isReadable = assetPath.StartsWith(EnemiesRoot);
+            mi.isReadable = assetPath.StartsWith(EnemiesRoot) || assetPath.StartsWith(GearRoot);
             mi.importNormals = ModelImporterNormals.Import;
             mi.importTangents = ModelImporterTangents.Import;
             mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;

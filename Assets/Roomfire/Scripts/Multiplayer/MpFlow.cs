@@ -91,10 +91,9 @@ namespace Roomfire.Multiplayer
         private LineRenderer _ringA, _ringB, _killLine;
         private ObjectiveVisuals _objectives;
         private int _weaponId;
-        // Killstreak marks: Room Scan reveals enemies, Sentry shows its post and range.
-        private LineRenderer[] _scanLines, _sentryRings, _sentryPosts;
-        private readonly float[] _sentryUntil = new float[MaxSentries];
-        private readonly Vector3[] _sentryPos = new Vector3[MaxSentries];
+        // Killstreak marks: Room Scan reveals enemies, a Sentry Drop is a turret in the room.
+        private LineRenderer[] _scanLines;
+        private readonly SentryView[] _sentries = new SentryView[MaxSentries];
         private float _scanUntil;
         private Team _scanTeam;
         private int _scanOwner = -1;
@@ -164,17 +163,10 @@ namespace Roomfire.Multiplayer
             _ringA = CreateLine("BaseAlpha", transform, ColorOf(Team.Alpha), 0.03f, RingPoints, true);
             _ringB = CreateLine("BaseBravo", transform, ColorOf(Team.Bravo), 0.03f, RingPoints, true);
             _killLine = CreateLine("KillCamLine", transform, new Color(0.89f, 0.27f, 0.22f, 0.9f), KillCamLineWidth, 2, false);
-            _objectives = ObjectiveVisuals.Create(transform);
+            _objectives = ObjectiveVisuals.Create(transform, fx);
             _scanLines = new LineRenderer[NetSession.MaxPlayers];
             for (int i = 0; i < _scanLines.Length; i++)
                 _scanLines[i] = CreateLine("ScanMark" + i, transform, ColorScheme.EnemyColor, 0.04f, 2, false);
-            _sentryRings = new LineRenderer[MaxSentries];
-            _sentryPosts = new LineRenderer[MaxSentries];
-            for (int i = 0; i < MaxSentries; i++)
-            {
-                _sentryRings[i] = CreateLine("SentryRange" + i, transform, ColorOf(Team.None), 0.02f, RingPoints, true);
-                _sentryPosts[i] = CreateLine("SentryPost" + i, transform, ColorOf(Team.None), 0.06f, 2, false);
-            }
             _weaponId = PlayerPrefs.GetInt(WeaponPref, config.DefaultWeaponId);
             if (!WeaponCatalog.IsValid(_weaponId)) _weaponId = WeaponCatalog.CorvinRifle;
             _hud.WeaponStepRequested += StepWeapon;
@@ -541,9 +533,23 @@ namespace Roomfire.Multiplayer
             Hear(hp <= 0f ? "death" : "hurt");
             Haptics.Pulse(DamageFeedback.HapticIntensity(damage), DamageFeedback.HapticSharpness);
             if (_state != State.Match) return;
-            if (attacker != _session.LocalPlayerId && _match.Remotes.TryGetValue(attacker, out var rp) && rp.Tracked)
+            int turret = TurretOnMe(attacker, damage, hp);
+            if (turret >= 0) _hud.Damage.Show(NetSession.MaxPlayers + turret, _sentries[turret].transform.position + Vector3.up * 0.4f, damage, now);
+            else if (attacker != _session.LocalPlayerId && _match.Remotes.TryGetValue(attacker, out var rp) && rp.Tracked)
                 _hud.Damage.Show(attacker, rp.DevicePosition, damage, now);
             else _hud.Damage.Flash(damage, now);
+        }
+
+        /// <summary>
+        /// The turret this damage came from, or -1. The host names only its owner, so it is told by its aim and
+        /// by how much one of its rounds takes: the arc must point at the turret, not at a friend elsewhere.
+        /// </summary>
+        private int TurretOnMe(int attacker, float damage, float hp)
+        {
+            if (hp <= 0f ? damage > Sentry.Damage + 1f : Mathf.Abs(damage - Sentry.Damage) > 1f) return -1;
+            for (int i = 0; i < MaxSentries; i++)
+                if (_sentries[i] != null && _sentries[i].AtMe && _sentries[i].Owner == attacker) return i;
+            return -1;
         }
 
         private void Hear(string sound)
@@ -584,6 +590,9 @@ namespace Roomfire.Multiplayer
             _ammoRound = _match.Objectives.Round;
             _countCue = MatchCountdown.From;
             _countGoal = UiText.Caps(RfMenuModes.Goal(_match.Mode));
+            // The things that stand in the room load now, under the countdown, not at their first moment.
+            if (_match.IsObjectiveMode) _objectives.Prepare();
+            if (_sentries[0] == null) _sentries[0] = SentryView.Create(transform, _fx);
             ShowMatchUi();
             if (_recording) _postMatch.Cancel();
             _postMatch.Begin(RecordingSettings.MatchOptions);
@@ -845,7 +854,11 @@ namespace Roomfire.Multiplayer
             }
 
             UpdateLife(me, rules);
-            if (_match.IsObjectiveMode && !_counting) UpdateObjectives(me);
+            if (_match.IsObjectiveMode)
+            {
+                if (_counting) _objectives.Draw(_match); // there to be seen while the line under the score still says the goal
+                else UpdateObjectives(me);
+            }
             UpdateRings(me.Life == LifeState.WalkingBack ? me.Team : (Team)255);
         }
 
@@ -1043,19 +1056,55 @@ namespace Roomfire.Multiplayer
                     break;
                 case Killstreak.SentryDrop:
                     _hud.PushFeed(name + " CALLED A SENTRY", mine);
-                    for (int i = 0; i < MaxSentries; i++)
-                    {
-                        if (_sentryUntil[i] > Time.unscaledTime) continue;
-                        _sentryUntil[i] = Time.unscaledTime + Killstreaks.SentrySeconds;
-                        _sentryPos[i] = sharedPos;
-                        _match.Views.TryGetValue(player, out var owner);
-                        var col = ColorOf(RulesFor(_match.Mode).Teams ? owner.Team : Team.None);
-                        _sentryRings[i].startColor = _sentryRings[i].endColor = col;
-                        _sentryPosts[i].startColor = _sentryPosts[i].endColor = col;
-                        break;
-                    }
+                    DropSentry(player, sharedPos);
                     break;
             }
+        }
+
+        /// <summary>A turret comes down where the host said, facing the way its owner looks; your side's light is one colour, any other's the other.</summary>
+        private void DropSentry(int player, Vector3 sharedPos)
+        {
+            _match.Views.TryGetValue(player, out var owner);
+            bool teams = RulesFor(_match.Mode).Teams;
+            bool ally = player == _session.LocalPlayerId || (teams && owner.Team == _match.Local.Team && owner.Team != Team.None);
+            Vector3 ahead = _rig.WorldCamera.transform.forward;
+            if (player != _session.LocalPlayerId && _match.Remotes.TryGetValue(player, out var rp)) ahead = rp.DeviceForward;
+            float yaw = SharedOrigin.SharedYaw(ahead.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(ahead) : Quaternion.identity);
+            for (int i = 0; i < MaxSentries; i++)
+            {
+                if (_sentries[i] == null) _sentries[i] = SentryView.Create(transform, _fx);
+                if (_sentries[i] == null) return; // no art, no turret to see: its shots still count
+                if (!_sentries[i].IsIdle) continue;
+                _sentries[i].Deploy(player, teams ? owner.Team : Team.None, SharedOrigin.ToV3(sharedPos), yaw, ally, ally ? ColorScheme.AllyColor : ColorScheme.EnemyColor);
+                return;
+            }
+        }
+
+        /// <summary>Whom a turret looks at: the nearest it may hurt, as the host reckons it (<see cref="Sentry.Tick"/>).</summary>
+        private void AimSentry(SentryView s, in NetPlayerView me)
+        {
+            bool teams = RulesFor(_match.Mode).Teams, found = false, atMe = false;
+            float best = Sentry.Range * Sentry.Range;
+            Vector3 at = default;
+            if (s.Owner != _session.LocalPlayerId && me.Life == LifeState.Alive && !me.Protected && !(teams && me.Team == s.Team))
+            {
+                var eye = _rig.WorldCamera.transform;
+                if (Sentry.Nearer(s.Place, SharedOrigin.ToV3(SharedOrigin.ToShared(eye.position)), ref best))
+                {
+                    found = atMe = true;
+                    at = eye.position + eye.right * 0.16f - Vector3.up * 0.14f; // past the phone, so its rounds are seen to go by
+                }
+            }
+            for (int id = 0; id < NetSession.MaxPlayers; id++)
+            {
+                if (id == s.Owner || !_match.Remotes.TryGetValue(id, out var rp) || !rp.Tracked) continue;
+                if (!_match.Views.TryGetValue(id, out var v) || v.Life != LifeState.Alive || v.Protected || (teams && v.Team == s.Team)) continue;
+                if (!Sentry.Nearer(s.Place, SharedOrigin.ToV3(SharedOrigin.ToShared(rp.DevicePosition)), ref best)) continue;
+                found = true;
+                atMe = false;
+                at = Vector3.Lerp(rp.BodyBottom, rp.HeadTop, 0.7f);
+            }
+            s.Look(found, at, atMe);
         }
 
         private void UpdateStreakMarks(in NetPlayerView me)
@@ -1085,25 +1134,7 @@ namespace Roomfire.Multiplayer
             for (int i = n; i < _scanLines.Length; i++) if (_scanLines[i].enabled) _scanLines[i].enabled = false;
 
             for (int i = 0; i < MaxSentries; i++)
-            {
-                bool on = t < _sentryUntil[i];
-                if (on)
-                {
-                    var c = _sentryPos[i];
-                    for (int k = 0; k < RingPoints; k++)
-                    {
-                        float a = k * (Mathf.PI * 2f / RingPoints);
-                        _ringScratch[k] = SharedOrigin.ToWorld(new Vector3(c.x + Mathf.Cos(a) * Sentry.Range, _match.FloorY + 0.01f, c.z + Mathf.Sin(a) * Sentry.Range));
-                    }
-                    _sentryRings[i].SetPositions(_ringScratch);
-                    var foot = SharedOrigin.ToWorld(new Vector3(c.x, _match.FloorY, c.z));
-                    _lineScratch[0] = foot;
-                    _lineScratch[1] = foot + Vector3.up * 0.6f;
-                    _sentryPosts[i].SetPositions(_lineScratch);
-                }
-                _sentryRings[i].enabled = on;
-                _sentryPosts[i].enabled = on;
-            }
+                if (_sentries[i] != null && !_sentries[i].IsIdle) AimSentry(_sentries[i], me);
         }
 
         private void ClearStreakMarks()
@@ -1111,7 +1142,7 @@ namespace Roomfire.Multiplayer
             _scanUntil = 0f;
             _scanOwner = -1;
             for (int i = 0; i < _scanLines.Length; i++) _scanLines[i].enabled = false;
-            for (int i = 0; i < MaxSentries; i++) { _sentryUntil[i] = 0f; _sentryRings[i].enabled = _sentryPosts[i].enabled = false; }
+            for (int i = 0; i < MaxSentries; i++) if (_sentries[i] != null) _sentries[i].Remove();
         }
 
         private void UpdateKillLine()
@@ -1190,7 +1221,7 @@ namespace Roomfire.Multiplayer
             return volume;
         }
 
-        private static LineRenderer CreateLine(string name, Transform parent, Color color, float width, int points, bool loop)
+        internal static LineRenderer CreateLine(string name, Transform parent, Color color, float width, int points, bool loop)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);

@@ -75,6 +75,9 @@ def sounds():
     out["ram"] = (world.ram, -3)
     out["powerdown"] = (world.power_down, -12)
     out["breakout"] = (world.breakout, -4)
+    out["sentrydrop"] = (world.sentry_drop, -6)
+    out["chargebeep"] = (world.charge_beep, -11)
+    out["chargeblast"] = (world.charge_blast, 2)
     takes("hurt", world.hurt, 3, -4)
     out["death"] = (world.death, -3)
 

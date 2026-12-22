@@ -1,8 +1,9 @@
 """
 The three drones of "Defend the Room": Skitter, Warden, Breacher (spec section 4), built from code; and
-Plates, the broken armour of a player who goes down (DECISIONS 132).
+Plates, the broken armour of a player who goes down (DECISIONS 132); and Sentry and Objectives, what stands
+in the room in a match (gear.py, DECISIONS 142).
 
-    <blender python> -I tools/art/blender/drones/build.py <Skitter|Warden|Breacher|Plates|all> --work DIR
+    <blender python> -I tools/art/blender/drones/build.py <Skitter|Warden|Breacher|Plates|Sentry|Objectives|all> --work DIR
         [--stages draft,bake,export,look] [--views front,back,side,ahead] [--size N] [--samples N] [--ship]
 
 (always) designs.py's parts: a low mesh per moving part (bevelled, weighted normals, hidden faces
@@ -13,7 +14,7 @@ bake     Cycles: tangent normal, occlusion, colour, metallic and smoothness from
          lows. The finishes are node materials in object space (finishes.py), so wear and dirt run
          across UV seams and parts.
 export   <work>/<Name>/<Name>.fbx and the three maps; --ship copies them into
-         Assets/Roomfire/Art/Enemies/<Name>/ (Plates: Art/Fx/Plates/).
+         Assets/Roomfire/Art/Enemies/<Name>/ (Plates: Art/Fx/Plates/, gear.py's: Art/Gear/<Name>/).
 look     Cycles pictures of the exported lows with the baked maps: <work>/<Name>/look_*.png.
 
 Frame while building: millimetres, +z up, -y forward (the drone faces -y), origin at the enemy's root
@@ -41,6 +42,7 @@ sys.path[:0] = [HERE, os.path.join(REPO, "tools", "art", "blender")]
 from kit import core  # noqa: E402
 import designs  # noqa: E402
 import finishes  # noqa: E402
+import gear  # noqa: E402,F401  (adds the turret and the modes' objects to designs.BUILD)
 
 
 def opt(flag, default):
@@ -127,6 +129,8 @@ def shape(design):
         low = join(lo, part.name)
         gone = [] if part.emissive else hidden_faces(low, reach=design.reach)
         drop_faces(low, gone)
+        if part.rests:
+            drop_faces(low, [p.index for p in low.data.polygons if p.normal.z < -0.99 and p.center.z < 1.0])
         core.triangulate(low)
         lows[part.name] = low
         highs[part.name] = join(hi, part.name + "_high")
@@ -162,6 +166,17 @@ def atlas(lows, design, size):
     bpy.ops.uv.smart_project(angle_limit=math.radians(58), island_margin=0.0, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()
+    if any(p.dense != 1.0 for p in design.parts):
+        bpy.ops.object.mode_set(mode="OBJECT")
+        for p in design.parts:
+            if p.name in lows and lows[p.name] in objs:
+                layer = lows[p.name].data.uv_layers.active.data
+                uv = np.empty(len(layer) * 2)
+                layer.foreach_get("uv", uv)
+                layer.foreach_set("uv", uv * p.dense)
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.pack_islands(udim_source="CLOSEST_UDIM", rotate=True, rotate_method="AXIS_ALIGNED", scale=True, merge_overlap=False,
                             margin_method="ADD", margin=5.0 / size, shape_method="CONCAVE")
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -394,6 +409,12 @@ def baked_material(design, out):
 
 def pictures(nodes, design, out, tag, samples=48, views=None, mm=0.001):
     """The model on a floor under a soft key, a cool fill and a rim light. mm: scene units per millimetre."""
+    if design.groups:                                  # things of their own: a picture of each
+        groups, design.groups = design.groups, {}
+        for name, parts in groups.items():
+            pictures({k: nodes[k] for k in parts}, design, out, tag + "_" + name, samples, views, mm)
+        design.groups = groups
+        return
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"

@@ -26,7 +26,8 @@ namespace Roomfire.Tests.Art
             foreach (string name in new[]
             {
                 "pump", "coveropen", "covershut", "shellin", "casing", "shell", "plaster", "hard", "metal", "weak", "armour", "armourbreak", "ceramic", "scrapheavy",
-                "scraplight", "burst", "wardenshot", "bite", "windup", "ram", "powerdown", "breakout", "hurt", "death", "respawn",
+                "scraplight", "burst", "wardenshot", "bite", "windup", "ram", "powerdown", "breakout",
+                "sentrydrop", "chargebeep", "chargeblast", "hurt", "death", "respawn",
             }) yield return name;
             foreach (var cue in UiCues.All)
             {

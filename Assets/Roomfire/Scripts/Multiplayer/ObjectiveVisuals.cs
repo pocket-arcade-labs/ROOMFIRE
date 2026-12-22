@@ -1,47 +1,56 @@
 using Roomfire.Core;
+using Roomfire.Effects;
 using Roomfire.UI;
 using UnityEngine;
 
 namespace Roomfire.Multiplayer
 {
     /// <summary>
-    /// Draws objectives on the real floor from the host's <see cref="ObjectiveState"/>: domination
-    /// zones with capture progress, CTF flag poles, Kill Confirmed tags and S&amp;D bomb sites.
-    /// Flat lines only (no glow), team colours from the UI tokens. Every team mark also has a shape,
-    /// so ally against enemy never rests on colour alone: your side's rings are smooth and its flag
-    /// and tags are chevrons, the other side's rings are toothed and its flag and tags diamonds; an
-    /// unclaimed zone is a thin ring. Everything is pooled up front; drawing reuses one point
-    /// buffer, so nothing is allocated per frame.
+    /// Shows the objectives in the room from the host's <see cref="ObjectiveState"/>: flags on their stands at
+    /// the bases and the zones, the tags of players who went down, the charge of Search and Destroy
+    /// (<see cref="ObjectiveProps"/>), and on the floor round them flat lines for what no object can say:
+    /// how far the place reaches and how far its capture has come. Team colours are the UI's. Every team mark
+    /// also has a shape, so ally against enemy never rests on colour alone: your side's rings are smooth, its
+    /// cloth and tags carry a chevron; the other side's rings are toothed, its cloth and tags carry a diamond.
+    /// Zones and bomb sites fly their letter; an unclaimed zone is a thin ring and a pale cloth. Everything is
+    /// made up front; drawing reuses one point buffer, so nothing is allocated per frame.
     /// </summary>
     public sealed class ObjectiveVisuals : MonoBehaviour
     {
         private const int RingPoints = 48;
         private const float Lift = 0.012f;
-        private const float PoleHeight = 1.7f;
         private const float TagHeight = 0.9f;
-        private const float TagSize = 0.12f;
-        private const float FlagMarkSize = 0.14f;
+        /// <summary>The mark over a player's tags: how big, and how far over their middle (m).</summary>
+        private const float TagSize = 0.045f, TagMarkOver = 0.21f;
+        /// <summary>A flag on somebody's back: its foot over the floor and behind them (m), leaning back (degrees).</summary>
+        private const float BackHeight = 0.55f, BackBehind = 0.26f, BackLean = 9f;
+        private const float DroppedLean = 26f;
+        /// <summary>A round that ends with less than this on the fuse and nobody nearly done defusing ended with the bang (s).</summary>
+        private const float FuseOut = 0.4f;
         // Teeth of an enemy ring: every other point sits this much inside the radius.
         private const float ToothDepth = 0.1f;
         private const float RingWidth = 0.03f, UnclaimedWidth = 0.015f;
 
-        private LineRenderer[] _zones, _zoneFill, _sites, _siteFill, _flagRings, _flagPoles, _tags;
+        private LineRenderer[] _zones, _zoneFill, _sites, _siteFill, _flagRings, _tags;
         private readonly Vector3[] _pts = new Vector3[RingPoints + 1];
         private readonly Vector3[] _four = new Vector3[4];
-        private readonly Vector3[] _six = new Vector3[6];
+        private ImpactFx _fx;
+        private ObjectiveProps _props;
+        private bool _prepared, _wasPlanted, _blown;
+        private float _fuse, _fuseHeard, _fuseAt, _defuse;
 
-        public static ObjectiveVisuals Create(Transform parent)
+        public static ObjectiveVisuals Create(Transform parent, ImpactFx fx)
         {
             var go = new GameObject("Objectives");
             go.transform.SetParent(parent, false);
             var v = go.AddComponent<ObjectiveVisuals>();
+            v._fx = fx;
             v._zones = v.Lines("Zone", 3, RingPoints, true, 0.03f);
             v._zoneFill = v.Lines("ZoneFill", 3, RingPoints + 1, false, 0.06f);
             v._sites = v.Lines("Site", 2, RingPoints, true, 0.03f);
             v._siteFill = v.Lines("SiteFill", 2, RingPoints + 1, false, 0.06f);
             v._flagRings = v.Lines("FlagRing", 3, RingPoints, true, 0.03f);
-            v._flagPoles = v.Lines("FlagPole", 3, 6, false, 0.035f);
-            v._tags = v.Lines("Tag", ObjectiveState.MaxTags, 4, true, 0.02f);
+            v._tags = v.Lines("Tag", ObjectiveState.MaxTags, 4, true, 0.012f);
             v.HideAll();
             return v;
         }
@@ -68,9 +77,19 @@ namespace Roomfire.Multiplayer
             return arr;
         }
 
+        /// <summary>Loads and makes the objects, before a match so that none of it waits for its first moment.</summary>
+        public void Prepare()
+        {
+            if (_prepared) return;
+            _prepared = true;
+            _props = ObjectiveProps.Create(transform, _fx);
+        }
+
         public void HideAll()
         {
-            Hide(_zones); Hide(_zoneFill); Hide(_sites); Hide(_siteFill); Hide(_flagRings); Hide(_flagPoles); Hide(_tags);
+            Hide(_zones); Hide(_zoneFill); Hide(_sites); Hide(_siteFill); Hide(_flagRings); Hide(_tags);
+            _wasPlanted = _blown = false;
+            if (_props != null) _props.HideAll();
         }
 
         private static void Hide(LineRenderer[] ls) { for (int i = 0; i < ls.Length; i++) ls[i].enabled = false; }
@@ -78,9 +97,13 @@ namespace Roomfire.Multiplayer
         /// <summary>Draws the current state for the match's mode.</summary>
         public void Draw(NetMatch match)
         {
+            Prepare();
             var o = match.Objectives;
             var layout = match.Layout;
             float floor = match.FloorY;
+            // Flags face along the line between the bases, so both sides see their cloth.
+            V3 line = layout.BravoBase - layout.AlphaBase;
+            var facing = SharedOrigin.ToWorld(new V3(line.X, 0f, line.Z).Length > 0.01f ? Quaternion.LookRotation(new Vector3(line.X, 0f, line.Z)) : Quaternion.identity);
             switch (match.Mode)
             {
                 case GameModeKind.Domination:
@@ -96,6 +119,7 @@ namespace Roomfire.Multiplayer
                             Arc(_zoneFill[z], c, ObjectiveLayout.ZoneRadius * 0.82f, floor, p, MpFlow.ColorOf(o.ZoneClaimant[z]),
                                 ColorScheme.AllegianceOf(o.ZoneClaimant[z]) == Allegiance.Enemy);
                         else _zoneFill[z].enabled = false;
+                        PlantFlag(z, OnFloor(c, floor), facing, MpFlow.ColorOf(o.ZoneOwner[z]), FlagMark.A + z);
                     }
                     break;
 
@@ -104,22 +128,24 @@ namespace Roomfire.Multiplayer
                     {
                         var col = MpFlow.ColorOf((Team)t);
                         bool enemy = ColorScheme.AllegianceOf((Team)t) == Allegiance.Enemy;
-                        bool carriedByMe = o.Flag[t] == FlagState.Carried && o.FlagCarrier[t] == match.Session.LocalPlayerId;
                         Ring(_flagRings[t], layout.BaseOf((Team)t), ObjectiveLayout.FlagRadius, floor, col, enemy);
-                        if (carriedByMe) { _flagPoles[t].enabled = false; continue; }
-                        var foot = SharedOrigin.ToWorld(new Vector3(o.FlagPos[t].X, floor + Lift, o.FlagPos[t].Z));
-                        var top = foot + Vector3.up * (o.Flag[t] == FlagState.Carried ? PoleHeight + 0.3f : PoleHeight);
-                        // The pole ends in its side's mark, turning like the tags so it reads from every side.
-                        float turn = Time.time * 1.5f + t;
-                        var across = new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn)) * FlagMarkSize;
-                        _six[0] = foot;
-                        Mark(top, across, Vector3.up * FlagMarkSize, !enemy, _six, 1);
-                        _six[5] = _six[1];
-                        _flagPoles[t].SetPositions(_six);
-                        _flagPoles[t].startColor = _flagPoles[t].endColor = col;
-                        // A dropped flag is drawn thinner: it returns home on its own.
-                        _flagPoles[t].widthMultiplier = o.Flag[t] == FlagState.Dropped ? 0.02f : 0.035f;
-                        _flagPoles[t].enabled = true;
+                        if (_props == null) continue;
+                        _props.ShowStand(t, OnFloor(layout.BaseOf((Team)t), floor), facing);
+                        var mark = enemy ? FlagMark.Enemy : FlagMark.Ally;
+                        Vector3 foot = OnFloor(o.FlagPos[t], floor);
+                        if (o.Flag[t] == FlagState.AtBase) _props.ShowFlag(t, OnFloor(layout.BaseOf((Team)t), floor), facing, col, mark);
+                        else if (o.Flag[t] == FlagState.Dropped) _props.ShowFlag(t, foot, facing * Quaternion.Euler(DroppedLean, 0f, 0f), col, mark);
+                        else if (o.FlagCarrier[t] != match.Session.LocalPlayerId && match.Remotes.TryGetValue(o.FlagCarrier[t], out var who) && who.Tracked)
+                        {
+                            Vector3 ahead = who.DeviceForward;
+                            ahead.y = 0f;
+                            ahead = ahead.sqrMagnitude > 1e-4f ? ahead.normalized : Vector3.forward;
+                            Vector3 back = who.DevicePosition - ahead * BackBehind;
+                            back.y = who.BodyBottom.y + BackHeight;
+                            // The cloth streams out behind them.
+                            _props.ShowFlag(t, back, Quaternion.LookRotation(ahead) * Quaternion.Euler(-BackLean, 0f, 0f) * Quaternion.Euler(0f, -90f, 0f), col, mark);
+                        }
+                        else _props.HideFlagOnly(t); // on my own back, or on somebody this phone has lost
                     }
                     break;
 
@@ -131,15 +157,17 @@ namespace Roomfire.Multiplayer
                         var centre = SharedOrigin.ToWorld(new Vector3(tag.Pos.X, floor + TagHeight, tag.Pos.Z));
                         // Facing nobody in particular: readable from every side as it spins.
                         float a = Time.time * 1.5f + i;
-                        var side = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * TagSize;
+                        if (_props != null) _props.ShowTag(i, centre + Vector3.up * (0.015f * Mathf.Sin(Time.time * 2.1f + i)), a * Mathf.Rad2Deg, MpFlow.ColorOf(tag.VictimTeam));
+                        var side = new Vector3(Mathf.Cos(a), 0f, -Mathf.Sin(a)) * TagSize;
                         // Coloured and shaped by the fallen player's team: an enemy's diamond is yours
                         // to confirm, an ally's chevron yours to deny.
                         bool ally = ColorScheme.AllegianceOf(tag.VictimTeam) == Allegiance.Ally;
-                        Mark(centre - Vector3.up * TagSize, side, Vector3.up * TagSize, ally, _four, 0);
+                        Mark(centre + Vector3.up * TagMarkOver, side, Vector3.up * TagSize, ally, _four, 0);
                         _tags[i].SetPositions(_four);
                         _tags[i].startColor = _tags[i].endColor = MpFlow.ColorOf(tag.VictimTeam);
                         _tags[i].enabled = true;
                     }
+                    if (_props != null) _props.HideTagsFrom(o.Tags.Count);
                     break;
 
                 case GameModeKind.SearchAndDestroy:
@@ -155,10 +183,54 @@ namespace Roomfire.Multiplayer
                         float p = planted ? o.DefuseProgress : (o.PlantSite == s ? o.PlantProgress : 0f);
                         if (p > 0.01f) Arc(_siteFill[s], c, ObjectiveLayout.SiteRadius * 0.85f, floor, p, planted ? plain : danger);
                         else _siteFill[s].enabled = false;
+                        // The site's letter flies at the edge of its ring, away from the other site: the charge goes in the middle.
+                        V3 out_ = c - layout.BombSites[(s + 1) % layout.BombSites.Length];
+                        float l = Mathf.Max(0.01f, out_.Length);
+                        PlantFlag(s, OnFloor(c + out_ * (ObjectiveLayout.SiteRadius / l), floor), facing, planted ? danger : plain, FlagMark.A + s);
                     }
+                    if (_props != null) Charge(o, layout, floor, facing);
                     break;
             }
         }
+
+        private void PlantFlag(int i, Vector3 foot, Quaternion facing, Color colour, FlagMark mark)
+        {
+            if (_props == null) return;
+            _props.ShowStand(i, foot, facing);
+            _props.ShowFlag(i, foot, facing, colour, mark);
+        }
+
+        private void Charge(ObjectiveState o, ObjectiveLayout layout, float floor, Quaternion facing)
+        {
+            // The host's word on the fuse comes ten times a second; between two of them it burns on here.
+            if (o.RoundSecondsLeft != _fuseHeard) { _fuseHeard = o.RoundSecondsLeft; _fuseAt = Time.time; }
+            if (_wasPlanted && !o.Planted)
+            {
+                if (_blown) _blown = false;
+                else if (_fuse < FuseOut && _defuse < 0.9f) _props.GoOff();
+                else if (_defuse > 0.5f) _props.Dead();
+                else _props.HideCharge(); // the round was won another way and the next one begins
+            }
+            _wasPlanted = o.Planted;
+            bool here = o.PlantSite >= 0 && o.PlantSite < layout.BombSites.Length;
+            Vector3 at = here ? OnFloor(layout.BombSites[o.PlantSite], floor) : default;
+            if (o.Planted && here)
+            {
+                float left = _fuseHeard - (Time.time - _fuseAt);
+                _fuse = Mathf.Max(0f, left);
+                _defuse = o.DefuseProgress;
+                if (_blown) return;
+                _props.Tick(at, facing, _fuse);
+                // A round already won leaves it planted, and nobody tells the phones when its time is up.
+                if (_fuseHeard > 0f || Time.time - _fuseAt < 0.5f) return;
+                _blown = true;
+                _props.GoOff();
+            }
+            else if (here && o.PlantProgress > 0.01f) _props.SetDown(at, facing, o.PlantProgress);
+            else _props.NoCharge();
+        }
+
+        private static Vector3 OnFloor(V3 shared, float floor) => SharedOrigin.ToWorld(new Vector3(shared.X, floor, shared.Z));
 
         /// <summary>
         /// Writes a team mark's four outline points into <paramref name="dst"/> from

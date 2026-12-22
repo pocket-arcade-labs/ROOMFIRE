@@ -46,8 +46,9 @@ namespace Roomfire.Tests
                 if (path == DetailArray) continue;
                 var ti = (TextureImporter)AssetImporter.GetAtPath(path);
                 bool normal = Path.GetFileNameWithoutExtension(path).EndsWith("_Normal");
+                bool surface = Path.GetFileNameWithoutExtension(path).EndsWith("_Surface"); // a normal and an occlusion in one (the breach)
                 if (normal) normals++;
-                var want = normal || path == MarksMask ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
+                var want = normal || path == MarksMask ? TextureImporterFormat.ASTC_4x4 : surface ? TextureImporterFormat.ASTC_5x5 : TextureImporterFormat.ASTC_6x6;
                 foreach (var platform in Platforms)
                 {
                     var s = ti.GetPlatformTextureSettings(platform);

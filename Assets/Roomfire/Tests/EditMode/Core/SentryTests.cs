@@ -38,6 +38,17 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void ComesDownAheadOfItsOwner_WhereverThePhonePoints()
+        {
+            var feet = new V3(1f, 0.2f, -2f);
+            var at = Sentry.PlaceFor(feet, new V3(0f, -0.8f, 0.6f)); // looking down at the floor ahead
+            Assert.That(at.X, Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(at.Y, Is.EqualTo(0.2f).Within(1e-4f));
+            Assert.That(at.Z, Is.EqualTo(-2f + Sentry.DropAhead).Within(1e-4f));
+            Assert.That((Sentry.PlaceFor(feet, new V3(0f, -1f, 0.01f)) - feet).Length, Is.EqualTo(0f)); // straight down: nowhere is ahead
+        }
+
+        [Test]
         public void ExpiresAfterThirtySeconds()
         {
             var m = MatchTestUtil.NewMatch(GameModeKind.TeamDeathmatch, 2);

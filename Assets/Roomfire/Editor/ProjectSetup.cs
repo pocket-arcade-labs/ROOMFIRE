@@ -2,6 +2,7 @@ using System.IO;
 using Roomfire.Core;
 using Roomfire.Effects;
 using Roomfire.Enemies;
+using Roomfire.Multiplayer;
 using Roomfire.Weapons;
 using UnityEditor;
 using UnityEditor.Build;
@@ -49,6 +50,7 @@ namespace Roomfire.EditorTools
             WeaponArt();
             EnemyArt();
             EffectArt();
+            MatchGear();
             AlwaysIncludedShaders();
             Scenes();
             AssetDatabase.SaveAssets();
@@ -77,6 +79,7 @@ namespace Roomfire.EditorTools
             ConfigAssets();
             EnemyArt();
             EffectArt();
+            MatchGear();
             GraphicsSettings.defaultRenderPipeline = was;
             for (int i = 0; i < QualitySettings.names.Length; i++)
             {
@@ -694,6 +697,37 @@ namespace Roomfire.EditorTools
             holder.BreachModel = AssetDatabase.LoadAssetAtPath<GameObject>(at + ".fbx");
             if (holder.BreachModel == null) Debug.LogError("[ROOMFIRE] " + at + ".fbx is missing: drones come out of thin air.");
             else Remap(at + ".fbx", ("Breach", holder.Breach), ("BreachCracks", holder.BreachCracks));
+        }
+
+        /// <summary>
+        /// What stands in the room in a match (tools/art/blender/drones/gear.py, tools/art/fx/cloth.py, DECISIONS
+        /// 142): the turret, the flags' stands, the tags, the charge and the flags' cloth, in the holder a match loads.
+        /// </summary>
+        private static void MatchGear()
+        {
+            const string art = Root + "/Art/Gear/";
+            string at = Root + "/Resources/" + GearArt.ResourcePath + ".asset";
+            var holder = AssetDatabase.LoadAssetAtPath<GearArt>(at);
+            if (holder == null)
+            {
+                holder = ScriptableObject.CreateInstance<GearArt>();
+                AssetDatabase.CreateAsset(holder, at);
+            }
+            var light = AssetDatabase.LoadAssetAtPath<Material>(Root + "/Art/Enemies/DroneSensor.mat");
+            holder.Sentry = GearModel(art + "Sentry/Sentry", light);
+            holder.Objectives = GearModel(art + "Objectives/Objectives", light);
+            holder.Cloth = EffectMaterial("Cloth", RuntimeMaterials.LitShader, ("_BaseMap", art + "Cloth/Cloth_BaseColor.png"), ("_BumpMap", art + "Cloth/Cloth_Normal.png"));
+            holder.Cloth.SetFloat("_Smoothness", 0.16f);
+            holder.Cloth.EnableKeyword("_NORMALMAP");
+            EditorUtility.SetDirty(holder);
+        }
+
+        private static GameObject GearModel(string at, Material light)
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(at + ".fbx");
+            if (model == null) Debug.LogError("[ROOMFIRE] " + at + ".fbx is missing: a match cannot show it.");
+            else Remap(at + ".fbx", (Path.GetFileName(at), BakedLit(at)), ("DroneSensor", light));
+            return AssetDatabase.LoadAssetAtPath<GameObject>(at + ".fbx");
         }
 
         private static Material EffectMaterial(string name, string shader, params (string Property, string Texture)[] maps)

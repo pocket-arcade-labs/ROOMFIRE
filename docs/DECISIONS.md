@@ -4128,3 +4128,30 @@ Format: date — decision — why.
        the eye when aimed.
      - Its engraving is the game's name and an invented number (41). The review
        sheet is `docs/art/turntables/tallowdmr_v2.jpg`.
+142. **2026-12-22 — What a match is played for stands in the room.** The turret
+     was a post and a ring, flags and tags were outlines, and the charge of Search
+     and Destroy was not shown at all. They are models now, built and baked like
+     the drones (`tools/art/blender/drones/gear.py`): the turret in 5,929
+     triangles, the stand, pole, tags and charge in 5,236 with one 1024 atlas.
+     - The turret comes down 0.8 m ahead of whoever called it, not at their feet
+       (40), stands on its legs, turns to the nearest enemy in range and fires.
+       After its half minute it powers down and breaks apart. It still fires its
+       first shot after a second; nothing about its damage changed.
+     - Only the host decides who is hurt. Whom it looks at is worked out on every
+       phone with the host's own measure (`Sentry.Nearer`), so the protocol is the
+       same as before.
+     - The arc of its damage points at the turret; it used to point at its owner.
+       The host still names the owner alone, so a phone tells a turret's hit by
+       the turret's aim and by the size of the damage.
+     - Shots mark it and ring on it, and it stops them. It cannot be destroyed.
+     - One cloth serves every flag: light, with a dark mark sewn on, tinted by the
+       team's colour. An arrowhead for your side, a diamond for the other, the
+       letter of a zone or a site. It moves in a light wind.
+     - A carried flag is on its carrier's back. The carrier does not see it; the
+       line under the score says it.
+     - The charge blinks and beeps faster as its fuse runs. A phone is only told
+       that nothing is planted any more: with under 0.4 s left and nobody nearly
+       done defusing, it blew up.
+     - Rings on the floor and the posts of Room Scan stay lines: they say how far
+       something reaches or where somebody is, and are not things.
+     - The models load when a match begins, under the countdown.

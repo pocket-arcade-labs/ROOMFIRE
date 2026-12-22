@@ -116,6 +116,9 @@ namespace Roomfire.UI
         /// <summary>World-line colour of an enemy, for marks that show only enemies (in every mode).</summary>
         public static Color EnemyColor => World(Enemy[(int)Preset]);
 
+        /// <summary>World-line colour of the local player's side, for marks that show whose something is in every mode.</summary>
+        public static Color AllyColor => World(Ally[(int)Preset]);
+
         /// <summary>Whether <paramref name="team"/> is the local player's side, the other side or neither.</summary>
         public static Allegiance AllegianceOf(Team team) => TeamView.Of(team, Viewer);
 

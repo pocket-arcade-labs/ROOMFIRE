@@ -347,6 +347,41 @@ namespace Roomfire.Effects
                      Random.Range(0.45f, 0.7f) * Mathf.Sqrt(scale), Random.Range(1.1f, 1.7f), new Vector3(0.12f, 0.115f, 0.11f) * white, 0.68f);
         }
 
+        /// <summary>A turret fires: a short light at its muzzle, burning powder and a wisp of smoke.</summary>
+        public void Muzzle(Vector3 at, Vector3 way)
+        {
+            Glow(at + way * 0.02f, 0.19f, 0.05f);
+            Sparks(at, way, 2, false);
+            Puff(at + way * 0.05f, way * 0.8f + Vector3.up * 0.15f, Random.Range(0.08f, 0.13f), Random.Range(0.35f, 0.55f), new Vector3(0.42f, 0.41f, 0.40f) * Colour.White, 0.22f);
+        }
+
+        /// <summary>Something heavy comes down on the floor: dust runs out from under it.</summary>
+        public void Thud(Vector3 at, float radius)
+        {
+            Vector3 dust = Vector3.Lerp(Colour.Centre, new Vector3(0.5f, 0.48f, 0.45f) * Colour.White, 0.6f);
+            for (int i = 0; i < 7; i++)
+            {
+                float a = (i + Random.value * 0.7f) * (Mathf.PI * 2f / 7f);
+                var out_ = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                Puff(at + out_ * (radius * 0.6f) + Vector3.up * 0.04f, out_ * Random.Range(0.45f, 0.8f) + Vector3.up * 0.12f, Random.Range(0.2f, 0.32f), Random.Range(0.6f, 1f), dust, 0.34f);
+            }
+        }
+
+        /// <summary>The charge goes off: the biggest thing that happens in a room.</summary>
+        public void Blast(Vector3 floor)
+        {
+            Burst(floor + Vector3.up * 0.15f, 2.2f);
+            Sounds.At("chargeblast", floor);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = (i + Random.value) * (Mathf.PI / 3f);
+                var out_ = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                Puff(floor + out_ * 0.2f + Vector3.up * 0.1f, out_ * Random.Range(0.9f, 1.6f) + Vector3.up * Random.Range(0.2f, 0.8f), Random.Range(0.7f, 1f), Random.Range(1.4f, 2.2f),
+                     new Vector3(0.14f, 0.13f, 0.12f) * Colour.White, 0.66f);
+            }
+            Scorch(floor, 2.4f);
+        }
+
         /// <summary>Soot on the floor under something that blew up.</summary>
         public void Scorch(Vector3 at, float scale)
         {

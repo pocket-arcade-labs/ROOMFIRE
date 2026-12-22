@@ -513,7 +513,11 @@ namespace Roomfire.Multiplayer
             double now = Session.Now;
             if (!HostMatch.ActivateKillstreak(player, k, now)) return;
             V3 at = _feet.TryGetValue(player, out var f) ? f : new V3(0f, FloorY, 0f);
-            if (k == Killstreak.SentryDrop) _sentries.Add(new Sentry(player, at, now));
+            if (k == Killstreak.SentryDrop)
+            {
+                if (_hostHistories.TryGetValue(player, out var h) && h.Count > 0) at = Sentry.PlaceFor(at, h.Latest.Forward);
+                _sentries.Add(new Sentry(player, at, now));
+            }
             var w = Session.Begin(NetMsg.Streak);
             w.U8((byte)player);
             w.U8((byte)k);

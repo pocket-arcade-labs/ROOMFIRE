@@ -35,9 +35,11 @@ class Float:
 
 
 class Part:
-    def __init__(self, name, pivot=(0, 0, 0), cage=2.4, emissive=None, copy_of=None, turn=None, dense=1.0):
+    """dense: its share of the texture against the other parts, per mm. rests: it lies on the floor for good,
+    so its underside is left out."""
+    def __init__(self, name, pivot=(0, 0, 0), cage=2.4, emissive=None, copy_of=None, turn=None, dense=1.0, rests=False):
         self.name, self.pivot, self.cage, self.emissive, self.copy_of = name, tuple(pivot), cage, emissive, copy_of
-        self.turn, self.dense = turn, dense
+        self.turn, self.dense, self.rests = turn, dense, rests
         self.solids, self.floats = [], []
 
     def add(self, obj, finish="armour", bevel=1.6, angle=28, low=True):
@@ -57,6 +59,7 @@ class Design:
         self.name, self.size, self.budget, self.floor = name, size, budget, floor
         self.parts, self.points = [], {}
         self.home = "Enemies"          # folder under Assets/Roomfire/Art
+        self.groups = {}               # name: parts, for a model whose parts are things of their own
         self.reach = 60.0              # mm a ray looks for the way out of a gap (build.hidden_faces)
 
     def new(self, name, **kw):
