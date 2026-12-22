@@ -1,0 +1,55 @@
+ROOMFIRE is made by Pocket Arcade Labs. This policy is dated 22 December 2026.
+
+In short: no account, no advertising, and no server of ours that your data could go to. What the
+camera sees stays on your phone. A video leaves it only when you share that video yourself.
+
+Camera. ROOMFIRE needs the camera to show your room and the players in it, to know where your phone
+is, and to match the light in the room. Pictures are processed on the phone and are not sent
+anywhere, not even to the other players.
+
+People and faces. To confirm a hit, the phone looks for the outline of a person in the picture. If
+you ask for faces in a video to be blurred, it looks for faces. It never works out who somebody is,
+and it keeps nothing about a person or a face.
+
+Recordings. A match is filmed only if you chose "Record", and a clip only when you press REC. The
+screen shows REC while a recording runs. A recording lies in the app's own folder on the phone until
+you save or share it, and is deleted at the latest when ROOMFIRE starts again. You can change your
+choice about matches in Settings before each match. Film only when everyone in the room agrees. A
+video you shared or saved is out of our hands: ask everyone in it first.
+
+Microphone. It is used only if you turn on "Keep the full match" in Settings and choose your voice
+as its sound, and only for that video. It also hears others near you.
+
+Photos. If you save a video, ROOMFIRE adds it to your photos. It does not read the photos that are
+there.
+
+Playing with friends. The phones in the room talk to each other directly over your Wi-Fi. They send
+the name you typed, the team, the weapon, where each phone is in the room, shots, hits and scores.
+They send no pictures and no sound. Names and scores can also appear in another player's recap.
+
+On your phone. Your name in the game, your level and your settings are kept on the phone, and
+technical measurements such as the frame rate while a match runs. Measurements leave the phone only
+if you export them and share the file. All of this may be part of the phone's own backup. If you
+delete ROOMFIRE, it is deleted with it.
+
+Google, on Android phones. This application runs on Google Play Services for AR (ARCore), which is
+provided by Google and governed by the Google Privacy Policy:
+https://policies.google.com/privacy
+
+ARCore sends Google information about the phone and about how ARCore is used, such as identifiers of
+the device or of your Google account, performance and faults. Google uses it to run and improve AR.
+Google's ML Kit finds people and faces. It does this on the phone, and it sends Google technical
+information: the model of the phone, the app and its version, an identifier of this installation,
+how fast it ran and which errors came up. No picture from your camera is part of either. ROOMFIRE
+does not use Google's cloud features for places or shared anchors.
+
+Apple, on iPhone and iPad. ARKit and Apple's Vision do the same work on the device. ROOMFIRE itself
+sends Apple nothing.
+
+Age. ROOMFIRE is for players of 13 and older.
+
+Your choices. You can refuse the microphone and photos and still play. Without the camera there is no
+game. In the phone's settings you can take any permission back.
+
+Changes and questions. If this policy changes, the new one comes with an update of the app and has a
+new date. To ask us something, use the contact address on ROOMFIRE's page in the store.

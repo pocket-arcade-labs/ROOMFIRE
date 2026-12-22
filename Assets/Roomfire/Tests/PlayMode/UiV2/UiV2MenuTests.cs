@@ -56,6 +56,7 @@ namespace Roomfire.Tests.UiV2
             s.ResultXp = "+1240 XP   LEVEL 12";
             s.HasRecap = true;
             s.PauseNote = "The match keeps running while this is open.";
+            s.FullMatch = true;
             s.ReanchorLabel = "SHOW SYNC CODE";
             s.LeaveTitle = "LEAVE THE MATCH?";
             s.LeaveText = "You leave the room. The match goes on without you.";
@@ -105,6 +106,7 @@ namespace Roomfire.Tests.UiV2
                         Look(id, size, draws, defects);
                     }
                     _menu.State.IsHost = false;
+                    _menu.State.RecordMatches = 1;
                     _menu.Show(RfMenu.Lobby);
                     yield return Settle();
                     Look("guest", size, draws, defects);
@@ -117,6 +119,14 @@ namespace Roomfire.Tests.UiV2
                         Assert.AreEqual(id, _menu.Current);
                         Assert.AreEqual(RfMenu.Home, _menu.Flow, "a screen opened over Home leaves the flow where it was");
                         Look(id, size, draws, defects);
+                        if (id == RfMenu.Settings)
+                        {
+                            // With matches recorded and the full match kept, the longest it gets; its lower end.
+                            var list = _menu.Shell.Current.Q<ScrollView>();
+                            list.scrollOffset = new Vector2(0f, 100000f);
+                            yield return Settle();
+                            Look("settings_end", size, draws, defects);
+                        }
                         _menu.Shell.Pop();
                         yield return Settle();
                     }
@@ -148,6 +158,66 @@ namespace Roomfire.Tests.UiV2
             RenderTexture.active = prev;
             UiV2SnapshotTests.Print(file, tex.EncodeToPNG());
             Object.Destroy(tex);
+        }
+
+        [UnityTest]
+        public IEnumerator RecordingIsAnsweredBeforeAnythingElse()
+        {
+            yield return Open(UiV2SnapshotTests.Sizes[0]);
+            int saved = 0;
+            _menu.SettingsChanged += () => saved++;
+            _menu.Show(RfMenu.Safety);
+            yield return Settle();
+            var go = _menu.Shell.PrimaryButton;
+            var answer = _menu.Shell.Current.Q<RfSegmented>();
+            Assert.AreEqual(-1, answer.Selected, "nothing is chosen for the player");
+            Assert.IsTrue(go.Disabled, "the way on waits for the answer");
+            Assert.AreEqual(RfStrings.Get("safety.record_first"), go.DisabledReason);
+            answer.Select(1, true);
+            Assert.AreEqual(0, _menu.State.RecordMatches);
+            Assert.AreEqual(1, saved, "the answer is kept at once");
+            Assert.IsFalse(go.Disabled);
+            answer.Select(0, true);
+            Assert.AreEqual(1, _menu.State.RecordMatches);
+            _menu.Show(RfMenu.Home);
+            yield return Settle();
+            _menu.Show(RfMenu.Safety);
+            yield return Settle();
+            Assert.AreEqual(0, _menu.Shell.Current.Q<RfSegmented>().Selected, "the next start shows the answer given");
+            Assert.IsFalse(_menu.Shell.PrimaryButton.Disabled);
+        }
+
+        [UnityTest]
+        public IEnumerator TheFullMatchNeedsMatchesToBeRecorded()
+        {
+            yield return Open(UiV2SnapshotTests.Sizes[0]);
+            _menu.State.RecordMatches = 0;
+            _menu.State.FullMatch = false;
+            _menu.Show(RfMenu.Home);
+            yield return Settle();
+            _menu.Shell.Push(RfMenu.Settings);
+            yield return Settle();
+            var screen = _menu.Shell.Current;
+            RfListRow Row(string key) => screen.Query<RfListRow>().Where(r => r.RowName == UiText.Caps(RfStrings.Get(key))).First();
+            bool Shown(string key) => Row(key).resolvedStyle.display == DisplayStyle.Flex;
+            RfToggle record = Row("settings.record").Q<RfToggle>(), full = Row("settings.full").Q<RfToggle>();
+            Assert.IsTrue(full.Disabled, "no full match while none is recorded");
+            Assert.IsFalse(Shown("settings.sound"));
+            record.Flip();
+            Assert.AreEqual(1, _menu.State.RecordMatches);
+            Assert.IsFalse(full.Disabled);
+            full.Flip();
+            yield return null;
+            yield return null;
+            Assert.IsTrue(_menu.State.FullMatch);
+            Assert.IsTrue(Shown("settings.screen") && Shown("settings.sound"));
+            Row("settings.sound").Q<RfSegmented>().Select(2, true);
+            Assert.AreEqual(2, _menu.State.FullMatchSound);
+            record.Flip();
+            yield return null;
+            yield return null;
+            Assert.IsTrue(full.Disabled);
+            Assert.IsFalse(Shown("settings.screen"));
         }
 
         [UnityTest]

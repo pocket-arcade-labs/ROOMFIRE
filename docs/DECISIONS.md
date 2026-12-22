@@ -4132,7 +4132,7 @@ Format: date — decision — why.
      was a post and a ring, flags and tags were outlines, and the charge of Search
      and Destroy was not shown at all. They are models now, built and baked like
      the drones (`tools/art/blender/drones/gear.py`): the turret in 5,929
-     triangles, the stand, pole, tags and charge in 5,236 with one 1024 atlas.
+     triangles, the stand, pole, tags and charge in 5,198 with one 1024 atlas.
      - The turret comes down 0.8 m ahead of whoever called it, not at their feet
        (40), stands on its legs, turns to the nearest enemy in range and fires.
        After its half minute it powers down and breaks apart. It still fires its
@@ -4155,3 +4155,26 @@ Format: date — decision — why.
      - Rings on the floor and the posts of Room Scan stay lines: they say how far
        something reaches or where somebody is, and are not things.
      - The models load when a match begins, under the countdown.
+143. **2026-12-22 — Recording asks first, and the game meets both stores' rules.**
+     Every match was recorded for its recap without a word, and the cloud built with
+     tools the stores no longer take.
+     - Asked before the first match on the safety notice, nothing picked in advance
+       (App Store 2.5.14 wants consent and a visible sign). Without a yes nothing is
+       recorded. A REC mark stands beside the mode's name while a match is recorded.
+       Settings changes the answer. Cam Mode records on its own button only.
+     - A match's recording was never deleted by the game. Now at most the last one is
+       kept while playing, and none is left when the game starts.
+     - Creator mode (11.2) was built but had no switch anywhere. It is in Settings now,
+       as "Keep the full match", with its screen and its sound.
+     - ARCore's notice is Google's own sentence, word for word, on every phone that is
+       not an iPhone. The privacy policy is in the game (`Legal/Privacy.txt`).
+     - Android 16 (API 36) and Xcode 26: Google takes no new app under API 36 since
+       31 August 2026, Apple none from an older Xcode since 28 April 2026.
+     - Unity's own diagnostics, crash reports and analytics are off, so nothing goes to
+       Unity and the forms can say so.
+     - `tools/ci/store_checks.py` reads every Android build: 16 KB pages, target, no
+       debugging, and no permission `docs/store/forms.md` does not explain.
+     - The first uploads to Google Play are drafts: it takes nothing else from the
+       cloud for an app that was never published.
+     - Between the phones in the room nothing is encrypted (a name, places, shots). The
+       forms say so. A key inside the app would only look like protection.

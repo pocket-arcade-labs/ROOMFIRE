@@ -18,13 +18,14 @@ over local Wi-Fi.
 
 Spec: [docs/ROOMFIRE-spec.md](docs/ROOMFIRE-spec.md) ·
 Decisions: [docs/DECISIONS.md](docs/DECISIONS.md) ·
-Changes: [CHANGELOG.md](CHANGELOG.md)
+Changes: [CHANGELOG.md](CHANGELOG.md) ·
+Stores: [docs/store](docs/store/README.md)
 
 ## Requirements
 
 - Unity **6000.3.30f1** (Unity 6.3 LTS) with iOS and Android build support
 - Git LFS (`git lfs install` before cloning)
-- Xcode 16+ for iOS, Android SDK 34+ / NDK from Unity Hub for Android
+- Xcode 26+ for iOS (App Store Connect takes nothing older), Android SDK 36 / NDK from Unity Hub for Android
 - .NET 8 SDK (optional, to run rule tests without Unity)
 
 ## Getting started
@@ -56,7 +57,7 @@ Assets/Roomfire/
   UI/             UXML, USS (design tokens), fonts, icons
   Tests/          EditMode and PlayMode tests
 Tests~/           .NET test project for Roomfire.Core (ignored by Unity)
-docs/             spec, decisions, play-test checklists (docs/playtest)
+docs/             spec, decisions, play-test checklists (docs/playtest), store texts and forms (docs/store)
 tools/            CI checks, logo geometry generator
 ```
 

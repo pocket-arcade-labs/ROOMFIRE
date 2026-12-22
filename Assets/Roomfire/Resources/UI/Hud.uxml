@@ -8,6 +8,10 @@
             <ui:VisualElement name="safe">
                 <ui:VisualElement name="top-bar">
                     <ui:VisualElement name="status" class="rf-plate">
+                        <ui:VisualElement name="match-rec" class="rf-hidden" picking-mode="Ignore">
+                            <v2:RfIcon name="match-rec-icon" icon="rec" size="28" />
+                            <ui:Label name="match-rec-text" text="REC" class="rf-caption" />
+                        </ui:VisualElement>
                         <ui:Label name="mode-label" text="CAM MODE" class="rf-caption" />
                     </ui:VisualElement>
                     <ui:VisualElement name="top-right">

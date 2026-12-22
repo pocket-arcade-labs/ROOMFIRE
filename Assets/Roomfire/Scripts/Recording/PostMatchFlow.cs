@@ -66,7 +66,8 @@ namespace Roomfire.Recording
         /// <summary>
         /// Starts recording a match; a share screen left open from the last one closes and a recap
         /// still building for it is abandoned. Recording starts once the encoder is free, which is
-        /// at once unless the last recap or recording was still finishing.
+        /// at once unless the last recap or recording was still finishing. Nothing is recorded unless the
+        /// player agreed to it (<see cref="RecordingSettings.RecordMatches"/>); the match then has no recap.
         /// </summary>
         public void Begin(MatchRecorderOptions options)
         {
@@ -76,7 +77,7 @@ namespace Roomfire.Recording
             _renderer.Cancel();
             _export.Cancel();
             if (_beginning != null) StopCoroutine(_beginning);
-            _beginning = StartCoroutine(BeginWhenFree(options));
+            _beginning = RecordingSettings.RecordMatches ? StartCoroutine(BeginWhenFree(options)) : null;
         }
 
         private IEnumerator BeginWhenFree(MatchRecorderOptions options)

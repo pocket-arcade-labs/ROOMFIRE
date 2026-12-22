@@ -10,7 +10,12 @@ each line (pass / fail + note). Attach clips to the milestone PR.
 | | | | | |
 
 ## Launch and permissions
-- [ ] First launch shows the safety notice before anything else; OK dismisses it.
+- [ ] First launch shows the safety notice before anything else. Its button stays off
+      until you choose whether matches are recorded; nothing is chosen for you. The
+      next launch shows it again with your answer still picked.
+- [ ] Android: the notice carries Google's line about ARCore, and its link opens the
+      Google Privacy Policy. iPhone: no such line.
+- [ ] Settings > Privacy and licences opens with the privacy policy.
 - [ ] Camera permission prompt shows the spec text exactly; denying it shows a
       way back to Settings and does not crash.
 - [ ] App runs in landscape only: it never turns to portrait, and turning the

@@ -49,6 +49,11 @@
 #top-bar { flex-direction: row; justify-content: space-between; align-items: flex-start; }
 #top-right { flex-direction: row; align-items: center; }
 #mode-label { font-size: var(--rf-type-body); color: var(--rf-ink); letter-spacing: 6.25px; }
+/* A match being recorded says so for as long as it is (App Store 2.5.14). */
+#status { flex-direction: row; align-items: center; }
+#match-rec { flex-direction: row; align-items: center; margin-right: var(--rf-space-2); }
+#match-rec-icon { color: var(--rf-danger); }
+#match-rec-text { font-size: var(--rf-type-body); color: var(--rf-danger); letter-spacing: 6.25px; margin-left: var(--rf-space-1); }
 /* REC is a touch target too: the same floor and press ring as the round buttons, squared to its plate. */
 #record { flex-direction: row; align-items: center; justify-content: center; min-width: var(--rf-touch-min); min-height: var(--rf-touch-min); }
 /* The red dot is the one filled use of the danger colour. */

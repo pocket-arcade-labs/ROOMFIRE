@@ -1,5 +1,6 @@
 using System;
 using Roomfire.Core;
+using Roomfire.Recording;
 using Roomfire.UI.V2;
 using Roomfire.Weapons;
 using UnityEngine;
@@ -35,6 +36,10 @@ namespace Roomfire.UI
             s.Volume = Mathf.Clamp01(PlayerPrefs.GetFloat(VolumePref, 1f));
             s.Haptics = PlayerPrefs.GetInt(HapticsPref, 1) == 1;
             s.Palette = (int)ColorScheme.Preset;
+            s.RecordMatches = !RecordingSettings.RecordMatchesAnswered ? -1 : RecordingSettings.RecordMatches ? 1 : 0;
+            s.FullMatch = RecordingSettings.CreatorMode;
+            s.FullMatchScreen = (int)RecordingSettings.Hud;
+            s.FullMatchSound = (int)RecordingSettings.Audio;
             AudioListener.volume = s.Volume;
             Haptics.Enabled = s.Haptics;
             Menu.SettingsChanged += Save;
@@ -57,6 +62,10 @@ namespace Roomfire.UI
             PlayerPrefs.SetInt(MotionPref, s.ReduceMotion ? 1 : 0);
             PlayerPrefs.SetFloat(VolumePref, s.Volume);
             PlayerPrefs.SetInt(HapticsPref, s.Haptics ? 1 : 0);
+            if (s.RecordMatches >= 0) RecordingSettings.RecordMatches = s.RecordMatches == 1;
+            RecordingSettings.CreatorMode = s.FullMatch;
+            RecordingSettings.Hud = (HudCapture)s.FullMatchScreen;
+            RecordingSettings.Audio = (CreatorAudio)s.FullMatchSound;
             AudioListener.volume = s.Volume;
             Haptics.Enabled = s.Haptics;
             if (AccessibilitySettings.ReduceFlashing != s.ReduceFlashing) AccessibilitySettings.ReduceFlashing = s.ReduceFlashing;

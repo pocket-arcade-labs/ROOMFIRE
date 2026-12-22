@@ -116,6 +116,8 @@ namespace Roomfire.Multiplayer
             var f = _flags[i];
             f.Pole.SetPositionAndRotation(foot, pole);
             f.Tint.SetColor(BaseColorId, new Color(colour.r, colour.g, colour.b, 1f));
+            // Thin cloth lets light through: its far side keeps the team's colour (a yellow one turned olive).
+            f.Tint.SetVector(EmissionId, (Vector4)colour.linear * 0.16f);
             f.Tint.SetVector(TileId, new Vector4(0.25f, 0.5f, 0.25f * ((int)mark % 4), (int)mark < 4 ? 0.5f : 0f));
             f.Cloth.SetPropertyBlock(f.Tint);
             f.Pole.gameObject.SetActive(true);

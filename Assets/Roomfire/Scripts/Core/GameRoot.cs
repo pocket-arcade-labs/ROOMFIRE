@@ -526,7 +526,9 @@ namespace Roomfire
         private void Update()
         {
             if (_filming) BodyCheckSetup.Tick(); // a match does its own
-            if (Hud != null) Input.Poll(Hud.FireHeld);
+            if (Hud == null) return;
+            Input.Poll(Hud.FireHeld);
+            Hud.SetMatchRecording(PostMatch != null && PostMatch.Recorder != null && PostMatch.Recorder.IsRecording);
         }
 
         private void OnDestroy()

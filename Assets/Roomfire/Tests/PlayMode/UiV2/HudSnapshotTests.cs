@@ -78,6 +78,7 @@ namespace Roomfire.Tests.UiV2
             Layer("UI/MpHud");
             Set("hud");
             Set("record", false);
+            Set("match-rec");
             Set("mp-match");
             Text("mode-label", "TEAM DEATHMATCH");
             Text("weapon-name", "TALLOW DMR");
@@ -143,6 +144,7 @@ namespace Roomfire.Tests.UiV2
                     Layer("UI/PveHud");
                     Set("hud");
                     Set("record", false);
+                    Set("match-rec");
                     Text("mode-label", "DEFEND THE ROOM");
                     Text("pve-wave", "WAVE 7");
                     Text("pve-left", "4 LEFT");

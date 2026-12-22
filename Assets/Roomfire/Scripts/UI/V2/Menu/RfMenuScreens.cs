@@ -6,23 +6,52 @@ using UnityEngine.UIElements;
 namespace Roomfire.UI.V2
 {
     /// <summary>The notice before anything else: it leads to Home and has no way back.</summary>
+    /// <remarks>
+    /// Also where the player says whether matches are recorded (a forced choice, nothing picked for them) and,
+    /// off iPhones, where Google asks for its line on ARCore to stand (DECISIONS 143).
+    /// </remarks>
     public sealed class RfSafetyScreen : RfMenuScreen
     {
+        public const string GooglePrivacy = "https://policies.google.com/privacy";
+        private readonly RfSegmented _record;
+
         public override string Id => RfMenu.Safety;
         public override string Title => RfStrings.Get("safety.title");
         public override string Eyebrow => RfStrings.Get("safety.eyebrow");
         public override RfNav Nav => RfNav.None;
         public override UiBackPolicy Back => UiBackPolicy.PassToSystem;
-        public override RfPrimary Primary => new RfPrimary { Text = RfStrings.Get("safety.action") };
+        public override RfPrimary Primary => new RfPrimary
+        {
+            Text = RfStrings.Get("safety.action"),
+            Disabled = State.RecordMatches < 0,
+            DisabledReason = RfStrings.Get("safety.record_first"),
+        };
 
         public RfSafetyScreen(RfMenu menu) : base(menu)
         {
-            var plate = RfDom.El(Body, "rf-plate rf-menu-safety");
+            var list = Scroller(Body, "rf-menu-settings");
+            var plate = RfDom.El(list, "rf-plate rf-menu-safety");
             Line(plate, "clearfloor", RfStrings.Get("safety.floor"), RfStrings.Get("safety.floor_text"));
             Line(plate, "friends", RfStrings.Get("safety.friends"), RfStrings.Get("safety.friends_text"));
             Line(plate, "nostranger", RfStrings.Get("safety.aim"), RfStrings.Get("safety.aim_text"));
             Line(plate, "ondevice", RfStrings.Get("safety.camera"), RfStrings.Get("safety.camera_text"));
+
+            _record = new RfSegmented { Options = RfStrings.Get("safety.record_options") };
+            _record.changed += i => { State.RecordMatches = i == 0 ? 1 : 0; Menu.ChangeSettings(); RefreshChrome(); };
+            var row = new RfListRow { RowName = RfStrings.Get("safety.record"), Description = RfStrings.Get("safety.record_text"), Wide = true };
+            row.AddToClassList("rf-menu-safety__record");
+            row.Add(_record);
+            list.Add(row);
+
+            if (Application.platform == RuntimePlatform.IPhonePlayer) return;
+            var note = RfDom.El(list, "rf-menu-safety__note");
+            RfDom.Text(note, UiText.Keep(RfStrings.Get("safety.arcore")), "rf-t-body rf-menu-grow");
+            var open = new RfButton(RfStrings.Get("safety.arcore_open"), RfButtonVariant.Tertiary) { Inline = true };
+            open.clicked += () => Application.OpenURL(GooglePrivacy);
+            note.Add(open);
         }
+
+        protected override void Draw() => _record.Selected = State.RecordMatches < 0 ? -1 : 1 - State.RecordMatches;
 
         private static void Line(VisualElement parent, string icon, string head, string text)
         {
@@ -418,8 +447,9 @@ namespace Roomfire.UI.V2
     public sealed class RfSettingsScreen : RfMenuScreen
     {
         private readonly RfSlider _volume;
-        private readonly RfSegmented _text, _palette;
-        private readonly RfToggle _flash, _motion, _haptics;
+        private readonly RfSegmented _text, _palette, _screen, _sound;
+        private readonly RfToggle _flash, _motion, _haptics, _record, _full;
+        private readonly RfListRow _screenRow, _soundRow;
 
         public override string Id => RfMenu.Settings;
         public override string Title => RfStrings.Get("settings.title");
@@ -446,6 +476,20 @@ namespace Roomfire.UI.V2
             _motion = new RfToggle();
             _motion.changed += on => { State.ReduceMotion = on; Menu.ChangeSettings(); };
             Row(list, "settings.motion", RfStrings.Get("settings.motion_text"), _motion, false);
+            _record = new RfToggle();
+            _record.changed += on => { State.RecordMatches = on ? 1 : 0; Menu.ChangeSettings(); Draw(); };
+            Row(list, "settings.record", RfStrings.Get("settings.record_text"), _record, false);
+            _full = new RfToggle { DisabledReason = RfStrings.Get("settings.full_first") };
+            _full.changed += on => { State.FullMatch = on; Menu.ChangeSettings(); Draw(); };
+            Row(list, "settings.full", RfStrings.Get("settings.full_text"), _full, false);
+            _screen = new RfSegmented { Options = RfStrings.Get("settings.screen_options") };
+            _screen.changed += i => { State.FullMatchScreen = i; Menu.ChangeSettings(); };
+            _screenRow = Row(list, "settings.screen", RfStrings.Get("settings.screen_text"), _screen, true);
+            _screenRow.AddToClassList("rf-menu-settings__some");
+            _sound = new RfSegmented { Options = RfStrings.Get("settings.sound_options") };
+            _sound.changed += i => { State.FullMatchSound = i; Menu.ChangeSettings(); };
+            _soundRow = Row(list, "settings.sound", RfStrings.Get("settings.sound_text"), _sound, true);
+            _soundRow.AddToClassList("rf-menu-settings__some");
             var lic = new RfButton(RfStrings.Get("settings.open")) { Inline = true };
             lic.clicked += () => Shell.Push(RfMenu.Licences);
             Row(list, "settings.licences", RfStrings.Format("settings.version", Application.version), lic, false);
@@ -467,10 +511,17 @@ namespace Roomfire.UI.V2
             _flash.On = State.ReduceFlashing;
             _haptics.On = State.Haptics;
             _motion.On = State.ReduceMotion;
+            _record.On = State.RecordMatches == 1;
+            _full.On = State.FullMatch;
+            _full.Disabled = !_record.On;
+            _screen.Selected = State.FullMatchScreen;
+            _sound.Selected = State.FullMatchSound;
+            RfDom.Show(_screenRow, _record.On && _full.On);
+            RfDom.Show(_soundRow, _record.On && _full.On);
         }
     }
 
-    /// <summary>The licences that must travel with the app.</summary>
+    /// <summary>The privacy policy and the licences that must travel with the app.</summary>
     public sealed class RfLicencesScreen : RfMenuScreen
     {
         public override string Id => RfMenu.Licences;

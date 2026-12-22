@@ -192,13 +192,20 @@ contact shadows on detected planes.
   device and finds faces without recognising anyone. It can miss a face, so
   the app asks the player to check the preview; whoever shares a clip stays
   responsible for it.
+- **Recording a match:** the game asks before the first match, with nothing
+  chosen in advance, and says that everyone in the room has to agree. Without a
+  yes nothing is recorded and there is no recap. The screen shows REC while it
+  records, Settings switches it off, and recordings are deleted at the latest
+  when the game starts again (DECISIONS 143).
+- Privacy policy: `Resources/UI/v2/Legal/Privacy.txt`, shown under Settings >
+  Privacy and licences and, word for word, at the address the stores ask for.
 - Safety notice before every session: play indoors with friends, clear the
   space, mind obstacles, stairs and windows, do not point phones at strangers.
+  Off iPhones it carries Google's line about ARCore.
 - Age rating: violence (fantasy/realistic), no blood. Hit feedback uses sparks
   and shield-flicker effects. Target 13+ (App Store; its tiers since 2025
   are 4+, 9+, 13+, 16+, 18+) / PEGI 12 / ESRB T (DECISIONS 93, 107). The
-  age questionnaire will need: camera recording, clip sharing, and
-  realistic violence without blood.
+  answers for both stores' forms are in `docs/store/forms.md`.
 - Camera permission text (iOS `NSCameraUsageDescription`, Android rationale):
   "ROOMFIRE uses the camera to show your room and the players in it. Everything
   is processed on your phone and never uploaded."
@@ -255,7 +262,8 @@ Builds on the Milestone 1 clip pipeline (§3). One capture path, three outputs.
   Reels/Stories, WhatsApp, Save to Photos, and the system share sheet.
 
 ### 11.2 Creator mode (raw recording for self-editing)
-- Optional full-match POV recording, not only highlights.
+- Optional full-match POV recording, not only highlights: Settings > Keep the
+  full match, once matches are recorded.
 - HUD toggle: **Full** or **Clean** (weapon, crosshair, hit FX only).
 - Audio: game, mic, or both; separate audio tracks where the encoder allows.
 - Kill markers written to the file's metadata (MP4 chapter/timed-metadata

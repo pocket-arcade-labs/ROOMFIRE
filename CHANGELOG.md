@@ -6,6 +6,13 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- The game asks whether your matches may be recorded before it records any, and
+  shows REC while it does. Settings switches it off. Old recordings are deleted
+  when a match or the game starts.
+- The full match as one video to edit yourself, in Settings: what its screen
+  shows, and whether it carries the game's sound, your voice or both.
+- The privacy policy is in the game, under Settings, and Google's notice about AR
+  stands on the first screen of Android phones.
 - The turret, the flags, the dog tags and the charge stand in your room. The
   turret drops ahead of you, turns its gun on the nearest enemy and falls apart
   when its time is up; flags wave on their poles and ride on the back of

@@ -9,7 +9,20 @@ namespace Roomfire.Recording
     public static class RecordingSettings
     {
         private const string KCreator = "rf.rec.creator", KHud = "rf.rec.hud", KAudio = "rf.rec.audio",
-                             KCorner = "rf.rec.wm.corner", KScale = "rf.rec.wm.scale";
+                             KCorner = "rf.rec.wm.corner", KScale = "rf.rec.wm.scale", KMatches = "rf.rec.matches";
+
+        /// <summary>
+        /// Whether matches are recorded for a recap: asked before the first one, and off until the player says yes
+        /// (App Store 2.5.14; DECISIONS 143). Cam Mode records only on its own button and does not ask here.
+        /// </summary>
+        public static bool RecordMatches
+        {
+            get => PlayerPrefs.GetInt(KMatches, -1) == 1;
+            set => PlayerPrefs.SetInt(KMatches, value ? 1 : 0);
+        }
+
+        /// <summary>False until the player has answered.</summary>
+        public static bool RecordMatchesAnswered => PlayerPrefs.GetInt(KMatches, -1) >= 0;
 
         public static bool CreatorMode
         {

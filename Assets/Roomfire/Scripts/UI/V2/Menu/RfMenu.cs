@@ -47,6 +47,12 @@ namespace Roomfire.UI.V2
         public bool ReduceMotion, ReduceFlashing, Haptics = true;
         public float Volume = 1f;
         public int Palette;
+        /// <summary>1 matches are recorded for a recap, 0 they are not, -1 the player has not been asked yet.</summary>
+        public int RecordMatches = -1;
+        /// <summary>Keep the whole match as a video too (creator mode, spec 11.2).</summary>
+        public bool FullMatch;
+        /// <summary>What that video shows and sounds like: HudCapture and CreatorAudio by number.</summary>
+        public int FullMatchScreen, FullMatchSound;
 
         /// <summary>The team this phone's player is on, so colours read as ally and enemy.</summary>
         public Team Viewer

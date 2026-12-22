@@ -45,7 +45,7 @@ namespace Roomfire.Effects
         private static readonly Vector3 Graphite = new Vector3(0.105f, 0.110f, 0.118f);
         /// <summary>What a wall is made of, the same way: broken plaster, brick and mortar (tools/art/fx/breach.py).</summary>
         private static readonly Vector3 Gypsum = new Vector3(0.95f, 0.935f, 0.905f), Brick = new Vector3(0.36f, 0.135f, 0.075f), Mortar = new Vector3(0.42f, 0.385f, 0.33f);
-        private static readonly int RoomPlasterId = Shader.PropertyToID("_RoomPlaster"), RoomWhiteId = Shader.PropertyToID("_RoomWhite");
+        private static readonly int RoomPlasterId = Shader.PropertyToID("_RoomPlaster"), RoomWhiteId = Shader.PropertyToID("_RoomWhite"), FloorId = Shader.PropertyToID("_RfFloorY");
 
         private struct Pellet
         {
@@ -82,7 +82,12 @@ namespace Roomfire.Effects
         public float FloorY
         {
             get => _floor.position.y;
-            set { if (Mathf.Abs(_floor.position.y - value) > 1e-3f) _floor.position = new Vector3(0f, value, 0f); }
+            set
+            {
+                if (Mathf.Abs(_floor.position.y - value) <= 1e-3f) return;
+                _floor.position = new Vector3(0f, value, 0f);
+                Shader.SetGlobalFloat(FloorId, value);
+            }
         }
 
         /// <summary><paramref name="rig"/> and <paramref name="scanner"/> may be missing (tests): then nothing is known of the real room.</summary>
@@ -552,6 +557,7 @@ namespace Roomfire.Effects
         {
             _floor = new GameObject("Floor").transform;
             _floor.SetParent(transform, false);
+            Shader.SetGlobalFloat(FloorId, _floor.position.y);
             _from = new GameObject("From").transform;
             _from.SetParent(transform, false);
             new GameObject("Piece").transform.SetParent(_from, false);
@@ -668,7 +674,7 @@ namespace Roomfire.Effects
             r.SetActiveVertexStreams(new List<ParticleSystemVertexStream>
             {
                 ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV,
-                ParticleSystemVertexStream.UV2, ParticleSystemVertexStream.AnimBlend,
+                ParticleSystemVertexStream.UV2, ParticleSystemVertexStream.AnimBlend, ParticleSystemVertexStream.SizeX,
             });
             return r;
         }

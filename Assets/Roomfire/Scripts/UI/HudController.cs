@@ -29,7 +29,8 @@ namespace Roomfire.UI
 
         private UIDocument _doc;
         private SafeArea _safe;
-        private VisualElement _hud, _menu, _safety, _toast, _ammoRoot, _reloadFill, _recordRoot;
+        private VisualElement _hud, _menu, _safety, _toast, _ammoRoot, _reloadFill, _recordRoot, _matchRec;
+        private bool _shownMatchRec;
         private Label _ammoMag, _ammoReserve, _ammoPrompt, _weaponName, _recordTime, _modeLabel, _toastText, _menuNote;
         private VisualElement _btnFire, _btnAim, _btnReload, _btnMenu;
         private Crosshair _crosshair;
@@ -80,6 +81,7 @@ namespace Roomfire.UI
             _weaponName = root.Q<Label>("weapon-name");
             _reloadFill = root.Q("reload-fill");
             _recordRoot = root.Q("record");
+            _matchRec = root.Q("match-rec");
             _recordTime = root.Q<Label>("record-time");
             _modeLabel = root.Q<Label>("mode-label");
             _menuNote = root.Q<Label>("menu-note");
@@ -202,6 +204,14 @@ namespace Roomfire.UI
 
         /// <summary>Cam Mode REC button; hidden in modes that record the whole match themselves.</summary>
         public void SetRecordButtonVisible(bool visible) => _recordRoot.EnableInClassList("rf-hidden", !visible);
+
+        /// <summary>The mark beside the mode's name for as long as a match is being recorded (DECISIONS 143).</summary>
+        public void SetMatchRecording(bool on)
+        {
+            if (on == _shownMatchRec) return;
+            _shownMatchRec = on;
+            Set(_matchRec, on);
+        }
 
         public void BindWeapon(WeaponController weapon)
         {

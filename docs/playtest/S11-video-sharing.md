@@ -4,6 +4,13 @@ Run on at least two real devices (one iPhone 12 or newer, one Pixel 6 class),
 in a normally lit room. Record device, OS version and build number.
 
 ## Recording during play
+- [ ] "Don't record": no REC on the screen, no WATCH RECAP after the match, and the
+      app's storage does not grow. "Record": REC stands beside the mode's name from GO
+      to the results.
+- [ ] Settings > Keep the full match turns creator mode on; screen and sound for it
+      appear under it. With the voice, the phone asks for the microphone at the next
+      match, and a refusal still records the game's sound.
+- [ ] After three matches and a restart of the app its storage is back to where it was.
 - [ ] Highlights mode: 10-min match holds ≥ 30 fps (frame-time overlay) and the
       device does not throttle; storage used by the match folder stays small.
 - [ ] Creator mode, HUD Full: full match file plays end to end, watermark top-left.

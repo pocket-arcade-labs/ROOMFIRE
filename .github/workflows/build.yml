@@ -11,6 +11,12 @@ on:
         description: Upload to Play Internal and TestFlight
         type: boolean
         default: true
+      play_release:
+        # Google takes only drafts by this road while the app was never published (docs/store/README.md, 4).
+        description: Play release
+        type: choice
+        options: [draft, completed]
+        default: draft
   push:
     tags: ["m*", "v*"]
     branches: ["main", "claude/**", "milestone/**"]
@@ -153,6 +159,9 @@ jobs:
           name: ROOMFIRE-android-${{ github.run_number }}
           path: build/Android
           retention-days: 14
+      # After the upload above, so a build the store would refuse can still be tried on a phone.
+      - name: What Google Play checks
+        run: python3 tools/ci/store_checks.py build/Android
       - name: Upload to Play Internal Testing
         if: needs.secrets-check.outputs.play == 'true' && needs.secrets-check.outputs.android_sign == 'true' && (startsWith(github.ref, 'refs/tags/') || inputs.upload)
         uses: r0adkll/upload-google-play@v1
@@ -161,7 +170,7 @@ jobs:
           packageName: com.pocketarcade.roomfire
           releaseFiles: build/Android/*.aab
           track: internal
-          status: completed
+          status: ${{ inputs.play_release || 'draft' }}
 
   ios-xcode:
     name: iOS (Xcode project)
@@ -229,6 +238,11 @@ jobs:
           grep -n -A4 "UIRequiredDeviceCapabilities" "$X/Info.plist"
           echo "== Data/UnitySubsystems"
           find "$X/Data/UnitySubsystems" -type f 2>/dev/null
+          echo "== privacy manifests (the App Store refuses a build without Unity's own)"
+          find "$X" -name "PrivacyInfo.xcprivacy" -print -exec cat {} \;
+          echo "== engine diagnostics and statistics (all 0: the privacy policy says nothing is sent)"
+          grep -n -E "m_EngineDiagnosticsEnabled" ProjectSettings/UnityConnectSettings.asset
+          grep -n -E "submitAnalytics" ProjectSettings/ProjectSettings.asset
       - uses: actions/upload-artifact@v4
         with:
           name: ROOMFIRE-ios-xcode-${{ github.run_number }}
@@ -240,7 +254,7 @@ jobs:
   ios-compile:
     name: iOS compile check (Xcode, unsigned)
     needs: ios-xcode
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     steps:
       - uses: actions/download-artifact@v4
@@ -291,7 +305,7 @@ jobs:
     name: iOS archive + TestFlight
     needs: [secrets-check, ios-xcode]
     if: needs.secrets-check.outputs.apple == 'true'
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -310,6 +324,9 @@ jobs:
           ASC_ISSUER: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
           TEAM: ${{ secrets.IOS_TEAM_ID }}
         run: |
+          # App Store Connect has refused anything older since 28 April 2026 (DECISIONS 143).
+          XC=$(xcodebuild -version | awk 'NR==1 { split($2, v, "."); print v[1] }')
+          [ "$XC" -ge 26 ] || { echo "::error::This machine has Xcode $XC; the App Store takes builds from Xcode 26 or later"; exit 1; }
           PROJ=$(find xcode -name "Unity-iPhone.xcodeproj" -maxdepth 3 | head -1)
           xcodebuild -project "$PROJ" -scheme Unity-iPhone -configuration Release \
             -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/ROOMFIRE.xcarchive" \

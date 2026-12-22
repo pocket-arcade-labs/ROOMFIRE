@@ -34,7 +34,7 @@ namespace Roomfire.EditorTools
         // Unity refuses an iOS build that uses Microphone with an empty usage text, so it is set here
         // (before the build), not only in the Xcode post-build step.
         public const string MicrophoneUsage =
-            "ROOMFIRE records your voice only when you turn on mic audio in Creator Mode.";
+            "ROOMFIRE records your voice only if you choose it in Settings as the sound of a full-match video.";
 
         [MenuItem("ROOMFIRE/Setup Project", priority = 0)]
         public static void Run()
@@ -164,7 +164,11 @@ namespace Roomfire.EditorTools
 
             // Android: ARCore needs API 24+; we use 29 for MediaStore without storage permission.
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
-            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel35;
+            // Google Play takes new apps only when they target Android 16 (since 31 August 2026; DECISIONS 143).
+            PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
+            // With that target Android 16 sends the back button only through OnBackInvokedCallback; Unity
+            // passes it on as Escape (RfShell.PollBack).
+            PlayerSettings.Android.predictiveBackSupport = true;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             // Draw under a side camera cutout too; SafeArea.cs keeps every control out of it.
             PlayerSettings.Android.renderOutsideSafeArea = true;
@@ -189,6 +193,33 @@ namespace Roomfire.EditorTools
                 handler.intValue = 1;
                 player.ApplyModifiedPropertiesWithoutUndo();
             }
+            SendsNothingToUnity(player);
+        }
+
+        /// <summary>
+        /// What the privacy policy says, "nothing is sent to us", holds for the engine too (DECISIONS 143): its
+        /// diagnostics, on by default in new projects since Unity 6.2, and its hardware statistics are off. A field
+        /// a later Unity renames shows as a warning in the build's log.
+        /// </summary>
+        private static void SendsNothingToUnity(SerializedObject player)
+        {
+            Off(player, "submitAnalytics");
+            var found = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/UnityConnectSettings.asset");
+            if (found.Length == 0) { Debug.LogWarning("[ROOMFIRE] No UnityConnectSettings: check that engine diagnostics are off."); return; }
+            var connect = new SerializedObject(found[0]);
+            Off(connect, "InsightsSettings.m_EngineDiagnosticsEnabled");
+            Off(connect, "CrashReportingSettings.m_Enabled");
+            Off(connect, "UnityAnalyticsSettings.m_Enabled");
+        }
+
+        private static void Off(SerializedObject settings, string path)
+        {
+            var field = settings.FindProperty(path);
+            if (field == null) { Debug.LogWarning("[ROOMFIRE] No setting " + path + " to switch off."); return; }
+            if (field.propertyType == SerializedPropertyType.Boolean) field.boolValue = false;
+            else field.intValue = 0;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            Debug.Log("[ROOMFIRE] Off: " + path);
         }
 
         private static UniversalRenderPipelineAsset RenderPipeline()
@@ -719,6 +750,9 @@ namespace Roomfire.EditorTools
             holder.Cloth = EffectMaterial("Cloth", RuntimeMaterials.LitShader, ("_BaseMap", art + "Cloth/Cloth_BaseColor.png"), ("_BumpMap", art + "Cloth/Cloth_Normal.png"));
             holder.Cloth.SetFloat("_Smoothness", 0.16f);
             holder.Cloth.EnableKeyword("_NORMALMAP");
+            holder.Cloth.EnableKeyword("_EMISSION"); // each flag sets its own (ObjectiveProps.ShowFlag)
+            holder.Cloth.SetColor("_EmissionColor", new Color(0.1f, 0.1f, 0.1f));
+            holder.Cloth.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive; // as the drones' lights below
             EditorUtility.SetDirty(holder);
         }
 

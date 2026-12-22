@@ -110,6 +110,29 @@ namespace Roomfire.Recording
             if (go.GetComponent<AudioListener>() == null) go.AddComponent<AudioListener>();
             _audio = go.GetComponent<AudioTap>();
             if (_audio == null) _audio = go.AddComponent<AudioTap>();
+            PruneOldMatches(0);
+        }
+
+        /// <summary>
+        /// A match's footage and its recap stay in the cache only until they are shared or saved (DECISIONS 143).
+        /// What an earlier run of the app left there goes when the app starts; during a run the last match stays
+        /// while the next one is recorded, because another app may still be reading the video it was sent.
+        /// </summary>
+        private static void PruneOldMatches(int keep)
+        {
+            try
+            {
+                var old = Directory.GetDirectories(Application.temporaryCachePath, "match_*");
+                Array.Sort(old, StringComparer.Ordinal); // named by the time they began
+                for (int i = 0; i < old.Length - keep; i++)
+                {
+                    try { Directory.Delete(old[i], true); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         public void Begin(MatchRecorderOptions options)
@@ -146,6 +169,7 @@ namespace Roomfire.Recording
                 CreatorMode = options.CreatorMode,
                 WatermarkBurned = options.CreatorMode,
             };
+            PruneOldMatches(1);
             Directory.CreateDirectory(_rec.Directory);
             _prefix = Path.Combine(_rec.Directory, "seg");
             _rec.GameAudioPath = Path.Combine(_rec.Directory, "game.pcm");

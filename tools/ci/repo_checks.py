@@ -32,6 +32,7 @@ Checks:
      no error in a player), and code loads them through RfTheme.Sheet: every imported UXML carries an
      empty sheet of its own, so Resources.Load<StyleSheet> can return that one when X.uxml and X.uss
      share a path (DECISIONS 129).
+ 13. The store texts fit the stores' limits (tools/ci/store_texts.py).
 
 Exit code 1 on any failure.
 """
@@ -40,6 +41,8 @@ import os
 import re
 import subprocess
 import sys
+
+import store_texts
 
 # Paths below are repo-relative; main() runs from the repository root wherever it is called from.
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -609,6 +612,7 @@ def main():
     errors.extend(landscape_errors())
     errors.extend(anim_mirror_errors())
     errors.extend(style_sheet_errors(files))
+    errors.extend(store_texts.problems())
 
     if args.release:
         for f in files:

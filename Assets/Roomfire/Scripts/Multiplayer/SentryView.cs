@@ -197,7 +197,7 @@ namespace Roomfire.Multiplayer
         {
             Vector3 floor = SharedOrigin.ToWorld(SharedOrigin.ToVector3(Place));
             transform.SetPositionAndRotation(floor + Vector3.up * lift, SharedOrigin.ToWorld(Quaternion.Euler(0f, _heading, 0f)));
-            _shadow.Place(transform, floor.y, lift, 1f, 0.8f);
+            _shadow.Place(transform, floor.y, lift, 1f, 0.45f); // three thin legs: most of the light gets under it
         }
 
         private void Pose()

@@ -1,6 +1,8 @@
-# Licences shown in Settings > About > Licences (RfLicences), in this order: file | heading.
-# Every third-party font and library that ships in the app has its full licence here (OFL 1.1 and
+# Shown in Settings > Privacy and licences (RfLicences), in this order: file | heading. First the privacy
+# policy (DECISIONS 143). The same text must stand at the public address the stores ask for (docs/store).
+# Then every third-party font and library that ships in the app, each with its full licence (OFL 1.1 and
 # Apache 2.0 both require the text to travel with every copy).
+Privacy | Privacy policy
 Saira-OFL | Saira · SIL Open Font License 1.1
 Rubik-OFL | Rubik · SIL Open Font License 1.1
 Inter-OFL | Inter · SIL Open Font License 1.1
