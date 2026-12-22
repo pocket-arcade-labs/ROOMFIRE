@@ -1,45 +1,322 @@
 {
-  "name": "WaspVK9",
-  "muzzle": [
+ "name": "WaspVK9",
+ "hip": [
+  0.1268,
+  -0.0766,
+  0.52
+ ],
+ "hipRot": [
+  -3.0,
+  -11.0,
+  4.0
+ ],
+ "aim": [
+  0.0,
+  -0.0479,
+  0.3838
+ ],
+ "aimRot": [
+  0.22,
+  0.0,
+  0.0
+ ],
+ "eject": [
+  0.008,
+  0.039,
+  0.009
+ ],
+ "gripHand": [
+  0.0,
+  -0.045,
+  -0.058
+ ],
+ "supportHand": [
+  0.0,
+  -0.045,
+  -0.029
+ ],
+ "muzzle": [
+  0.0,
+  0.035,
+  0.1198
+ ],
+ "lengthM": 0.2169,
+ "triangles": 11074,
+ "rearSight": [
+  0.0,
+  0.0486,
+  -0.0552
+ ],
+ "frontSight": [
+  0.0,
+  0.0482,
+  0.1044
+ ],
+ "detailMask": true,
+ "parts": [
+  {
+   "name": "frame",
+   "node": "WaspVK9_LOD0",
+   "finish": "anod_type2",
+   "triangles": 1340
+  },
+  {
+   "name": "slide",
+   "node": "Slide",
+   "finish": "resin_coat",
+   "triangles": 2158,
+   "pivot": [
     0.0,
     0.035,
-    0.12
-  ],
-  "lengthM": 0.217,
-  "triangles": 9000,
-  "hip": [
-    0.1268,
-    -0.0766,
-    0.52
-  ],
-  "hipRot": [
-    -3.0,
-    -11.0,
-    4.0
-  ],
-  "aim": [
+    -0.005
+   ],
+   "move": "slide",
+   "axis": [
     0.0,
-    -0.0479,
-    0.3838
-  ],
-  "aimRot": [
-    0.22,
+    0.0,
+    -1.0
+   ],
+   "travel": 0.043,
+   "units": "metres",
+   "note": "rest in battery; travel 43 mm to the slide-stop lock (dimensions slide_travel, low confidence); RearSight, Extractor and Safety are its children"
+  },
+  {
+   "name": "rear_sight",
+   "node": "RearSight",
+   "finish": "phosphate",
+   "triangles": 100,
+   "parent": "Slide"
+  },
+  {
+   "name": "extractor",
+   "node": "Extractor",
+   "finish": "black_oxide",
+   "triangles": 172,
+   "parent": "Slide"
+  },
+  {
+   "name": "safety",
+   "node": "Safety",
+   "finish": "phosphate",
+   "triangles": 804,
+   "parent": "Slide",
+   "pivot": [
+    0.0,
+    0.0381,
+    -0.062
+   ],
+   "move": "rotate",
+   "axis": [
+    1.0,
     0.0,
     0.0
-  ],
-  "eject": [
-    0.008,
-    0.039,
-    0.009
-  ],
-  "gripHand": [
+   ],
+   "travel": 55.0,
+   "units": "degrees",
+   "note": "rest up (fire); 55 deg down = safe / decock; a child of Slide (pivot in model space at the slide's rest)"
+  },
+  {
+   "name": "barrel",
+   "node": "Barrel",
+   "finish": "phosphate",
+   "triangles": 1150,
+   "pivot": [
     0.0,
-    -0.045,
-    -0.058
-  ],
-  "supportHand": [
+    0.035,
+    -0.005
+   ],
+   "move": "slide",
+   "axis": [
     0.0,
-    -0.045,
-    -0.029
-  ]
+    0.0,
+    -1.0
+   ],
+   "travel": 0.008,
+   "units": "metres",
+   "note": "moves with the slide for its first 8 mm (barrel_unlock_travel, estimate), then stays"
+  },
+  {
+   "name": "hammer",
+   "node": "Hammer",
+   "finish": "phosphate",
+   "triangles": 356,
+   "pivot": [
+    0.0,
+    0.0151,
+    -0.069
+   ],
+   "move": "rotate",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "travel": 13.3,
+   "units": "degrees",
+   "note": "rest cocked (the DoD photo); +13.3 deg about +Y (pack right) swings the spur forward to the down position the M9 photos show (spur hole 15.2,0.9 -> 20.0,4.3)"
+  },
+  {
+   "name": "trigger",
+   "node": "Trigger",
+   "finish": "phosphate",
+   "triangles": 684,
+   "pivot": [
+    0.0,
+    0.0059,
+    -0.0064
+   ],
+   "move": "rotate",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "travel": 12.0,
+   "units": "degrees",
+   "note": "rest single-action; +12 deg about +Y (pack right) swings the blade rearward"
+  },
+  {
+   "name": "slide_stop",
+   "node": "SlideStop",
+   "finish": "phosphate",
+   "triangles": 306,
+   "pivot": [
+    -0.01405,
+    0.0151,
+    -0.001
+   ],
+   "move": "rotate",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "travel": 5.0,
+   "units": "degrees",
+   "note": "rest down; 5 deg lifts the thumb ledge into the slide's notch (lock-back on empty)"
+  },
+  {
+   "name": "mag_release",
+   "node": "MagRelease",
+   "finish": "phosphate",
+   "triangles": 348,
+   "pivot": [
+    -0.0021,
+    -0.0209,
+    -0.033
+   ],
+   "move": "slide",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "travel": 0.003,
+   "units": "metres",
+   "note": "pushed from the left toward +Y (pack right), 3 mm"
+  },
+  {
+   "name": "grip_r",
+   "node": "GripR",
+   "finish": "polymer_grip",
+   "triangles": 476
+  },
+  {
+   "name": "grip_l",
+   "node": "GripL",
+   "finish": "polymer_grip",
+   "triangles": 476
+  },
+  {
+   "name": "screw_grip",
+   "node": "GripScrews",
+   "finish": "black_oxide",
+   "triangles": 528
+  },
+  {
+   "name": "takedown_lever",
+   "node": "TakedownLever",
+   "finish": "phosphate",
+   "triangles": 106
+  },
+  {
+   "name": "takedown_btn_r",
+   "node": "TakedownButton",
+   "finish": "phosphate",
+   "triangles": 248
+  },
+  {
+   "name": "trigger_bar",
+   "node": "TriggerBar",
+   "finish": "phosphate",
+   "triangles": 204,
+   "pivot": [
+    0.01285,
+    0.013,
+    -0.009
+   ],
+   "move": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "travel": 0.004,
+   "units": "metres",
+   "note": "rides back 4 mm with the trigger pull (parts.json trigger_bar)"
+  },
+  {
+   "name": "pins",
+   "node": "Pins",
+   "finish": "black_oxide",
+   "triangles": 464
+  },
+  {
+   "name": "lanyard_loop",
+   "node": "LanyardLoop",
+   "finish": "black_oxide",
+   "triangles": 216
+  },
+  {
+   "name": "magazine",
+   "node": "Magazine",
+   "finish": "phosphate",
+   "triangles": 288,
+   "pivot": [
+    0.0,
+    -0.0814,
+    -0.0647
+   ],
+   "move": "slide",
+   "axis": [
+    0.0,
+    -0.9563,
+    -0.29237
+   ],
+   "travel": 0.12,
+   "units": "metres",
+   "note": "drops along its own axis, 17 deg from vertical (top forward); MagBase and MagRound are its children"
+  },
+  {
+   "name": "mag_base",
+   "node": "MagBase",
+   "finish": "polymer_furniture",
+   "triangles": 210,
+   "parent": "Magazine"
+  },
+  {
+   "name": "mag_round",
+   "node": "MagRound",
+   "finish": "brass",
+   "triangles": 440,
+   "parent": "Magazine"
+  }
+ ],
+ "states": {
+  "ready": "every part at rest: slide in battery, hammer cocked, safety up (fire), magazine seated",
+  "fire_cycle": "slide and barrel back together 8 mm, the slide on to 43 mm and home; hammer recocked by the slide",
+  "empty_locked_back": "slide at its full 43 mm travel, barrel at 8 mm, slide_stop at +5 deg holding it",
+  "reload": "mag_release pressed 3 mm, magazine out along its axis 120 mm, a full one in; slide_stop down, slide home",
+  "decocked": "safety at 55 deg, hammer at +13.3 deg (down), trigger at -6.5 deg (the double-action rest: its tip 3.2 mm forward of the single-action rest, parts.json trigger; the 12 deg pull is the single-action pull, the pack's 20 deg double-action pull less this 6.5 deg offset is 13.5)"
+ }
 }

@@ -3865,3 +3865,16 @@ Format: date — decision — why.
      system, because the shell never asked a screen at the root of its stack.
      A root that asks now keeps back; only Home and the safety notice hand it
      to the system.
+126. **2026-12-22 — WaspVK9 v2 is in the game.** This corrects decision 124:
+     builds #12 and #13 still carried the v1 pistol (one mesh, FBX last built
+     on 2026-12-18); only the rifle and the hands were v2. The shipped v2 is
+     the committed source at 2048: 11074 triangles in 20 parts, detail-mask
+     maps, occlusion in MetallicSmoothness.G, so `WaspVK9_Occlusion.png` is
+     gone. `WeaponAnimator` reads a part named `slide` as the bolt and
+     `slide_stop` as the bolt catch, and takes a tilting `barrel` back with
+     the slide until it unlocks. So the slide cycles on every shot, stays back
+     on the last round, and the reload shows the magazine leaving. The pistol
+     has no magazine hand pose yet: the support hand drops out of view with
+     the magazine instead of holding it. Safety, hammer and trigger bar are
+     modelled but not driven. Compared with v1 in first person before
+     shipping; not yet judged on a phone.

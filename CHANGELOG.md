@@ -6,6 +6,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- The VK-9 Wasp is rebuilt in separate parts: the slide cycles on every
+  shot and locks back when empty, the magazine comes out on reload, and the
+  smeared surfaces of the first version are gone.
 - New menus in the game: play safe, Home, play with friends, lobby, modes,
   armoury with real weapon numbers, settings (volume, team colours, text
   size, reduce flashing, vibration, reduce motion, licences), pause and

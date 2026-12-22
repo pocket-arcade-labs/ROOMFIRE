@@ -235,7 +235,7 @@ if ANIM is not None:
         m[:3, :3] = _bm.T @ R @ _bm
         m[:3, 3] = _bm.T @ t
         o.matrix_world = Matrix(m.tolist()) @ o.matrix_world
-    bpy.context.view_layer.update()
+        bpy.context.view_layer.update()  # a child (the pistol's safety on its slide) reads its moved parent
     print("[fp_preview] anim %s t=%s reload %s" % (opt("--anim", ""), opt("--anim-t", "0"),
           {k: round(v, 3) for k, v in ANIM.r.items() if v}))
 if len(parts) > 1:
