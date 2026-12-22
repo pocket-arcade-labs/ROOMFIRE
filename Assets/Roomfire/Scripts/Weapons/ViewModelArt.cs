@@ -68,6 +68,13 @@ namespace Roomfire.Weapons
             Trim();
         }
 
+        /// <summary>True when equipping <paramref name="def"/> would not wait on a load (it has none, or a <see cref="Preload"/> has finished).</summary>
+        public static bool Ready(WeaponDefinition def)
+        {
+            if (def == null || def.ViewModelPrefab != null || string.IsNullOrEmpty(def.ViewArtResource)) return true;
+            return Resident.TryGetValue(def.Id, out var e) && (e.Request == null || e.Request.isDone);
+        }
+
         /// <summary>
         /// The prefab to instantiate for <paramref name="def"/> (null: the placeholder): its own, or its art,
         /// finishing a pending load at once. Releases what is no longer kept.

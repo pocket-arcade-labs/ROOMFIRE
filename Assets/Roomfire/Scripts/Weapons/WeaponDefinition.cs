@@ -180,6 +180,8 @@ namespace Roomfire.Weapons
         public string ViewArtResource;
         [Tooltip("A model the definition holds itself (tests, hand-made weapons): loaded whenever the config is, so Setup Project leaves it empty and sets ViewArtResource. Both empty: the procedural placeholder.")]
         public GameObject ViewModelPrefab;
+        [Tooltip("Scale of the model about the trigger (WeaponSettings size). Setup Project scales the measured points with it.")]
+        public float ViewScale = 1f;
         [Tooltip("Camera space, metres, where the trigger sits, framed for a 19.5:9 landscape phone, 30 degrees top to bottom: the trigger is below the bottom edge on the right, so the weapon comes up from the lower right corner seen mostly from its left side (fp_camera.py solves it from a place on the screen; rig files carry each weapon's). The default is fp_camera's long-gun target.")]
         public Vector3 HipPosition = new Vector3(0.2427f, -0.1651f, 0.44f);
         [Tooltip("Euler degrees (pitch, yaw, roll) at the hip: turned in about 9 degrees so the barrel and handguard read side-on, and nose up about 5 so the barrel's line on the screen runs through the crosshair and the tracer leaves the muzzle along it. Blends to AimRotation when aiming.")]

@@ -37,6 +37,19 @@ namespace Roomfire.Weapons
 
         public void Init(Transform modelRoot) => _modelRoot = modelRoot;
 
+        private bool _hidden, _bound;
+
+        /// <summary>Keeps the hands out of the picture (the weapon viewer seen from outside).</summary>
+        public bool Hidden
+        {
+            get => _hidden;
+            set
+            {
+                _hidden = value;
+                if (_instance != null && _bound) _instance.SetActive(!value);
+            }
+        }
+
         /// <summary>
         /// Shows the hands on <paramref name="def"/>'s poses, or hides them when the weapon has no hand rig,
         /// no art (placeholder view model) or no grip pose. Instantiates FPHands the first time only.
@@ -45,6 +58,7 @@ namespace Roomfire.Weapons
         /// </summary>
         public void Bind(WeaponDefinition def, GameObject model, bool hasArt)
         {
+            _bound = false;
             var rig = def != null && hasArt ? def.Hands : null;
             int grip = rig != null ? rig.FindPose(def.Id, HandRig.GripRight) : -1;
             if (rig == null || rig.Prefab == null || grip < 0)
@@ -65,11 +79,12 @@ namespace Roomfire.Weapons
                 _root.localRotation = m.localRotation;
                 _root.localScale = m.localScale;
                 if (m.localPosition.sqrMagnitude > 1e-8f || Quaternion.Angle(m.localRotation, Quaternion.identity) > 0.01f
-                    || (m.localScale - Vector3.one).sqrMagnitude > 1e-6f)
+                    || (m.localScale - Vector3.one * def.ViewScale).sqrMagnitude > 1e-6f)
                     Debug.LogWarning("[ROOMFIRE] " + def.name + " view model root is not identity (" + m.localPosition + ", "
                                      + m.localRotation.eulerAngles + ", " + m.localScale + "); hands follow it.");
             }
-            _instance.SetActive(true);
+            _instance.SetActive(!_hidden);
+            _bound = true;
             // Without a support pose the left hand would hang in its bind pose in front of the camera.
             if (_leftMesh != null) _leftMesh.enabled = _support != null;
         }

@@ -35,10 +35,11 @@
                 </ui:VisualElement>
                 <ui:VisualElement class="rf-mp__mode-row">
                     <ui:Button name="mp-lobby-weapon-prev" text="&lt;" class="rf-mp__arrow" />
-                    <ui:VisualElement class="rf-mp__loadout">
-                        <ui:Label name="mp-lobby-weapon" text="CORVIN LQ-37" class="rf-label rf-mp__mode" />
-                        <ui:Label name="mp-lobby-weapon-class" text="ASSAULT RIFLE" class="rf-caption rf-mp__loadout-class" />
-                    </ui:VisualElement>
+                    <ui:Button name="mp-lobby-weapon-view" class="rf-mp__loadout">
+                        <ui:Label name="mp-lobby-weapon" text="CORVIN LQ-37" class="rf-label rf-mp__mode" picking-mode="Ignore" />
+                        <ui:Label name="mp-lobby-weapon-class" text="ASSAULT RIFLE" class="rf-caption rf-mp__loadout-class" picking-mode="Ignore" />
+                        <ui:Label text="VIEW IN 3D" class="rf-caption rf-mp__loadout-view" picking-mode="Ignore" />
+                    </ui:Button>
                     <ui:Button name="mp-lobby-weapon-next" text="&gt;" class="rf-mp__arrow" />
                 </ui:VisualElement>
                 <ui:Button name="mp-start" text="START MATCH" class="rf-cta" />
@@ -80,10 +81,11 @@
             <ui:VisualElement class="rf-col">
                 <ui:VisualElement class="rf-mp__mode-row">
                     <ui:Button name="mp-wait-weapon-prev" text="&lt;" class="rf-mp__arrow" />
-                    <ui:VisualElement class="rf-mp__loadout">
-                        <ui:Label name="mp-wait-weapon" text="CORVIN LQ-37" class="rf-label rf-mp__mode" />
-                        <ui:Label name="mp-wait-weapon-class" text="ASSAULT RIFLE" class="rf-caption rf-mp__loadout-class" />
-                    </ui:VisualElement>
+                    <ui:Button name="mp-wait-weapon-view" class="rf-mp__loadout">
+                        <ui:Label name="mp-wait-weapon" text="CORVIN LQ-37" class="rf-label rf-mp__mode" picking-mode="Ignore" />
+                        <ui:Label name="mp-wait-weapon-class" text="ASSAULT RIFLE" class="rf-caption rf-mp__loadout-class" picking-mode="Ignore" />
+                        <ui:Label text="VIEW IN 3D" class="rf-caption rf-mp__loadout-view" picking-mode="Ignore" />
+                    </ui:Button>
                     <ui:Button name="mp-wait-weapon-next" text="&gt;" class="rf-mp__arrow" />
                 </ui:VisualElement>
                 <ui:Button name="mp-rescan" text="RE-SCAN ORIGIN MARKER" class="rf-cta rf-cta--secondary" />

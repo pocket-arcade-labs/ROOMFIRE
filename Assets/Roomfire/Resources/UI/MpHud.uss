@@ -114,7 +114,13 @@
 .rf-mp__interact-fill { height: 6px; width: 0; background-color: var(--rf-ink); }
 
 .rf-mp__level { color: var(--rf-ink-dim); margin-bottom: var(--rf-space-2); letter-spacing: 2px; }
-.rf-mp__loadout { align-items: center; min-width: 520px; }
+/* The weapon's name is a button: it opens the weapon viewer. */
+.rf-mp__loadout {
+    align-items: center; justify-content: center; min-width: 520px; height: var(--rf-touch-min); margin: 0 var(--rf-space-1); padding: 0;
+    background-color: rgba(0, 0, 0, 0); border-width: 1px; border-color: var(--rf-hairline); border-radius: var(--rf-radius);
+}
+.rf-mp__loadout .rf-label { margin-bottom: 0; }
+.rf-mp__loadout-view { color: var(--rf-accent); -unity-font: var(--rf-font-semibold); }
 .rf-mp__loadout-class { color: var(--rf-ink-dim); letter-spacing: 2px; }
 .rf-mp__streaks { position: absolute; left: var(--rf-space-3); top: 50%; translate: 0 -50%; align-items: flex-start; }
 .rf-mp__streak {

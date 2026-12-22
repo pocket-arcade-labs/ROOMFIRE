@@ -218,9 +218,12 @@ namespace Roomfire.Weapons
             return d.normalized;
         }
 
-        public void StartReload()
+        public void StartReload() => StartReload(false);
+
+        /// <summary>Starts a reload; <paramref name="evenIfFull"/> also with a full magazine (the weapon viewer shows it).</summary>
+        public void StartReload(bool evenIfFull)
         {
-            if (IsReloading || AmmoInMag >= Stats.MagazineSize) return;
+            if (IsReloading || (AmmoInMag >= Stats.MagazineSize && !evenIfFull)) return;
             if (!InfiniteReserve && AmmoReserve <= 0) return;
             IsReloading = true;
             _reloadMagOutSent = false;

@@ -1,0 +1,13 @@
+/* Weapon viewer. Tokens from Tokens.uss; controls on strong plates over the plain backdrop. */
+.rf-wv { flex-grow: 1; justify-content: space-between; padding: var(--rf-space-3); }
+.rf-wv__bar { flex-direction: row; justify-content: space-between; align-items: center; }
+.rf-wv .rf-cta { margin-top: 0; }
+.rf-wv .rf-cta--secondary { background-color: var(--rf-plate-strong); }
+.rf-wv__side { width: 280px; }
+.rf-wv__pick { flex-direction: row; align-items: center; }
+.rf-wv__arrow { width: var(--rf-touch-min); }
+.rf-wv__name { width: 560px; height: var(--rf-touch-min); margin: 0 var(--rf-space-2); align-items: center; justify-content: center; background-color: var(--rf-plate-strong); }
+.rf-wv__info { align-items: center; background-color: var(--rf-plate-strong); }
+.rf-wv__fire { align-items: center; justify-content: center; }
+.rf-wv__fire-label { font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-on-accent); letter-spacing: 2px; }
+.rf-wv__fire--pressed { background-color: var(--rf-accent); }

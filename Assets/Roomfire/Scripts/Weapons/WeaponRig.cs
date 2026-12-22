@@ -15,6 +15,9 @@ namespace Roomfire.Weapons
         public WeaponAnimator ViewAnim { get; private set; }
         public ViewModelHands Hands { get; private set; }
 
+        /// <summary>The spawned weapon model.</summary>
+        public GameObject Model => _model;
+
         private Transform _modelRoot;
         private GameObject _model;
         private bool _modelIsArt;
@@ -105,6 +108,7 @@ namespace Roomfire.Weapons
             if (prefab != null)
             {
                 m = Instantiate(prefab, _modelRoot, false);
+                if (def.ViewScale > 0f) m.transform.localScale *= def.ViewScale;
                 // View-model renderers never cast or receive shadows (they live on their own camera).
                 // Weapon materials drop to stock URP Lit when the custom shader is off or unsupported.
                 foreach (var r in m.GetComponentsInChildren<Renderer>())

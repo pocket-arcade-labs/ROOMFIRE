@@ -1,7 +1,8 @@
 # Weapon art references
 
 ROOMFIRE weapons are modelled 1:1 from real firearm types with no manufacturer names, markings or
-logos (DECISIONS.md #41). All geometry is our own, built by the scripts in `tools/art/`.
+logos (DECISIONS.md #41). The Corvin's geometry is our own, built by the scripts in `tools/art/`; the
+other five are converted from image-to-3D meshes (`MODEL_SOURCES.md`).
 
 ## Corvin LQ-37 (M4A1 carbine pattern)
 

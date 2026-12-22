@@ -85,7 +85,7 @@ namespace Roomfire.Weapons
         private Camera _worldCam;
         private Camera _viewCam;
         private LineRenderer[] _tracers;
-        private GameObject _tracerRoot;
+        private GameObject _tracerRoot, _shellRoot;
         private Vector3[] _tracerFrom, _tracerTo;
         private float[] _tracerBorn;
         private int[] _tracerBornFrame;
@@ -173,6 +173,7 @@ namespace Roomfire.Weapons
         {
             if (_weapon != null) _weapon.Fired -= OnFired;
             if (_tracerRoot != null) Destroy(_tracerRoot);
+            if (_shellRoot != null) Destroy(_shellRoot);
             if (_sightBurstMat != null) Destroy(_sightBurstMat);
         }
 
@@ -322,7 +323,8 @@ namespace Roomfire.Weapons
             brass.SetFloat("_Metallic", 1f);
             brass.SetFloat("_Smoothness", 0.7f);
 
-            var poolRoot = new GameObject("ShellPool").transform;
+            _shellRoot = new GameObject("ShellPool");
+            var poolRoot = _shellRoot.transform;
             _shells = new Rigidbody[count];
             _shellDeath = new float[count];
             for (int i = 0; i < count; i++)

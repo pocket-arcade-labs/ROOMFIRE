@@ -1,0 +1,31 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- Weapon viewer, opened from the lobby: the weapon is drawn by its own camera behind this document. -->
+    <ui:VisualElement name="wv" class="rf-wv rf-hidden">
+        <!-- Takes the drags and pinches; everything else lies over it. -->
+        <ui:VisualElement name="wv-stage" class="rf-fill" />
+
+        <ui:VisualElement class="rf-wv__bar" picking-mode="Ignore">
+            <ui:Button name="wv-back" text="BACK" class="rf-cta rf-cta--secondary rf-wv__side" />
+            <ui:VisualElement class="rf-wv__pick" picking-mode="Ignore">
+                <ui:Button name="wv-prev" text="&lt;" class="rf-cta rf-cta--secondary rf-wv__arrow" />
+                <ui:VisualElement class="rf-plate rf-wv__name" picking-mode="Ignore">
+                    <ui:Label name="wv-name" text="CORVIN LQ-37" class="rf-title" picking-mode="Ignore" />
+                    <ui:Label name="wv-class" text="ASSAULT RIFLE" class="rf-caption" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Button name="wv-next" text="&gt;" class="rf-cta rf-cta--secondary rf-wv__arrow" />
+            </ui:VisualElement>
+            <ui:Button name="wv-hand" text="IN HAND" class="rf-cta rf-cta--secondary rf-wv__side" />
+        </ui:VisualElement>
+
+        <ui:VisualElement class="rf-wv__bar" picking-mode="Ignore">
+            <ui:Button name="wv-reload" text="RELOAD" class="rf-cta rf-cta--secondary rf-wv__side" />
+            <ui:VisualElement class="rf-plate rf-wv__info" picking-mode="Ignore">
+                <ui:Label name="wv-ammo" text="30 / 30" class="rf-label" picking-mode="Ignore" />
+                <ui:Label name="wv-hint" text="DRAG TO TURN. PINCH TO ZOOM." class="rf-caption" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="wv-fire" class="rf-cta rf-wv__side rf-wv__fire">
+                <ui:Label text="FIRE" class="rf-wv__fire-label" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

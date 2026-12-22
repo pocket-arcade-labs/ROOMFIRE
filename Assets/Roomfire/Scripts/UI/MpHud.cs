@@ -70,6 +70,10 @@ namespace Roomfire.UI
         /// <summary>The S&amp;D hold button was pressed (true) or released (false).</summary>
         public event Action<bool> InteractHeld;
         public event Action<int> WeaponStepRequested;
+        /// <summary>The weapon's name was tapped: show it in the weapon viewer.</summary>
+        public event Action ViewWeaponRequested;
+        /// <summary>A screen came up (the weapon viewer closes for anything but <see cref="Screen.None"/>).</summary>
+        public event Action<Screen> Shown;
         public event Action<Roomfire.Core.Killstreak> StreakRequested;
         public event Action ScanCancelRequested, RescanRequested, LeaveRequested, AgainRequested;
         /// <summary>WATCH RECAP on the results screen.</summary>
@@ -146,6 +150,7 @@ namespace Roomfire.UI
             {
                 root.Q<Button>("mp-" + n + "-weapon-prev").clicked += () => WeaponStepRequested?.Invoke(-1);
                 root.Q<Button>("mp-" + n + "-weapon-next").clicked += () => WeaponStepRequested?.Invoke(1);
+                root.Q<Button>("mp-" + n + "-weapon-view").clicked += () => ViewWeaponRequested?.Invoke();
             }
             for (int k = 1; k <= 3; k++)
             {
@@ -229,6 +234,7 @@ namespace Roomfire.UI
                     _feed[i].RemoveFromClassList("rf-mp__feed-line--mine");
                 }
             }
+            Shown?.Invoke(s);
         }
 
         /// <summary>

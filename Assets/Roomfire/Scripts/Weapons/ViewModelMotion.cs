@@ -39,6 +39,9 @@ namespace Roomfire.Weapons
 
         public float AimBlend => _aimBlend;
 
+        /// <summary>Width over height of the view the hip pose is framed for; 0 is the screen's.</summary>
+        public float ViewAspect;
+
         /// <summary>
         /// Screen shape the hip poses are framed for (fp_camera.py): the 19.5:9 and 20:9 phones the game
         /// is reviewed and played on. Framed against 16:9 instead, a pose set for those phones sat 22%
@@ -191,7 +194,7 @@ namespace Roomfire.Weapons
                 animRot = _anim.OffsetRotation;
             }
 
-            Vector3 hip = HipForAspect(def.HipPosition, (float)Screen.width / Mathf.Max(1, Screen.height));
+            Vector3 hip = HipForAspect(def.HipPosition, ViewAspect > 0f ? ViewAspect : (float)Screen.width / Mathf.Max(1, Screen.height));
             Vector3 basePos = Vector3.Lerp(hip, def.AimPosition, aimEase);
 
             // The hip pose leans the weapon towards the crosshair; the aim pose pitches it so the sights line up on the eye.

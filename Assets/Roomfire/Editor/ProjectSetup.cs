@@ -487,8 +487,43 @@ namespace Roomfire.EditorTools
                     if (Point(rig.supportHand, out p)) def.SupportHandPosition = p;
                     def.Parts = MovingParts(rig.parts, model, art);
                 }
+                def.ViewScale = 1f;
+                ApplySettings(def, AssetDatabase.LoadAssetAtPath<Material>(dir + art + ".mat"));
                 EditorUtility.SetDirty(def);
             }
+        }
+
+        /// <summary>Folder of the hand-edited colour, size and hand-position files, one per weapon (WeaponSettings).</summary>
+        public const string WeaponSettingsFolder = Root + "/WeaponSettings";
+
+        /// <summary>Applies the weapon's settings file over the measured values and look written just before.</summary>
+        private static void ApplySettings(WeaponDefinition def, Material mat)
+        {
+            string path = $"{WeaponSettingsFolder}/{WeaponCatalog.DisplayNames[def.Id].Replace(' ', '_')}.json";
+            if (!File.Exists(path))
+            {
+                Debug.LogWarning("[ROOMFIRE] " + path + " is missing; the weapon keeps its built look.");
+                return;
+            }
+            var settings = WeaponSettings.Parse(File.ReadAllText(path));
+            settings.ApplyTo(def);
+            if (mat == null) return;
+            settings.ApplyTo(mat);
+            EditorUtility.SetDirty(mat);
+        }
+
+        /// <summary>
+        /// The part of the setup the weapon viewer's PlayMode test needs (pipeline, config, weapons), without
+        /// touching player settings. Called by name from its prebuild step.
+        /// </summary>
+        public static void RunWeaponAssets()
+        {
+            Folders();
+            Layers();
+            RenderPipeline();
+            ConfigAssets();
+            WeaponArt();
+            AssetDatabase.SaveAssets();
         }
 
         /// <summary>

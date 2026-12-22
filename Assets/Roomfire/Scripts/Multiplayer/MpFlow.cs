@@ -166,6 +166,8 @@ namespace Roomfire.Multiplayer
             _weaponId = PlayerPrefs.GetInt(WeaponPref, config.DefaultWeaponId);
             if (!WeaponCatalog.IsValid(_weaponId)) _weaponId = WeaponCatalog.CorvinRifle;
             _hud.WeaponStepRequested += StepWeapon;
+            _hud.ViewWeaponRequested += OpenViewer;
+            _hud.Shown += s => { if (s != MpHud.Screen.None) CloseViewer(); };
             _hud.StreakRequested += k => { if (_match != null && _state == State.Match) _match.UseStreak(k); };
             _hud.InteractHeld += held => { if (_match != null) _match.SetInteract(held); };
             ShowWorldMarks(false);
@@ -185,6 +187,50 @@ namespace Roomfire.Multiplayer
             _weapon.Preload(_config.GetWeapon(_weaponId));
         }
 
+        // ------------------------------------------------------------------ weapon viewer
+
+        private WeaponViewer _viewer;
+
+        /// <summary>The viewer the lobby opens. Without one (its boot stage failed) the lobby says so.</summary>
+        public void AttachViewer(WeaponViewer viewer)
+        {
+            _viewer = viewer;
+            viewer.WeaponStepRequested += delta =>
+            {
+                StepWeapon(delta);
+                viewer.Show(_weaponId);
+            };
+            viewer.BackRequested += () =>
+            {
+                // Any lobby screen coming up closes the viewer (the hud's Shown event).
+                if (_state == State.HostLobby) _hud.Show(MpHud.Screen.Lobby);
+                else if (_state == State.ClientWait) _hud.Show(MpHud.Screen.Wait);
+                else CloseViewer();
+            };
+        }
+
+        private void OpenViewer()
+        {
+            if (_state != State.HostLobby && _state != State.ClientWait) return;
+            if (_viewer == null)
+            {
+                _hud.SetLobbyNote("The weapon viewer did not start on this phone.");
+                _hud.SetWaitText("The weapon viewer did not start on this phone.");
+                return;
+            }
+            _hud.Show(MpHud.Screen.None);
+            _viewer.Open(_weaponId);
+        }
+
+        private void CloseViewer()
+        {
+            if (_viewer == null || !_viewer.IsOpen) return;
+            _viewer.Close();
+            // The viewer's equips moved the art residency on: put the game's weapon back, then the pick.
+            _weapon.Equip(_weapon.Controller.Definition);
+            _weapon.Preload(_config.GetWeapon(_weaponId));
+        }
+
         private void StepWeapon(int delta)
         {
             int n = WeaponCatalog.MorrowLmg - WeaponCatalog.WaspSidearm + 1;
@@ -195,10 +241,10 @@ namespace Roomfire.Multiplayer
             _weapon.Preload(_config.GetWeapon(_weaponId));
         }
 
-        private static string WeaponName(int id) =>
+        public static string WeaponName(int id) =>
             id > 0 && id < WeaponCatalog.DisplayNames.Length ? WeaponCatalog.DisplayNames[id].ToUpperInvariant() : "";
 
-        private static string ClassName(int id)
+        public static string ClassName(int id)
         {
             switch (WeaponCatalog.Get(id).Class)
             {
@@ -219,6 +265,7 @@ namespace Roomfire.Multiplayer
         {
             if (_state == State.Off) return;
             Teardown();
+            CloseViewer();
             _hud.Show(MpHud.Screen.None);
             _state = State.Off;
             BodyCheckSetup.SetActive(false);

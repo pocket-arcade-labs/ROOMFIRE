@@ -243,6 +243,52 @@ def weapon_rig_errors():
     return errors
 
 
+WEAPON_SETTINGS = "Assets/Roomfire/WeaponSettings"
+WEAPON_CATALOG_CS = "Assets/Roomfire/Scripts/Core/Rules/WeaponCatalog.cs"
+# Key -> (lowest, highest), as WeaponSettings.Parse clamps and the folder's README lists.
+WEAPON_SETTINGS_RANGES = {
+    "colour.brightness": (0.25, 3), "colour.gloss": (0.3, 1.3), "colour.edgeLight": (0, 2), "size": (0.7, 1.3),
+    "hand.rightCm": (-20, 20), "hand.upCm": (-20, 20), "hand.forwardCm": (-20, 20),
+    "hand.pitchDeg": (-30, 30), "hand.yawDeg": (-30, 30), "hand.rollDeg": (-30, 30), "aim.forwardCm": (-10, 20),
+}
+
+
+def weapon_settings_errors():
+    """One settings file per weapon in the catalog, with only look keys (no damage, fire rate or ammo), in range."""
+    import json
+    catalog = read_text(WEAPON_CATALOG_CS) or ""
+    m = re.search(r"DisplayNames\s*=[^{]*\{([^}]*)\}", catalog)
+    names = [n for n in re.findall(r'"([^"]*)"', m.group(1))] if m else []
+    names = [n for n in names if n and n.lower() != "none"]
+    if not names:
+        return [f"{WEAPON_CATALOG_CS}: no DisplayNames"]
+    errors = []
+    want = {n.replace(" ", "_") + ".json": n for n in names}
+    have = {f for f in os.listdir(WEAPON_SETTINGS) if f.endswith(".json")} if os.path.isdir(WEAPON_SETTINGS) else set()
+    errors += [f"{WEAPON_SETTINGS}/{f}: missing" for f in sorted(set(want) - have)]
+    errors += [f"{WEAPON_SETTINGS}/{f}: no such weapon" for f in sorted(have - set(want))]
+    for f in sorted(have & set(want)):
+        path = f"{WEAPON_SETTINGS}/{f}"
+        try:
+            data = json.load(open(path, encoding="utf-8"))
+        except ValueError as e:
+            errors.append(f"{path}: {e}")
+            continue
+        flat = {}
+        for k, v in data.items():
+            flat.update({f"{k}.{k2}": v2 for k2, v2 in v.items()} if isinstance(v, dict) else {k: v})
+        if flat.pop("weapon", None) != want[f]:
+            errors.append(f"{path}: weapon must be {want[f]!r}")
+        if not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(flat.pop("colour.tint", "#FFFFFF"))):
+            errors.append(f"{path}: colour.tint must be #RRGGBB")
+        for k, v in flat.items():
+            if k not in WEAPON_SETTINGS_RANGES:
+                errors.append(f"{path}: {k} is not a look setting")
+            elif isinstance(v, bool) or not isinstance(v, (int, float)) or not WEAPON_SETTINGS_RANGES[k][0] <= v <= WEAPON_SETTINGS_RANGES[k][1]:
+                errors.append(f"{path}: {k} {v} is outside {WEAPON_SETTINGS_RANGES[k]}")
+    return errors
+
+
 FP_CAMERA = "tools/art/blender/fp_camera.py"
 AR_RIG_CS = "Assets/Roomfire/Scripts/Camera/ArRig.cs"
 GAME_CONFIG_CS = "Assets/Roomfire/Scripts/Core/GameConfig.cs"
@@ -347,7 +393,7 @@ def hip_mirror_errors(camera_source):
 UI_SCRIPTS = "Assets/Roomfire/Scripts/UI"
 UI_RESOURCES = "Assets/Roomfire/Resources/UI"
 # View script -> the UXML it builds from (HudController takes Hud.uxml through GameConfig).
-UI_VIEWS = {"HudController": "Hud", "PveHud": "PveHud", "MpHud": "MpHud", "PauseSheet": "PauseSheet", "ShareScreen": "ShareScreen"}
+UI_VIEWS = {"HudController": "Hud", "PveHud": "PveHud", "MpHud": "MpHud", "PauseSheet": "PauseSheet", "ShareScreen": "ShareScreen", "WeaponViewer": "WeaponViewer"}
 UI_QUERY = re.compile(r'root\.Q(?:<(\w+)>)?\("([^"]+)"\)')
 UXML_NAMED = re.compile(r'<([\w.:]+)\b[^>]*?\bname="([^"]+)"')
 
@@ -581,6 +627,7 @@ def main():
     errors.extend(preview_constant_errors())
     errors.extend(detail_normal_errors())
     errors.extend(weapon_rig_errors())
+    errors.extend(weapon_settings_errors())
     errors.extend(ui_query_errors())
     errors.extend(landscape_errors())
     errors.extend(anim_mirror_errors())

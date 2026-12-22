@@ -167,6 +167,13 @@ namespace Roomfire
                 mp.WeaponHudRequested += OnMpWeaponHud;
                 Mp = mp;
             });
+            Stage("weapon viewer", () =>
+            {
+                NeedPart(Mp, "multiplayer");
+                var viewer = View<WeaponViewer>("WeaponViewer");
+                viewer.Init(Config);
+                Mp.AttachViewer(viewer);
+            });
             Stage("pause sheet", () =>
             {
                 var pause = View<PauseSheet>("PauseSheet");

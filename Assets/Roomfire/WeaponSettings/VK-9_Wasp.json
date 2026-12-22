@@ -1,0 +1,21 @@
+{
+  "weapon": "VK-9 Wasp",
+  "colour": {
+    "tint": "#FFFFFF",
+    "brightness": 1.0,
+    "gloss": 1.0,
+    "edgeLight": 0.25
+  },
+  "size": 1.0,
+  "hand": {
+    "rightCm": 0.0,
+    "upCm": 0.0,
+    "forwardCm": 0.0,
+    "pitchDeg": 0.0,
+    "yawDeg": 0.0,
+    "rollDeg": 0.0
+  },
+  "aim": {
+    "forwardCm": 0.0
+  }
+}

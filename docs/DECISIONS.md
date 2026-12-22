@@ -3846,3 +3846,17 @@ Format: date — decision — why.
      in tools/ but has not been re-exported. The edits of the review round
      that was cut short were set aside, not committed. From now on, each
      asset gets at most one review round before it goes to the device.
+
+125. **2026-12-22 — A weapon viewer in the lobby, and one settings file per
+     weapon.** Tapping the weapon's name in the host lobby or the waiting
+     room opens it (`WeaponViewer`): turn, zoom, switch, fire, reload, and an
+     IN HAND view. It runs the game's own `WeaponRig` on a stage away from
+     the room, so what it shows is what a match shows; its shots hit nothing.
+     Colour, size and place in the hand are in `Assets/Roomfire/WeaponSettings`
+     and are applied by Setup Project over the measured values; the files as
+     shipped change nothing, and repo_checks refuses any other key, so they
+     cannot hold damage, fire rate or ammo. No model changed: decision 41
+     stands until the owner picks which weapons to redesign. Where each model
+     came from is in `docs/art/reference/MODEL_SOURCES.md`; five of the six
+     are image-to-3D meshes, and the Wasp in the build is still v1, which
+     corrects decision 124.
