@@ -69,7 +69,8 @@ namespace Roomfire.Tests.Art
 
         private static IEnumerator Loaded(AudioClip clip)
         {
-            for (int i = 0; i < 1200 && clip.loadState == AudioDataLoadState.Loading; i++) yield return null;
+            float until = Time.realtimeSinceStartup + 20f; // by the clock: frames without anything to draw take no time
+            while (clip.loadState == AudioDataLoadState.Loading && Time.realtimeSinceStartup < until) yield return null;
         }
 
         private static float Peak(AudioClip clip)
