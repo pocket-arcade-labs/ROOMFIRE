@@ -28,6 +28,12 @@
                 <ui:Button name="share-format-tall" text="VERTICAL 9:16" class="rf-share__format-option" />
             </ui:VisualElement>
 
+            <!-- Every button sends the version chosen here; the blurred one is made on the phone, on request. -->
+            <ui:VisualElement name="share-faces" class="rf-share__format">
+                <ui:Button name="share-faces-shown" text="FACES SHOWN" class="rf-share__format-option rf-share__format-option--first rf-share__format-option--on" />
+                <ui:Button name="share-faces-blurred" text="FACES BLURRED" class="rf-share__format-option" />
+            </ui:VisualElement>
+
             <ui:VisualElement name="share-targets" class="rf-share__targets">
                 <ui:Button name="share-tiktok" text="TIKTOK" class="rf-share__target" />
                 <ui:Button name="share-reels" text="REELS" class="rf-share__target" />

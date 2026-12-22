@@ -3,51 +3,6 @@ using UnityEngine;
 
 namespace Roomfire.Recording
 {
-    /// <summary>
-    /// Supplies screen regions to blur in recordings. Not used by default: the owner chose an optional
-    /// blur before sharing instead of automatic blur (spec §8, DECISIONS 37). When used, regions come
-    /// from on-device *detection* or known player positions, never recognition. Rects are top-left-origin
-    /// fractions of the screen.
-    /// </summary>
-    public interface IFaceRegionProvider
-    {
-        int GetRegions(Vector4[] screenRects);
-    }
-
-    public static class FaceBlur
-    {
-        public static IFaceRegionProvider Provider;
-
-        private static readonly Vector4[] Screen = new Vector4[FrameCompositor.MaxBlurRects];
-        private static readonly Vector4[] Output = new Vector4[FrameCompositor.MaxBlurRects];
-
-        /// <summary>Maps screen rects through the centre crop into output rects and hands them to the compositor.</summary>
-        public static void Apply(FrameCompositor compositor, float sourceAspect)
-        {
-            int n = Provider != null ? Mathf.Min(Provider.GetRegions(Screen), Screen.Length) : 0;
-            float dstAspect = (float)compositor.Width / compositor.Height;
-            for (int i = 0; i < n; i++)
-            {
-                var r = Screen[i];
-                if (sourceAspect > dstAspect)
-                {
-                    float keep = dstAspect / sourceAspect, off = (1f - keep) * 0.5f;
-                    r.x = (r.x - off) / keep; r.z /= keep;
-                }
-                else
-                {
-                    float keep = sourceAspect / dstAspect, off = (1f - keep) * 0.5f;
-                    r.y = (r.y - off) / keep; r.w /= keep;
-                }
-                // Pad generously: a face partly outside the box is still a face.
-                const float pad = 0.25f;
-                r.x -= r.z * pad; r.y -= r.w * pad; r.z *= 1f + 2f * pad; r.w *= 1f + 2f * pad;
-                Output[i] = r;
-            }
-            compositor.SetBlurRects(Output, n);
-        }
-    }
-
     /// <summary>The crosshair for Clean-HUD recordings, drawn as a full-frame overlay (spec §11.2).</summary>
     public static class CrosshairOverlay
     {

@@ -16,8 +16,7 @@ namespace Roomfire.Recording
     /// WATCH RECAP (<see cref="OpenRecap"/>), showing progress, the video or the failure.
     /// Starting the next match abandons a recap that is still building: the match recorder, the
     /// renderer and Cam Mode share one native encoder, and the recap must not encode during play.
-    /// The recap is 16:9; the share screen's vertical targets ask for a 9:16 version, which is the
-    /// same recap rendered again for the tall frame (<see cref="RecapCut"/>).
+    /// The recap is 16:9; the share screen asks for its other versions (<see cref="RecapVersions"/>).
     /// </summary>
     public sealed class PostMatchFlow : MonoBehaviour
     {
@@ -27,7 +26,8 @@ namespace Roomfire.Recording
         private Func<RecapData> _data;
         private MatchRecording _recording;
         private RecapData _recapData;
-        private RecapCut _cut;
+        private ClipExport _export;
+        private RecapVersions _versions;
         private Coroutine _beginning;
 
         public MatchRecorder Recorder => _recorder;
@@ -38,22 +38,23 @@ namespace Roomfire.Recording
             _recorder = gameObject.AddComponent<MatchRecorder>();
             _recorder.Init(rig);
             _renderer = RecapRenderer.Create(transform);
+            _export = ClipExport.Create(transform);
             _recorder.Finished += OnRecordingFinished;
             _renderer.ProgressChanged += p =>
             {
-                if (_renderer.Aspect == ClipAspect.Vertical) _cut?.Progress(p);
+                if (_renderer.Aspect == ClipAspect.Vertical) _versions?.Progress(p);
                 else _share.SetProgress(p);
             };
             _renderer.Completed += path =>
             {
-                if (_renderer.Aspect == ClipAspect.Vertical) { _cut?.Done(path); return; }
+                if (_renderer.Aspect == ClipAspect.Vertical) { _versions?.Rendered(path); return; }
                 UiFeedback.Play(UiCues.RecapReady);
-                _cut = new RecapCut(this);
-                _share.SetVideo(path, _recording != null ? _recording.CreatorVideoPath : null, _cut);
+                _versions = new RecapVersions(this);
+                _share.SetVideo(path, _recording != null ? _recording.CreatorVideoPath : null, _versions);
             };
             _renderer.Failed += () =>
             {
-                if (_renderer.Aspect == ClipAspect.Vertical) { _cut?.Fail("The 9:16 recap could not be made on this phone"); return; }
+                if (_renderer.Aspect == ClipAspect.Vertical) { _versions?.Fail("The 9:16 recap could not be made on this phone"); return; }
                 // A creator-mode recording is still worth keeping even when the recap fails.
                 if (_recording != null && !string.IsNullOrEmpty(_recording.CreatorVideoPath))
                     _share.SetVideo(_recording.CreatorVideoPath, null);
@@ -71,8 +72,9 @@ namespace Roomfire.Recording
         {
             _share.Close();
             _data = null; // a recording still finishing must not start a recap mid-match
-            _cut = null;
+            _versions = null;
             _renderer.Cancel();
+            _export.Cancel();
             if (_beginning != null) StopCoroutine(_beginning);
             _beginning = StartCoroutine(BeginWhenFree(options));
         }
@@ -125,37 +127,53 @@ namespace Roomfire.Recording
             _renderer.Render(rec, _recapData, MusicTrack.Default());
         }
 
-        /// <summary>The 9:16 recap: rendered once on request, then kept beside the 16:9 one.</summary>
-        private sealed class RecapCut : IVerticalCut
+        /// <summary>
+        /// The recap's other versions. 9:16 is the same recap rendered again for the tall frame; blurred faces
+        /// are a copy of the recap in the shape asked for. Each is made once and kept beside the 16:9 one.
+        /// </summary>
+        private sealed class RecapVersions : IClipVersions
         {
             private readonly PostMatchFlow _flow;
+            private ClipVersion _version;
             private Action<float> _progress;
             private Action<string> _done;
             private Action<string> _failed;
 
-            public RecapCut(PostMatchFlow flow) { _flow = flow; }
+            public RecapVersions(PostMatchFlow flow) { _flow = flow; }
 
-            public void Make(Action<float> progress, Action<string> done, Action<string> failed)
+            public int FacesFound => _flow._export.FacesFound;
+
+            public void Make(ClipVersion version, Action<float> progress, Action<string> done, Action<string> failed)
             {
                 var rec = _flow._recording;
-                if (rec == null || _flow._cut != this) { failed?.Invoke("This recap is gone"); return; }
-                string path = RecapRenderer.OutputPathFor(rec, ClipAspect.Vertical);
-                if (System.IO.File.Exists(path)) { done?.Invoke(path); return; }
-                if (_flow._renderer.IsRendering || ClipEncoder.IsBusy) { failed?.Invoke("The recorder is busy; try again in a moment"); return; }
-                _progress = progress; _done = done; _failed = failed;
-                _flow._renderer.Render(rec, _flow._recapData, MusicTrack.Default(), ClipAspect.Vertical);
+                if (rec == null || _flow._versions != this) { failed?.Invoke("This recap is gone"); return; }
+                _version = version; _progress = progress; _done = done; _failed = failed;
+                string path = RecapRenderer.OutputPathFor(rec, version.Aspect);
+                if (System.IO.File.Exists(path)) { Blur(path, 0f); return; }
+                if (_flow._renderer.IsRendering || ClipEncoder.IsBusy) { Fail("The recorder is busy; try again in a moment"); return; }
+                _flow._renderer.Render(rec, _flow._recapData, MusicTrack.Default(), version.Aspect);
             }
+
+            /// <summary>The recap is there in the right shape: the faces in it are next, if that was asked.</summary>
+            private void Blur(string path, float from)
+            {
+                if (!_version.BlurFaces) { Done(path); return; }
+                _flow._export.Run(path, _version.Aspect, _version, p => _progress?.Invoke(from + (1f - from) * p), Done, Fail);
+            }
+
+            public void Rendered(string path) => Blur(path, 0.5f);
+
+            public void Progress(float p) => _progress?.Invoke(_version.BlurFaces ? 0.5f * p : p);
 
             public void Cancel()
             {
                 if (_done == null) return;
                 _progress = null; _done = null; _failed = null;
+                _flow._export.Cancel();
                 if (_flow._renderer.Aspect == ClipAspect.Vertical) _flow._renderer.Cancel();
             }
 
-            public void Progress(float p) => _progress?.Invoke(p);
-
-            public void Done(string path)
+            private void Done(string path)
             {
                 var done = _done;
                 _progress = null; _done = null; _failed = null;

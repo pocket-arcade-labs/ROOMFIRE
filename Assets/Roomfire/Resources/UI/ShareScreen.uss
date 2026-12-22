@@ -1,6 +1,6 @@
 /* Share screen. Uses the tokens from Tokens.uss: 8 pt grid, Saira, flat plates, hairlines.
    Landscape: the video fills the left, a 640-unit column on the right holds the title, the format
-   switch and the share buttons, so nothing stacks taller than the phone's short side. */
+   and face switches and the share buttons, so nothing stacks taller than the phone's short side. */
 .rf-share {
     flex-grow: 1;
     padding: var(--rf-space-3) var(--rf-space-4);
@@ -23,7 +23,7 @@
 .rf-share__preview { flex-grow: 1; align-items: center; justify-content: center; }
 /* 16:9 or 9:16 preview: ShareScreen.cs fits its shape into the space the layout gives it. */
 .rf-share__video { border-radius: var(--rf-radius); border-width: var(--rf-hairline-width); border-color: var(--rf-hairline); }
-/* Format switch: two halves of one control; the chosen one is filled in ink. */
+/* Format and face switches: two halves of one control; the chosen one is filled in ink. */
 .rf-share__format { flex-direction: row; margin-bottom: var(--rf-space-2); }
 .rf-share__format-option {
     flex-grow: 1; flex-basis: 0; min-height: var(--rf-touch-min); margin: 0;

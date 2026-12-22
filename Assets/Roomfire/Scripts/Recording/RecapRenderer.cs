@@ -43,6 +43,8 @@ namespace Roomfire.Recording
         private long _playerFrame = -1;
         private bool _frameArrived;
         private float[] _mix;
+        /// <summary>The recap's sound again, for its version with blurred faces.</summary>
+        private PcmSidecar.Writer _sidecar;
         private int _channels, _sampleRate;
         private long _audioPushed; // samples (interleaved)
         private long _framesDelivered;
@@ -139,6 +141,8 @@ namespace Roomfire.Recording
                 Finish(false);
                 yield break;
             }
+            try { _sidecar = new PcmSidecar.Writer(OutputPath, _sampleRate, _channels); }
+            catch (IOException e) { Debug.LogWarning("[ROOMFIRE] No audio sidecar, so faces in the recap cannot be blurred: " + e.Message); }
 
             int totalFrames = Mathf.CeilToInt((float)(total * Fps));
             for (int f = 0; f < totalFrames; f++)
@@ -152,7 +156,6 @@ namespace Roomfire.Recording
                     yield return ShowSourceFrame(rec, s);
                     source = _player.texture;
                     if (source == null) source = _cards.Target; // decode failed: hold the card plate
-                    // Faces were already blurred when this footage was recorded.
                     _compositor.BurnWatermark = !rec.WatermarkBurned;
                 }
                 else
@@ -343,6 +346,7 @@ namespace Roomfire.Recording
                 int n = (int)Math.Min(_audioChunk.Length, target - _audioPushed);
                 Array.Copy(_mix, _audioPushed, _audioChunk, 0, n);
                 ClipEncoder.PushAudio(0, _audioChunk, n);
+                _sidecar?.Write(_audioChunk, n);
                 _audioPushed += n;
             }
         }
@@ -367,6 +371,8 @@ namespace Roomfire.Recording
 
         private void Cleanup()
         {
+            _sidecar?.Dispose();
+            _sidecar = null;
             if (_compositor != null) { _compositor.Dispose(); _compositor = null; }
             if (_cards != null) { Destroy(_cards.gameObject); _cards = null; }
             if (_player != null) { Destroy(_player); _player = null; _playerPath = null; }

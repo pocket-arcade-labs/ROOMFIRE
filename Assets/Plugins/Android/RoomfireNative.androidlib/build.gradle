@@ -16,4 +16,6 @@ android {
 dependencies {
     // On-device people segmentation for hit confirmation (body shape only, no faces).
     implementation 'com.google.mlkit:segmentation-selfie:16.0.0-beta6'
+    // On-device face detection for blurring faces in a video before it is shared, if the player asks (no recognition).
+    implementation 'com.google.mlkit:face-detection:16.1.7'
 }

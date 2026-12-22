@@ -6,6 +6,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Faces in a clip or a recap can be blurred before it is shared: a switch on
+  the share screen, off until you ask for it. It works on the phone itself, and
+  you see the result before it is sent.
 - Real sounds in place of the beeps: a shot of its own for every weapon with
   four takes each, magazines and bolts that sound as they move, brass on the
   floor, rounds hitting plaster, wood, steel and armour, drones you hear

@@ -14,7 +14,7 @@ namespace Roomfire.Recording
     /// Cam Mode clip recorder: the REC button starts a 16:9 recording of what the player sees
     /// (max 60 s), stop opens the share sheet. Video is captured at end of frame at 30 fps,
     /// watermarked on the GPU and encoded natively; game audio comes from the AudioTap and is also
-    /// kept beside the clip (<see cref="VerticalExport.AudioPath"/>) for the 9:16 export. The
+    /// kept beside the clip (<see cref="PcmSidecar"/>) for its other versions. The
     /// screen holds its landscape side while recording, so a clip never turns over.
     /// </summary>
     public sealed class ClipRecorder : MonoBehaviour
@@ -26,7 +26,7 @@ namespace Roomfire.Recording
         private HudController _hud;
         private AudioTap _audio;
         private FrameCompositor _compositor;
-        private VerticalExport _export;
+        private ClipExport _export;
         private PcmSidecar.Writer _sidecar;
         private float[] _audioChunk;
         private readonly WaitForEndOfFrame _endOfFrame = new WaitForEndOfFrame();
@@ -50,12 +50,12 @@ namespace Roomfire.Recording
             if (listenerGo.GetComponent<AudioListener>() == null) listenerGo.AddComponent<AudioListener>();
             _audio = listenerGo.GetComponent<AudioTap>();
             if (_audio == null) _audio = listenerGo.AddComponent<AudioTap>();
-            _export = VerticalExport.Create(transform);
+            _export = ClipExport.Create(transform);
             PruneOldClips();
         }
 
         /// <summary>
-        /// Clips, their audio sidecars (about 11 MB a minute) and 9:16 cuts live in the cache only
+        /// Clips, their audio sidecars (about 11 MB a minute) and other versions live in the cache only
         /// until they are shared or saved; whatever an earlier run of the app left there is removed.
         /// </summary>
         private static void PruneOldClips()
@@ -135,7 +135,7 @@ namespace Roomfire.Recording
                 return;
             }
             try { _sidecar = new PcmSidecar.Writer(_path, _audio.SampleRate, _audio.Channels); }
-            catch (IOException e) { Debug.LogWarning("[ROOMFIRE] No audio sidecar, so no 9:16 cut: " + e.Message); _sidecar = null; }
+            catch (IOException e) { Debug.LogWarning("[ROOMFIRE] No audio sidecar, so no other versions: " + e.Message); _sidecar = null; }
             _audio.Arm();
             ScreenOrientationPolicy.Hold();
             _startTime = Time.realtimeSinceStartupAsDouble;

@@ -37,8 +37,12 @@ in a normally lit room. Record device, OS version and build number.
 - [ ] On a 19.5:9 or 20:9 phone the 16:9 file is a centre crop of the
       screen: a little of each side is cut (expected), FIRE and RELOAD may be
       partly out of a Full-HUD clip.
-- [ ] Old clips, their `.pcm` sound files and `_9x16` files are gone from the
-      app's cache after the app is restarted.
+- [ ] FACES BLURRED on a clip and on a recap, 16:9 and 9:16, with two people
+      moving, turning away and coming back: every face stays covered, sound
+      and picture match, and nothing is sent before the preview was shown. How
+      long does a 60 s clip take?
+- [ ] Old clips, their `.pcm` sound files, `_9x16` and `_faces` files are gone
+      from the app's cache after the app is restarted.
 
 ## Known issues
 - Pausing Defend the Room (MENU) freezes the game, but the match recording runs

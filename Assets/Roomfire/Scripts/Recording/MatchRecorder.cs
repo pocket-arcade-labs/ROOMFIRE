@@ -238,14 +238,9 @@ namespace Roomfire.Recording
                 if (_clean != null)
                 {
                     if (CleanCaptureFeature.LastCopiedFrame != Time.frameCount) continue;
-                    FaceBlur.Apply(_compositor, (float)_clean.rt.width / _clean.rt.height);
                     _compositor.Submit(_clean.rt, false, pts);
                 }
-                else
-                {
-                    FaceBlur.Apply(_compositor, (float)UnityEngine.Screen.width / UnityEngine.Screen.height);
-                    _compositor.CaptureScreen(pts);
-                }
+                else _compositor.CaptureScreen(pts);
             }
         }
 

@@ -1,4 +1,5 @@
 using System;
+using Roomfire.Core;
 using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -25,10 +26,14 @@ namespace Roomfire.Recording
         private static readonly int OutSizeId = Shader.PropertyToID("_OutSize");
         private static readonly int BlurRectsId = Shader.PropertyToID("_BlurRects");
         private static readonly int BlurCountId = Shader.PropertyToID("_BlurCount");
+        private static readonly int SoftId = Shader.PropertyToID("_Soft");
+        private static readonly int SoftSizeId = Shader.PropertyToID("_SoftSize");
         private static readonly int OverlayId = Shader.PropertyToID("_Overlay");
         private static readonly int OverlayOnId = Shader.PropertyToID("_OverlayOn");
         public const int MaxBlurRects = 8;
         private readonly Vector4[] _blur = new Vector4[MaxBlurRects];
+        private int _blurs;
+        private RenderTexture _soft;
 
         private readonly Material _material;
         private readonly RenderTexture _rgba;
@@ -71,7 +76,7 @@ namespace Roomfire.Recording
                 _buffers[i] = new NativeArray<byte>(bytes, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
             _onReadback = OnReadback;
             SetWatermark(layout);
-            SetBlurRects(_blur, 0);
+            SetBlurs(null, 0);
             SetOverlay(null);
         }
 
@@ -109,14 +114,14 @@ namespace Roomfire.Recording
 
         public bool CanSubmit => _inFlight < MaxInFlight;
 
-        /// <summary>Faces to blur this frame (clip consent), as top-left-origin rects in output fractions.</summary>
-        public void SetBlurRects(Vector4[] rects, int count)
+        /// <summary>What to blur in the frames that follow (<see cref="FaceTracks.At"/>), in fractions of the output.</summary>
+        public void SetBlurs(FrameRect[] covers, int count)
         {
-            count = Mathf.Clamp(count, 0, MaxBlurRects);
-            for (int i = 0; i < count; i++) _blur[i] = rects[i];
-            for (int i = count; i < MaxBlurRects; i++) _blur[i] = Vector4.zero;
+            _blurs = Mathf.Clamp(count, 0, MaxBlurRects);
+            for (int i = 0; i < MaxBlurRects; i++)
+                _blur[i] = i < _blurs ? new Vector4(covers[i].X, covers[i].Y, covers[i].W, covers[i].H) : Vector4.zero;
             _material.SetVectorArray(BlurRectsId, _blur);
-            _material.SetInt(BlurCountId, count);
+            _material.SetInt(BlurCountId, _blurs);
         }
 
         /// <summary>Full-frame overlay drawn under the watermark (e.g. the crosshair for Clean HUD); null for none.</summary>
@@ -153,15 +158,8 @@ namespace Roomfire.Recording
                 DroppedFrames++;
                 return;
             }
-            // Centre-crop the source to the output aspect.
-            float srcAspect = (float)source.width / source.height, dstAspect = (float)Width / Height;
-            Vector4 crop = srcAspect > dstAspect
-                ? new Vector4(dstAspect / srcAspect, 1f, (1f - dstAspect / srcAspect) * 0.5f, 0f)
-                : new Vector4(1f, srcAspect / dstAspect, 0f, (1f - srcAspect / dstAspect) * 0.5f);
-            _material.SetVector(CropId, crop);
-            _material.SetFloat(FlipId, flipY ? 1f : 0f);
+            Compose(source, flipY);
             _material.SetVector(OutSizeId, new Vector4(Width, Height, 1f / Width, 1f / Height));
-            Graphics.Blit(source, _rgba, _material, 0);
             Graphics.Blit(_rgba, _nv12, _material, 1);
 
             int slot = _head;
@@ -170,6 +168,45 @@ namespace Roomfire.Recording
             _pts[slot] = ptsMicros;
             var buffer = _buffers[slot];
             AsyncGPUReadback.RequestIntoNativeArray(ref buffer, _nv12, 0, _onReadback);
+        }
+
+        /// <summary>Draws the finished frame into <see cref="Composite"/>: cropped, faces blurred, overlay and watermark on it.</summary>
+        public void Compose(Texture source, bool flipY)
+        {
+            if (_blurs > 0)
+            {
+                if (_soft == null)
+                {
+                    _soft = new RenderTexture(Width / 4, Height / 4, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
+                    {
+                        name = "ClipSoft", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, useMipMap = true, autoGenerateMips = true,
+                    };
+                    _soft.Create();
+                }
+                Crop(source, flipY, _soft);
+                _material.SetTexture(SoftId, _soft);
+                _material.SetVector(SoftSizeId, new Vector4(_soft.width, _soft.height, 1f / _soft.width, 1f / _soft.height));
+            }
+            SetCrop(source, flipY);
+            Graphics.Blit(source, _rgba, _material, 0);
+        }
+
+        /// <summary>Copies the part of a source that goes into the output; into a texture of any size.</summary>
+        public void Crop(Texture source, bool flipY, RenderTexture into)
+        {
+            SetCrop(source, flipY);
+            Graphics.Blit(source, into, _material, 2);
+        }
+
+        /// <summary>The middle of the source, in the output's shape.</summary>
+        private void SetCrop(Texture source, bool flipY)
+        {
+            float srcAspect = (float)source.width / source.height, dstAspect = (float)Width / Height;
+            Vector4 crop = srcAspect > dstAspect
+                ? new Vector4(dstAspect / srcAspect, 1f, (1f - dstAspect / srcAspect) * 0.5f, 0f)
+                : new Vector4(1f, srcAspect / dstAspect, 0f, (1f - srcAspect / dstAspect) * 0.5f);
+            _material.SetVector(CropId, crop);
+            _material.SetFloat(FlipId, flipY ? 1f : 0f);
         }
 
         /// <summary>The composited RGBA frame of the last submit (used for previews).</summary>
@@ -197,6 +234,7 @@ namespace Roomfire.Recording
             for (int i = 0; i < MaxInFlight; i++)
                 if (_buffers[i].IsCreated) _buffers[i].Dispose();
             if (_screen != null) _screen.Release();
+            if (_soft != null) _soft.Release();
             _rgba.Release();
             _nv12.Release();
             UnityEngine.Object.Destroy(_material);

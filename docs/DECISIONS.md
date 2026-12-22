@@ -199,6 +199,7 @@ Format: date — decision — why.
     an option before sharing or uploading. The lobby has no consent toggle
     and the join handshake carries no consent flag. The compositor's blur
     pass and `FaceBlur` hook stay in place for that share-time option.
+    (Built in 134; the hook is gone.)
 38. **2026-12-17 — Body confirmation per platform.** iOS uses ARKit people
     segmentation (AR Foundation human stencil, A12 and newer), read on the
     CPU only when a shot needs it. Android uses ML Kit selfie segmentation in
@@ -1692,7 +1693,7 @@ Format: date — decision — why.
 89. **2026-12-18 — Review fixes to 85 (landscape).**
     - 9:16 clip export: the source clip is variable frame rate (the recorder
       stamps real time and skips frames when the game is slow), so
-      `VerticalExport` steps through the decoded frames in order, stamps
+      `VerticalExport` (since 134 `ClipExport`) steps through the decoded frames in order, stamps
       each with its own presentation time (`VideoPlayer.time` at
       `frameReady`) and feeds the real-time PCM sidecar up to the last
       delivered frame's time. Counting frames at a fixed rate made a clip
@@ -3993,3 +3994,30 @@ Format: date — decision — why.
        their haptics. A hit player's armour cracks; there is no flesh sound.
      Judged by measurement and by an audio classifier only; nobody has listened
      on a phone yet.
+134. **2026-12-22 — Faces are blurred in a copy, on the share screen.** The
+     owner wants no blur while recording and an option before a video is
+     shared (37).
+     - The share screen has a second switch, FACES SHOWN or FACES BLURRED,
+       starting on shown. All its buttons send what the switches say, and the
+       vertical apps still get 9:16. A copy with blurred faces is not sent the
+       moment it is made: the player looks at it, then taps again.
+     - `ClipExport` (was `VerticalExport`) makes every other version of a
+       finished video in one decode and one encode, with the sound from the
+       sidecar; a recap now keeps a sidecar too.
+     - The phone's own detector looks at every third frame: Vision on iOS, ML
+       Kit's bundled face detector on Android (no download, no Play services).
+       It says where a face is, never whose, and no picture leaves the phone.
+       (ML Kit, as with the body check, sends Google usage figures of its own:
+       to be named in Play's data safety form.)
+     - A detector blinks and people turn, so `FaceTracks` (core, tested) follows
+       each face between looks, covers it from a little before it was first
+       found until 0.5 s after it was last seen, and makes the cover larger
+       while it is unsure. The exporter holds eight frames back to know what
+       comes next.
+     - The cover is a soft ellipse larger than the head whose colours come from
+       a grid of about ten cells, so no eye or mouth is left in it
+       (`FaceBlurTests` measures that and prints a picture).
+     - It can miss a face (far away, turned, masked) and the app says so. If
+       the detector itself fails twice running, there is no file at all. SAVE
+       FULL MATCH is the raw recording and says that its faces are not blurred.
+     Not yet tried on a phone.

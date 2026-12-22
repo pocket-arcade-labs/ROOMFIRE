@@ -11,8 +11,9 @@ namespace Roomfire.UI
     /// Post-match / post-clip share screen (spec §11.1), laid out for landscape: the video on the
     /// left (progress while the recap renders, then a looping preview), the format and the direct
     /// buttons on the right (TikTok, Reels, Stories, WhatsApp, Save, system sheet). Videos are 16:9;
-    /// TikTok, Reels and Stories always get the 9:16 cut, made on the first request
-    /// (<see cref="IVerticalCut"/>), and the format switch picks which file the other buttons send.
+    /// TikTok, Reels and Stories always get the 9:16 cut, and the format switch picks which shape the other
+    /// buttons send. FACES BLURRED makes all of them send a copy with the faces covered (spec §8). Each
+    /// version is made when it is first asked for (<see cref="IClipVersions"/>) and shown before it is sent.
     /// Buttons for apps that are not installed are hidden; MORE (system sheet) is always there.
     /// The Set methods change what the screen shows without opening it, so a match recap can build
     /// behind the results; <see cref="Open"/> shows it, and the preview plays only while open.
@@ -24,16 +25,18 @@ namespace Roomfire.UI
 
         private UIDocument _doc;
         private SafeArea _safe;
-        private VisualElement _root, _rendering, _preview, _targets, _progressFill, _format;
+        private VisualElement _root, _rendering, _preview, _targets, _progressFill, _format, _faces;
         private Image _video;
         private Label _status, _percent, _note;
-        private Button _raw, _formatWide, _formatTall;
+        private Button _raw, _formatWide, _formatTall, _facesShown, _facesBlurred;
         private VideoPlayer _player;
         private RenderTexture _previewRt;
-        private string _path, _rawPath, _tallPath;
-        private IVerticalCut _vertical;
-        private bool _cutting;
-        private ClipAspect _shown = ClipAspect.Landscape;
+        private string _path, _rawPath;
+        /// <summary>The versions made so far: 16:9 and 9:16, each as it is and with blurred faces.</summary>
+        private readonly string[] _files = new string[4];
+        private IClipVersions _versions;
+        private bool _making;
+        private ClipVersion _shown;
         private int _shownPercent = -1;
 
         public bool IsOpen { get; private set; }
@@ -62,8 +65,13 @@ namespace Roomfire.UI
             _format = root.Q("share-format");
             _formatWide = root.Q<Button>("share-format-wide");
             _formatTall = root.Q<Button>("share-format-tall");
-            _formatWide.clicked += () => ShowFormat(ClipAspect.Landscape);
-            _formatTall.clicked += () => WithVertical(p => ShowFormat(ClipAspect.Vertical));
+            _formatWide.clicked += () => With(new ClipVersion(ClipAspect.Landscape, _shown.BlurFaces), null);
+            _formatTall.clicked += () => With(new ClipVersion(ClipAspect.Vertical, _shown.BlurFaces), null);
+            _faces = root.Q("share-faces");
+            _facesShown = root.Q<Button>("share-faces-shown");
+            _facesBlurred = root.Q<Button>("share-faces-blurred");
+            _facesShown.clicked += () => With(new ClipVersion(_shown.Aspect, false), null);
+            _facesBlurred.clicked += () => With(new ClipVersion(_shown.Aspect, true), null);
 
             root.Q<Button>("share-close").clicked += Close;
             Bind("share-tiktok", ShareTarget.TikTok);
@@ -76,7 +84,7 @@ namespace Roomfire.UI
             {
                 if (string.IsNullOrEmpty(_rawPath)) return;
                 ShareService.SaveToGallery(_rawPath);
-                _note.text = "Full match saved to your gallery";
+                _note.text = _shown.BlurFaces ? "Full match saved to your gallery, faces not blurred" : "Full match saved to your gallery";
             };
 
             // Fit the preview's shape into whatever space the layout gives it.
@@ -98,60 +106,77 @@ namespace Roomfire.UI
             b.userData = target;
             b.clicked += () =>
             {
-                if (string.IsNullOrEmpty(_path) || _cutting) return;
                 // Vertical platforms crop a wide video badly: they always get the 9:16 cut.
-                if (WantsVertical(target) && _vertical != null)
+                bool tall = _versions != null && WantsVertical(target);
+                With(tall ? new ClipVersion(ClipAspect.Vertical, _shown.BlurFaces) : _shown, p =>
                 {
-                    WithVertical(p => ShareService.Share(p, target));
-                    return;
-                }
-                ShareService.Share(_shown == ClipAspect.Vertical && _tallPath != null ? _tallPath : _path, target);
-                if (target == ShareTarget.Save) _note.text = "Saved to your gallery";
+                    ShareService.Share(p, target);
+                    if (target == ShareTarget.Save) _note.text = "Saved to your gallery";
+                });
             };
         }
 
         private static bool WantsVertical(ShareTarget t) =>
             t == ShareTarget.TikTok || t == ShareTarget.InstagramReels || t == ShareTarget.InstagramStories;
 
-        /// <summary>Runs then with the 9:16 file, making it first (with progress where the preview is) if needed.</summary>
-        private void WithVertical(Action<string> then)
+        private static int Index(ClipVersion v) => (v.Aspect == ClipAspect.Vertical ? 2 : 0) + (v.BlurFaces ? 1 : 0);
+
+        /// <summary>
+        /// Shows a version, making it first (with progress where the preview is) if needed, then runs then with
+        /// its file. One with blurred faces is not sent as soon as it is made: the player looks at it first.
+        /// </summary>
+        private void With(ClipVersion version, Action<string> then)
         {
-            if (_vertical == null || _cutting) return;
-            if (_tallPath != null) { then(_tallPath); return; }
-            _cutting = true;
+            if (string.IsNullOrEmpty(_path) || _making) return;
+            string file = _files[Index(version)];
+            if (file != null)
+            {
+                if (Index(version) != Index(_shown)) Show(version);
+                then?.Invoke(file);
+                return;
+            }
+            if (_versions == null) return;
+            _making = true;
             _player.Stop();
-            _status.text = "MAKING THE 9:16 VERSION";
+            _status.text = version.BlurFaces ? "BLURRING FACES" : "MAKING THE 9:16 VERSION";
             _shownPercent = -1;
             SetProgress(0f);
             _rendering.RemoveFromClassList("rf-hidden");
             _preview.AddToClassList("rf-hidden");
             _note.text = "";
-            _vertical.Make(SetProgress, path =>
+            _versions.Make(version, SetProgress, path =>
             {
-                _cutting = false;
-                _tallPath = path;
-                _rendering.AddToClassList("rf-hidden");
-                _preview.RemoveFromClassList("rf-hidden");
-                ShowFormat(ClipAspect.Vertical);
-                then(path);
+                Made();
+                _files[Index(version)] = path;
+                Show(version);
+                if (!version.BlurFaces) then?.Invoke(path);
+                else if (_versions.FacesFound == 0) _note.text = "No faces found in this video";
+                else _note.text = then == null ? "Check the preview: a face can be missed" : "Check the preview, then tap again to send it";
             }, message =>
             {
-                _cutting = false;
-                _rendering.AddToClassList("rf-hidden");
-                _preview.RemoveFromClassList("rf-hidden");
+                Made();
+                Show(_shown);
                 _note.text = message;
-                ShowFormat(ClipAspect.Landscape);
             });
         }
 
-        /// <summary>Previews the 16:9 file or the 9:16 cut; the other buttons send the one shown.</summary>
-        private void ShowFormat(ClipAspect aspect)
+        private void Made()
         {
-            if (aspect == ClipAspect.Vertical && _tallPath == null) aspect = ClipAspect.Landscape;
-            _shown = aspect;
-            _formatWide.EnableInClassList("rf-share__format-option--on", aspect == ClipAspect.Landscape);
-            _formatTall.EnableInClassList("rf-share__format-option--on", aspect == ClipAspect.Vertical);
-            bool tall = aspect == ClipAspect.Vertical;
+            _making = false;
+            _rendering.AddToClassList("rf-hidden");
+            _preview.RemoveFromClassList("rf-hidden");
+        }
+
+        /// <summary>Previews a version that has been made; the buttons send the one shown.</summary>
+        private void Show(ClipVersion version)
+        {
+            _shown = version;
+            _note.text = "";
+            bool tall = version.Aspect == ClipAspect.Vertical;
+            _formatWide.EnableInClassList("rf-share__format-option--on", !tall);
+            _formatTall.EnableInClassList("rf-share__format-option--on", tall);
+            _facesShown.EnableInClassList("rf-share__format-option--on", !version.BlurFaces);
+            _facesBlurred.EnableInClassList("rf-share__format-option--on", version.BlurFaces);
             int w = tall ? PreviewShort : PreviewLong, h = tall ? PreviewLong : PreviewShort;
             if (_previewRt == null || _previewRt.width != w)
             {
@@ -162,15 +187,15 @@ namespace Roomfire.UI
             }
             _player.targetTexture = _previewRt;
             _video.image = _previewRt;
-            _player.url = "file://" + (tall ? _tallPath : _path);
+            _player.url = "file://" + _files[Index(version)];
             FitPreview(_preview.layout.width, _preview.layout.height);
-            if (IsOpen && !_cutting) _player.Play();
+            if (IsOpen && !_making) _player.Play();
         }
 
         private void FitPreview(float boxW, float boxH)
         {
             if (float.IsNaN(boxW) || float.IsNaN(boxH) || boxW <= 0f || boxH <= 0f) return;
-            float aspect = _shown == ClipAspect.Vertical ? 9f / 16f : 16f / 9f;
+            float aspect = _shown.Aspect == ClipAspect.Vertical ? 9f / 16f : 16f / 9f;
             float w = Mathf.Min(boxW, boxH * aspect);
             _video.style.width = w;
             _video.style.height = w / aspect;
@@ -179,7 +204,7 @@ namespace Roomfire.UI
         /// <summary>Puts the screen in the "building" state; call SetProgress, then SetVideo or SetFailure.</summary>
         public void SetRendering()
         {
-            CancelCut();
+            CancelMaking();
             _player.Stop();
             _path = null;
             _shownPercent = -1;
@@ -189,6 +214,7 @@ namespace Roomfire.UI
             _preview.AddToClassList("rf-hidden");
             _targets.AddToClassList("rf-hidden");
             _format.AddToClassList("rf-hidden");
+            _faces.AddToClassList("rf-hidden");
             _raw.AddToClassList("rf-hidden");
         }
 
@@ -203,7 +229,7 @@ namespace Roomfire.UI
 
         public void SetFailure(string message)
         {
-            CancelCut();
+            CancelMaking();
             _player.Stop();
             _path = null;
             _status.text = message;
@@ -212,28 +238,29 @@ namespace Roomfire.UI
             _preview.AddToClassList("rf-hidden");
             _targets.AddToClassList("rf-hidden");
             _format.AddToClassList("rf-hidden");
+            _faces.AddToClassList("rf-hidden");
         }
 
         /// <summary>Opens straight onto a finished video (a Cam Mode clip).</summary>
-        public void ShowVideo(string path, string rawMatchPath = null, IVerticalCut vertical = null)
+        public void ShowVideo(string path, string rawMatchPath = null, IClipVersions versions = null)
         {
-            SetVideo(path, rawMatchPath, vertical);
+            SetVideo(path, rawMatchPath, versions);
             Open();
         }
 
         /// <summary>
         /// The finished 16:9 video, played when the screen is open. rawMatchPath (creator mode) adds
-        /// SAVE FULL MATCH; vertical makes the 9:16 version on request (null: no format switch, and
-        /// the vertical platforms get the 16:9 file).
+        /// SAVE FULL MATCH; versions makes the others on request (null: neither switch, and the vertical
+        /// platforms get the 16:9 file).
         /// </summary>
-        public void SetVideo(string path, string rawMatchPath = null, IVerticalCut vertical = null)
+        public void SetVideo(string path, string rawMatchPath = null, IClipVersions versions = null)
         {
-            CancelCut();
+            CancelMaking();
             _path = path;
             _rawPath = rawMatchPath;
-            _tallPath = null;
-            _vertical = vertical;
-            _note.text = "";
+            Array.Clear(_files, 0, _files.Length);
+            _files[0] = path;
+            _versions = versions;
             _rendering.AddToClassList("rf-hidden");
             _preview.RemoveFromClassList("rf-hidden");
             _targets.RemoveFromClassList("rf-hidden");
@@ -243,25 +270,25 @@ namespace Roomfire.UI
                 if (child.userData is ShareTarget t)
                     child.EnableInClassList("rf-hidden", !ShareService.IsAvailable(t));
 
-            _format.EnableInClassList("rf-hidden", vertical == null);
-            ShowFormat(ClipAspect.Landscape);
+            _format.EnableInClassList("rf-hidden", versions == null);
+            _faces.EnableInClassList("rf-hidden", versions == null || !FaceFinder.Available);
+            Show(new ClipVersion(ClipAspect.Landscape, false));
         }
 
-        private void CancelCut()
+        private void CancelMaking()
         {
-            if (_cutting) _vertical?.Cancel();
-            _cutting = false;
+            if (_making) _versions?.Cancel();
+            _making = false;
         }
 
         public void Close()
         {
             if (!IsOpen) return;
             IsOpen = false;
-            if (_cutting)
+            if (_making)
             {
-                CancelCut();
-                _rendering.AddToClassList("rf-hidden");
-                _preview.RemoveFromClassList("rf-hidden");
+                CancelMaking();
+                Made();
             }
             _player.Stop();
             _root.AddToClassList("rf-hidden");

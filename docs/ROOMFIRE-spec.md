@@ -187,8 +187,11 @@ contact shadows on detected planes.
 - All camera processing (tracking, body detection, recording) happens on device.
   No camera frames are sent over the network; only poses and game events.
 - **Clips and faces:** recordings are not blurred automatically (owner's
-  decision, 2026-12-17). A face-blur option before sharing or uploading is
-  planned; until then the player who shares a clip is responsible for it.
+  decision, 2026-12-17). The share screen can blur the faces in a video
+  before it is shared or saved (off by default; DECISIONS 134). It runs on the
+  device and finds faces without recognising anyone. It can miss a face, so
+  the app asks the player to check the preview; whoever shares a clip stays
+  responsible for it.
 - Safety notice before every session: play indoors with friends, clear the
   space, mind obstacles, stairs and windows, do not point phones at strangers.
 - Age rating: violence (fantasy/realistic), no blood. Hit feedback uses sparks
@@ -269,4 +272,6 @@ Builds on the Milestone 1 clip pipeline (§3). One capture path, three outputs.
   rendered after the match, with a progress bar.
 - Logo and outro assets: vector-clean, designed in Figma/Blender, polished
   motion, never AI-looking.
-- Face blur is an option before sharing (§8), not applied while recording.
+- Face blur is a switch on the share screen (§8), not applied while recording:
+  a second copy is encoded with the faces covered, and the player sees it
+  before it is sent.

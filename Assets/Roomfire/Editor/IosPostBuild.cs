@@ -8,7 +8,7 @@ namespace Roomfire.EditorTools
 {
     /// <summary>
     /// Adds what the native plugins need to the generated Xcode project: frameworks for haptics,
-    /// video encoding and Photos, the Photos add-only usage text, and local-network usage text for
+    /// video encoding, face detection and Photos, the Photos add-only usage text, and local-network usage text for
     /// same-room multiplayer; sets automatic signing (and the team when known) on the app targets.
     /// </summary>
     public static class IosPostBuild
@@ -31,6 +31,7 @@ namespace Roomfire.EditorTools
             proj.AddFrameworkToProject(framework, "Photos.framework", false);
             proj.AddFrameworkToProject(framework, "CoreMedia.framework", false);
             proj.AddFrameworkToProject(framework, "CoreVideo.framework", false);
+            proj.AddFrameworkToProject(framework, "Vision.framework", false);
             Signing(proj, framework);
             proj.WriteToFile(projPath);
 
