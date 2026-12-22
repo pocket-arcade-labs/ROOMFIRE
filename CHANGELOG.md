@@ -58,6 +58,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - The shotgun is rebuilt in separate parts after the real type, and it pumps:
   the forend slides back with your hand on it, the bolt opens, the case flies
   out and the next shell comes up.
+- Kill-cam: the last three seconds of whoever got you are drawn in the room.
+  Out for the round in Search and Destroy, you watch your teammates one after
+  the other. While you are down the weapon sinks away and its buttons are gone.
 - The marksman rifle is rebuilt in separate parts after the real type, with a
   walnut stock whose grain runs through the wood, a bolt that moves with its
   handle and a magazine that comes out.

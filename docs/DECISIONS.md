@@ -4202,3 +4202,17 @@ Format: date — decision — why.
        travel in the setup message, so the protocol is the same.
      - Without the menus (their fallback) a match still works its bases out as before.
      - iPhone only (93) was decided and never set: the build now asks for it.
+145. **2026-12-22 — What a player who is down sees.** The last two gaps in spec §5.5.
+     - **Kill-cam:** the killer's last three seconds are drawn in the room: a band
+       along their walk, stronger towards its end, a ring where they stood and a thin
+       line there from your phone. Every phone already gets everyone's position, so
+       nothing new is sent. It is white: the picture is grey while you are down, and
+       the red line of 35 came out in it as a dark grey.
+     - A turret has no walk, so the line leads to the turret. The kill feed and the
+       card say SENTRY; before, they showed an empty name and 0 M.
+     - **Out for the round** (Search and Destroy): a ring round a teammate's feet, a
+       line along their aim, and their name, health and weapon on the card. NEXT goes
+       on to the next one, and a teammate who goes down is left by itself. No picture
+       leaves a phone (§8), so where they stand and aim is what there is to share.
+     - The weapon sinks out of view, and the crosshair, its buttons and the empty
+       health plate go with it. Before, FIRE stayed there and did nothing.

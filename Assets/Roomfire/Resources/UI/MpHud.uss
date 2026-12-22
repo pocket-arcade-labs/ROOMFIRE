@@ -106,6 +106,11 @@
 /* Between the health plate and AIM on a 16:9 phone, on the grid's bottom line. */
 .rf-mp__dead { position: absolute; left: 0; right: 0; bottom: 0; top: 0; align-items: center; justify-content: flex-end; padding-bottom: var(--rf-space-4); }
 .rf-mp__dead-card { width: 880px; padding: var(--rf-space-3) var(--rf-space-4) var(--rf-space-4); }
+.rf-mp__dead-row { flex-direction: row; align-items: center; }
+.rf-mp__dead-text { flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
+.rf-mp__dead-next { min-width: 200px; margin: 0 0 0 var(--rf-space-3); }
+/* The card says it all: no plate with 0 HP beside it. */
+.rf-mp--out .rf-mp__health { display: none; }
 .rf-mp__dead-title { font-size: 64px; -unity-font: var(--rf-font-display); color: var(--rf-ink); }
 .rf-mp__dead-by { white-space: normal; letter-spacing: 2.94px; -unity-text-generator: advanced; }
 .rf-mp__dead-hint { margin-top: var(--rf-space-1); -unity-font: var(--rf-font-medium); letter-spacing: 0; }

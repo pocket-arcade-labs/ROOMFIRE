@@ -30,7 +30,6 @@ namespace Roomfire.Multiplayer
         private const int MaxSentries = 4;
         private const float ConnectTimeout = 10f;
         private const int RingPoints = 48;
-        private const float KillCamLineWidth = 0.02f;
 
         /// <summary>Modes offered in the lobby, in cycle order.</summary>
         private static readonly GameModeKind[] Modes =
@@ -48,6 +47,8 @@ namespace Roomfire.Multiplayer
         public event Action ExitRequested;
         /// <summary>The match needs the weapon HUD (true) or the overlay only (false).</summary>
         public event Action<bool, string> WeaponHudRequested;
+        /// <summary>The local player is down (true) or back up: the weapon's HUD goes with it.</summary>
+        public event Action<bool> OutChanged;
 
         private GameConfig _config;
         private ArRig _rig;
@@ -88,7 +89,10 @@ namespace Roomfire.Multiplayer
 
         private Volume _greyscale;
         private UniversalAdditionalCameraData _cameraData, _viewModelData;
-        private LineRenderer _ringA, _ringB, _killLine;
+        private LineRenderer _ringA, _ringB;
+        private OutView _out;
+        // Out for the round: the teammate being watched, and what the card says of them.
+        private int _watched = Watching.Nobody, _inPlay, _saidWatched = Watching.Nobody, _saidHealth, _saidWeapon;
         private ObjectiveVisuals _objectives;
         private int _weaponId;
         // Killstreak marks: Room Scan reveals enemies, a Sentry Drop is a turret in the room.
@@ -165,7 +169,7 @@ namespace Roomfire.Multiplayer
             _greyscale = CreateGreyscale(transform);
             _ringA = CreateLine("BaseAlpha", transform, ColorOf(Team.Alpha), 0.03f, RingPoints, true);
             _ringB = CreateLine("BaseBravo", transform, ColorOf(Team.Bravo), 0.03f, RingPoints, true);
-            _killLine = CreateLine("KillCamLine", transform, new Color(0.89f, 0.27f, 0.22f, 0.9f), KillCamLineWidth, 2, false);
+            _out = OutView.Create(transform);
             _objectives = ObjectiveVisuals.Create(transform, fx);
             _scanLines = new LineRenderer[NetSession.MaxPlayers];
             for (int i = 0; i < _scanLines.Length; i++)
@@ -177,6 +181,7 @@ namespace Roomfire.Multiplayer
             _hud.ModePicked += k => StepMode(System.Array.IndexOf(Modes, k) - _modeIndex);
             _hud.StreakRequested += k => { if (_match != null && _state == State.Match) _match.UseStreak(k); };
             _hud.InteractHeld += held => { if (_match != null) _match.SetInteract(held); };
+            _hud.WatchNextRequested += () => _watched = Watching.Next(_inPlay, _watched);
             ShowWorldMarks(false);
         }
 
@@ -263,9 +268,8 @@ namespace Roomfire.Multiplayer
             if (_match != null) { Destroy(_match.gameObject); _match = null; }
             _session.Leave();
             SharedOrigin.Reset();
-            SetGreyscale(false);
+            SetOut(false);
             ShowWorldMarks(false);
-            _killLine.enabled = false;
             ClearStreakMarks();
             _haveLastDeath = false;
             _shownLife = LifeState.Alive;
@@ -720,7 +724,8 @@ namespace Roomfire.Multiplayer
             _hud.Show(MpHud.Screen.Match);
             _counting = false; // the goal line is written again if the countdown still runs
             ApplyViewer(rules);
-            _hud.HideDead();
+            SetOut(false); // a player who is down is shown so again on the next frame
+            _shownLife = LifeState.Alive;
             ShowWorldMarks(true);
             WeaponHudRequested?.Invoke(true, ModeName(mode));
         }
@@ -785,12 +790,11 @@ namespace Roomfire.Multiplayer
         private void OnKill(KillEvent k)
         {
             if (_state != State.Match) return;
-            string weapon = k.WeaponId > 0 && k.WeaponId < WeaponCatalog.DisplayNames.Length ? WeaponCatalog.DisplayNames[k.WeaponId] : "";
             string killer = k.KillerId == k.VictimId || k.KillerId >= NetSession.MaxPlayers ? "" : _session.NameOf(k.KillerId);
             bool mine = k.KillerId == _session.LocalPlayerId || k.VictimId == _session.LocalPlayerId;
             _hud.PushFeed(killer.Length == 0 ? _session.NameOf(k.VictimId) + " IS DOWN"
-                                             : killer + " [" + weapon.ToUpperInvariant() + "] " + _session.NameOf(k.VictimId), mine);
-            if (k.VictimId == _session.LocalPlayerId) { _lastDeath = k; _haveLastDeath = true; }
+                                             : killer + " [" + KillerWeapon(k) + "] " + _session.NameOf(k.VictimId), mine);
+            if (k.VictimId == _session.LocalPlayerId) RememberDeath(k);
             else ShowDown(k);
             if (_recording && k.KillerId == _session.LocalPlayerId && k.VictimId != k.KillerId) _postMatch.Mark(MomentKind.Kill);
         }
@@ -814,8 +818,7 @@ namespace Roomfire.Multiplayer
                 _reanchoring = false;
                 _marker.StopScan();
             }
-            SetGreyscale(false);
-            _killLine.enabled = false;
+            SetOut(false);
             ShowWorldMarks(false);
             ClearStreakMarks();
             WeaponHudRequested?.Invoke(false, null);
@@ -1041,37 +1044,100 @@ namespace Roomfire.Multiplayer
                 _shownLife = me.Life;
                 if (me.Life == LifeState.Alive)
                 {
-                    SetGreyscale(false);
-                    _hud.HideDead();
-                    _killLine.enabled = false;
+                    SetOut(false);
+                    _haveLastDeath = false;
+                    _out.Forget();
                     Hear("respawn");
                 }
                 else
                 {
-                    if (was == LifeState.Alive)
-                    {
-                        SetGreyscale(true);
-                        string by = "";
-                        if (_haveLastDeath && _lastDeath.KillerId != _lastDeath.VictimId && _lastDeath.KillerId < NetSession.MaxPlayers)
-                        {
-                            string weapon = _lastDeath.WeaponId > 0 && _lastDeath.WeaponId < WeaponCatalog.DisplayNames.Length
-                                ? WeaponCatalog.DisplayNames[_lastDeath.WeaponId].ToUpperInvariant() : "";
-                            by = "BY " + _session.NameOf(_lastDeath.KillerId) + "   " + weapon + "   "
-                               + Mathf.RoundToInt(_lastDeath.Distance) + " M";
-                        }
-                        _hud.ShowDead(me.Life == LifeState.Spectating ? "OUT THIS ROUND" : "ELIMINATED", by, "");
-                    }
-                    _hud.SetDeadHint(me.Life == LifeState.KillCam ? "KILL-CAM: THE LINE POINTS TO WHO GOT YOU"
-                                   : me.Life == LifeState.WalkingBack
-                                       ? (rules.Teams ? "WALK BACK TO YOUR BASE RING AND HOLD STILL" : "WALK TO EITHER BASE RING AND HOLD STILL")
-                                       : "WATCHING UNTIL THE ROUND ENDS");
+                    if (was == LifeState.Alive) SetOut(true);
+                    _hud.ShowDead(rules.RespawnEnabled ? "ELIMINATED" : "OUT THIS ROUND", KilledBy(),
+                                  me.Life == LifeState.KillCam ? KillCamHint()
+                                  : me.Life == LifeState.Spectating ? ""
+                                  : rules.Teams ? "WALK BACK TO YOUR BASE RING AND HOLD STILL" : "WALK TO EITHER BASE RING AND HOLD STILL",
+                                  rules.RespawnEnabled);
+                    _saidWatched = Watching.Nobody - 1; // the card has nothing on a teammate yet
                 }
             }
 
-            if (me.Life == LifeState.KillCam) UpdateKillLine();
-            else if (_killLine.enabled) _killLine.enabled = false;
+            if (me.Life == LifeState.KillCam) _out.ShowShot(_rig.WorldCamera.transform);
+            else if (me.Life == LifeState.Spectating) UpdateWatch(me);
+            else if (me.Life == LifeState.WalkingBack) _out.Hide();
             if (me.Life == LifeState.WalkingBack) _hud.SetHold(me.Hold);
             else _hud.SetHold(0f);
+        }
+
+        /// <summary>Down, or back up: the picture goes grey, the weapon sinks out of view and its buttons go (spec §5.5).</summary>
+        private void SetOut(bool on)
+        {
+            SetGreyscale(on);
+            _weapon.Motion.Stowed = on;
+            OutChanged?.Invoke(on);
+            if (on) return;
+            _hud.HideDead();
+            _out.Hide();
+            _watched = Watching.Nobody;
+        }
+
+        /// <summary>The local player went down: who did it, with what, and the walk that led there, for the kill-cam.</summary>
+        private void RememberDeath(KillEvent k)
+        {
+            _lastDeath = k;
+            _haveLastDeath = true;
+            _out.Forget();
+            if (k.KillerId != k.VictimId && _match.Remotes.TryGetValue(k.KillerId, out var killer))
+            {
+                if (k.WeaponId > 0) _out.Remember(killer, _match.FloorY);
+                for (int i = 0; i < MaxSentries && k.WeaponId <= 0; i++)
+                    if (_sentries[i] != null && !_sentries[i].IsIdle && _sentries[i].Owner == k.KillerId)
+                        _out.Remember(_sentries[i].MuzzleAt, _sentries[i].transform.position);
+            }
+            if (_shownLife == LifeState.Alive) return;
+            _hud.SetDeadBy(KilledBy());
+            if (_shownLife == LifeState.KillCam) _hud.SetDeadHint(KillCamHint());
+        }
+
+        private string KillCamHint() => !_out.Known ? "" : _lastDeath.WeaponId > 0 ? "THEIR LAST 3 SECONDS ARE DRAWN IN THE ROOM" : "THE LINE POINTS TO THE TURRET";
+
+        /// <summary>What a player was taken out with: a weapon, or a turret (which has no number among the weapons).</summary>
+        private static string KillerWeapon(in KillEvent k) =>
+            k.WeaponId > 0 && k.WeaponId < WeaponCatalog.DisplayNames.Length ? WeaponCatalog.DisplayNames[k.WeaponId].ToUpperInvariant() : "SENTRY";
+
+        private string KilledBy()
+        {
+            if (!_haveLastDeath || _lastDeath.KillerId == _lastDeath.VictimId || _lastDeath.KillerId >= NetSession.MaxPlayers) return "";
+            string by = "BY " + _session.NameOf(_lastDeath.KillerId) + "   " + KillerWeapon(_lastDeath);
+            return _lastDeath.WeaponId > 0 ? by + "   " + Mathf.RoundToInt(_lastDeath.Distance) + " M" : by;
+        }
+
+        /// <summary>
+        /// Out for the round: the teammate being watched is marked in the room, and the card says who it is, their
+        /// health and weapon. No picture leaves a phone, so what is shared of their view is where they stand and aim.
+        /// </summary>
+        private void UpdateWatch(in NetPlayerView me)
+        {
+            _inPlay = 0;
+            for (int id = 0; id < NetSession.MaxPlayers; id++)
+                if (_match.Remotes.ContainsKey(id) && _match.Views.TryGetValue(id, out var v) && v.Team == me.Team && v.Life == LifeState.Alive)
+                    _inPlay |= 1 << id;
+            _watched = Watching.Keep(_inPlay, _watched);
+            _hud.SetWatchNext(Watching.Several(_inPlay));
+            if (_watched == Watching.Nobody)
+            {
+                _out.Hide();
+                if (_saidWatched != _watched) _hud.SetDeadHint("YOUR TEAM IS OUT. THE ROUND IS NOT OVER YET");
+                _saidWatched = _watched;
+                return;
+            }
+            _out.Watch(_match.Remotes[_watched]);
+            var mate = _match.Views[_watched];
+            int health = Mathf.CeilToInt(mate.Health);
+            if (_saidWatched == _watched && _saidHealth == health && _saidWeapon == mate.WeaponId) return;
+            _saidWatched = _watched;
+            _saidHealth = health;
+            _saidWeapon = mate.WeaponId;
+            _hud.SetDeadHint("WATCHING " + _session.NameOf(_watched) + "   " + health + " HP   " + WeaponName(mate.WeaponId));
         }
 
         private void UpdateObjectives(in NetPlayerView me)
@@ -1265,16 +1331,6 @@ namespace Roomfire.Multiplayer
             _scanOwner = -1;
             for (int i = 0; i < _scanLines.Length; i++) _scanLines[i].enabled = false;
             for (int i = 0; i < MaxSentries; i++) if (_sentries[i] != null) _sentries[i].Remove();
-        }
-
-        private void UpdateKillLine()
-        {
-            if (!_haveLastDeath || !_match.Remotes.TryGetValue(_lastDeath.KillerId, out var killer)) { _killLine.enabled = false; return; }
-            var cam = _rig.WorldCamera.transform;
-            _lineScratch[0] = cam.position + cam.forward * 0.4f - Vector3.up * 0.25f;
-            _lineScratch[1] = killer.DevicePosition;
-            _killLine.SetPositions(_lineScratch);
-            _killLine.enabled = true;
         }
 
         private void UpdateRings(Team highlight)

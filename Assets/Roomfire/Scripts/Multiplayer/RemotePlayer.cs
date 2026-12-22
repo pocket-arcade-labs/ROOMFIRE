@@ -14,6 +14,8 @@ namespace Roomfire.Multiplayer
 
         public int Id { get; private set; }
         public readonly PoseHistory History = new PoseHistory();
+        /// <summary>Where this player walked in the last seconds, for the kill-cam.</summary>
+        public readonly PathTrail Trail = new PathTrail();
         public bool Alive = true;
         public Team Team;
         /// <summary>Latest interpolated device pose in this device's world space.</summary>
@@ -63,6 +65,7 @@ namespace Roomfire.Multiplayer
                 return;
             }
             Tracked = !FoeTags.IsStale(History.Latest.Time, hostNow);
+            if (Tracked) Trail.Add(s.Time, s.Position);
             var dev = SharedOrigin.ToVector3(s.Position);
             var fwd = SharedOrigin.ToVector3(s.Forward);
             DevicePosition = SharedOrigin.ToWorld(dev);

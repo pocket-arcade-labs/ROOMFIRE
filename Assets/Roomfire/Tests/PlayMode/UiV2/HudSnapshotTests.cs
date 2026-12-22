@@ -72,6 +72,14 @@ namespace Roomfire.Tests.UiV2
             return e;
         }
 
+        /// <summary>A player who is down, as HudController.SetOut and MpHud.ShowDead put it.</summary>
+        private void Out()
+        {
+            Set("mp-dead");
+            Find("hud").AddToClassList("rf-out");
+            Find("mp").AddToClassList("rf-mp--out");
+        }
+
         private void Match()
         {
             Layer("UI/Hud");
@@ -125,12 +133,21 @@ namespace Roomfire.Tests.UiV2
                     break;
                 case "dead":
                     Match();
-                    Set("mp-dead");
-                    Text("mp-health", "0");
-                    Fill("mp-health-fill", 0f);
+                    Out();
                     Text("mp-dead-by", "BY CHRISTOPHER \u00B7 TALLOW DMR \u00B7 4 M");
                     Text("mp-dead-hint", "WALK BACK TO YOUR BASE RING AND HOLD STILL");
                     Fill("mp-hold-fill", 60f);
+                    break;
+                case "out":
+                    Match();
+                    Out();
+                    Set("mp-dead-next");
+                    Set("mp-hold-track", false);
+                    Text("mode-label", "SEARCH AND DESTROY"); // the longest name beside REC
+                    Text("mp-mode-tag", "S&D");
+                    Text("mp-dead-title", "OUT THIS ROUND");
+                    Text("mp-dead-by", "BY CHRISTOPHER   TALLOW DMR   4 M");
+                    Text("mp-dead-hint", "WATCHING MAXIMILIAN   64 HP   CORVIN LQ-37");
                     break;
                 case "marker":
                     Layer("UI/MpHud", Color.white);
@@ -179,7 +196,7 @@ namespace Roomfire.Tests.UiV2
                 foreach (var size in UiV2SnapshotTests.Sizes)
                 {
                     yield return Open(size);
-                    foreach (var id in new[] { "match", "count", "objective", "dead", "marker", "cam", "pve", "pvescan", "pveover", "share" })
+                    foreach (var id in new[] { "match", "count", "objective", "dead", "out", "marker", "cam", "pve", "pvescan", "pveover", "share" })
                     {
                         _root.Clear();
                         Build(id);

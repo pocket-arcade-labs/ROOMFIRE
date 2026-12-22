@@ -196,6 +196,7 @@ namespace Roomfire
                 mp.ExitRequested += ShowMenu;
                 mp.Faulted += () => ModeFaulted("The match");
                 mp.WeaponHudRequested += OnMpWeaponHud;
+                mp.OutChanged += on => Hud.SetOut(on);
                 Mp = mp;
             });
             Stage("pause sheet", () =>

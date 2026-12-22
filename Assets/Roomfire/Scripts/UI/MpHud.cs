@@ -34,7 +34,7 @@ namespace Roomfire.UI
         private UIDocument _doc;
         private SafeArea _safe;
         private Button _overRecap;
-        private VisualElement _root, _qr, _players, _waitPlayers, _markerImage, _board, _healthFill, _holdFill, _dead;
+        private VisualElement _root, _qr, _players, _waitPlayers, _markerImage, _board, _healthFill, _holdFill, _holdTrack, _dead;
         private HitMarker _hitmarker;
         private PlayerTagLayer _tags;
         private DamageArcs _damage;
@@ -49,7 +49,7 @@ namespace Roomfire.UI
         private bool _shownOvercharge;
         private int _interactPointer = -1;
         private bool _shownInteract;
-        private Button _start;
+        private Button _start, _watchNext;
         private TextField _name;
         private readonly Label[] _feed = new Label[FeedLines];
         private readonly float[] _feedUntil = new float[FeedLines];
@@ -140,6 +140,8 @@ namespace Roomfire.UI
         /// <summary>The S&amp;D hold button was pressed (true) or released (false).</summary>
         public event Action<bool> InteractHeld;
         public event Action<int> WeaponStepRequested;
+        /// <summary>Out for the round: on to the next teammate.</summary>
+        public event Action WatchNextRequested;
         public event Action<Roomfire.Core.Killstreak> StreakRequested;
         public event Action ScanCancelRequested, RescanRequested, LeaveRequested, AgainRequested;
         /// <summary>The host (v2 menus): place the bases; put one where the camera points; back while placing.</summary>
@@ -179,6 +181,9 @@ namespace Roomfire.UI
             _tags = root.Q<PlayerTagLayer>("mp-tags");
             _damage = root.Q<DamageArcs>("mp-damage");
             _holdFill = root.Q("mp-hold-fill");
+            _holdTrack = root.Q("mp-hold-track");
+            _watchNext = root.Q<Button>("mp-dead-next");
+            _watchNext.clicked += () => WatchNextRequested?.Invoke();
             _scoreOwnBox = root.Q("mp-score-own");
             _scoreOtherBox = root.Q("mp-score-other");
             _start = root.Q<Button>("mp-start");
@@ -636,19 +641,36 @@ namespace Roomfire.UI
         /// <summary>Restarts the hit marker in the state the host confirmed.</summary>
         public void ShowHitmarker(Roomfire.Core.HitConfirmKind kind) => _hitmarker.Show(kind, Time.unscaledTime);
 
-        public void ShowDead(string title, string by, string hint)
+        /// <summary>
+        /// The card of a player who is down, in place of the health plate. <paramref name="canReturn"/>: they walk
+        /// back in this mode, so the card has the bar that fills while they hold still in their ring.
+        /// </summary>
+        public void ShowDead(string title, string by, string hint, bool canReturn)
         {
             _deadTitle.text = title;
             _deadBy.text = by;
             _deadHint.text = hint;
+            Set(_holdTrack, canReturn);
+            Set(_watchNext, false);
             Set(_dead, true);
+            _root.AddToClassList("rf-mp--out");
         }
 
         public void SetDeadHint(string hint) { if (_deadHint.text != hint) _deadHint.text = hint; }
 
+        /// <summary>Who did it, when word of that comes after the card is up.</summary>
+        public void SetDeadBy(string by) => _deadBy.text = by;
+
+        /// <summary>Out for the round: there is another teammate to go on to.</summary>
+        public void SetWatchNext(bool on) => Set(_watchNext, on);
+
         public void SetHold(float progress) => _holdFill.style.width = Length.Percent(Mathf.Clamp01(progress) * 100f);
 
-        public void HideDead() => Set(_dead, false);
+        public void HideDead()
+        {
+            Set(_dead, false);
+            _root.RemoveFromClassList("rf-mp--out");
+        }
 
         // ------------------------------------------------------------------ results
 

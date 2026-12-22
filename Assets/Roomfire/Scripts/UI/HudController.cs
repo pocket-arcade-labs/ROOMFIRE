@@ -202,6 +202,15 @@ namespace Roomfire.UI
 
         public void SetModeLabel(string text) => _modeLabel.text = text;
 
+        /// <summary>The player is down: no crosshair, no weapon and none of its buttons (spec §5.5).</summary>
+        public void SetOut(bool on)
+        {
+            _hud.EnableInClassList("rf-out", on);
+            if (!on) return;
+            CancelFire();
+            _input.Aiming = false;
+        }
+
         /// <summary>Cam Mode REC button; hidden in modes that record the whole match themselves.</summary>
         public void SetRecordButtonVisible(bool visible) => _recordRoot.EnableInClassList("rf-hidden", !visible);
 

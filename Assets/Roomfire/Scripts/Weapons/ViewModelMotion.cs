@@ -21,6 +21,8 @@ namespace Roomfire.Weapons
         private const float MaxFrameTurnDeg = 45f;
         /// <summary>Hip to aim time for a definition without one (an asset from before AimSeconds).</summary>
         private const float DefaultAimSeconds = 0.18f;
+        /// <summary>How long the weapon takes to sink out of view or come back up, how far, and how much its muzzle dips.</summary>
+        private const float StowSeconds = 0.35f, StowDrop = 0.5f, StowDipDeg = 28f;
 
         private Transform _camera;
         private WeaponController _weapon;
@@ -31,6 +33,7 @@ namespace Roomfire.Weapons
         private Spring3 _recoilPos;      // metres
         private Spring3 _recoilRot;      // degrees
         private float _aimBlend;
+        private float _stow;
         private float _bobPhase;
         private float _speedSmoothed;
         private WeaponAnimator _anim;
@@ -38,6 +41,9 @@ namespace Roomfire.Weapons
         private System.Random _rng = new System.Random(11);
 
         public float AimBlend => _aimBlend;
+
+        /// <summary>The weapon is let down out of view: the player is down (spec §5.5).</summary>
+        public bool Stowed { get; set; }
 
         /// <summary>
         /// Screen shape the hip poses are framed for (fp_camera.py): the 19.5:9 and 20:9 phones the game
@@ -196,6 +202,14 @@ namespace Roomfire.Weapons
 
             // The hip pose leans the weapon towards the crosshair; the aim pose pitches it so the sights line up on the eye.
             Quaternion baseRot = Quaternion.Slerp(Quaternion.Euler(def.HipRotation), Quaternion.Euler(def.AimRotation), aimEase);
+
+            _stow = Mathf.MoveTowards(_stow, Stowed ? 1f : 0f, dt / StowSeconds);
+            if (_stow > 0f)
+            {
+                float down = _stow * _stow * (3f - 2f * _stow);
+                basePos.y -= StowDrop * down;
+                baseRot = Quaternion.Euler(StowDipDeg * down, 0f, 0f) * baseRot;
+            }
 
             // Recoil turns the weapon about its pivot (shoulder or wrist; aimed, the line of sight by the rear
             // sight), not about the trigger at the model's origin: the turn moves the origin by what keeps

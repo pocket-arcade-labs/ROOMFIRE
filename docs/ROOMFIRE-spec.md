@@ -135,7 +135,8 @@ hands in the lower right of the frame.
   base (a 1 m radius zone placed by the host during setup; FFA: any base) and
   hold inside it for **3 s** to respawn.
 - No-respawn modes (S&D): dead players go to the spectator lobby (cycle through
-  living teammates' feeds as pose views) until the round ends.
+  living teammates' feeds as pose views: where they stand and aim, drawn in the
+  room, DECISIONS 145) until the round ends.
 - **Spawn protection:** 3 s after respawn, or until the player fires,
   whichever comes first. Protected players take no damage.
 

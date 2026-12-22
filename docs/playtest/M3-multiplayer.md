@@ -49,7 +49,10 @@ devices, OS, build, network, room size and lighting.
 
 ## Death and respawn
 - [ ] On death the screen goes grey, ELIMINATED BY shows name, weapon, distance.
-- [ ] Kill-cam line points at the player who got you for 3 s.
+- [ ] The weapon sinks out of view; the crosshair, FIRE, AIM, RELOAD and the health plate are gone until you are back.
+- [ ] Kill-cam, 3 s: a white band shows where the player who got you walked in their last 3 s, on the floor where they really walked (within 20 cm), with a ring where they stood and a line there from your phone. Easy to see in a bright room.
+- [ ] Taken out by a turret: the line leads to the turret, and the card says SENTRY.
+- [ ] S&D, out for the round: a ring stands round a living teammate's feet and a line shows where they aim; the card has their name, health and weapon. NEXT goes on to the next one; when they go down it moves on by itself.
 - [ ] Your base ring is drawn thicker; standing inside it for 3 s respawns you.
 - [ ] SPAWN PROTECTION shows for 3 s after respawn; you cannot be damaged during it.
 - [ ] Colour returns as soon as you respawn.
