@@ -102,7 +102,7 @@ def profile(cls):
              inspect_offset=(-0.08, 0.06, 0.03), inspect_euler=(-4, -25, -6), inspect_seconds=2.6,
              trigger_curl=9.0)
     if cls == "Sidearm":
-        p.update(reload_offset=(-0.02, 0.04, -0.02), reload_euler=(-8, -6, 18), inspect_euler=(-4, 40, -8),
+        p.update(reload_offset=(-0.11, 0.12, 0.09), reload_euler=(-24, -11, -30), inspect_euler=(-4, 40, -8),
                  inspect_offset=(-0.06, 0.07, -0.04), inspect_seconds=2.2, trigger_curl=11.0)
     elif cls == "Smg":
         p.update(hand_away=(-0.03, -0.12, -0.07))

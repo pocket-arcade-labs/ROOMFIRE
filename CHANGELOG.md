@@ -6,6 +6,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- The pistol's reload plays on screen: the gun comes up, and a hand takes the
+  magazine out and seats the new one.
 - The match HUD, sync code screen, death card, room scan, run results, share
   screen and recap cards now match the new menus: same typeface, colours and
   icons, one score strip, and Hebrew player names that read correctly.

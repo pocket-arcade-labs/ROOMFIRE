@@ -3898,3 +3898,13 @@ Format: date — decision — why.
      - `HudSnapshotTests` draws nine in-match screens at both reference
        phones and fails when parts overlap or leave the panel.
      Not yet judged on a phone.
+128. **2026-12-22 — The pistol's magazine change happens on screen, with a hand
+     on the magazine.** With v2 parts the magazine moved, but no hand held it
+     and the reload dip took it below the frame. The support hand now has a
+     `reload_magazine_L` pose (palm under the floorplate, riding with the
+     part), and the sidearm's reload brings the gun up to the middle, muzzle
+     high and rolled left (`WeaponAnimProfile`, mirrored in `fp_anim.py`).
+     `fp_anim_check.py`: 0 failing frames, sleeve ends at least 596 px outside
+     the frame in the reload. The firing grip and support poses are the
+     earlier ones: solved again on the v2 mesh, the hand sat about 18 mm lower
+     on the grip. `hand_poses.py --poses` keeps the others when one is solved.

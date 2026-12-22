@@ -2,7 +2,11 @@
 Grip poses for FPHands on each weapon: solves where the hands sit and how the fingers close, checks
 them against the weapon's LOD0 mesh, and writes Assets/Roomfire/Art/Hands/HandPoses.json.
 
-    python -I hand_poses.py <repo root> [--weapons A,B] [--renders DIR] [--hands-root DIR] [--out FILE]
+    python -I hand_poses.py <repo root> [--weapons A,B] [--poses P,Q] [--renders DIR] [--hands-root DIR] [--out FILE]
+
+--poses writes only the named poses and keeps the file's others: WaspVK9's grip_R and support_L are
+the ones solved before its v2 mesh, which hold higher on the grip than a new solve does; only its
+reload_magazine_L is solved on the v2 mesh (DECISIONS 128).
 
 Everything happens in Unity numbers (hands_rig.py): the weapon's model space, metres, x right,
 y up, z forward, the origin at the trigger blade (DECISIONS 43). The rig files' gripHand and
@@ -41,7 +45,7 @@ HandPoses.json schema (see DECISIONS 87):
     "weapons": {
       "<Weapon>": {
         "poses": {
-          "<pose>": {                     # grip_R, support_L, reload_magazine_L (long guns), and on CorvinAR7 reload_charge_L
+          "<pose>": {                     # grip_R, support_L, reload_magazine_L, and on CorvinAR7 reload_charge_L
             "hand": "R" | "L",
             "follows": null | "<part>",   # a part of the weapon's rig whose motion the pose rides with
             "wrist": {"position": [x, y, z], "rotation": [x, y, z, w]},
@@ -86,6 +90,7 @@ HANDS_ROOT = os.path.abspath(opt("--hands-root", ROOT))
 HANDS_DIR = os.path.join(HANDS_ROOT, "Assets", "Roomfire", "Art", "Hands")
 OUT = opt("--out", os.path.join(HANDS_DIR, "HandPoses.json"))
 RENDERS = opt("--renders", None)
+POSES = opt("--poses", None)
 ALL = ["WaspVK9", "HaldenPDW4", "CorvinAR7", "Bastion12", "TallowDMR", "MorrowM60R"]
 WEAPONS = opt("--weapons", ",".join(ALL)).split(",")
 T0 = time.time()
@@ -172,9 +177,10 @@ def load_weapon(name):
 # weapon whose magazine does not move, where the support hand closes in the reload (solve_magazine's
 # mp: the hand's palm centre lands 75 mm under it): the magazine's top (HaldenPDW4, TallowDMR), the
 # shotgun's loading port side (Bastion12), the LMG's feed tray side (MorrowM60R); mag_hold: how the hand
-# holds it there (solve_magazine: "side", or "under" the floorplate).
+# holds it there (solve_magazine: "side", or "under" the floorplate; the pistol's own magazine is held under).
 CFG = {
-    "WaspVK9": dict(tilt=18, top=0.019, yaw=-38, pitch=26, support="pistol", thumb=(-0.006, 0.000, 0.004)),
+    "WaspVK9": dict(tilt=18, top=0.019, yaw=-38, pitch=26, support="pistol", thumb=(-0.006, 0.000, 0.004),
+                    mag_hold="under"),
     "HaldenPDW4": dict(tilt=24, top=0.016, yaw=-38, pitch=26, support="handguard", sp_roll=22, sp_yaw=28,
                        mag_anchor=(0.0, -0.025, 0.114)),
     "CorvinAR7": dict(tilt=26, top=0.016, yaw=-38, pitch=26, support="handguard", sp_roll=22, sp_yaw=28),
@@ -1078,13 +1084,21 @@ def main():
         poses["support_L"] = solve_support(H, sol, rig, cfg, name, right_pts=poses["grip_R"]["pts"])
         if name == "CorvinAR7":
             poses.update(solve_reload(H, sol, rig, name))
+        elif name == "WaspVK9":
+            # The pistol's magazine moves: the palm seats it from below and rides with it.
+            parts = {p["name"]: p for p in rig["parts"]}
+            poses["reload_magazine_L"] = solve_magazine(H, sol, rig, name, parts["magazine"]["pivot"], cfg["mag_hold"])
         elif "mag_anchor" in cfg:
             # A weapon whose magazine does not move: the support hand goes to it and closes on it
             # (ViewModelHands blends to this pose while ReloadPose.HandAway is up, DECISIONS 108).
             pose = solve_magazine(H, sol, rig, name, cfg["mag_anchor"], cfg.get("mag_hold", "side"))
             pose["follows"] = None
             poses["reload_magazine_L"] = pose
-        weapons[name] = {"poses": {k: pose_json(H[p["hand"]], p) for k, p in poses.items()}}
+        solved = {k: pose_json(H[p["hand"]], p) for k, p in poses.items()}
+        if POSES:
+            kept = weapons.get(name, {}).get("poses", {})
+            solved = {k: solved[k] if k in POSES.split(",") else kept.get(k, solved[k]) for k in solved}
+        weapons[name] = {"poses": solved}
         if RENDERS:
             os.makedirs(RENDERS, exist_ok=True)
             debug_render(name, sol, H, poses, os.path.join(RENDERS, name))

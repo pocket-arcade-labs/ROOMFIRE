@@ -128,8 +128,9 @@ namespace Roomfire.Weapons
             switch (c)
             {
                 case WeaponClass.Sidearm:
-                    p.ReloadOffset = new Vector3(-0.02f, 0.04f, -0.02f);
-                    p.ReloadEuler = new Vector3(-8f, -6f, 18f);
+                    // Up to the middle, muzzle high and rolled left: the magazine leaves and enters on screen.
+                    p.ReloadOffset = new Vector3(-0.11f, 0.12f, 0.09f);
+                    p.ReloadEuler = new Vector3(-24f, -11f, -30f);
                     // 40 degrees, not 55: with both hands on, 55 brought the support sleeve end into the frame.
                     p.InspectEuler = new Vector3(-4f, 40f, -8f);
                     p.InspectOffset = new Vector3(-0.06f, 0.07f, -0.04f);
