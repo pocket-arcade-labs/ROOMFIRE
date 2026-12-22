@@ -208,14 +208,6 @@ namespace Roomfire.Weapons
         [Range(0f, 1f)] public float HapticIntensity = 0.6f;
         [Range(0f, 1f)] public float HapticSharpness = 0.8f;
 
-        [Header("Audio (null = placeholder synth)")]
-        public AudioClip[] ShotClips;
-        public AudioClip TailClip;
-        public AudioClip MagOutClip;
-        public AudioClip MagInClip;
-        public AudioClip BoltClip;
-        public AudioClip DryFireClip;
-
         public int Id => Stats.Id;
 
         /// <summary>In-memory definition from the engine-free catalog, for a fresh checkout without assets.</summary>

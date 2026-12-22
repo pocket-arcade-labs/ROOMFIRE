@@ -120,6 +120,7 @@ namespace Roomfire.CameraRig
             WorldCamera.farClipPlane = 60f;
             WorldCamera.cullingMask = ~Layers.ViewModelMask & ~(1 << Layers.PlayerHitbox);
             camGo.AddComponent<AudioListener>();
+            camGo.AddComponent<Roomfire.Audio.SoundLimiter>();
             var worldData = camGo.AddComponent<UniversalAdditionalCameraData>();
             worldData.renderType = CameraRenderType.Base;
             worldData.renderPostProcessing = false;

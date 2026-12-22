@@ -52,6 +52,8 @@ namespace Roomfire.EditorTools
         // App icons go to the OS launcher through Player Settings, not to the GPU: no art texture rule
         public const string AppIconRoot = ArtRoot + "AppIcon/";
         public const string LightingRoot = "Assets/Roomfire/Resources/Lighting/";
+        public const string SoundsRoot = "Assets/Roomfire/Resources/Audio/";
+        public const string MusicRoot = "Assets/Roomfire/Resources/Music/";
 
         /// <summary>
         /// tools/art/texture/detail_normals.py's strip: <see cref="DetailSlices"/> square tiles side by side
@@ -69,8 +71,29 @@ namespace Roomfire.EditorTools
         /// 2: normal maps ASTC 4x4 on phones, the detail normals a Texture2DArray (DECISIONS 119).
         /// 3: the drones' meshes readable (DECISIONS 130).
         /// 4: the impact effects' atlases linear, clamped, with their alpha (DECISIONS 132).
+        /// 5: the sounds and the music (DECISIONS 133).
         /// </summary>
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 5;
+
+        /// <summary>
+        /// The sounds (tools/audio/make.py) are unpacked when they load, in the background, so a shot starts on
+        /// its own frame; the music only when a recap is made. Loops stay uncompressed: their ends must meet.
+        /// </summary>
+        private void OnPreprocessAudio()
+        {
+            bool music = assetPath.StartsWith(MusicRoot);
+            if (!music && !assetPath.StartsWith(SoundsRoot)) return;
+            var ai = (AudioImporter)assetImporter;
+            ai.forceToMono = false;
+            ai.loadInBackground = true;
+            var s = ai.defaultSampleSettings;
+            s.loadType = AudioClipLoadType.DecompressOnLoad;
+            s.compressionFormat = System.IO.Path.GetFileName(assetPath).StartsWith("loop_") ? AudioCompressionFormat.PCM : AudioCompressionFormat.Vorbis;
+            s.quality = music ? 0.7f : 0.85f;
+            s.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
+            s.preloadAudioData = !music;
+            ai.defaultSampleSettings = s;
+        }
 
         private void OnPreprocessTexture()
         {

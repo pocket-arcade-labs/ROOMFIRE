@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using Roomfire.Audio;
 using Roomfire.CameraRig;
 using Roomfire.Core;
 using Roomfire.Effects;
 using Roomfire.Recording;
 using Roomfire.UI;
+using Roomfire.UI.V2;
 using Roomfire.Weapons;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -420,6 +422,7 @@ namespace Roomfire.Multiplayer
                 ResumeMatch();
                 return;
             }
+            UiFeedback.Play(UiCues.Synced);
             if (_match != null && _match.Phase == MatchPhase.Running) EnterMatch();
             else
             {
@@ -447,10 +450,15 @@ namespace Roomfire.Multiplayer
         private void OnPlayerJoined(int id, string name)
         {
             if (_session.IsHost && id != _session.LocalPlayerId && SharedOrigin.Anchored) SendOrigin(id);
+            if (_session.IsHost && id != _session.LocalPlayerId) UiFeedback.Play(UiCues.LobbyJoin);
             RefreshRoster();
         }
 
-        private void OnPlayerLeft(int id) => RefreshRoster();
+        private void OnPlayerLeft(int id)
+        {
+            if (_session.IsHost) UiFeedback.Play(UiCues.LobbyLeave);
+            RefreshRoster();
+        }
 
         private void RefreshRoster()
         {
@@ -523,11 +531,17 @@ namespace Roomfire.Multiplayer
             _hp = hp;
             _hpAt = now;
             if (damage <= 0f) return;
+            Hear(hp <= 0f ? "death" : "hurt");
             Haptics.Pulse(DamageFeedback.HapticIntensity(damage), DamageFeedback.HapticSharpness);
             if (_state != State.Match) return;
             if (attacker != _session.LocalPlayerId && _match.Remotes.TryGetValue(attacker, out var rp) && rp.Tracked)
                 _hud.Damage.Show(attacker, rp.DevicePosition, damage, now);
             else _hud.Damage.Flash(damage, now);
+        }
+
+        private void Hear(string sound)
+        {
+            if (_fx != null) _fx.Sounds.Here(sound);
         }
 
         /// <summary>The hit-confirm trio: marker, sound and haptic land together on the host's word.</summary>
@@ -704,6 +718,7 @@ namespace Roomfire.Multiplayer
                 recapComing = _postMatch.Finish(() => recap, false);
             }
 
+            UiFeedback.PlayAt(UiCues.ResultBanner, double.NaN, res.Draw ? UiSounds.Drawn : title == "VICTORY" ? UiSounds.Won : UiSounds.Lost);
             BuildRoster(true);
             _hud.ShowOver(title, mvp, xpLine, levelProgress, _roster, recapComing);
             _state = State.Over;
@@ -856,6 +871,7 @@ namespace Roomfire.Multiplayer
                     SetGreyscale(false);
                     _hud.HideDead();
                     _killLine.enabled = false;
+                    Hear("respawn");
                 }
                 else
                 {

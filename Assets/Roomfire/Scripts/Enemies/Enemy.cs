@@ -1,3 +1,4 @@
+using Roomfire.Audio;
 using Roomfire.Core;
 using UnityEngine;
 
@@ -25,7 +26,10 @@ namespace Roomfire.Enemies
         private PveContext _ctx;
         private EnemyStats _stats;
         private EnemyRig _rig;
-        private AudioSource _audio;
+        /// <summary>One for what it does, one for its motors, which run as long as it does.</summary>
+        private AudioSource _audio, _motor;
+        private string _stepSound;
+        private Vector3 _soundAt;
         private Collider _collider;
 
         private State _state;
@@ -89,13 +93,12 @@ namespace Roomfire.Enemies
                     break;
             }
 
-            _audio = gameObject.AddComponent<AudioSource>();
-            _audio.playOnAwake = false;
-            _audio.spatialBlend = 1f;
-            _audio.rolloffMode = AudioRolloffMode.Linear;
-            _audio.minDistance = 0.5f;
-            _audio.maxDistance = 12f;
-            _audio.dopplerLevel = 0f;
+            RoomSounds.Place(_audio = gameObject.AddComponent<AudioSource>());
+            RoomSounds.Place(_motor = gameObject.AddComponent<AudioSource>());
+            _motor.clip = GameSounds.Get("loop_" + def.Kind);
+            _motor.loop = true;
+            _stepSound = "step_" + def.Kind;
+            if (def.Kind != EnemyKind.Warden) _rig.Stepped += foot => _ctx.Fx.Sounds.At(_stepSound, foot);
         }
 
         /// <summary>Starts emerging from a portal. <paramref name="portalRot"/> faces into the room.</summary>
@@ -122,7 +125,10 @@ namespace Roomfire.Enemies
             _orbitFlipIn = Random.Range(2f, 4f);
             _collider.enabled = true;
             gameObject.SetActive(true);
-            Play(Definition.Spawn != null ? Definition.Spawn : EnemySounds.Spawn);
+            Play("wake_" + Kind);
+            _soundAt = transform.position;
+            _motor.volume = 0f;
+            _motor.Play();
         }
 
         public void OnHit(in HitInfo hit)
@@ -147,11 +153,7 @@ namespace Roomfire.Enemies
             _punch = (Time.time - _punchAt < 0.05f ? _punch : 0f) + hit.Damage;
             _punchAt = Time.time;
             float tear = hit.WeaponId == WeaponCatalog.BastionShotgun && hit.Distance < TearRange ? TearFactor : 1f;
-            if (_rig.Hit(point, hit.Direction, hit.Damage * tear, part, _ctx.Debris, _ctx.FloorY, out Vector3 joint))
-            {
-                _ctx.Fx.Burst(joint, 0.35f);
-                Play(EnemySounds.Bump);
-            }
+            if (_rig.Hit(point, hit.Direction, hit.Damage * tear, part, _ctx.Debris, _ctx.FloorY, out Vector3 joint)) _ctx.Fx.Burst(joint, 0.35f);
             _ctx.Hit(this, dmg, Health <= 0f);
             if (Health <= 0f) Die(point, hit.Direction);
         }
@@ -161,6 +163,7 @@ namespace Roomfire.Enemies
         {
             if (!IsAlive) return;
             Break(transform.position, Vector3.down, 0.9f);
+            Play("powerdown");
         }
 
         /// <summary>Removes without scoring (run reset).</summary>
@@ -190,7 +193,7 @@ namespace Roomfire.Enemies
             _winding = false;
             _collider.enabled = false;
             _rig.Shatter(point, direction, energy, _ctx.Debris, _ctx.FloorY);
-            Play(Definition.Death != null ? Definition.Death : EnemySounds.Death);
+            _motor.Stop();
         }
 
         private void Update()
@@ -218,6 +221,7 @@ namespace Roomfire.Enemies
                 default:
                     return;
             }
+            Hum(dt);
             _rig.Tick(dt, new EnemyMotion
             {
                 FloorY = _ctx.FloorY, LookAt = _ctx.PlayerHead,
@@ -262,7 +266,7 @@ namespace Roomfire.Enemies
                 _knock = -dir * 2.4f; // bump off and come again
                 _rig.Attack();
                 _cooldown = Definition.AttackCooldown;
-                Play(Definition.Attack != null ? Definition.Attack : EnemySounds.Bump);
+                Play("bite");
             }
         }
 
@@ -292,7 +296,7 @@ namespace Roomfire.Enemies
                     _ctx.Projectiles.Fire(muzzle, (_ctx.PlayerHead - muzzle).normalized * Definition.ProjectileSpeed, _stats.ContactDamage);
                     _rig.Attack();
                     _cooldown = Definition.AttackCooldown * Random.Range(0.85f, 1.2f);
-                    Play(Definition.Attack != null ? Definition.Attack : EnemySounds.Shot);
+                    Play("wardenshot");
                 }
             }
             else if (_cooldown <= 0f && Vector3.Angle(transform.forward, toHead) < 12f)
@@ -318,6 +322,7 @@ namespace Roomfire.Enemies
                 {
                     _winding = false;
                     _rig.Attack();
+                    Play("ram");
                     if (dist <= Definition.AttackRange + 0.35f && Vector3.Dot(transform.forward, dir) > 0.5f)
                         _ctx.DamagePlayer(_stats.ContactDamage, pos);
                     _cooldown = Definition.AttackCooldown;
@@ -336,7 +341,7 @@ namespace Roomfire.Enemies
             {
                 _winding = true;
                 _windup = 0f;
-                Play(Definition.Attack != null ? Definition.Attack : EnemySounds.Windup);
+                Play("windup");
             }
         }
 
@@ -346,11 +351,28 @@ namespace Roomfire.Enemies
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(flatDir, Vector3.up), Definition.TurnSpeedDeg * dt);
         }
 
-        private void Play(AudioClip clip)
+        private void Play(string sound)
         {
+            var clip = GameSounds.Get(sound);
             if (clip == null) return;
-            _audio.pitch = Random.Range(0.94f, 1.06f);
+            _audio.pitch = Random.Range(0.95f, 1.05f);
             _audio.PlayOneShot(clip);
+        }
+
+        /// <summary>Its motors, louder and higher the faster it goes: where it is can be heard behind the player's back.</summary>
+        private void Hum(float dt)
+        {
+            if (dt <= 0f)
+            {
+                _motor.volume = 0f; // paused
+                return;
+            }
+            Vector3 at = transform.position;
+            float go = Mathf.Clamp01((at - _soundAt).magnitude / dt / Mathf.Max(0.1f, _stats.MoveSpeed));
+            _soundAt = at;
+            float ease = 1f - Mathf.Exp(-dt * 6f);
+            _motor.volume = Mathf.Lerp(_motor.volume, Kind == EnemyKind.Warden ? 0.8f + 0.2f * go : 0.3f + 0.7f * go, ease);
+            _motor.pitch = Mathf.Lerp(_motor.pitch, 0.88f + 0.2f * go, ease);
         }
 
         private static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }

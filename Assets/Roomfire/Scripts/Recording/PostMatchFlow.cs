@@ -3,6 +3,7 @@ using System.Collections;
 using Roomfire.CameraRig;
 using Roomfire.Core;
 using Roomfire.UI;
+using Roomfire.UI.V2;
 using UnityEngine;
 
 namespace Roomfire.Recording
@@ -46,6 +47,7 @@ namespace Roomfire.Recording
             _renderer.Completed += path =>
             {
                 if (_renderer.Aspect == ClipAspect.Vertical) { _cut?.Done(path); return; }
+                UiFeedback.Play(UiCues.RecapReady);
                 _cut = new RecapCut(this);
                 _share.SetVideo(path, _recording != null ? _recording.CreatorVideoPath : null, _cut);
             };

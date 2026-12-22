@@ -28,6 +28,7 @@ namespace Roomfire.Enemies
             public MeshFilter Filter;
             public MeshRenderer Renderer;
             public float Size, SmokeUntil, NextSmoke, NextKnock;
+            public bool Steel;
 
             private void OnCollisionEnter(Collision c)
             {
@@ -35,7 +36,7 @@ namespace Roomfire.Enemies
                 if (speed < 0.9f || Time.time < NextKnock || c.contactCount == 0) return;
                 NextKnock = Time.time + 0.18f;
                 var at = c.GetContact(0);
-                Field.Knocked?.Invoke(at.point, at.normal, Size, speed);
+                Field.Knocked?.Invoke(at.point, at.normal, Size, speed, Steel);
             }
         }
 
@@ -53,8 +54,8 @@ namespace Roomfire.Enemies
         private readonly Color32[] _shadowColors = new Color32[Capacity * 4];
         private bool _shadowsShown;
 
-        /// <summary>A piece hit the room: where, the surface normal, its size (m) and speed (m/s).</summary>
-        public event System.Action<Vector3, Vector3, float, float> Knocked;
+        /// <summary>A piece hit the room: where, the surface normal, its size (m) and speed (m/s), and whether it is a drone's.</summary>
+        public event System.Action<Vector3, Vector3, float, float, bool> Knocked;
         /// <summary>A piece still burning gives off smoke: where, and how it moves.</summary>
         public event System.Action<Vector3, Vector3> Smoked;
 
@@ -112,8 +113,8 @@ namespace Roomfire.Enemies
             BuildShadows();
         }
 
-        /// <summary>Throws a copy of a drone's part from where it is; returns the piece.</summary>
-        public Transform Throw(Mesh mesh, Material material, Transform from, Bounds bounds, Vector3 velocity, Vector3 spin, float floorY, float smokeSeconds)
+        /// <summary>Throws a copy of a drone's part (or of a player's armour, which is not steel) from where it is; returns the piece.</summary>
+        public Transform Throw(Mesh mesh, Material material, Transform from, Bounds bounds, Vector3 velocity, Vector3 spin, float floorY, float smokeSeconds, bool steel = true)
         {
             _floorY = floorY;
             _floor.position = new Vector3(from.position.x, floorY, from.position.z);
@@ -130,6 +131,7 @@ namespace Roomfire.Enemies
             p.Box.center = bounds.center;
             p.Box.size = Vector3.Max(bounds.size * 0.88f, new Vector3(0.008f, 0.008f, 0.008f));
             p.Size = bounds.size.magnitude;
+            p.Steel = steel;
             p.SmokeUntil = Time.time + smokeSeconds;
             p.NextSmoke = Time.time;
             p.NextKnock = 0f;

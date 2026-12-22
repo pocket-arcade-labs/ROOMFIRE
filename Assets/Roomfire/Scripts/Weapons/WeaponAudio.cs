@@ -1,26 +1,47 @@
+using System.Collections.Generic;
+using Roomfire.Audio;
 using Roomfire.Core;
 using UnityEngine;
 
 namespace Roomfire.Weapons
 {
     /// <summary>
-    /// Pooled 2D voices for weapon sounds. Shot clips rotate through variations with ±4% pitch.
-    /// When a definition has no clips, a placeholder is synthesized once per weapon class
-    /// (flagged PLACEHOLDER_ART like the meshes) so feel can be tuned before recorded audio lands.
+    /// The local weapon's sounds on pooled 2D voices: the shot (another take each time, up to 3 % off in pitch),
+    /// its spent case on the floor a moment later, and the reload, where every part sounds as it arrives in
+    /// the animation (ViewModelTimeline).
     /// </summary>
     public sealed class WeaponAudio : MonoBehaviour
     {
-        private AudioSource[] _voices;
-        private int _next;
-        private WeaponController _weapon;
-        private AudioClip[] _shots;
-        private AudioClip _tail, _magOut, _magIn, _bolt, _dry;
-        private int _lastShot = -1;
-        private System.Random _rng = new System.Random(5);
+        /// <summary>How long into its clip the blow comes (tools/audio/weapons.py): the magazine's seat, the bolt's way home.</summary>
+        private const float SeatLead = 0.075f, HomeLead = 0.025f;
+        /// <summary>The shotgun's shells go in one after another in this part of its reload, then it is pumped.</summary>
+        private const float ShellsFrom = 0.28f, ShellsTo = 0.66f, PumpAt = 0.70f, ShellGap = 0.24f;
+        /// <summary>Weapons without moving parts: when the hand is on the magazine, and the bolt.</summary>
+        private const float PlainOut = 0.28f, PlainSeat = 0.64f, PlainBack = 0.71f, PlainHome = 0.77f;
+        private const float CaseGap = 0.11f;
 
-        public void Init(WeaponController weapon, int voices)
+        private struct Cue
+        {
+            public float At;
+            public AudioClip Clip;
+        }
+
+        private AudioSource[] _voices;
+        private int _next, _lastShot = -1;
+        private WeaponController _weapon;
+        private WeaponAnimator _anim;
+        private WeaponClass _class;
+        private AudioClip[] _shots, _cases, _shells;
+        private AudioClip _magOut, _magIn, _boltBack, _boltHome, _dry, _pump;
+        private readonly List<Cue> _reload = new List<Cue>(8);
+        private readonly float[] _caseAt = new float[4];
+        private float _lastCase;
+        private readonly System.Random _rng = new System.Random(5);
+
+        public void Init(WeaponController weapon, WeaponAnimator anim, int voices)
         {
             _weapon = weapon;
+            _anim = anim;
             _voices = new AudioSource[voices];
             for (int i = 0; i < voices; i++)
             {
@@ -31,124 +52,101 @@ namespace Roomfire.Weapons
                 _voices[i] = s;
             }
             Bind(weapon.Definition);
-            weapon.Fired += _ => PlayShot();
-            weapon.DryFired += () => Play(_dry, 0.8f, 1f);
-            weapon.MagOut += () => Play(_magOut, 0.7f, 1f);
-            weapon.ReloadFinished += () => { Play(_magIn, 0.75f, 1f); Play(_bolt, 0.6f, 1f); };
+            weapon.Fired += _ => OnFired();
+            weapon.DryFired += () => Play(_dry, 1f);
+            weapon.ReloadStarted += OnReloadStarted;
         }
 
         public void Bind(WeaponDefinition def)
         {
-            var cls = def.Stats.Class;
-            _shots = def.ShotClips != null && def.ShotClips.Length > 0 ? def.ShotClips : PlaceholderSynth.Shots(cls);
-            _tail = def.TailClip != null ? def.TailClip : PlaceholderSynth.Tail(cls);
-            _magOut = def.MagOutClip != null ? def.MagOutClip : PlaceholderSynth.Click("magout", 0.05f, 1800f);
-            _magIn = def.MagInClip != null ? def.MagInClip : PlaceholderSynth.Click("magin", 0.07f, 1200f);
-            _bolt = def.BoltClip != null ? def.BoltClip : PlaceholderSynth.Click("bolt", 0.09f, 900f);
-            _dry = def.DryFireClip != null ? def.DryFireClip : PlaceholderSynth.Click("dry", 0.03f, 2600f);
+            _class = def.Stats.Class;
+            _shots = GameSounds.Takes("shot_" + _class);
+            _magOut = GameSounds.Get("magout_" + _class);
+            _magIn = GameSounds.Get("magin_" + _class);
+            _boltBack = GameSounds.Get("boltback_" + _class);
+            _boltHome = GameSounds.Get("bolthome_" + _class);
+            _dry = GameSounds.Get("dry_" + _class);
+            _pump = GameSounds.Get("pump");
+            _shells = GameSounds.Takes("shellin");
+            _cases = GameSounds.Takes(_class == WeaponClass.Shotgun ? "shell" : "casing");
+            _reload.Clear();
         }
 
-        private void PlayShot()
+        private void OnFired()
         {
-            int i = _rng.Next(_shots.Length);
-            if (i == _lastShot && _shots.Length > 1) i = (i + 1) % _shots.Length;
-            _lastShot = i;
-            float pitch = 1f + ((float)_rng.NextDouble() * 2f - 1f) * 0.04f;
-            Play(_shots[i], 1f, pitch);
-            Play(_tail, 0.55f, pitch);
+            if (_shots.Length > 0)
+            {
+                int i = _rng.Next(_shots.Length);
+                if (i == _lastShot) i = (i + 1) % _shots.Length;
+                _lastShot = i;
+                Play(_shots[i], 1f + ((float)_rng.NextDouble() * 2f - 1f) * 0.03f);
+            }
+            float now = Time.time, lands = now + 0.42f + (float)_rng.NextDouble() * 0.16f + (_class == WeaponClass.Shotgun ? 0.35f : 0f);
+            if (lands - _lastCase < CaseGap) return;
+            for (int i = 0; i < _caseAt.Length; i++)
+            {
+                if (_caseAt[i] > 0f) continue;
+                _caseAt[i] = _lastCase = lands;
+                return;
+            }
         }
 
-        private void Play(AudioClip clip, float volume, float pitch)
+        /// <summary>Lays out this reload's sounds, in seconds from its start.</summary>
+        private void OnReloadStarted()
+        {
+            _reload.Clear();
+            float seconds = _weapon.Stats.ReloadSeconds;
+            int left = _weapon.AmmoInMag;
+            if (_class == WeaponClass.Shotgun)
+            {
+                int shells = Mathf.Clamp(_weapon.Stats.MagazineSize - left, 1, 8);
+                float gap = Mathf.Min(ShellGap, (ShellsTo - ShellsFrom) * seconds / shells);
+                for (int i = 0; i < shells && _shells.Length > 0; i++) Add(ShellsFrom * seconds + gap * i, _shells[i % _shells.Length]);
+                if (left <= 0) Add(PumpAt * seconds, _pump);
+                return;
+            }
+            bool parts = _anim != null && _anim.PartsReload;
+            Add((parts ? ViewModelTimeline.MagOutStart : PlainOut) * seconds, _magOut);
+            Add((parts ? ViewModelTimeline.MagSeated : PlainSeat) * seconds - SeatLead, _magIn);
+            if (left > 0) return;
+            Add((parts ? ViewModelTimeline.ChargePullStart : PlainBack) * seconds, _boltBack);
+            Add((parts ? ViewModelTimeline.ChargeHome : PlainHome) * seconds - HomeLead, _boltHome);
+        }
+
+        private void Add(float at, AudioClip clip) => _reload.Add(new Cue { At = at, Clip = clip });
+
+        private void Update()
+        {
+            if (_reload.Count > 0)
+            {
+                if (!_weapon.IsReloading) _reload.Clear(); // done, or the weapon was swapped or refilled
+                else
+                {
+                    float at = _weapon.ReloadProgress * _weapon.Stats.ReloadSeconds;
+                    for (int i = _reload.Count - 1; i >= 0; i--)
+                    {
+                        if (_reload[i].At > at) continue;
+                        Play(_reload[i].Clip, 1f);
+                        _reload.RemoveAt(i);
+                    }
+                }
+            }
+            float now = Time.time;
+            for (int i = 0; i < _caseAt.Length; i++)
+            {
+                if (_caseAt[i] <= 0f || now < _caseAt[i]) continue;
+                _caseAt[i] = 0f;
+                if (_cases.Length > 0) Play(_cases[_rng.Next(_cases.Length)], 0.94f + (float)_rng.NextDouble() * 0.12f);
+            }
+        }
+
+        private void Play(AudioClip clip, float pitch)
         {
             if (clip == null) return;
             var v = _voices[_next];
             _next = (_next + 1) % _voices.Length;
             v.pitch = pitch;
-            v.PlayOneShot(clip, volume);
-        }
-    }
-
-    /// <summary>Generates simple placeholder weapon sounds once and caches them.</summary>
-    public static class PlaceholderSynth
-    {
-        private const int Rate = 48000;
-        private static readonly AudioClip[][] _shots = new AudioClip[6][];
-        private static readonly AudioClip[] _tails = new AudioClip[6];
-        private static readonly System.Collections.Generic.Dictionary<string, AudioClip> _clicks =
-            new System.Collections.Generic.Dictionary<string, AudioClip>();
-
-        public static AudioClip[] Shots(WeaponClass c)
-        {
-            int k = (int)c;
-            if (_shots[k] != null) return _shots[k];
-            var arr = new AudioClip[3];
-            float body = c == WeaponClass.Shotgun ? 70f : c == WeaponClass.Sidearm ? 140f : c == WeaponClass.Marksman ? 85f : 110f;
-            float len = c == WeaponClass.Shotgun || c == WeaponClass.Marksman ? 0.22f : 0.14f;
-            for (int v = 0; v < arr.Length; v++) arr[v] = Shot("PLACEHOLDER_ART_shot_" + c + v, len, body, 1000 + v * 17 + k);
-            _shots[k] = arr;
-            return arr;
-        }
-
-        public static AudioClip Tail(WeaponClass c)
-        {
-            int k = (int)c;
-            if (_tails[k] != null) return _tails[k];
-            int n = (int)(Rate * 0.6f);
-            var d = new float[n];
-            var rng = new System.Random(77 + k);
-            float lp = 0f;
-            for (int i = 0; i < n; i++)
-            {
-                float t = (float)i / Rate;
-                float noise = (float)(rng.NextDouble() * 2 - 1);
-                lp += (noise - lp) * 0.04f; // room-ish low-passed decay
-                d[i] = lp * Mathf.Exp(-t * 7f) * 0.6f;
-            }
-            _tails[k] = Make("PLACEHOLDER_ART_tail_" + c, d);
-            return _tails[k];
-        }
-
-        public static AudioClip Click(string id, float len, float freq)
-        {
-            if (_clicks.TryGetValue(id, out var c)) return c;
-            int n = (int)(Rate * len);
-            var d = new float[n];
-            var rng = new System.Random(id.GetHashCode());
-            for (int i = 0; i < n; i++)
-            {
-                float t = (float)i / Rate;
-                float env = Mathf.Exp(-t * 90f) + 0.4f * Mathf.Exp(-Mathf.Abs(t - len * 0.5f) * 400f);
-                d[i] = (Mathf.Sin(2f * Mathf.PI * freq * t) * 0.5f + (float)(rng.NextDouble() * 2 - 1) * 0.5f) * env * 0.5f;
-            }
-            c = Make("PLACEHOLDER_ART_" + id, d);
-            _clicks[id] = c;
-            return c;
-        }
-
-        private static AudioClip Shot(string name, float len, float body, int seed)
-        {
-            int n = (int)(Rate * len);
-            var d = new float[n];
-            var rng = new System.Random(seed);
-            float hp = 0f, prev = 0f;
-            for (int i = 0; i < n; i++)
-            {
-                float t = (float)i / Rate;
-                float noise = (float)(rng.NextDouble() * 2 - 1);
-                hp = 0.92f * (hp + noise - prev); // crack: high-passed noise
-                prev = noise;
-                float crack = hp * Mathf.Exp(-t * 55f);
-                float thump = Mathf.Sin(2f * Mathf.PI * body * t * (1f - t * 2f)) * Mathf.Exp(-t * 22f);
-                d[i] = Mathf.Clamp(crack * 0.7f + thump * 0.9f, -1f, 1f);
-            }
-            return Make(name, d);
-        }
-
-        private static AudioClip Make(string name, float[] data)
-        {
-            var clip = AudioClip.Create(name, data.Length, 1, Rate, false);
-            clip.SetData(data, 0);
-            return clip;
+            v.PlayOneShot(clip);
         }
     }
 }

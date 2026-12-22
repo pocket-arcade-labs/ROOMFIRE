@@ -67,11 +67,8 @@ namespace Roomfire.Weapons
         private FireCadence _cadence;
         private float _reloadEnd;
         private bool _triggerReleased = true;
-        private bool _reloadMagOutSent;
         private int _rayMask = Layers.HitscanMask;
         private System.Random _rng = new System.Random(7);
-
-        public event Action MagOut;
 
         public void Init(Camera camera, PlayerInputState input, WeaponDefinition def)
         {
@@ -117,11 +114,6 @@ namespace Roomfire.Weapons
 
             if (IsReloading)
             {
-                if (!_reloadMagOutSent && now >= _reloadEnd - s.ReloadSeconds * 0.75f)
-                {
-                    _reloadMagOutSent = true;
-                    MagOut?.Invoke();
-                }
                 if (now >= _reloadEnd) FinishReload();
             }
             else if (_input.ConsumeReload())
@@ -230,7 +222,6 @@ namespace Roomfire.Weapons
             if (IsReloading || AmmoInMag >= Stats.MagazineSize) return;
             if (!InfiniteReserve && AmmoReserve <= 0) return;
             IsReloading = true;
-            _reloadMagOutSent = false;
             _reloadEnd = Time.time + Stats.ReloadSeconds;
             if (_input.Aiming) _input.Aiming = false;
             ReloadStarted?.Invoke();

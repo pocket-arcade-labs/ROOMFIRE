@@ -107,7 +107,14 @@ namespace Roomfire.Recording
 
             _sampleRate = rec.SampleRate;
             _channels = rec.Channels;
+            var track = music.Clip;
+            if (track != null && track.loadState != AudioDataLoadState.Loaded)
+            {
+                track.LoadAudioData(); // in the background: it is imported not to load by itself
+                while (track.loadState == AudioDataLoadState.Loading) yield return null;
+            }
             _mix = BuildAudioMix(rec, music, total);
+            if (track != null) track.UnloadAudioData();
             _audioChunk = new float[_sampleRate * _channels / 10];
             _audioPushed = 0;
             _framesDelivered = 0;
@@ -292,7 +299,7 @@ namespace Roomfire.Recording
             }
 
             // Music: a beat lands exactly where the intro ends, so every cut is on a beat.
-            if (music != null && music.Clip != null && music.Clip.loadType == AudioClipLoadType.DecompressOnLoad)
+            if (music.Clip != null && music.Clip.loadState == AudioDataLoadState.Loaded)
             {
                 var clip = music.Clip;
                 var src = new float[clip.samples * clip.channels];

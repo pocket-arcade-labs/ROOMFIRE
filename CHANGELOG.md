@@ -6,6 +6,11 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Real sounds in place of the beeps: a shot of its own for every weapon with
+  four takes each, magazines and bolts that sound as they move, brass on the
+  floor, rounds hitting plaster, wood, steel and armour, drones you hear
+  coming, and menu sounds with haptics.
+- The recap has its own music, cut on the beat.
 - Shots break the room: holes with depth in walls and furniture, plaster
   flaking off, chips that fall to the floor and dust, all in the colours of
   your own room. A shotgun tears up a wall with every pellet.

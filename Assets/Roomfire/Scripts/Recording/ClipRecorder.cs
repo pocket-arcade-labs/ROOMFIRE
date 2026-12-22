@@ -4,6 +4,7 @@ using System.IO;
 using Roomfire.CameraRig;
 using Roomfire.Core;
 using Roomfire.UI;
+using Roomfire.UI.V2;
 using Unity.Collections;
 using UnityEngine;
 
@@ -140,6 +141,7 @@ namespace Roomfire.Recording
             _startTime = Time.realtimeSinceStartupAsDouble;
             _nextFrameTime = _startTime;
             IsRecording = true;
+            UiFeedback.Play(UiCues.RecStart);
             _hud.SetRecording(true, 0f);
             _loop = StartCoroutine(CaptureLoop());
         }

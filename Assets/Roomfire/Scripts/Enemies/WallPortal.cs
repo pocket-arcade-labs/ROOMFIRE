@@ -1,4 +1,5 @@
 using System;
+using Roomfire.Audio;
 using UnityEngine;
 
 namespace Roomfire.Enemies
@@ -38,11 +39,7 @@ namespace Roomfire.Enemies
             p._ringT = Part(go.transform, "Ring", _ring, _ringMat);
             p._ringT.localPosition = new Vector3(0f, 0f, 0.002f);
             p._audio = go.AddComponent<AudioSource>();
-            p._audio.playOnAwake = false;
-            p._audio.spatialBlend = 1f;
-            p._audio.rolloffMode = AudioRolloffMode.Linear;
-            p._audio.maxDistance = 14f;
-            p._audio.dopplerLevel = 0f;
+            RoomSounds.Place(p._audio);
             go.SetActive(false);
             return p;
         }
@@ -62,7 +59,7 @@ namespace Roomfire.Enemies
             _t = 0f;
             Apply(0f, 0f);
             gameObject.SetActive(true);
-            _audio.PlayOneShot(EnemySounds.Portal);
+            _audio.PlayOneShot(GameSounds.Get("breakout"));
         }
 
         public void ForceClose()

@@ -31,11 +31,6 @@ namespace Roomfire.Enemies
         [Tooltip("Warden: orbit radius around the player.")] public float OrbitRadius = 3f;
         [Tooltip("Warden: projectile speed (m/s), slow enough to dodge.")] public float ProjectileSpeed = 3.5f;
 
-        [Header("Audio")]
-        public AudioClip Spawn;
-        public AudioClip Attack;
-        public AudioClip Death;
-
         public EnemyStats Stats => EnemyStats.For(Kind);
 
         public static EnemyDefinition CreateDefault(EnemyKind kind)

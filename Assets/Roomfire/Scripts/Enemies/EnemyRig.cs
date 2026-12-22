@@ -254,6 +254,8 @@ namespace Roomfire.Enemies
             Quaternion turned = Quaternion.Euler(lean);
             Place(_body, at, turned);
             Place(_sensor, at, turned);
+            for (int i = 0; i < 4; i++)
+                if (_gait.Landed(i)) Stepped?.Invoke(_gait[i]);
 
             // Off the floor (jumping out of the wall, bumped back) the legs hang where they belong under the body.
             float air = Mathf.Clamp01((position.y - m.FloorY - _bodyHeight) / 0.06f);

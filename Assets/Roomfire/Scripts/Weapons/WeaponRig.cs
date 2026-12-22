@@ -54,10 +54,13 @@ namespace Roomfire.Weapons
             Effects.Init(Controller, _modelRoot, config.ShellPoolSize, worldCamera);
 
             Audio = gameObject.AddComponent<WeaponAudio>();
-            Audio.Init(Controller, config.AudioVoices);
+            Audio.Init(Controller, ViewAnim, config.AudioVoices);
 
-            Haptics.Prepare();
-            Controller.Fired += _ => Haptics.Pulse(Controller.Definition.HapticIntensity, Controller.Definition.HapticSharpness);
+            Controller.Fired += _ =>
+            {
+                Haptics.Pulse(Controller.Definition.HapticIntensity, Controller.Definition.HapticSharpness);
+                Roomfire.UI.V2.UiFeedback.NoteWeaponPulse();
+            };
             Controller.ReloadFinished += () => Haptics.Pulse(0.5f, 0.3f);
             Controller.DryFired += () => Haptics.Pulse(0.25f, 1f);
         }

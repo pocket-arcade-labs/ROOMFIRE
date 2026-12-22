@@ -255,6 +255,7 @@ namespace Roomfire.Enemies
             if (_run.Phase == PvePhase.GameOver) return;
             _run.DamagePlayer(amount);
             _hud.ShowDamage(from, amount, _rig.WorldCamera.transform);
+            _ctx.Fx.Sounds.Here(_run.Phase == PvePhase.GameOver ? "death" : "hurt");
             Haptics.Pulse(DamageFeedback.HapticIntensity(amount), DamageFeedback.HapticSharpness);
         }
 

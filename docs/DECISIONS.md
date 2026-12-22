@@ -3972,3 +3972,24 @@ Format: date — decision — why.
      - Dust is one simulated burst (`tools/art/fx/puffs.py`), 64 frames.
      `ImpactSnapshotTests` prints eleven pictures of it on every CI run. Not yet
      judged on a phone.
+133. **2026-12-22 — Every sound is our own, made in code.** Library sounds come
+     with licences: the one library we could reach (Epidemic Sound through
+     Higgsfield) licenses a sound for one video, not for a game, and generated
+     audio had no terms we could read. So `tools/audio` builds them from the
+     physics (numpy, scipy): a shot is a blast wave, gas, the action closing and
+     the room answering; steel is dozens of uneven modes; the recap's music is
+     drums, a driven bass and our own magazines and bolts. The same code writes
+     the same files. Rules that follow:
+     - `make.py` holds the mix: each file is written at its level under the
+       rifle, so code plays clips at volume 1 and never balances them.
+     - `GameSounds` finds clips by name. A missing one is an error and fails
+       `SoundTests`; there is no synthesised stand-in in the game any more.
+     - A reload sounds where the animation is (`ViewModelTimeline`): the
+       magazine leaves, seats, the bolt is drawn and let go.
+     - Impacts, wreckage and drones sound from where they are, so a Breacher
+       behind you is heard walking. Motors run as long as the drone does.
+     - `SoundLimiter` holds the sum under full scale ahead of the recorder.
+     - Menu cues play the cue sheet's sounds and use the weapon's motor for
+       their haptics. A hit player's armour cracks; there is no flesh sound.
+     Judged by measurement and by an audio classifier only; nobody has listened
+     on a phone yet.

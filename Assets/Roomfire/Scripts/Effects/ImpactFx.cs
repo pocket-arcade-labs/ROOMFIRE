@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Roomfire.Audio;
 using Roomfire.CameraRig;
 using Roomfire.Core;
 using Roomfire.Enemies;
@@ -67,6 +68,9 @@ namespace Roomfire.Effects
 
         public RoomColour Colour { get; private set; }
         public FxSetting Setting = FxSetting.Alone;
+
+        /// <summary>What all of it sounds like, where it happens.</summary>
+        public RoomSounds Sounds { get; private set; }
 
         /// <summary>The pieces of whatever broke, on the room's floor.</summary>
         public DebrisField Debris => _debris;
@@ -194,6 +198,8 @@ namespace Roomfire.Effects
             if (mark && ImpactDecals.Instance != null)
                 ImpactDecals.Instance.Add(plaster ? MarkKind.Plaster : MarkKind.Hard, p.Point, p.Normal, p.On, wall, under, scale);
 
+            Sounds.At(plaster ? "plaster" : "hard", p.Point, share < 1f ? 1f : Mathf.Min(scale, 1f), 1.1f - 0.12f * scale);
+
             Vector3 back = Vector3.Reflect(p.Direction, p.Normal);
             // Dust in the air is lit from every side: a quarter more than the plaster it was.
             Vector3 dust = plaster ? under * 1.25f : Vector3.Lerp(under, new Vector3(0.62f, 0.60f, 0.56f) * white, 0.45f);
@@ -256,6 +262,7 @@ namespace Roomfire.Effects
             Vector3 back = Vector3.Reflect(direction, normal);
             Sparks(point, normal + back * 0.6f, (weakPoint ? 12 : 7) / (1 + _metalHits), weakPoint);
             if (_metalHits > 0) return;
+            Sounds.At(weakPoint ? "weak" : "metal", point);
             Glow(point + normal * 0.01f, weakPoint ? 0.16f : 0.11f, 0.05f);
             Puff(point + normal * 0.02f, normal * 0.35f + Vector3.up * 0.2f, 0.16f, Random.Range(0.6f, 0.9f), new Vector3(0.16f, 0.155f, 0.15f) * white, 0.4f);
         }
@@ -264,6 +271,7 @@ namespace Roomfire.Effects
         public void Burst(Vector3 centre, float scale)
         {
             float white = Colour.White;
+            Sounds.At("burst", centre, Mathf.Clamp01(0.35f + 0.5f * scale), Mathf.Lerp(1.45f, 0.86f, Mathf.InverseLerp(0.35f, 1.6f, scale)));
             Glow(centre, 0.55f * scale, 0.07f);
             for (int i = 0; i < 4; i++) Sparks(centre, Random.onUnitSphere + Vector3.up * 0.4f, Mathf.RoundToInt(5f * scale) + 2, true);
             int shards = Mathf.RoundToInt(14 * scale);
@@ -289,9 +297,10 @@ namespace Roomfire.Effects
             Puff(point, velocity * 0.15f + Vector3.up * 0.3f + Random.insideUnitSphere * 0.08f, Random.Range(0.12f, 0.2f), Random.Range(0.7f, 1.2f),
                  new Vector3(0.09f, 0.088f, 0.085f) * Colour.White, 0.34f);
 
-        /// <summary>A heavy piece comes down: the dust it raises from the floor.</summary>
-        private void Knock(Vector3 point, Vector3 normal, float size, float speed)
+        /// <summary>A piece comes down: its clatter, and the dust a heavy one raises from the floor.</summary>
+        private void Knock(Vector3 point, Vector3 normal, float size, float speed, bool steel)
         {
+            Sounds.At(!steel ? "ceramic" : size > 0.24f ? "scrapheavy" : "scraplight", point, Mathf.Clamp(speed / 3.5f, 0.2f, 1f));
             if (speed < 1.6f || size < 0.1f) return;
             Puff(point + normal * 0.02f, normal * 0.25f + Vector3.ProjectOnPlane(Random.onUnitSphere, normal) * 0.3f,
                  Mathf.Clamp(size, 0.14f, 0.34f), Random.Range(0.7f, 1f), Vector3.Lerp(Colour.Centre, new Vector3(0.5f, 0.48f, 0.45f) * Colour.White, 0.6f), 0.22f);
@@ -303,6 +312,7 @@ namespace Roomfire.Effects
         public void Armour(Vector3 at, Vector3 towards, float share)
         {
             float white = Colour.White;
+            Sounds.At("armour", at);
             int shards = Mathf.RoundToInt(Random.Range(9f, 12f) * share);
             for (int i = 0; i < shards; i++)
                 Chip(_shards, at + Random.insideUnitSphere * 0.05f, (towards * 0.7f + Random.onUnitSphere * 0.9f + Vector3.up * 0.35f) * Random.Range(0.9f, 2.6f),
@@ -322,6 +332,7 @@ namespace Roomfire.Effects
             facing = Vector3.ProjectOnPlane(facing, Vector3.up).sqrMagnitude > 1e-4f ? Vector3.ProjectOnPlane(facing, Vector3.up).normalized : -direction;
             Armour(chest + facing * 0.16f, -direction, 1f);
             Armour(chest + facing * 0.12f, facing + Vector3.up * 0.4f, 1f);
+            Sounds.At("armourbreak", chest);
             Glow(chest + facing * 0.16f, 0.5f, 0.07f);
             for (int i = 0; i < 2; i++)
                 Puff(chest + facing * 0.15f + Random.insideUnitSphere * 0.08f, facing * 0.5f + Random.onUnitSphere * 0.35f, Random.Range(0.45f, 0.6f), Random.Range(1f, 1.4f),
@@ -337,7 +348,7 @@ namespace Roomfire.Effects
                 var bounds = piece.sharedMesh.bounds;
                 Vector3 out_ = plate.TransformPoint(bounds.center) - chest;
                 Vector3 velocity = out_.normalized * Random.Range(0.6f, 1.1f) - direction * Random.Range(0f, 0.3f) + Vector3.up * Random.Range(0.5f, 1.3f); // down at their feet
-                _debris.Throw(piece.sharedMesh, piece.GetComponent<MeshRenderer>().sharedMaterial, plate, bounds, velocity, Random.insideUnitSphere * 11f, floorY, 0f);
+                _debris.Throw(piece.sharedMesh, piece.GetComponent<MeshRenderer>().sharedMaterial, plate, bounds, velocity, Random.insideUnitSphere * 11f, floorY, 0f, steel: false);
             }
         }
 
@@ -446,6 +457,7 @@ namespace Roomfire.Effects
             _from = new GameObject("From").transform;
             _from.SetParent(transform, false);
             new GameObject("Piece").transform.SetParent(_from, false);
+            Sounds = RoomSounds.Create(transform);
             _debris = DebrisField.Create(transform);
             _debris.Smoked += Smoke;
             _debris.Knocked += Knock;

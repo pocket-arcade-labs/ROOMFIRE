@@ -1,9 +1,11 @@
+using Roomfire.Audio;
 using Roomfire.CameraRig;
 using Roomfire.Effects;
 using Roomfire.Enemies;
 using Roomfire.Multiplayer;
 using Roomfire.Recording;
 using Roomfire.UI;
+using Roomfire.UI.V2;
 using Roomfire.Weapons;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -73,6 +75,13 @@ namespace Roomfire
                 Rig = ArRig.Create(transform);
                 // Availability only (no camera, no prompt): an unsupported phone is told so at once.
                 if (Rig.IsAr) StartCoroutine(ARSession.CheckAvailability());
+            });
+            Stage("sounds", () =>
+            {
+                GameSounds.Warm();
+                Haptics.Prepare();
+                UiFeedback.Sound = UiSounds.Create(transform);
+                UiFeedback.Haptics = new UiVibrations();
             });
             Stage("UI", () =>
             {
