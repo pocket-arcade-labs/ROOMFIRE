@@ -45,7 +45,7 @@ HandPoses.json schema (see DECISIONS 87):
     "weapons": {
       "<Weapon>": {
         "poses": {
-          "<pose>": {                     # grip_R, support_L, reload_magazine_L, and on CorvinAR7 reload_charge_L
+          "<pose>": {                     # grip_R, support_L, reload_magazine_L, reload_charge_L (a cocking handle, or the LMG's feed cover)
             "hand": "R" | "L",
             "follows": null | "<part>",   # a part of the weapon's rig whose motion the pose rides with
             "wrist": {"position": [x, y, z], "rotation": [x, y, z, w]},
@@ -75,6 +75,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fp_anim  # noqa: E402  (the reload as the game plays it)
 import fp_camera  # noqa: E402  (the view-model camera the rig's poses are framed for)
 import hands_rig as hr  # noqa: E402
 from hands_rig import rot  # noqa: E402
@@ -179,7 +180,8 @@ def load_weapon(name):
 # magazine's top (HaldenPDW4, TallowDMR), the shotgun's loading port side (Bastion12), the LMG's feed tray
 # side (MorrowM60R); the pose rides with the magazine where the rig moves it; mag_hold: how the hand holds it
 # there (solve_magazine: "side", or "under" the floorplate; the pistol's own magazine is held under); charge:
-# "side" for a cocking handle on the weapon's left side (solve_charge_side).
+# "side" for a cocking handle on the weapon's left side (solve_charge_side); cover: model z (m) of the feed
+# cover's free end, where the hand lifts it and shuts it (solve_cover; the LMG's reload_charge_L).
 CFG = {
     "WaspVK9": dict(tilt=18, top=0.019, yaw=-38, pitch=26, support="pistol", thumb=(-0.006, 0.000, 0.004),
                     mag_hold="under"),
@@ -191,7 +193,7 @@ CFG = {
     "TallowDMR": dict(tilt=55, top=0.024, yaw=-18, pitch=24, support="handguard", sp_roll=18, sp_yaw=30,
                       mag_anchor=(0.0, 0.000, 0.096), mag_hold="under"),
     "MorrowM60R": dict(tilt=22, top=0.016, yaw=-38, pitch=26, support="handguard", sp_roll=22, sp_yaw=28,
-                       mag_anchor=(0.0, 0.105, -0.034)),
+                       mag_anchor=(-0.092, 0.012, -0.011), cover=-0.142),
 }
 
 
@@ -441,11 +443,25 @@ def steer(ctx, R, t, ang, shorts, mark, target, limits, w_pen=4000.0, iters=80, 
     return cur, best
 
 
-def forearm_rotation(ctx, R, t, ang, want_w, rig):
+def reload_frames(name, rig, times):
+    """The camera at instants of the weapon's own reload: (rotation, position, the feed cover's displacement),
+    as the game places the weapon then (fp_anim.py). For a pose that is only ever seen mid-reload."""
+    Rc, pc = views(rig)["hip"]
+    out = []
+    for t in times:
+        a = fp_anim.State("reload", t, fp_anim.CLASS_OF[name], rig["parts"])
+        pos, eul = a.offset()
+        out.append((unity_euler(eul) @ Rc, pc + pos, a.cover_displacement()))
+    return out
+
+
+def forearm_rotation(ctx, R, t, ang, want_w, rig, frames=None):
     """
     The forearm's rotation: a turn of the hand's own (R) by flexion about the radial axis and deviation
     about the dorsal axis within the wrist's range, closest to want_w (wrist -> elbow, weapon space),
     kept EYE_CLEAR from the aim camera, as little on screen as it goes, and out of the weapon.
+    frames (reload_frames): judge it at those instants instead of at the hip and aimed; the sleeve's cut
+    end counts most there.
     """
     h = ctx.h
     s = h.s
@@ -453,7 +469,10 @@ def forearm_rotation(ctx, R, t, ang, want_w, rig):
     zero = np.zeros(len(h.co))
     idx = np.where((h.w.get("forearm" + s, zero) > 0.05) | (h.w.get("wrist" + s, zero) > 0.05))[0]
     base = min(0.0, float(ctx.sd(h.skin(*h.fk(R, t, ang), idx)).min()))   # what the hand itself already sinks
-    cams = views(rig)
+    cams = [(k, Rc, pc, 0.0) for k, (Rc, pc) in views(rig).items()] if frames is None else [("reload",) + f for f in frames]
+    along = h.co[idx] - h.head["wrist" + s]
+    far = -(along @ h.dir["forearm" + s])                     # how far up the sleeve each vertex lies
+    cut = far > far.max() - 0.012
     tv = fp_camera.half_v()
     th = fp_camera.half_h(fp_camera.REFERENCE_ASPECT)          # the rig's hip is framed for 19.5:9
     e2w = -unit(want_w)                                       # dir runs elbow -> wrist
@@ -465,14 +484,16 @@ def forearm_rotation(ctx, R, t, ang, want_w, rig):
             cost = 0.5 * math.degrees(math.acos(np.clip(np.dot(d, e2w), -1, 1)))
             cost += 15.0 * (a / WRIST_FLEX[1]) ** 2 + 15.0 * (b / WRIST_DEV[1]) ** 2   # a wrist near its limit strains
             pts = h.skin(*h.fk(R, t, ang, Rf), idx)
-            for k, (Rc, pc) in cams.items():
-                q = pts @ Rc.T + pc
+            for k, Rc, pc, moved in cams:
+                q = (pts + moved) @ Rc.T + pc
                 if k == "aim":
                     near = np.clip(EYE_CLEAR - np.linalg.norm(q, axis=1), 0, None).max()
                     cost += 4000.0 * near                     # 4 degrees per mm inside the clearance
                 z = np.maximum(q[:, 2], 1e-4)
                 seen = (q[:, 2] > 0.01) & (np.abs(q[:, 0] / z) < th) & (np.abs(q[:, 1] / z) < tv)
                 cost += 120.0 * float(seen.mean())
+                if k == "reload":
+                    cost += 250.0 * float(seen[cut].mean())
             cands.append((cost, float(a), float(b), Rf))
     cands.sort(key=lambda c: c[0])
     for cost, a, b, Rf in cands:
@@ -1046,6 +1067,49 @@ def solve_charge_side(H, sol, rig, name):
     return dict(hand="L", D=D, P=P, pts=pts, metrics=m, follows="charging_handle")
 
 
+def solve_cover(H, sol, rig, name, z0):
+    """The support hand on the free end of a belt-fed gun's feed cover, from the left: the palm beside the
+    receiver, the fingers up and over the cover's left edge onto its top, so the forearm leaves downwards
+    (palm down on the cover, it crossed the view and showed its cut end). It lifts the cover and later shuts
+    it; ViewModelHands moves the pose with the cover's end without turning it."""
+    h = H["L"]
+    want = forearm_want(rig, "long", "L")
+    ctx = Ctx(h, [sol])
+    top = float(sol.ray(np.array([-0.016, 0.2, z0]), -Y, 0.3)[1])
+    side = float(sol.ray(np.array([-0.2, top - 0.010, z0]), X, 0.3)[0])
+    log(name, "feed cover at z %.4f: top y %.4f, left x %.4f" % (z0, top, side))
+
+    def lid(q):
+        # q: (the palm's height under the cover's top, m; the fingers' lean to the right; and forward)
+        dorsal = unit(np.array([-1.0, 0.25 * q[1], -0.15]))
+        finger = unit(np.array([q[1], 1.0, q[2]]))
+        finger = unit(finger - dorsal * np.dot(finger, dorsal))
+        radial = np.cross(dorsal, finger)
+        R = frame_rotation(h, radial, finger, dorsal)
+        t = np.array([side, top - q[0], z0]) - R @ (h.co[ctx.marks["palm"]] - h.head["wrist_L"])
+        t = place_out(ctx, R, t, dorsal, idx=ctx.core_thumb)
+        t = snug(ctx, R, t, [X], idx=ctx.core_thumb, reach=0.03)
+        ang = {"thumb_01": (0.0, 10.0, 0.0), "thumb_02": (12.0,), "thumb_03": (8.0,)}
+        for f in ("index", "middle", "ring", "pinky"):
+            ang = close_finger(ctx, R, t, ang, f, pre=(25, 20, 10))
+        ang = close_pads(ctx, R, t, ang, ["index", "middle", "ring"])
+        m, D, P, _ = metrics(ctx, R, t, ang, None, ["index", "middle", "ring"])
+        # the pads belong on the top, not on the cover's side
+        tips = h.skin(D, P, np.array([ctx.marks[f] for f in ("index", "middle", "ring")]))
+        off = np.clip(top - 0.002 - tips[:, 1], 0, None).max() * 1000
+        return m["maxGapMm"] + 6 * m["maxPenetrationMm"] + 2 * float(off), R, t, ang
+
+    _, R, t, ang, q = best_of([(lid, (dy, lean, fwd)) for dy in (0.034, 0.044, 0.054, 0.064) for lean in (0.0, 0.3, 0.6)
+                               for fwd in (-0.1, 0.2, 0.5)])
+    # the hand is on the cover while it goes up and while it comes down; both with the gun in its reload hold
+    Rf, wrist = forearm_rotation(ctx, R, t, ang, want, rig, frames=reload_frames(name, rig, (0.11, 0.15, 0.18, 0.21)))
+    m, D, P, pts = metrics(ctx, R, t, ang, Rf, ["index", "middle", "ring"])
+    m["wrist"] = wrist
+    m["placement"] = {"hold": "cover", "under": q[0], "lean": q[1], "forward": q[2]}
+    log(name, "reload_charge_L", m)
+    return dict(hand="L", D=D, P=P, pts=pts, metrics=m, follows="feed_cover")
+
+
 # ----------------------------------------------------------------------------- output
 
 def pose_json(h, pose):
@@ -1129,8 +1193,15 @@ def main():
         sol, rig = load_weapon(name)
         cfg = CFG[name]
         poses = {}
-        poses["grip_R"] = solve_grip(H, sol, rig, cfg, name)
-        poses["support_L"] = solve_support(H, sol, rig, cfg, name, right_pts=poses["grip_R"]["pts"])
+        kept = weapons.get(name, {}).get("poses", {}) if POSES else {}
+
+        def due(k):
+            """--poses: only these are solved; the file's others stay as they are."""
+            return not POSES or k in POSES.split(",") or k not in kept
+
+        if due("grip_R") or due("support_L"):
+            poses["grip_R"] = solve_grip(H, sol, rig, cfg, name)
+            poses["support_L"] = solve_support(H, sol, rig, cfg, name, right_pts=poses["grip_R"]["pts"])
         if name == "CorvinAR7":
             poses.update(solve_reload(H, sol, rig, name))
         elif name == "WaspVK9":
@@ -1141,15 +1212,16 @@ def main():
             # The support hand goes to the magazine and closes on it: it rides with one that moves, and holds
             # still on one that does not (ViewModelHands blends to it while ReloadPose.HandAway is up, DECISIONS 108).
             moving = {p["name"] for p in rig["parts"] if p.get("move")}
-            pose = solve_magazine(H, sol, rig, name, cfg["mag_anchor"], cfg.get("mag_hold", "side"))
-            pose["follows"] = "magazine" if "magazine" in moving else None
-            poses["reload_magazine_L"] = pose
-            if cfg.get("charge") == "side" and "charging_handle" in moving:
+            if due("reload_magazine_L"):
+                pose = solve_magazine(H, sol, rig, name, cfg["mag_anchor"], cfg.get("mag_hold", "side"))
+                pose["follows"] = "magazine" if "magazine" in moving else None
+                poses["reload_magazine_L"] = pose
+            if cfg.get("charge") == "side" and "charging_handle" in moving and due("reload_charge_L"):
                 poses["reload_charge_L"] = solve_charge_side(H, sol, rig, name)
+            if "cover" in cfg and "feed_cover" in moving and due("reload_charge_L"):
+                poses["reload_charge_L"] = solve_cover(H, sol, rig, name, cfg["cover"])
         solved = {k: pose_json(H[p["hand"]], p) for k, p in poses.items()}
-        if POSES:
-            kept = weapons.get(name, {}).get("poses", {})
-            solved = {k: solved[k] if k in POSES.split(",") else kept.get(k, solved[k]) for k in solved}
+        solved = {k: solved[k] if k in solved and due(k) else kept[k] for k in list(dict.fromkeys(list(kept) + list(solved)))}
         weapons[name] = {"poses": solved}
         if RENDERS:
             os.makedirs(RENDERS, exist_ok=True)

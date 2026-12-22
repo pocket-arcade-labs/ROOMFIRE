@@ -1123,6 +1123,55 @@
    "tint_notes": "Published brass F0 is about (0.91, 0.78, 0.42); tarnished rounds darker and browner.",
    "why": "Metal: colour is all in F0. Belts and shells are the only warm metal in the set."
   },
+  "copper_jacket": {
+   "what": "Gilding-metal bullet jackets: the tips of the machine gun's belted rounds.",
+   "metallic": 1,
+   "f0_linear": {
+    "target_rgb": [
+     0.8,
+     0.53,
+     0.37
+    ],
+    "lum_range": [
+     0.45,
+     0.68
+    ],
+    "target_lum": 0.5759,
+    "target_Lstar": 80.5
+   },
+   "roughness": {
+    "target": 0.36,
+    "range": [
+     0.26,
+     0.48
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "brushed_concrete_03"
+    ],
+    "feature_mm": 0.05,
+    "hp_tilt_deg_p50": [
+     0.2,
+     0.8
+    ]
+   },
+   "wear": {
+    "tarnish": {
+     "f0_mult": [
+      0.65,
+      0.85
+     ],
+     "rough_delta": [
+      0.05,
+      0.15
+     ],
+     "where": "patches"
+    }
+   },
+   "tint_notes": "Published copper F0 is about (0.95, 0.64, 0.54); gilding metal (95 % copper) with a season's tarnish is darker and browner. Redder than the brass case behind it.",
+   "why": "Metal: colour is all in F0."
+  },
   "shell_hull": {
    "what": "Shotgun shell plastic hull.",
    "metallic": 0,
@@ -1629,6 +1678,62 @@
      0.12
     ]
    }
+  },
+  "canvas_od": {
+   "what": "Olive-drab cotton cloth of a belt bandoleer: the machine gun's 75-round bag, its flap and straps.",
+   "metallic": 0,
+   "albedo_linear": {
+    "target_rgb": [
+     0.084,
+     0.081,
+     0.047
+    ],
+    "lum_range": [
+     0.055,
+     0.11
+    ],
+    "target_lum": 0.0792,
+    "target_Lstar": 33.8
+   },
+   "roughness": {
+    "target": 0.88,
+    "range": [
+     0.8,
+     0.95
+    ]
+   },
+   "micro_normal": {
+    "sources": [
+     "stretch_poplin"
+    ],
+    "feature_mm": 0.3,
+    "hp_tilt_deg_p50": [
+     2.0,
+     5.0
+    ]
+   },
+   "wear": {
+    "fade": {
+     "albedo_mult": [
+      1.08,
+      1.25
+     ],
+     "desaturate": [
+      0.1,
+      0.2
+     ],
+     "where": "edges of the flap and the bag's corners"
+    },
+    "grime": {
+     "where": "seams and the bottom",
+     "albedo_mult": [
+      0.75,
+      0.9
+     ]
+    }
+   },
+   "tint_notes": "Yellower than the ranger-green sleeve (B/R 0.50 to 0.62), so the bag and the arm never read as one cloth.",
+   "why": "Dyed cotton; olive-drab field fabrics measure about 0.06 to 0.10 luminance."
   },
   "sleeve_ripstop": {
    "what": "Nylon-cotton ripstop sleeve in ranger green.",
@@ -2740,12 +2845,14 @@
   "MorrowM60R": {
    "real_type": "M60-pattern general-purpose machine gun",
    "parts": {
-    "receiver, feed cover, feed tray, barrel, gas cylinder, bipod, carry handle": "phosphate (darker variant x0.85, barrel heat tint)",
-    "butt, forearm, pistol grip": "polymer_furniture",
-    "shoulder rest / butt pad": "rubber",
-    "belt rounds": "brass",
-    "belt links": "phosphate",
-    "pins": "black_oxide"
+    "receiver, buttplate, shoulder_rest, tray, charging_handle, housing, rear_sight, liner, shield, barrel, gas, flash_hider, front_sight, yoke, legs, carry_handle": "phosphate (darker variant x0.85: the bake config's finish_patch)",
+    "feed_cover, tunnel": "paint_baked (black enamel, chipped at the edges on the reference photo)",
+    "stock, forearm, grip, carry_grip": "polymer_furniture",
+    "feed_plate, bolt_carrier, links": "phosphate_oiled",
+    "trigger, leaf, slide, swivel": "black_oxide",
+    "magazine": "canvas_od",
+    "cases": "brass",
+    "bullets": "copper_jacket"
    }
   },
   "FPHands": {

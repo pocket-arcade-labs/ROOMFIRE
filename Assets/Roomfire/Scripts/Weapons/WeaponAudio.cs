@@ -13,7 +13,7 @@ namespace Roomfire.Weapons
     public sealed class WeaponAudio : MonoBehaviour
     {
         /// <summary>How long into its clip the blow comes (tools/audio/weapons.py): the magazine's seat, the bolt's way home.</summary>
-        private const float SeatLead = 0.075f, HomeLead = 0.025f;
+        private const float SeatLead = 0.075f, HomeLead = 0.025f, ShutLead = 0.035f;
         /// <summary>The shotgun's shells go in one after another in this part of its reload, then it is pumped.</summary>
         private const float ShellsFrom = 0.28f, ShellsTo = 0.66f, ShellGap = 0.24f;
         /// <summary>Weapons without moving parts: when the hand is on the magazine, and the bolt.</summary>
@@ -32,7 +32,7 @@ namespace Roomfire.Weapons
         private WeaponAnimator _anim;
         private WeaponClass _class;
         private AudioClip[] _shots, _cases, _shells;
-        private AudioClip _magOut, _magIn, _boltBack, _boltHome, _dry, _pump;
+        private AudioClip _magOut, _magIn, _boltBack, _boltHome, _dry, _pump, _coverOpen, _coverShut;
         private readonly List<Cue> _reload = new List<Cue>(8);
         private readonly float[] _caseAt = new float[4];
         private float _lastCase;
@@ -67,6 +67,8 @@ namespace Roomfire.Weapons
             _boltHome = GameSounds.Get("bolthome_" + _class);
             _dry = GameSounds.Get("dry_" + _class);
             _pump = GameSounds.Get("pump");
+            _coverOpen = GameSounds.Get("coveropen");
+            _coverShut = GameSounds.Get("covershut");
             _shells = GameSounds.Takes("shellin");
             _cases = GameSounds.Takes(_class == WeaponClass.Shotgun ? "shell" : "casing");
             _reload.Clear();
@@ -103,6 +105,15 @@ namespace Roomfire.Weapons
                 float gap = Mathf.Min(ShellGap, ((left <= 0 ? ViewModelTimeline.PumpShellsEnd : ShellsTo) - ShellsFrom) * seconds / shells);
                 for (int i = 0; i < shells && _shells.Length > 0; i++) Add(ShellsFrom * seconds + gap * i, _shells[i % _shells.Length]);
                 if (left <= 0) Add(ViewModelTimeline.ReloadPumpAt * seconds, _pump);
+                return;
+            }
+            if (_anim != null && _anim.BeltFed)
+            {
+                if (left <= 0) Add(ViewModelTimeline.BeltCockStart * seconds, _boltBack);
+                Add(ViewModelTimeline.CoverLift * seconds, _coverOpen);
+                Add(ViewModelTimeline.BeltOutStart * seconds, _magOut);
+                Add(ViewModelTimeline.BeltSeated * seconds - SeatLead, _magIn);
+                Add(ViewModelTimeline.CoverShut * seconds - ShutLead, _coverShut);
                 return;
             }
             bool parts = _anim != null && _anim.PartsReload;

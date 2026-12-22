@@ -248,6 +248,27 @@
     }
    }
   },
+  "MorrowM60R": {
+   "reference": {
+    "dir": "docs/art/reference/MorrowM60R",
+    "frame": {
+     "forward": ["z", 1.0, 376.0],
+     "right": ["x", 1.0, 0.0],
+     "up": ["y", 1.0, -35.0],
+     "_why": "dimensions.json frame: X forward from the butt (Unity z + the config's trigger_y_mm 376), Z up from the bore (Unity y 0.035, the rig's muzzle height), Y right (Unity x)."
+    },
+    "views": {
+     "side": {
+      "file": "silhouette_side.png",
+      "u": ["forward", -10.0, 0.6],
+      "v": ["up", 140.0, -0.6],
+      "weight": "hard",
+      "ignore": [[320.0, 409.0, -170.0, -101.0], [426.0, 454.0, 50.0, 110.0], [456.0, 580.0, 24.0, 110.0], [740.0, 996.0, -66.0, -12.0]],
+      "confidence": "high (traced); left out: the bandoleer the photo's gun does not carry, the sight leaf (folded on the photo, raised in the game), the carrying handle (up on the photo, folded in the game) and the bipod's legs (cut off the trace)"
+     }
+    }
+   }
+  },
   "TallowDMR": {
    "reference": {
     "dir": "docs/art/reference/TallowDMR",

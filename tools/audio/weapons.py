@@ -127,6 +127,22 @@ def bolt_home(cls):
     return handled(at(0.42, [(0, scrape(r, run + 0.01, 1800, 8500, True), 0.35), (0, spring, 0.035), (run, knock(r, hz, w, 0.18), 1.0), (run + 0.014, knock(r, hz * 1.7, w * 0.3, 0.08), 0.35)]))
 
 
+def cover_open(_=None):
+    """The machine gun's feed cover: its latch let go, the stamped lid swung up on its pin and brought up at its stop."""
+    r = dsp.rng("coveropen")
+    x = at(0.62, [(0.000, knock(r, 2100, 0.15, 0.06), 0.55), (0.020, knock(r, 1250, 0.3, 0.08), 0.35),
+                  (0.045, scrape(r, 0.30, 700, 4200, True), 0.16), (0.385, knock(r, 640, 0.75, 0.18), 0.85), (0.402, knock(r, 1500, 0.2, 0.08), 0.3)])
+    return handled(x)
+
+
+def cover_shut(_=None):
+    """The feed cover slapped down: a broad blow of sheet steel on the receiver, then the latch."""
+    r = dsp.rng("covershut")
+    x = at(0.5, [(0.000, scrape(r, 0.035, 700, 4500, True), 0.2), (0.035, knock(r, 520, 1.0, 0.22), 1.0), (0.041, knock(r, 980, 0.6, 0.14), 0.6),
+                 (0.066, knock(r, 2400, 0.15, 0.06), 0.45)])
+    return handled(x)
+
+
 def pump(r, way):
     """The shotgun's fore-end: back with the shell coming out, forward with the bolt locking."""
     hz = 820

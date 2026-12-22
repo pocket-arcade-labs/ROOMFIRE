@@ -573,14 +573,29 @@ def shade_smooth(o, smooth=True):
     return o
 
 
+def _convex(f, tol=1e-4):
+    """No corner of the face turns inward (vertices along a straight edge are allowed)."""
+    n, v = f.normal, [x.co for x in f.verts]
+    for i in range(len(v)):
+        a, b = v[i] - v[i - 1], v[(i + 1) % len(v)] - v[i]
+        if a.cross(b).dot(n) < -tol * a.length * b.length:
+            return False
+    return True
+
+
 def split_long_faces(o, max_aspect=40.0, min_width=0.01):
     """Cut the long edges of thin faces so no triangle of theirs is longer than max_aspect x the face's
     width (2 x area / perimeter: a strip's height). Quads get the same cuts on both long edges and stay
     a strip of quads; an n-gon strip (a rail's side band with every slot's corners on one edge) gets
     vertices on its bare edge too, so the triangulation can join the two sides instead of fanning caps
-    from two corners (round 1 review S5)."""
+    from two corners (round 1 review S5). An n-gon that is not convex (a frame round a window, joined up
+    into a C by the dissolve) is triangulated first: the subdivision joins new vertices straight across
+    it, which would close the window."""
     bm = bmesh.new()
     bm.from_mesh(o.data)
+    bent = [f for f in bm.faces if len(f.verts) > 4 and not _convex(f)]
+    if bent:
+        bmesh.ops.triangulate(bm, faces=bent, ngon_method="BEAUTY")
     cuts = {}
     for f in bm.faces:
         if len(f.verts) < 4:

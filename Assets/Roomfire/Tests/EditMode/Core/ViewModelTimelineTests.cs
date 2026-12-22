@@ -8,7 +8,7 @@ namespace Roomfire.Tests
         private static float[] Channels(ReloadPose p) => new[]
         {
             p.Weapon, p.Kick, p.HandToMagazine, p.HandToCharge, p.HandAway, p.MagazineSlide,
-            p.MagazineAway, p.MagRelease, p.Charge, p.BoltOpen, p.BoltCatch, p.Pump,
+            p.MagazineAway, p.MagRelease, p.Charge, p.BoltOpen, p.BoltCatch, p.Pump, p.Cover, p.HandToCover,
         };
 
         [Test]
@@ -54,6 +54,42 @@ namespace Roomfire.Tests
                     Assert.That(c[j], Is.InRange(0f, 1f), "channel " + j + " at " + k);
                 }
             }
+        }
+
+        [Test]
+        public void BeltReloadLiftsTheCoverBeforeTheBeltMovesAndShutsItAfter([Values(false, true)] bool empty)
+        {
+            for (int k = 0; k <= 1000; k++)
+            {
+                float t = k / 1000f;
+                var p = ViewModelTimeline.Reload(t, true, empty, false, true);
+                float[] c = Channels(p);
+                for (int j = 0; j < c.Length; j++)
+                {
+                    if (j == 1) Assert.That(c[j], Is.InRange(-1f, 1.2f), "kick at " + t);
+                    else Assert.That(c[j], Is.InRange(0f, 1f), "channel " + j + " at " + t);
+                }
+                if (p.MagazineSlide > 0f || p.MagazineAway > 0f)
+                {
+                    Assert.AreEqual(1f, p.Cover, 1e-4f, "the belt runs under a cover that is up, " + t);
+                    Assert.AreEqual(1f, p.HandToMagazine, 1e-4f, "the hand has the bandoleer, " + t);
+                    if (p.MagazineSlide > 0.02f && t < ViewModelTimeline.BeltSeated - 0.01f)
+                        Assert.AreEqual(0f, p.HandToCover, 1e-4f, "and is off the cover, " + t);
+                }
+                if (p.Cover > 0.001f && p.Cover < 0.999f) Assert.AreEqual(1f, p.HandToCover, 1e-4f, "the cover moves in the hand, " + t);
+                if (p.MagazineAway > 0f) Assert.Greater(p.MagazineSlide, 0.9f, "carried off only once it is clear of the tray, " + t);
+            }
+            Assert.AreEqual(1f, ViewModelTimeline.Reload(0.5f, true, empty, false, true).MagazineAway, 1e-4f, "changed out of view");
+            foreach (float t in new[] { 0f, 1f })
+                foreach (float c in Channels(ViewModelTimeline.Reload(t, true, empty, false, true))) Assert.AreEqual(0f, c);
+        }
+
+        [Test]
+        public void ABeltGunThatRanDryIsCockedBeforeItsCoverIsLifted()
+        {
+            Assert.AreEqual(1f, ViewModelTimeline.Reload(0.01f, true, true, false, true).BoltOpen, 1e-4f, "still forward, as the last shot left it");
+            Assert.AreEqual(0f, ViewModelTimeline.Reload(ViewModelTimeline.CoverLift, true, true, false, true).BoltOpen, 1e-4f);
+            Assert.AreEqual(0f, ViewModelTimeline.Reload(0.01f, true, false, false, true).BoltOpen, "with rounds left it is cocked already");
         }
 
         [Test]

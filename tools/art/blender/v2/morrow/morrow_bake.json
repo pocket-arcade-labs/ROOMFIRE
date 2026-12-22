@@ -1,0 +1,131 @@
+{
+ "name": "MorrowM60R",
+ "about": "MorrowM60R (M60-pattern machine gun) v2: bake_masks.py and compose.py config. partmake.py fills @BUILD@ with the build folder (build.py --out). Points are Unity model space in mm (x right, y up, z forward, origin on the trigger blade): model = (pack Y, pack Z + 35, pack X - 376), pack = docs/art/reference/MorrowM60R/dimensions.json (X forward from the butt, Z up from the bore).",
+ "low": {
+  "path": "@BUILD@/bake.blend",
+  "objects": "_low",
+  "to_model": [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
+  "offset_mm": [0, 0, 0]
+ },
+ "high": {
+  "path": "@BUILD@/bake.blend",
+  "objects": "_high",
+  "to_low": "none"
+ },
+ "rig": "@BUILD@/root/Assets/Roomfire/Art/Weapons/MorrowM60R/MorrowM60R.rig.json",
+ "finishes": "tools/art/texture/finishes.json",
+ "hands": {
+  "poses": "Assets/Roomfire/Art/Hands/HandPoses.json",
+  "fbx": "Assets/Roomfire/Art/Hands/FPHands.fbx",
+  "rig": "Assets/Roomfire/Art/Hands/FPHands.rig.json",
+  "weights": {
+   "grip_R": 1.0,
+   "support_L": 1.0
+  },
+  "near_mm": 1.5,
+  "far_mm": 7.0
+ },
+ "bake": {
+  "cage_mm": 0.9,
+  "max_ray_mm": 6.0,
+  "ao_mm": [1.5, 6.0, 25.0],
+  "thickness_mm": 10.0,
+  "edge_deg": 20.0,
+  "edge_max_mm": 8.0
+ },
+ "compose": {
+  "seed": 6,
+  "axes": {
+   "default": [0, 0, 1],
+   "trigger": [0, -1, 0],
+   "grip": [0, -0.94, 0.34],
+   "magazine": [0, -1, 0],
+   "buttplate": [0, 1, 0],
+   "shoulder_rest": [0, 1, 0],
+   "leaf": [0, 1, 0],
+   "slide": [1, 0, 0],
+   "rear_sight": [0, 1, 0],
+   "front_sight": [0, 1, 0],
+   "swivel": [0, 1, 0],
+   "housing": [0, 0, 1]
+  },
+  "zones": [],
+  "carbon": [
+   {"name": "feed way: under the cover, round the belt", "a": [0, 48, -78], "b": [0, 48, 30], "radius_mm": 24, "strength": 0.5},
+   {"name": "flash hider: slots and mouth", "a": [0, 35, 655], "b": [0, 35, 729], "radius_mm": 12, "strength": 0.9},
+   {"name": "gas cylinder's front", "a": [0, 6, 516], "b": [0, 6, 577], "radius_mm": 13, "strength": 0.5}
+  ],
+  "oil": [
+   {"name": "bolt", "a": [0, 35, -172], "b": [0, 35, -78], "radius_mm": 14, "strength": 0.5, "parts": ["bolt_carrier"]},
+   {"name": "feed way", "a": [0, 40, -50], "b": [0, 40, 28], "radius_mm": 14, "strength": 0.35, "parts": ["tray", "receiver"]}
+  ],
+  "rub": [
+   {"name": "feed cover's free end, lifted and slapped shut by hand", "a": [-24, 68, -150], "b": [24, 68, -126], "radius_mm": 20, "parts": ["feed_cover"], "strength": 0.9},
+   {"name": "feed cover's edges", "parts": ["feed_cover"], "strength": 0.7},
+   {"name": "feed cover's inner plate", "parts": ["feed_plate"], "strength": 0.6},
+   {"name": "tunnel behind the cover", "parts": ["tunnel"], "strength": 0.45},
+   {"name": "receiver's sides and lower edges", "parts": ["receiver"], "strength": 0.5},
+   {"name": "tray's lip and hanger: belts dragged over, bandoleers hung", "parts": ["tray"], "strength": 0.95},
+   {"name": "links", "parts": ["links"], "strength": 0.6},
+   {"name": "rear sight's ears and base", "parts": ["rear_sight"], "strength": 0.6},
+   {"name": "sight leaf and its slide", "parts": ["leaf", "slide"], "strength": 0.5},
+   {"name": "cocking handle, pulled by hand", "parts": ["charging_handle"], "strength": 0.95, "polish": true},
+   {"name": "trigger guard", "parts": ["housing"], "strength": 0.7},
+   {"name": "trigger's face", "parts": ["trigger"], "strength": 0.6},
+   {"name": "the pistol grip, the firing hand", "a": [0, -33, -66], "b": [0, -92, -72], "radius_mm": 28, "parts": ["grip"], "strength": 0.9, "polish": true},
+   {"name": "forearm, the support hand", "a": [0, -14, 180], "b": [0, -14, 290], "radius_mm": 36, "parts": ["forearm"], "strength": 0.6, "polish": true},
+   {"name": "forearm's steel: rails and end plates", "parts": ["liner"], "strength": 0.6},
+   {"name": "barrel shield (carried by it, laid on it)", "parts": ["shield"], "strength": 0.6},
+   {"name": "sling swivel", "parts": ["swivel"], "strength": 0.9},
+   {"name": "barrel and its clamps", "parts": ["barrel"], "strength": 0.4},
+   {"name": "gas cylinder", "parts": ["gas"], "strength": 0.5},
+   {"name": "flash hider's mouth", "a": [0, 35, 714], "b": [0, 35, 729], "radius_mm": 13, "parts": ["flash_hider"], "strength": 1.0},
+   {"name": "flash hider's length", "parts": ["flash_hider"], "strength": 0.45},
+   {"name": "front sight", "parts": ["front_sight"], "strength": 0.7},
+   {"name": "bipod's yoke", "parts": ["yoke"], "strength": 0.6},
+   {"name": "bipod's feet, set down on stone", "a": [-22, -18, 374], "b": [22, -18, 374], "radius_mm": 18, "parts": ["legs"], "strength": 1.0},
+   {"name": "bipod's legs and sheet", "parts": ["legs"], "strength": 0.75},
+   {"name": "carrying handle's arm", "parts": ["carry_handle"], "strength": 0.8},
+   {"name": "carrying handle's grip", "parts": ["carry_grip"], "strength": 0.8, "polish": true},
+   {"name": "butt plate", "parts": ["buttplate"], "strength": 1.0},
+   {"name": "shoulder rest", "parts": ["shoulder_rest"], "strength": 0.9},
+   {"name": "heel and toe of the butt", "a": [0, 86, -360], "b": [0, -60, -330], "radius_mm": 24, "parts": ["stock"], "strength": 0.7},
+   {"name": "comb, the cheek", "a": [0, 76, -340], "b": [0, 74, -290], "radius_mm": 22, "parts": ["stock"], "strength": 0.4, "polish": true}
+  ],
+  "markings": [
+   {"text": "MORROW M60R", "center": [1, 77.67, -100], "right": [1, 0, 0], "up": [0, 0.052, 0.9986], "height_mm": 2.5, "depth_mm": 0.12, "parts": ["feed_cover"], "reach_mm": 3},
+   {"text": "CAL 7.62 LINK", "center": [1, 77.2, -109], "right": [1, 0, 0], "up": [0, 0.052, 0.9986], "height_mm": 2.2, "depth_mm": 0.12, "parts": ["feed_cover"], "reach_mm": 3},
+   {"text": "MR-20764", "center": [1, 76.74, -118], "right": [1, 0, 0], "up": [0, 0.052, 0.9986], "height_mm": 2.2, "depth_mm": 0.12, "parts": ["feed_cover"], "reach_mm": 3}
+  ],
+  "font": "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf",
+  "roughness": {
+   "phosphate": 0.72,
+   "paint_baked": 0.4
+  },
+  "crest": [
+   {
+    "_why": "handling polish on the convex edges: a dark finish shows its form on a phone by these speculars (as on the other rebuilt weapons)",
+    "parts": ["receiver", "tray", "housing", "rear_sight", "liner", "shield", "barrel", "gas", "flash_hider", "front_sight", "yoke", "legs", "carry_handle", "buttplate", "shoulder_rest", "charging_handle"],
+    "band_mm": [1.0, 2.2],
+    "rough_delta": 0.14,
+    "lift": 0.5,
+    "lift_to": 0.1,
+    "strength": 0.9
+   }
+  ],
+  "dust": {
+   "stock": 0.5,
+   "forearm": 0.6,
+   "grip": 0.5,
+   "magazine": 0.7
+  },
+  "finish_patch": {
+   "_doc": "The machine gun's parkerising is the darker variant (finishes.json: phosphate x0.85).",
+   "phosphate": {
+    "albedo_linear": {
+     "target_rgb": [0.052, 0.0525, 0.0525]
+    }
+   }
+  }
+ }
+}

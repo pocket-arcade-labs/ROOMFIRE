@@ -5,7 +5,7 @@ namespace Roomfire.Weapons
 {
     /// <summary>
     /// Procedural first-person animation, no Animator and no clips (DECISIONS 88): idle breathing,
-    /// fire (bolt carrier cycle or pump, trigger, trigger finger), reload (magazine, charging handle, bolt catch
+    /// fire (bolt carrier cycle or pump, trigger, trigger finger), reload (magazine, charging handle, bolt catch, feed cover
     /// and hands on a weapon built in parts; a dip with the support hand away on the others), inspect
     /// and the aim transition. Timing comes from <see cref="ViewModelTimeline"/>, sizes from the
     /// weapon's <see cref="WeaponAnimProfile"/>, moving parts from <see cref="WeaponDefinition.Parts"/>.
@@ -21,6 +21,8 @@ namespace Roomfire.Weapons
         /// out of the view (raised, it filled the screen in the review renders).
         /// </summary>
         public const float ChargeLower = 0.8f;
+        /// <summary>The support hand holds a feed cover this far behind its hinge (metres): the hand rides that point.</summary>
+        public const float CoverGrab = 0.18f;
 
         private struct Part
         {
@@ -40,7 +42,7 @@ namespace Roomfire.Weapons
         private static readonly WeaponPart[] NoParts = new WeaponPart[0];
         private Part[] _parts = new Part[0];
         private int _magazine = -1, _bolt = -1, _charge = -1, _trigger = -1, _catch = -1, _release = -1, _dust = -1, _barrel = -1;
-        private int _forend = -1, _pumpBolt = -1, _elevator = -1;
+        private int _forend = -1, _pumpBolt = -1, _elevator = -1, _cover = -1;
 
         private float _lastShot = -100f;
         private float _inspectStart = -100f;
@@ -65,6 +67,10 @@ namespace Roomfire.Weapons
         public Vector3 MagazineDisplacement { get; private set; }
         /// <summary>Charging handle displacement this frame, weapon model space.</summary>
         public Vector3 ChargeDisplacement { get; private set; }
+        /// <summary>Displacement of the feed cover's free end this frame, weapon model space (the hand that lifts it follows).</summary>
+        public Vector3 CoverDisplacement { get; private set; }
+        /// <summary>A belt-fed gun with a feed cover that opens: its reload is the belt's (ViewModelTimeline).</summary>
+        public bool BeltFed => _cover >= 0 && PartsReload;
         /// <summary>Forend displacement this frame, weapon model space (the support hand rides it).</summary>
         public Vector3 ForendDisplacement { get; private set; }
         /// <summary>0..1: how free the support hand is to leave the forend; 0 while it works the pump after a shot.</summary>
@@ -95,7 +101,7 @@ namespace Roomfire.Weapons
         public void Bind(WeaponDefinition def, GameObject model, bool hasArt)
         {
             _magazine = _bolt = _charge = _trigger = _catch = _release = _dust = _barrel = -1;
-            _forend = _pumpBolt = _elevator = -1;
+            _forend = _pumpBolt = _elevator = _cover = -1;
             _pump = 0f;
             ForendDisplacement = Vector3.zero;
             SupportFree = 1f;
@@ -142,6 +148,7 @@ namespace Roomfire.Weapons
                     case "forend": _forend = n; break;
                     case "bolt": _pumpBolt = n; break;     // rides the forend's stroke, does not cycle by itself
                     case "elevator": _elevator = n; break;
+                    case "feed_cover": _cover = n; break;
                     default: continue; // a part nothing drives (selector): left at rest
                 }
                 parts[n++] = part;
@@ -187,7 +194,7 @@ namespace Roomfire.Weapons
             // The bolt stays locked back after the last round until a reload (or a refill) puts one in.
             if (_boltLocked && !_weapon.IsReloading && _weapon.AmmoInMag > 0) _boltLocked = false;
 
-            var r = _weapon.IsReloading ? ViewModelTimeline.Reload(_weapon.ReloadProgress, PartsReload, _reloadEmpty, _forend >= 0) : default;
+            var r = _weapon.IsReloading ? ViewModelTimeline.Reload(_weapon.ReloadProgress, PartsReload, _reloadEmpty, _forend >= 0, BeltFed) : default;
             Reload = r;
             Trigger = ViewModelTimeline.TriggerSqueeze(sinceShot);
             if (_forend >= 0)
@@ -229,6 +236,8 @@ namespace Roomfire.Weapons
             Vector3 magAxis = _magazine >= 0 ? _parts[_magazine].AxisModel : Vector3.down;
             MagazineDisplacement = magAxis * (magTravel * r.MagazineSlide) + a.MagazineAwayOffset * r.MagazineAway;
             ChargeDisplacement = _charge >= 0 ? _parts[_charge].AxisModel * (_parts[_charge].Travel * r.Charge) : Vector3.zero;
+            Vector3 lid = Vector3.back * CoverGrab;
+            CoverDisplacement = _cover >= 0 ? Quaternion.AngleAxis(_parts[_cover].Travel * r.Cover, _parts[_cover].AxisModel) * lid - lid : Vector3.zero;
         }
 
         /// <summary>Moves the weapon's parts to this frame's channels.</summary>
@@ -253,6 +262,7 @@ namespace Roomfire.Weapons
             if (_catch >= 0) Move(_catch, boltCatch);
             if (_release >= 0) Move(_release, r.MagRelease);
             if (_dust >= 0) Move(_dust, _dustOpen);
+            if (_cover >= 0) Move(_cover, r.Cover);
             if (_forend >= 0)
             {
                 Move(_forend, _pump);

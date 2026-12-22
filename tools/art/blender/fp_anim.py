@@ -33,6 +33,14 @@ CHARGE_PULL_START, CHARGE_PULLED, CHARGE_RELEASE, CHARGE_HOME = 0.71, 0.76, 0.78
 CHARGE_HAND_OFF, CHARGE_HAND_HOME = 0.84, 0.94
 CHARGE_LOWER = 0.8                      # WeaponAnimator.ChargeLower
 PARTS_LOWER_START, PARTS_LOWER_END = 0.66, 0.84
+BELT_COCK_START, BELT_COCKED = 0.03, 0.07
+COVER_HAND_START, COVER_HAND_ON, COVER_LIFT, COVER_UP = 0.02, 0.11, 0.12, 0.21
+BELT_HAND_ON, BELT_OUT_START, BELT_OUT_END = 0.31, 0.33, 0.41
+BELT_AWAY_START, BELT_AWAY_OUT, BELT_AWAY_BACK, BELT_AWAY_END = 0.40, 0.48, 0.52, 0.60
+BELT_IN_START, BELT_SEATED = 0.60, 0.68
+COVER_HAND_BACK, COVER_DROP, COVER_SHUT = 0.765, 0.775, 0.835
+COVER_HAND_OFF, BELT_HAND_HOME = 0.855, 0.97
+COVER_GRAB = 0.18                       # WeaponAnimator.CoverGrab
 PUMP_BACK_START, PUMP_BACK, PUMP_FORWARD_START, PUMP_HOME = 0.26, 0.39, 0.44, 0.55      # seconds after a shot
 PUMP_EJECT = 0.37
 RELOAD_PUMP_AT, PUMP_SHELLS_END = 0.76, 0.58
@@ -63,9 +71,9 @@ def spike(t, c, w):
     return 0.0 if x <= 0 else x * x
 
 
-def reload(t, parts, empty, pump=False):
+def reload(t, parts, empty, pump=False, belt=False):
     p = dict(weapon=0.0, kick=0.0, hand_to_mag=0.0, hand_to_charge=0.0, hand_away=0.0, mag_slide=0.0,
-             mag_away=0.0, mag_release=0.0, charge=0.0, bolt_open=0.0, bolt_catch=0.0, pump=0.0)
+             mag_away=0.0, mag_release=0.0, charge=0.0, bolt_open=0.0, bolt_catch=0.0, pump=0.0, cover=0.0, hand_to_cover=0.0)
     if t <= 0 or t >= 1:
         return p
     if pump and empty:
@@ -78,6 +86,19 @@ def reload(t, parts, empty, pump=False):
         p["weapon"] = ramp(t, 0.06, 0.24) * (1 - ramp(t, 0.76, 0.94))
         p["hand_away"] = window(t, 0, 0.16, 0.84, 1)
         p["kick"] = spike(t, 0.30, 0.06) * -0.5 - 0.6 * window(t, 0.30, 0.38, 0.56, 0.64) + spike(t, 0.64, 0.06)
+        return p
+    if belt:
+        p["weapon"] = ramp(t, 0, 0.12) * (1 - ramp(t, COVER_SHUT, BELT_HAND_HOME))
+        p["hand_to_cover"] = (window(t, COVER_HAND_START, COVER_HAND_ON, COVER_UP, BELT_HAND_ON)
+                              + window(t, BELT_SEATED, COVER_HAND_BACK, COVER_HAND_OFF, BELT_HAND_HOME))
+        p["hand_to_mag"] = window(t, COVER_HAND_ON, COVER_UP, COVER_HAND_BACK, COVER_SHUT)
+        p["cover"] = window(t, COVER_LIFT, COVER_UP, COVER_DROP, COVER_SHUT)
+        p["mag_slide"] = ramp(t, BELT_OUT_START, BELT_OUT_END) * (1 - ramp(t, BELT_IN_START, BELT_SEATED))
+        p["mag_away"] = window(t, BELT_AWAY_START, BELT_AWAY_OUT, BELT_AWAY_BACK, BELT_AWAY_END)
+        p["kick"] = (spike(t, COVER_UP, 0.04) * -0.3 + spike(t, BELT_OUT_START + 0.02, 0.05) * -0.5
+                     + spike(t, BELT_SEATED, 0.05) * 0.7 + spike(t, COVER_SHUT, 0.05) * 0.9)
+        if empty:
+            p["bolt_open"] = 1 - ramp(t, BELT_COCK_START, BELT_COCKED)
         return p
     p["weapon"] = ramp(t, 0, 0.14) * (1 - ramp(t, PARTS_LOWER_START, PARTS_LOWER_END))
     p["mag_release"] = window(t, MAG_RELEASE_AT, MAG_RELEASE_AT + 0.03, MAG_OUT_START + 0.04, MAG_OUT_START + 0.07)
@@ -156,7 +177,8 @@ class State:
         self.parts = {p["name"]: p for p in parts if p.get("move")}
         self.parts_reload = "magazine" in self.parts and ("bolt_carrier" in self.parts or "slide" in self.parts)
         pump_gun = "forend" in self.parts
-        self.r = (reload(t, self.parts_reload, kind == "reload-empty", pump_gun) if kind.startswith("reload")
+        self.belt = "feed_cover" in self.parts and self.parts_reload
+        self.r = (reload(t, self.parts_reload, kind == "reload-empty", pump_gun, self.belt) if kind.startswith("reload")
                   else reload(-1, False, False))
         # a pump gun's stroke after a shot (ViewModelTimeline.PumpStroke at the shotgun's own rate)
         self.pump = self.r["pump"]
@@ -196,6 +218,14 @@ class State:
         ax = np.array(c["axis"], float)
         return ax / np.linalg.norm(ax) * c["travel"] * self.r["charge"]
 
+    def cover_displacement(self):
+        """The feed cover's free end, COVER_GRAB behind the hinge (WeaponAnimator.CoverDisplacement)."""
+        c = self.parts.get("feed_cover")
+        if c is None:
+            return np.zeros(3)
+        lid = np.array([0.0, 0.0, -COVER_GRAB])
+        return axis_angle(c["axis"], c["travel"] * self.r["cover"]) @ lid - lid
+
     def part_amounts(self):
         """Amount (0..1 of travel) per moving part, as WeaponAnimator.ApplyParts sets them."""
         r = self.r
@@ -206,7 +236,8 @@ class State:
         unlock = min(1.0, bolt * slide["travel"] / barrel["travel"]) if barrel and slide else 0.0
         return {"bolt_carrier": bolt, "slide": bolt, "barrel": unlock, "charging_handle": r["charge"], "trigger": self.trigger,
                 "bolt_catch": r["bolt_catch"], "slide_stop": r["bolt_catch"], "mag_release": r["mag_release"],
-                "dust_cover": 1.0 if self.kind != "inspect" else 0.0, "forend": self.pump, "bolt": self.pump, "elevator": self.pump}
+                "dust_cover": 1.0 if self.kind != "inspect" else 0.0, "forend": self.pump, "bolt": self.pump, "elevator": self.pump,
+                "feed_cover": r["cover"]}
 
     def part_transform(self, name):
         """(3x3 rotation, translation) of a part in model space: x -> R x + t."""
@@ -233,6 +264,8 @@ class State:
                 return self.magazine_displacement()
             if f == "charging_handle":
                 return self.charge_displacement()
+            if f == "feed_cover":
+                return self.cover_displacement()
             return np.zeros(3)
 
         # Without moving parts the support hand goes to its magazine pose (follows nothing) while HandAway
@@ -242,7 +275,7 @@ class State:
             if base is None:
                 continue
             wb = to_mag if (side == "L" and mag) else 0.0
-            wc = r["hand_to_charge"] if (side == "L" and charge) else 0.0
+            wc = max(r["hand_to_charge"], r["hand_to_cover"]) if (side == "L" and charge) else 0.0
             fa = "forearm_" + side
             forearm = np.array(base["bones"][fa]["position"], float)
             if wb > 0:
@@ -250,7 +283,7 @@ class State:
             if wc > 0:
                 forearm = forearm + (np.array(charge["bones"][fa]["position"]) + follow(charge) - forearm) * wc
             if side == "L":
-                forearm = forearm + a["hand_arc"] * (math.sin(wb * math.pi) + math.sin(wc * math.pi))
+                forearm = forearm + a["hand_arc"] * (math.sin(wb * math.pi) * (1 - wc) + math.sin(wc * math.pi))
                 if not mag:
                     forearm = forearm + a["hand_away"] * to_mag
                 forearm = forearm + self.forend_displacement() * (1 - wb)

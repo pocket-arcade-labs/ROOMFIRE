@@ -39,6 +39,10 @@ namespace Roomfire.Core
         public float BoltOpen;
         /// <summary>Bolt catch up (holding the bolt open).</summary>
         public float BoltCatch;
+        /// <summary>A belt-fed gun's feed cover, 0 shut, 1 fully up.</summary>
+        public float Cover;
+        /// <summary>Support hand on to the feed cover (applied after <see cref="HandToMagazine"/>, as the charging handle's is).</summary>
+        public float HandToCover;
     }
 
     /// <summary>The weapon's inspect turn at one instant. Both hands stay on the weapon throughout.</summary>
@@ -73,6 +77,15 @@ namespace Roomfire.Core
         public const float ChargeHandStart = 0.62f, ChargeHandOn = 0.70f;
         public const float ChargePullStart = 0.71f, ChargePulled = 0.76f, ChargeRelease = 0.78f, ChargeHome = 0.80f;
         public const float ChargeHandOff = 0.84f, ChargeHandHome = 0.94f;
+        // A belt-fed gun's reload (fractions of it): cocked first if it ran dry, cover up, the old belt off to the
+        // left, a full one hung and laid in, cover shut.
+        public const float BeltCockStart = 0.03f, BeltCocked = 0.07f;
+        public const float CoverHandStart = 0.02f, CoverHandOn = 0.11f, CoverLift = 0.12f, CoverUp = 0.21f;
+        public const float BeltHandOn = 0.31f, BeltOutStart = 0.33f, BeltOutEnd = 0.41f;
+        public const float BeltAwayStart = 0.40f, BeltAwayOut = 0.48f, BeltAwayBack = 0.52f, BeltAwayEnd = 0.60f;
+        public const float BeltInStart = 0.60f, BeltSeated = 0.68f;
+        public const float CoverHandBack = 0.765f, CoverDrop = 0.775f, CoverShut = 0.835f;
+        public const float CoverHandOff = 0.855f, BeltHandHome = 0.97f;
         // The pump, in seconds after a shot, on the strokes heard in the shotgun's shot (tools/audio/weapons.py):
         // back, the hull thrown at the end of the stroke, home. Inside the 0.75 s between two shots.
         public const float PumpBackStart = 0.26f, PumpBack = 0.39f, PumpForwardStart = 0.44f, PumpHome = 0.55f;
@@ -114,9 +127,10 @@ namespace Roomfire.Core
         /// (or leaves the view to fetch one) as the reload starts and comes back as it ends.
         /// <paramref name="empty"/>: the magazine was empty, so the bolt is locked back and is released
         /// with the charging handle. <paramref name="pump"/>: a pump gun, which ends an empty reload with one
-        /// stroke of its forend. Outside 0..1 every channel is 0 (the weapon at rest).
+        /// stroke of its forend. <paramref name="belt"/>: a belt-fed gun with a feed cover that opens. Outside
+        /// 0..1 every channel is 0 (the weapon at rest).
         /// </summary>
-        public static ReloadPose Reload(float t, bool parts, bool empty, bool pump = false)
+        public static ReloadPose Reload(float t, bool parts, bool empty, bool pump = false, bool belt = false)
         {
             var p = new ReloadPose();
             if (t <= 0f || t >= 1f) return p;
@@ -141,6 +155,24 @@ namespace Roomfire.Core
                 // the new one seats; held still, the frames from 0.3 to 0.75 were all the same. 0.6 of the
                 // kick: the full kick brought the MorrowM60R's support sleeve end to 21 px outside the frame.
                 p.Kick = Spike(t, 0.30f, 0.06f) * -0.5f - 0.6f * Window(t, 0.30f, 0.38f, 0.56f, 0.64f) + Spike(t, 0.64f, 0.06f);
+                return p;
+            }
+
+            if (belt)
+            {
+                // The hand lifts the cover by its free end, goes to the bandoleer, takes it off with its belt,
+                // brings a full one, and comes back to shut the cover. The cover stays up while the belt moves.
+                // An open-bolt gun that ran dry has its bolt forward; it is cocked before the cover is lifted.
+                p.Weapon = Ramp(t, 0f, 0.12f) * (1f - Ramp(t, CoverShut, BeltHandHome));
+                p.HandToCover = Window(t, CoverHandStart, CoverHandOn, CoverUp, BeltHandOn)
+                                + Window(t, BeltSeated, CoverHandBack, CoverHandOff, BeltHandHome);
+                p.HandToMagazine = Window(t, CoverHandOn, CoverUp, CoverHandBack, CoverShut);
+                p.Cover = Window(t, CoverLift, CoverUp, CoverDrop, CoverShut);
+                p.MagazineSlide = Ramp(t, BeltOutStart, BeltOutEnd) * (1f - Ramp(t, BeltInStart, BeltSeated));
+                p.MagazineAway = Window(t, BeltAwayStart, BeltAwayOut, BeltAwayBack, BeltAwayEnd);
+                p.Kick = Spike(t, CoverUp, 0.04f) * -0.3f + Spike(t, BeltOutStart + 0.02f, 0.05f) * -0.5f
+                         + Spike(t, BeltSeated, 0.05f) * 0.7f + Spike(t, CoverShut, 0.05f) * 0.9f;
+                if (empty) p.BoltOpen = 1f - Ramp(t, BeltCockStart, BeltCocked);
                 return p;
             }
 

@@ -181,8 +181,10 @@ namespace Roomfire.Weapons
             if (_support == null) return;
             float toMag = _magazine != null ? (anim.PartsReload ? r.HandToMagazine : r.HandAway) : 0f;
             toMag *= anim.SupportFree;
-            float toCharge = _charge != null ? r.HandToCharge : 0f;
-            Vector3 arc = a.HandArc * (Mathf.Sin(toMag * Mathf.PI) + Mathf.Sin(toCharge * Mathf.PI));
+            // The third pose is a charging handle's, or on a belt-fed gun its feed cover's. While the hand is on
+            // it the magazine blend under it changes unseen, so it must not bow the hand off the part it holds.
+            float toCharge = _charge != null ? Mathf.Max(r.HandToCharge, r.HandToCover) : 0f;
+            Vector3 arc = a.HandArc * (Mathf.Sin(toMag * Mathf.PI) * (1f - toCharge) + Mathf.Sin(toCharge * Mathf.PI));
             Vector3 away = _magazine == null ? a.HandAwayOffset * (anim.PartsReload ? r.HandToMagazine : r.HandAway) : Vector3.zero;
             // On a pump gun the hand works the forend: it rides with it while it holds it.
             away += anim.ForendDisplacement * (1f - toMag);
@@ -227,6 +229,7 @@ namespace Roomfire.Weapons
             if (anim == null || string.IsNullOrEmpty(pose.Follows)) return Vector3.zero;
             if (pose.Follows == "magazine") return anim.MagazineDisplacement;
             if (pose.Follows == "charging_handle") return anim.ChargeDisplacement;
+            if (pose.Follows == "feed_cover") return anim.CoverDisplacement;
             return Vector3.zero;
         }
     }

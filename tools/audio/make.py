@@ -48,6 +48,8 @@ def sounds():
         for part, make, level in (("magout", weapons.mag_out, -17), ("magin", weapons.mag_in, -12), ("boltback", weapons.bolt_back, -15), ("bolthome", weapons.bolt_home, -11), ("dry", weapons.dry, -15)):
             out[f"{part}_{name}"] = ((lambda make=make, cls=cls: make(cls)), level)
     takes("shellin", weapons.shell_in, 3, -14)
+    out["coveropen"] = (weapons.cover_open, -15)
+    out["covershut"] = (weapons.cover_shut, -10)
     out["pump"] = (lambda: dsp.at(0.5, [(0, weapons.pump(dsp.rng("pump"), 0).mean(1), 1), (0.17, weapons.pump(dsp.rng("pump"), 1).mean(1), 1)]), -9)
     takes("casing", weapons.casing, 4, -27)
     takes("shell", lambda i: weapons.casing(i, True), 2, -25)

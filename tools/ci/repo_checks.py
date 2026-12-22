@@ -444,11 +444,12 @@ def anim_mirror_errors():
         for part in m.group(1).split(","):
             name, val = part.split("=")
             cs_consts[name.strip()] = float(val.strip().rstrip("f"))
-    m = re.search(r"public const float ChargeLower\s*=\s*([\d.]+)f", animator)
-    if m:
-        cs_consts["ChargeLower"] = float(m.group(1))
-    else:
-        errors.append(f"{WEAPON_ANIMATOR_CS}: no const ChargeLower")
+    for name in ("ChargeLower", "CoverGrab"):
+        m = re.search(rf"public const float {name}\s*=\s*([\d.]+)f", animator)
+        if m:
+            cs_consts[name] = float(m.group(1))
+        else:
+            errors.append(f"{WEAPON_ANIMATOR_CS}: no const {name}")
     for name, val in cs_consts.items():
         py = _snake(name)
         if py not in consts:
