@@ -1,5 +1,6 @@
 using System.IO;
 using Roomfire.Core;
+using Roomfire.Effects;
 using Roomfire.Enemies;
 using Roomfire.Weapons;
 using UnityEditor;
@@ -47,6 +48,7 @@ namespace Roomfire.EditorTools
             ConfigAssets();
             WeaponArt();
             EnemyArt();
+            EffectArt();
             AlwaysIncludedShaders();
             Scenes();
             AssetDatabase.SaveAssets();
@@ -74,6 +76,7 @@ namespace Roomfire.EditorTools
             UiV2Assets();
             ConfigAssets();
             EnemyArt();
+            EffectArt();
             GraphicsSettings.defaultRenderPipeline = was;
             for (int i = 0; i < QualitySettings.names.Length; i++)
             {
@@ -95,7 +98,7 @@ namespace Roomfire.EditorTools
 
         private static void Folders()
         {
-            foreach (var f in new[] { "Scenes", "Data", "Data/Weapons", "Data/Enemies", "Settings", "Resources", "Resources/UI", "Resources/" + ViewArtFolder })
+            foreach (var f in new[] { "Scenes", "Data", "Data/Weapons", "Data/Enemies", "Settings", "Resources", "Resources/UI", "Resources/Generated", "Resources/" + ViewArtFolder })
                 Directory.CreateDirectory(Path.Combine(Root, f));
             AssetDatabase.Refresh();
         }
@@ -604,30 +607,87 @@ namespace Roomfire.EditorTools
                     Debug.LogError("[ROOMFIRE] " + fbx + " or its definition is missing; Defend the Room cannot start without it.");
                     continue;
                 }
-                var mat = AssetDatabase.LoadAssetAtPath<Material>(at + ".mat");
-                if (mat == null)
-                {
-                    mat = new Material(Shader.Find(RuntimeMaterials.LitShader)) { name = art };
-                    AssetDatabase.CreateAsset(mat, at + ".mat");
-                }
-                mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(at + "_BaseColor.png"));
-                mat.SetColor("_BaseColor", Color.white);
-                mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(at + "_Normal.png"));
-                var surface = AssetDatabase.LoadAssetAtPath<Texture2D>(at + "_MetallicSmoothness.png"); // occlusion in green
-                mat.SetTexture("_MetallicGlossMap", surface);
-                mat.SetTexture("_OcclusionMap", surface);
-                mat.SetFloat("_Smoothness", DroneSmoothness);
-                mat.SetFloat("_SmoothnessTextureChannel", 0f);
-                mat.SetFloat("_OcclusionStrength", 1f);
-                mat.EnableKeyword("_NORMALMAP");
-                mat.EnableKeyword("_METALLICSPECGLOSSMAP");
-                mat.EnableKeyword("_OCCLUSIONMAP");
-                EditorUtility.SetDirty(mat);
-
-                Remap(fbx, (art, mat), ("DroneSensor", sensor), ("DroneCore", core));
+                Remap(fbx, (art, BakedLit(at)), ("DroneSensor", sensor), ("DroneCore", core));
                 def.Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
                 EditorUtility.SetDirty(def);
             }
+        }
+
+        /// <summary>Stock URP Lit from the maps tools/art/blender/drones baked next to <paramref name="at"/> (no extension).</summary>
+        private static Material BakedLit(string at)
+        {
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(at + ".mat");
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find(RuntimeMaterials.LitShader)) { name = Path.GetFileName(at) };
+                AssetDatabase.CreateAsset(mat, at + ".mat");
+            }
+            mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(at + "_BaseColor.png"));
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(at + "_Normal.png"));
+            var surface = AssetDatabase.LoadAssetAtPath<Texture2D>(at + "_MetallicSmoothness.png"); // occlusion in green
+            mat.SetTexture("_MetallicGlossMap", surface);
+            mat.SetTexture("_OcclusionMap", surface);
+            mat.SetFloat("_Smoothness", DroneSmoothness);
+            mat.SetFloat("_SmoothnessTextureChannel", 0f);
+            mat.SetFloat("_OcclusionStrength", 1f);
+            mat.EnableKeyword("_NORMALMAP");
+            mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+            mat.EnableKeyword("_OCCLUSIONMAP");
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>
+        /// The impact effects (tools/art/fx, DECISIONS 132): their materials, the armour plate a player loses
+        /// and the holder ImpactFx finds them in. Material assets, so their shaders are in every build.
+        /// </summary>
+        private static void EffectArt()
+        {
+            const string art = Root + "/Art/Fx/";
+            string at = Root + "/Resources/" + ImpactArt.ResourcePath + ".asset";
+            var holder = AssetDatabase.LoadAssetAtPath<ImpactArt>(at);
+            if (holder == null)
+            {
+                holder = ScriptableObject.CreateInstance<ImpactArt>();
+                AssetDatabase.CreateAsset(holder, at);
+            }
+            holder.Marks = EffectMaterial("ImpactMarks", "Roomfire/ImpactDecal", ("_MaskMap", art + "Impact_Mask.png"), ("_BumpMap", art + "Impact_Normal.png"));
+            holder.Puff = EffectMaterial("Puff", "Roomfire/FxParticle", ("_BaseMap", art + "Puff.png"));
+            holder.Spark = EffectMaterial("Spark", "Roomfire/FxParticle");
+            holder.Spark.SetFloat("_Glow", 1f);
+            holder.Bolt = EffectMaterial("Bolt", "Roomfire/FxParticle");
+            holder.Bolt.SetFloat("_Glow", 0.55f);
+            holder.Chip = EffectMaterial("Chip", "Roomfire/FxChip");
+            holder.Shard = EffectMaterial("Shard", "Roomfire/FxChip");
+            holder.Shard.SetFloat("_Gloss", 0.45f);
+            string plates = art + "Plates/Plates";
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(plates + ".fbx") == null) Debug.LogError("[ROOMFIRE] " + plates + ".fbx is missing: players lose no armour.");
+            else Remap(plates + ".fbx", ("Plates", BakedLit(plates)));
+            holder.Plates = AssetDatabase.LoadAssetAtPath<GameObject>(plates + ".fbx");
+            EditorUtility.SetDirty(holder);
+        }
+
+        private static Material EffectMaterial(string name, string shader, params (string Property, string Texture)[] maps)
+        {
+            string path = Root + "/Resources/Generated/" + name + ".mat";
+            var found = Shader.Find(shader);
+            if (found == null) throw new System.InvalidOperationException(shader + " is missing or does not compile");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(found) { name = name };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.shader = found;
+            foreach (var (property, texture) in maps)
+            {
+                var map = AssetDatabase.LoadAssetAtPath<Texture2D>(texture);
+                if (map == null) Debug.LogError("[ROOMFIRE] " + texture + " is missing (tools/art/fx)");
+                mat.SetTexture(property, map);
+            }
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         /// <summary>Lit has no specular anti-aliasing: at full smoothness the machined edges sparkle a room away.</summary>

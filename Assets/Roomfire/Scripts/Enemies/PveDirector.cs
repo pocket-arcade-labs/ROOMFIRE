@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Roomfire.CameraRig;
 using Roomfire.Core;
+using Roomfire.Effects;
 using Roomfire.Recording;
 using Roomfire.UI;
 using Roomfire.Weapons;
@@ -37,7 +38,7 @@ namespace Roomfire.Enemies
         public bool IsActive => _active;
         public event System.Action ExitRequested;
 
-        public void Init(GameConfig config, ArRig rig, WeaponRig weapon, PveHud hud, RoomScanner scanner, PostMatchFlow postMatch)
+        public void Init(GameConfig config, ArRig rig, WeaponRig weapon, PveHud hud, RoomScanner scanner, PostMatchFlow postMatch, ImpactFx fx)
         {
             _rig = rig;
             _weapon = weapon;
@@ -48,11 +49,8 @@ namespace Roomfire.Enemies
 
             _poolRoot = new GameObject("PvE").transform;
             _poolRoot.SetParent(transform, false);
-            _ctx = new PveContext { PlayerCamera = rig.WorldCamera.transform };
-            _ctx.Fx = EnemyFx.Create(_poolRoot);
+            _ctx = new PveContext { PlayerCamera = rig.WorldCamera.transform, Fx = fx, Debris = fx.Debris };
             _ctx.Projectiles = ProjectilePool.Create(_poolRoot, _ctx);
-            _ctx.Debris = DebrisField.Create(_poolRoot);
-            _ctx.Debris.Smoked += _ctx.Fx.Smoke;
             _ctx.OnKilled = OnEnemyKilled;
             _ctx.OnPlayerDamaged = OnPlayerDamaged;
             _ctx.OnHit = OnEnemyHit;
@@ -105,7 +103,7 @@ namespace Roomfire.Enemies
             if (_recording) { _postMatch.Cancel(); _recording = false; }
             _active = false;
             ClearField();
-            _ctx.Debris.Clear();
+            _ctx.Fx.Clear();
             _scanner.Stop();
             _hud.Hide();
             _weapon.Controller.Fired -= CountShot;
@@ -115,7 +113,7 @@ namespace Roomfire.Enemies
         private void Restart()
         {
             ClearField();
-            _ctx.Debris.Clear();
+            _ctx.Fx.Clear();
             _over = false;
             _hud.ShowPlaying();
             BeginRun();

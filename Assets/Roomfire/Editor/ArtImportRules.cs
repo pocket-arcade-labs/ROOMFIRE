@@ -47,6 +47,8 @@ namespace Roomfire.EditorTools
         public const string HandsRoot = ArtRoot + "Hands/";
         /// <summary>The PvE drones: their meshes stay readable, for bullet marks on the real surface (MeshTrace).</summary>
         public const string EnemiesRoot = ArtRoot + "Enemies/";
+        /// <summary>Atlases of the impact effects (tools/art/fx) lie right in here: data, not pictures, in cells that must not wrap (DECISIONS 132).</summary>
+        public const string EffectsRoot = ArtRoot + "Fx/";
         // App icons go to the OS launcher through Player Settings, not to the GPU: no art texture rule
         public const string AppIconRoot = ArtRoot + "AppIcon/";
         public const string LightingRoot = "Assets/Roomfire/Resources/Lighting/";
@@ -66,8 +68,9 @@ namespace Roomfire.EditorTools
         /// 1: models turned half a turn about y (DECISIONS 113).
         /// 2: normal maps ASTC 4x4 on phones, the detail normals a Texture2DArray (DECISIONS 119).
         /// 3: the drones' meshes readable (DECISIONS 130).
+        /// 4: the impact effects' atlases linear, clamped, with their alpha (DECISIONS 132).
         /// </summary>
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 4;
 
         private void OnPreprocessTexture()
         {
@@ -85,8 +88,10 @@ namespace Roomfire.EditorTools
             }
             string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
             ti.textureType = file.EndsWith("_Normal") ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            ti.sRGBTexture = !(file.EndsWith("_MetallicSmoothness") || file.EndsWith("_Occlusion") || file.EndsWith("_Normal"));
-            ti.alphaSource = file.EndsWith("_MetallicSmoothness") ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
+            bool effect = assetPath.StartsWith(EffectsRoot) && assetPath.IndexOf('/', EffectsRoot.Length) < 0;
+            ti.sRGBTexture = !(effect || file.EndsWith("_MetallicSmoothness") || file.EndsWith("_Occlusion") || file.EndsWith("_Normal"));
+            ti.alphaSource = file.EndsWith("_MetallicSmoothness") || (effect && !file.EndsWith("_Normal")) ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
+            if (effect) ti.wrapMode = TextureWrapMode.Clamp;
             ti.mipmapEnabled = true;
             ti.anisoLevel = 4;
             ti.maxTextureSize = 4096;
@@ -97,6 +102,7 @@ namespace Roomfire.EditorTools
                 s.maxTextureSize = 4096;
                 // tools/art/blender/v2/astc.py (shipped_blocks) reads this line for gate v2 and the composer
                 s.format = file.EndsWith("_Normal") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
+                if (effect && file.EndsWith("_Mask")) s.format = TextureImporterFormat.ASTC_4x4; // its depth is walked through
                 ti.SetPlatformTextureSettings(s);
             }
         }

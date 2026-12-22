@@ -142,9 +142,7 @@ namespace Roomfire.Enemies
                 point = hit.Point;
                 normal = hit.Normal;
             }
-            var marks = Roomfire.Weapons.ImpactDecals.Instance;
-            if (part != null && marks != null) marks.Mark(point, normal, part, true);
-            _ctx.Fx.Sparks(point, normal, weak);
+            _ctx.Fx.Metal(point, normal, hit.Direction, part, weak);
 
             _punch = (Time.time - _punchAt < 0.05f ? _punch : 0f) + hit.Damage;
             _punchAt = Time.time;
@@ -177,6 +175,8 @@ namespace Roomfire.Enemies
         private void Die(Vector3 point, Vector3 direction)
         {
             _ctx.Fx.Burst(transform.position, Kind == EnemyKind.Breacher ? 1.6f : Kind == EnemyKind.Warden ? 1f : 0.6f);
+            if (Kind != EnemyKind.Warden) // it falls from head height, already in pieces
+                _ctx.Fx.Scorch(new Vector3(transform.position.x, _ctx.FloorY, transform.position.z), Kind == EnemyKind.Breacher ? 1.25f : 0.8f);
             Break(point, direction, 2.4f + 2.4f * Mathf.Clamp01(_punch / 70f));
             _ctx.Killed(this);
         }

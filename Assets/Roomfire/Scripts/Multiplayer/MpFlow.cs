@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Roomfire.CameraRig;
 using Roomfire.Core;
+using Roomfire.Effects;
 using Roomfire.Recording;
 using Roomfire.UI;
 using Roomfire.Weapons;
@@ -49,6 +50,7 @@ namespace Roomfire.Multiplayer
         private GameConfig _config;
         private ArRig _rig;
         private WeaponRig _weapon;
+        private ImpactFx _fx;
         private MpHud _hud;
         private PostMatchFlow _postMatch;
         private HitConfirmAudio _confirmAudio;
@@ -96,8 +98,9 @@ namespace Roomfire.Multiplayer
         private readonly Vector3[] _ringScratch = new Vector3[RingPoints];
         private readonly Vector3[] _lineScratch = new Vector3[2];
 
-        public void Init(GameConfig config, ArRig rig, WeaponRig weapon, MpHud hud, PostMatchFlow postMatch)
+        public void Init(GameConfig config, ArRig rig, WeaponRig weapon, MpHud hud, PostMatchFlow postMatch, ImpactFx fx)
         {
+            _fx = fx;
             _postMatch = postMatch;
             _config = config;
             _rig = rig;
@@ -633,10 +636,21 @@ namespace Roomfire.Multiplayer
             string weapon = k.WeaponId > 0 && k.WeaponId < WeaponCatalog.DisplayNames.Length ? WeaponCatalog.DisplayNames[k.WeaponId] : "";
             string killer = k.KillerId == k.VictimId || k.KillerId >= NetSession.MaxPlayers ? "" : _session.NameOf(k.KillerId);
             bool mine = k.KillerId == _session.LocalPlayerId || k.VictimId == _session.LocalPlayerId;
-            _hud.PushFeed(killer.Length == 0 ? _session.NameOf(k.VictimId) + "  DOWN"
-                                             : killer + "   " + weapon.ToUpperInvariant() + "   " + _session.NameOf(k.VictimId), mine);
+            _hud.PushFeed(killer.Length == 0 ? _session.NameOf(k.VictimId) + " IS DOWN"
+                                             : killer + " [" + weapon.ToUpperInvariant() + "] " + _session.NameOf(k.VictimId), mine);
             if (k.VictimId == _session.LocalPlayerId) { _lastDeath = k; _haveLastDeath = true; }
+            else ShowDown(k);
             if (_recording && k.KillerId == _session.LocalPlayerId && k.VictimId != k.KillerId) _postMatch.Mark(MomentKind.Kill);
+        }
+
+        /// <summary>A player who goes down loses a plate of armour, seen on every phone but their own.</summary>
+        private void ShowDown(KillEvent k)
+        {
+            if (_fx == null || !_match.Remotes.TryGetValue(k.VictimId, out var victim) || !victim.Tracked) return;
+            Vector3 chest = Vector3.Lerp(victim.BodyBottom, victim.HeadTop, 0.74f);
+            Vector3 from = k.KillerId != _session.LocalPlayerId && _match.Remotes.TryGetValue(k.KillerId, out var killer) && killer.Tracked
+                ? killer.DevicePosition : _rig.WorldCamera.transform.position;
+            _fx.Down(chest, victim.DeviceForward, (chest - from).normalized, _fx.FloorY);
         }
 
         private void OnMatchEnded(MatchResult res)
@@ -964,17 +978,17 @@ namespace Roomfire.Multiplayer
             switch (kind)
             {
                 case Killstreak.RoomScan:
-                    _hud.PushFeed(name + "   ROOM SCAN", mine);
+                    _hud.PushFeed(name + " CALLED ROOM SCAN", mine);
                     _match.Views.TryGetValue(player, out var v);
                     _scanOwner = player;
                     _scanTeam = v.Team;
                     _scanUntil = Time.unscaledTime + Killstreaks.RoomScanSeconds;
                     break;
                 case Killstreak.Overcharge:
-                    _hud.PushFeed(name + "   OVERCHARGE", mine);
+                    _hud.PushFeed(name + " CALLED OVERCHARGE", mine);
                     break;
                 case Killstreak.SentryDrop:
-                    _hud.PushFeed(name + "   SENTRY", mine);
+                    _hud.PushFeed(name + " CALLED A SENTRY", mine);
                     for (int i = 0; i < MaxSentries; i++)
                     {
                         if (_sentryUntil[i] > Time.unscaledTime) continue;

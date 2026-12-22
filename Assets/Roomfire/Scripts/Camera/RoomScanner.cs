@@ -98,6 +98,25 @@ namespace Roomfire.CameraRig
             else BuildVirtualRoom();
         }
 
+        /// <summary>
+        /// Finds planes without a scan and without showing them (Cam Mode, matches): walls and floor for the
+        /// marks shots leave, and the height chips fall to.
+        /// </summary>
+        public void BeginQuiet()
+        {
+            Walls.Clear();
+            HasFloor = false;
+            IsReady = false;
+            _scanning = false;
+            _nextPoll = 0f;
+            if (_planes != null)
+            {
+                SetPlanesVisible(false);
+                _planes.enabled = true;
+            }
+            else BuildVirtualRoom();
+        }
+
         /// <summary>Stops showing scan surfaces. Detection keeps running so walls found later still count.</summary>
         public void EndScan()
         {

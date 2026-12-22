@@ -20,6 +20,7 @@ namespace Roomfire
         public const int DebrisFloor = 25;
 
         public const int ViewModelMask = 1 << ViewModel;
-        public const int HitscanMask = (1 << PlayerHitbox) | (1 << Enemy) | (1 << Room);
+        public const int PlayerMask = 1 << PlayerHitbox;
+        public const int HitscanMask = PlayerMask | (1 << Enemy) | (1 << Room);
     }
 }

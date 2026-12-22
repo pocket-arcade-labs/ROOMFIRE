@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Roomfire.Effects;
 using UnityEngine;
 
 namespace Roomfire.Enemies
@@ -10,7 +11,7 @@ namespace Roomfire.Enemies
     {
         public Transform PlayerCamera;
         public float FloorY;
-        public EnemyFx Fx;
+        public ImpactFx Fx;
         public ProjectilePool Projectiles;
         public DebrisField Debris;
         public readonly List<Enemy> Active = new List<Enemy>(16);

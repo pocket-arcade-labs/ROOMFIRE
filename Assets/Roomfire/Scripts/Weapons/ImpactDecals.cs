@@ -1,31 +1,63 @@
+using Roomfire.Effects;
+using Roomfire.Multiplayer;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.XR.ARFoundation;
 
 namespace Roomfire.Weapons
 {
+    /// <summary>What a shot broke: the rows of the mark atlas (tools/art/fx/decals.py).</summary>
+    public enum MarkKind { Plaster, Hard, Steel, Scorch }
+
     /// <summary>
-    /// Bullet impact marks (spec §4): pooled quads laid on the hit surface (AR planes, enemy hulls),
-    /// parented to what was hit so they stay put as planes refine or drones move. Cap 64, oldest
-    /// reused first; each fades out over its last second of an 8 s life. No blood anywhere, and no
-    /// marks on people: hits on remote player capsules leave nothing.
+    /// The marks shots leave (spec §4, DECISIONS 132): up to <see cref="Capacity"/> in one mesh, one draw,
+    /// oldest reused first. A mark holds on to what it was made on: it rides on a drone's part, and on a
+    /// scanned wall it keeps its place while the plane under it is refined. The picture is
+    /// Shaders/ImpactDecal.shader: a carved hole seen in depth, laid over the camera's own wall.
+    /// Never on a person: hits on people leave nothing here, and a mark on the wall behind someone who
+    /// walks in front of it fades out while they are there.
     /// </summary>
     public sealed class ImpactDecals : MonoBehaviour
     {
-        public const int Capacity = 64;
-        public const float Life = 8f;
-        public const float FadeSeconds = 1f;
+        public const int Capacity = 160;
+        public const float Life = 45f;
+        public const float FadeSeconds = 2f;
 
-        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        /// <summary>Width of a mark and its deepest point per <see cref="MarkKind"/>, metres: SIZE_MM and DEPTH_MM of decals.py.</summary>
+        private static readonly float[] Sizes = { 0.090f, 0.044f, 0.036f, 0.600f };
+        private static readonly float[] Depths = { 0.015f, 0.009f, 0.007f, 0.001f };
+        private const int Columns = 4;
+        private const float Cell = 0.25f;
+        /// <summary>Off the surface, so it is not fought over by a surface that is drawn (drones, the editor's room).</summary>
+        private const float Lift = 0.0015f;
 
-        private readonly Transform[] _quads = new Transform[Capacity];
-        private readonly MeshRenderer[] _renderers = new MeshRenderer[Capacity];
-        private readonly float[] _born = new float[Capacity];
-        private readonly bool[] _live = new bool[Capacity];
-        private MaterialPropertyBlock _mpb;
-        private Material _roomMat, _metalMat;
-        private Mesh _quad;
-        private int _next;
+        private struct Mark
+        {
+            public bool Live, Plane, Mirrored;
+            /// <summary>What it is on; position and turn are in its space (world space without one, and on a plane).</summary>
+            public Transform On;
+            public Vector3 At;
+            public Quaternion Turn;
+            public float Size, Born, Seen, Hide;
+            public int Kind, Column;
+            public Vector3 Under, Around;
+        }
+
+        private readonly Mark[] _marks = new Mark[Capacity];
+        private readonly Vector3[] _positions = new Vector3[Capacity * 4];
+        private readonly Vector3[] _normals = new Vector3[Capacity * 4];
+        private readonly Vector4[] _tangents = new Vector4[Capacity * 4];
+        private readonly Vector4[] _places = new Vector4[Capacity * 4];
+        private readonly Vector4[] _under = new Vector4[Capacity * 4];
+        private readonly Vector4[] _around = new Vector4[Capacity * 4];
+        private Mesh _mesh;
+        private MeshRenderer _renderer;
+        private Camera _eye;
+        private int _next, _live;
 
         public static ImpactDecals Instance { get; private set; }
+        /// <summary>Marks there are now.</summary>
+        public int Count => _live;
 
         public static ImpactDecals Create(Transform parent)
         {
@@ -37,189 +69,190 @@ namespace Roomfire.Weapons
             return d;
         }
 
-        public void Bind(WeaponController weapon)
-        {
-            weapon.Impact -= OnImpact;
-            weapon.Impact += OnImpact;
-        }
-
-        public void Unbind(WeaponController weapon) => weapon.Impact -= OnImpact;
-
         private void Build()
         {
-            _mpb = new MaterialPropertyBlock();
-            _roomMat = RuntimeMaterials.Transparent("PLACEHOLDER_ART_DecalHole", DecalTextures.Hole(), Color.white, false, -50);
-            _metalMat = RuntimeMaterials.Transparent("PLACEHOLDER_ART_DecalScuff", DecalTextures.Scuff(), Color.white, false, -50);
-            _quad = QuadMesh();
-            for (int i = 0; i < Capacity; i++) BuildEntry(i);
+            var art = ImpactArt.Load();
+            _mesh = new Mesh { name = "ImpactMarks" };
+            _mesh.MarkDynamic();
+            var tris = new int[Capacity * 6];
+            for (int i = 0; i < Capacity; i++)
+            {
+                int v = i * 4, t = i * 6;
+                tris[t] = v; tris[t + 1] = v + 1; tris[t + 2] = v + 2;
+                tris[t + 3] = v; tris[t + 4] = v + 2; tris[t + 5] = v + 3;
+            }
+            _mesh.vertices = _positions;
+            _mesh.triangles = tris;
+            _mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 200f);
+            gameObject.AddComponent<MeshFilter>().sharedMesh = _mesh;
+            _renderer = gameObject.AddComponent<MeshRenderer>();
+            _renderer.sharedMaterial = art != null ? art.Marks : null;
+            _renderer.shadowCastingMode = ShadowCastingMode.Off;
+            _renderer.receiveShadows = false;
+            _renderer.lightProbeUsage = LightProbeUsage.Off;
+            _renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            _renderer.enabled = false;
         }
 
         /// <summary>
-        /// (Re)makes pool entry <paramref name="i"/>. Also used when a decal was destroyed with the
-        /// object it was stuck to (an AR plane removed, a drone destroyed without a release).
+        /// A mark at <paramref name="point"/>, held by <paramref name="on"/> (a scanned plane, a drone's
+        /// part, or nothing). <paramref name="around"/> is the light of the surface there and
+        /// <paramref name="under"/> that of what the shot laid bare, both linear.
         /// </summary>
-        private void BuildEntry(int i)
-        {
-            var go = new GameObject("Decal");
-            go.transform.SetParent(transform, false);
-            go.AddComponent<MeshFilter>().sharedMesh = _quad;
-            var r = go.AddComponent<MeshRenderer>();
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            go.SetActive(false);
-            _quads[i] = go.transform;
-            _renderers[i] = r;
-            _live[i] = false;
-        }
-
-        private void OnImpact(RaycastHit hit)
-        {
-            var col = hit.collider;
-            // No marks on people; a drone puts its own where the shot meets its armour (Enemy.OnHit),
-            // which its collider only surrounds.
-            if (col != null && (col.gameObject.layer == Layers.PlayerHitbox || col.gameObject.layer == Layers.Enemy)) return;
-            Mark(hit.point, hit.normal, col != null ? col.transform : null, false);
-        }
-
-        /// <summary>A mark at <paramref name="point"/>, stuck to <paramref name="on"/> (the plane or the drone's part it hit).</summary>
-        public void Mark(Vector3 point, Vector3 normal, Transform on, bool metal)
+        public void Add(MarkKind kind, Vector3 point, Vector3 normal, Transform on, Vector3 around, Vector3 under, float scale = 1f)
         {
             int i = _next;
             _next = (_next + 1) % Capacity;
-
-            if (_quads[i] == null) BuildEntry(i);
-            var t = _quads[i];
-            // Keep decals off scaled parents (would skew them); AR planes and drone parts are unscaled.
-            Transform parent = transform;
-            if (on != null)
+            ref var m = ref _marks[i];
+            if (!m.Live) _live++;
+            m = new Mark
             {
-                var ls = on.lossyScale;
-                if (Mathf.Abs(ls.x - 1f) < 0.01f && Mathf.Abs(ls.y - 1f) < 0.01f && Mathf.Abs(ls.z - 1f) < 0.01f) parent = on;
+                Live = true, On = on, Kind = (int)kind, Column = Random.Range(0, Columns), Mirrored = Random.value < 0.5f,
+                Size = Sizes[(int)kind] * scale * Random.Range(0.88f, 1.14f), Born = Time.time, Seen = 1f, Hide = 1f, Around = around, Under = under,
+            };
+            m.Plane = on != null && on.TryGetComponent<ARPlane>(out _);
+            // Dust runs down a wall, so plaster stays nearly upright there; everything else may lie any way round.
+            bool wall = Mathf.Abs(normal.y) < 0.8f;
+            Quaternion turn = Quaternion.LookRotation(normal, wall ? Vector3.up : Vector3.forward)
+                              * Quaternion.Euler(0f, 0f, kind == MarkKind.Plaster && wall ? Random.Range(-14f, 14f) : Random.Range(0f, 360f));
+            if (on == null || m.Plane) { m.At = point; m.Turn = turn; }
+            else
+            {
+                m.At = on.InverseTransformPoint(point);
+                m.Turn = Quaternion.Inverse(on.rotation) * turn;
             }
-            t.SetParent(parent, true);
-            float size = metal ? Random.Range(0.02f, 0.03f) : Random.Range(0.025f, 0.04f);
-            t.SetPositionAndRotation(point + normal * 0.0015f,
-                Quaternion.LookRotation(-normal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
-            t.localScale = Vector3.one;
-            var ps = t.lossyScale;
-            t.localScale = new Vector3(size / Mathf.Max(ps.x, 1e-4f), size / Mathf.Max(ps.y, 1e-4f), 1f);
-
-            _renderers[i].sharedMaterial = metal ? _metalMat : _roomMat;
-            _born[i] = Time.time;
-            _live[i] = true;
-            SetAlpha(i, 1f);
-            t.gameObject.SetActive(true);
         }
 
-        /// <summary>Takes back decals stuck to a pooled object before it is reused.</summary>
+        /// <summary>Takes back marks on something that is about to be put away.</summary>
         public void ReleaseUnder(Transform root)
         {
             for (int i = 0; i < Capacity; i++)
-                if (_live[i] && _quads[i] != null && _quads[i].IsChildOf(root)) Release(i);
+                if (_marks[i].Live && _marks[i].On != null && _marks[i].On.IsChildOf(root)) Release(i);
         }
 
         /// <summary>Marks on <paramref name="from"/> go over to <paramref name="to"/>, the same part in the same place (a drone's part becoming wreckage).</summary>
         public void Move(Transform from, Transform to)
         {
             for (int i = 0; i < Capacity; i++)
-                if (_live[i] && _quads[i] != null && _quads[i].parent == from) _quads[i].SetParent(to, false);
+                if (_marks[i].Live && _marks[i].On == from) _marks[i].On = to;
         }
 
         public void Clear()
         {
-            for (int i = 0; i < Capacity; i++) if (_live[i] && _quads[i] != null) Release(i);
+            for (int i = 0; i < Capacity; i++) if (_marks[i].Live) Release(i);
+            LateUpdate();
         }
 
         private void Release(int i)
         {
-            _live[i] = false;
-            _quads[i].gameObject.SetActive(false);
-            _quads[i].SetParent(transform, false);
+            _marks[i].Live = false;
+            _marks[i].On = null;
+            _live--;
         }
 
-        private void Update()
+        private void LateUpdate()
         {
-            float now = Time.time;
+            if (_live == 0)
+            {
+                if (_renderer.enabled) _renderer.enabled = false;
+                return;
+            }
+            float now = Time.time, dt = Time.deltaTime;
+            var people = BodyCheck.Current;
+            bool look = BodyCheckSetup.Running && (_eye != null || (_eye = Camera.main) != null);
             for (int i = 0; i < Capacity; i++)
             {
-                if (!_live[i]) continue;
-                if (_quads[i] == null) { BuildEntry(i); continue; } // destroyed with what it was stuck to
-                float age = now - _born[i];
-                if (age >= Life) { Release(i); continue; }
-                float fadeStart = Life - FadeSeconds;
-                if (age > fadeStart) SetAlpha(i, 1f - (age - fadeStart) / FadeSeconds);
+                ref var m = ref _marks[i];
+                int v = i * 4;
+                float age = now - m.Born;
+                if (m.Live && age >= Life) Release(i);
+                if (!m.Live)
+                {
+                    _positions[v] = _positions[v + 1] = _positions[v + 2] = _positions[v + 3] = Vector3.zero;
+                    continue;
+                }
+                Place(ref m, out Vector3 at, out Quaternion turn, out float size);
+                // A quarter of them each frame: is somebody standing in front of it?
+                if (look && (i & 3) == (Time.frameCount & 3)) m.Seen = Covered(people, at) ? 0f : 1f;
+                m.Hide = Mathf.MoveTowards(m.Hide, look ? m.Seen : 1f, dt * 8f);
+                Write(v, in m, at, turn, size, m.Hide * Mathf.Clamp01((Life - age) / FadeSeconds));
+            }
+            _mesh.SetVertices(_positions);
+            _mesh.SetNormals(_normals);
+            _mesh.SetTangents(_tangents);
+            _mesh.SetUVs(0, _places);
+            _mesh.SetUVs(1, _under);
+            _mesh.SetUVs(2, _around);
+            _renderer.enabled = _renderer.sharedMaterial != null;
+        }
+
+        private bool Covered(IBodyCheck people, Vector3 at)
+        {
+            Vector3 p = _eye.WorldToViewportPoint(at);
+            return p.z > 0f && p.x > 0f && p.x < 1f && p.y > 0f && p.y < 1f && people.BodyAt(p);
+        }
+
+        /// <summary>Where a mark is now. What it was on may be gone (a plane merged into another): then it stays where it was.</summary>
+        private static void Place(ref Mark m, out Vector3 at, out Quaternion turn, out float size)
+        {
+            size = m.Size;
+            if (!ReferenceEquals(m.On, null) && m.On == null) { m.On = null; m.Plane = false; }
+            if (m.On == null)
+            {
+                at = m.At;
+                turn = m.Turn;
+            }
+            else if (m.Plane)
+            {
+                // A plane's own origin wanders as it grows; only its distance along the normal means anything here.
+                Vector3 up = m.On.up;
+                float off = Vector3.Dot(m.On.position - m.At, up);
+                if (Mathf.Abs(off) < 0.15f) m.At += up * off;
+                at = m.At;
+                turn = m.Turn;
+            }
+            else
+            {
+                at = m.On.TransformPoint(m.At);
+                turn = m.On.rotation * m.Turn;
+                size *= m.On.lossyScale.x < 0.99f ? m.On.lossyScale.x : 1f; // wreckage shrinks away
             }
         }
 
-        private void SetAlpha(int i, float a)
+        private void Write(int v, in Mark m, Vector3 at, Quaternion turn, float size, float there)
         {
-            _mpb.SetColor(BaseColorId, new Color(1f, 1f, 1f, a));
-            _renderers[i].SetPropertyBlock(_mpb);
-        }
-
-        private static Mesh QuadMesh()
-        {
-            var m = new Mesh { name = "DecalQuad" };
-            m.vertices = new[] { new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f), new Vector3(0.5f, 0.5f, 0f) };
-            m.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f) };
-            // Faces -Z so LookRotation(-normal) shows it to the viewer.
-            m.triangles = new[] { 0, 1, 2, 2, 1, 3 };
-            m.RecalculateNormals();
-            m.RecalculateBounds();
-            return m;
+            // The mark faces along its own z; seen from the front its right is -x.
+            Vector3 n = turn * Vector3.forward, up = turn * Vector3.up, right = -(turn * Vector3.right);
+            at += n * Lift;
+            Vector3 x = right * (size * 0.5f), y = up * (size * 0.5f);
+            _positions[v] = at - x - y;
+            _positions[v + 1] = at - x + y;
+            _positions[v + 2] = at + x + y;
+            _positions[v + 3] = at + x - y;
+            float left = m.Mirrored ? 1f : 0f, corner = m.Column * Cell, row = 1f - (m.Kind + 1) * Cell;
+            _places[v] = new Vector4(left, 0f, corner, row);
+            _places[v + 1] = new Vector4(left, 1f, corner, row);
+            _places[v + 2] = new Vector4(1f - left, 1f, corner, row);
+            _places[v + 3] = new Vector4(1f - left, 0f, corner, row);
+            Vector3 along = m.Mirrored ? -right : right;
+            // cross(n, along) has to come out as up: Unity's cross is left-handed, n x right = -up seen from the front.
+            float w = Vector3.Dot(Vector3.Cross(n, along), up) < 0f ? -1f : 1f;
+            var tangent = new Vector4(along.x, along.y, along.z, w);
+            var under = new Vector4(m.Under.x, m.Under.y, m.Under.z, Depths[m.Kind] / Sizes[m.Kind]);
+            var around = new Vector4(m.Around.x, m.Around.y, m.Around.z, there);
+            for (int k = 0; k < 4; k++)
+            {
+                _normals[v + k] = n;
+                _tangents[v + k] = tangent;
+                _under[v + k] = under;
+                _around[v + k] = around;
+            }
         }
 
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
-        }
-    }
-
-    /// <summary>Procedural impact textures (placeholder until the painted decal atlas exists).</summary>
-    internal static class DecalTextures
-    {
-        private static Texture2D _hole, _scuff;
-
-        public static Texture2D Hole() => _hole != null ? _hole : _hole = Make("Hole", false);
-        public static Texture2D Scuff() => _scuff != null ? _scuff : _scuff = Make("Scuff", true);
-
-        private static Texture2D Make(string name, bool metal)
-        {
-            const int n = 64;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "PLACEHOLDER_ART_Decal" + name, wrapMode = TextureWrapMode.Clamp };
-            var px = new Color32[n * n];
-            uint seed = metal ? 0xC0FFEEu : 0xBADA55u;
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
-                float r = Mathf.Sqrt(dx * dx + dy * dy);
-                float ang = Mathf.Atan2(dy, dx);
-                seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
-                float jitter = (seed & 1023) / 1023f;
-                float ragged = 0.08f * Mathf.Sin(ang * 7f) + 0.05f * Mathf.Sin(ang * 13f + 1.3f);
-                Color c;
-                if (metal)
-                {
-                    // Bright scuffed metal with a dark pit: reads on dark hulls without looking like a wound.
-                    float pit = Mathf.Clamp01((0.22f + ragged - r) * 12f);
-                    float scuff = Mathf.Clamp01((0.75f + ragged * 2f - r) * 3f) * (0.55f + 0.45f * jitter);
-                    c = Color.Lerp(new Color(0.78f, 0.76f, 0.72f, scuff * 0.8f), new Color(0.05f, 0.05f, 0.05f, 1f), pit);
-                }
-                else
-                {
-                    // Dark hole, chipped ring, faint dust halo.
-                    float hole = Mathf.Clamp01((0.2f + ragged - r) * 14f);
-                    float chip = Mathf.Clamp01((0.48f + ragged * 1.5f - r) * 6f) * (0.6f + 0.4f * jitter);
-                    float dust = Mathf.Clamp01((1f - r) * 1.2f) * 0.25f;
-                    var chipC = new Color(0.62f, 0.6f, 0.56f, Mathf.Max(chip * 0.75f, dust));
-                    c = Color.Lerp(chipC, new Color(0.04f, 0.04f, 0.04f, 0.95f), hole);
-                }
-                px[y * n + x] = c;
-            }
-            tex.SetPixels32(px);
-            tex.Apply(true, true);
-            return tex;
+            if (_mesh != null) Destroy(_mesh);
         }
     }
 }

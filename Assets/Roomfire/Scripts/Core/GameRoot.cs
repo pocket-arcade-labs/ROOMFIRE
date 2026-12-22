@@ -1,4 +1,5 @@
 using Roomfire.CameraRig;
+using Roomfire.Effects;
 using Roomfire.Enemies;
 using Roomfire.Multiplayer;
 using Roomfire.Recording;
@@ -34,6 +35,7 @@ namespace Roomfire
         public PveDirector Pve { get; private set; }
         public MpFlow Mp { get; private set; }
         public ImpactDecals Decals { get; private set; }
+        public ImpactFx Effects { get; private set; }
         public PlayerInputState Input { get; } = new PlayerInputState();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -144,17 +146,18 @@ namespace Roomfire
                 postMatch.Init(Rig, Share);
                 PostMatch = postMatch;
             });
-            Stage("impact decals", () =>
-            {
-                NeedWeapon();
-                Decals = ImpactDecals.Create(transform);
-                Decals.Bind(Weapon.Controller);
-            });
             Stage("room scanner", () =>
             {
                 var scanner = Part<RoomScanner>("RoomScanner", Rig.transform);
                 scanner.Init(Rig);
                 Scanner = scanner;
+            });
+            Stage("impact effects", () =>
+            {
+                NeedWeapon();
+                Decals = ImpactDecals.Create(transform);
+                Effects = ImpactFx.Create(transform, Rig, Scanner);
+                Effects.Bind(Weapon.Controller);
             });
             // Nothing here needs a running AR session: plane and image tracking attach when a mode
             // starts them (RoomScanner.BeginScan, OriginMarker.BeginScan), after the session runs.
@@ -163,10 +166,11 @@ namespace Roomfire
                 NeedWeapon();
                 NeedPart(Scanner, "the room scanner");
                 NeedPart(PostMatch, "the post-match flow");
+                NeedPart(Effects, "the impact effects");
                 var pveHud = View<PveHud>("PveHud");
                 pveHud.Init(Config);
                 var pve = Part<PveDirector>("DefendTheRoom");
-                pve.Init(Config, Rig, Weapon, pveHud, Scanner, PostMatch);
+                pve.Init(Config, Rig, Weapon, pveHud, Scanner, PostMatch, Effects);
                 pve.ExitRequested += ShowMenu;
                 pve.Faulted += () => ModeFaulted("Defend the Room");
                 Pve = pve; // only once it is whole: a mode that half-started is reported as missing
@@ -179,7 +183,7 @@ namespace Roomfire
                 mpHud.Init(Config);
                 if (Hud.MenuView != null) mpHud.UseMenu(Hud.MenuView);
                 var mp = Part<MpFlow>("Multiplayer");
-                mp.Init(Config, Rig, Weapon, mpHud, PostMatch);
+                mp.Init(Config, Rig, Weapon, mpHud, PostMatch, Effects);
                 mp.ExitRequested += ShowMenu;
                 mp.Faulted += () => ModeFaulted("The match");
                 mp.WeaponHudRequested += OnMpWeaponHud;
@@ -334,11 +338,38 @@ namespace Roomfire
         {
             if (Missing(Weapon, "The weapon")) return;
             EquipLoadout();
+            LookAtRoom(FxSetting.Filming);
             Weapon.gameObject.SetActive(true);
             Hud.SetModeLabel("CAM MODE");
             Hud.SetRecordButtonVisible(true);
             Hud.Show(UiScreen.Hud);
         }
+
+        /// <summary>
+        /// A camera mode opens: the phone looks for the real walls, floor and things shots will mark, and for
+        /// people, who never get a mark. Defend the Room scans by itself, and only recognises people where
+        /// the AR session does it anyway: ML Kit on Android would cost frames the drones need.
+        /// </summary>
+        private void LookAtRoom(FxSetting setting)
+        {
+            bool alone = setting == FxSetting.Alone;
+            if (Effects != null) Effects.Setting = setting;
+            BodyCheckSetup.SetActive(!alone || Application.platform == RuntimePlatform.IPhonePlayer);
+            Rig.SetSurfaces(BodyCheckSetup.Running);
+            if (!alone && Scanner != null) Scanner.BeginQuiet();
+            _filming = setting == FxSetting.Filming;
+        }
+
+        private void LeaveRoom()
+        {
+            _filming = false;
+            if (Effects != null) Effects.Clear();
+            if (Scanner != null) Scanner.Stop();
+            BodyCheckSetup.SetActive(false);
+            if (Rig != null) Rig.SetSurfaces(false);
+        }
+
+        private bool _filming;
 
         /// <summary>The solo modes play with the weapon picked in the armoury.</summary>
         private void EquipLoadout()
@@ -367,6 +398,7 @@ namespace Roomfire
             OnCameraAnswer(true);
             if (Missing(Pve, "Defend the Room")) return;
             EquipLoadout();
+            LookAtRoom(FxSetting.Alone);
             Weapon.gameObject.SetActive(true);
             Hud.SetModeLabel("DEFEND THE ROOM");
             Hud.SetRecordButtonVisible(false);
@@ -395,6 +427,7 @@ namespace Roomfire
             if (Missing(Mp, "Playing with friends")) return;
             Weapon.gameObject.SetActive(false);
             Hud.Show(UiScreen.None);
+            LookAtRoom(FxSetting.Match);
             Mp.Enter();
         }
 
@@ -477,11 +510,13 @@ namespace Roomfire
             if (Mp != null && Mp.IsActive) Mp.Exit(notify: false);
             if (Share != null) Share.Close();
             if (Weapon != null) Weapon.gameObject.SetActive(false);
+            LeaveRoom();
             Hud.Show(UiScreen.Menu);
         }
 
         private void Update()
         {
+            if (_filming) BodyCheckSetup.Tick(); // a match does its own
             if (Hud != null) Input.Poll(Hud.FireHeld);
         }
 

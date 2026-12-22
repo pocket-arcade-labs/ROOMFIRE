@@ -5,6 +5,7 @@ using UnityEngine.InputSystem.XR;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.XR.ARFoundation;
+using UnityEngine.XR.ARSubsystems;
 using UnityEngine.XR.Management;
 
 namespace Roomfire.CameraRig
@@ -41,6 +42,21 @@ namespace Roomfire.CameraRig
         // AR components that need a running session; built disabled and enabled by StartSession, so
         // each fetches its subsystem from the loader that is up then, not from whatever existed at boot.
         private Behaviour[] _sessionParts = new Behaviour[0];
+
+        /// <summary>Finds the real surface behind a point of the screen (SurfaceProbe) while <see cref="SetSurfaces"/> is on; null without AR.</summary>
+        public ARRaycastManager Raycasts { get; private set; }
+        private AROcclusionManager _depth;
+
+        /// <summary>
+        /// Looks for real surfaces, for the marks of shots. On Android that runs ARCore's depth map, which
+        /// its raycasts need to find anything but scanned planes; it is never drawn. Costs power: on only in
+        /// a camera mode.
+        /// </summary>
+        public void SetSurfaces(bool on)
+        {
+            if (Raycasts != null) Raycasts.enabled = on;
+            if (_depth != null) _depth.enabled = on;
+        }
 
         /// <summary>The AR session runs (camera mode entered with camera access).</summary>
         public bool SessionStarted => _sessionGo != null && _sessionGo.activeSelf;
@@ -132,6 +148,12 @@ namespace Roomfire.CameraRig
                 // Matching off before the session starts; ArFrameRate decides once the camera reports its configurations.
                 FrameRate = camGo.AddComponent<ArFrameRate>();
                 FrameRate.Init(Session, CameraManager, Application.targetFrameRate > 0 ? Application.targetFrameRate : 60);
+#if UNITY_ANDROID
+                _depth = camGo.AddComponent<AROcclusionManager>();
+                _depth.requestedEnvironmentDepthMode = EnvironmentDepthMode.Fastest;
+                _depth.requestedOcclusionPreferenceMode = OcclusionPreferenceMode.NoOcclusion;
+                _depth.enabled = false;
+#endif
             }
             else
             {
@@ -152,6 +174,8 @@ namespace Roomfire.CameraRig
                 probes.enabled = false;
                 _sessionParts[2] = probes;
                 if (estimator != null) estimator.SetEnvironmentProbes(probes);
+                Raycasts = originGo.AddComponent<ARRaycastManager>();
+                Raycasts.enabled = false;
             }
 
             ViewModelCamera = CreateViewModelCamera(camGo.transform, worldData);

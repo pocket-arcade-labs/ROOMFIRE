@@ -60,7 +60,7 @@ namespace Roomfire.Multiplayer
 
         public HumanStencilBodyCheck(AROcclusionManager occlusion) { _occlusion = occlusion; }
 
-        /// <summary>The phone supports people segmentation (the manager runs only during multiplayer).</summary>
+        /// <summary>The phone supports people segmentation (the manager runs only in the modes that ask, BodyCheckSetup).</summary>
         public bool Available => _occlusion != null && _occlusion.enabled &&
             (_occlusion.currentHumanStencilMode != HumanSegmentationStencilMode.Disabled ||
              (_occlusion.descriptor != null && _occlusion.descriptor.humanSegmentationStencilImageSupported == Supported.Supported));
@@ -114,6 +114,7 @@ namespace Roomfire.Multiplayer
         private int _w, _h;
         private long _stamp = -1;
         private float _next, _maskAt = -10f;
+        private int _frame = -1;
         private bool _available;
 
         public SegmenterBodyCheck(ARCameraManager camera)
@@ -164,6 +165,14 @@ namespace Roomfire.Multiplayer
         public bool BodyAt(Vector2 vp)
         {
             if (!_available) return false;
+            if (_frame != Time.frameCount) Fetch(); // once a frame however many marks and pellets ask
+            if (_w <= 0 || Time.unscaledTime - _maskAt > MaxMaskAge) return false;
+            return BodyMask.Hit(_mask, _w, _h, 0, vp, 128);
+        }
+
+        private void Fetch()
+        {
+            _frame = Time.frameCount;
             long stamp = _java.CallStatic<long>("stamp");
             if (stamp != _stamp)
             {
@@ -171,13 +180,11 @@ namespace Roomfire.Multiplayer
                 int dims = _java.CallStatic<int>("dims");
                 var data = _java.CallStatic<sbyte[]>("latest");
                 _w = dims >> 16; _h = dims & 0xFFFF;
-                if (data == null || data.Length < _w * _h) { _w = _h = 0; return false; }
+                if (data == null || data.Length < _w * _h) { _w = _h = 0; return; }
                 if (_mask.Length != data.Length) _mask = new byte[data.Length];
                 System.Buffer.BlockCopy(data, 0, _mask, 0, data.Length);
                 _maskAt = Time.unscaledTime;
             }
-            if (Time.unscaledTime - _maskAt > MaxMaskAge) return false;
-            return BodyMask.Hit(_mask, _w, _h, 0, vp, 128);
         }
     }
 
@@ -185,10 +192,18 @@ namespace Roomfire.Multiplayer
     public static class BodyCheckSetup
     {
         private static AROcclusionManager _occlusion;
+        private static bool _on;
 
-        /// <summary>Segmentation costs GPU and battery, so it runs only while multiplayer is open.</summary>
+        /// <summary>People are recognised now: the phone can, and the mode that is open asked for it.</summary>
+        public static bool Running => _on && BodyCheck.Current.Available;
+
+        /// <summary>
+        /// Segmentation costs GPU and battery, so it runs only in a mode that needs it: multiplayer (hits),
+        /// Cam Mode (no marks on people) and, where the AR session does it, Defend the Room.
+        /// </summary>
         public static void SetActive(bool on)
         {
+            _on = on;
             if (_occlusion != null) _occlusion.enabled = on;
         }
 
@@ -213,7 +228,7 @@ namespace Roomfire.Multiplayer
         /// <summary>Per-frame hook for providers that sample the camera on their own schedule.</summary>
         public static void Tick()
         {
-            if (BodyCheck.Current is SegmenterBodyCheck s) s.Tick();
+            if (_on && BodyCheck.Current is SegmenterBodyCheck s) s.Tick();
         }
     }
 }

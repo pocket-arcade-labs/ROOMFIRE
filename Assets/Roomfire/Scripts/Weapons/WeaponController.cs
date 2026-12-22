@@ -53,8 +53,10 @@ namespace Roomfire.Weapons
         /// <summary>A weapon was equipped (also raised on <see cref="Init"/>).</summary>
         public event Action<WeaponDefinition> Equipped;
         public event Action<ShotEvent> Fired;
-        /// <summary>Every pellet that hits something (decals); raised before Fired.</summary>
-        public event Action<RaycastHit> Impact;
+        /// <summary>Every pellet that hits something, and the way it flew (ImpactFx); raised before Fired.</summary>
+        public event Action<RaycastHit, Vector3> Impact;
+        /// <summary>Every pellet that met no collider, and the way it flew: the real thing there may still be found.</summary>
+        public event Action<Vector3> Missed;
         public event Action ReloadStarted;
         public event Action ReloadFinished;
         public event Action DryFired;
@@ -173,8 +175,13 @@ namespace Roomfire.Weapons
             {
                 Vector3 dir = SpreadDirection(cam, aim, spread);
                 if (p == 0) ev.Direction = dir;
-                if (Physics.Raycast(origin, dir, out RaycastHit hit, s.MaxRange > 0 ? s.MaxRange : 50f, _rayMask, QueryTriggerInteraction.Ignore))
+                float range = s.MaxRange > 0 ? s.MaxRange : 50f;
+                if (!Physics.Raycast(origin, dir, out RaycastHit hit, range, _rayMask, QueryTriggerInteraction.Ignore)) Missed?.Invoke(dir);
+                else
                 {
+                    // Scanned planes are a guess at the room and take marks only: none ever stands between a shot and a player.
+                    if (hit.collider.gameObject.layer == Layers.Room && (_rayMask & Layers.PlayerMask) != 0 &&
+                        Physics.Raycast(origin, dir, out RaycastHit player, range, Layers.PlayerMask, QueryTriggerInteraction.Ignore)) hit = player;
                     float dmg = DamageModel.PelletDamage(in s, hit.distance);
                     if (hit.collider.TryGetComponent(out IHittable target) || TryParentHittable(hit.collider, out target))
                     {
@@ -184,7 +191,7 @@ namespace Roomfire.Weapons
                             Direction = dir, Distance = hit.distance, Damage = dmg, Pellets = 1,
                         });
                     }
-                    Impact?.Invoke(hit);
+                    Impact?.Invoke(hit, dir);
                     if (!ev.Hit)
                     {
                         ev.Hit = true;
