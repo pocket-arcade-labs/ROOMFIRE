@@ -445,12 +445,12 @@ namespace Roomfire.UI
         }
 
         /// <summary>
-        /// Host: a base goes where the camera points. <paramref name="title"/> says whose, <paramref name="blocked"/>
-        /// why it cannot stand there (null when it can).
+        /// Host: a base goes where the camera points. <paramref name="title"/> says whose, <paramref name="text"/> what
+        /// to do, <paramref name="blocked"/> why it cannot stand there (null when it can).
         /// </summary>
-        public void ShowBases(string title, string blocked)
+        public void ShowBases(string title, string text, string blocked)
         {
-            Sync(m => { m.BaseTitle = title; m.BaseBlocked = blocked; });
+            Sync(m => { m.BaseTitle = title; m.BaseText = text; m.BaseBlocked = blocked; });
             if (Current != Screen.Bases) Show(Screen.Bases);
         }
 

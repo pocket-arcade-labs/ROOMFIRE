@@ -33,8 +33,8 @@ namespace Roomfire.UI.V2
         public string RoomCode = "";
         public string FriendsNote = "", RoomNote = "";
         public string ScanTitle = "", ScanText = "";
-        /// <summary>Placing the bases: whose it is, and why it cannot stand where the camera points (null when it can).</summary>
-        public string BaseTitle = "", BaseBlocked;
+        /// <summary>Placing the bases: whose it is, what to do, and why it cannot stand where the camera points (null when it can).</summary>
+        public string BaseTitle = "", BaseText = "", BaseBlocked;
         /// <summary>The host has placed them in this room already.</summary>
         public bool BasesPlaced;
         public readonly List<RfMenuPlayer> Players = new List<RfMenuPlayer>(8);

@@ -214,7 +214,7 @@ namespace Roomfire.UI.V2
             Bar.Add(_text);
         }
 
-        protected override void Draw() => _text.Text = RfStrings.Get("bases.text");
+        protected override void Draw() => _text.Text = State.BaseText;
         protected internal override void OnPrimary() => Menu.Raise("base");
         protected internal override void OnAskBack() => Menu.Back(Id);
     }
@@ -285,7 +285,7 @@ namespace Roomfire.UI.V2
             _note.AddToClassList("rf-menu-grow");
             Bar.Add(_note);
             _bases = Button(Bar, RfStrings.Get("lobby.move_bases"), "clearfloor", () => Menu.Raise("bases"), "rf-menu-bar__btn");
-            _sync = Button(Bar, RfStrings.Get("lobby.show_sync"), "sync", () => Menu.Raise("marker"), "rf-menu-bar__btn");
+            _sync = Button(Bar, RfStrings.Get("lobby.sync_again"), "sync", () => Menu.Raise("marker"), "rf-menu-bar__btn");
             _rescan = Button(Bar, RfStrings.Get("lobby.rescan"), "scan", () => Menu.Raise("rescan"), "rf-menu-bar__btn");
         }
 

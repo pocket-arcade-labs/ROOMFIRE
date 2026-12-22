@@ -381,7 +381,7 @@ namespace Roomfire.Multiplayer
         private void ShowBase()
         {
             string key = RulesFor(Modes[_modeIndex]).Teams ? (_haveBase ? "bases.other" : "bases.own") : (_haveBase ? "bases.second" : "bases.first");
-            _hud.ShowBases(RfStrings.Get(key), WhyNot(_baseVerdict));
+            _hud.ShowBases(RfStrings.Get(key), RfStrings.Get(_haveBase ? "bases.text_second" : "bases.text"), WhyNot(_baseVerdict));
         }
 
         private static string WhyNot(BasePlacement.Verdict v)
@@ -581,8 +581,8 @@ namespace Roomfire.Multiplayer
             {
                 int n = _session.Players.Count;
                 _hud.SetStart(SharedOrigin.Anchored, n < 2 && _rig.IsAr ? "Waiting for a friend" : null);
-                _hud.SetLobbyNote(n < 2 ? "Friends scan this code, then point their camera at the sync code."
-                                        : n + " IN THE ROOM. Show the sync code to anyone who has not locked yet.");
+                _hud.SetLobbyNote(n < 2 ? "Once in, each friend scans your sync code."
+                                        : n + " in the room. Everyone scans the sync code once.");
             }
         }
 

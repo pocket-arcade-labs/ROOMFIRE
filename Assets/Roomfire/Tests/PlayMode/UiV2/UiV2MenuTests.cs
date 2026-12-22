@@ -47,11 +47,12 @@ namespace Roomfire.Tests.UiV2
             s.BestWave = 9;
             s.IsHost = true;
             s.RoomCode = "K7Q2";
-            s.RoomNote = "Friends scan this code, then point their camera at the sync code.";
+            s.RoomNote = "8 in the room. Everyone scans the sync code once.";
             s.JoinQr = Texture2D.grayTexture;
             s.ScanTitle = "SCAN THE HOST'S QR CODE";
             s.ScanText = "On the host's phone: PLAY WITH FRIENDS, then HOST A ROOM.";
             s.BaseTitle = RfStrings.Get("bases.own");
+            s.BaseText = RfStrings.Get("bases.text");
             s.ResultTitle = "VICTORY";
             s.ResultMvp = "NOA";
             s.ResultXp = "+1240 XP   LEVEL 12";
@@ -108,6 +109,7 @@ namespace Roomfire.Tests.UiV2
                     }
                     // The host's next steps: the second base where it cannot stand, then a room that is ready.
                     _menu.State.BaseTitle = RfStrings.Get("bases.other");
+                    _menu.State.BaseText = RfStrings.Get("bases.text_second");
                     _menu.State.BaseBlocked = RfStrings.Get("bases.too_close");
                     _menu.Show(RfMenu.Bases);
                     yield return Settle();
@@ -116,6 +118,11 @@ namespace Roomfire.Tests.UiV2
                     _menu.Show(RfMenu.Lobby);
                     yield return Settle();
                     Look("lobby_ready", size, draws, defects);
+                    _menu.State.TextSize = UiTextSize.Largest;
+                    _menu.Show(RfMenu.Lobby);
+                    yield return Settle();
+                    Look("lobby_ready_xl", size, draws, defects);
+                    _menu.State.TextSize = UiTextSize.Default;
                     _menu.State.IsHost = false;
                     _menu.State.RecordMatches = 1;
                     _menu.Show(RfMenu.Lobby);
