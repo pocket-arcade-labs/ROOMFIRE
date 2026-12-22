@@ -44,8 +44,8 @@ namespace Roomfire.Tests.Art
 
             foreach (var f in faces)
             {
-                Assert.Greater(Contrast(bare, f), 100, "the test's own face has eyes");
-                Assert.Less(Contrast(blurred, f), 34, "features show through the cover of the face at " + f.X.ToString("0.00"));
+                Assert.Greater(Features(bare, f), 100f, "the test's own face has eyes");
+                Assert.Less(Features(blurred, f), 10f, "features show through the cover of the face at " + f.X.ToString("0.00"));
             }
             int changed = 0;
             for (int y = 0; y < H; y += 3)
@@ -62,18 +62,22 @@ namespace Roomfire.Tests.Art
         private static FrameRect Face(float x, float y, float high) =>
             new FrameRect((x - high * 0.4f) / W, (y - high * 0.5f) / H, high * 0.8f / W, high / H);
 
-        /// <summary>The largest difference in brightness inside the middle of a face, where eyes and mouth are.</summary>
-        private static int Contrast(Color32[] px, FrameRect f)
+        /// <summary>
+        /// How far any spot in the middle of a face stands out from what is an eye's width to both sides of it, or
+        /// above and below: large for eyes and a mouth, near zero for the even shading from hair to skin.
+        /// </summary>
+        private static float Features(Color32[] px, FrameRect f)
         {
-            int low = 255, high = 0;
+            float G(float u, float v) => At(px, (int)((f.X + f.W * u) * W), (int)((f.Y + f.H * v) * H)).g;
+            float most = 0f;
             for (float v = 0.25f; v <= 0.85f; v += 0.02f)
                 for (float u = 0.2f; u <= 0.8f; u += 0.02f)
                 {
-                    int g = At(px, (int)((f.X + f.W * u) * W), (int)((f.Y + f.H * v) * H)).g;
-                    low = Mathf.Min(low, g);
-                    high = Mathf.Max(high, g);
+                    float here = G(u, v);
+                    most = Mathf.Max(most, Mathf.Abs(here - (G(u - 0.19f, v) + G(u + 0.19f, v)) * 0.5f),
+                        Mathf.Abs(here - (G(u, v - 0.12f) + G(u, v + 0.12f)) * 0.5f));
                 }
-            return high - low;
+            return most;
         }
 
         /// <summary>By column and row from the top.</summary>

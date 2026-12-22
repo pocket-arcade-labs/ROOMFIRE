@@ -3997,9 +3997,10 @@ Format: date — decision — why.
 134. **2026-12-22 — Faces are blurred in a copy, on the share screen.** The
      owner wants no blur while recording and an option before a video is
      shared (37).
-     - The share screen has a second switch, FACES SHOWN or FACES BLURRED,
-       starting on shown. All its buttons send what the switches say, and the
-       vertical apps still get 9:16. A copy with blurred faces is not sent the
+     - The share screen has two switches in one row, VERTICAL 9:16 and BLUR
+       FACES, both off at first and filled while on (a second pair of buttons
+       did not fit the phone's short side). All its buttons send what the
+       switches say, and the vertical apps still get 9:16. A copy with blurred faces is not sent the
        moment it is made: the player looks at it, then taps again.
      - `ClipExport` (was `VerticalExport`) makes every other version of a
        finished video in one decode and one encode, with the sound from the

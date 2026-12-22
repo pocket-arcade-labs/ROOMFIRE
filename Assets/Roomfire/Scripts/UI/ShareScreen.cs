@@ -9,10 +9,10 @@ namespace Roomfire.UI
 {
     /// <summary>
     /// Post-match / post-clip share screen (spec §11.1), laid out for landscape: the video on the
-    /// left (progress while the recap renders, then a looping preview), the format and the direct
+    /// left (progress while the recap renders, then a looping preview), the switches and the direct
     /// buttons on the right (TikTok, Reels, Stories, WhatsApp, Save, system sheet). Videos are 16:9;
-    /// TikTok, Reels and Stories always get the 9:16 cut, and the format switch picks which shape the other
-    /// buttons send. FACES BLURRED makes all of them send a copy with the faces covered (spec §8). Each
+    /// TikTok, Reels and Stories always get the 9:16 cut, and VERTICAL 9:16 makes the other buttons
+    /// send it too. BLUR FACES makes all of them send a copy with the faces covered (spec §8). Each
     /// version is made when it is first asked for (<see cref="IClipVersions"/>) and shown before it is sent.
     /// Buttons for apps that are not installed are hidden; MORE (system sheet) is always there.
     /// The Set methods change what the screen shows without opening it, so a match recap can build
@@ -25,10 +25,10 @@ namespace Roomfire.UI
 
         private UIDocument _doc;
         private SafeArea _safe;
-        private VisualElement _root, _rendering, _preview, _targets, _progressFill, _format, _faces;
+        private VisualElement _root, _rendering, _preview, _targets, _progressFill, _options;
         private Image _video;
         private Label _status, _percent, _note;
-        private Button _raw, _formatWide, _formatTall, _facesShown, _facesBlurred;
+        private Button _raw, _vertical, _blur;
         private VideoPlayer _player;
         private RenderTexture _previewRt;
         private string _path, _rawPath;
@@ -62,16 +62,11 @@ namespace Roomfire.UI
             _percent = root.Q<Label>("share-percent");
             _note = root.Q<Label>("share-note");
             _raw = root.Q<Button>("share-raw");
-            _format = root.Q("share-format");
-            _formatWide = root.Q<Button>("share-format-wide");
-            _formatTall = root.Q<Button>("share-format-tall");
-            _formatWide.clicked += () => With(new ClipVersion(ClipAspect.Landscape, _shown.BlurFaces), null);
-            _formatTall.clicked += () => With(new ClipVersion(ClipAspect.Vertical, _shown.BlurFaces), null);
-            _faces = root.Q("share-faces");
-            _facesShown = root.Q<Button>("share-faces-shown");
-            _facesBlurred = root.Q<Button>("share-faces-blurred");
-            _facesShown.clicked += () => With(new ClipVersion(_shown.Aspect, false), null);
-            _facesBlurred.clicked += () => With(new ClipVersion(_shown.Aspect, true), null);
+            _options = root.Q("share-options");
+            _vertical = root.Q<Button>("share-vertical");
+            _blur = root.Q<Button>("share-blur");
+            _vertical.clicked += () => With(new ClipVersion(_shown.Aspect == ClipAspect.Vertical ? ClipAspect.Landscape : ClipAspect.Vertical, _shown.BlurFaces), null);
+            _blur.clicked += () => With(new ClipVersion(_shown.Aspect, !_shown.BlurFaces), null);
 
             root.Q<Button>("share-close").clicked += Close;
             Bind("share-tiktok", ShareTarget.TikTok);
@@ -173,10 +168,8 @@ namespace Roomfire.UI
             _shown = version;
             _note.text = "";
             bool tall = version.Aspect == ClipAspect.Vertical;
-            _formatWide.EnableInClassList("rf-share__format-option--on", !tall);
-            _formatTall.EnableInClassList("rf-share__format-option--on", tall);
-            _facesShown.EnableInClassList("rf-share__format-option--on", !version.BlurFaces);
-            _facesBlurred.EnableInClassList("rf-share__format-option--on", version.BlurFaces);
+            _vertical.EnableInClassList("rf-share__option--on", tall);
+            _blur.EnableInClassList("rf-share__option--on", version.BlurFaces);
             int w = tall ? PreviewShort : PreviewLong, h = tall ? PreviewLong : PreviewShort;
             if (_previewRt == null || _previewRt.width != w)
             {
@@ -213,8 +206,7 @@ namespace Roomfire.UI
             _rendering.RemoveFromClassList("rf-hidden");
             _preview.AddToClassList("rf-hidden");
             _targets.AddToClassList("rf-hidden");
-            _format.AddToClassList("rf-hidden");
-            _faces.AddToClassList("rf-hidden");
+            _options.AddToClassList("rf-hidden");
             _raw.AddToClassList("rf-hidden");
         }
 
@@ -237,8 +229,7 @@ namespace Roomfire.UI
             _rendering.RemoveFromClassList("rf-hidden");
             _preview.AddToClassList("rf-hidden");
             _targets.AddToClassList("rf-hidden");
-            _format.AddToClassList("rf-hidden");
-            _faces.AddToClassList("rf-hidden");
+            _options.AddToClassList("rf-hidden");
         }
 
         /// <summary>Opens straight onto a finished video (a Cam Mode clip).</summary>
@@ -270,8 +261,8 @@ namespace Roomfire.UI
                 if (child.userData is ShareTarget t)
                     child.EnableInClassList("rf-hidden", !ShareService.IsAvailable(t));
 
-            _format.EnableInClassList("rf-hidden", versions == null);
-            _faces.EnableInClassList("rf-hidden", versions == null || !FaceFinder.Available);
+            _options.EnableInClassList("rf-hidden", versions == null);
+            _blur.EnableInClassList("rf-hidden", !FaceFinder.Available);
             Show(new ClipVersion(ClipAspect.Landscape, false));
         }
 

@@ -92,7 +92,7 @@
 
 /* The countdown, centred on the crosshair, which hides while the weapon is locked. MpHud scales and fades it. */
 .rf-mp__count {
-    position: absolute; left: 0; right: 0; top: 50%; height: 320px; margin-top: -160px; padding: 0;
+    position: absolute; left: 50%; width: 640px; margin-left: -320px; top: 50%; height: 320px; margin-top: -160px; padding: 0;
     font-size: 280px; -unity-font: var(--rf-font-display); -unity-text-align: middle-center; color: var(--rf-ink);
     -unity-text-outline-width: 2px;
 }

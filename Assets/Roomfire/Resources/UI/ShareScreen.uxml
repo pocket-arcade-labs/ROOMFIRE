@@ -1,6 +1,6 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <!-- Post-match share screen (spec §11.1). Text-labelled buttons only: no third-party logos (DECISIONS 22).
-         Landscape: the video on the left, the format and the share buttons on the right. -->
+         Landscape: the video on the left, the switches and the share buttons on the right. -->
     <ui:VisualElement name="share" class="rf-share" picking-mode="Position">
         <ui:VisualElement class="rf-share__media">
             <ui:VisualElement name="share-rendering" class="rf-share__rendering">
@@ -22,16 +22,11 @@
                 <ui:Button name="share-close" text="DONE" class="rf-share__close" />
             </ui:VisualElement>
 
-            <!-- Which file SAVE, WHATSAPP and MORE send; TIKTOK, REELS and STORIES always get 9:16. -->
-            <ui:VisualElement name="share-format" class="rf-share__format">
-                <ui:Button name="share-format-wide" text="LANDSCAPE 16:9" class="rf-share__format-option rf-share__format-option--first rf-share__format-option--on" />
-                <ui:Button name="share-format-tall" text="VERTICAL 9:16" class="rf-share__format-option" />
-            </ui:VisualElement>
-
-            <!-- Every button sends the version chosen here; the blurred one is made on the phone, on request. -->
-            <ui:VisualElement name="share-faces" class="rf-share__format">
-                <ui:Button name="share-faces-shown" text="FACES SHOWN" class="rf-share__format-option rf-share__format-option--first rf-share__format-option--on" />
-                <ui:Button name="share-faces-blurred" text="FACES BLURRED" class="rf-share__format-option" />
+            <!-- Two switches, filled while on: the version the buttons below send, made on the phone when first asked for.
+                 TIKTOK, REELS and STORIES always get 9:16. -->
+            <ui:VisualElement name="share-options" class="rf-share__options">
+                <ui:Button name="share-vertical" text="VERTICAL 9:16" class="rf-share__option" />
+                <ui:Button name="share-blur" text="BLUR FACES" class="rf-share__option rf-share__option--second" />
             </ui:VisualElement>
 
             <ui:VisualElement name="share-targets" class="rf-share__targets">

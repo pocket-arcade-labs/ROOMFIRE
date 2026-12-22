@@ -75,7 +75,8 @@ Shader "Roomfire/FxParticle"
             {
                 half4 t = lerp(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv.xy),
                                SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv.zw), i.blend);
-                half cover = t.a * i.color.a;
+                // Squared, or the cloud ends in a crisp outline like cotton wool. What glows stays as drawn.
+                half cover = t.a * lerp(t.a, 1.0h, saturate(_Glow * 4.0h)) * i.color.a;
                 return half4(t.rgb * i.color.rgb * cover, cover * (1.0h - _Glow));
             }
             ENDHLSL

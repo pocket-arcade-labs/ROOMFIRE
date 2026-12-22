@@ -1,6 +1,7 @@
 /* Share screen. Uses the tokens from Tokens.uss: 8 pt grid, Saira, flat plates, hairlines.
-   Landscape: the video fills the left, a 640-unit column on the right holds the title, the format
-   and face switches and the share buttons, so nothing stacks taller than the phone's short side. */
+   Landscape: the video fills the left, a 640-unit column on the right holds the title, one row of
+   switches and the share buttons, so nothing stacks taller than the phone's short side: its rows
+   keep their height, and HudSnapshotTests finds one that no longer fits. */
 .rf-share {
     flex-grow: 1;
     padding: var(--rf-space-3) var(--rf-space-4);
@@ -8,7 +9,7 @@
 }
 .rf-share__media { flex-grow: 1; flex-shrink: 1; margin-right: var(--rf-space-4); justify-content: center; }
 .rf-share__side { width: 640px; flex-shrink: 0; justify-content: center; }
-.rf-share__header { flex-direction: row; justify-content: space-between; align-items: center; height: var(--rf-touch-min); margin-bottom: var(--rf-space-2); }
+.rf-share__header { flex-direction: row; justify-content: space-between; align-items: center; height: var(--rf-touch-min); margin-bottom: var(--rf-space-2); flex-shrink: 0; }
 .rf-share__title { -unity-font: var(--rf-font-bold); font-size: var(--rf-type-title); color: var(--rf-ink); letter-spacing: 2px; }
 .rf-share__close {
     -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-body); color: var(--rf-ink);
@@ -23,18 +24,18 @@
 .rf-share__preview { flex-grow: 1; align-items: center; justify-content: center; }
 /* 16:9 or 9:16 preview: ShareScreen.cs fits its shape into the space the layout gives it. */
 .rf-share__video { border-radius: var(--rf-radius); border-width: var(--rf-hairline-width); border-color: var(--rf-hairline); }
-/* Format and face switches: two halves of one control; the chosen one is filled in ink. */
-.rf-share__format { flex-direction: row; margin-bottom: var(--rf-space-2); }
-.rf-share__format-option {
+/* The switches: 9:16 and blurred faces, each filled in ink while it is on. */
+.rf-share__options { flex-direction: row; margin-bottom: var(--rf-space-2); flex-shrink: 0; }
+.rf-share__option {
     flex-grow: 1; flex-basis: 0; min-height: var(--rf-touch-min); margin: 0;
     -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-caption); color: var(--rf-ink); letter-spacing: 1px;
     background-color: rgba(0, 0, 0, 0); border-width: 2px; border-color: var(--rf-stroke-line); border-radius: var(--rf-radius);
 }
-.rf-share__format-option--first { margin-right: var(--rf-space-2); }
-.rf-share__format-option--on { background-color: var(--rf-ink); border-color: var(--rf-ink); color: var(--rf-on-accent); }
-.rf-share__targets { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
+.rf-share__option--second { margin-left: var(--rf-space-2); }
+.rf-share__option--on { background-color: var(--rf-ink); border-color: var(--rf-ink); color: var(--rf-on-accent); }
+.rf-share__targets { flex-direction: row; flex-wrap: wrap; justify-content: space-between; flex-shrink: 0; }
 .rf-share__target {
-    width: 32%; min-height: var(--rf-touch-min); margin: 0 0 var(--rf-space-2) 0;
+    flex-shrink: 0; width: 32%; min-height: var(--rf-touch-min); margin: 0 0 var(--rf-space-2) 0;
     -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-caption); color: var(--rf-ink); letter-spacing: 1px;
     background-color: var(--rf-plate); border-width: 2px; border-color: var(--rf-stroke-line); border-radius: var(--rf-radius);
 }

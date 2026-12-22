@@ -156,7 +156,12 @@ namespace Roomfire.Tests.UiV2
                     Set("pve-over-record");
                     Text("pve-over-score", "2340");
                     break;
-                case "share": Layer("UI/ShareScreen", veil); Find("share-rendering").style.display = DisplayStyle.None; break;
+                case "share":
+                    Layer("UI/ShareScreen", veil);
+                    Find("share-rendering").style.display = DisplayStyle.None;
+                    Find("share-blur").AddToClassList("rf-share__option--on");
+                    Text("share-note", "Check the preview: a face can be missed");
+                    break;
             }
         }
 
@@ -196,7 +201,7 @@ namespace Roomfire.Tests.UiV2
         private static readonly string[] Parts =
         {
             "status", "record", "btn-menu", "btn-reload", "weapon-name", "ammo", "btn-aim", "btn-fire", "mp-score-own", "mp-score-other", "mp-feed",
-            "mp-objective", "mp-interact", "mp-streaks", "mp-marker-image", "mp-marker-done", "pve-top", "pve-again", "pve-recap", "pve-menu",
+            "mp-count", "mp-objective", "mp-interact", "mp-streaks", "share-close", "share-options", "share-targets", "share-raw", "share-note", "mp-marker-image", "mp-marker-done", "pve-top", "pve-again", "pve-recap", "pve-menu",
         };
 
         private void Audit(string file, List<string> defects)

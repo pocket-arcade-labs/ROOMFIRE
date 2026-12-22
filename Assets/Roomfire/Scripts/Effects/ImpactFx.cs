@@ -208,10 +208,10 @@ namespace Roomfire.Effects
             {
                 // The first stands off the wall, the others roll out to the sides and up.
                 Vector3 side = Vector3.ProjectOnPlane(Random.onUnitSphere, p.Normal);
-                Vector3 way = i == 0 ? p.Normal * 0.75f + back * 0.2f : p.Normal * 0.4f + side * 0.45f + Vector3.up * 0.15f;
-                float size = (i == 0 ? Random.Range(0.30f, 0.38f) : Random.Range(0.18f, 0.27f)) * Mathf.Lerp(0.8f, scale, 0.7f);
+                Vector3 way = i == 0 ? p.Normal * 0.9f + back * 0.25f : p.Normal * 0.45f + side * 0.75f + Vector3.up * 0.15f;
+                float size = (i == 0 ? Random.Range(0.36f, 0.46f) : Random.Range(0.24f, 0.34f)) * Mathf.Lerp(0.8f, scale, 0.7f);
                 Puff(p.Point + p.Normal * (size * 0.16f), way * Random.Range(0.8f, 1.15f), size,
-                     Random.Range(0.9f, 1.3f), dust, plaster ? 0.62f : 0.4f);
+                     Random.Range(0.9f, 1.3f), dust, (plaster ? 0.55f : 0.45f) * (i == 0 ? 1f : 0.7f));
             }
             int chips = Mathf.RoundToInt((plaster ? 8 : 5) * (share < 1f ? 0.45f : 1f));
             for (int i = 0; i < chips; i++)
@@ -264,7 +264,7 @@ namespace Roomfire.Effects
             if (_metalHits > 0) return;
             Sounds.At(weakPoint ? "weak" : "metal", point);
             Glow(point + normal * 0.01f, weakPoint ? 0.16f : 0.11f, 0.05f);
-            Puff(point + normal * 0.02f, normal * 0.35f + Vector3.up * 0.2f, 0.16f, Random.Range(0.6f, 0.9f), new Vector3(0.16f, 0.155f, 0.15f) * white, 0.4f);
+            Puff(point + normal * 0.02f, normal * 0.35f + Vector3.up * 0.2f, 0.16f, Random.Range(0.6f, 0.9f), new Vector3(0.16f, 0.155f, 0.15f) * white, 0.5f);
         }
 
         /// <summary>A drone, or a part of it, blows apart; <paramref name="scale"/> by its size.</summary>
@@ -281,7 +281,7 @@ namespace Roomfire.Effects
             int puffs = Mathf.Clamp(Mathf.RoundToInt(4 * scale), 1, 6);
             for (int i = 0; i < puffs; i++)
                 Puff(centre + Random.insideUnitSphere * (0.12f * scale), Random.onUnitSphere * 0.5f + Vector3.up * 0.45f,
-                     Random.Range(0.45f, 0.7f) * Mathf.Sqrt(scale), Random.Range(1.1f, 1.7f), new Vector3(0.12f, 0.115f, 0.11f) * white, 0.55f);
+                     Random.Range(0.45f, 0.7f) * Mathf.Sqrt(scale), Random.Range(1.1f, 1.7f), new Vector3(0.12f, 0.115f, 0.11f) * white, 0.68f);
         }
 
         /// <summary>Soot on the floor under something that blew up.</summary>
@@ -295,7 +295,7 @@ namespace Roomfire.Effects
         /// <summary>One puff behind a burning piece.</summary>
         private void Smoke(Vector3 point, Vector3 velocity) =>
             Puff(point, velocity * 0.15f + Vector3.up * 0.3f + Random.insideUnitSphere * 0.08f, Random.Range(0.12f, 0.2f), Random.Range(0.7f, 1.2f),
-                 new Vector3(0.09f, 0.088f, 0.085f) * Colour.White, 0.34f);
+                 new Vector3(0.09f, 0.088f, 0.085f) * Colour.White, 0.42f);
 
         /// <summary>A piece comes down: its clatter, and the dust a heavy one raises from the floor.</summary>
         private void Knock(Vector3 point, Vector3 normal, float size, float speed, bool steel)
@@ -303,7 +303,7 @@ namespace Roomfire.Effects
             Sounds.At(!steel ? "ceramic" : size > 0.24f ? "scrapheavy" : "scraplight", point, Mathf.Clamp(speed / 3.5f, 0.2f, 1f));
             if (speed < 1.6f || size < 0.1f) return;
             Puff(point + normal * 0.02f, normal * 0.25f + Vector3.ProjectOnPlane(Random.onUnitSphere, normal) * 0.3f,
-                 Mathf.Clamp(size, 0.14f, 0.34f), Random.Range(0.7f, 1f), Vector3.Lerp(Colour.Centre, new Vector3(0.5f, 0.48f, 0.45f) * Colour.White, 0.6f), 0.22f);
+                 Mathf.Clamp(size, 0.14f, 0.34f), Random.Range(0.7f, 1f), Vector3.Lerp(Colour.Centre, new Vector3(0.5f, 0.48f, 0.45f) * Colour.White, 0.6f), 0.28f);
         }
 
         // ------------------------------------------------------------------ players
@@ -320,7 +320,7 @@ namespace Roomfire.Effects
             Sparks(at, towards + Vector3.up * 0.2f, Mathf.CeilToInt(7 * share), false);
             Glow(at, 0.14f, 0.05f);
             if (share < 1f && Random.value > 0.4f) return;
-            Puff(at + towards * 0.04f, towards * 0.5f + Vector3.up * 0.15f, Random.Range(0.26f, 0.34f), Random.Range(0.7f, 1f), new Vector3(0.36f, 0.36f, 0.365f) * white, 0.38f);
+            Puff(at + towards * 0.04f, towards * 0.5f + Vector3.up * 0.15f, Random.Range(0.26f, 0.34f), Random.Range(0.7f, 1f), new Vector3(0.36f, 0.36f, 0.365f) * white, 0.48f);
         }
 
         /// <summary>
@@ -336,7 +336,7 @@ namespace Roomfire.Effects
             Glow(chest + facing * 0.16f, 0.5f, 0.07f);
             for (int i = 0; i < 2; i++)
                 Puff(chest + facing * 0.15f + Random.insideUnitSphere * 0.08f, facing * 0.5f + Random.onUnitSphere * 0.35f, Random.Range(0.45f, 0.6f), Random.Range(1f, 1.4f),
-                     new Vector3(0.36f, 0.36f, 0.365f) * Colour.White, 0.42f);
+                     new Vector3(0.36f, 0.36f, 0.365f) * Colour.White, 0.53f);
             if (_debris == null || _plates.Length == 0) return;
             _from.SetPositionAndRotation(chest + facing * 0.14f, Quaternion.LookRotation(facing, Vector3.up));
             var plate = _from.GetChild(0);
@@ -475,7 +475,8 @@ namespace Roomfire.Effects
             sheet.numTilesX = sheet.numTilesY = 8;
             sheet.animation = ParticleSystemAnimationType.WholeSheet;
             sheet.timeMode = ParticleSystemAnimationTimeMode.Lifetime;
-            sheet.frameOverTime = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0f, 1f, 0.999f));
+            // A burst opens fast, then drifts.
+            sheet.frameOverTime = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0f, 0f, 1.7f), new Keyframe(1f, 0.999f, 0.75f, 0f)));
             Slow(_dust, 0.08f, 0.11f);
             Fade(_dust, 0.62f);
             Grow(_dust, new AnimationCurve(new Keyframe(0f, 0.85f, 0f, 0.9f), new Keyframe(1f, 1.12f, 0.1f, 0f)));

@@ -247,6 +247,7 @@ namespace Roomfire.Recording
             if (!_player.isPrepared) { Fail(failed, "The clip could not be opened"); yield break; }
             _player.Pause();
             _playerFrame = _pts = -1;
+            _frameTime = 0;
             _ended = false;
 
             _frames = (long)_player.frameCount;
