@@ -77,9 +77,8 @@ namespace Roomfire.UI.V2
         /// <summary>
         /// The phone's own text size and reduce-motion settings, for the first launch (spec 7: TEXT SIZE
         /// and REDUCE MOTION start from the phone). Android reads Configuration.fontScale and
-        /// Settings.Global ANIMATOR_DURATION_SCALE through JNI; iOS needs a small native bridge
-        /// (preferredContentSizeCategory, UIAccessibilityIsReduceMotionEnabled) that is not built yet, so
-        /// it reports DEFAULT and off. Settings saved by the player win over these.
+        /// Settings.Global ANIMATOR_DURATION_SCALE through JNI; the iPhone's come from RoomfireDevice.mm.
+        /// Settings saved by the player win over these.
         /// </summary>
         public static void FromOs(out UiTextSize size, out bool reduceMotion)
         {
@@ -103,8 +102,16 @@ namespace Roomfire.UI.V2
             {
                 Debug.LogWarning("RfTheme.FromOs: " + e.Message);
             }
+#elif UNITY_IOS && !UNITY_EDITOR
+            size = UiText.FromIosContentSize(RoomfireDevice_TextSize());
+            reduceMotion = RoomfireDevice_ReduceMotion() == 1;
 #endif
         }
+
+#if UNITY_IOS && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] private static extern string RoomfireDevice_TextSize();
+        [System.Runtime.InteropServices.DllImport("__Internal")] private static extern int RoomfireDevice_ReduceMotion();
+#endif
 
         public static bool Rtl(VisualElement e)
         {

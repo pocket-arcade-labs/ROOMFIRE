@@ -2573,8 +2573,8 @@ Format: date — decision — why.
        hairlines in the CI render.
      - Platform: `RfTheme.SetRtl` sets the root's `languageDirection`;
        `RfTheme.FromOs` reads Android's font scale and animator duration scale
-       through JNI (iOS needs a native bridge: tracked, not built, so iOS starts
-       at DEFAULT and motion on). Licences for every third-party font and
+       through JNI, and since 2026-12-22 the iPhone's text size and Reduce Motion
+       through `RoomfireDevice.mm`. Licences for every third-party font and
        library ship in the app and show in Settings > About > Licences. Atlas
        prewarm is per role at 56 pt (one 1024 page per face, about 4 MB for
        Saira; to be measured on the first device build). The backdrop reads

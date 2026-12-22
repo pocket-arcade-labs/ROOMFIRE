@@ -1,5 +1,6 @@
-// ROOMFIRE device status for the telemetry log (ArTelemetry, DeviceThermal).
-#import <Foundation/Foundation.h>
+// ROOMFIRE device status: heat for the telemetry log (ArTelemetry, DeviceThermal), and the player's own
+// settings the menu starts from (RfTheme.FromOs). Called on the main thread.
+#import <UIKit/UIKit.h>
 
 extern "C" {
 
@@ -9,6 +10,16 @@ int RoomfireDevice_ThermalState(void) {
         return (int)[[NSProcessInfo processInfo] thermalState];
     }
     return -1;
+}
+
+// 1 while Reduce Motion is on in the phone's accessibility settings.
+int RoomfireDevice_ReduceMotion(void) {
+    return UIAccessibilityIsReduceMotionEnabled() ? 1 : 0;
+}
+
+// The text size chosen in the phone's settings, by its UIContentSizeCategory name; the caller frees it.
+char *RoomfireDevice_TextSize(void) {
+    return strdup([[UIApplication sharedApplication].preferredContentSizeCategory UTF8String]);
 }
 
 }
