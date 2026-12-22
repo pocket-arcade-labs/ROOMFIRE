@@ -1,45 +1,271 @@
 {
-  "name": "TallowDMR",
-  "muzzle": [
-    0.0,
+ "name": "TallowDMR",
+ "hip": [
+  0.2554,
+  -0.1809,
+  0.5
+ ],
+ "hipRot": [
+  -6.5,
+  -10.0,
+  4.0
+ ],
+ "aim": [
+  0.0,
+  -0.066,
+  0.2889
+ ],
+ "aimRot": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "eject": [
+  0.012,
+  0.043,
+  0.08
+ ],
+ "gripHand": [
+  0.0,
+  -0.0255,
+  -0.077
+ ],
+ "supportHand": [
+  0.0,
+  -0.0085,
+  0.225
+ ],
+ "muzzle": [
+  0.0,
+  0.035,
+  0.776
+ ],
+ "lengthM": 1.121,
+ "triangles": 14186,
+ "rearSight": [
+  0.0,
+  0.066,
+  0.0002
+ ],
+ "frontSight": [
+  0.0,
+  0.066,
+  0.682
+ ],
+ "detailMask": true,
+ "parts": [
+  {
+   "name": "receiver",
+   "node": "TallowDMR_LOD0",
+   "finish": "phosphate",
+   "triangles": 1276
+  },
+  {
+   "name": "stock",
+   "node": "Stock",
+   "finish": "walnut_oiled",
+   "triangles": 1218
+  },
+  {
+   "name": "buttplate",
+   "node": "ButtPlate",
+   "finish": "phosphate",
+   "triangles": 228
+  },
+  {
+   "name": "swivels",
+   "node": "SlingSwivels",
+   "finish": "black_oxide",
+   "triangles": 614
+  },
+  {
+   "name": "escutcheon",
+   "node": "LinerScrews",
+   "finish": "phosphate",
+   "triangles": 296
+  },
+  {
+   "name": "lock",
+   "node": "BoltLock",
+   "finish": "phosphate_oiled",
+   "triangles": 324
+  },
+  {
+   "name": "guide",
+   "node": "ClipGuide",
+   "finish": "phosphate",
+   "triangles": 232
+  },
+  {
+   "name": "bolt_carrier",
+   "node": "Bolt",
+   "finish": "phosphate_oiled",
+   "triangles": 560,
+   "pivot": [
+    0.004,
     0.035,
-    0.781
-  ],
-  "lengthM": 1.126,
-  "triangles": 14800,
-  "hip": [
-    0.2554,
-    -0.1809,
-    0.5
-  ],
-  "hipRot": [
-    -6.5,
-    -10.0,
-    4.0
-  ],
-  "aim": [
+    0.095
+   ],
+   "move": "slide",
+   "axis": [
     0.0,
-    -0.069,
-    0.2839
-  ],
-  "aimRot": [
-    0.06,
+    0.0,
+    -1.0
+   ],
+   "travel": 0.07,
+   "units": "metres",
+   "note": "the bolt; the operating rod and its handle are its child and run with it on every shot"
+  },
+  {
+   "name": "oprod",
+   "node": "OperatingRod",
+   "finish": "phosphate",
+   "triangles": 586,
+   "parent": "Bolt"
+  },
+  {
+   "name": "rear_sight",
+   "node": "RearSight",
+   "finish": "phosphate",
+   "triangles": 284
+  },
+  {
+   "name": "knobs",
+   "node": "SightKnobs",
+   "finish": "phosphate",
+   "triangles": 1552
+  },
+  {
+   "name": "aperture",
+   "node": "Aperture",
+   "finish": "black_oxide",
+   "triangles": 472
+  },
+  {
+   "name": "magazine",
+   "node": "Magazine",
+   "finish": "phosphate",
+   "triangles": 220,
+   "pivot": [
+    0.0,
+    -0.005,
+    0.088
+   ],
+   "move": "slide",
+   "axis": [
+    0.0,
+    -0.99751,
+    0.0705
+   ],
+   "travel": 0.14,
+   "units": "metres",
+   "note": "straight down along its own rake"
+  },
+  {
+   "name": "round",
+   "node": "TopRound",
+   "finish": "brass",
+   "triangles": 260,
+   "parent": "Magazine"
+  },
+  {
+   "name": "guard",
+   "node": "TriggerGuard",
+   "finish": "phosphate",
+   "triangles": 416
+  },
+  {
+   "name": "trigger",
+   "node": "Trigger",
+   "finish": "black_oxide",
+   "triangles": 184,
+   "pivot": [
+    0.0,
+    -0.023,
+    -0.014
+   ],
+   "move": "rotate",
+   "axis": [
+    1.0,
     0.0,
     0.0
-  ],
-  "eject": [
-    0.014,
-    0.0435,
-    0.09
-  ],
-  "gripHand": [
+   ],
+   "travel": 8.0,
+   "units": "degrees",
+   "note": "+8 deg about +Y (pack right) swings the blade rearward"
+  },
+  {
+   "name": "mag_release",
+   "node": "MagazineCatch",
+   "finish": "phosphate",
+   "triangles": 128,
+   "pivot": [
     0.0,
-    -0.0255,
-    -0.077
-  ],
-  "supportHand": [
+    -0.025,
+    0.051
+   ],
+   "move": "rotate",
+   "axis": [
+    1.0,
     0.0,
-    -0.0085,
-    0.225
-  ]
+    0.0
+   ],
+   "travel": 14.0,
+   "units": "degrees",
+   "note": "the lever pushed forward to free the magazine"
+  },
+  {
+   "name": "handguard",
+   "node": "Handguard",
+   "finish": "walnut_oiled",
+   "triangles": 110
+  },
+  {
+   "name": "bands",
+   "node": "Bands",
+   "finish": "phosphate",
+   "triangles": 448
+  },
+  {
+   "name": "barrel",
+   "node": "Barrel",
+   "finish": "phosphate",
+   "triangles": 172
+  },
+  {
+   "name": "gas",
+   "node": "GasCylinder",
+   "finish": "phosphate",
+   "triangles": 1088
+  },
+  {
+   "name": "gaslock",
+   "node": "GasCylinderLock",
+   "finish": "phosphate",
+   "triangles": 636
+  },
+  {
+   "name": "suppressor",
+   "node": "FlashSuppressor",
+   "finish": "phosphate",
+   "triangles": 2322
+  },
+  {
+   "name": "nut",
+   "node": "CastleNut",
+   "finish": "phosphate",
+   "triangles": 172
+  },
+  {
+   "name": "front_sight",
+   "node": "FrontSight",
+   "finish": "black_oxide",
+   "triangles": 388
+  }
+ ],
+ "states": {
+  "ready": "every part at rest: bolt closed, operating rod forward, magazine in",
+  "fire": "the bolt and the operating rod run back 70 mm and forward",
+  "reload": "catch lever pressed, magazine straight down along its rake; the bolt stays back on an empty rifle until the new magazine is in"
+ }
 }

@@ -83,7 +83,7 @@ def facts():
     return {
         "muzzle": B.model_point(P.MUZZLE, 0.0, 0.0),
         "lengthM": round(1121.0 / 1000.0, 4),
-        "aim": [0.0, -round((P.SIGHT_Z + 35.0) / 1000.0, 4), 0.2839],
+        "aim": [0.0, -round((P.SIGHT_Z + 35.0) / 1000.0, 4), 0.2889],
         "aimRot": [0.0, 0.0, 0.0],
         "eject": B.model_point(425.0, 12.0, 8.0),
         "rearSight": B.model_point(P.APERTURE_X, 0.0, P.SIGHT_Z),

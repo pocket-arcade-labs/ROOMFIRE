@@ -1079,6 +1079,9 @@ def solve_cover(H, sol, rig, name, z0):
     side = float(sol.ray(np.array([-0.2, top - 0.010, z0]), X, 0.3)[0])
     log(name, "feed cover at z %.4f: top y %.4f, left x %.4f" % (z0, top, side))
 
+    # the thumb lies along the gun's side, behind the cover's end
+    thumb_t = np.array(sol.ray(np.array([-0.2, top - 0.022, z0 - 0.045]), X, 0.3), float) - X * 0.001
+
     def lid(q):
         # q: (the palm's height under the cover's top, m; the fingers' lean to the right; and forward)
         dorsal = unit(np.array([-1.0, 0.25 * q[1], -0.15]))
@@ -1093,6 +1096,7 @@ def solve_cover(H, sol, rig, name, z0):
         for f in ("index", "middle", "ring", "pinky"):
             ang = close_finger(ctx, R, t, ang, f, pre=(25, 20, 10))
         ang = close_pads(ctx, R, t, ang, ["index", "middle", "ring"])
+        ang, _ = steer(ctx, R, t, ang, ["thumb_01", "thumb_02", "thumb_03"], "thumb", thumb_t, THUMB_LIMITS, n_rand=60)
         m, D, P, _ = metrics(ctx, R, t, ang, None, ["index", "middle", "ring"])
         # the pads belong on the top, not on the cover's side
         tips = h.skin(D, P, np.array([ctx.marks[f] for f in ("index", "middle", "ring")]))
