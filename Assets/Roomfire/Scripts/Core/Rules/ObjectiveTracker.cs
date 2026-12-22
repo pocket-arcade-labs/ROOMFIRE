@@ -15,12 +15,15 @@ namespace Roomfire.Core
         public V3 AlphaBase, BravoBase;
         public V3[] Zones = new V3[0];
         public V3[] BombSites = new V3[0];
+        /// <summary>The radius of each zone and site: smaller than the full one where the bases stand under 4 m apart.</summary>
+        public float ZoneSize = ZoneRadius, SiteSize = SiteRadius;
 
         public V3 BaseOf(Team t) => t == Team.Bravo ? BravoBase : AlphaBase;
 
         /// <summary>
         /// Objectives derived from the two bases (decision 31): domination zones at 1/6, 1/2 and 5/6
         /// of the base line, flags at the bases, bomb sites near the defenders' end, offset sideways.
+        /// In a small room they shrink, so nobody stands in the middle of one and inside the next.
         /// </summary>
         public static ObjectiveLayout FromBases(V3 alpha, V3 bravo)
         {
@@ -30,7 +33,9 @@ namespace Roomfire.Core
             float sl = side.Length;
             side = sl > 1e-4f ? side * (1f / sl) : new V3(1f, 0f, 0f);
             l.Zones = new[] { V3.Lerp(alpha, bravo, 1f / 6f), V3.Lerp(alpha, bravo, 0.5f), V3.Lerp(alpha, bravo, 5f / 6f) };
+            l.ZoneSize = Math.Min(ZoneRadius, d.Length * 0.3125f);
             float spread = Math.Min(1.5f, d.Length * 0.3f);
+            l.SiteSize = Math.Min(SiteRadius, spread);
             var near = V3.Lerp(alpha, bravo, 0.75f);
             l.BombSites = new[] { near + side * spread, near - side * spread };
             return l;
@@ -154,7 +159,7 @@ namespace Roomfire.Core
                 for (int i = 0; i < players.Count; i++)
                 {
                     var p = _m.Get(players[i].Id);
-                    if (p == null || !p.IsAlive || !Within(players[i].Feet, Layout.Zones[z], ObjectiveLayout.ZoneRadius)) continue;
+                    if (p == null || !p.IsAlive || !Within(players[i].Feet, Layout.Zones[z], Layout.ZoneSize)) continue;
                     if (p.Team == Team.Alpha) alpha++; else if (p.Team == Team.Bravo) bravo++;
                     _capturers.Add(p.Id);
                 }
@@ -276,7 +281,7 @@ namespace Roomfire.Core
                     var p = _m.Get(players[i].Id);
                     if (p == null || !p.IsAlive || p.Team != _m.AttackingTeam || !players[i].Interact) continue;
                     for (int s = 0; s < Layout.BombSites.Length; s++)
-                        if (Within(players[i].Feet, Layout.BombSites[s], ObjectiveLayout.SiteRadius)) { site = s; planter = p.Id; break; }
+                        if (Within(players[i].Feet, Layout.BombSites[s], Layout.SiteSize)) { site = s; planter = p.Id; break; }
                 }
                 if (planter < 0) { _planter = -1; PlantProgress = 0f; return; }
                 if (planter != _planter) { _planter = planter; _holdStart = now; }
@@ -295,7 +300,7 @@ namespace Roomfire.Core
             {
                 var p = _m.Get(players[i].Id);
                 if (p == null || !p.IsAlive || p.Team == _m.AttackingTeam || !players[i].Interact) continue;
-                if (PlantSite >= 0 && Within(players[i].Feet, Layout.BombSites[PlantSite], ObjectiveLayout.SiteRadius)) { defuser = p.Id; break; }
+                if (PlantSite >= 0 && Within(players[i].Feet, Layout.BombSites[PlantSite], Layout.SiteSize)) { defuser = p.Id; break; }
             }
             if (defuser < 0) { _defuser = -1; DefuseProgress = 0f; return; }
             if (defuser != _defuser) { _defuser = defuser; _holdStart = now; }

@@ -112,11 +112,11 @@ namespace Roomfire.Multiplayer
                         if (z >= layout.Zones.Length) { _zones[z].enabled = _zoneFill[z].enabled = false; continue; }
                         var c = layout.Zones[z];
                         var owner = ColorScheme.AllegianceOf(o.ZoneOwner[z]);
-                        Ring(_zones[z], c, ObjectiveLayout.ZoneRadius, floor, MpFlow.ColorOf(o.ZoneOwner[z]), owner == Allegiance.Enemy);
+                        Ring(_zones[z], c, layout.ZoneSize, floor, MpFlow.ColorOf(o.ZoneOwner[z]), owner == Allegiance.Enemy);
                         _zones[z].widthMultiplier = owner == Allegiance.Neutral ? UnclaimedWidth : RingWidth;
                         float p = o.ZoneProgress[z];
                         if (p > 0.01f && o.ZoneClaimant[z] != Team.None)
-                            Arc(_zoneFill[z], c, ObjectiveLayout.ZoneRadius * 0.82f, floor, p, MpFlow.ColorOf(o.ZoneClaimant[z]),
+                            Arc(_zoneFill[z], c, layout.ZoneSize * 0.82f, floor, p, MpFlow.ColorOf(o.ZoneClaimant[z]),
                                 ColorScheme.AllegianceOf(o.ZoneClaimant[z]) == Allegiance.Enemy);
                         else _zoneFill[z].enabled = false;
                         PlantFlag(z, OnFloor(c, floor), facing, MpFlow.ColorOf(o.ZoneOwner[z]), FlagMark.A + z);
@@ -178,15 +178,15 @@ namespace Roomfire.Multiplayer
                         if (s >= layout.BombSites.Length) { _sites[s].enabled = _siteFill[s].enabled = false; continue; }
                         var c = layout.BombSites[s];
                         bool planted = o.Planted && o.PlantSite == s;
-                        Ring(_sites[s], c, ObjectiveLayout.SiteRadius, floor, planted ? danger : plain);
+                        Ring(_sites[s], c, layout.SiteSize, floor, planted ? danger : plain);
                         _sites[s].widthMultiplier = planted ? 0.05f : 0.03f;
                         float p = planted ? o.DefuseProgress : (o.PlantSite == s ? o.PlantProgress : 0f);
-                        if (p > 0.01f) Arc(_siteFill[s], c, ObjectiveLayout.SiteRadius * 0.85f, floor, p, planted ? plain : danger);
+                        if (p > 0.01f) Arc(_siteFill[s], c, layout.SiteSize * 0.85f, floor, p, planted ? plain : danger);
                         else _siteFill[s].enabled = false;
                         // The site's letter flies at the edge of its ring, away from the other site: the charge goes in the middle.
                         V3 out_ = c - layout.BombSites[(s + 1) % layout.BombSites.Length];
                         float l = Mathf.Max(0.01f, out_.Length);
-                        PlantFlag(s, OnFloor(c + out_ * (ObjectiveLayout.SiteRadius / l), floor), facing, planted ? danger : plain, FlagMark.A + s);
+                        PlantFlag(s, OnFloor(c + out_ * (layout.SiteSize / l), floor), facing, planted ? danger : plain, FlagMark.A + s);
                     }
                     if (_props != null) Charge(o, layout, floor, facing);
                     break;

@@ -4192,6 +4192,9 @@ Format: date — decision — why.
        eye, and 2.5 m between the middles, so half a metre stays between the circles.
      - In a team mode the first is the host's team's. In a mode for everyone alone,
        either will do.
+     - With bases under 4 m apart the zones of Domination and the two sites of Search
+       and Destroy shrink with them: nobody stands in the middle of one zone and inside
+       the next, and the sites touch at most (31).
      - They stay for every match in the room; "Move bases" in the lobby places them
        again. Back takes the first one up again, then leads to the lobby.
      - The match takes the floor's height from the phone once it has found the floor,

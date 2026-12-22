@@ -1091,7 +1091,7 @@ namespace Roomfire.Multiplayer
                 for (int s = 0; s < layout.BombSites.Length; s++)
                 {
                     float dx = feet.x - layout.BombSites[s].X, dz = feet.z - layout.BombSites[s].Z;
-                    if (dx * dx + dz * dz > ObjectiveLayout.SiteRadius * ObjectiveLayout.SiteRadius) continue;
+                    if (dx * dx + dz * dz > layout.SiteSize * layout.SiteSize) continue;
                     if (attacking && !o.Planted) { show = true; label = "HOLD TO PLANT"; progress = o.PlantSite == s ? o.PlantProgress : 0f; }
                     else if (!attacking && o.Planted && o.PlantSite == s) { show = true; label = "HOLD TO DEFUSE"; progress = o.DefuseProgress; }
                 }

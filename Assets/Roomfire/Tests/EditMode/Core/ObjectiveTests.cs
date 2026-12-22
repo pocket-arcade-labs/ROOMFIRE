@@ -32,6 +32,19 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void InASmallRoomZonesAndSitesShrinkInsteadOfOverlapping([Values(BasePlacement.MinApart, 3f, 4f, 7f)] float apart)
+        {
+            var l = ObjectiveLayout.FromBases(A, new V3(apart, 0f, 0f));
+            Assert.That(l.Zones[1].X - l.Zones[0].X, Is.GreaterThan(l.ZoneSize), "the middle of one zone is outside the next");
+            Assert.That((l.BombSites[0] - l.BombSites[1]).Length, Is.GreaterThanOrEqualTo(l.SiteSize * 2f - 1e-4f), "the two sites touch at most");
+            Assert.That(l.ZoneSize, Is.InRange(0.7f, ObjectiveLayout.ZoneRadius));
+            Assert.That(l.SiteSize, Is.InRange(0.7f, ObjectiveLayout.SiteRadius));
+            if (apart < 4f) return;
+            Assert.That(l.ZoneSize, Is.EqualTo(ObjectiveLayout.ZoneRadius).Within(1e-4f), "full size from 4 m on");
+            Assert.That(l.SiteSize, Is.EqualTo(ObjectiveLayout.SiteRadius).Within(1e-4f));
+        }
+
+        [Test]
         public void DeadPlayer_RespawnsOnlyAfterHoldingInsideOwnBase()
         {
             var m = MatchTestUtil.NewMatch(GameModeKind.TeamDeathmatch, 2);
