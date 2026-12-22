@@ -112,9 +112,9 @@ namespace Roomfire.Tests.Art
         protected Color Centre()
         {
             var tex = Shoot();
-            Color c = tex.GetPixel(Size.x / 2, Size.y / 2).linear;
+            Color32 c = tex.GetPixels32()[Size.y / 2 * Size.x + Size.x / 2]; // the bytes, as the camera image has them
             Object.Destroy(tex);
-            return c;
+            return new Color(Mathf.GammaToLinearSpace(c.r / 255f), Mathf.GammaToLinearSpace(c.g / 255f), Mathf.GammaToLinearSpace(c.b / 255f));
         }
 
         private Texture2D Shoot()

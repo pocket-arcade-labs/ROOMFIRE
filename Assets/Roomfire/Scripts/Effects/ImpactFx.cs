@@ -335,7 +335,7 @@ namespace Roomfire.Effects
                 plate.localRotation = piece.transform.localRotation;
                 var bounds = piece.sharedMesh.bounds;
                 Vector3 out_ = plate.TransformPoint(bounds.center) - chest;
-                Vector3 velocity = out_.normalized * Random.Range(1.1f, 2.1f) - direction * Random.Range(0.2f, 0.9f) + Vector3.up * Random.Range(0.6f, 1.7f);
+                Vector3 velocity = out_.normalized * Random.Range(0.6f, 1.1f) - direction * Random.Range(0f, 0.3f) + Vector3.up * Random.Range(0.5f, 1.3f); // down at their feet
                 _debris.Throw(piece.sharedMesh, piece.GetComponent<MeshRenderer>().sharedMaterial, plate, bounds, velocity, Random.insideUnitSphere * 11f, floorY, 0f);
             }
         }

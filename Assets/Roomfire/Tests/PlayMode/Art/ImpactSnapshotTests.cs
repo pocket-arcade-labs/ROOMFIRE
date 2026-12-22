@@ -110,7 +110,7 @@ namespace Roomfire.Tests.Art
             yield return Run(0.22f);
             Capture("impact_9_falling.png");
             yield return Run(2.4f);
-            Aim(new Vector3(0f, 1.35f, 0.3f), new Vector3(0f, 0.1f, 1.8f));
+            Aim(new Vector3(0f, 1.45f, 0.1f), new Vector3(0f, 0.2f, 1.75f));
             Capture("impact_10_plate.png");
             int lying = 0;
             foreach (var piece in _fx.Debris.GetComponentsInChildren<Rigidbody>())

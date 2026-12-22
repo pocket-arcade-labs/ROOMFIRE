@@ -12,7 +12,8 @@ namespace Roomfire.Tests
     /// map at ASTC 6x6, on Android and iOS alike, and the weapon shader's detail normals as a three-slice
     /// 256 px Texture2DArray at ASTC 4x4 (DECISIONS 119). tools/art/blender/v2/astc.py reads the same rule
     /// from the source for gate v2 and the composer, so a format that drifts here makes the gate measure
-    /// maps that do not ship. Every failure lists each texture with the format it got.
+    /// maps that do not ship. The bullet marks' mask is the one exception: its depth is walked through, so
+    /// it is ASTC 4x4 too (DECISIONS 132). Every failure lists each texture with the format it got.
     /// </summary>
     public sealed class ArtImportRulesTests
     {
@@ -20,6 +21,7 @@ namespace Roomfire.Tests
         // ArtImportRules.DetailNormalsArray (the editor assembly is not referenced by the tests)
         private const string DetailArray = "Assets/Roomfire/Art/Shared/RoomfireDetail_Normals.png";
         private const int DetailSlices = 3;
+        private const string MarksMask = "Assets/Roomfire/Art/Fx/Impact_Mask.png";
         private static readonly string[] Platforms = { "Android", "iPhone" };
 
         private static IEnumerable<string> ArtTextures()
@@ -45,7 +47,7 @@ namespace Roomfire.Tests
                 var ti = (TextureImporter)AssetImporter.GetAtPath(path);
                 bool normal = Path.GetFileNameWithoutExtension(path).EndsWith("_Normal");
                 if (normal) normals++;
-                var want = normal ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
+                var want = normal || path == MarksMask ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
                 foreach (var platform in Platforms)
                 {
                     var s = ti.GetPlatformTextureSettings(platform);
