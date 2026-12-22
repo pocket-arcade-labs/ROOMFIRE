@@ -86,8 +86,8 @@ namespace Roomfire.Tests.UiV2
             Text("mp-score-own-value", "18");
             Text("mp-score-other-value", "24");
             Text("mp-clock", "06:42");
-            Text("mp-feed-0", "NOA  TALLOW DMR  ITAI");
-            Text("mp-feed-1", "\u05DE\u05D0\u05D9\u05D4  WASP VK-9  DANA"); // a Hebrew name
+            Text("mp-feed-0", "NOA [TALLOW DMR] ITAI");
+            Text("mp-feed-1", "\u05DE\u05D0\u05D9\u05D4 [WASP VK-9] DANA"); // a Hebrew name
             Text("mp-feed-2", "GAL CALLED ROOM SCAN");
             Find("mp-feed-0").AddToClassList("rf-mp__feed-line--mine");
         }
