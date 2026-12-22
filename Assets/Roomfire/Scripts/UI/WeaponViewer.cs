@@ -27,6 +27,8 @@ namespace Roomfire.UI
         private const float DegreesPerUnit = 0.25f;
         /// <summary>Share of the screen's width the weapon's length takes at zoom 1.</summary>
         private const float FitWidth = 0.62f;
+        /// <summary>Share of the screen's height it may take at most: the space between the two bars.</summary>
+        private const float FitHeight = 0.58f;
         private const float FillIntensity = 0.9f;
 
         private GameConfig _config;
@@ -61,8 +63,7 @@ namespace Roomfire.UI
             var doc = UiDocuments.Add(this, config.PanelSettings, 7, "UI/WeaponViewer"); // above the lobby (6), under the pause sheet (8)
             var root = doc.rootVisualElement;
             foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
-            var own = Resources.Load<StyleSheet>("UI/WeaponViewer");
-            if (own != null) root.styleSheets.Add(own);
+            UiDocuments.AddOwnStyles(root, "UI/WeaponViewer");
             SafeArea.Attach(doc);
             ColorScheme.Attach(root);
 
@@ -222,7 +223,7 @@ namespace Roomfire.UI
         public void SetInHand(bool on)
         {
             InHand = on;
-            _hand.text = on ? "TURN AROUND" : "IN HAND";
+            _hand.text = on ? "3D VIEW" : "IN HAND";
             _hint.text = on ? "AS YOU HOLD IT IN A MATCH." : "DRAG TO TURN. PINCH TO ZOOM.";
             _fill.enabled = !on;
             if (Rig != null) Rig.Hands.Hidden = !on;
@@ -332,8 +333,9 @@ namespace Roomfire.UI
             var def = Rig.Controller.Definition;
             Quaternion rest = Quaternion.Euler(def.HipRotation);
             Vector3 centre = ViewModelMotion.HipForAspect(def.HipPosition, aspect) + rest * _bounds.center;
-            float halfWidth = Mathf.Tan(0.5f * Camera.fieldOfView * Mathf.Deg2Rad) * aspect;
-            float distance = 0.5f * _bounds.size.z / (FitWidth * halfWidth) / _zoom;
+            float halfHeight = Mathf.Tan(0.5f * Camera.fieldOfView * Mathf.Deg2Rad);
+            float distance = 0.5f * Mathf.Max(_bounds.size.z / (FitWidth * halfHeight * aspect),
+                                              _bounds.size.y / (FitHeight * halfHeight)) / _zoom;
             distance = Mathf.Max(distance, 0.12f);
             Quaternion look = rest * Quaternion.Euler(_pitch, _yaw, 0f);
             t.localPosition = centre - look * Vector3.forward * distance;

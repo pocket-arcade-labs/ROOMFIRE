@@ -85,8 +85,7 @@ namespace Roomfire.UI
             _doc = UiDocuments.Add(this, config.PanelSettings, 6, "UI/MpHud");
             var root = _doc.rootVisualElement;
             foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
-            var own = Resources.Load<StyleSheet>("UI/MpHud");
-            if (own != null) root.styleSheets.Add(own);
+            UiDocuments.AddOwnStyles(root, "UI/MpHud");
             _safe = SafeArea.Attach(_doc);
             ColorScheme.Attach(root);
 

@@ -44,8 +44,7 @@ namespace Roomfire.UI
             _doc = UiDocuments.Add(this, config.PanelSettings, 10, "UI/ShareScreen"); // above the HUD document
             var root = _doc.rootVisualElement;
             foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
-            var own = Resources.Load<StyleSheet>("UI/ShareScreen");
-            if (own != null) root.styleSheets.Add(own);
+            UiDocuments.AddOwnStyles(root, "UI/ShareScreen");
             _safe = SafeArea.Attach(_doc);
             ColorScheme.Attach(root);
 

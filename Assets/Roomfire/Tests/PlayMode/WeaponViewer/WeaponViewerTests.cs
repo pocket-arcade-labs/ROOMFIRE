@@ -83,6 +83,15 @@ namespace Roomfire.Tests
                 hud.SetRoster(new[] { new MpRosterEntry { Name = "PLAYER", IsLocal = true, Team = Team.Alpha } });
                 hud.ShowLobby(Texture2D.whiteTexture, "ABC123");
                 yield return Frames(8);
+                foreach (var sheet in Resources.LoadAll<StyleSheet>("UI/MpHud")) Debug.Log("viewer test: UI/MpHud style sheet '" + sheet.name + "'");
+                Debug.Log("viewer test: a single load returns '" + Resources.Load<StyleSheet>("UI/MpHud").name + "'");
+                var lobby = hud.GetComponent<UIDocument>().rootVisualElement;
+                foreach (var n in new[] { "mp-qr", "mp-lobby-weapon-view", "mp-start", "mp-close" })
+                {
+                    var box = lobby.Q(n).worldBound;
+                    if (box.height < 100f || box.yMin < 0f || box.yMax > lobby.worldBound.height)
+                        problems.Add("lobby: " + n + " is off the screen or flat: " + box);
+                }
                 Print("viewer_lobby.png", Picture(null));
                 pictures++;
                 hud.Show(MpHud.Screen.None);

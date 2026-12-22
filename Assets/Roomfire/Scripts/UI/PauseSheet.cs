@@ -45,8 +45,7 @@ namespace Roomfire.UI
             _doc = UiDocuments.Add(this, config.PanelSettings, 8, "UI/PauseSheet"); // above the PvE (5) and multiplayer (6) overlays, under the share screen (10)
             var root = _doc.rootVisualElement;
             foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
-            var own = Resources.Load<StyleSheet>("UI/PauseSheet");
-            if (own != null) root.styleSheets.Add(own);
+            UiDocuments.AddOwnStyles(root, "UI/PauseSheet");
             _safe = SafeArea.Attach(_doc);
             ColorScheme.Attach(root);
 

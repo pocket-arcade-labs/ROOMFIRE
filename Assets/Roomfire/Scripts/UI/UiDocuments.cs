@@ -41,5 +41,15 @@ namespace Roomfire.UI
             if (tree != null) doc.visualTreeAsset = tree;
             return doc;
         }
+
+        /// <summary>
+        /// Adds a view's own style sheet, Resources/<paramref name="resource"/>.uss. The .uxml beside it has
+        /// the same path and carries a style sheet of its own (its inline styles, usually empty), so loading one
+        /// StyleSheet by that path can return the wrong one and leave the view unstyled. All of them are added.
+        /// </summary>
+        public static void AddOwnStyles(VisualElement root, string resource)
+        {
+            foreach (var sheet in Resources.LoadAll<StyleSheet>(resource)) root.styleSheets.Add(sheet);
+        }
     }
 }
