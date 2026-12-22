@@ -38,6 +38,7 @@ namespace Roomfire.Tests
             public float[] hip;
             public float[] hipRot;
             public float lengthM;
+            public float front;             // model z of the mesh's front face where a part reaches past the muzzle; 0: the muzzle itself
             public Part[] parts;
         }
 
@@ -190,8 +191,8 @@ namespace Roomfire.Tests
 
         /// <summary>
         /// How well the import fits the rig's model with its axes scaled by <paramref name="axes"/>: the worst
-        /// of the rig's expectations, each miss over its tolerance (1 = at the tolerance): the muzzle socket on
-        /// the mesh's front face (3 mm) and on the barrel's end (nearest vertex, 20 mm), the ejection port on
+        /// of the rig's expectations, each miss over its tolerance (1 = at the tolerance): the muzzle socket (or
+        /// the rig's "front": the pump gun's sling stud) on the mesh's front face (3 mm) and on the barrel's end (nearest vertex, 20 mm), the ejection port on
         /// the receiver (15 mm), each part built on one side on that side (centre x at its pivot's, 5 mm).
         /// </summary>
         private static float FitScore(GameObject model, Rig rig, List<Vector3> verts, Bounds b, Vector3 axes, out string detail)
@@ -204,7 +205,8 @@ namespace Roomfire.Tests
                 parts.Add($"{what} {metres * 1000f:F1} mm");
             }
             var muzzle = Vector3.Scale(axes, V(rig.muzzle));
-            Miss("front", Mathf.Abs(muzzle.z - (axes.z > 0f ? b.max.z : b.min.z)), 0.003f);
+            float front = axes.z * (rig.front > 0f ? rig.front : rig.muzzle[2]);
+            Miss("front", Mathf.Abs(front - (axes.z > 0f ? b.max.z : b.min.z)), 0.003f);
             Miss("muzzle", Nearest(verts, muzzle), 0.02f);
             if (rig.eject != null && rig.eject.Length == 3) Miss("port", Nearest(verts, Vector3.Scale(axes, V(rig.eject))), 0.015f);
             if (rig.parts != null)

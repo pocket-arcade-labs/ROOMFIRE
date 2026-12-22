@@ -10,6 +10,8 @@ in a normally lit room. Record device, OS version and build number.
 - [ ] Creator mode, HUD Clean: only weapon, crosshair and hit FX visible.
 - [ ] Audio Game / Mic / Both: Both gives two audio tracks (check in VLC).
 - [ ] `ROOMFIRE_match.markers.json` lists every kill at the right time.
+- [ ] The saved full match opens in Photos and in VLC; VLC lists each kill as a
+      chapter, and jumping to one lands a moment before it.
 
 ## Recap
 - [ ] Results show at match end; WATCH RECAP opens the share screen with a moving

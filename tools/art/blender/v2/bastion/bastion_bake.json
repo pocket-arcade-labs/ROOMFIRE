@@ -1,0 +1,308 @@
+{
+ "name": "Bastion12",
+ "about": "Bastion12 (590A1-pattern pump shotgun) v2: bake_masks.py and compose.py config. partmake.py fills @BUILD@ with the build folder (build.py --out). Points are Unity model space in mm (x right, y up, z forward, origin on the trigger blade): model = (pack Y, pack Z + 35, pack X - 356), pack = docs/art/reference/Bastion12/dimensions.json (X forward from the butt, Z up from the bore).",
+ "low": {
+  "path": "@BUILD@/bake.blend",
+  "objects": "_low",
+  "to_model": [
+   [-1, 0, 0],
+   [0, 0, 1],
+   [0, 1, 0]
+  ],
+  "offset_mm": [0, 0, 0]
+ },
+ "high": {
+  "path": "@BUILD@/bake.blend",
+  "objects": "_high",
+  "to_low": "none"
+ },
+ "rig": "@BUILD@/root/Assets/Roomfire/Art/Weapons/Bastion12/Bastion12.rig.json",
+ "finishes": "tools/art/texture/finishes.json",
+ "hands": {
+  "poses": "Assets/Roomfire/Art/Hands/HandPoses.json",
+  "fbx": "Assets/Roomfire/Art/Hands/FPHands.fbx",
+  "rig": "Assets/Roomfire/Art/Hands/FPHands.rig.json",
+  "weights": {
+   "grip_R": 1.0,
+   "support_L": 1.0
+  },
+  "near_mm": 1.5,
+  "far_mm": 7.0
+ },
+ "bake": {
+  "cage_mm": 0.9,
+  "max_ray_mm": 6.0,
+  "ao_mm": [1.5, 6.0, 25.0],
+  "thickness_mm": 10.0,
+  "edge_deg": 20.0,
+  "edge_max_mm": 8.0
+ },
+ "compose": {
+  "seed": 12,
+  "axes": {
+   "default": [0, 0, 1],
+   "trigger": [0, -1, 0],
+   "safety": [1, 0, 0],
+   "cap": [0, 0, 1],
+   "aperture": [0, 1, 0],
+   "pad": [0, 1, 0]
+  },
+  "zones": [
+   {
+    "name": "front blade dot",
+    "finish": "sight_paint",
+    "a": [0, 62.1, 652.9],
+    "b": [0, 62.0, 654.8],
+    "radius_mm": 1.0,
+    "parts": ["front_sight"]
+   },
+   {
+    "name": "red dot behind the safety (fire)",
+    "finish": "sight_paint",
+    "variant": "marking_red",
+    "a": [0, 33.0, -35.4],
+    "b": [0, 36.0, -34.6],
+    "radius_mm": 1.75,
+    "parts": ["receiver"]
+   }
+  ],
+  "carbon": [
+   {
+    "name": "ejection port (blows to the right)",
+    "a": [14, 36, 86],
+    "b": [14, 36, 138],
+    "radius_mm": 16,
+    "strength": 0.8
+   },
+   {
+    "name": "muzzle crown and bore",
+    "a": [0, 35, 672],
+    "b": [0, 35, 686],
+    "radius_mm": 15,
+    "strength": 1.0
+   }
+  ],
+  "oil": [
+   {
+    "name": "action bars",
+    "a": [0, 21, 144],
+    "b": [0, 21, 280],
+    "radius_mm": 18,
+    "strength": 0.6,
+    "parts": ["bars"]
+   },
+   {
+    "name": "bolt",
+    "a": [0, 34, 68],
+    "b": [0, 34, 140],
+    "radius_mm": 14,
+    "strength": 0.4,
+    "parts": ["bolt"]
+   }
+  ],
+  "rub": [
+   {
+    "name": "forend, worked by the support hand",
+    "parts": ["forend"],
+    "strength": 0.5,
+    "polish": true
+   },
+   {
+    "name": "magazine tube, the forend's run",
+    "a": [0, 5, 260],
+    "b": [0, 5, 300],
+    "radius_mm": 22,
+    "strength": 0.6,
+    "parts": ["tube"]
+   },
+   {
+    "name": "loading port edges (shells pushed past them)",
+    "a": [0, -1, 66],
+    "b": [0, -1, 140],
+    "radius_mm": 19,
+    "strength": 0.9,
+    "parts": ["receiver", "elevator", "housing"]
+   },
+   {
+    "name": "receiver's lower side edges (carried, set down)",
+    "a": [0, 4, -36],
+    "b": [0, 4, 158],
+    "radius_mm": 19,
+    "strength": 0.6,
+    "parts": ["receiver"]
+   },
+   {
+    "name": "receiver front edge",
+    "a": [0, 20, 157],
+    "b": [0, 40, 157],
+    "radius_mm": 24,
+    "strength": 0.5,
+    "parts": ["receiver"]
+   },
+   {
+    "name": "heat shield edges and holes",
+    "a": [0, 38, 161],
+    "b": [0, 38, 517],
+    "radius_mm": 19,
+    "strength": 0.15,
+    "parts": ["shield"]
+   },
+   {
+    "name": "heat shield front corners and bracket",
+    "a": [0, 28, 490],
+    "b": [0, 28, 518],
+    "radius_mm": 22,
+    "strength": 0.8,
+    "parts": ["shield", "clamp"]
+   },
+   {
+    "name": "barrel lugs (racked against, slung)",
+    "parts": ["lugs"],
+    "strength": 0.7
+   },
+   {
+    "name": "magazine cap, unscrewed by hand",
+    "parts": ["cap"],
+    "strength": 0.7
+   },
+   {
+    "name": "muzzle crown",
+    "a": [0, 35, 680],
+    "b": [0, 35, 686],
+    "radius_mm": 14,
+    "strength": 1.0,
+    "parts": ["barrel"]
+   },
+   {
+    "name": "trigger guard bow",
+    "a": [0, -38, -8],
+    "b": [0, -36, 34],
+    "radius_mm": 9,
+    "strength": 0.8,
+    "parts": ["housing"]
+   },
+   {
+    "name": "trigger face",
+    "parts": ["trigger"],
+    "strength": 0.6
+   },
+   {
+    "name": "safety, worked by the thumb",
+    "parts": ["safety"],
+    "strength": 0.8,
+    "polish": true
+   },
+   {
+    "name": "action release",
+    "parts": ["release"],
+    "strength": 0.7
+   },
+   {
+    "name": "ghost ring ears (knocked)",
+    "a": [0, 68, 36],
+    "b": [0, 72, 36],
+    "radius_mm": 12,
+    "strength": 0.8,
+    "parts": ["rear_sight"]
+   },
+   {
+    "name": "front sight ramp",
+    "parts": ["front_sight"],
+    "strength": 0.4
+   },
+   {
+    "name": "stock toe and heel",
+    "a": [0, -126, -350],
+    "b": [0, -10, -345],
+    "radius_mm": 26,
+    "strength": 0.6,
+    "parts": ["pad", "stock"]
+   },
+   {
+    "name": "comb, cheek",
+    "a": [0, 4, -290],
+    "b": [0, 10, -140],
+    "radius_mm": 16,
+    "strength": 0.4,
+    "parts": ["stock"],
+    "polish": true
+   },
+   {
+    "name": "action bars rubbing in the receiver",
+    "parts": ["bars"],
+    "strength": 0.6
+   }
+  ],
+  "markings": [
+   {
+    "text": "BASTION 12",
+    "center": [-17.5, 22.5, 62.0],
+    "right": [0, 0, -1],
+    "up": [0, 1, 0],
+    "height_mm": 5.4,
+    "depth_mm": 0.16,
+    "parts": ["receiver"],
+    "reach_mm": 3
+   },
+   {
+    "text": "SB-120417",
+    "center": [-17.5, 9.5, -6.0],
+    "right": [0, 0, -1],
+    "up": [0, 1, 0],
+    "height_mm": 2.6,
+    "depth_mm": 0.1,
+    "parts": ["receiver"],
+    "reach_mm": 3
+   },
+   {
+    "text": "12 GA  3 IN",
+    "center": [-12.25, 36.5, 546.0],
+    "right": [0, 0, -1],
+    "up": [0, 1, 0],
+    "height_mm": 2.8,
+    "depth_mm": 0.06,
+    "parts": ["barrel"],
+    "reach_mm": 3
+   }
+  ],
+  "font": "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf",
+  "roughness": {
+   "anod_hardcoat": 0.47,
+   "phosphate": 0.76
+  },
+  "_why_roughness": "The receiver's satin anodise against the matte phosphate of the barrel, the shield and the tube: both near-black, they part by sheen (the PEO photo: the receiver mirrors the sky much more than the barrel). Both inside finishes.json's ranges.",
+  "crest": [
+   {
+    "_why": "handling polish on the convex edges: a dark finish shows its form on a phone by these speculars (as on WaspVK9)",
+    "parts": ["receiver", "shield", "housing", "rear_sight"],
+    "band_mm": [1.5, 3.0],
+    "rough_delta": 0.16,
+    "lift": 0.6,
+    "lift_to": 0.09,
+    "strength": 1.0
+   }
+  ],
+  "dust": {
+   "forend": 0.25,
+   "stock": 0.5
+  },
+  "finish_patch": {
+   "_doc": "Shorter, softer and more curved scratches than a rifle's: this receiver is broad and flat and the camera is close to it.",
+   "anod_hardcoat": {
+    "wear": {
+     "scratches": {
+      "count_per_dm2": [1.2, 2.6],
+      "cut_share": [0.05, 0.1],
+      "curvature_deg_per_10mm": [1.0, 9.0],
+      "width_mm": [0.05, 0.18],
+      "length_mm": {
+       "typical": [8, 28],
+       "median": 14,
+       "max": 55
+      }
+     }
+    }
+   }
+  }
+ }
+}

@@ -1210,6 +1210,8 @@ def main(argv=None):
             dust[cand] = np.clip(dm[cand] * smoothstep(0.35, 0.7, grit + 0.2 * dm[cand]), 0, 1) * ld["max_opacity"]
             dust *= 1 - 0.8 * hand                     # hands wipe it off where they hold
             dust *= 1 - az                             # and the sight picture is kept clean
+            for part_, k_ in (cc.get("dust") or {}).items():     # compose.dust {part: factor}
+                dust[pid == parts.index(part_)] *= k_
             dc = dust[:, None]
             alb = alb * (1 - dc) + np.array(ld["albedo_towards"], np.float32) * dc
             rough = rough * (1 - dust) + ld["rough_towards"] * dust

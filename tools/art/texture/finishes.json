@@ -2713,13 +2713,16 @@
   "Bastion12": {
    "real_type": "military pump shotgun, 20 in barrel, synthetic furniture",
    "parts": {
-    "receiver": "anod_hardcoat (flat black batch, rough +0.05)",
-    "barrel, magazine tube, heat shield, bayonet lug": "phosphate",
-    "trigger guard, safety": "anod_hardcoat",
-    "action bars": "phosphate_oiled",
+    "receiver": "anod_hardcoat (black aluminium, satin)",
+    "housing": "anod_hardcoat (batch: luminance x1.15; the cast trigger housing reads a shade lighter than the receiver)",
+    "safety": "anod_hardcoat (batch: luminance x1.15)",
+    "barrel, tube, shield, clamp, lugs, cap, release": "phosphate",
+    "rear_sight, aperture, front_sight": "phosphate (front dot sight_paint)",
+    "bars, elevator": "phosphate_oiled",
+    "bolt": "bare_steel (the bolt runs bright behind the port)",
+    "trigger, screws, stud": "black_oxide",
     "stock, forend": "polymer_furniture",
-    "recoil pad": "rubber",
-    "ghost-ring sights": "phosphate",
+    "pad": "rubber",
     "shells": "shell_hull with brass heads"
    }
   },

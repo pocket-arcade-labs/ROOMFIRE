@@ -212,6 +212,40 @@
      "_why": "dimensions.json masks.side.registration.photo_px_to_mm: photo pixel (u, v, 1) -> (X, Z) mm, for the board's matched view."
     }
    }
+  },
+  "Bastion12": {
+   "reference": {
+    "dir": "docs/art/reference/Bastion12",
+    "frame": {
+     "forward": ["z", 1.0, 356.0],
+     "right": ["x", 1.0, 0.0],
+     "up": ["y", 1.0, -35.0],
+     "_why": "dimensions.json frame: X forward from the butt (Unity z + the config's trigger_y_mm 356), Z up from the bore (Unity y 0.035, the rig's muzzle height), Y right (Unity x)."
+    },
+    "views": {
+     "side": {
+      "file": "silhouette_side.png",
+      "u": ["forward", -10.0, 0.55],
+      "v": ["up", 50.0, -0.55],
+      "weight": "hard",
+      "confidence": "high (traced, 906 of 71866 mm^2 constructed)"
+     },
+     "top": {
+      "file": "silhouette_top.png",
+      "u": ["forward", -10.0, 0.55],
+      "v": ["right", -40.0, 0.55],
+      "weight": "warn",
+      "confidence": "low (constructed)"
+     },
+     "front": {
+      "file": "silhouette_front.png",
+      "u": ["right", 40.0, -0.55],
+      "v": ["up", 50.0, -0.55],
+      "weight": "warn",
+      "confidence": "low (constructed)"
+     }
+    }
+   }
   }
  }
 }
