@@ -33,6 +33,9 @@ CHARGE_PULL_START, CHARGE_PULLED, CHARGE_RELEASE, CHARGE_HOME = 0.71, 0.76, 0.78
 CHARGE_HAND_OFF, CHARGE_HAND_HOME = 0.84, 0.94
 CHARGE_LOWER = 0.8                      # WeaponAnimator.ChargeLower
 PARTS_LOWER_START, PARTS_LOWER_END = 0.66, 0.84
+PUMP_BACK_START, PUMP_BACK, PUMP_FORWARD_START, PUMP_HOME = 0.26, 0.39, 0.44, 0.55      # seconds after a shot
+PUMP_EJECT = 0.37
+RELOAD_PUMP_AT, PUMP_SHELLS_END = 0.76, 0.58
 
 CLASS_OF = {"WaspVK9": "Sidearm", "HaldenPDW4": "Smg", "CorvinAR7": "AssaultRifle",
             "Bastion12": "Shotgun", "TallowDMR": "Marksman", "MorrowM60R": "Lmg"}
@@ -60,10 +63,16 @@ def spike(t, c, w):
     return 0.0 if x <= 0 else x * x
 
 
-def reload(t, parts, empty):
+def reload(t, parts, empty, pump=False):
     p = dict(weapon=0.0, kick=0.0, hand_to_mag=0.0, hand_to_charge=0.0, hand_away=0.0, mag_slide=0.0,
-             mag_away=0.0, mag_release=0.0, charge=0.0, bolt_open=0.0, bolt_catch=0.0)
+             mag_away=0.0, mag_release=0.0, charge=0.0, bolt_open=0.0, bolt_catch=0.0, pump=0.0)
     if t <= 0 or t >= 1:
+        return p
+    if pump and empty:
+        p["weapon"] = ramp(t, 0.06, 0.24) * (1 - ramp(t, 0.54, 0.72))
+        p["hand_away"] = window(t, 0, 0.16, 0.61, 0.745)
+        p["pump"] = window(t, RELOAD_PUMP_AT - 0.012, RELOAD_PUMP_AT + 0.028, RELOAD_PUMP_AT + 0.046, RELOAD_PUMP_AT + 0.082)
+        p["kick"] = spike(t, 0.27, 0.06) * -0.5 - 0.6 * window(t, 0.27, 0.35, 0.50, 0.58) + 0.6 * spike(t, RELOAD_PUMP_AT + 0.09, 0.05)
         return p
     if not parts:
         p["weapon"] = ramp(t, 0.06, 0.24) * (1 - ramp(t, 0.76, 0.94))
@@ -146,9 +155,15 @@ class State:
         self.kind, self.t, self.prof = kind, t, profile(cls)
         self.parts = {p["name"]: p for p in parts if p.get("move")}
         self.parts_reload = "magazine" in self.parts and ("bolt_carrier" in self.parts or "slide" in self.parts)
-        self.r = reload(t, self.parts_reload, kind == "reload-empty") if kind.startswith("reload") else reload(-1, False, False)
+        pump_gun = "forend" in self.parts
+        self.r = (reload(t, self.parts_reload, kind == "reload-empty", pump_gun) if kind.startswith("reload")
+                  else reload(-1, False, False))
+        # a pump gun's stroke after a shot (ViewModelTimeline.PumpStroke at the shotgun's own rate)
+        self.pump = self.r["pump"]
+        if pump_gun and kind == "fire":
+            self.pump = window(t, PUMP_BACK_START, PUMP_BACK, PUMP_FORWARD_START, PUMP_HOME)
         self.turn, self.wobble = inspect(t) if kind == "inspect" else (0.0, 0.0)
-        self.trigger = 1.0 if kind == "fire" else 0.0
+        self.trigger = 1.0 if kind == "fire" and t <= TRIGGER_HOLD + TRIGGER_RELEASE else 0.0
 
     def offset(self):
         a, r = self.prof, self.r
@@ -157,8 +172,15 @@ class State:
         w = r["weapon"] * (1 - CHARGE_LOWER * r["hand_to_charge"])
         pos = a["reload_offset"] * w + a["inspect_offset"] * self.turn
         eul = (a["reload_euler"] * w + a["kick_euler"] * r["kick"] + a["inspect_euler"] * self.turn
-               + np.array([1.5 * self.wobble, 2 * self.wobble, 0.0]))
-        return pos, eul
+               + np.array([1.5 * self.wobble, 2 * self.wobble, 0.0]) + np.array([1.1, 0.5, -1.6]) * self.pump)
+        return pos + np.array([0.0, -0.003, -0.009]) * self.pump, eul
+
+    def forend_displacement(self):
+        f = self.parts.get("forend")
+        if f is None:
+            return np.zeros(3)
+        ax = np.array(f["axis"], float)
+        return ax / np.linalg.norm(ax) * f["travel"] * self.pump
 
     def magazine_displacement(self):
         m = self.parts.get("magazine")
@@ -178,13 +200,13 @@ class State:
         """Amount (0..1 of travel) per moving part, as WeaponAnimator.ApplyParts sets them."""
         r = self.r
         reloading = self.kind.startswith("reload")
-        bolt = 1.0 if self.kind == "fire" else (r["bolt_open"] if reloading else 0.0)
+        bolt = 1.0 if self.kind == "fire" and self.t <= MAX_BOLT_CYCLE else (r["bolt_open"] if reloading else 0.0)
         # a pistol: the slide is the bolt, the barrel goes back with it until it unlocks
         barrel, slide = self.parts.get("barrel"), self.parts.get("slide")
         unlock = min(1.0, bolt * slide["travel"] / barrel["travel"]) if barrel and slide else 0.0
         return {"bolt_carrier": bolt, "slide": bolt, "barrel": unlock, "charging_handle": r["charge"], "trigger": self.trigger,
                 "bolt_catch": r["bolt_catch"], "slide_stop": r["bolt_catch"], "mag_release": r["mag_release"],
-                "dust_cover": 1.0 if self.kind != "inspect" else 0.0}
+                "dust_cover": 1.0 if self.kind != "inspect" else 0.0, "forend": self.pump, "bolt": self.pump, "elevator": self.pump}
 
     def part_transform(self, name):
         """(3x3 rotation, translation) of a part in model space: x -> R x + t."""
@@ -231,6 +253,7 @@ class State:
                 forearm = forearm + a["hand_arc"] * (math.sin(wb * math.pi) + math.sin(wc * math.pi))
                 if not mag:
                     forearm = forearm + a["hand_away"] * to_mag
+                forearm = forearm + self.forend_displacement() * (1 - wb)
             curl = a["trigger_curl"] * self.trigger if side == "R" else 0.0
             blend, final, D, P = {}, {}, {}, {}
             for b in bones:
