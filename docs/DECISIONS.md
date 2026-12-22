@@ -4067,3 +4067,32 @@ Format: date — decision — why.
        one studio light and one exposure for all, from the files that ship.
        `docs/art/turntables/bastion12_v2.jpg` shows this weapon in that light
        and in the hands.
+138. **2026-12-22 — The submachine gun is rebuilt in parts.** HaldenPDW4 follows
+     the shotgun's way (137), measured on a full-size photograph of the right
+     side and two more of the left.
+     - 22 parts, 14,268 triangles, 2048 textures; its outline covers 95 % of
+       the photograph's (intersection over union). The bolt, the magazine, the
+       cocking handle, the trigger and the selector are parts of their own.
+     - No photograph shows it from the front or from above: widths come from the
+       reference pack's table.
+     - The slotted flash hider is not in the photographs. It is a real accessory
+       for that barrel and has been on this gun since 105, because without it
+       the support hand hides the muzzle at the hip.
+     - A reload that began empty ends with the left hand on the cocking handle.
+       The hand used to dip about 5 cm off a handle while pulling it, on this
+       gun and on the rifle: `ViewModelHands` added its reaching arc over the
+       whole pull. The arc now belongs to the way there and back.
+     - Its engraving is the game's name and an invented number (41). The review
+       sheet is `docs/art/turntables/haldenpdw4_v2.jpg`.
+139. **2026-12-22 — A belt-fed gun reloads through its feed cover.** The machine
+     gun's reload was the rifles': a box out, a box in. `ReloadPose` now has a
+     belt branch: the cover is lifted, the bandoleer comes out and is carried
+     away, a full one goes in, and the cover is slapped shut. A gun that ran dry
+     is cocked first, before the cover is touched.
+     - It is chosen by the model: a rig with a `feed_cover` part gets it. The
+       machine gun in the game has none until its rebuilt model ships, and keeps
+       the old reload until then.
+     - The hand on the cover is a third hand pose that follows the cover, as the
+       one on a cocking handle follows the handle.
+     - Two new sounds, the cover up and the cover shut, start with the movement.
+       The length of the reload is the weapon's own, as before.

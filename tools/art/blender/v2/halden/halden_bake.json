@@ -261,7 +261,7 @@
   "markings": [
    {
     "text": "HALDEN PDW4",
-    "center": [-16.0, 51.0, 6.0],
+    "center": [-16.0, 51.0, -18.0],
     "right": [0, 0, -1],
     "up": [0, 1, 0],
     "height_mm": 4.4,

@@ -1,45 +1,308 @@
 {
-  "name": "HaldenPDW4",
-  "muzzle": [
+ "name": "HaldenPDW4",
+ "hip": [
+  0.187,
+  -0.1326,
+  0.44
+ ],
+ "hipRot": [
+  -6.0,
+  -10.0,
+  6.0
+ ],
+ "aim": [
+  0.0,
+  -0.0893,
+  0.306
+ ],
+ "aimRot": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "eject": [
+  0.018,
+  0.056,
+  0.058
+ ],
+ "gripHand": [
+  0.0,
+  -0.0606,
+  -0.0625
+ ],
+ "supportHand": [
+  0.0,
+  0.0334,
+  0.191
+ ],
+ "muzzle": [
+  0.0,
+  0.035,
+  0.391
+ ],
+ "lengthM": 0.7356,
+ "triangles": 14268,
+ "rearSight": [
+  0.0,
+  0.0893,
+  -0.0594
+ ],
+ "frontSight": [
+  0.0,
+  0.0893,
+  0.2865
+ ],
+ "detailMask": true,
+ "parts": [
+  {
+   "name": "receiver",
+   "node": "HaldenPDW4_LOD0",
+   "finish": "paint_baked",
+   "triangles": 1872
+  },
+  {
+   "name": "endcap",
+   "node": "EndCap",
+   "finish": "paint_baked",
+   "triangles": 826
+  },
+  {
+   "name": "lever",
+   "node": "StockLever",
+   "finish": "paint_baked",
+   "triangles": 100
+  },
+  {
+   "name": "struts",
+   "node": "StockStruts",
+   "finish": "paint_baked",
+   "triangles": 248
+  },
+  {
+   "name": "butt",
+   "node": "ButtCap",
+   "finish": "rubber",
+   "triangles": 606
+  },
+  {
+   "name": "lower",
+   "node": "TriggerGroup",
+   "finish": "polymer_furniture",
+   "triangles": 1040
+  },
+  {
+   "name": "trigger",
+   "node": "Trigger",
+   "finish": "paint_baked",
+   "triangles": 252,
+   "pivot": [
     0.0,
-    0.035,
-    0.391
-  ],
-  "lengthM": 0.7349,
-  "triangles": 14800,
-  "hip": [
-    0.187,
-    -0.1326,
-    0.44
-  ],
-  "hipRot": [
-    -6.0,
-    -10.0,
-    6.0
-  ],
-  "aim": [
-    0.0,
-    -0.0884,
-    0.306
-  ],
-  "aimRot": [
-    0.0,
+    -0.017,
+    -0.001
+   ],
+   "move": "rotate",
+   "axis": [
+    1.0,
     0.0,
     0.0
-  ],
-  "eject": [
-    0.021,
-    0.0544,
-    0.068
-  ],
-  "gripHand": [
+   ],
+   "travel": 9.0,
+   "units": "degrees",
+   "note": "+9 deg about +Y (pack right) swings the blade rearward"
+  },
+  {
+   "name": "selector",
+   "node": "Selector",
+   "finish": "polymer_furniture",
+   "triangles": 512,
+   "pivot": [
     0.0,
-    -0.0766,
-    -0.072
-  ],
-  "supportHand": [
+    -0.001,
+    -0.0156
+   ],
+   "move": "rotate",
+   "axis": [
+    1.0,
     0.0,
-    0.0334,
-    0.191
-  ]
+    0.0
+   ],
+   "travel": -45.0,
+   "units": "degrees",
+   "note": "a lever on each side on one shaft; index on S at rest"
+  },
+  {
+   "name": "pins",
+   "node": "PushPins",
+   "finish": "black_oxide",
+   "triangles": 464
+  },
+  {
+   "name": "mag_release",
+   "node": "MagButton",
+   "finish": "black_oxide",
+   "triangles": 92,
+   "pivot": [
+    0.01365,
+    -0.002,
+    0.0578
+   ],
+   "move": "slide",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "travel": 0.003,
+   "units": "metres",
+   "note": "pushed from the right"
+  },
+  {
+   "name": "paddle",
+   "node": "MagPaddle",
+   "finish": "black_oxide",
+   "triangles": 108,
+   "pivot": [
+    0.0,
+    -0.021,
+    0.058
+   ],
+   "move": "rotate",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "travel": -14.0,
+   "units": "degrees",
+   "note": "pressed forward to free the magazine"
+  },
+  {
+   "name": "magazine",
+   "node": "Magazine",
+   "finish": "phosphate",
+   "triangles": 406,
+   "pivot": [
+    0.0,
+    0.005,
+    0.08
+   ],
+   "move": "slide",
+   "axis": [
+    0.0,
+    -0.92702,
+    0.37501
+   ],
+   "travel": 0.15,
+   "units": "metres",
+   "note": "leaves down and forward along its own rake"
+  },
+  {
+   "name": "round",
+   "node": "TopRound",
+   "finish": "brass",
+   "triangles": 214,
+   "parent": "Magazine"
+  },
+  {
+   "name": "bolt_carrier",
+   "node": "BoltCarrier",
+   "finish": "bare_steel",
+   "triangles": 188,
+   "pivot": [
+    0.0,
+    0.051,
+    0.042
+   ],
+   "move": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "travel": 0.074,
+   "units": "metres",
+   "note": "rest forward, port closed by its flat side; back = port open"
+  },
+  {
+   "name": "cocktube",
+   "node": "CockingTube",
+   "finish": "paint_baked",
+   "triangles": 364
+  },
+  {
+   "name": "charging_handle",
+   "node": "CockingHandle",
+   "finish": "polymer_furniture",
+   "triangles": 390,
+   "pivot": [
+    -0.01553,
+    0.069,
+    0.204
+   ],
+   "move": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "travel": 0.06,
+   "units": "metres",
+   "note": "left side; does not move with the bolt while firing; pulled back in its slot"
+  },
+  {
+   "name": "handguard",
+   "node": "Handguard",
+   "finish": "polymer_furniture",
+   "triangles": 1314
+  },
+  {
+   "name": "front_sight",
+   "node": "FrontSight",
+   "finish": "paint_baked",
+   "triangles": 1496
+  },
+  {
+   "name": "barrel",
+   "node": "Barrel",
+   "finish": "phosphate",
+   "triangles": 190
+  },
+  {
+   "name": "flash_hider",
+   "node": "FlashHider",
+   "finish": "phosphate",
+   "triangles": 1584
+  },
+  {
+   "name": "rear_sight",
+   "node": "RearSight",
+   "finish": "paint_baked",
+   "triangles": 1086
+  },
+  {
+   "name": "drum",
+   "node": "SightDrum",
+   "finish": "black_oxide",
+   "triangles": 916,
+   "pivot": [
+    0.0,
+    0.0768,
+    -0.0546
+   ],
+   "move": "rotate",
+   "axis": [
+    0.0,
+    0.93969,
+    0.34202
+   ],
+   "travel": 90.0,
+   "units": "degrees",
+   "note": "the range setting"
+  }
+ ],
+ "states": {
+  "ready": "every part at rest: bolt closed, cocking handle forward, selector on S",
+  "fire": "the bolt runs back 74 mm and forward; the cocking handle stays where it is",
+  "reload": "paddle pressed, magazine down and forward along its rake; the cocking handle back 60 mm and let go"
+ }
 }

@@ -40,6 +40,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - The shotgun is rebuilt in separate parts after the real type, and it pumps:
   the forend slides back with your hand on it, the bolt opens, the case flies
   out and the next shell comes up.
+- The submachine gun is rebuilt in separate parts after the real type: a bolt you
+  can see through the port, a magazine that comes out, and a hand on the
+  cocking handle when it ran empty.
 - The VK-9 Wasp is rebuilt in separate parts: the slide cycles on every
   shot and locks back when empty, the magazine comes out on reload, and the
   smeared surfaces of the first version are gone.
