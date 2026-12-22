@@ -29,7 +29,7 @@ namespace Roomfire.UI
         private const int FeedLines = 3;
         private const float FallbackDpi = 460f;
 
-        public enum Screen { None, Home, Lobby, Marker, Scan, Wait, Match, Over }
+        public enum Screen { None, Home, Lobby, Marker, Scan, Wait, Match, Over, Bases }
 
         private UIDocument _doc;
         private SafeArea _safe;
@@ -87,6 +87,8 @@ namespace Roomfire.UI
             m.MarkerRequested += () => ShowMarkerRequested?.Invoke();
             m.StartRequested += () => StartRequested?.Invoke();
             m.RescanRequested += () => RescanRequested?.Invoke();
+            m.BasesRequested += () => BasesRequested?.Invoke();
+            m.BaseRequested += () => BaseRequested?.Invoke();
             m.LeaveRoomRequested += () => LeaveRequested?.Invoke();
             m.AgainRequested += () => AgainRequested?.Invoke();
             m.RecapRequested += () => RecapRequested?.Invoke();
@@ -95,6 +97,7 @@ namespace Roomfire.UI
             m.BackRequested += id =>
             {
                 if (id == RfMenu.Scan) ScanCancelRequested?.Invoke();
+                else if (id == RfMenu.Bases) BaseBackRequested?.Invoke();
                 else BackRequested?.Invoke();
             };
         }
@@ -107,6 +110,7 @@ namespace Roomfire.UI
                 case Screen.Lobby:
                 case Screen.Wait: return RfMenu.Lobby;
                 case Screen.Scan: return RfMenu.Scan;
+                case Screen.Bases: return RfMenu.Bases;
                 case Screen.Over: return RfMenu.Results;
                 default: return null;
             }
@@ -138,6 +142,8 @@ namespace Roomfire.UI
         public event Action<int> WeaponStepRequested;
         public event Action<Roomfire.Core.Killstreak> StreakRequested;
         public event Action ScanCancelRequested, RescanRequested, LeaveRequested, AgainRequested;
+        /// <summary>The host (v2 menus): place the bases; put one where the camera points; back while placing.</summary>
+        public event Action BasesRequested, BaseRequested, BaseBackRequested;
         /// <summary>WATCH RECAP on the results screen.</summary>
         public event Action RecapRequested;
 
@@ -437,6 +443,19 @@ namespace Roomfire.UI
             Sync(m => { m.ScanTitle = title; m.ScanText = text; });
             Show(Screen.Scan);
         }
+
+        /// <summary>
+        /// Host: a base goes where the camera points. <paramref name="title"/> says whose, <paramref name="blocked"/>
+        /// why it cannot stand there (null when it can).
+        /// </summary>
+        public void ShowBases(string title, string blocked)
+        {
+            Sync(m => { m.BaseTitle = title; m.BaseBlocked = blocked; });
+            if (Current != Screen.Bases) Show(Screen.Bases);
+        }
+
+        /// <summary>The lobby asks for the bases before the first match, and offers to move them once they stand.</summary>
+        public void SetBasesPlaced(bool placed) => Sync(m => m.BasesPlaced = placed);
 
         public void SetScanText(string text)
         {

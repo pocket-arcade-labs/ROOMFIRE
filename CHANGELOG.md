@@ -6,6 +6,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- The host places the two bases: point the phone at the floor and press. They stay
+  for the next matches in the room, and can be moved from the lobby.
 - The game asks whether your matches may be recorded before it records any, and
   shows REC while it does. Settings switches it off. Old recordings are deleted
   when a match or the game starts.
@@ -275,6 +277,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - A Breacher standing still could lose a leg for a frame.
 
 ### Changed
+- On iOS the game is for iPhone only.
 - Build #12: the M4-pattern rifle, the M9-pattern pistol and the gloved hands are rebuilt on the v2 art pipeline (reference-matched shapes, new finishes, 4K/2K maps); the weapon shader gains detail normals and specular anti-aliasing.
 - The assault rifle (CorvinAR7) is rebuilt on the v2 art pipeline: an
   M4-pattern carbine modelled from its reference pack (side silhouette IoU

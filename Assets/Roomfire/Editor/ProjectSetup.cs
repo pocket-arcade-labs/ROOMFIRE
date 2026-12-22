@@ -158,8 +158,8 @@ namespace Roomfire.EditorTools
             // bottom edge goes to the game, and the home indicator fades while it is not touched.
             PlayerSettings.iOS.deferSystemGesturesMode = UnityEngine.iOS.SystemGestureDeferMode.BottomEdge;
             PlayerSettings.iOS.hideHomeButton = true;
-            // Landscape-only on iPad (still a target device; whether iPad is supported is open, decision 89)
-            // needs full screen: no Split View or Slide Over, as App Store review asks of a locked orientation.
+            // iPhone only (DECISIONS 93). An iPad can still open it as an iPhone's app: landscape-only, so full screen.
+            PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneOnly;
             PlayerSettings.iOS.requiresFullScreen = true;
 
             // Android: ARCore needs API 24+; we use 29 for MediaStore without storage permission.

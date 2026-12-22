@@ -4178,3 +4178,22 @@ Format: date — decision — why.
        cloud for an app that was never published.
      - Between the phones in the room nothing is encrypted (a name, places, shots). The
        forms say so. A key inside the app would only look like protection.
+144. **2026-12-22 — The host puts the two bases down.** Spec 5.5 wants them placed by
+     the host. In the game one stood where the host stood at the start and the other
+     4 m straight ahead: in many rooms that is inside a wall, and whoever has to walk
+     back to it stays out.
+     - The lobby's button now leads through three steps: show the sync code, place the
+       bases, start the match. Placing can be done while friends still join.
+     - The host points the phone at the floor and presses. A circle shows the spot,
+       wide where a base fits and thin where it does not, and the button says why:
+       nothing but floor may be in the way (planes and depth), at most 8 m from the
+       eye, and 2.5 m between the middles, so half a metre stays between the circles.
+     - In a team mode the first is the host's team's. In a mode for everyone alone,
+       either will do.
+     - They stay for every match in the room; "Move bases" in the lobby places them
+       again. Back takes the first one up again, then leads to the lobby.
+     - The match takes the floor's height from the phone once it has found the floor,
+       and only guesses it from the eye's height until then. Bases and floor already
+       travel in the setup message, so the protocol is the same.
+     - Without the menus (their fallback) a match still works its bases out as before.
+     - iPhone only (93) was decided and never set: the build now asks for it.

@@ -33,6 +33,10 @@ namespace Roomfire.UI.V2
         public string RoomCode = "";
         public string FriendsNote = "", RoomNote = "";
         public string ScanTitle = "", ScanText = "";
+        /// <summary>Placing the bases: whose it is, and why it cannot stand where the camera points (null when it can).</summary>
+        public string BaseTitle = "", BaseBlocked;
+        /// <summary>The host has placed them in this room already.</summary>
+        public bool BasesPlaced;
         public readonly List<RfMenuPlayer> Players = new List<RfMenuPlayer>(8);
 
         // results
@@ -73,7 +77,7 @@ namespace Roomfire.UI.V2
     /// </summary>
     public sealed class RfMenu
     {
-        public const string Safety = "safety", Home = "home", Friends = "friends", Scan = "scan", Lobby = "lobby",
+        public const string Safety = "safety", Home = "home", Friends = "friends", Scan = "scan", Lobby = "lobby", Bases = "bases",
             Modes = "modes", Armoury = "armoury", Settings = "settings", Licences = "licences", Pause = "pause", Results = "results";
 
         private readonly VisualElement _host;
@@ -87,6 +91,8 @@ namespace Roomfire.UI.V2
 
         public event Action SafetyAccepted, CamRequested, PveRequested, FriendsRequested;
         public event Action HostRequested, JoinRequested, MarkerRequested, StartRequested, RescanRequested;
+        /// <summary>The host: place the two bases (or place them anew); put one where the camera points.</summary>
+        public event Action BasesRequested, BaseRequested;
         /// <summary>Leave the room: the host closes it, a guest walks out. Confirmed already.</summary>
         public event Action LeaveRoomRequested;
         public event Action AgainRequested, RecapRequested;
@@ -95,7 +101,7 @@ namespace Roomfire.UI.V2
         public event Action<int> WeaponPicked;
         /// <summary>A setting changed; read them from <see cref="State"/>.</summary>
         public event Action SettingsChanged;
-        /// <summary>Back on a screen the game's flow owns (its id): friends, scan.</summary>
+        /// <summary>Back on a screen the game's flow owns (its id): friends, scan, bases.</summary>
         public event Action<string> BackRequested;
 
         public RfMenu(VisualElement host)
@@ -112,6 +118,7 @@ namespace Roomfire.UI.V2
             Shell.Register(Friends, () => new RfFriendsScreen(this));
             Shell.Register(Scan, () => new RfScanScreen(this));
             Shell.Register(Lobby, () => new RfLobbyScreen(this));
+            Shell.Register(Bases, () => new RfBasesScreen(this));
             Shell.Register(Modes, () => new RfModesScreen(this));
             Shell.Register(Armoury, () => new RfArmouryScreen(this));
             Shell.Register(Settings, () => new RfSettingsScreen(this));
@@ -174,6 +181,8 @@ namespace Roomfire.UI.V2
                 case "marker": MarkerRequested?.Invoke(); break;
                 case "start": StartRequested?.Invoke(); break;
                 case "rescan": RescanRequested?.Invoke(); break;
+                case "base": BaseRequested?.Invoke(); break;
+                case "bases": BasesRequested?.Invoke(); break;
                 case "leave-room": LeaveRoomRequested?.Invoke(); break;
                 case "again": AgainRequested?.Invoke(); break;
                 case "recap": RecapRequested?.Invoke(); break;

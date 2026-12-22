@@ -191,6 +191,35 @@ namespace Roomfire.UI.V2
     }
 
     /// <summary>
+    /// The host points at the floor and puts a base there, then the other one (DECISIONS 144). The room stays in
+    /// view: the game draws the circle on the floor, this says whose it is and why it cannot stand there.
+    /// </summary>
+    public sealed class RfBasesScreen : RfMenuScreen
+    {
+        private readonly RfNoticePlate _text;
+
+        public override string Id => RfMenu.Bases;
+        public override string Title => State.BaseTitle;
+        public override UiScrim Scrim => UiScrim.None;
+        public override UiBackPolicy Back => UiBackPolicy.Ask;
+        public override RfPrimary Primary => new RfPrimary
+        {
+            Text = RfStrings.Get("bases.place"), Disabled = State.BaseBlocked != null, DisabledReason = State.BaseBlocked,
+        };
+
+        public RfBasesScreen(RfMenu menu) : base(menu, true)
+        {
+            _text = new RfNoticePlate { IconName = "clearfloor" };
+            _text.AddToClassList("rf-menu-grow");
+            Bar.Add(_text);
+        }
+
+        protected override void Draw() => _text.Text = RfStrings.Get("bases.text");
+        protected internal override void OnPrimary() => Menu.Raise("base");
+        protected internal override void OnAskBack() => Menu.Back(Id);
+    }
+
+    /// <summary>
     /// The room before a match, for the host and for guests: who is here, the code to join, the mode and
     /// your weapon. The host's primary is the next thing to do: show the sync code, then start.
     /// </summary>
@@ -200,7 +229,7 @@ namespace Roomfire.UI.V2
         private readonly Label _code, _count, _modeName, _modeGoal, _weaponName, _weaponClass;
         private readonly RfIcon _modeIcon;
         private readonly RfNoticePlate _note;
-        private readonly RfButton _sync, _rescan;
+        private readonly RfButton _sync, _rescan, _bases;
 
         public override string Id => RfMenu.Lobby;
         public override string Title => RfStrings.Get(State.IsHost ? "lobby.title_host" : "lobby.title_guest");
@@ -214,6 +243,8 @@ namespace Roomfire.UI.V2
                 if (!State.IsHost) return null;
                 if (!State.MarkerShown)
                     return new RfPrimary { Text = RfStrings.Get("lobby.show_sync"), Sub = RfStrings.Get("lobby.show_sync_sub"), Icon = "sync" };
+                if (!State.BasesPlaced)
+                    return new RfPrimary { Text = RfStrings.Get("lobby.place_bases"), Sub = RfStrings.Get("lobby.place_bases_sub"), Icon = "clearfloor" };
                 return new RfPrimary { Text = RfStrings.Get("lobby.start"), Disabled = State.StartBlocked != null, DisabledReason = State.StartBlocked };
             }
         }
@@ -253,6 +284,7 @@ namespace Roomfire.UI.V2
             _note = new RfNoticePlate { IconName = "info" };
             _note.AddToClassList("rf-menu-grow");
             Bar.Add(_note);
+            _bases = Button(Bar, RfStrings.Get("lobby.move_bases"), "clearfloor", () => Menu.Raise("bases"), "rf-menu-bar__btn");
             _sync = Button(Bar, RfStrings.Get("lobby.show_sync"), "sync", () => Menu.Raise("marker"), "rf-menu-bar__btn");
             _rescan = Button(Bar, RfStrings.Get("lobby.rescan"), "scan", () => Menu.Raise("rescan"), "rf-menu-bar__btn");
         }
@@ -263,6 +295,7 @@ namespace Roomfire.UI.V2
             RfDom.Show(_join, host);
             RfDom.Show(_modeBox, host);
             RfDom.Show(_sync, host && State.MarkerShown);
+            RfDom.Show(_bases, host && State.MarkerShown && State.BasesPlaced);
             RfDom.Show(_rescan, !host);
             _qr.style.backgroundImage = State.JoinQr;
             _code.text = UiText.Keep(RfStrings.Get("lobby.join_text"));
@@ -288,7 +321,7 @@ namespace Roomfire.UI.V2
             }
         }
 
-        protected internal override void OnPrimary() => Menu.Raise(State.MarkerShown ? "start" : "marker");
+        protected internal override void OnPrimary() => Menu.Raise(!State.MarkerShown ? "marker" : !State.BasesPlaced ? "bases" : "start");
         protected internal override void OnAskBack() => Menu.AskLeaveRoom();
     }
 

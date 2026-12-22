@@ -22,7 +22,7 @@ namespace Roomfire.Multiplayer
     /// </summary>
     public sealed class MpFlow : MonoBehaviour
     {
-        private enum State { Off, Home, HostLobby, HostMarker, ScanQr, Connecting, ScanOrigin, ClientWait, Match, Over }
+        private enum State { Off, Home, HostLobby, HostMarker, HostBases, ScanQr, Connecting, ScanOrigin, ClientWait, Match, Over }
 
         private const string NamePref = "rf.mp.name";
         private const string WeaponPref = "rf.mp.weapon";
@@ -145,6 +145,9 @@ namespace Roomfire.Multiplayer
                 if (_reanchoring) ResumeMatch();
                 else ShowLobby();
             };
+            _hud.BasesRequested += OnPlaceBases;
+            _hud.BaseRequested += OnBase;
+            _hud.BaseBackRequested += OnBaseBack;
             _hud.StartRequested += OnStart;
             _hud.CloseRequested += () => LeaveToHome("");
             _hud.ScanCancelRequested += () =>
@@ -304,6 +307,7 @@ namespace Roomfire.Multiplayer
             }
             _match = NetMatch.Create(transform, _session, _rig.WorldCamera, _weapon.Controller);
             HookMatch();
+            _hud.SetBasesPlaced(false);
             _hud.ShowLobby(QrCodec.Encode(_session.HostInfo.ToString()), _session.HostInfo.Code);
             _state = State.HostLobby;
             _modeIndex = 0;
@@ -344,6 +348,116 @@ namespace Roomfire.Multiplayer
             else _session.SendTo(to, w, true);
         }
 
+        // The base that stands while the other is placed, and what is known about where the camera points.
+        private bool _haveBase;
+        private Vector3 _base;
+        private BasePlacement.Verdict _baseVerdict;
+        private float _ahead, _nextAhead;
+
+        /// <summary>
+        /// The host points at the floor and puts the two bases down (spec §5.5, DECISIONS 144). They are in shared
+        /// space, so the sync code comes first; they stay for every match in this room until the host moves them.
+        /// </summary>
+        private void OnPlaceBases()
+        {
+            if (_state != State.HostLobby || _match == null || !SharedOrigin.Anchored) return;
+            _state = State.HostBases;
+            _haveBase = false;
+            bool teams = RulesFor(Modes[_modeIndex]).Teams;
+            ColorScheme.Viewer = teams ? Team.Alpha : Team.None; // the host is always on Alpha
+            ColourRings(teams);
+            AskBase();
+        }
+
+        private void AskBase()
+        {
+            _ringA.enabled = _haveBase;
+            _ringB.enabled = false;
+            _nextAhead = 0f;
+            _baseVerdict = AimBase(out _);
+            ShowBase();
+        }
+
+        private void ShowBase()
+        {
+            string key = RulesFor(Modes[_modeIndex]).Teams ? (_haveBase ? "bases.other" : "bases.own") : (_haveBase ? "bases.second" : "bases.first");
+            _hud.ShowBases(RfStrings.Get(key), WhyNot(_baseVerdict));
+        }
+
+        private static string WhyNot(BasePlacement.Verdict v)
+        {
+            switch (v)
+            {
+                case BasePlacement.Verdict.NoFloor: return RfStrings.Get("bases.no_floor");
+                case BasePlacement.Verdict.TooFar: return RfStrings.Get("bases.too_far");
+                case BasePlacement.Verdict.TooClose: return RfStrings.Get("bases.too_close");
+                default: return null;
+            }
+        }
+
+        /// <summary>The circle lies on the floor where the camera points: wide where a base fits, thin where it does not.</summary>
+        private void TickBases()
+        {
+            var verdict = AimBase(out var at);
+            var ring = _haveBase ? _ringB : _ringA;
+            ring.enabled = verdict != BasePlacement.Verdict.NoFloor;
+            if (ring.enabled) DrawRing(ring, at, at.y, verdict == BasePlacement.Verdict.Fits);
+            if (verdict == _baseVerdict) return;
+            _baseVerdict = verdict;
+            ShowBase();
+        }
+
+        private BasePlacement.Verdict AimBase(out Vector3 at)
+        {
+            float? found = FoundFloor();
+            if (Time.unscaledTime >= _nextAhead)
+            {
+                _nextAhead = Time.unscaledTime + 0.1f;
+                // Against a guessed floor the real one would read as something in the way.
+                _ahead = found.HasValue ? _fx.Ahead() : 0f;
+            }
+            var cam = _rig.WorldCamera.transform;
+            var eye = SharedOrigin.ToShared(cam.position);
+            var verdict = BasePlacement.Aim(SharedOrigin.ToV3(eye), SharedOrigin.ToV3(SharedOrigin.DirToShared(cam.forward)),
+                found ?? eye.y - NetMatch.DeviceHeightGuess, _ahead, _haveBase, SharedOrigin.ToV3(_base), out var spot);
+            at = SharedOrigin.ToVector3(spot);
+            return verdict;
+        }
+
+        /// <summary>The floor's height in shared space, once the phone has found it.</summary>
+        private float? FoundFloor() => _fx != null && _fx.FloorFound ? SharedOrigin.ToShared(new Vector3(0f, _fx.FloorY, 0f)).y : (float?)null;
+
+        private void OnBase()
+        {
+            if (_state != State.HostBases || AimBase(out var at) != BasePlacement.Verdict.Fits) return;
+            if (!_haveBase)
+            {
+                _haveBase = true;
+                _base = at;
+                DrawRing(_ringA, at, at.y, true);
+                AskBase();
+                return;
+            }
+            _match.SetBases(_base, at);
+            _hud.SetBasesPlaced(true);
+            LeaveBases();
+        }
+
+        /// <summary>Back takes the first base up again; from there it leads to the lobby, and the bases stay as they were.</summary>
+        private void OnBaseBack()
+        {
+            if (_state != State.HostBases) return;
+            if (!_haveBase) { LeaveBases(); return; }
+            _haveBase = false;
+            AskBase();
+        }
+
+        private void LeaveBases()
+        {
+            _ringA.enabled = _ringB.enabled = false;
+            ShowLobby();
+        }
+
         private void OnStart()
         {
             if (_state != State.HostLobby || _match == null) return;
@@ -357,7 +471,7 @@ namespace Roomfire.Multiplayer
                 _hud.SetLobbyNote("Waiting for at least one friend to join.");
                 return;
             }
-            _match.HostStart(Modes[_modeIndex]);
+            _match.HostStart(Modes[_modeIndex], FoundFloor());
             EnterMatch();
         }
 
@@ -653,8 +767,13 @@ namespace Roomfire.Multiplayer
             ColorScheme.Viewer = rules.Teams ? _match.Local.Team : Team.None;
             _linePreset = ColorScheme.Preset;
             _hud.SetMatchHeader(ModeTag(_match.Mode), rules.Teams, ColorScheme.Viewer, rules.Teams ? "ALPHA" : "YOU", rules.Teams ? "BRAVO" : "LEADER");
-            _ringA.startColor = _ringA.endColor = ColorOf(rules.Teams ? Team.Alpha : Team.None);
-            _ringB.startColor = _ringB.endColor = ColorOf(rules.Teams ? Team.Bravo : Team.None);
+            ColourRings(rules.Teams);
+        }
+
+        private void ColourRings(bool teams)
+        {
+            _ringA.startColor = _ringA.endColor = ColorOf(teams ? Team.Alpha : Team.None);
+            _ringB.startColor = _ringB.endColor = ColorOf(teams ? Team.Bravo : Team.None);
         }
 
         private MatchRules RulesFor(GameModeKind mode)
@@ -760,6 +879,9 @@ namespace Roomfire.Multiplayer
                 case State.Connecting:
                     if (Time.unscaledTime - _connectStarted > ConnectTimeout)
                         LeaveToHome("Could not reach the room. Check that both phones are on the same Wi-Fi.");
+                    break;
+                case State.HostBases:
+                    TickBases();
                     break;
                 case State.Match:
                     BodyCheckSetup.Tick();

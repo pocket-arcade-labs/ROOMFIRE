@@ -40,7 +40,8 @@ namespace Roomfire.Multiplayer
         private const float PoseHz = 30f;
         private const float SnapshotHz = 10f;
         public const float BaseRadius = 1f;
-        private const float DeviceHeightGuess = 1.45f;
+        /// <summary>From the floor to a phone held up to play (m), where no floor has been found.</summary>
+        public const float DeviceHeightGuess = 1.45f;
 
         public event Action<KillEvent> KillReported;
         /// <summary>Local player took damage: attacker id, health after.</summary>
@@ -152,11 +153,19 @@ namespace Roomfire.Multiplayer
 
         // ------------------------------------------------------------------ host: setup and start
 
-        /// <summary>Host: bases in shared space (placed during setup). Defaults put them 4 m apart in front of the host.</summary>
-        public void SetBases(Vector3 alpha, Vector3 bravo) { BaseAlpha = alpha; BaseBravo = bravo; }
+        /// <summary>
+        /// Host: the bases in shared space, on the floor the host pointed at; they stay for every match in this room.
+        /// Without them the first match puts one where the host stands and one 4 m ahead.
+        /// </summary>
+        public void SetBases(Vector3 alpha, Vector3 bravo) { BaseAlpha = alpha; BaseBravo = bravo; BasesPlaced = true; }
 
-        /// <summary>Host: starts a match in <paramref name="mode"/> with everyone in the room, teams alternating.</summary>
-        public void HostStart(GameModeKind mode)
+        public bool BasesPlaced { get; private set; }
+
+        /// <summary>
+        /// Host: starts a match in <paramref name="mode"/> with everyone in the room, teams alternating.
+        /// <paramref name="floorY"/> is the floor's height in shared space where the phone has found it.
+        /// </summary>
+        public void HostStart(GameModeKind mode, float? floorY = null)
         {
             if (!Session.IsHost) return;
             Mode = mode;
@@ -167,7 +176,7 @@ namespace Roomfire.Multiplayer
             HostMatch.Ended += OnHostEnded;
 
             var me = SharedOrigin.ToShared(_camera.transform.position);
-            FloorY = me.y - DeviceHeightGuess;
+            FloorY = floorY ?? (BasesPlaced ? BaseAlpha.y : me.y - DeviceHeightGuess);
             if (BaseAlpha == BaseBravo)
             {
                 var fwd = SharedOrigin.DirToShared(_camera.transform.forward); fwd.y = 0f;

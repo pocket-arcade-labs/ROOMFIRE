@@ -43,7 +43,7 @@ information: the model of the phone, the app and its version, an identifier of t
 how fast it ran and which errors came up. No picture from your camera is part of either. ROOMFIRE
 does not use Google's cloud features for places or shared anchors.
 
-Apple, on iPhone and iPad. ARKit and Apple's Vision do the same work on the device. ROOMFIRE itself
+Apple, on an iPhone. ARKit and Apple's Vision do the same work on the device. ROOMFIRE itself
 sends Apple nothing.
 
 Age. ROOMFIRE is for players of 13 and older.

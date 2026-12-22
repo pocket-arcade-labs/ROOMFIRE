@@ -97,6 +97,19 @@ lobby.show_sync = Show sync code
 lobby.show_sync_sub = Everyone scans it once
 lobby.start = Start match
 lobby.rescan = Scan sync code again
+lobby.place_bases = Place the bases
+lobby.place_bases_sub = Two spots on the floor
+lobby.move_bases = Move bases
+
+bases.own = Your team's base
+bases.other = The other team's base
+bases.first = The first base
+bases.second = The second base
+bases.text = Point at a clear spot on the floor. Whoever goes down walks back here to respawn.
+bases.place = Put it here
+bases.no_floor = Point at the floor
+bases.too_far = Too far away, step closer
+bases.too_close = At least 2.5 m from the other base
 
 modes.title = Mode
 modes.use = Use this mode

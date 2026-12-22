@@ -20,8 +20,15 @@ devices, OS, build, network, room size and lighting.
 - [ ] Host walks 3 m away and shows the marker again: a late joiner lines up with the others.
 - [ ] SCAN SYNC CODE AGAIN fixes a client that drifted.
 
+## Bases
+- [ ] After the sync code the host's button says PLACE THE BASES. A circle lies on the floor where the camera points: blue for the host's team, yellow for the other, pale in Gun Game.
+- [ ] Pointed at a wall, a table or over 8 m away, or under 2.5 m from the first base, PUT IT HERE is off and says why.
+- [ ] Back after the first base takes it up again; back once more leads to the lobby.
+- [ ] In the match both circles lie on the floor at the same spots on every phone (within 10 cm), and stay there in the next match.
+- [ ] MOVE BASES in the lobby places them again.
+
 ## Match
-- [ ] START needs the marker shown and at least two players.
+- [ ] START needs the marker shown, the bases placed and at least two players.
 - [ ] Hold the phones side by side: 3, 2, 1, GO appears and sounds together on
       all of them, and FIRE does nothing before GO.
 - [ ] Shots on a player at 3 m register; shots 1 m to the side never do.

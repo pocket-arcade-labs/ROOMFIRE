@@ -48,7 +48,7 @@ Taken on a phone, in the game, in a real room. Everyone in them has agreed; none
 
 | Store | Needed |
 |---|---|
-| App Store | iPhone 6.9": 2868 x 1320. iPad 13": 2752 x 2064, because the app also runs on iPad ([sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)) |
+| App Store | iPhone 6.9": 2868 x 1320. None for iPad: the app is for iPhone only ([sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)) |
 | Google Play | at least two phone screenshots, 16:9, 1920 x 1080 or more; a feature graphic 1024 x 500; the icon 512 x 512 |
 
 A good set: a friend across the room with the arrow over their head; a drone climbing out of the wall; the

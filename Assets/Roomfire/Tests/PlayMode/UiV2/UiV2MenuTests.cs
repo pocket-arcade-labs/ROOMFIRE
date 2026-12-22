@@ -51,6 +51,7 @@ namespace Roomfire.Tests.UiV2
             s.JoinQr = Texture2D.grayTexture;
             s.ScanTitle = "SCAN THE HOST'S QR CODE";
             s.ScanText = "On the host's phone: PLAY WITH FRIENDS, then HOST A ROOM.";
+            s.BaseTitle = RfStrings.Get("bases.own");
             s.ResultTitle = "VICTORY";
             s.ResultMvp = "NOA";
             s.ResultXp = "+1240 XP   LEVEL 12";
@@ -88,7 +89,7 @@ namespace Roomfire.Tests.UiV2
         [UnityTest, Timeout(600000)]
         public IEnumerator EveryScreenOpensAndFits()
         {
-            string[] flow = { RfMenu.Safety, RfMenu.Home, RfMenu.Friends, RfMenu.Scan, RfMenu.Lobby, RfMenu.Pause, RfMenu.Results };
+            string[] flow = { RfMenu.Safety, RfMenu.Home, RfMenu.Friends, RfMenu.Scan, RfMenu.Lobby, RfMenu.Bases, RfMenu.Pause, RfMenu.Results };
             var defects = new List<string>();
             bool draws = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
             var stack = Application.GetStackTraceLogType(LogType.Log);
@@ -105,6 +106,16 @@ namespace Roomfire.Tests.UiV2
                         Assert.AreEqual(id, _menu.Current);
                         Look(id, size, draws, defects);
                     }
+                    // The host's next steps: the second base where it cannot stand, then a room that is ready.
+                    _menu.State.BaseTitle = RfStrings.Get("bases.other");
+                    _menu.State.BaseBlocked = RfStrings.Get("bases.too_close");
+                    _menu.Show(RfMenu.Bases);
+                    yield return Settle();
+                    Look("bases_close", size, draws, defects);
+                    _menu.State.MarkerShown = _menu.State.BasesPlaced = true;
+                    _menu.Show(RfMenu.Lobby);
+                    yield return Settle();
+                    Look("lobby_ready", size, draws, defects);
                     _menu.State.IsHost = false;
                     _menu.State.RecordMatches = 1;
                     _menu.Show(RfMenu.Lobby);
@@ -221,6 +232,40 @@ namespace Roomfire.Tests.UiV2
         }
 
         [UnityTest]
+        public IEnumerator TheHostsButtonLeadsFromTheCodeToTheBasesToTheMatch()
+        {
+            yield return Open(UiV2SnapshotTests.Sizes[0]);
+            var asked = new List<string>();
+            _menu.MarkerRequested += () => asked.Add("code");
+            _menu.BasesRequested += () => asked.Add("bases");
+            _menu.BaseRequested += () => asked.Add("here");
+            _menu.StartRequested += () => asked.Add("start");
+            var go = _menu.Shell.PrimaryButton;
+            _menu.Show(RfMenu.Lobby);
+            yield return Settle();
+            UiV2ShellTests.Tap(go);
+            _menu.State.MarkerShown = true;
+            _menu.Refresh();
+            yield return Settle(); // a button whose meaning changed waits a moment before it takes a press
+            UiV2ShellTests.Tap(go);
+            CollectionAssert.AreEqual(new[] { "code", "bases" }, asked);
+            _menu.State.BaseBlocked = RfStrings.Get("bases.no_floor");
+            _menu.Show(RfMenu.Bases);
+            yield return Settle();
+            UiV2ShellTests.Tap(go);
+            Assert.AreEqual(2, asked.Count, "no base where the camera sees no floor");
+            Assert.AreEqual(RfStrings.Get("bases.no_floor"), go.DisabledReason);
+            _menu.State.BaseBlocked = null;
+            _menu.Refresh();
+            UiV2ShellTests.Tap(go);
+            _menu.State.BasesPlaced = true;
+            _menu.Show(RfMenu.Lobby);
+            yield return Settle();
+            UiV2ShellTests.Tap(go);
+            CollectionAssert.AreEqual(new[] { "code", "bases", "here", "start" }, asked);
+        }
+
+        [UnityTest]
         public IEnumerator BackAsksTheGame()
         {
             yield return Open(UiV2SnapshotTests.Sizes[0]);
@@ -229,14 +274,14 @@ namespace Roomfire.Tests.UiV2
             _menu.BackRequested += asked.Add;
             _menu.ResumeRequested += () => resumed++;
             _menu.LeaveRoomRequested += () => left++;
-            foreach (var id in new[] { RfMenu.Friends, RfMenu.Scan })
+            foreach (var id in new[] { RfMenu.Friends, RfMenu.Scan, RfMenu.Bases })
             {
                 _menu.Show(id);
                 yield return Settle();
                 Assert.IsTrue(_menu.Shell.HandleBack());
                 Assert.AreEqual(id, _menu.Current);
             }
-            CollectionAssert.AreEqual(new[] { RfMenu.Friends, RfMenu.Scan }, asked);
+            CollectionAssert.AreEqual(new[] { RfMenu.Friends, RfMenu.Scan, RfMenu.Bases }, asked);
             _menu.Show(RfMenu.Pause);
             yield return Settle();
             _menu.Shell.HandleBack();

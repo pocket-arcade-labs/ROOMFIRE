@@ -90,6 +90,20 @@ namespace Roomfire.Effects
             }
         }
 
+        /// <summary>The floor's height is a real plane's, not a guess from the eye's height.</summary>
+        public bool FloorFound => _scanner != null && _scanner.HasFloor;
+
+        /// <summary>How far away the first real thing at the middle of the screen is (m), or 0 when nothing is known.</summary>
+        public float Ahead()
+        {
+            if (_rig == null) return 0f;
+            var eye = _rig.WorldCamera.transform;
+            float near = Physics.Raycast(eye.position, eye.forward, out var plane, SurfaceProbe.Farthest, 1 << Layers.Room) ? plane.distance : 0f;
+            if (!_probe.Cast(new Vector2(0.5f, 0.5f), out var point, out _)) return near;
+            float real = Vector3.Distance(eye.position, point);
+            return near > 0f ? Mathf.Min(near, real) : real;
+        }
+
         /// <summary><paramref name="rig"/> and <paramref name="scanner"/> may be missing (tests): then nothing is known of the real room.</summary>
         public static ImpactFx Create(Transform parent, ArRig rig = null, RoomScanner scanner = null)
         {

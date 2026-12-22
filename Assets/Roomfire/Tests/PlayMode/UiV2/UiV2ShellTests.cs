@@ -234,6 +234,12 @@ namespace Roomfire.Tests.UiV2
             Assert.IsFalse(_shell.IsBusy);
         }
 
+        internal static void Tap(VisualElement target)
+        {
+            Send(target, EventType.MouseDown);
+            Send(target, EventType.MouseUp);
+        }
+
         private static void Send(VisualElement target, EventType type)
         {
             var pos = target.worldBound.center;
