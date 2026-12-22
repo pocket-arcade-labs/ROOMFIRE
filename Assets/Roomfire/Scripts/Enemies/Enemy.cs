@@ -15,17 +15,23 @@ namespace Roomfire.Enemies
         private enum State : byte { Inactive, Emerging, Active, Dying }
 
         private const float EmergeSeconds = 0.6f;
-        private const float DeathSeconds = 0.3f;
+        /// <summary>The Breacher walks out of its portal instead of springing out: at 0.6 s its legs would race.</summary>
+        private const float BreacherEmergeSeconds = 1.4f;
+        /// <summary>The contact shadow goes this fast once the body is in pieces (they have their own).</summary>
+        private const float ShadowOutSeconds = 0.12f;
+        /// <summary>A shotgun closer than this tears parts off (m), and how much harder it does.</summary>
+        private const float TearRange = 2.5f, TearFactor = 1.7f;
 
         private PveContext _ctx;
         private EnemyStats _stats;
-        private Transform _model, _telegraph;
-        private Vector3 _telegraphScale;
+        private EnemyRig _rig;
         private AudioSource _audio;
         private Collider _collider;
 
         private State _state;
-        private float _stateTime, _cooldown, _windup, _hitPunch, _orbitAngle, _orbitDir = 1f, _orbitFlipIn;
+        private float _stateTime, _cooldown, _windup, _orbitAngle, _orbitDir = 1f, _orbitFlipIn;
+        /// <summary>Damage taken in the last instant (all pellets of one shot): how hard it breaks apart.</summary>
+        private float _punch, _punchAt;
         private Vector3 _emergeFrom, _emergeTo, _knock;
         private Vector3 _portalCenter, _portalForward;
         private bool _winding;
@@ -56,18 +62,10 @@ namespace Roomfire.Enemies
             Definition = def;
             _ctx = ctx;
             _stats = def.Stats;
-            if (def.Prefab != null)
-            {
-                _model = Instantiate(def.Prefab, transform, false).transform;
-                _telegraph = _model.Find("Telegraph");
-            }
-            else
-            {
-                _telegraph = PlaceholderEnemyModels.Build(def.Kind, transform);
-                _model = transform.GetChild(0);
-            }
-            if (_telegraph != null) _telegraphScale = _telegraph.localScale;
+            if (def.Prefab == null) throw new System.InvalidOperationException(def.Kind + " has no model: run ROOMFIRE, Setup Project (ProjectSetup.EnemyArt)");
+            var model = Instantiate(def.Prefab, transform, false).transform;
             RuntimeMaterials.SetLayerRecursive(gameObject, Layers.Enemy);
+            _rig = new EnemyRig(def.Kind, transform, model, def.BodyHeight);
             if (def.Kind != EnemyKind.Warden) _shadow = new BlobShadow(transform, Layers.Enemy, def.Radius);
 
             switch (def.Kind)
@@ -111,8 +109,9 @@ namespace Roomfire.Enemies
             _portalForward = fwd;
             _emergeTo = portalCenter + fwd * (Definition.Radius + 0.35f);
             if (Kind != EnemyKind.Warden) _emergeTo.y = _ctx.FloorY + Definition.BodyHeight;
+            if (Kind == EnemyKind.Breacher) _emergeFrom.y = _emergeTo.y;
             transform.SetPositionAndRotation(_emergeFrom, Quaternion.LookRotation(Flat(fwd), Vector3.up));
-            _model.localScale = Vector3.one;
+            _rig.Restore(_ctx.FloorY);
             _state = State.Emerging;
             _stateTime = 0f;
             _cooldown = 0.8f;
@@ -132,10 +131,38 @@ namespace Roomfire.Enemies
             float facing = Vector3.Dot(transform.forward, -hit.Direction);
             float dmg = EnemyDamage.Apply(in _stats, hit.Damage, facing);
             Health -= dmg;
-            _hitPunch = 1f;
-            _ctx.Fx.Sparks(hit.Point, hit.Normal, facing <= -EnemyDamage.ConeCos && _stats.FrontArmor > 0f);
+            bool weak = facing <= -EnemyDamage.ConeCos && _stats.FrontArmor > 0f;
+
+            // The collider is looser than the machine, by design; the mark goes where the shot meets what the
+            // player sees. A shot that only crossed the collider marks the nearest face towards its middle.
+            Vector3 from = hit.Point - hit.Direction * 0.3f;
+            if (!_rig.Trace(new Ray(from, hit.Direction), 1.8f, out Vector3 point, out Vector3 normal, out Transform part) &&
+                !_rig.Trace(new Ray(from, (_collider.bounds.center - from).normalized), 1.8f, out point, out normal, out part))
+            {
+                point = hit.Point;
+                normal = hit.Normal;
+            }
+            var marks = Roomfire.Weapons.ImpactDecals.Instance;
+            if (part != null && marks != null) marks.Mark(point, normal, part, true);
+            _ctx.Fx.Sparks(point, normal, weak);
+
+            _punch = (Time.time - _punchAt < 0.05f ? _punch : 0f) + hit.Damage;
+            _punchAt = Time.time;
+            float tear = hit.WeaponId == WeaponCatalog.BastionShotgun && hit.Distance < TearRange ? TearFactor : 1f;
+            if (_rig.Hit(point, hit.Direction, hit.Damage * tear, part, _ctx.Debris, _ctx.FloorY, out Vector3 joint))
+            {
+                _ctx.Fx.Burst(joint, 0.35f);
+                Play(EnemySounds.Bump);
+            }
             _ctx.Hit(this, dmg, Health <= 0f);
-            if (Health <= 0f) Die();
+            if (Health <= 0f) Die(point, hit.Direction);
+        }
+
+        /// <summary>Falls where it stands, without scoring (the run is over).</summary>
+        public void Collapse()
+        {
+            if (!IsAlive) return;
+            Break(transform.position, Vector3.down, 0.9f);
         }
 
         /// <summary>Removes without scoring (run reset).</summary>
@@ -147,15 +174,23 @@ namespace Roomfire.Enemies
             gameObject.SetActive(false);
         }
 
-        private void Die()
+        private void Die(Vector3 point, Vector3 direction)
+        {
+            _ctx.Fx.Burst(transform.position, Kind == EnemyKind.Breacher ? 1.6f : Kind == EnemyKind.Warden ? 1f : 0.6f);
+            Break(point, direction, 2.4f + 2.4f * Mathf.Clamp01(_punch / 70f));
+            _ctx.Killed(this);
+        }
+
+        /// <summary>Out of action: the machine goes to pieces at <paramref name="energy"/> m/s.</summary>
+        private void Break(Vector3 point, Vector3 direction, float energy)
         {
             Health = 0f;
             _state = State.Dying;
             _stateTime = 0f;
+            _winding = false;
             _collider.enabled = false;
-            _ctx.Fx.Burst(transform.position, Kind == EnemyKind.Breacher ? 1.6f : Kind == EnemyKind.Warden ? 1f : 0.6f);
+            _rig.Shatter(point, direction, energy, _ctx.Debris, _ctx.FloorY);
             Play(Definition.Death != null ? Definition.Death : EnemySounds.Death);
-            _ctx.Killed(this);
         }
 
         private void Update()
@@ -165,8 +200,9 @@ namespace Roomfire.Enemies
             switch (_state)
             {
                 case State.Emerging:
-                    float k = Mathf.Clamp01(_stateTime / EmergeSeconds);
-                    float e = 1f - (1f - k) * (1f - k);
+                    float k = Mathf.Clamp01(_stateTime / (Kind == EnemyKind.Breacher ? BreacherEmergeSeconds : EmergeSeconds));
+                    // The light ones spring out and slow down; the Breacher comes at its own pace.
+                    float e = Kind == EnemyKind.Breacher ? k : 1f - (1f - k) * (1f - k);
                     transform.position = Vector3.LerpUnclamped(_emergeFrom, _emergeTo, e);
                     if (k >= 1f) { _state = State.Active; _stateTime = 0f; }
                     break;
@@ -177,28 +213,22 @@ namespace Roomfire.Enemies
                     else TickBreacher(dt);
                     break;
                 case State.Dying:
-                    float d = Mathf.Clamp01(_stateTime / DeathSeconds);
-                    _model.localScale = Vector3.one * (1f - d * d);
-                    if (d >= 1f && !_audio.isPlaying) Despawn();
-                    else if (d >= 1f) _model.localScale = Vector3.zero;
+                    if (_stateTime > ShadowOutSeconds && !_audio.isPlaying) Despawn();
                     return;
                 default:
                     return;
             }
-
-            if (_hitPunch > 0f)
+            _rig.Tick(dt, new EnemyMotion
             {
-                _hitPunch = Mathf.Max(0f, _hitPunch - dt * 12f);
-                _model.localScale = Vector3.one * (1f + 0.07f * _hitPunch);
-            }
-            if (_telegraph != null)
-                _telegraph.localScale = _telegraphScale * (_winding ? 1f + 0.8f * Mathf.Clamp01(_windup / Mathf.Max(0.01f, Definition.AttackWindup)) : 1f);
+                FloorY = _ctx.FloorY, LookAt = _ctx.PlayerHead,
+                Windup = _winding ? Mathf.Clamp01(_windup / Mathf.Max(0.01f, Definition.AttackWindup)) : -1f,
+            });
         }
 
         /// <summary>
         /// The contact shadow follows the body after it moved this frame: gone while the body is still
-        /// behind the wall, fading in as it comes through, faded with the lift above its walking height
-        /// and with the death shrink.
+        /// behind the wall, fading in as it comes through, faded with the lift above its walking height,
+        /// and gone once the body is in pieces.
         /// </summary>
         private void LateUpdate()
         {
@@ -206,8 +236,9 @@ namespace Roomfire.Enemies
             float fade = 1f;
             if (_state == State.Emerging)
                 fade = Vector3.Dot(transform.position - _portalCenter, _portalForward) / (Definition.Radius + 0.35f);
+            else if (_state == State.Dying) fade = 1f - _stateTime / ShadowOutSeconds;
             float lift = transform.position.y - (_ctx.FloorY + Definition.BodyHeight);
-            _shadow.Place(transform, _ctx.FloorY, lift, _model.localScale.x, fade);
+            _shadow.Place(transform, _ctx.FloorY, lift, 1f, fade);
         }
 
         private void TickSkitter(float dt)
@@ -221,7 +252,7 @@ namespace Roomfire.Enemies
             Vector3 vel = _knock.sqrMagnitude > 0.01f ? _knock : dir * _stats.MoveSpeed;
             _knock = Vector3.MoveTowards(_knock, Vector3.zero, 6f * dt);
             pos += (vel + _ctx.Separation(this)) * dt;
-            pos.y = _ctx.FloorY + Definition.BodyHeight + Mathf.Abs(Mathf.Sin(_stateTime * 17f)) * 0.012f;
+            pos.y = _ctx.FloorY + Definition.BodyHeight;
             transform.position = pos;
             Face(dir, dt);
 
@@ -229,6 +260,7 @@ namespace Roomfire.Enemies
             {
                 _ctx.DamagePlayer(_stats.ContactDamage, transform.position);
                 _knock = -dir * 2.4f; // bump off and come again
+                _rig.Attack();
                 _cooldown = Definition.AttackCooldown;
                 Play(Definition.Attack != null ? Definition.Attack : EnemySounds.Bump);
             }
@@ -256,8 +288,9 @@ namespace Roomfire.Enemies
                 if (_windup >= Definition.AttackWindup)
                 {
                     _winding = false;
-                    Vector3 muzzle = pos + transform.forward * (Definition.Radius + 0.05f);
+                    Vector3 muzzle = _rig.Muzzle;
                     _ctx.Projectiles.Fire(muzzle, (_ctx.PlayerHead - muzzle).normalized * Definition.ProjectileSpeed, _stats.ContactDamage);
+                    _rig.Attack();
                     _cooldown = Definition.AttackCooldown * Random.Range(0.85f, 1.2f);
                     Play(Definition.Attack != null ? Definition.Attack : EnemySounds.Shot);
                 }
@@ -284,6 +317,7 @@ namespace Roomfire.Enemies
                 if (_windup >= Definition.AttackWindup)
                 {
                     _winding = false;
+                    _rig.Attack();
                     if (dist <= Definition.AttackRange + 0.35f && Vector3.Dot(transform.forward, dir) > 0.5f)
                         _ctx.DamagePlayer(_stats.ContactDamage, pos);
                     _cooldown = Definition.AttackCooldown;
@@ -295,7 +329,7 @@ namespace Roomfire.Enemies
             if (dist > Definition.AttackRange && align > 0.7f)
                 pos += transform.forward * (_stats.MoveSpeed * Mathf.Clamp01((align - 0.7f) / 0.3f)) * dt;
             pos += _ctx.Separation(this) * dt;
-            pos.y = _ctx.FloorY + Definition.BodyHeight + Mathf.Abs(Mathf.Sin(_stateTime * 4f)) * 0.02f;
+            pos.y = _ctx.FloorY + Definition.BodyHeight;
             transform.position = pos;
 
             if (dist <= Definition.AttackRange && _cooldown <= 0f && align > 0.8f)

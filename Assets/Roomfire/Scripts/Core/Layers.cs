@@ -14,6 +14,10 @@ namespace Roomfire
         public const int Enemy = 28;
         /// <summary>AR planes and other room geometry used for decals and shadows.</summary>
         public const int Room = 27;
+        /// <summary>Pieces of a destroyed drone. They fall on the room and touch nothing else.</summary>
+        public const int Debris = 26;
+        /// <summary>The unseen floor under the pieces: only they touch it.</summary>
+        public const int DebrisFloor = 25;
 
         public const int ViewModelMask = 1 << ViewModel;
         public const int HitscanMask = (1 << PlayerHitbox) | (1 << Enemy) | (1 << Room);

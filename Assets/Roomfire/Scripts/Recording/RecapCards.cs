@@ -85,7 +85,9 @@ namespace Roomfire.Recording
         {
             _target = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "RecapCards" };
             _target.Create();
-            var settings = ScriptableObject.CreateInstance<PanelSettings>();
+            // The v2 panel's text settings and ICU data come with it: the headline asks for the advanced text generator.
+            var built = Resources.Load<PanelSettings>("UI/v2/Generated/RfPanelSettings");
+            var settings = built != null ? Instantiate(built) : ScriptableObject.CreateInstance<PanelSettings>();
             settings.targetTexture = _target;
             settings.scaleMode = PanelScaleMode.ConstantPixelSize;
             float scale = Mathf.Min(width, height) / 1080f;
@@ -99,9 +101,9 @@ namespace Roomfire.Recording
             _doc.panelSettings = settings;
             _doc.visualTreeAsset = Resources.Load<VisualTreeAsset>("UI/RecapCards");
             var root = _doc.rootVisualElement;
-            root.styleSheets.Add(Resources.Load<StyleSheet>("UI/Tokens"));
-            root.styleSheets.Add(Resources.Load<StyleSheet>("UI/RecapCards"));
-            var fonts = Resources.Load<StyleSheet>("UI/v2/Generated/HudFonts"); // built with the project; the TTFs serve without it
+            root.styleSheets.Add(Roomfire.UI.V2.RfTheme.Sheet("UI/Tokens"));
+            root.styleSheets.Add(Roomfire.UI.V2.RfTheme.Sheet("UI/RecapCards"));
+            var fonts = Roomfire.UI.V2.RfTheme.Sheet("UI/v2/Generated/HudFonts"); // built with the project; the TTFs serve without it
             if (fonts != null) root.styleSheets.Add(fonts);
             root.Q("cards").AddToClassList(width >= height ? "rc-root--wide" : "rc-root--tall");
 

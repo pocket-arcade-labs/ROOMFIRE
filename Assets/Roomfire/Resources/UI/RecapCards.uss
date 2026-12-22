@@ -63,7 +63,7 @@
     border-color: var(--rf-hairline);
 }
 
-.rc-stat:first-child { border-left-width: 0; }
+.rc-stat--first { border-left-width: 0; }
 /* The wide card has room for the stats to breathe. */
 .rc-root--wide .rc-stat { width: 360px; }
 .rc-root--wide .rc-display { max-width: 1600px; }

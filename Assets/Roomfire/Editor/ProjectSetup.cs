@@ -46,6 +46,7 @@ namespace Roomfire.EditorTools
             UiV2Assets(); // before the config, which takes its font sheet and text settings
             ConfigAssets();
             WeaponArt();
+            EnemyArt();
             AlwaysIncludedShaders();
             Scenes();
             AssetDatabase.SaveAssets();
@@ -57,6 +58,30 @@ namespace Roomfire.EditorTools
         {
             Run();
             AssetDatabase.Refresh();
+        }
+
+        /// <summary>
+        /// What Tests/PlayMode/Art draws with: the render pipeline, the definitions and the drones' materials.
+        /// The pipeline is left unset, so the other tests in the same run keep the project they had.
+        /// </summary>
+        public static void ArtForTests()
+        {
+            var was = GraphicsSettings.defaultRenderPipeline;
+            int level = QualitySettings.GetQualityLevel();
+            Folders();
+            Layers();
+            RenderPipeline();
+            UiV2Assets();
+            ConfigAssets();
+            EnemyArt();
+            GraphicsSettings.defaultRenderPipeline = was;
+            for (int i = 0; i < QualitySettings.names.Length; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                QualitySettings.renderPipeline = null;
+            }
+            QualitySettings.SetQualityLevel(level, false);
+            AssetDatabase.SaveAssets();
         }
 
         /// <summary>The UI's font assets and generated sheets (only what is missing). Without them every
@@ -84,6 +109,8 @@ namespace Roomfire.EditorTools
             Set(Roomfire.Layers.PlayerHitbox, "PlayerHitbox");
             Set(Roomfire.Layers.Enemy, "Enemy");
             Set(Roomfire.Layers.Room, "Room");
+            Set(Roomfire.Layers.Debris, "Debris");
+            Set(Roomfire.Layers.DebrisFloor, "DebrisFloor");
             tagManager.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -556,6 +583,88 @@ namespace Roomfire.EditorTools
                 importer.AddRemap(slot, mat);
                 importer.SaveAndReimport();
             }
+        }
+
+        /// <summary>
+        /// The PvE drones (tools/art/blender/drones, DECISIONS 130): stock URP Lit from the baked maps on the
+        /// slot named after the model, the two lit materials every drone shares (sensor, power cell), and the
+        /// model on its definition.
+        /// </summary>
+        private static void EnemyArt()
+        {
+            string dir = Root + "/Art/Enemies/";
+            var sensor = DroneLight(dir + "DroneSensor.mat", new Color(1.5f, 0.38f, 0.05f));
+            var core = DroneLight(dir + "DroneCore.mat", new Color(1.7f, 0.6f, 0.08f));
+            foreach (EnemyKind kind in System.Enum.GetValues(typeof(EnemyKind)))
+            {
+                string art = kind.ToString(), at = dir + art + "/" + art, fbx = at + ".fbx";
+                var def = AssetDatabase.LoadAssetAtPath<EnemyDefinition>($"{Root}/Data/Enemies/{kind}.asset");
+                if (def == null || AssetDatabase.LoadAssetAtPath<GameObject>(fbx) == null)
+                {
+                    Debug.LogError("[ROOMFIRE] " + fbx + " or its definition is missing; Defend the Room cannot start without it.");
+                    continue;
+                }
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(at + ".mat");
+                if (mat == null)
+                {
+                    mat = new Material(Shader.Find(RuntimeMaterials.LitShader)) { name = art };
+                    AssetDatabase.CreateAsset(mat, at + ".mat");
+                }
+                mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(at + "_BaseColor.png"));
+                mat.SetColor("_BaseColor", Color.white);
+                mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(at + "_Normal.png"));
+                var surface = AssetDatabase.LoadAssetAtPath<Texture2D>(at + "_MetallicSmoothness.png"); // occlusion in green
+                mat.SetTexture("_MetallicGlossMap", surface);
+                mat.SetTexture("_OcclusionMap", surface);
+                mat.SetFloat("_Smoothness", DroneSmoothness);
+                mat.SetFloat("_SmoothnessTextureChannel", 0f);
+                mat.SetFloat("_OcclusionStrength", 1f);
+                mat.EnableKeyword("_NORMALMAP");
+                mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+                mat.EnableKeyword("_OCCLUSIONMAP");
+                EditorUtility.SetDirty(mat);
+
+                Remap(fbx, (art, mat), ("DroneSensor", sensor), ("DroneCore", core));
+                def.Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+                EditorUtility.SetDirty(def);
+            }
+        }
+
+        /// <summary>Lit has no specular anti-aliasing: at full smoothness the machined edges sparkle a room away.</summary>
+        private const float DroneSmoothness = 0.82f;
+
+        private static Material DroneLight(string path, Color emission)
+        {
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find(RuntimeMaterials.LitShader)) { name = Path.GetFileNameWithoutExtension(path) };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.SetColor("_BaseColor", new Color(0.05f, 0.02f, 0.012f));
+            mat.SetFloat("_Metallic", 0f);
+            mat.SetFloat("_Smoothness", 0.8f);
+            mat.SetColor("_EmissionColor", emission);
+            mat.EnableKeyword("_EMISSION");
+            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive; // marked black, URP would switch the emission off
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>Points the model's material slots at project materials; reimports only when one changed.</summary>
+        private static void Remap(string fbx, params (string Slot, Material Material)[] slots)
+        {
+            var importer = (ModelImporter)AssetImporter.GetAtPath(fbx);
+            var map = importer.GetExternalObjectMap();
+            bool changed = false;
+            foreach (var (slot, material) in slots)
+            {
+                var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), slot);
+                if (map.TryGetValue(id, out var current) && current == material) continue;
+                importer.AddRemap(id, material);
+                changed = true;
+            }
+            if (changed) importer.SaveAndReimport();
         }
 
         /// <summary>Folder under Resources of the weapons' <see cref="WeaponViewArt"/> holders.</summary>

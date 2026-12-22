@@ -92,6 +92,9 @@ namespace Roomfire.Enemies
             _renderer.SetPropertyBlock(_props);
         }
 
+        /// <summary>Black at <see cref="BaseAlpha"/> with the falloff in alpha, times the vertex colour: for shadows drawn as one mesh (DebrisField).</summary>
+        public static Material SharedMaterial { get { Ensure(); return _material; } }
+
         private static void Ensure()
         {
             if (_material != null) return;

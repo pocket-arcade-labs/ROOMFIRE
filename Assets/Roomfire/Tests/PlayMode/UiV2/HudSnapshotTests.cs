@@ -36,7 +36,7 @@ namespace Roomfire.Tests.UiV2
             _root = doc.rootVisualElement;
             foreach (var s in Sheets)
             {
-                var sheet = Resources.Load<StyleSheet>(s);
+                var sheet = Roomfire.UI.V2.RfTheme.Sheet(s);
                 if (sheet != null) _root.styleSheets.Add(sheet);
                 else Assert.AreEqual(Sheets[Sheets.Length - 1], s, "a style sheet is missing"); // only the generated one may be
             }

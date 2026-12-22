@@ -45,6 +45,8 @@ namespace Roomfire.EditorTools
     {
         public const string ArtRoot = "Assets/Roomfire/Art/";
         public const string HandsRoot = ArtRoot + "Hands/";
+        /// <summary>The PvE drones: their meshes stay readable, for bullet marks on the real surface (MeshTrace).</summary>
+        public const string EnemiesRoot = ArtRoot + "Enemies/";
         // App icons go to the OS launcher through Player Settings, not to the GPU: no art texture rule
         public const string AppIconRoot = ArtRoot + "AppIcon/";
         public const string LightingRoot = "Assets/Roomfire/Resources/Lighting/";
@@ -63,8 +65,9 @@ namespace Roomfire.EditorTools
         /// every run anyway (no .meta files in git, so each checkout's GUIDs are new).
         /// 1: models turned half a turn about y (DECISIONS 113).
         /// 2: normal maps ASTC 4x4 on phones, the detail normals a Texture2DArray (DECISIONS 119).
+        /// 3: the drones' meshes readable (DECISIONS 130).
         /// </summary>
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
 
         private void OnPreprocessTexture()
         {
@@ -168,7 +171,7 @@ namespace Roomfire.EditorTools
             mi.importCameras = false;
             mi.importLights = false;
             mi.addCollider = false;
-            mi.isReadable = false;
+            mi.isReadable = assetPath.StartsWith(EnemiesRoot);
             mi.importNormals = ModelImporterNormals.Import;
             mi.importTangents = ModelImporterTangents.Import;
             mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;

@@ -12,6 +12,7 @@ namespace Roomfire.Enemies
         public float FloorY;
         public EnemyFx Fx;
         public ProjectilePool Projectiles;
+        public DebrisField Debris;
         public readonly List<Enemy> Active = new List<Enemy>(16);
 
         public Action<Enemy, float, bool> OnHit;

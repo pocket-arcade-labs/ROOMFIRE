@@ -51,6 +51,8 @@ namespace Roomfire.Enemies
             _ctx = new PveContext { PlayerCamera = rig.WorldCamera.transform };
             _ctx.Fx = EnemyFx.Create(_poolRoot);
             _ctx.Projectiles = ProjectilePool.Create(_poolRoot, _ctx);
+            _ctx.Debris = DebrisField.Create(_poolRoot);
+            _ctx.Debris.Smoked += _ctx.Fx.Smoke;
             _ctx.OnKilled = OnEnemyKilled;
             _ctx.OnPlayerDamaged = OnPlayerDamaged;
             _ctx.OnHit = OnEnemyHit;
@@ -103,6 +105,7 @@ namespace Roomfire.Enemies
             if (_recording) { _postMatch.Cancel(); _recording = false; }
             _active = false;
             ClearField();
+            _ctx.Debris.Clear();
             _scanner.Stop();
             _hud.Hide();
             _weapon.Controller.Fired -= CountShot;
@@ -112,6 +115,7 @@ namespace Roomfire.Enemies
         private void Restart()
         {
             ClearField();
+            _ctx.Debris.Clear();
             _over = false;
             _hud.ShowPlaying();
             BeginRun();
@@ -265,8 +269,8 @@ namespace Roomfire.Enemies
         private void OnGameOver()
         {
             _over = true;
-            // Drones power down with the player: burst and clear, so nothing keeps attacking the end screen.
-            foreach (var e in _ctx.Active) if (e.IsAlive) _ctx.Fx.Burst(e.transform.position, 0.8f);
+            // Drones power down with the player and fall where they stand, so nothing keeps attacking the end screen.
+            foreach (var e in _ctx.Active) if (e.IsAlive) e.Collapse();
             ClearField();
             int best = PlayerPrefs.GetInt(BestWaveKey, 0);
             bool newBest = _run.Wave > best;

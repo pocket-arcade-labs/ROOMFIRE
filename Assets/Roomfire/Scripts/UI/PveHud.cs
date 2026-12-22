@@ -53,7 +53,7 @@ namespace Roomfire.UI
             _doc = UiDocuments.Add(this, config.PanelSettings, 5, "UI/PveHud");
             var root = _doc.rootVisualElement;
             foreach (var s in config.Styles) if (s != null) root.styleSheets.Add(s);
-            var own = Resources.Load<StyleSheet>("UI/PveHud");
+            var own = Roomfire.UI.V2.RfTheme.Sheet("UI/PveHud");
             if (own != null) root.styleSheets.Add(own);
             _safe = SafeArea.Attach(_doc);
             ColorScheme.Attach(root);

@@ -3908,3 +3908,42 @@ Format: date — decision — why.
      the frame in the reload. The firing grip and support poses are the
      earlier ones: solved again on the v2 mesh, the hand sat about 18 mm lower
      on the grip. `hand_poses.py --poses` keeps the others when one is solved.
+129. **2026-12-22 — Style sheets are loaded by name, never by path alone.**
+     Build #15's Unity tests drew the match HUD, the multiplayer HUD and the
+     share screen without their styles. Every imported `.uxml` carries an empty
+     style sheet of its own, so `Resources.Load<StyleSheet>("UI/MpHud")` has two
+     candidates and may return the empty one: the same call was in the game, so
+     a phone could show those screens unstyled. `RfTheme.Sheet` takes the sheet
+     whose name is the file's; `repo_checks.py` (12) refuses the plain call and
+     USS pseudo-classes UI Toolkit does not have (`:first-child` had slipped in
+     and did nothing).
+130. **2026-12-22 — The three drones are built machines in moving parts, and
+     code moves them.** `tools/art/blender/drones` builds Skitter, Warden and
+     Breacher the way the v2 weapons are built (real parts, high to low bakes,
+     one atlas each): 4508, 4153 and 12078 triangles against 5200, 6000 and
+     13000 allowed. Each part is its own object with its origin at its joint, so
+     nothing is skinned and no clip is authored:
+     - `EnemyRig` poses the parts from how the body moved. Feet stay where they
+       were put and step ahead (`Gait`, `Limb`), rotors lean into the turn, the
+       Breacher's ram draws back over its wind-up and lands on the frame the
+       blow does. The sensor brightens through a wind-up instead of growing.
+     - Bullet marks sit on the armour itself: a shot is traced against the
+       part's own triangles (`MeshTrace`); the loose collider still decides what
+       counts as a hit, so aim is as forgiving as before.
+     - Parts that take enough come off (a Skitter's legs, at most two; the
+       Breacher's head and shield arm, sooner to a shotgun inside 2.5 m), and a
+       destroyed drone goes to pieces that fall on the real floor and lie there
+       (`DebrisField`, 64 pieces, oldest reused). None of this changes health,
+       damage or speed.
+     - The Breacher walks out of its portal in 1.4 s instead of 0.6 s; at its
+       own stride it cannot be faster.
+     The primitive stand-ins are gone: a missing model is an error, not a box.
+     Not yet judged on a phone.
+131. **2026-12-22 — Hits look real on things and machines, never on people.**
+     The owner asked for visible hits: holes, shotgun damage, and blood or
+     wounds on the player hit, only if it looks good. Surfaces, objects and
+     drones get all of it. A real friend filmed by the camera gets virtual
+     armour breaking and sparks where the shot landed, and no blood, wound or
+     damage to the body: spec section 8 says no blood, the store rules forbid
+     realistic portrayals of real people being hurt or killed, and clips of it
+     would be shared.

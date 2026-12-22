@@ -1183,11 +1183,18 @@ def texture_memory(a, th):
 
 
 def blender_count(py):
-    """Blender (Python module) processes running anywhere: argv[0] ends like the given interpreter."""
+    """Blender (Python module) processes running anywhere: argv[0] ends like the given interpreter. This
+    process and its parents don't count: the gate itself may run on that interpreter (v2/*/make.py starts
+    it that way), and it would wait for itself for ever."""
     tail = "/".join(os.path.abspath(py).split("/")[-3:])
+    own, pid = set(), os.getpid()
+    while pid > 1:
+        own.add(str(pid))
+        with open("/proc/%d/stat" % pid) as f:
+            pid = int(f.read().rsplit(")", 1)[1].split()[1])
     n = 0
     for pid in os.listdir("/proc"):
-        if not pid.isdigit():
+        if not pid.isdigit() or pid in own:
             continue
         try:
             with open("/proc/%s/cmdline" % pid, "rb") as f:

@@ -20,7 +20,6 @@ namespace Roomfire.Weapons
         private readonly MeshRenderer[] _renderers = new MeshRenderer[Capacity];
         private readonly float[] _born = new float[Capacity];
         private readonly bool[] _live = new bool[Capacity];
-        private readonly bool[] _metal = new bool[Capacity];
         private MaterialPropertyBlock _mpb;
         private Material _roomMat, _metalMat;
         private Mesh _quad;
@@ -76,30 +75,36 @@ namespace Roomfire.Weapons
         private void OnImpact(RaycastHit hit)
         {
             var col = hit.collider;
-            if (col != null && col.gameObject.layer == Layers.PlayerHitbox) return;
-            bool metal = col != null && col.gameObject.layer == Layers.Enemy;
+            // No marks on people; a drone puts its own where the shot meets its armour (Enemy.OnHit),
+            // which its collider only surrounds.
+            if (col != null && (col.gameObject.layer == Layers.PlayerHitbox || col.gameObject.layer == Layers.Enemy)) return;
+            Mark(hit.point, hit.normal, col != null ? col.transform : null, false);
+        }
+
+        /// <summary>A mark at <paramref name="point"/>, stuck to <paramref name="on"/> (the plane or the drone's part it hit).</summary>
+        public void Mark(Vector3 point, Vector3 normal, Transform on, bool metal)
+        {
             int i = _next;
             _next = (_next + 1) % Capacity;
 
             if (_quads[i] == null) BuildEntry(i);
             var t = _quads[i];
-            // Keep decals off scaled parents (would skew them); AR planes and enemy roots are unscaled.
+            // Keep decals off scaled parents (would skew them); AR planes and drone parts are unscaled.
             Transform parent = transform;
-            if (col != null)
+            if (on != null)
             {
-                var ls = col.transform.lossyScale;
-                if (Mathf.Abs(ls.x - 1f) < 0.01f && Mathf.Abs(ls.y - 1f) < 0.01f && Mathf.Abs(ls.z - 1f) < 0.01f) parent = col.transform;
+                var ls = on.lossyScale;
+                if (Mathf.Abs(ls.x - 1f) < 0.01f && Mathf.Abs(ls.y - 1f) < 0.01f && Mathf.Abs(ls.z - 1f) < 0.01f) parent = on;
             }
             t.SetParent(parent, true);
-            float size = metal ? Random.Range(0.035f, 0.05f) : Random.Range(0.025f, 0.04f);
-            t.SetPositionAndRotation(hit.point + hit.normal * 0.0015f,
-                Quaternion.LookRotation(-hit.normal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
+            float size = metal ? Random.Range(0.02f, 0.03f) : Random.Range(0.025f, 0.04f);
+            t.SetPositionAndRotation(point + normal * 0.0015f,
+                Quaternion.LookRotation(-normal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
             t.localScale = Vector3.one;
             var ps = t.lossyScale;
             t.localScale = new Vector3(size / Mathf.Max(ps.x, 1e-4f), size / Mathf.Max(ps.y, 1e-4f), 1f);
 
             _renderers[i].sharedMaterial = metal ? _metalMat : _roomMat;
-            _metal[i] = metal;
             _born[i] = Time.time;
             _live[i] = true;
             SetAlpha(i, 1f);
@@ -111,6 +116,13 @@ namespace Roomfire.Weapons
         {
             for (int i = 0; i < Capacity; i++)
                 if (_live[i] && _quads[i] != null && _quads[i].IsChildOf(root)) Release(i);
+        }
+
+        /// <summary>Marks on <paramref name="from"/> go over to <paramref name="to"/>, the same part in the same place (a drone's part becoming wreckage).</summary>
+        public void Move(Transform from, Transform to)
+        {
+            for (int i = 0; i < Capacity; i++)
+                if (_live[i] && _quads[i] != null && _quads[i].parent == from) _quads[i].SetParent(to, false);
         }
 
         public void Clear()

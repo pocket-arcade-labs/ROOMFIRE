@@ -28,6 +28,10 @@ Checks:
  11. The preview's animation mirror (tools/art/blender/fp_anim.py, DECISIONS 88) has the game's
      numbers: ViewModelTimeline's constants and the literals of its Reload and Inspect timelines,
      WeaponAnimator.ChargeLower, and WeaponAnimProfile.For per weapon class.
+ 12. Style sheets use only the pseudo-classes UI Toolkit has (it drops the whole rule otherwise, with
+     no error in a player), and code loads them through RfTheme.Sheet: every imported UXML carries an
+     empty sheet of its own, so Resources.Load<StyleSheet> can return that one when X.uxml and X.uss
+     share a path (DECISIONS 129).
 
 Exit code 1 on any failure.
 """
@@ -528,6 +532,25 @@ def ui_query_errors():
     return errors
 
 
+USS_PSEUDO = {"hover", "active", "inactive", "focus", "selected", "disabled", "enabled", "checked", "root"}
+
+
+def style_sheet_errors(files):
+    """USS pseudo-classes that exist, and style sheets loaded by name."""
+    errors = []
+    for f in files:
+        if f.endswith(".uss"):
+            text = re.sub(r"/\*.*?\*/", "", read_text(f) or "", flags=re.S)
+            for selector in re.findall(r"([^{}]+)\{", text):
+                for pseudo in re.findall(r":([a-z][a-z-]*)", selector):
+                    if pseudo not in USS_PSEUDO:
+                        errors.append(f"{f}: UI Toolkit has no pseudo-class :{pseudo} ({' '.join(selector.split())})")
+        elif f.endswith(".cs") and not f.endswith("/RfTheme.cs"):
+            if re.search(r"Resources\.Load<StyleSheet>\(", read_text(f) or ""):
+                errors.append(f"{f}: load style sheets with RfTheme.Sheet, not Resources.Load<StyleSheet>")
+    return errors
+
+
 def tracked_files():
     out = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True).stdout
     return [f for f in out.splitlines() if f]
@@ -584,6 +607,7 @@ def main():
     errors.extend(ui_query_errors())
     errors.extend(landscape_errors())
     errors.extend(anim_mirror_errors())
+    errors.extend(style_sheet_errors(files))
 
     if args.release:
         for f in files:

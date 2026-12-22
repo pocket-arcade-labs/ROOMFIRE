@@ -54,6 +54,17 @@ namespace Roomfire.Enemies
             for (int i = 0; i < 8; i++) Sparks(center, Random.onUnitSphere, true);
         }
 
+        /// <summary>One puff behind a burning piece.</summary>
+        public void Smoke(Vector3 point, Vector3 velocity)
+        {
+            _p.position = point;
+            _p.velocity = velocity * 0.15f + Vector3.up * 0.25f + Random.insideUnitSphere * 0.08f;
+            _p.startSize = Random.Range(0.06f, 0.11f);
+            _p.startLifetime = Random.Range(0.6f, 1.1f);
+            _p.startColor = new Color(0.12f, 0.12f, 0.12f, 0.22f);
+            _burst.Emit(_p, 1);
+        }
+
         private static ParticleSystem MakeSystem(Transform parent, string name, Material mat, int max, float gravity, ParticleSystemRenderMode mode)
         {
             var go = new GameObject(name);

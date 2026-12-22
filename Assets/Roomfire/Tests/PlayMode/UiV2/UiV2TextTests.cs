@@ -75,7 +75,7 @@ namespace Roomfire.Tests.UiV2
             yield return null;
             _root = doc.rootVisualElement;
             RfTheme.Apply(_root);
-            var fonts = Resources.Load<StyleSheet>(RfTheme.GeneratedFonts);
+            var fonts = RfTheme.Sheet(RfTheme.GeneratedFonts);
             if (fonts != null) _root.styleSheets.Add(fonts);
         }
 

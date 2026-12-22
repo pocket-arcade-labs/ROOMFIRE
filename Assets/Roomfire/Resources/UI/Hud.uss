@@ -169,7 +169,7 @@
 /* Two CTAs on one line, splitting the column. */
 .rf-cta-row { flex-direction: row; }
 .rf-cta-row > .rf-cta { flex-grow: 1; flex-basis: 0; }
-.rf-cta-row > .rf-cta:first-child { margin-right: var(--rf-space-2); }
+.rf-cta-row > .rf-cta--first { margin-right: var(--rf-space-2); }
 
 .rf-cta {
     height: var(--rf-touch-min);

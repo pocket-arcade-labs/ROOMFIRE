@@ -79,7 +79,7 @@ namespace Roomfire
                 };
             if (HudLayout == null) HudLayout = Resources.Load<VisualTreeAsset>("UI/Hud");
             if (Styles == null || Styles.Length == 0)
-                Styles = new[] { Resources.Load<StyleSheet>("UI/Tokens"), Resources.Load<StyleSheet>("UI/Hud") };
+                Styles = new[] { Roomfire.UI.V2.RfTheme.Sheet("UI/Tokens"), Roomfire.UI.V2.RfTheme.Sheet("UI/Hud") };
             if (PanelSettings == null) PanelSettings = Resources.Load<PanelSettings>("UI/RoomfirePanelSettings");
             if (PanelSettings == null)
             {

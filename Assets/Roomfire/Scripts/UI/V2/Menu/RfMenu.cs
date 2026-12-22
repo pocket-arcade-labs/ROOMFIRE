@@ -98,7 +98,7 @@ namespace Roomfire.UI.V2
             // Taken before the HUD under it, so a tap beside a button never fires the weapon.
             host.pickingMode = PickingMode.Position;
             Shell = RfShell.Create(host);
-            var sheet = Resources.Load<StyleSheet>("UI/v2/Menu/Menu");
+            var sheet = RfTheme.Sheet("UI/v2/Menu/Menu");
             if (sheet != null) Shell.Root.styleSheets.Add(sheet);
             else Debug.LogWarning("RfMenu: missing Resources/UI/v2/Menu/Menu.uss");
             Shell.Register(Safety, () => new RfSafetyScreen(this));

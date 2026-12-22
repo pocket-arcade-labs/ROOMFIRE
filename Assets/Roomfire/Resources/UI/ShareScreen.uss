@@ -12,7 +12,7 @@
 .rf-share__title { -unity-font: var(--rf-font-bold); font-size: var(--rf-type-title); color: var(--rf-ink); letter-spacing: 2px; }
 .rf-share__close {
     -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-body); color: var(--rf-ink);
-    background-color: rgba(0, 0, 0, 0); border-width: var(--rf-hairline-width); border-color: var(--rf-hairline);
+    background-color: rgba(0, 0, 0, 0); border-width: 2px; border-color: var(--rf-stroke-line);
     border-radius: var(--rf-radius); min-height: var(--rf-touch-min); min-width: 176px; margin: 0;
 }
 .rf-share__rendering { flex-grow: 1; justify-content: center; align-items: stretch; padding: 0 var(--rf-space-6); }
@@ -30,7 +30,7 @@
     -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-caption); color: var(--rf-ink); letter-spacing: 1px;
     background-color: rgba(0, 0, 0, 0); border-width: 2px; border-color: var(--rf-stroke-line); border-radius: var(--rf-radius);
 }
-.rf-share__format-option:first-child { margin-right: var(--rf-space-2); }
+.rf-share__format-option--first { margin-right: var(--rf-space-2); }
 .rf-share__format-option--on { background-color: var(--rf-ink); border-color: var(--rf-ink); color: var(--rf-on-accent); }
 .rf-share__targets { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
 .rf-share__target {

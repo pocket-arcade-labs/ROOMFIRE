@@ -18,16 +18,29 @@ namespace Roomfire.UI.V2
         /// <summary>Written by UiV2FontSetup: points the type roles at the prewarmed font assets.</summary>
         public const string GeneratedFonts = "UI/v2/Generated/RfFonts";
 
+        /// <summary>
+        /// The .uss at a Resources path. Every imported layout (.uxml) carries an empty style sheet of its own,
+        /// so where the two share a name (UI/MpHud) Resources.Load may hand back the layout's: in the Unity
+        /// tests of build #15 the match HUD and the share screen drew without any style.
+        /// </summary>
+        public static StyleSheet Sheet(string path)
+        {
+            string name = path.Substring(path.LastIndexOf('/') + 1);
+            foreach (var s in Resources.LoadAll<StyleSheet>(path))
+                if (s.name == name) return s;
+            return null;
+        }
+
         public static void Apply(VisualElement root)
         {
             root.AddToClassList(Root);
             foreach (var name in Sheets)
             {
-                var sheet = Resources.Load<StyleSheet>(ResourcesDir + name);
+                var sheet = Sheet(ResourcesDir + name);
                 if (sheet != null && !root.styleSheets.Contains(sheet)) root.styleSheets.Add(sheet);
                 else if (sheet == null) Debug.LogWarning("RfTheme: missing style sheet " + ResourcesDir + name);
             }
-            var fonts = Resources.Load<StyleSheet>(GeneratedFonts);
+            var fonts = Sheet(GeneratedFonts);
             if (fonts != null && !root.styleSheets.Contains(fonts)) root.styleSheets.Add(fonts);
             // Once per root: Apply can run again (a shell rebinding a frame) without stacking handlers.
             if (!root.ClassListContains("rf-v2--themed"))

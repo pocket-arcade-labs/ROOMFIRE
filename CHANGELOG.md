@@ -6,6 +6,11 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- New drones in Defend the Room: Skitter, Warden and Breacher are built,
+  textured machines that walk on planted feet, lean into turns and draw back
+  before they strike. Bullet marks land on their armour, legs, heads and
+  shields can be shot off, and a destroyed drone falls to pieces on your
+  floor.
 - The pistol's reload plays on screen: the gun comes up, and a hand takes the
   magazine out and seats the new one.
 - The match HUD, sync code screen, death card, room scan, run results, share

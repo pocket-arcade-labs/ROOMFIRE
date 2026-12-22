@@ -383,7 +383,7 @@ namespace Roomfire.Tests.UiV2
                 Assert.IsNotNull(Gallery, "Gallery.uxml has no rf-gallery root");
                 // The generated font definitions go on the gallery root, below the sheets the UXML attaches
                 // to the document root, so they take precedence exactly as RfTheme orders them in the game.
-                var fonts = Resources.Load<StyleSheet>(RfTheme.GeneratedFonts);
+                var fonts = RfTheme.Sheet(RfTheme.GeneratedFonts);
                 if (fonts != null) Gallery.styleSheets.Add(fonts);
                 Gallery.Query(className: "rf-gal-page").ForEach(Pages.Add);
                 yield return null;

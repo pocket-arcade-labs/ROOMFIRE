@@ -24,7 +24,7 @@
 
             <!-- Which file SAVE, WHATSAPP and MORE send; TIKTOK, REELS and STORIES always get 9:16. -->
             <ui:VisualElement name="share-format" class="rf-share__format">
-                <ui:Button name="share-format-wide" text="LANDSCAPE 16:9" class="rf-share__format-option rf-share__format-option--on" />
+                <ui:Button name="share-format-wide" text="LANDSCAPE 16:9" class="rf-share__format-option rf-share__format-option--first rf-share__format-option--on" />
                 <ui:Button name="share-format-tall" text="VERTICAL 9:16" class="rf-share__format-option" />
             </ui:VisualElement>
 

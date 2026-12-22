@@ -11,7 +11,7 @@
         <ui:VisualElement name="stats" class="rc-card">
             <ui:Label name="stats-title" class="rc-kicker" text="MATCH STATS" />
             <ui:VisualElement class="rc-grid">
-                <ui:VisualElement class="rc-stat"><ui:Label name="stat-kills" class="rc-stat-value" text="0" /><ui:Label class="rc-stat-label" text="KILLS" /></ui:VisualElement>
+                <ui:VisualElement class="rc-stat rc-stat--first"><ui:Label name="stat-kills" class="rc-stat-value" text="0" /><ui:Label class="rc-stat-label" text="KILLS" /></ui:VisualElement>
                 <ui:VisualElement class="rc-stat"><ui:Label name="stat-kd" class="rc-stat-value" text="0.00" /><ui:Label class="rc-stat-label" text="K/D" /></ui:VisualElement>
                 <ui:VisualElement class="rc-stat"><ui:Label name="stat-acc" class="rc-stat-value" text="0%" /><ui:Label class="rc-stat-label" text="ACCURACY" /></ui:VisualElement>
             </ui:VisualElement>

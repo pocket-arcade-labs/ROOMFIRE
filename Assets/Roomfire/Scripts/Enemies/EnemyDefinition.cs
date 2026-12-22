@@ -6,14 +6,14 @@ namespace Roomfire.Enemies
     /// <summary>
     /// Tunable data for one PvE enemy type. Health, damage, speed and armour come from the rules core
     /// (EnemyStats, unit-tested); this holds behaviour timing, sizes and presentation.
-    /// A null Prefab uses the built-in placeholder model until the Blender asset lands.
+    /// The model comes from ProjectSetup.EnemyArt; EnemyRig moves its parts.
     /// </summary>
     [CreateAssetMenu(menuName = "ROOMFIRE/Enemy Definition", fileName = "Enemy")]
     public sealed class EnemyDefinition : ScriptableObject
     {
         public EnemyKind Kind;
         public string DisplayName;
-        [Tooltip("Final art. Null = placeholder model (PLACEHOLDER_ART).")]
+        [Tooltip("The imported model (Art/Enemies), set by ROOMFIRE, Setup Project.")]
         public GameObject Prefab;
 
         [Header("Body")]
