@@ -130,7 +130,7 @@ namespace Roomfire.Enemies
                 ref var f = ref _feet[i];
                 float u = Mathf.Repeat(Phase + f.Offset, 1f);
                 f.Landed = false;
-                if (u >= _swing)
+                if (u >= _swing || rate <= 0f) // a machine that stands still starts no step
                 {
                     f.Landed = f.Swinging;
                     f.Swinging = false;
