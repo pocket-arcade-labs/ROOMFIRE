@@ -169,6 +169,8 @@ namespace Roomfire.EditorTools
             // With that target Android 16 sends the back button only through OnBackInvokedCallback; Unity
             // passes it on as Escape (RfShell.PollBack).
             PlayerSettings.Android.predictiveBackSupport = true;
+            // Only a game keeps its landscape lock on tablets and foldables under that target.
+            PlayerSettings.Android.appCategory = "game";
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             // Draw under a side camera cutout too; SafeArea.cs keeps every control out of it.
             PlayerSettings.Android.renderOutsideSafeArea = true;

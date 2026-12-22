@@ -4173,7 +4173,9 @@ Format: date — decision — why.
      - Unity's own diagnostics, crash reports and analytics are off, so nothing goes to
        Unity and the forms can say so.
      - `tools/ci/store_checks.py` reads every Android build: 16 KB pages, target, no
-       debugging, and no permission `docs/store/forms.md` does not explain.
+       debugging, and no permission `docs/store/forms.md` does not explain. It also wants
+       the app to call itself a game: Android 16 ignores any other app's landscape lock
+       on tablets and foldables.
      - The first uploads to Google Play are drafts: it takes nothing else from the
        cloud for an app that was never published.
      - Between the phones in the room nothing is encrypted (a name, places, shots). The

@@ -3,7 +3,8 @@
 
   1. Every 64-bit library works on phones with 16 KB memory pages: its segments are aligned to 16 KB and,
      where the APK keeps it uncompressed, so is its place in the file.
-  2. The app targets Android 16 (API 36) or later, and is not debuggable.
+  2. The app targets Android 16 (API 36) or later, and is not debuggable. It says it is a game: with that
+     target Android ignores any other app's landscape lock on tablets and foldables.
   3. The app asks only for the permissions the store forms explain (docs/store/forms.md). A library that
      brings another one fails here, so the forms and the privacy policy never fall behind the build.
 
@@ -114,6 +115,8 @@ def check(path):
             print("  application: " + ", ".join(f"{k} {a[k]}" for k in ("debuggable", "allowBackup", "isGame", "appCategory", "enableOnBackInvokedCallback") if k in a))
             if a.get("debuggable") is True:
                 bad.append("the app is debuggable")
+            if a.get("appCategory") not in (0, "game"):
+                bad.append(f"appCategory is {a.get('appCategory')}, not game: Android 16 would turn it to portrait on large screens")
     for p in sorted({a.get("name", "?") for tag, a in parts if tag.startswith("uses-permission")}):
         print(f"  permission {p}: {PERMISSIONS.get(p, 'NOT EXPLAINED')}")
         if p not in PERMISSIONS:
