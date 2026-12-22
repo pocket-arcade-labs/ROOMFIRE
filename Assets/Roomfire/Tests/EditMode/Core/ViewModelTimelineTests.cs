@@ -8,7 +8,7 @@ namespace Roomfire.Tests
         private static float[] Channels(ReloadPose p) => new[]
         {
             p.Weapon, p.Kick, p.HandToMagazine, p.HandToCharge, p.HandAway, p.MagazineSlide,
-            p.MagazineAway, p.MagRelease, p.Charge, p.BoltOpen, p.BoltCatch,
+            p.MagazineAway, p.MagRelease, p.Charge, p.BoltOpen, p.BoltCatch, p.Pump,
         };
 
         [Test]
@@ -128,6 +128,36 @@ namespace Roomfire.Tests
                     Assert.AreEqual(1f, p.HandToMagazine, 1e-6f, "t=" + t);
             }
             Assert.AreEqual(0f, ViewModelTimeline.Reload(ViewModelTimeline.ChargeHandHome, true, false).HandToMagazine);
+        }
+
+        [Test]
+        public void ThePumpGoesBackThrowsTheHullAndIsHomeBeforeTheNextShot([Values(0.75f, 0.45f)] float between)
+        {
+            float pace = ViewModelTimeline.PumpPace(between);
+            Assert.AreEqual(0f, ViewModelTimeline.PumpStroke(-1f, between));
+            Assert.AreEqual(0f, ViewModelTimeline.PumpStroke(0.1f * pace, between), "the recoil comes first");
+            Assert.AreEqual(1f, ViewModelTimeline.PumpStroke(ViewModelTimeline.PumpBack * pace + 0.001f, between), 1e-3f);
+            Assert.Greater(ViewModelTimeline.PumpStroke(ViewModelTimeline.PumpEject * pace, between), 0.9f, "the port is open when the hull leaves");
+            Assert.AreEqual(0f, ViewModelTimeline.PumpStroke(between, between), "home before the next shot");
+            Assert.AreEqual(1f, ViewModelTimeline.PumpPace(0.75f), "the shotgun's own rate needs no hurry");
+        }
+
+        [Test]
+        public void AnEmptyPumpGunIsRackedWithTheHandBackOnTheForend()
+        {
+            float most = 0f;
+            for (int k = 0; k <= 1000; k++)
+            {
+                float t = k / 1000f;
+                var p = ViewModelTimeline.Reload(t, false, true, true);
+                foreach (float c in new[] { p.Weapon, p.HandAway, p.Pump }) Assert.That(c, Is.InRange(0f, 1f), "t=" + t);
+                if (p.Pump > 0f) Assert.AreEqual(0f, p.HandAway, 1e-6f, "the forend moved without the hand at " + t);
+                Assert.GreaterOrEqual(p.HandAway + 1e-6f, p.Weapon, "the hand holds on while the weapon is rolled at " + t);
+                Assert.AreEqual(0f, ViewModelTimeline.Reload(t, false, false, true).Pump, "a shell in the chamber already");
+                most = System.Math.Max(most, p.Pump);
+            }
+            Assert.AreEqual(1f, most, 1e-3f);
+            Assert.AreEqual(0f, ViewModelTimeline.Reload(0.999f, false, true, true).Pump);
         }
 
         [Test]

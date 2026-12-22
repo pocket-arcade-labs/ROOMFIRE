@@ -71,8 +71,6 @@ namespace Roomfire.Weapons
         private float _screenScale = 1f;
         private float _sightDegrees;
         private WeaponClass _class;
-        /// <summary>The shotgun throws its shell when it is pumped, not when it fires (its shot's sound has the pump, tools/audio/weapons.py).</summary>
-        private const float PumpSeconds = 0.36f;
         /// <summary>The front sight's tip in model space: where the line of sight crosses the muzzle's depth in the aim pose.</summary>
         private Vector3 _frontSight;
 
@@ -380,7 +378,8 @@ namespace Roomfire.Weapons
                 _muzzle.localRotation = Quaternion.Euler(0f, 0f, roll);
                 _flashLight.intensity = MuzzleFlash.LightIntensity(_weapon.Definition.Stats.Class, _rng.NextDouble());
             }
-            if (_class == WeaponClass.Shotgun) Invoke(nameof(EjectShell), PumpSeconds);
+            // The shotgun throws its hull when it is pumped, not when it fires (its shot's sound has the pump).
+            if (_class == WeaponClass.Shotgun) Invoke(nameof(EjectShell), ViewModelTimeline.PumpEject * ViewModelTimeline.PumpPace(_weapon.Stats.SecondsBetweenShots));
             else EjectShell();
             // A tracer with every flash that starts: every shot by default, at most three a second with
             // reduce flashing (a bright streak with each of 10-14 shots a second is a flash of its own).

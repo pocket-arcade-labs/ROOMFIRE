@@ -15,7 +15,7 @@ namespace Roomfire.Weapons
         /// <summary>How long into its clip the blow comes (tools/audio/weapons.py): the magazine's seat, the bolt's way home.</summary>
         private const float SeatLead = 0.075f, HomeLead = 0.025f;
         /// <summary>The shotgun's shells go in one after another in this part of its reload, then it is pumped.</summary>
-        private const float ShellsFrom = 0.28f, ShellsTo = 0.66f, PumpAt = 0.70f, ShellGap = 0.24f;
+        private const float ShellsFrom = 0.28f, ShellsTo = 0.66f, ShellGap = 0.24f;
         /// <summary>Weapons without moving parts: when the hand is on the magazine, and the bolt.</summary>
         private const float PlainOut = 0.28f, PlainSeat = 0.64f, PlainBack = 0.71f, PlainHome = 0.77f;
         private const float CaseGap = 0.11f;
@@ -100,9 +100,9 @@ namespace Roomfire.Weapons
             if (_class == WeaponClass.Shotgun)
             {
                 int shells = Mathf.Clamp(_weapon.Stats.MagazineSize - left, 1, 8);
-                float gap = Mathf.Min(ShellGap, (ShellsTo - ShellsFrom) * seconds / shells);
+                float gap = Mathf.Min(ShellGap, ((left <= 0 ? ViewModelTimeline.PumpShellsEnd : ShellsTo) - ShellsFrom) * seconds / shells);
                 for (int i = 0; i < shells && _shells.Length > 0; i++) Add(ShellsFrom * seconds + gap * i, _shells[i % _shells.Length]);
-                if (left <= 0) Add(PumpAt * seconds, _pump);
+                if (left <= 0) Add(ViewModelTimeline.ReloadPumpAt * seconds, _pump);
                 return;
             }
             bool parts = _anim != null && _anim.PartsReload;

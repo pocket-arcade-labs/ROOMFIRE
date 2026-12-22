@@ -180,9 +180,12 @@ namespace Roomfire.Weapons
             // inspect it stays on the handguard and turns with the weapon (DECISIONS 111).
             if (_support == null) return;
             float toMag = _magazine != null ? (anim.PartsReload ? r.HandToMagazine : r.HandAway) : 0f;
+            toMag *= anim.SupportFree;
             float toCharge = _charge != null ? r.HandToCharge : 0f;
             Vector3 arc = a.HandArc * (Mathf.Sin(toMag * Mathf.PI) + Mathf.Sin(toCharge * Mathf.PI));
             Vector3 away = _magazine == null ? a.HandAwayOffset * (anim.PartsReload ? r.HandToMagazine : r.HandAway) : Vector3.zero;
+            // On a pump gun the hand works the forend: it rides with it while it holds it.
+            away += anim.ForendDisplacement * (1f - toMag);
             PoseHand(true, _support, _magazine, toMag, _charge, toCharge, arc + away, 0f, rootRot, anim);
         }
 

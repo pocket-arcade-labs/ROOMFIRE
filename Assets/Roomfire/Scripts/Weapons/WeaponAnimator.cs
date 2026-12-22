@@ -5,7 +5,7 @@ namespace Roomfire.Weapons
 {
     /// <summary>
     /// Procedural first-person animation, no Animator and no clips (DECISIONS 88): idle breathing,
-    /// fire (bolt carrier cycle, trigger, trigger finger), reload (magazine, charging handle, bolt catch
+    /// fire (bolt carrier cycle or pump, trigger, trigger finger), reload (magazine, charging handle, bolt catch
     /// and hands on a weapon built in parts; a dip with the support hand away on the others), inspect
     /// and the aim transition. Timing comes from <see cref="ViewModelTimeline"/>, sizes from the
     /// weapon's <see cref="WeaponAnimProfile"/>, moving parts from <see cref="WeaponDefinition.Parts"/>.
@@ -40,6 +40,7 @@ namespace Roomfire.Weapons
         private static readonly WeaponPart[] NoParts = new WeaponPart[0];
         private Part[] _parts = new Part[0];
         private int _magazine = -1, _bolt = -1, _charge = -1, _trigger = -1, _catch = -1, _release = -1, _dust = -1, _barrel = -1;
+        private int _forend = -1, _pumpBolt = -1, _elevator = -1;
 
         private float _lastShot = -100f;
         private float _inspectStart = -100f;
@@ -47,6 +48,7 @@ namespace Roomfire.Weapons
         private bool _reloadEmpty;
         private float _dustOpen;
         private bool _dustOpening;
+        private float _pump;
 
         /// <summary>Camera-space offset of the weapon this frame (added to the hip/aim pose).</summary>
         public Vector3 OffsetPosition { get; private set; }
@@ -63,6 +65,10 @@ namespace Roomfire.Weapons
         public Vector3 MagazineDisplacement { get; private set; }
         /// <summary>Charging handle displacement this frame, weapon model space.</summary>
         public Vector3 ChargeDisplacement { get; private set; }
+        /// <summary>Forend displacement this frame, weapon model space (the support hand rides it).</summary>
+        public Vector3 ForendDisplacement { get; private set; }
+        /// <summary>0..1: how free the support hand is to leave the forend; 0 while it works the pump after a shot.</summary>
+        public float SupportFree { get; private set; } = 1f;
         public bool Inspecting => _inspectStart > -50f;
         public WeaponAnimProfile Profile => _weapon != null && _weapon.Definition != null ? _weapon.Definition.Anim : default;
 
@@ -89,6 +95,10 @@ namespace Roomfire.Weapons
         public void Bind(WeaponDefinition def, GameObject model, bool hasArt)
         {
             _magazine = _bolt = _charge = _trigger = _catch = _release = _dust = _barrel = -1;
+            _forend = _pumpBolt = _elevator = -1;
+            _pump = 0f;
+            ForendDisplacement = Vector3.zero;
+            SupportFree = 1f;
             _lastShot = -100f;
             _inspectStart = -100f;
             _boltLocked = false;
@@ -129,6 +139,9 @@ namespace Roomfire.Weapons
                     case "slide_stop": _catch = n; break;
                     case "mag_release": _release = n; break;
                     case "dust_cover": _dust = n; break;
+                    case "forend": _forend = n; break;
+                    case "bolt": _pumpBolt = n; break;     // rides the forend's stroke, does not cycle by itself
+                    case "elevator": _elevator = n; break;
                     default: continue; // a part nothing drives (selector): left at rest
                 }
                 parts[n++] = part;
@@ -174,9 +187,17 @@ namespace Roomfire.Weapons
             // The bolt stays locked back after the last round until a reload (or a refill) puts one in.
             if (_boltLocked && !_weapon.IsReloading && _weapon.AmmoInMag > 0) _boltLocked = false;
 
-            var r = _weapon.IsReloading ? ViewModelTimeline.Reload(_weapon.ReloadProgress, PartsReload, _reloadEmpty) : default;
+            var r = _weapon.IsReloading ? ViewModelTimeline.Reload(_weapon.ReloadProgress, PartsReload, _reloadEmpty, _forend >= 0) : default;
             Reload = r;
             Trigger = ViewModelTimeline.TriggerSqueeze(sinceShot);
+            if (_forend >= 0)
+            {
+                float between = _weapon.Stats.SecondsBetweenShots, pace = ViewModelTimeline.PumpPace(between);
+                _pump = Mathf.Max(ViewModelTimeline.PumpStroke(sinceShot, between), r.Pump);
+                ForendDisplacement = _parts[_forend].AxisModel * (_parts[_forend].Travel * _pump);
+                // A reload asked for right after a shot: the hand finishes the stroke before it leaves.
+                SupportFree = ViewModelTimeline.Ramp(sinceShot, ViewModelTimeline.PumpHome * pace, (ViewModelTimeline.PumpHome + 0.14f) * pace);
+            }
 
             if (_inspectStart > -50f && (_weapon.IsReloading || _weapon.IsAiming)) _inspectStart = -100f;
             InspectPose ip = default;
@@ -193,9 +214,12 @@ namespace Roomfire.Weapons
             // rhythm and this pitches it; both are intended (a chest rising tips the weapon too).
             float breath = ViewModelTimeline.Breath(now) * (1f - 0.7f * aimBlend);
             float hold = r.Weapon * (1f - ChargeLower * r.HandToCharge);
-            Vector3 pos = a.ReloadOffset * hold + a.InspectOffset * ip.Turn + new Vector3(0f, -0.004f * aimT, 0f);
+            // The stroke pulls the whole gun a little back and tips it; less with the stock in the shoulder.
+            float pull = _pump * (1f - 0.5f * aimBlend);
+            Vector3 pos = a.ReloadOffset * hold + a.InspectOffset * ip.Turn + new Vector3(0f, -0.004f * aimT - 0.003f * pull, -0.009f * pull);
             Vector3 euler = a.ReloadEuler * hold + a.KickEuler * r.Kick + a.InspectEuler * ip.Turn
-                            + new Vector3(a.BreathPitch * breath + 1.5f * ip.Wobble, 2f * ip.Wobble, 2.5f * aimT);
+                            + new Vector3(a.BreathPitch * breath + 1.5f * ip.Wobble, 2f * ip.Wobble, 2.5f * aimT)
+                            + new Vector3(1.1f, 0.5f, -1.6f) * pull;
             OffsetPosition = pos;
             OffsetRotation = Quaternion.Euler(euler);
 
@@ -229,6 +253,12 @@ namespace Roomfire.Weapons
             if (_catch >= 0) Move(_catch, boltCatch);
             if (_release >= 0) Move(_release, r.MagRelease);
             if (_dust >= 0) Move(_dust, _dustOpen);
+            if (_forend >= 0)
+            {
+                Move(_forend, _pump);
+                if (_pumpBolt >= 0) Move(_pumpBolt, _pump);
+                if (_elevator >= 0) Move(_elevator, _pump);
+            }
         }
 
         private void Move(int i, float amount)

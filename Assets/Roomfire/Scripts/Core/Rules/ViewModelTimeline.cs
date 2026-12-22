@@ -33,6 +33,8 @@ namespace Roomfire.Core
         public float MagRelease;
         /// <summary>Charging handle pulled back.</summary>
         public float Charge;
+        /// <summary>Pump action racked: the forend from home (0) to fully back (1), as an empty reload ends.</summary>
+        public float Pump;
         /// <summary>Bolt carrier back: held open by the bolt catch or pulled by the charging handle.</summary>
         public float BoltOpen;
         /// <summary>Bolt catch up (holding the bolt open).</summary>
@@ -71,6 +73,16 @@ namespace Roomfire.Core
         public const float ChargeHandStart = 0.62f, ChargeHandOn = 0.70f;
         public const float ChargePullStart = 0.71f, ChargePulled = 0.76f, ChargeRelease = 0.78f, ChargeHome = 0.80f;
         public const float ChargeHandOff = 0.84f, ChargeHandHome = 0.94f;
+        // The pump, in seconds after a shot, on the strokes heard in the shotgun's shot (tools/audio/weapons.py):
+        // back, the hull thrown at the end of the stroke, home. Inside the 0.75 s between two shots.
+        public const float PumpBackStart = 0.26f, PumpBack = 0.39f, PumpForwardStart = 0.44f, PumpHome = 0.55f;
+        public const float PumpEject = 0.37f;
+        /// <summary>
+        /// Fraction of an empty pump gun's reload when it is racked (the sound starts there): the shells are in
+        /// by <see cref="PumpShellsEnd"/> and the hand is back on the forend.
+        /// </summary>
+        public const float ReloadPumpAt = 0.76f, PumpShellsEnd = 0.58f;
+
         /// <summary>The weapon rolls back from its reload hold between these (moving parts).</summary>
         public const float PartsLowerStart = 0.66f, PartsLowerEnd = 0.84f;
 
@@ -101,12 +113,24 @@ namespace Roomfire.Core
         /// magazine on screen; otherwise the weapon dips and rolls and the support hand goes to the magazine
         /// (or leaves the view to fetch one) as the reload starts and comes back as it ends.
         /// <paramref name="empty"/>: the magazine was empty, so the bolt is locked back and is released
-        /// with the charging handle. Outside 0..1 every channel is 0 (the weapon at rest).
+        /// with the charging handle. <paramref name="pump"/>: a pump gun, which ends an empty reload with one
+        /// stroke of its forend. Outside 0..1 every channel is 0 (the weapon at rest).
         /// </summary>
-        public static ReloadPose Reload(float t, bool parts, bool empty)
+        public static ReloadPose Reload(float t, bool parts, bool empty, bool pump = false)
         {
             var p = new ReloadPose();
             if (t <= 0f || t >= 1f) return p;
+            if (pump && empty)
+            {
+                // As below, but the shells are in sooner: the weapon rolls back, the hand takes the forend and
+                // racks the first shell into the chamber.
+                p.Weapon = Ramp(t, 0.06f, 0.24f) * (1f - Ramp(t, 0.54f, 0.72f));
+                p.HandAway = Window(t, 0f, 0.16f, 0.61f, 0.745f);
+                p.Pump = Window(t, ReloadPumpAt - 0.012f, ReloadPumpAt + 0.028f, ReloadPumpAt + 0.046f, ReloadPumpAt + 0.082f);
+                p.Kick = Spike(t, 0.27f, 0.06f) * -0.5f - 0.6f * Window(t, 0.27f, 0.35f, 0.50f, 0.58f)
+                         + 0.6f * Spike(t, ReloadPumpAt + 0.09f, 0.05f);
+                return p;
+            }
             if (!parts)
             {
                 // The hand leaves before the weapon rolls far and is back on the handguard only after the
@@ -157,6 +181,19 @@ namespace Roomfire.Core
             float x = sinceShot / cycle;
             return x < BoltBackShare ? Smooth01(x / BoltBackShare) : 1f - Smooth01((x - BoltBackShare) / (1f - BoltBackShare));
         }
+
+        /// <summary>
+        /// The forend of a pump gun (0 home, 1 fully back) <paramref name="sinceShot"/> seconds after a shot,
+        /// quicker in proportion on a weapon that fires faster than the stroke allows.
+        /// </summary>
+        public static float PumpStroke(float sinceShot, float secondsBetweenShots)
+        {
+            float x = sinceShot / PumpPace(secondsBetweenShots);
+            return Window(x, PumpBackStart, PumpBack, PumpForwardStart, PumpHome);
+        }
+
+        /// <summary>Scale on the pump's seconds that keeps it home before the next shot (1 = as designed).</summary>
+        public static float PumpPace(float secondsBetweenShots) => Math.Min(1f, Math.Max(0.1f, secondsBetweenShots) / (PumpHome + 0.05f));
 
         /// <summary>The bolt cycle length for a weapon that fires every <paramref name="secondsBetweenShots"/>.</summary>
         public static float BoltCycleSeconds(float secondsBetweenShots) => Math.Min(MaxBoltCycle, Math.Max(0.02f, secondsBetweenShots * 0.8f));
