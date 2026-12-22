@@ -255,7 +255,7 @@ namespace Roomfire.UI.V2
             _join = RfDom.El(cols, "rf-plate rf-menu-lobby__join");
             _qr = RfDom.El(RfDom.El(_join, "rf-menu-lobby__paper"), "rf-menu-lobby__qr");
             RfDom.Caps(_join, RfStrings.Get("lobby.join"), "rf-t-label rf-menu-gap24");
-            _code = RfDom.Text(_join, "", "rf-t-body rf-menu-gap8");
+            _code = RfDom.Text(_join, "", "rf-t-body rf-menu-gap8 rf-menu-lobby__how");
 
             var room = RfDom.El(cols, "rf-plate rf-menu-lobby__room");
             var hd = RfDom.El(room, "rf-menu-row rf-menu-lobby__hd");
@@ -269,7 +269,7 @@ namespace Roomfire.UI.V2
             _modeIcon = RfDom.Icon(mt, "tdm", 64, "rf-menu-lobby__modeicon");
             var mn = RfDom.El(mt, "rf-menu-grow");
             _modeName = RfDom.Text(mn, "", "rf-t-ctitle");
-            _modeGoal = RfDom.Text(mn, "", "rf-t-body rf-menu-gap8");
+            _modeGoal = RfDom.Text(mn, "", "rf-t-body rf-menu-gap8 rf-menu-lobby__goal");
             Button(_modeBox, RfStrings.Get("lobby.change_mode"), "swap", () => Shell.Push(RfMenu.Modes), "rf-menu-foot").Inline = true;
             var wb = RfDom.El(side, "rf-plate rf-menu-lobby__card rf-menu-last");
             var wt = RfDom.El(wb, "rf-menu-row");
@@ -316,7 +316,12 @@ namespace Roomfire.UI.V2
                 var row = RfDom.El(_players, "rf-menu-player");
                 RfDom.SetClass(row, "rf-menu-player--you", p.IsLocal);
                 RfDom.Text(row, UiText.NameAlone(p.Name), "rf-t-name rf-menu-player__name");
-                if (p.IsHost) row.Add(new RfTag { Text = RfStrings.Get("seat.status.host") });
+                if (p.IsHost)
+                {
+                    var tag = new RfTag { Text = RfStrings.Get("seat.status.host") };
+                    tag.AddToClassList("rf-menu-player__host");
+                    row.Add(tag);
+                }
                 if (p.IsLocal) row.Add(new RfTag { Text = RfStrings.Get("lobby.you"), Variant = RfTagVariant.Ink });
             }
         }

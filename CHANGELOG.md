@@ -276,6 +276,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- At the larger text sizes the lobby's texts ran over its buttons.
 - The match HUD and the share screen could come up without their styles.
 - A Breacher standing still could lose a leg for a frame.
 

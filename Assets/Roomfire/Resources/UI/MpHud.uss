@@ -105,7 +105,7 @@
 
 /* Between the health plate and AIM on a 16:9 phone, on the grid's bottom line. */
 .rf-mp__dead { position: absolute; left: 0; right: 0; bottom: 0; top: 0; align-items: center; justify-content: flex-end; padding-bottom: var(--rf-space-4); }
-.rf-mp__dead-card { width: 880px; padding: var(--rf-space-3) var(--rf-space-4) var(--rf-space-4); }
+.rf-mp__dead-card { width: 1000px; padding: var(--rf-space-3) var(--rf-space-4) var(--rf-space-4); }
 .rf-mp__dead-row { flex-direction: row; align-items: center; }
 .rf-mp__dead-text { flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
 .rf-mp__dead-next { min-width: 200px; margin: 0 0 0 var(--rf-space-3); }

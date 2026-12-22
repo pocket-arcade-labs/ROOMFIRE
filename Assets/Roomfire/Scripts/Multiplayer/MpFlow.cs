@@ -1107,8 +1107,8 @@ namespace Roomfire.Multiplayer
         private string KilledBy()
         {
             if (!_haveLastDeath || _lastDeath.KillerId == _lastDeath.VictimId || _lastDeath.KillerId >= NetSession.MaxPlayers) return "";
-            string by = "BY " + _session.NameOf(_lastDeath.KillerId) + "   " + KillerWeapon(_lastDeath);
-            return _lastDeath.WeaponId > 0 ? by + "   " + Mathf.RoundToInt(_lastDeath.Distance) + " M" : by;
+            string by = "BY " + _session.NameOf(_lastDeath.KillerId) + " \u00B7 " + KillerWeapon(_lastDeath);
+            return _lastDeath.WeaponId > 0 ? by + " \u00B7 " + Mathf.RoundToInt(_lastDeath.Distance) + " M" : by;
         }
 
         /// <summary>
@@ -1137,7 +1137,7 @@ namespace Roomfire.Multiplayer
             _saidWatched = _watched;
             _saidHealth = health;
             _saidWeapon = mate.WeaponId;
-            _hud.SetDeadHint("WATCHING " + _session.NameOf(_watched) + "   " + health + " HP   " + WeaponName(mate.WeaponId));
+            _hud.SetDeadHint("WATCHING " + _session.NameOf(_watched) + " \u00B7 " + health + " HP \u00B7 " + WeaponName(mate.WeaponId));
         }
 
         private void UpdateObjectives(in NetPlayerView me)

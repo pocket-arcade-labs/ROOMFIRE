@@ -146,8 +146,8 @@ namespace Roomfire.Tests.UiV2
                     Text("mode-label", "SEARCH AND DESTROY"); // the longest name beside REC
                     Text("mp-mode-tag", "S&D");
                     Text("mp-dead-title", "OUT THIS ROUND");
-                    Text("mp-dead-by", "BY CHRISTOPHER   TALLOW DMR   4 M");
-                    Text("mp-dead-hint", "WATCHING MAXIMILIAN   64 HP   CORVIN LQ-37");
+                    Text("mp-dead-by", "BY CHRISTOPHER \u00B7 TALLOW DMR \u00B7 4 M");
+                    Text("mp-dead-hint", "WATCHING MAXIMILIAN \u00B7 64 HP \u00B7 CORVIN LQ-37");
                     break;
                 case "marker":
                     Layer("UI/MpHud", Color.white);
@@ -230,6 +230,12 @@ namespace Roomfire.Tests.UiV2
             Take("health", _root.Q(className: "rf-mp__health"), boxes);
             Take("dead card", _root.Q(className: "rf-mp__dead-card"), boxes);
             Take("marker text", _root.Q(className: "rf-mp__marker-side"), boxes);
+            var title = _root.Q<Label>("mp-dead-title");
+            if (title != null && title.worldBound.width >= 1f)
+            {
+                float wide = title.MeasureTextSize(title.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
+                if (wide > title.contentRect.width + 1f) defects.Add(file + ": the card's title is " + wide.ToString("0") + " wide in " + title.contentRect.width.ToString("0"));
+            }
             var panel = _root.worldBound;
             for (int i = 0; i < boxes.Count; i++)
             {

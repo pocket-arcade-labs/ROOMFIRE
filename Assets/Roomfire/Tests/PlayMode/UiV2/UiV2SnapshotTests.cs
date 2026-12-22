@@ -239,6 +239,52 @@ namespace Roomfire.Tests.UiV2
             return found;
         }
 
+        /// <summary>Texts drawn over a control or past the edge of their plate. A card too low for its words
+        /// (the larger text sizes) shrinks the label's box and not its ink, so the boxes alone look fine.
+        /// Texts in a scroll view are left to <see cref="CutItems"/>.</summary>
+        public static List<string> SpilledTexts(VisualElement page)
+        {
+            var found = new List<string>();
+            var controls = new List<VisualElement>();
+            page.Query<VisualElement>(className: "rf-pressable").ForEach(c => { if (Shown(c)) controls.Add(c); });
+            page.Query<TextElement>().ForEach(t =>
+            {
+                if (string.IsNullOrEmpty(t.text) || !Shown(t) || t.GetFirstAncestorOfType<ScrollView>() != null) return;
+                var ink = Ink(t);
+                if (ink.width < 1f) return;
+                for (var p = t.hierarchy.parent; p != null && p != page; p = p.hierarchy.parent)
+                {
+                    if (!p.ClassListContains("rf-plate") && !p.ClassListContains("rf-notice") && !p.ClassListContains("rf-pressable")) continue;
+                    float past = Mathf.Max(ink.yMax - p.worldBound.yMax, p.worldBound.yMin - ink.yMin);
+                    if (past > 6f) found.Add($"\"{t.text}\" runs {past:0} past its {Name(p)}");
+                    break;
+                }
+                foreach (var c in controls)
+                {
+                    if (c == t || c.FindCommonAncestor(t) == c) continue;
+                    var r = c.worldBound;
+                    float w = Mathf.Min(ink.xMax, r.xMax) - Mathf.Max(ink.xMin, r.xMin);
+                    float h = Mathf.Min(ink.yMax, r.yMax) - Mathf.Max(ink.yMin, r.yMin);
+                    if (w > 2f && h > 6f) found.Add($"\"{t.text}\" runs {h:0} into {Name(c)}");
+                }
+            });
+            return found;
+        }
+
+        /// <summary>Where a text's lines are drawn: as tall as its words need at its width, wherever its box ends.</summary>
+        private static Rect Ink(TextElement t)
+        {
+            var box = t.contentRect;
+            float h = t.MeasureTextSize(t.text, box.width, VisualElement.MeasureMode.Exactly, 0f, VisualElement.MeasureMode.Undefined).y;
+            float y = box.y;
+            switch (t.resolvedStyle.unityTextAlign)
+            {
+                case TextAnchor.MiddleLeft: case TextAnchor.MiddleCenter: case TextAnchor.MiddleRight: y = box.center.y - h * 0.5f; break;
+                case TextAnchor.LowerLeft: case TextAnchor.LowerCenter: case TextAnchor.LowerRight: y = box.yMax - h; break;
+            }
+            return t.LocalToWorld(new Rect(box.x, y, box.width, h));
+        }
+
         private static bool Shown(VisualElement e)
         {
             for (var p = e; p != null; p = p.hierarchy.parent)

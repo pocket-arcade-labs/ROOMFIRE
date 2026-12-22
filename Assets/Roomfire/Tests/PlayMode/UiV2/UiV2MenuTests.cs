@@ -98,14 +98,17 @@ namespace Roomfire.Tests.UiV2
             try
             {
                 foreach (var size in UiV2SnapshotTests.Sizes)
+                foreach (var text in new[] { UiTextSize.Default, UiTextSize.Largest })
                 {
+                    string at = text == UiTextSize.Largest ? "_xl" : "";
                     yield return Open(size);
+                    _menu.State.TextSize = text;
                     foreach (var id in flow)
                     {
                         _menu.Show(id);
                         yield return Settle();
                         Assert.AreEqual(id, _menu.Current);
-                        Look(id, size, draws, defects);
+                        Look(id + at, size, draws, defects);
                     }
                     // The host's next steps: the second base where it cannot stand, then a room that is ready.
                     _menu.State.BaseTitle = RfStrings.Get("bases.other");
@@ -113,21 +116,17 @@ namespace Roomfire.Tests.UiV2
                     _menu.State.BaseBlocked = RfStrings.Get("bases.too_close");
                     _menu.Show(RfMenu.Bases);
                     yield return Settle();
-                    Look("bases_close", size, draws, defects);
+                    Look("bases_close" + at, size, draws, defects);
                     _menu.State.MarkerShown = _menu.State.BasesPlaced = true;
+                    _menu.State.Mode = GameModeKind.SearchAndDestroy; // the longest name
                     _menu.Show(RfMenu.Lobby);
                     yield return Settle();
-                    Look("lobby_ready", size, draws, defects);
-                    _menu.State.TextSize = UiTextSize.Largest;
-                    _menu.Show(RfMenu.Lobby);
-                    yield return Settle();
-                    Look("lobby_ready_xl", size, draws, defects);
-                    _menu.State.TextSize = UiTextSize.Default;
+                    Look("lobby_ready" + at, size, draws, defects);
                     _menu.State.IsHost = false;
                     _menu.State.RecordMatches = 1;
                     _menu.Show(RfMenu.Lobby);
                     yield return Settle();
-                    Look("guest", size, draws, defects);
+                    Look("guest" + at, size, draws, defects);
                     _menu.Show(RfMenu.Home);
                     yield return Settle();
                     foreach (var id in new[] { RfMenu.Modes, RfMenu.Armoury, RfMenu.Settings, RfMenu.Licences })
@@ -136,14 +135,14 @@ namespace Roomfire.Tests.UiV2
                         yield return Settle();
                         Assert.AreEqual(id, _menu.Current);
                         Assert.AreEqual(RfMenu.Home, _menu.Flow, "a screen opened over Home leaves the flow where it was");
-                        Look(id, size, draws, defects);
+                        Look(id + at, size, draws, defects);
                         if (id == RfMenu.Settings)
                         {
                             // With matches recorded and the full match kept, the longest it gets; its lower end.
                             var list = _menu.Shell.Current.Q<ScrollView>();
                             list.scrollOffset = new Vector2(0f, 100000f);
                             yield return Settle();
-                            Look("settings_end", size, draws, defects);
+                            Look("settings_end" + at, size, draws, defects);
                         }
                         _menu.Shell.Pop();
                         yield return Settle();
@@ -167,6 +166,7 @@ namespace Roomfire.Tests.UiV2
             var screen = _menu.Shell.Current;
             foreach (var d in UiV2SnapshotTests.CutItems(screen)) defects.Add(file + ": " + d);
             foreach (var d in UiV2SnapshotTests.OverlappingControls(screen)) defects.Add(file + ": " + d);
+            foreach (var d in UiV2SnapshotTests.SpilledTexts(screen)) defects.Add(file + ": " + d);
             if (!draws) return;
             var prev = RenderTexture.active;
             RenderTexture.active = _rt;
