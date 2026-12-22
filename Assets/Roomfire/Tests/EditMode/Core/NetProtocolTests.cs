@@ -98,5 +98,21 @@ namespace Roomfire.Tests
             Assert.That(c.RoundTrip, Is.EqualTo(0.02).Within(1e-9));
             Assert.That(c.HostTime(30.0), Is.EqualTo(130.0).Within(0.001));
         }
+
+        [Test]
+        public void ClockSync_StartsAnewWhenAClockMoved()
+        {
+            var c = new ClockSync();
+            for (int i = 0; i < 8; i++) c.AddSample(10.0 + i, 110.005 + i, 10.01 + i); // 10 ms round trips
+            // The phone slept for 12 s: its clock stood still while the host's went on. The first answer
+            // after it, slower than all before, is believed at once.
+            c.AddSample(20.0, 132.04, 20.08);
+            Assert.That(c.HostTime(20.08), Is.EqualTo(132.08).Within(0.001));
+            Assert.That(c.RoundTrip, Is.EqualTo(0.08).Within(1e-9));
+            // A slow answer that agrees within its round trip changes nothing.
+            c.AddSample(21.0, 133.02, 21.02);
+            c.AddSample(22.0, 134.25, 22.3);
+            Assert.That(c.RoundTrip, Is.EqualTo(0.02).Within(1e-9));
+        }
     }
 }

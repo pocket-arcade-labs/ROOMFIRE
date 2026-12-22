@@ -10,6 +10,8 @@ in a normally lit room. Record device, OS version and build number.
 - [ ] Settings > Keep the full match turns creator mode on; screen and sound for it
       appear under it. With the voice, the phone asks for the microphone at the next
       match, and a refusal still records the game's sound.
+- [ ] iPhone, with the voice: the game still plays through the loudspeaker, as loud as
+      without it, not through the speaker at the ear.
 - [ ] After three matches and a restart of the app its storage is back to where it was.
 - [ ] Highlights mode: 10-min match holds ≥ 30 fps (frame-time overlay) and the
       device does not throttle; storage used by the match folder stays small.

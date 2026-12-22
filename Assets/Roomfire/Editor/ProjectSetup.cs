@@ -195,6 +195,8 @@ namespace Roomfire.EditorTools
                 handler.intValue = 1;
                 player.ApplyModifiedPropertiesWithoutUndo();
             }
+            // While the microphone records, an iPhone plays the game through the ear speaker unless told otherwise.
+            Switch(player, "Force IOS Speakers When Recording", true);
             SendsNothingToUnity(player);
         }
 
@@ -214,14 +216,16 @@ namespace Roomfire.EditorTools
             Off(connect, "UnityAnalyticsSettings.m_Enabled");
         }
 
-        private static void Off(SerializedObject settings, string path)
+        private static void Off(SerializedObject settings, string path) => Switch(settings, path, false);
+
+        private static void Switch(SerializedObject settings, string path, bool on)
         {
             var field = settings.FindProperty(path);
-            if (field == null) { Debug.LogWarning("[ROOMFIRE] No setting " + path + " to switch off."); return; }
-            if (field.propertyType == SerializedPropertyType.Boolean) field.boolValue = false;
-            else field.intValue = 0;
+            if (field == null) { Debug.LogWarning("[ROOMFIRE] No setting " + path + " to switch " + (on ? "on." : "off.")); return; }
+            if (field.propertyType == SerializedPropertyType.Boolean) field.boolValue = on;
+            else field.intValue = on ? 1 : 0;
             settings.ApplyModifiedPropertiesWithoutUndo();
-            Debug.Log("[ROOMFIRE] Off: " + path);
+            Debug.Log((on ? "[ROOMFIRE] On: " : "[ROOMFIRE] Off: ") + path);
         }
 
         private static UniversalRenderPipelineAsset RenderPipeline()

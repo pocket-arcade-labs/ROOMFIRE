@@ -723,6 +723,7 @@ namespace Roomfire.Multiplayer
             var rules = RulesFor(mode);
             _hud.Show(MpHud.Screen.Match);
             _counting = false; // the goal line is written again if the countdown still runs
+            _hostSilent = false;
             ApplyViewer(rules);
             SetOut(false); // a player who is down is shown so again on the next frame
             _shownLife = LifeState.Alive;
@@ -979,6 +980,13 @@ namespace Roomfire.Multiplayer
             }
 
             UpdateLife(me, rules);
+            bool silent = !_counting && _session.HostSilence > HostSilentSeconds;
+            if (silent != _hostSilent)
+            {
+                _hostSilent = silent;
+                _hud.SetObjective(silent ? NoHost : null);
+                _nextObjectiveText = 0f;
+            }
             if (_match.IsObjectiveMode)
             {
                 if (_counting) _objectives.Draw(_match); // there to be seen while the line under the score still says the goal
@@ -1167,8 +1175,13 @@ namespace Roomfire.Multiplayer
 
             if (Time.unscaledTime < _nextObjectiveText) return;
             _nextObjectiveText = Time.unscaledTime + ObjectiveTextInterval;
-            _hud.SetObjective(ObjectiveText(me));
+            _hud.SetObjective(_hostSilent ? NoHost : ObjectiveText(me));
         }
+
+        // The host's word decides every hit, so say why nothing happens. After half a minute the transport ends the session.
+        private const double HostSilentSeconds = 1.5;
+        private const string NoHost = "NO CONNECTION TO THE HOST";
+        private bool _hostSilent;
 
         private static readonly string[] ZoneLetters = { "A", "B", "C" };
 

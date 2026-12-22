@@ -240,6 +240,10 @@ namespace Roomfire.Core
     public sealed class ClockSync
     {
         private const int Window = 8;
+
+        /// <summary>Seconds two samples may differ beyond what their round trips explain.</summary>
+        private const double Slack = 0.02;
+
         private readonly double[] _offset = new double[Window];
         private readonly double[] _rtt = new double[Window];
         private int _count, _head;
@@ -252,7 +256,11 @@ namespace Roomfire.Core
         public void AddSample(double localSend, double hostTime, double localReceive)
         {
             double rtt = Math.Max(0, localReceive - localSend);
-            _offset[_head] = hostTime + rtt * 0.5 - localReceive;
+            double offset = hostTime + rtt * 0.5 - localReceive;
+            // A sample is right to within half its round trip. One that disagrees by more means a clock moved
+            // (a phone slept in a pocket, or this is another host): what came before says nothing about now.
+            if (_count > 0 && Math.Abs(offset - Offset) > (rtt + RoundTrip) * 0.5 + Slack) _count = _head = 0;
+            _offset[_head] = offset;
             _rtt[_head] = rtt;
             _head = (_head + 1) % Window;
             if (_count < Window) _count++;

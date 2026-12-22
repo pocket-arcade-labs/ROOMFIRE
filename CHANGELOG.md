@@ -276,6 +276,11 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- After a phone was locked in a match its shots could miss for some seconds: the
+  clock it shares with the host is set right at once now. While the host's phone
+  does not answer, the others read so under the score.
+- On an iPhone the game's sound went to the speaker at the ear while your voice
+  was recorded.
 - At the larger text sizes the lobby's texts ran over its buttons.
 - The match HUD and the share screen could come up without their styles.
 - A Breacher standing still could lose a leg for a frame.

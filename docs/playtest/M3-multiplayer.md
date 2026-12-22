@@ -63,6 +63,13 @@ devices, OS, build, network, room size and lighting.
 - [ ] Host BACK TO ROOM returns to the lobby; a new match starts for everyone.
 - [ ] Host leaving ends the room for clients with a message.
 
+## A phone that goes quiet
+- [ ] The host locks their phone for 5 s in a match: the others read NO CONNECTION TO
+      THE HOST under the score within 2 s, and play goes on when it is unlocked.
+- [ ] A client locks their phone for 10 s in a match and unlocks it: within a second
+      its shots count again and the others see it where it stands.
+- [ ] Longer than about 30 s: the room ends for that phone with a message, no hang.
+
 ## Performance
 - [ ] 8 players, 10-minute TDM: ≥ 30 fps on every phone (target 60), no thermal throttling.
 - [ ] Death greyscale costs no more than 2 ms on iPhone 12 / Pixel 6.

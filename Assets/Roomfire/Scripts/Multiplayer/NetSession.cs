@@ -50,6 +50,10 @@ namespace Roomfire.Multiplayer
         public double Now => IsHost ? LocalTime : Clock.HostTime(LocalTime);
         private static double LocalTime => Time.realtimeSinceStartupAsDouble;
 
+        /// <summary>Client only: seconds since anything came from the host (its phone is asleep, or the Wi-Fi is gone).</summary>
+        public double HostSilence => IsHost || _nm == null || !_nm.IsConnectedClient ? 0.0 : LocalTime - _heard;
+        private double _heard;
+
         /// <summary>
         /// A player's name, or "PLAYER n" when none arrived. The fallbacks for valid ids are built
         /// once, so per-frame callers (the plates) never allocate.
@@ -375,6 +379,7 @@ namespace Roomfire.Multiplayer
             {
                 if (sender != NetworkManager.ServerClientId) return; // clients only listen to the host
                 from = 0;
+                _heard = LocalTime;
             }
             Deliver(from, _recv, len);
         }
@@ -446,6 +451,15 @@ namespace Roomfire.Multiplayer
                 _pingsSent++;
                 _nextPing = LocalTime + (_pingsSent < 6 ? 0.15 : 1.0);
             }
+        }
+
+        /// <summary>Back from another app or a locked screen: nothing was received there and the clock may have stood still.</summary>
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) return;
+            _heard = LocalTime;
+            _pingsSent = 0;
+            _nextPing = 0;
         }
 
         // ------------------------------------------------------------------ helpers
