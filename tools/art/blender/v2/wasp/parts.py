@@ -24,7 +24,9 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 import hp_sdf as H
+import partkit as PK
 from kit import core, fasteners, patterns
+from partkit import R, S, both_sides, mirror_x, resample, rod, rrect4, side_solid, small_high, xprism
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUTLINES = json.load(open(os.path.join(HERE, "outlines.json")))
@@ -58,17 +60,6 @@ HAMMER_PIVOT = (28.0, -19.9)
 GUIDE_Z = -20.15                          # recoil spring guide axis (recoil_guide_end Z -22.4..-17.9)
 
 
-def S(q, lo, hi):
-    """A segment count (or radius) for the low (q 1) or the high (q > 1)."""
-    return lo if q <= 1 else hi
-
-
-def R(q, r):
-    """Small radii (under 1.5 mm) exist only at the high's level: the low gets its one-segment chamfer
-    there, the high its SDF edge break (both a few tenths of a mm off the sharp corner)."""
-    return r if (q > 1 or r >= 1.5) else 0.0
-
-
 def ring(name, q):
     rings_ = [[(float(p[0]), float(p[1])) for p in r] for r in OL[name]["lo" if q <= 1 else "hi"]]
     if name == "frame" and q <= 1:
@@ -76,64 +67,6 @@ def ring(name, q):
         # curve in the trigger close-up (round 1 review); the high ring resampled to 48 even steps
         rings_[1] = resample([(float(p[0]), float(p[1])) for p in OL[name]["hi"][1]], 48)
     return rings_
-
-
-def resample(pts, n):
-    """A closed polyline at n points evenly spaced along its length."""
-    p = np.asarray(pts, float)
-    q = np.vstack([p, p[:1]])
-    seg = np.linalg.norm(np.diff(q, axis=0), axis=1)
-    t = np.concatenate([[0.0], np.cumsum(seg)])
-    s_ = np.linspace(0.0, t[-1], n, endpoint=False)
-    return [(float(np.interp(v, t, q[:, 0])), float(np.interp(v, t, q[:, 1]))) for v in s_]
-
-
-def xprism(name, pts, x0, x1):
-    return core.prism(name, pts, min(x0, x1), max(x0, x1), "x")
-
-
-def side_solid(name, rings, x0, x1):
-    """The outer ring extruded along x, its holes cut."""
-    o = xprism(name, rings[0], x0, x1)
-    if len(rings) > 1:
-        core.boolean(o, [xprism("%s_hole%d" % (name, i), r, x0 - 1.0, x1 + 1.0) for i, r in enumerate(rings[1:])])
-    return o
-
-
-def mirror_x(o):
-    o.data.transform(Matrix.Scale(-1.0, 4, (1, 0, 0)))
-    o.data.flip_normals()
-    o.data.update()
-    return o
-
-
-def both_sides(make, name):
-    """make(side) builds the right (+x) shape for side=+1; the left is its mirror. Joined (two shells)."""
-    r = make()
-    l = mirror_x(core.duplicate(r, name + "_l"))
-    return core.join([r, l], name)
-
-
-def rrect4(a0, a1, b0, b1, radii, n):
-    """Rounded rectangle with one radius per corner (a1 b0, a1 b1, a0 b1, a0 b0), n segments each, and
-    the same point count whatever the radii (lofts pair sections point by point)."""
-    out = []
-    for (ca, cb, s), r in zip(((a1, b0, -90), (a1, b1, 0), (a0, b1, 90), (a0, b0, 180)), radii):
-        r = max(1e-3, min(r, (a1 - a0) / 2 - 1e-3, (b1 - b0) / 2 - 1e-3))
-        sa = ca - r if s in (-90, 0) else ca + r
-        sb = cb + r if s in (-90, 180) else cb - r
-        out += core.arc((sa, sb), r, s, s + 90, n)
-    return out
-
-
-def rod(name, p0, p1, r, segs):
-    """A cylinder of radius r between two points (kit frame)."""
-    p0, p1 = Vector(p0), Vector(p1)
-    d = p1 - p0
-    o = core.cylinder(name, r, 0.0, d.length, segs, "z")
-    o.data.transform(core.frame_matrix(p0, d))
-    o.data.update()
-    return o
 
 
 def x_at(rings_, z, side="min", xlim=(-1e9, 1e9)):
@@ -603,12 +536,6 @@ def lanyard_hard(q):
     return core.union("lanyard_loop", [ring_, tab])
 
 
-def small_high(r, voxel=0.06):
-    def high(o):
-        return H.edge_break(H.mesh(o), r), voxel, []
-    return high
-
-
 # ============================================================================= magazine
 
 
@@ -654,14 +581,13 @@ def mag_round_high(o):
 # ============================================================================= the part table
 
 
-class Part:
-    def __init__(self, name, node, hard, high, parent="WaspVK9_LOD0", chamfer=0.5, angle=30.0, density="hero",
-                 sdf=True):
-        self.name, self.node, self.hard, self.high, self.parent = name, node, hard, high, parent
-        self.chamfer, self.angle, self.density, self.sdf = chamfer, angle, density, sdf
-
-
 ROOT = "WaspVK9_LOD0"
+
+
+def Part(name, node, hard, high, parent=ROOT, **kw):
+    return PK.Part(name, node, hard, high, parent, **kw)
+
+
 PARTS = [
     Part("frame", ROOT, frame_hard, frame_high, parent=None, chamfer=0.5),
     Part("slide", "Slide", slide_hard, slide_high, chamfer=0.45),
