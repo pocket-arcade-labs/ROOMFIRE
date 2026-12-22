@@ -213,6 +213,41 @@
     }
    }
   },
+  "HaldenPDW4": {
+   "reference": {
+    "dir": "docs/art/reference/HaldenPDW4",
+    "frame": {
+     "forward": ["z", 1.0, 344.0],
+     "right": ["x", 1.0, 0.0],
+     "up": ["y", 1.0, -35.0],
+     "_why": "dimensions.json frame: X forward from the butt (Unity z + the config's trigger_y_mm 344), Z up from the bore (Unity y 0.035, the rig's muzzle height), Y right (Unity x)."
+    },
+    "views": {
+     "side": {
+      "file": "silhouette_side.png",
+      "u": ["forward", -10.0, 0.5],
+      "v": ["up", 80.0, -0.5],
+      "weight": "hard",
+      "ignore": [[644.0, 700.0, -20.0, 20.0]],
+      "confidence": "high (traced); the photo's muzzle is bare, so the flash hider's place (X from 644) is left out"
+     },
+     "top": {
+      "file": "silhouette_top.png",
+      "u": ["forward", -10.0, 0.5],
+      "v": ["right", -40.0, 0.5],
+      "weight": "warn",
+      "confidence": "low (constructed)"
+     },
+     "front": {
+      "file": "silhouette_front.png",
+      "u": ["right", 40.0, -0.5],
+      "v": ["up", 80.0, -0.5],
+      "weight": "warn",
+      "confidence": "low (constructed)"
+     }
+    }
+   }
+  },
   "Bastion12": {
    "reference": {
     "dir": "docs/art/reference/Bastion12",

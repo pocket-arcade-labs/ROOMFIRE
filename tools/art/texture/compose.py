@@ -97,7 +97,8 @@ Asset config: the bake config (bake_masks.py) with a "compose" section:
    "roughness": {"resin_coat": 0.59},             # this asset's target roughness of a finish (inside the
                                                   # table's range), e.g. to part two black coatings by sheen
    "markings": [{"text": "SAFE", "center": [x,y,z], "right": [..], "up": [..], "height_mm": 2.2,
-                 "depth_mm": 0.05, "parts": ["receiver_lower"], "reach_mm": 3}],
+                 "depth_mm": 0.05, "parts": ["receiver_lower"], "reach_mm": 3,
+                 "paint": "marking_red"}],        # optional: filled with a sight_paint variant
    "font": "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf",
    "shelter_toward": [0, 0, -1]}                  # faces looking this way chip rarely (default: against axes.default)
 Points are model frame mm (Unity: x right, y up, z forward, origin on the trigger blade), or with
@@ -1242,6 +1243,7 @@ def main(argv=None):
     # ------------------------------------------------------------------ markings
     with Timer("markings"):
         marks = np.zeros(N, np.float32)
+        inked = []
         if "markings" in layers and cc.get("markings"):
             from PIL import Image, ImageDraw, ImageFont
             font_path = rp(cc.get("font", "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf"))
@@ -1276,11 +1278,16 @@ def main(argv=None):
                 v = remap_points(g, (x[s] + hw) * px_mm, (hh - y[s]) * px_mm, cv2.BORDER_CONSTANT)
                 marks[s] = np.maximum(marks[s], v)
                 height[s] -= mk.get("depth_mm", 0.05) * v
+                if mk.get("paint"):         # a painted fill: one of sight_paint's variants (safe white, fire red)
+                    inked.append((s, v, np.array(F["sight_paint"]["variants"][mk["paint"]], np.float32)))
                 log("marking %-12r on %d texels" % (mk["text"], int((v > 0.5).sum())))
             # an engraving holds grime (darker, the default); a roll mark's fill can read a little lighter
             # and duller (compose.marking_albedo_mult, CorvinAR7: +5 L*)
             alb *= (1 + (float(cc.get("marking_albedo_mult", 0.92)) - 1) * marks)[:, None]
             rough += 0.05 * marks
+            for s, v, colour in inked:
+                alb[s] += (colour - alb[s]) * v[:, None]
+                rough[s] += (0.65 - rough[s]) * v
 
     # ------------------------------------------------------------------ normals
     with Timer("normal"):

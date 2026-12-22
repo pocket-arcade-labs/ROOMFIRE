@@ -130,7 +130,10 @@ namespace Roomfire.Tests
             // is 100 or 39 times off).
             Assert.That(b.size.z, Is.EqualTo(rig.lengthM).Within(0.005f), $"{name}: imported length {b.size.z:F4} m, rig says {rig.lengthM:F4} m" + lod0);
             // Turned round: the muzzle socket is on the mesh's front face (+z), not 0.2-1.1 m away at the butt.
-            Assert.That(Mathf.Abs(muzzle.z - b.max.z), Is.LessThan(0.003f), $"{name}: muzzle z {muzzle.z:F4} vs mesh front {b.max.z:F4} (rear {b.min.z:F4})" + lod0);
+            // Where a part reaches past the muzzle, the rig says how far ("front"): the pump gun's sling stud.
+            float front = rig.front > 0f ? rig.front : muzzle.z;
+            Assert.That(front - muzzle.z, Is.InRange(0f, 0.02f), $"{name}: the front {front:F4} is not just past the muzzle {muzzle.z:F4}");
+            Assert.That(Mathf.Abs(front - b.max.z), Is.LessThan(0.003f), $"{name}: front z {front:F4} vs mesh front {b.max.z:F4} (rear {b.min.z:F4})" + lod0);
             Assert.That(muzzle.x, Is.InRange(b.min.x, b.max.x), name + ": muzzle x outside the mesh" + lod0);
             Assert.That(muzzle.y, Is.InRange(b.min.y, b.max.y), name + ": muzzle y outside the mesh" + lod0);
             // Upside down: the socket on the bore sits on the barrel's end (within 14 mm on all six); with
@@ -192,8 +195,9 @@ namespace Roomfire.Tests
         /// <summary>
         /// How well the import fits the rig's model with its axes scaled by <paramref name="axes"/>: the worst
         /// of the rig's expectations, each miss over its tolerance (1 = at the tolerance): the muzzle socket (or
-        /// the rig's "front": the pump gun's sling stud) on the mesh's front face (3 mm) and on the barrel's end (nearest vertex, 20 mm), the ejection port on
-        /// the receiver (15 mm), each part built on one side on that side (centre x at its pivot's, 5 mm).
+        /// the rig's "front") on the mesh's front face (3 mm), the socket on the barrel's end (nearest vertex,
+        /// 20 mm), the ejection port on the receiver (15 mm), each part built on one side on that side (centre x
+        /// at its pivot's, 5 mm).
         /// </summary>
         private static float FitScore(GameObject model, Rig rig, List<Vector3> verts, Bounds b, Vector3 axes, out string detail)
         {

@@ -680,6 +680,10 @@ with Timer("derived"):
     wrong = COV & hit & (hit_id != PART_ID)
     broken = COV & hit & (NTS[:, :, 2] < 0.26)
     bad = miss | wrong | broken
+    # a ray that found no high, or the wrong wall, says nothing about the surface: open and thick there, as the
+    # low's own flat normal is used. Zeros painted black patches (the corner of Bastion12's forend).
+    AO_FINE[bad] = 1.0
+    THICK = np.where(bad, 1.0, THICK)
     area = TEXEL_MM ** 2
     tot_area = float(area[COV].sum())
     BAKE_ERR = {

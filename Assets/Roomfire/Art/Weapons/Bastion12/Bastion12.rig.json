@@ -1,45 +1,281 @@
 {
-  "name": "Bastion12",
-  "muzzle": [
+ "name": "Bastion12",
+ "hip": [
+  0.2427,
+  -0.1651,
+  0.44
+ ],
+ "hipRot": [
+  -5.5,
+  -9.0,
+  4.0
+ ],
+ "aim": [
+  0.0,
+  -0.0647,
+  0.304
+ ],
+ "aimRot": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "eject": [
+  0.02,
+  0.0332,
+  0.103
+ ],
+ "gripHand": [
+  0.0,
+  -0.0373,
+  -0.098
+ ],
+ "supportHand": [
+  0.0,
+  0.0027,
+  0.364
+ ],
+ "muzzle": [
+  0.0,
+  0.035,
+  0.685
+ ],
+ "lengthM": 1.0514,
+ "triangles": 14406,
+ "front": 0.6954,
+ "rearSight": [
+  0.0,
+  0.0647,
+  0.036
+ ],
+ "frontSight": [
+  0.0,
+  0.0647,
+  0.6544
+ ],
+ "detailMask": true,
+ "parts": [
+  {
+   "name": "receiver",
+   "node": "Bastion12_LOD0",
+   "finish": "anod_hardcoat",
+   "triangles": 758
+  },
+  {
+   "name": "housing",
+   "node": "TriggerHousing",
+   "finish": "anod_hardcoat",
+   "triangles": 1038
+  },
+  {
+   "name": "trigger",
+   "node": "Trigger",
+   "finish": "black_oxide",
+   "triangles": 188,
+   "pivot": [
     0.0,
-    0.035,
-    0.6851
-  ],
-  "lengthM": 1.0411,
-  "triangles": 14799,
-  "hip": [
-    0.2427,
-    -0.1651,
-    0.44
-  ],
-  "hipRot": [
-    -5.5,
-    -9.0,
-    4.0
-  ],
-  "aim": [
-    0.0,
-    -0.0647,
-    0.304
-  ],
-  "aimRot": [
-    0.0,
+    -0.003,
+    0.01
+   ],
+   "move": "rotate",
+   "axis": [
+    1.0,
     0.0,
     0.0
-  ],
-  "eject": [
-    0.02,
-    0.0332,
-    0.103
-  ],
-  "gripHand": [
+   ],
+   "travel": 9.0,
+   "units": "degrees",
+   "note": "+9 deg about +Y (pack right) swings the blade rearward"
+  },
+  {
+   "name": "release",
+   "node": "ActionRelease",
+   "finish": "phosphate",
+   "triangles": 56,
+   "pivot": [
+    -0.0136,
+    -0.001,
+    -0.004
+   ],
+   "move": "rotate",
+   "axis": [
+    1.0,
     0.0,
-    -0.0373,
-    -0.098
-  ],
-  "supportHand": [
+    0.0
+   ],
+   "travel": -8.0,
+   "units": "degrees",
+   "note": "the action release, pushed forward and up"
+  },
+  {
+   "name": "safety",
+   "node": "Safety",
+   "finish": "anod_hardcoat",
+   "triangles": 156,
+   "pivot": [
     0.0,
-    0.0027,
+    0.041,
+    -0.019
+   ],
+   "move": "slide",
+   "axis": [
+    0.0,
+    -0.31022,
+    -0.95067
+   ],
+   "travel": 0.006,
+   "units": "metres",
+   "note": "rest forward (fire); back along the tang = safe"
+  },
+  {
+   "name": "bolt",
+   "node": "Bolt",
+   "finish": "bare_steel",
+   "triangles": 248,
+   "pivot": [
+    0.00085,
+    0.035,
+    0.104
+   ],
+   "move": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "travel": 0.078,
+   "units": "metres",
+   "note": "runs with the forend: port closed at rest, open with the forend back"
+  },
+  {
+   "name": "elevator",
+   "node": "Elevator",
+   "finish": "phosphate_oiled",
+   "triangles": 252,
+   "pivot": [
+    0.0,
+    0.001,
+    0.067
+   ],
+   "move": "rotate",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "travel": -16.0,
+   "units": "degrees",
+   "note": "rest closing the loading port; -16 deg lifts its front to present a shell"
+  },
+  {
+   "name": "barrel",
+   "node": "Barrel",
+   "finish": "phosphate",
+   "triangles": 600
+  },
+  {
+   "name": "shield",
+   "node": "HeatShield",
+   "finish": "phosphate",
+   "triangles": 3548
+  },
+  {
+   "name": "clamp",
+   "node": "ShieldClamp",
+   "finish": "phosphate",
+   "triangles": 468
+  },
+  {
+   "name": "screws",
+   "node": "ClampScrews",
+   "finish": "black_oxide",
+   "triangles": 720
+  },
+  {
+   "name": "tube",
+   "node": "MagazineTube",
+   "finish": "phosphate",
+   "triangles": 100
+  },
+  {
+   "name": "lugs",
+   "node": "BarrelLugs",
+   "finish": "phosphate",
+   "triangles": 486
+  },
+  {
+   "name": "cap",
+   "node": "MagazineCap",
+   "finish": "phosphate",
+   "triangles": 728
+  },
+  {
+   "name": "forend",
+   "node": "Forend",
+   "finish": "polymer_furniture",
+   "triangles": 2460,
+   "pivot": [
+    0.0,
+    0.0046,
     0.364
-  ]
+   ],
+   "move": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "travel": 0.096,
+   "units": "metres",
+   "note": "rest forward, action closed; back to open. ActionBars is its child"
+  },
+  {
+   "name": "bars",
+   "node": "ActionBars",
+   "finish": "phosphate_oiled",
+   "triangles": 276,
+   "parent": "Forend"
+  },
+  {
+   "name": "stock",
+   "node": "Stock",
+   "finish": "polymer_furniture",
+   "triangles": 898
+  },
+  {
+   "name": "pad",
+   "node": "RecoilPad",
+   "finish": "rubber",
+   "triangles": 186
+  },
+  {
+   "name": "stud",
+   "node": "SlingStud",
+   "finish": "black_oxide",
+   "triangles": 168
+  },
+  {
+   "name": "rear_sight",
+   "node": "RearSight",
+   "finish": "phosphate",
+   "triangles": 224
+  },
+  {
+   "name": "aperture",
+   "node": "Aperture",
+   "finish": "phosphate",
+   "triangles": 614
+  },
+  {
+   "name": "front_sight",
+   "node": "FrontSight",
+   "finish": "phosphate",
+   "triangles": 234
+  }
+ ],
+ "states": {
+  "ready": "every part at rest: forend forward, bolt closed, safety forward (fire)",
+  "pump": "forend back 96 mm with the bolt 78 mm behind it, the hull out of the port at the back; forward again, the elevator lifting a shell on the way",
+  "safe": "safety back 6 mm along the tang"
+ }
 }

@@ -1,0 +1,389 @@
+{
+ "name": "HaldenPDW4",
+ "about": "HaldenPDW4 (MP5A3-pattern submachine gun) v2: bake_masks.py and compose.py config. partmake.py fills @BUILD@ with the build folder (build.py --out). Points are Unity model space in mm (x right, y up, z forward, origin on the trigger blade): model = (pack Y, pack Z + 35, pack X - 344), pack = docs/art/reference/HaldenPDW4/dimensions.json (X forward from the butt, Z up from the bore).",
+ "low": {
+  "path": "@BUILD@/bake.blend",
+  "objects": "_low",
+  "to_model": [
+   [-1, 0, 0],
+   [0, 0, 1],
+   [0, 1, 0]
+  ],
+  "offset_mm": [0, 0, 0]
+ },
+ "high": {
+  "path": "@BUILD@/bake.blend",
+  "objects": "_high",
+  "to_low": "none"
+ },
+ "rig": "@BUILD@/root/Assets/Roomfire/Art/Weapons/HaldenPDW4/HaldenPDW4.rig.json",
+ "finishes": "tools/art/texture/finishes.json",
+ "hands": {
+  "poses": "Assets/Roomfire/Art/Hands/HandPoses.json",
+  "fbx": "Assets/Roomfire/Art/Hands/FPHands.fbx",
+  "rig": "Assets/Roomfire/Art/Hands/FPHands.rig.json",
+  "weights": {
+   "grip_R": 1.0,
+   "support_L": 1.0
+  },
+  "near_mm": 1.5,
+  "far_mm": 7.0
+ },
+ "bake": {
+  "cage_mm": 0.9,
+  "max_ray_mm": 6.0,
+  "ao_mm": [1.5, 6.0, 25.0],
+  "thickness_mm": 10.0,
+  "edge_deg": 20.0,
+  "edge_max_mm": 8.0
+ },
+ "compose": {
+  "seed": 4,
+  "axes": {
+   "default": [0, 0, 1],
+   "trigger": [0, -1, 0],
+   "magazine": [0, -0.93, 0.37],
+   "butt": [0, 1, 0],
+   "drum": [0, 0.94, 0.34],
+   "pins": [1, 0, 0],
+   "mag_release": [1, 0, 0],
+   "charging_handle": [-1, 0.17, 0]
+  },
+  "zones": [
+   {
+    "name": "front post dot",
+    "finish": "sight_paint",
+    "a": [0, 88.3, 284.0],
+    "b": [0, 88.3, 285.4],
+    "radius_mm": 0.95,
+    "parts": ["front_sight"]
+   }
+  ],
+  "carbon": [
+   {
+    "name": "ejection port (blows to the right)",
+    "a": [16, 56, 40],
+    "b": [16, 56, 78],
+    "radius_mm": 15,
+    "strength": 0.8
+   },
+   {
+    "name": "flash hider: slots and face",
+    "a": [0, 35, 344],
+    "b": [0, 35, 391],
+    "radius_mm": 14,
+    "strength": 0.9
+   }
+  ],
+  "oil": [
+   {
+    "name": "bolt",
+    "a": [0, 51, 0],
+    "b": [0, 51, 92],
+    "radius_mm": 16,
+    "strength": 0.5,
+    "parts": ["bolt_carrier"]
+   },
+   {
+    "name": "cocking tube slot",
+    "a": [-8, 64, 138],
+    "b": [-8, 64, 222],
+    "radius_mm": 6,
+    "strength": 0.4,
+    "parts": ["cocktube"]
+   }
+  ],
+  "rub": [
+   {
+    "name": "cocking handle, slapped down",
+    "parts": ["charging_handle"],
+    "strength": 0.7,
+    "polish": true
+   },
+   {
+    "name": "cocking tube slot, the handle's run",
+    "a": [-8, 64, 138],
+    "b": [-8, 64, 222],
+    "radius_mm": 7,
+    "strength": 1.0,
+    "parts": ["cocktube"]
+   },
+   {
+    "name": "cocking tube's rear notch",
+    "a": [-6, 70, 138],
+    "b": [-6, 70, 146],
+    "radius_mm": 6,
+    "strength": 1.0,
+    "parts": ["cocktube"]
+   },
+   {
+    "name": "magazine well lip",
+    "a": [0, -10.5, 102],
+    "b": [0, -24, 68],
+    "radius_mm": 19,
+    "strength": 1.0,
+    "parts": ["receiver"]
+   },
+   {
+    "name": "ejection port edge",
+    "a": [15, 56, 39],
+    "b": [15, 56, 77],
+    "radius_mm": 13,
+    "strength": 0.7,
+    "parts": ["receiver"]
+   },
+   {
+    "name": "claw mount lugs, right",
+    "a": [12.6, 65, 17],
+    "b": [12.6, 65, 114],
+    "radius_mm": 5,
+    "strength": 0.9,
+    "parts": ["receiver"]
+   },
+   {
+    "name": "claw mount lugs and top rib",
+    "a": [-12.6, 65, 17],
+    "b": [-12.6, 65, 114],
+    "radius_mm": 5,
+    "strength": 0.9,
+    "parts": ["receiver"]
+   },
+   {
+    "name": "receiver front edge",
+    "a": [0, 40, 136],
+    "b": [0, 60, 136],
+    "radius_mm": 24,
+    "strength": 0.6,
+    "parts": ["receiver"]
+   },
+   {
+    "name": "receiver shoulder and roll (carried, slung)",
+    "a": [0, 45, -80],
+    "b": [0, 45, 130],
+    "radius_mm": 22,
+    "strength": 0.3,
+    "parts": ["receiver"]
+   },
+   {
+    "name": "end cap edges",
+    "parts": ["endcap"],
+    "strength": 0.55
+   },
+   {
+    "name": "stock struts, slid in and out",
+    "parts": ["struts"],
+    "strength": 0.8
+   },
+   {
+    "name": "stock lever",
+    "parts": ["lever"],
+    "strength": 0.6
+   },
+   {
+    "name": "rear sight cheeks and drum rim (knocked)",
+    "parts": ["rear_sight", "drum"],
+    "strength": 0.6
+   },
+   {
+    "name": "front sight hood",
+    "a": [0, 89.3, 281],
+    "b": [0, 89.3, 293],
+    "radius_mm": 13,
+    "strength": 0.8,
+    "parts": ["front_sight"]
+   },
+   {
+    "name": "flash hider crown",
+    "a": [0, 35, 386],
+    "b": [0, 35, 392],
+    "radius_mm": 14,
+    "strength": 1.0,
+    "parts": ["flash_hider"]
+   },
+   {
+    "name": "flash hider collar, twisted on by hand",
+    "a": [0, 35, 302],
+    "b": [0, 35, 322],
+    "radius_mm": 15,
+    "strength": 0.5,
+    "parts": ["flash_hider"]
+   },
+   {
+    "name": "grip, the firing hand",
+    "a": [0, -26, -62],
+    "b": [0, -118, -84],
+    "radius_mm": 26,
+    "strength": 0.6,
+    "parts": ["lower"],
+    "polish": true
+   },
+   {
+    "name": "trigger guard bow",
+    "a": [0, -65, -10],
+    "b": [0, -65, 24],
+    "radius_mm": 8,
+    "strength": 0.7,
+    "parts": ["lower"]
+   },
+   {
+    "name": "trigger face",
+    "parts": ["trigger"],
+    "strength": 0.6
+   },
+   {
+    "name": "selector, worked by the thumb",
+    "parts": ["selector"],
+    "strength": 0.7,
+    "polish": true
+   },
+   {
+    "name": "magazine release",
+    "parts": ["mag_release", "paddle"],
+    "strength": 0.7
+   },
+   {
+    "name": "magazine body and floor plate",
+    "parts": ["magazine"],
+    "strength": 0.5
+   },
+   {
+    "name": "handguard, the support hand",
+    "parts": ["handguard"],
+    "strength": 0.4,
+    "polish": true
+   },
+   {
+    "name": "butt",
+    "parts": ["butt"],
+    "strength": 0.5
+   }
+  ],
+  "markings": [
+   {
+    "text": "HALDEN PDW4",
+    "center": [-16.0, 51.0, 6.0],
+    "right": [0, 0, -1],
+    "up": [0, 1, 0],
+    "height_mm": 4.4,
+    "depth_mm": 0.14,
+    "parts": ["receiver"],
+    "reach_mm": 3
+   },
+   {
+    "text": "CAL 9x19",
+    "center": [-14.0, 6.0, 80.0],
+    "right": [0, 0, -1],
+    "up": [0, 1, 0],
+    "height_mm": 3.2,
+    "depth_mm": 0.1,
+    "parts": ["receiver"],
+    "reach_mm": 3
+   },
+   {
+    "text": "HP4-20718",
+    "center": [-16.3, 29.6, -40.0],
+    "right": [0, 0, -1],
+    "up": [0, 1, 0],
+    "height_mm": 2.6,
+    "depth_mm": 0.1,
+    "parts": ["receiver"],
+    "reach_mm": 3
+   },
+   {
+    "text": "S",
+    "center": [-16.6, -15.0, -14.6],
+    "right": [0, 0, -1],
+    "up": [0, 1, 0],
+    "height_mm": 3.6,
+    "depth_mm": 0.05,
+    "parts": ["lower"],
+    "reach_mm": 3,
+    "paint": "marking_white_dirty"
+   },
+   {
+    "text": "E",
+    "center": [-16.6, -9.6, -3.8],
+    "right": [0, 0, -1],
+    "up": [0, 1, 0],
+    "height_mm": 3.6,
+    "depth_mm": 0.05,
+    "parts": ["lower"],
+    "reach_mm": 3,
+    "paint": "marking_red"
+   },
+   {
+    "text": "F",
+    "center": [-16.6, 3.4, -1.6],
+    "right": [0, 0, -1],
+    "up": [0, 1, 0],
+    "height_mm": 3.6,
+    "depth_mm": 0.05,
+    "parts": ["lower"],
+    "reach_mm": 3,
+    "paint": "marking_red"
+   },
+   {
+    "text": "S",
+    "center": [16.6, -15.0, -14.6],
+    "right": [0, 0, 1],
+    "up": [0, 1, 0],
+    "height_mm": 3.6,
+    "depth_mm": 0.05,
+    "parts": ["lower"],
+    "reach_mm": 3,
+    "paint": "marking_white_dirty"
+   },
+   {
+    "text": "E",
+    "center": [16.6, -9.6, -3.8],
+    "right": [0, 0, 1],
+    "up": [0, 1, 0],
+    "height_mm": 3.6,
+    "depth_mm": 0.05,
+    "parts": ["lower"],
+    "reach_mm": 3,
+    "paint": "marking_red"
+   },
+   {
+    "text": "F",
+    "center": [16.6, 3.4, -1.6],
+    "right": [0, 0, 1],
+    "up": [0, 1, 0],
+    "height_mm": 3.6,
+    "depth_mm": 0.05,
+    "parts": ["lower"],
+    "reach_mm": 3,
+    "paint": "marking_red"
+   }
+  ],
+  "font": "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf",
+  "roughness": {
+   "paint_baked": 0.42,
+   "phosphate": 0.72
+  },
+  "_why_roughness": "The lacquered steel against the matte polymer of the trigger group and the handguard: all near black, they part by sheen (the reference photos). Inside finishes.json's ranges.",
+  "crest": [
+   {
+    "_why": "handling polish on the convex edges: a dark finish shows its form on a phone by these speculars (as on WaspVK9 and Bastion12)",
+    "parts": ["receiver", "endcap", "rear_sight", "front_sight", "cocktube"],
+    "band_mm": [1.2, 2.6],
+    "rough_delta": 0.12,
+    "lift": 0.6,
+    "lift_to": 0.085,
+    "strength": 1.0
+   }
+  ],
+  "dust": {
+   "lower": 0.5,
+   "handguard": 0.5
+  },
+  "finish_patch": {
+   "_doc": "The lacquer at the light end of its range (the reference gun is worn and dusty), so the receiver does not sink into one black shape on a phone.",
+   "paint_baked": {
+    "albedo_linear": {
+     "target_rgb": [0.035, 0.035, 0.0365]
+    }
+   }
+  }
+ }
+}

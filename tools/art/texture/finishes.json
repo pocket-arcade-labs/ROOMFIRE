@@ -2702,12 +2702,13 @@
   "HaldenPDW4": {
    "real_type": "roller-delayed 9 mm SMG, A3 pattern (retractable stock)",
    "parts": {
-    "receiver, cocking tube, cocking handle, barrel, sight drum and hood, front sight, stock struts": "paint_baked",
-    "handguard, trigger group, grip": "polymer_furniture",
-    "butt pad": "rubber",
-    "magazine": "paint_baked (or phosphate)",
-    "pins": "black_oxide",
-    "selector pictograms": "sight_paint variants marking_white_dirty / marking_red"
+    "receiver, endcap, lever, struts, cocktube, front_sight, rear_sight, trigger": "paint_baked",
+    "handguard, lower, selector, charging_handle": "polymer_furniture (function letters on the lower: sight_paint variants marking_white_dirty / marking_red)",
+    "butt": "rubber",
+    "magazine, barrel, flash_hider": "phosphate",
+    "pins, mag_release, paddle, drum": "black_oxide",
+    "bolt_carrier": "bare_steel (the bolt runs bright behind the port)",
+    "round": "brass"
    }
   },
   "Bastion12": {

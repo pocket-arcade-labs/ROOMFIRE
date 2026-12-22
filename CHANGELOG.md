@@ -37,6 +37,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - The match HUD, sync code screen, death card, room scan, run results, share
   screen and recap cards now match the new menus: same typeface, colours and
   icons, one score strip, and Hebrew player names that read correctly.
+- The shotgun is rebuilt in separate parts after the real type, and it pumps:
+  the forend slides back with your hand on it, the bolt opens, the case flies
+  out and the next shell comes up.
 - The VK-9 Wasp is rebuilt in separate parts: the slide cycles on every
   shot and locks back when empty, the magazine comes out on reload, and the
   smeared surfaces of the first version are gone.

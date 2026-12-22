@@ -174,15 +174,17 @@ def load_weapon(name):
 # (where the web of the hand sits) above gripHand along the grip axis, m; yaw: palm turned about the
 # grip axis (deg, + turns the fingers towards the left side); pitch: hand turned about its dorsal axis
 # (deg, + lifts the fingers); support: kind of support hold; sp_*: its placement; mag_anchor: on a
-# weapon whose magazine does not move, where the support hand closes in the reload (solve_magazine's
-# mp: the hand's palm centre lands 75 mm under it): the magazine's top (HaldenPDW4, TallowDMR), the
-# shotgun's loading port side (Bastion12), the LMG's feed tray side (MorrowM60R); mag_hold: how the hand
-# holds it there (solve_magazine: "side", or "under" the floorplate; the pistol's own magazine is held under).
+# weapon whose magazine is not a moving part (or leans, so its pivot does not lie over the hand), where the
+# support hand closes in the reload (solve_magazine's mp: the hand's palm centre lands 75 mm under it): the
+# magazine's top (HaldenPDW4, TallowDMR), the shotgun's loading port side (Bastion12), the LMG's feed tray
+# side (MorrowM60R); the pose rides with the magazine where the rig moves it; mag_hold: how the hand holds it
+# there (solve_magazine: "side", or "under" the floorplate; the pistol's own magazine is held under); charge:
+# "side" for a cocking handle on the weapon's left side (solve_charge_side).
 CFG = {
     "WaspVK9": dict(tilt=18, top=0.019, yaw=-38, pitch=26, support="pistol", thumb=(-0.006, 0.000, 0.004),
                     mag_hold="under"),
     "HaldenPDW4": dict(tilt=24, top=0.016, yaw=-38, pitch=26, support="handguard", sp_roll=22, sp_yaw=28,
-                       mag_anchor=(0.0, -0.025, 0.114)),
+                       mag_anchor=(0.0, -0.025, 0.114), charge="side"),
     "CorvinAR7": dict(tilt=26, top=0.016, yaw=-38, pitch=26, support="handguard", sp_roll=22, sp_yaw=28),
     "Bastion12": dict(tilt=58, top=0.024, yaw=-18, pitch=24, support="handguard", sp_roll=18, sp_yaw=30,
                       mag_anchor=(0.0, 0.110, 0.100)),
@@ -997,6 +999,53 @@ def solve_reload(H, sol, rig, name):
     return out
 
 
+def solve_charge_side(H, sol, rig, name):
+    """The support hand on a cocking handle at the weapon's left side (HaldenPDW4's, over the handguard): it
+    comes from the left, thumb up, the palm towards the shooter, and the index and middle hook the front of
+    the knob to draw it back. The pose rides with the handle."""
+    h = H["L"]
+    parts = {p["name"]: p for p in rig["parts"]}
+    cp = np.array(parts["charging_handle"]["pivot"], float)
+    want = forearm_want(rig, "long", "L")
+    ctx = Ctx(h, [sol])
+    hook_idx = np.unique(np.concatenate([ctx.seg["index_02"], ctx.seg["middle_02"]]))
+    # the knob's outer end: the first thing met from the left beside the handle's pivot
+    tips = [sol.ray(np.array([cp[0] - 0.12, cp[1] + dy, cp[2]]), X, 0.12) for dy in np.arange(-0.010, 0.031, 0.002)]
+    tip = np.array(min((p for p in tips if p is not None), key=lambda p: p[0]), float)
+    front = sol.ray(tip + X * 0.003 + Z * 0.05, -Z, 0.06)
+    zf = float(front[2]) if front is not None else tip[2] + 0.008
+    log(name, "cocking knob: end %s, front z %.4f" % (np.round(tip, 4).tolist(), zf))
+
+    def charge(q):
+        yaw = math.radians(q[2])
+        dorsal = unit(Z * math.cos(yaw) - X * math.sin(yaw))         # the back of the hand forward and out
+        finger = unit(X * math.cos(yaw) + Z * math.sin(yaw) + q[3] * Y)
+        finger = unit(finger - dorsal * np.dot(finger, dorsal))
+        radial = np.cross(dorsal, finger)
+        R = frame_rotation(h, radial, finger, dorsal)
+        hook_h = h.to_rest([-2.0, q[0], -12.0])                      # between the index and the middle, palm side
+        target = np.array([tip[0] + 0.004, tip[1] + q[1], zf])
+        t = target - R @ (hook_h - h.head["wrist_L"])
+        t = place_out(ctx, R, t, dorsal, idx=np.concatenate([ctx.core_thumb, hook_idx]))
+        ang = {"thumb_01": (10.0, 10.0, 0.0), "thumb_02": (20.0,), "thumb_03": (15.0,)}
+        for f in ("index", "middle"):
+            ang = close_finger(ctx, R, t, ang, f, pre=(10, 20, 15))
+        for f in ("ring", "pinky"):
+            ang = close_finger(ctx, R, t, ang, f, pre=(45, 70, 40))
+        ang = close_pads(ctx, R, t, ang, ["index", "middle"])
+        m, _, _, _ = metrics(ctx, R, t, ang, None, ["index", "middle"])
+        return m["maxGapMm"] + 6 * m["maxPenetrationMm"], R, t, ang
+
+    _, R, t, ang, q = best_of([(charge, (fy, dy, yaw, up)) for fy in (108.0, 120.0) for dy in (-0.008, 0.0, 0.008)
+                               for yaw in (20.0, 45.0) for up in (-0.25, 0.1, 0.4)])
+    Rf, wrist = forearm_rotation(ctx, R, t, ang, want, rig)
+    m, D, P, pts = metrics(ctx, R, t, ang, Rf, ["index", "middle"])
+    m["wrist"] = wrist
+    m["placement"] = {"hold": "side", "along": q[0], "up": q[1], "yaw": q[2], "lift": q[3]}
+    log(name, "reload_charge_L", m)
+    return dict(hand="L", D=D, P=P, pts=pts, metrics=m, follows="charging_handle")
+
+
 # ----------------------------------------------------------------------------- output
 
 def pose_json(h, pose):
@@ -1089,11 +1138,14 @@ def main():
             parts = {p["name"]: p for p in rig["parts"]}
             poses["reload_magazine_L"] = solve_magazine(H, sol, rig, name, parts["magazine"]["pivot"], cfg["mag_hold"])
         elif "mag_anchor" in cfg:
-            # A weapon whose magazine does not move: the support hand goes to it and closes on it
-            # (ViewModelHands blends to this pose while ReloadPose.HandAway is up, DECISIONS 108).
+            # The support hand goes to the magazine and closes on it: it rides with one that moves, and holds
+            # still on one that does not (ViewModelHands blends to it while ReloadPose.HandAway is up, DECISIONS 108).
+            moving = {p["name"] for p in rig["parts"] if p.get("move")}
             pose = solve_magazine(H, sol, rig, name, cfg["mag_anchor"], cfg.get("mag_hold", "side"))
-            pose["follows"] = None
+            pose["follows"] = "magazine" if "magazine" in moving else None
             poses["reload_magazine_L"] = pose
+            if cfg.get("charge") == "side" and "charging_handle" in moving:
+                poses["reload_charge_L"] = solve_charge_side(H, sol, rig, name)
         solved = {k: pose_json(H[p["hand"]], p) for k, p in poses.items()}
         if POSES:
             kept = weapons.get(name, {}).get("poses", {})

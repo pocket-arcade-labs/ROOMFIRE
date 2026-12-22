@@ -4042,3 +4042,28 @@ Format: date — decision — why.
      the end of the file and then strikes out the old one. Checked with ffprobe
      on files with the index first and last; which editing apps show it has not
      been tried. The JSON beside the file stays.
+137. **2026-12-22 — The shotgun is rebuilt in parts, and its pump works.** The
+     owner compared the weapons with the real ones and found them not exact.
+     Bastion12 follows the pistol's way (`tools/art/blender/v2/`): every part is
+     an exact solid read off a full-size public-domain photograph, and the
+     low mesh, the detailed mesh and the textures come from it.
+     - 22 parts, 14,406 triangles, 2048 textures. Its outline covers 96 % of
+       the photograph's (intersection over union). The photograph shows the
+       left side only: widths come from the pack's table, and the port, the bolt
+       and the ghost-ring sight from the type's usual fit.
+     - The forend, the bolt and the elevator move together: 96 mm back and
+       forth after a shot, and once more at the end of a reload that began empty.
+       The support hand stays on the forend. The spent case leaves when the
+       bolt is back.
+     - Its engraving is the game's name and an invented number (41).
+     - The hands keep their poses. A new solve put the trigger finger under the
+       guard, so it was not used.
+     - The rig file says where the mesh ends (`front`) when a part reaches past
+       the muzzle; here it is the sling stud, 10 mm further.
+     - A cage ray that finds no detailed mesh now counts as open surface in
+       `bake_masks.py`. It used to read as fully dark and painted a black patch
+       on the forend's corner.
+     - The armoury's six pictures come from `tools/art/blender/weapon_shots.py`,
+       one studio light and one exposure for all, from the files that ship.
+       `docs/art/turntables/bastion12_v2.jpg` shows this weapon in that light
+       and in the hands.
