@@ -10,15 +10,19 @@ using UnityEngine;
 namespace Roomfire.Enemies
 {
     /// <summary>
-    /// Runs "Defend the Room" (spec §4): room scan → waves from wall portals → run over → recap.
-    /// Rules (waves, pacing, score, health) live in the tested PveRun; this class places portals,
+    /// Runs "Defend the Room" (spec §4): room scan → waves through the walls → run over → recap.
+    /// Rules (waves, pacing, score, health) live in the tested PveRun; this class places the breaches,
     /// owns the pools and wires weapon, HUD, haptics and recording.
     /// </summary>
     public sealed class PveDirector : MonoBehaviour
     {
         public const string BestWaveKey = "rf.pve.bestWave";
-        private const int PortalPoolSize = 8;
-        private const float FallbackPortalDistance = 3f;
+        private const int BreachPoolSize = 8;
+        /// <summary>How often a drone comes through a hole that is there already.</summary>
+        private const float ReuseShare = 0.35f;
+        private const int PlaceTries = 12;
+        /// <summary>How far ahead a hole in the floor may be (m).</summary>
+        private const float FloorBreachNear = 1.7f, FloorBreachFar = 3f;
 
         private ArRig _rig;
         private WeaponRig _weapon;
@@ -29,8 +33,8 @@ namespace Roomfire.Enemies
         private PveRun _run;
         private EnemyDefinition[] _defs;
         private readonly List<Enemy>[] _pools = new List<Enemy>[3];
-        private readonly WallPortal[] _portals = new WallPortal[PortalPoolSize];
-        private System.Action<WallPortal> _onPortalOpen;
+        private readonly WallBreach[] _breaches = new WallBreach[BreachPoolSize];
+        private System.Action<WallBreach> _onBreach;
         private Transform _poolRoot;
         private bool _active, _recording, _over;
         private int _shots, _shotHits, _lastWall = -1;
@@ -61,8 +65,8 @@ namespace Roomfire.Enemies
                 _pools[k] = new List<Enemy>(def.PoolSize);
                 for (int i = 0; i < def.PoolSize; i++) _pools[k].Add(Enemy.Create(def, _ctx, _poolRoot));
             }
-            for (int i = 0; i < PortalPoolSize; i++) _portals[i] = WallPortal.Create(_poolRoot);
-            _onPortalOpen = OnPortalOpen;
+            for (int i = 0; i < BreachPoolSize; i++) _breaches[i] = WallBreach.Create(_poolRoot, fx);
+            _onBreach = OnBreach;
 
             _run = new PveRun(System.Environment.TickCount);
             _run.WaveStarted += w => _hud.ShowBanner(w < 100 ? "WAVE " + w : "WAVE");
@@ -131,7 +135,7 @@ namespace Roomfire.Enemies
 
         private void ClearField()
         {
-            foreach (var p in _portals) p.ForceClose();
+            foreach (var b in _breaches) b.ForceClose();
             foreach (var pool in _pools)
                 foreach (var e in pool)
                     if (e.gameObject.activeSelf) e.Despawn();
@@ -168,7 +172,7 @@ namespace Roomfire.Enemies
             }
 
             _ctx.FloorY = _scanner.FloorY;
-            if (_run.Tick(Time.deltaTime, out EnemyKind kind)) OpenPortal(kind);
+            if (_run.Tick(Time.deltaTime, out EnemyKind kind)) OpenBreach(kind);
 
             // Prune finished enemies from the active list (despawned after their death effect).
             for (int i = _ctx.Active.Count - 1; i >= 0; i--)
@@ -177,68 +181,94 @@ namespace Roomfire.Enemies
             _hud.SetStatus(_run.Health.Current, _run.Wave, _run.RemainingInWave, _run.Score, _run.Phase == PvePhase.Break ? _run.BreakRemaining : 0f);
         }
 
-        private void OpenPortal(EnemyKind kind)
+        /// <summary>A drone of this kind is on its way: the wall cracks, or it uses a hole that is there.</summary>
+        private void OpenBreach(EnemyKind kind)
         {
-            var def = DefinitionFor(kind);
-            WallPortal portal = null;
-            foreach (var p in _portals) if (p.IsIdle) { portal = p; break; }
-            if (portal == null) { _run.EnemyDespawned(); return; }
-
-            PortalPose(def, out Vector3 center, out Quaternion rot);
-            portal.Open(center, rot, def.PortalSize, WaveRules.PortalTelegraphSeconds, (int)kind, _onPortalOpen);
+            WallBreach free = null, idle = null;
+            foreach (var b in _breaches)
+            {
+                if (b.IsIdle) idle = b;
+                else if (b.IsFree && (b.Size == (BreachSize)kind || b.Size == BreachSize.Floor)) free = b;
+            }
+            if (free != null && (idle == null || Random.value < ReuseShare)) free.Again(WaveRules.PortalTelegraphSeconds, (int)kind, _onBreach);
+            else if (idle == null) _run.EnemyDespawned();
+            else
+            {
+                BreachSize size = Place(DefinitionFor(kind), out Vector3 centre, out Quaternion intoRoom);
+                idle.Open(size, centre, intoRoom, _scanner.FloorY, WaveRules.PortalTelegraphSeconds, (int)kind, _onBreach);
+            }
         }
 
-        private void OnPortalOpen(WallPortal portal)
+        private void OnBreach(WallBreach breach)
         {
-            var kind = (EnemyKind)portal.Payload;
+            var kind = (EnemyKind)breach.Payload;
             Enemy enemy = null;
             foreach (var e in _pools[(int)kind]) if (!e.gameObject.activeSelf) { enemy = e; break; }
             if (enemy == null || _over) { _run.EnemyDespawned(); return; }
-            enemy.Spawn(portal.transform.position, portal.transform.rotation, WaveRules.HealthScale(_run.Wave));
+            enemy.Spawn(breach.transform.position, breach.transform.rotation, WaveRules.HealthScale(_run.Wave));
             _ctx.Active.Add(enemy);
         }
 
         /// <summary>
-        /// Portal on a detected wall, not the one just used, preferring walls in front of the player
-        /// so the opening is seen; floating 3 m out when the room has no walls (spec §4 fallback).
+        /// Where the next hole goes: in a scanned wall, not the one just used, preferring walls in front of the
+        /// player so that they see it, and clear of the holes that are there. With no room for it on a wall, or
+        /// no wall found, it is in the floor (spec §4 fallback).
         /// </summary>
-        private void PortalPose(EnemyDefinition def, out Vector3 center, out Quaternion rot)
+        private BreachSize Place(EnemyDefinition def, out Vector3 centre, out Quaternion intoRoom)
         {
             var cam = _rig.WorldCamera.transform;
             float floor = _scanner.FloorY;
-            float halfH = def.PortalSize * 0.5f;
+            var size = (BreachSize)def.Kind;
+            Rect frame = WallBreach.Frame(size);
             var walls = _scanner.Walls;
-            if (walls.Count > 0)
+            for (int tries = 0; tries < PlaceTries && walls.Count > 0; tries++)
             {
                 int best = -1;
                 float bestScore = float.MinValue;
                 for (int i = 0; i < walls.Count; i++)
                 {
-                    var w = walls[i];
-                    Vector3 to = w.Center - cam.position; to.y = 0f;
-                    float facing = Vector3.Dot(Flat(cam.forward).normalized, to.normalized);
-                    float score = facing + Random.value * 1.2f - (i == _lastWall ? 1.5f : 0f);
+                    Vector3 to = Flat(walls[i].Center - cam.position);
+                    float score = Vector3.Dot(Flat(cam.forward).normalized, to.normalized) + Random.value * 1.2f - (i == _lastWall ? 1.5f : 0f);
+                    // The side of a cupboard is a wall too; a big hole wants one that is as tall.
+                    if (walls[i].Center.y + walls[i].HalfHeight > floor + def.BreachBottom + frame.height * 0.75f) score += 0.8f;
                     if (score > bestScore) { bestScore = score; best = i; }
                 }
-                _lastWall = best;
                 var wall = walls[best];
-                float x = Random.Range(-1f, 1f) * Mathf.Max(0f, wall.HalfWidth - 0.45f);
-                float wallBottom = wall.Center.y - wall.HalfHeight, wallTop = wall.Center.y + wall.HalfHeight;
-                float y = Mathf.Max(floor + def.PortalBottom + halfH, wallBottom + halfH);
-                y = Mathf.Min(y, Mathf.Max(wallTop - halfH, floor + halfH));
-                center = wall.Center + wall.Right * x;
-                center.y = y;
-                center += wall.Normal * 0.01f;
-                rot = Quaternion.LookRotation(wall.Normal, Vector3.up);
-                return;
+                float x = Random.Range(-1f, 1f) * Mathf.Max(0f, wall.HalfWidth - frame.width * 0.5f);
+                float y = floor + def.BreachBottom - frame.yMin;
+                if (def.BreachBottom > 0f) y = Mathf.Min(y, Mathf.Max(wall.Center.y + wall.HalfHeight - frame.yMax, floor - frame.yMin));
+                centre = wall.Center + wall.Right * x + wall.Normal * 0.005f;
+                centre.y = y;
+                if (Crowded(centre, frame)) continue;
+                _lastWall = best;
+                intoRoom = Quaternion.LookRotation(Flat(wall.Normal), Vector3.up);
+                return size;
             }
 
-            Vector3 fwd = Flat(cam.forward);
-            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
-            fwd = Quaternion.Euler(0f, Random.Range(-70f, 70f), 0f) * fwd.normalized;
-            center = cam.position + fwd * FallbackPortalDistance;
-            center.y = floor + def.PortalBottom + halfH;
-            rot = Quaternion.LookRotation(-fwd, Vector3.up);
+            // Somewhere on the scanned floor, a few steps ahead; what was not scanned may lie behind the real wall.
+            Vector3 ahead = Flat(cam.forward);
+            ahead = ahead.sqrMagnitude < 1e-4f ? Vector3.forward : ahead.normalized;
+            frame = WallBreach.Frame(BreachSize.Floor);
+            Vector3 way = ahead;
+            centre = cam.position + ahead * FloorBreachNear;
+            for (int tries = 0; tries < PlaceTries; tries++)
+            {
+                way = Quaternion.Euler(0f, Random.Range(-65f, 65f), 0f) * ahead;
+                centre = cam.position + way * Random.Range(FloorBreachNear, FloorBreachFar);
+                bool scanned = Physics.Raycast(centre, Vector3.down, out RaycastHit hit, 3f, 1 << Layers.Room, QueryTriggerInteraction.Ignore) &&
+                               hit.normal.y > 0.9f && Mathf.Abs(hit.point.y - floor) < 0.1f;
+                centre.y = floor + 0.005f;
+                if (scanned && !Crowded(centre, frame)) break;
+            }
+            centre.y = floor + 0.005f;
+            intoRoom = Quaternion.LookRotation(Vector3.up, way);
+            return BreachSize.Floor;
+        }
+
+        private bool Crowded(Vector3 centre, Rect frame)
+        {
+            foreach (var b in _breaches) if (b.Touches(centre, frame)) return true;
+            return false;
         }
 
         private void OnEnemyHit(Enemy e, float damage, bool lethal) { }

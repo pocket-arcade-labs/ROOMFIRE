@@ -4096,3 +4096,35 @@ Format: date — decision — why.
        one on a cocking handle follows the handle.
      - Two new sounds, the cover up and the cover shut, start with the movement.
        The length of the reload is the weapon's own, as before.
+140. **2026-12-22 — Drones break through the player's own wall.** The portal was a
+     flat glowing ring. Now cracks run through the wall for 0.75 s with grains and
+     dust, it gives way, pieces of brick and plaster fly into the room and stay on
+     the floor, and the drone walks out of a dark hole.
+     - The wall is only the camera's picture, so the hole is cut out of the
+       picture: one sheet darkens the opening and marks it in the stencil, another
+       writes the wall's depth round it and hides a drone that is still behind.
+       What is inside is drawn only through the opening. The camera's picture is
+       therefore asked for before the opaques. No depth from the phone is needed.
+     - Four holes from `tools/art/fx/breach.py`, one for each kind of drone and one
+       for the floor: broken bricks, the plaster's edge, a pipe, a cable, rubble.
+       They take the room's light and the plaster's colour from the camera, as the
+       bullet marks do (132).
+     - A room where no wall was found, or none with space left, gets a crater in
+       the scanned floor. The spec's portals floating 3 m away (§4) are gone: a hole
+       in the air is not believable.
+     - The hole is real for the game too: marks on the piece of wall that went are
+       taken away, and a shot into the hole reaches the drone in it.
+     - A hole stays 6 s after its last drone, and the next one may use it.
+     - Whatever the wall is really made of, brick shows behind the plaster.
+141. **2026-12-22 — The marksman rifle is rebuilt in parts.** TallowDMR follows the
+     shotgun's way (137): a wooden-stocked rifle of the M14 pattern, aimed through
+     its own peep sight.
+     - 25 parts, 14,186 triangles, 2048 textures; its outline covers 97 % of the
+       photograph's (intersection over union). The operating rod with its handle,
+       the bolt, the magazine and the trigger are parts of their own.
+     - The figure of the walnut is worked out through the solid, so it runs on
+       round edges and into cuts as in real wood.
+     - The aiming point moved 5 mm forward: a hand point was nearer than 0.15 m to
+       the eye when aimed.
+     - Its engraving is the game's name and an invented number (41). The review
+       sheet is `docs/art/turntables/tallowdmr_v2.jpg`.

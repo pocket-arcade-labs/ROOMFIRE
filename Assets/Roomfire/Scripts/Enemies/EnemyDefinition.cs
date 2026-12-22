@@ -19,8 +19,7 @@ namespace Roomfire.Enemies
         [Header("Body")]
         [Tooltip("Collider radius in metres.")] public float Radius = 0.2f;
         [Tooltip("Height of the body centre above the floor (Warden: hover height).")] public float BodyHeight = 0.12f;
-        [Tooltip("Portal height in metres; its bottom edge sits at PortalBottom above the floor.")] public float PortalSize = 0.6f;
-        public float PortalBottom = 0.1f;
+        [Tooltip("Bottom edge above the floor of the hole it knocks through the wall (WallBreach); 0: the hole stands on the floor.")] public float BreachBottom = 0f;
         public int PoolSize = 12;
 
         [Header("Behaviour")]
@@ -42,18 +41,18 @@ namespace Roomfire.Enemies
             {
                 case EnemyKind.Skitter:
                     d.DisplayName = "SKITTER";
-                    d.Radius = 0.16f; d.BodyHeight = 0.1f; d.PortalSize = 0.55f; d.PortalBottom = 0.05f;
+                    d.Radius = 0.16f; d.BodyHeight = 0.1f;
                     d.PoolSize = 12; d.TurnSpeedDeg = 720f; d.AttackRange = 0.45f; d.AttackCooldown = 1.1f;
                     break;
                 case EnemyKind.Warden:
                     d.DisplayName = "WARDEN";
-                    d.Radius = 0.22f; d.BodyHeight = 1.75f; d.PortalSize = 0.8f; d.PortalBottom = 1.35f;
+                    d.Radius = 0.22f; d.BodyHeight = 1.75f; d.BreachBottom = 1.35f;
                     d.PoolSize = 8; d.TurnSpeedDeg = 240f; d.AttackWindup = 0.45f; d.AttackCooldown = 2.4f;
                     d.OrbitRadius = 3f; d.ProjectileSpeed = 3.5f;
                     break;
                 case EnemyKind.Breacher:
                     d.DisplayName = "BREACHER";
-                    d.Radius = 0.38f; d.BodyHeight = 0.75f; d.PortalSize = 1.9f; d.PortalBottom = 0f;
+                    d.Radius = 0.38f; d.BodyHeight = 0.75f;
                     d.PoolSize = 4; d.TurnSpeedDeg = 60f; d.AttackRange = 1.1f; d.AttackWindup = 0.8f; d.AttackCooldown = 2f;
                     break;
             }

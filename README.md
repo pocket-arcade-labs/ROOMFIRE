@@ -12,9 +12,9 @@ over local Wi-Fi.
 | Milestone | Scope | State |
 |---|---|---|
 | 1 Cam Mode | camera, FP weapon, recoil/flash/shells, haptics, audio, HUD, 16:9 clips with a 9:16 export | in progress |
-| 2 Defend the Room | planes, wall portals, 3 enemies, waves, decals | in code, not yet played on a phone |
+| 2 Defend the Room | planes, drones breaking through the walls, 3 enemies, waves, decals | in code, not yet played on a phone |
 | 3 Same-room multiplayer | QR join, image-tracked origin, 8 players, 7 modes | in code, waits for a two-phone test |
-| 4 Progression | 6 weapon classes, XP, scoring, killstreaks, scoreboard | in code, art of four weapons to redo |
+| 4 Progression | 6 weapon classes, XP, scoring, killstreaks, scoreboard | in code, the machine gun's art to redo |
 
 Spec: [docs/ROOMFIRE-spec.md](docs/ROOMFIRE-spec.md) ·
 Decisions: [docs/DECISIONS.md](docs/DECISIONS.md) ·
@@ -48,7 +48,7 @@ Assets/Roomfire/
     Core/         engine-free rules: damage, scoring, respawn, modes, XP (Roomfire.Core)
     Camera/       AR session, light estimation, gyro sway
     Weapons/      weapon runtime, recoil, VFX, shells, audio, haptics
-    Enemies/      PvE enemies, portals, waves
+    Enemies/      PvE enemies, the holes they break in the walls, waves
     Multiplayer/  NGO host/client, QR join, shared origin, pose sync, hit claims
     UI/           HUD and menus (UI Toolkit)
     Recording/    16:9 clip capture, 9:16 export and share

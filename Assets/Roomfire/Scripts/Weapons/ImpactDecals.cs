@@ -130,6 +130,13 @@ namespace Roomfire.Weapons
                 if (_marks[i].Live && _marks[i].On != null && _marks[i].On.IsChildOf(root)) Release(i);
         }
 
+        /// <summary>The wall they were on is gone.</summary>
+        public void ReleaseIn(Roomfire.Enemies.WallBreach hole)
+        {
+            for (int i = 0; i < Capacity; i++)
+                if (_marks[i].Live && (_marks[i].On == null || _marks[i].Plane) && hole.Covers(_marks[i].At)) Release(i);
+        }
+
         /// <summary>Marks on <paramref name="from"/> go over to <paramref name="to"/>, the same part in the same place (a drone's part becoming wreckage).</summary>
         public void Move(Transform from, Transform to)
         {

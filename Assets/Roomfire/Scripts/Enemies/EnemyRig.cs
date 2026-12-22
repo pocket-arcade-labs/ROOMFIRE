@@ -68,7 +68,7 @@ namespace Roomfire.Enemies
             public bool Off;
         }
 
-        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor"), BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly string[] Corners = { "FR", "FL", "BR", "BL" };
 
         private readonly EnemyKind _kind;
@@ -83,11 +83,11 @@ namespace Roomfire.Enemies
         private readonly Gait _gait;
         private readonly Vector3[] _ankle;          // Breacher: ankle over the sole, at rest
         private readonly Vector3 _muzzle;
-        private readonly MaterialPropertyBlock _glow = new MaterialPropertyBlock();
+        private readonly MaterialPropertyBlock _glow = new MaterialPropertyBlock(), _shade = new MaterialPropertyBlock();
 
         private Vector3 _lastPosition, _velocity;
         private Quaternion _lastRotation = Quaternion.identity;
-        private float _turn, _time, _spin, _strike = 10f, _hurt, _lastGlow = -1f, _lastCore = -1f;
+        private float _turn, _time, _spin, _strike = 10f, _hurt, _lastGlow = -1f, _lastCore = -1f, _light = 1f;
         private Spring _push, _tilt;                // body offset (m) and lean (degrees about x, y, z)
         private int _lost;
         private Quaternion _head = Quaternion.identity;
@@ -184,7 +184,22 @@ namespace Roomfire.Enemies
         /// <summary>The gun's mouth in the world; the drone fires from what the player sees.</summary>
         public Vector3 Muzzle => _body.T.TransformPoint(_muzzle - _body.Rest);
 
-        /// <summary>Whole again, for a drone about to come through its portal.</summary>
+        /// <summary>The share of the room's light that reaches it: little while it is still inside the wall. What glows, glows.</summary>
+        public void Shade(float light)
+        {
+            light = Mathf.Clamp01(light);
+            if (light == _light) return;
+            _light = light;
+            Color dim = new Color(light, light, light).gamma;
+            foreach (var p in _parts)
+            {
+                if (p == _sensor || p == _core) continue;
+                if (light < 1f) _shade.SetColor(BaseColorId, p.Renderer.sharedMaterial.GetColor(BaseColorId) * dim);
+                p.Renderer.SetPropertyBlock(light < 1f ? _shade : null);
+            }
+        }
+
+        /// <summary>Whole again, for a drone about to come through the wall.</summary>
         public void Restore(float floorY)
         {
             foreach (var p in _parts)

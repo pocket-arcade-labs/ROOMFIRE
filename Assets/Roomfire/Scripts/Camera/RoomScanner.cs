@@ -223,6 +223,9 @@ namespace Roomfire.CameraRig
                 _virtualRoom = new GameObject("VirtualRoom (editor)");
                 _virtualRoom.transform.SetParent(transform, false);
                 var mat = RuntimeMaterials.Lit("VirtualRoom", new Color(0.32f, 0.31f, 0.29f), 0f, 0.15f);
+                // Like the camera's picture: under everything, without depth, so a drone can break a hole in it.
+                mat.SetFloat("_ZWrite", 0f);
+                mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Background;
                 MakeBox(_virtualRoom.transform, mat, new Vector3(0f, FloorY - 0.05f, 0f), new Vector3(5f, 0.1f, 5f));
                 MakeBox(_virtualRoom.transform, mat, new Vector3(0f, FloorY + 1.3f, 2.5f), new Vector3(5f, 2.6f, 0.1f));
                 MakeBox(_virtualRoom.transform, mat, new Vector3(0f, FloorY + 1.3f, -2.5f), new Vector3(5f, 2.6f, 0.1f));

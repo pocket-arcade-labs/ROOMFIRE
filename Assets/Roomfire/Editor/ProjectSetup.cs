@@ -665,7 +665,35 @@ namespace Roomfire.EditorTools
             if (AssetDatabase.LoadAssetAtPath<GameObject>(plates + ".fbx") == null) Debug.LogError("[ROOMFIRE] " + plates + ".fbx is missing: players lose no armour.");
             else Remap(plates + ".fbx", ("Plates", BakedLit(plates)));
             holder.Plates = AssetDatabase.LoadAssetAtPath<GameObject>(plates + ".fbx");
+            BreachArt(holder, art + "Breach/Breach");
             EditorUtility.SetDirty(holder);
+        }
+
+        /// <summary>
+        /// The breach a drone comes through (tools/art/fx/breach.py, DECISIONS 140): its model and maps, and the
+        /// two sheets that cut it out of the camera's picture. The openings are drawn before the walls round
+        /// them, and both before anything else (BreachMask.shader).
+        /// </summary>
+        private static void BreachArt(ImpactArt holder, string at)
+        {
+            var maps = new[] { ("_BaseMap", at + "_Color.png"), ("_SurfaceMap", at + "_Surface.png") };
+            holder.Breach = EffectMaterial("Breach", "Roomfire/Breach", maps);
+            holder.Breach.SetFloat("_Inside", (float)CompareFunction.Equal);
+            holder.BreachPiece = EffectMaterial("BreachPiece", "Roomfire/Breach", maps);
+            holder.BreachPiece.SetFloat("_Inside", (float)CompareFunction.Always);
+            holder.BreachOpening = EffectMaterial("BreachOpening", "Roomfire/BreachMask");
+            holder.BreachOpening.renderQueue = (int)RenderQueue.Background + 10;
+            holder.BreachOpening.SetFloat("_Dark", (float)ColorWriteMask.All);
+            holder.BreachWall = EffectMaterial("BreachWall", "Roomfire/BreachMask");
+            holder.BreachWall.renderQueue = (int)RenderQueue.Background + 11;
+            holder.BreachWall.SetFloat("_Where", (float)CompareFunction.NotEqual);
+            holder.BreachWall.SetFloat("_Mark", (float)StencilOp.Keep);
+            holder.BreachWall.SetFloat("_Test", (float)CompareFunction.LessEqual);
+            holder.BreachWall.SetFloat("_Depth", 1f);
+            holder.BreachCracks = EffectMaterial("BreachCracks", "Roomfire/BreachCracks");
+            holder.BreachModel = AssetDatabase.LoadAssetAtPath<GameObject>(at + ".fbx");
+            if (holder.BreachModel == null) Debug.LogError("[ROOMFIRE] " + at + ".fbx is missing: drones come out of thin air.");
+            else Remap(at + ".fbx", ("Breach", holder.Breach), ("BreachCracks", holder.BreachCracks));
         }
 
         private static Material EffectMaterial(string name, string shader, params (string Property, string Texture)[] maps)

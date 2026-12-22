@@ -6,6 +6,10 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Drones in Defend the Room break through your own wall: it cracks, bricks and
+  plaster fly into the room and stay on the floor, and the drone comes out of a
+  dark hole you can look and shoot into. With no wall in sight they climb out of
+  the floor.
 - A match starts on 3, 2, 1, GO, seen and heard at the same moment on every
   phone in the room; nobody can fire or score before it.
 - A saved full match carries its kills as chapters.
@@ -40,6 +44,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - The shotgun is rebuilt in separate parts after the real type, and it pumps:
   the forend slides back with your hand on it, the bolt opens, the case flies
   out and the next shell comes up.
+- The marksman rifle is rebuilt in separate parts after the real type, with a
+  walnut stock whose grain runs through the wood, a bolt that moves with its
+  handle and a magazine that comes out.
 - The submachine gun is rebuilt in separate parts after the real type: a bolt you
   can see through the port, a magazine that comes out, and a hand on the
   cocking handle when it ran empty.

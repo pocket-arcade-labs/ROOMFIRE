@@ -1,5 +1,6 @@
 using System;
 using Roomfire.Core;
+using Roomfire.Enemies;
 using UnityEngine;
 
 namespace Roomfire.Weapons
@@ -171,6 +172,7 @@ namespace Roomfire.Weapons
                 if (!Physics.Raycast(origin, dir, out RaycastHit hit, range, _rayMask, QueryTriggerInteraction.Ignore)) Missed?.Invoke(dir);
                 else
                 {
+                    ThroughTheWall(dir, ref hit);
                     // Scanned planes are a guess at the room and take marks only: none ever stands between a shot and a player.
                     if (hit.collider.gameObject.layer == Layers.Room && (_rayMask & Layers.PlayerMask) != 0 &&
                         Physics.Raycast(origin, dir, out RaycastHit player, range, Layers.PlayerMask, QueryTriggerInteraction.Ignore)) hit = player;
@@ -197,6 +199,16 @@ namespace Roomfire.Weapons
 
             Bloom = Mathf.Min(Bloom + Definition.Recoil.Bloom * (IsAiming ? 0.5f : 1f), 6f);
             Fired?.Invoke(ev);
+        }
+
+        /// <summary>Where a drone broke through there is no wall any more: the shot goes on, to a drone that is still in the hole.</summary>
+        private void ThroughTheWall(Vector3 dir, ref RaycastHit hit)
+        {
+            const float past = 0.01f, depth = 1.2f;
+            if (hit.collider.gameObject.layer != Layers.Room || (_rayMask & (1 << Layers.Enemy)) == 0 || !WallBreach.At(hit.point)) return;
+            if (!Physics.Raycast(hit.point + dir * past, dir, out RaycastHit inside, depth, 1 << Layers.Enemy, QueryTriggerInteraction.Ignore)) return;
+            inside.distance += hit.distance + past;
+            hit = inside;
         }
 
         private static bool TryParentHittable(Collider c, out IHittable target)

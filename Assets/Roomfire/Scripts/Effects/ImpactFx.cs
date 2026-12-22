@@ -43,6 +43,9 @@ namespace Roomfire.Effects
 
         /// <summary>The armour a player wears in the game: dark paint, linear, as part of a white wall's light.</summary>
         private static readonly Vector3 Graphite = new Vector3(0.105f, 0.110f, 0.118f);
+        /// <summary>What a wall is made of, the same way: broken plaster, brick and mortar (tools/art/fx/breach.py).</summary>
+        private static readonly Vector3 Gypsum = new Vector3(0.95f, 0.935f, 0.905f), Brick = new Vector3(0.36f, 0.135f, 0.075f), Mortar = new Vector3(0.42f, 0.385f, 0.33f);
+        private static readonly int RoomPlasterId = Shader.PropertyToID("_RoomPlaster"), RoomWhiteId = Shader.PropertyToID("_RoomWhite");
 
         private struct Pellet
         {
@@ -132,7 +135,7 @@ namespace Roomfire.Effects
             var stats = WeaponCatalog.IsValid(shot.WeaponId) ? WeaponCatalog.Get(shot.WeaponId) : default;
             float share = stats.Pellets > 1 ? 0.34f : 1f, scale = Calibre(stats.Class);
             if (_eye == null) _eye = _rig != null ? _rig.WorldCamera : Camera.main;
-            Colour.Refresh();
+            See();
 
             // One ray for the shot, through the crosshair: the thing standing in front of the scanned wall. Only
             // while people are recognised, since to this ray a person is a surface like any other.
@@ -188,9 +191,18 @@ namespace Roomfire.Effects
 
         // ------------------------------------------------------------------ the room
 
+        /// <summary>Takes the room's light from the camera's picture; what is lit by it in a shader (the breach) is told too.</summary>
+        public void See()
+        {
+            Colour.Refresh();
+            Shader.SetGlobalVector(RoomPlasterId, Gypsum * Mathf.Min(Colour.White, 0.92f));
+            Shader.SetGlobalFloat(RoomWhiteId, Colour.White);
+        }
+
         /// <summary>One pellet in the real room: the hole, its chips and dust. The later pellets of a blast raise less.</summary>
         private void Strike(in Pellet p, bool probed, bool mark, float share, float scale, int order)
         {
+            if (WallBreach.At(p.Point)) { Inside(in p, share); return; }
             Vector3 wall = Colour.Centre;
             float white = Colour.White;
             bool plaster = !probed && IsPlaster(p.On, p.Normal);
@@ -220,6 +232,57 @@ namespace Roomfire.Effects
                 float size = Mathf.Lerp(0.004f, 0.015f, Random.value * Random.value) * scale;
                 Chip(_chips, p.Point + p.Normal * 0.01f + Random.insideUnitSphere * 0.012f, way, size,
                      Random.Range(1.3f, 2.4f), under * Random.Range(0.75f, 1.1f));
+            }
+        }
+
+        /// <summary>Into a hole that is there already: brick dust from the dark, and no mark in the air where the wall was.</summary>
+        private void Inside(in Pellet p, float share)
+        {
+            Vector3 at = p.Point + p.Direction * 0.18f;
+            Sounds.At("hard", at, share < 1f ? 0.6f : 0.9f, 0.85f);
+            if (share >= 1f || Random.value < 0.4f)
+                Puff(at, p.Normal * 0.6f + Vector3.up * 0.1f, Random.Range(0.26f, 0.36f), Random.Range(0.8f, 1.2f), Vector3.Lerp(Brick, Mortar, 0.6f) * Colour.White, 0.45f);
+            for (int i = 0; i < Mathf.CeilToInt(4 * share); i++)
+                Chip(_chips, at, (p.Normal + Random.insideUnitSphere * 0.7f) * Random.Range(0.9f, 2.4f), Random.Range(0.006f, 0.016f), Random.Range(1.2f, 2f),
+                     (Random.value < 0.6f ? Brick : Mortar) * (Colour.White * Random.Range(0.8f, 1.2f)));
+        }
+
+        // ------------------------------------------------------------------ the wall gives way (WallBreach)
+
+        /// <summary>A crack opens in the wall, or its broken edge gives: grains run out and a breath of dust.</summary>
+        public void Crumble(Vector3 at, Vector3 normal)
+        {
+            float white = Colour.White;
+            for (int i = 0; i < 3; i++)
+                Chip(_chips, at + Random.insideUnitSphere * 0.02f, normal * Random.Range(0.15f, 0.7f) + Random.insideUnitSphere * 0.3f, Random.Range(0.004f, 0.012f),
+                     Random.Range(1f, 1.8f), Gypsum * (white * Random.Range(0.65f, 0.95f)));
+            Puff(at + normal * 0.05f, normal * 0.25f + Random.insideUnitSphere * 0.1f, Random.Range(0.18f, 0.32f), Random.Range(0.7f, 1.1f), Gypsum * white, 0.38f);
+        }
+
+        /// <summary>
+        /// A drone breaks through: a cloud of plaster dust that rolls into the room off the whole opening, and
+        /// the small stuff that flies with the big pieces. <paramref name="hole"/> looks into the room.
+        /// </summary>
+        public void BreakThrough(Transform hole, Vector2 half)
+        {
+            See();
+            float white = Colour.White, size = Mathf.Sqrt(half.x * half.y), scale = Mathf.Clamp(size / 0.3f, 0.85f, 2f);
+            Vector3 out_ = hole.forward;
+            int puffs = Mathf.RoundToInt(3 + 3 * scale);
+            for (int i = 0; i < puffs; i++)
+            {
+                Vector2 r = Random.insideUnitCircle;
+                Vector3 at = hole.TransformPoint(r.x * half.x * 0.8f, r.y * half.y * 0.8f, 0.05f), aside = hole.TransformDirection(r.x, r.y, 0f);
+                Puff(at, out_ * Random.Range(0.5f, 1.5f) + aside * 0.7f + Vector3.up * 0.1f, Random.Range(0.42f, 0.62f) * scale, Random.Range(1.2f, 2f),
+                     Vector3.Lerp(Gypsum, Mortar * 1.4f, Random.value * 0.5f) * white, 0.62f);
+            }
+            int chips = Mathf.RoundToInt(22 * scale);
+            for (int i = 0; i < chips; i++)
+            {
+                Vector2 r = Random.insideUnitCircle;
+                float kind = Random.value;
+                Chip(_chips, hole.TransformPoint(r.x * half.x, r.y * half.y, 0.03f), (out_ + hole.TransformDirection(r.x, r.y, 0f) * 0.6f + Random.insideUnitSphere * 0.4f) * Random.Range(0.8f, 3.6f),
+                     Mathf.Lerp(0.007f, 0.034f, Random.value * Random.value), Random.Range(1.6f, 3f), (kind < 0.45f ? Gypsum : kind < 0.8f ? Brick : Mortar) * (white * Random.Range(0.75f, 1.1f)));
             }
         }
 
@@ -461,6 +524,7 @@ namespace Roomfire.Effects
             _debris = DebrisField.Create(transform);
             _debris.Smoked += Smoke;
             _debris.Knocked += Knock;
+            See();
             _art = ImpactArt.Load();
             if (_art == null) return;
             if (_art.Plates != null) _plates = _art.Plates.GetComponentsInChildren<MeshFilter>(true);

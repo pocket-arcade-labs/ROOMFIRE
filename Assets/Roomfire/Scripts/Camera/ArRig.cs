@@ -134,6 +134,9 @@ namespace Roomfire.CameraRig
                 CameraManager = camGo.AddComponent<ARCameraManager>();
                 CameraManager.requestedFacingDirection = CameraFacingDirection.World;
                 CameraManager.autoFocusRequested = true;
+                // The picture first: a breach hides what is behind the wall with depth alone, and a picture drawn
+                // after the opaques would leave the wall round it black (BreachMask.shader).
+                CameraManager.requestedBackgroundRenderingMode = CameraBackgroundRenderingMode.BeforeOpaques;
                 CameraManager.requestedLightEstimation =
                     LightEstimation.AmbientIntensity | LightEstimation.AmbientColor |
                     LightEstimation.AmbientSphericalHarmonics | LightEstimation.MainLightDirection |

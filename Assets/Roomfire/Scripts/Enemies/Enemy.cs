@@ -15,9 +15,13 @@ namespace Roomfire.Enemies
     {
         private enum State : byte { Inactive, Emerging, Active, Dying }
 
-        private const float EmergeSeconds = 0.6f;
-        /// <summary>The Breacher walks out of its portal instead of springing out: at 0.6 s its legs would race.</summary>
-        private const float BreacherEmergeSeconds = 1.4f;
+        private const float EmergeSeconds = 0.75f;
+        /// <summary>The Breacher walks out of its hole instead of springing out: any faster and its legs would race.</summary>
+        private const float BreacherEmergeSeconds = 1.6f;
+        /// <summary>It starts this far behind the wall, over its own radius: all of it in the dark (m).</summary>
+        private const float Behind = 0.28f;
+        /// <summary>The share of the room's light that reaches it back there.</summary>
+        private const float DarkBehind = 0.14f;
         /// <summary>The contact shadow goes this fast once the body is in pieces (they have their own).</summary>
         private const float ShadowOutSeconds = 0.12f;
         /// <summary>A shotgun closer than this tears parts off (m), and how much harder it does.</summary>
@@ -38,7 +42,7 @@ namespace Roomfire.Enemies
         private float _punch, _punchAt;
         private Vector3 _emergeFrom, _emergeTo, _knock;
         private Vector3 _portalCenter, _portalForward;
-        private bool _winding;
+        private bool _winding, _fromFloor;
         /// <summary>Contact shadow on the floor (ground kinds only; the Warden hovers at head height).</summary>
         private BlobShadow _shadow;
 
@@ -101,20 +105,36 @@ namespace Roomfire.Enemies
             if (def.Kind != EnemyKind.Warden) _rig.Stepped += foot => _ctx.Fx.Sounds.At(_stepSound, foot);
         }
 
-        /// <summary>Starts emerging from a portal. <paramref name="portalRot"/> faces into the room.</summary>
+        /// <summary>
+        /// Starts to come through a hole in the wall. <paramref name="portalRot"/> looks into the room; out of
+        /// a hole in the floor it looks up, and the drone climbs over the edge nearest the player.
+        /// </summary>
         public void Spawn(Vector3 portalCenter, Quaternion portalRot, float healthScale)
         {
             MaxHealth = _stats.MaxHealth * healthScale;
             Health = MaxHealth;
-            _emergeFrom = portalCenter - portalRot * Vector3.forward * 0.3f;
             Vector3 fwd = portalRot * Vector3.forward;
             _portalCenter = portalCenter;
             _portalForward = fwd;
-            _emergeTo = portalCenter + fwd * (Definition.Radius + 0.35f);
-            if (Kind != EnemyKind.Warden) _emergeTo.y = _ctx.FloorY + Definition.BodyHeight;
-            if (Kind == EnemyKind.Breacher) _emergeFrom.y = _emergeTo.y;
+            _fromFloor = fwd.y > 0.7f;
+            float standing = _ctx.FloorY + Definition.BodyHeight;
+            if (_fromFloor)
+            {
+                Vector3 side = Flat(_ctx.PlayerFeet - portalCenter);
+                fwd = side.sqrMagnitude > 1e-4f ? side.normalized : Vector3.forward;
+                _emergeFrom = portalCenter + Vector3.down * ((Kind == EnemyKind.Breacher ? Definition.BodyHeight : Definition.Radius) + Behind);
+                _emergeTo = portalCenter + fwd * (Definition.Radius + 0.5f);
+                _emergeTo.y = standing;
+            }
+            else
+            {
+                _emergeFrom = portalCenter - fwd * (Definition.Radius + Behind);
+                _emergeTo = portalCenter + fwd * (Definition.Radius + 0.35f);
+                if (Kind != EnemyKind.Warden) _emergeFrom.y = _emergeTo.y = standing;
+            }
             transform.SetPositionAndRotation(_emergeFrom, Quaternion.LookRotation(Flat(fwd), Vector3.up));
-            _rig.Restore(_ctx.FloorY);
+            _rig.Restore(Ground);
+            _rig.Shade(DarkBehind);
             _state = State.Emerging;
             _stateTime = 0f;
             _cooldown = 0.8f;
@@ -206,8 +226,17 @@ namespace Roomfire.Enemies
                     float k = Mathf.Clamp01(_stateTime / (Kind == EnemyKind.Breacher ? BreacherEmergeSeconds : EmergeSeconds));
                     // The light ones spring out and slow down; the Breacher comes at its own pace.
                     float e = Kind == EnemyKind.Breacher ? k : 1f - (1f - k) * (1f - k);
-                    transform.position = Vector3.LerpUnclamped(_emergeFrom, _emergeTo, e);
-                    if (k >= 1f) { _state = State.Active; _stateTime = 0f; }
+                    Vector3 at = Vector3.LerpUnclamped(_emergeFrom, _emergeTo, e);
+                    if (_fromFloor)
+                    {
+                        // Up first, then over the edge.
+                        at = Vector3.Lerp(_emergeFrom, _emergeTo, Mathf.SmoothStep(0f, 1f, (k - 0.35f) / 0.65f));
+                        at.y = Mathf.Lerp(_emergeFrom.y, _emergeTo.y, Mathf.SmoothStep(0f, 1f, k / 0.7f));
+                    }
+                    transform.position = at;
+                    float through = Vector3.Dot(at - _portalCenter, _portalForward);
+                    _rig.Shade(Mathf.Lerp(DarkBehind, 1f, Mathf.InverseLerp(-(Definition.Radius + Behind), _fromFloor ? 0f : Definition.Radius, through)));
+                    if (k >= 1f) { _state = State.Active; _stateTime = 0f; _rig.Shade(1f); }
                     break;
                 case State.Active:
                     _cooldown -= dt;
@@ -224,22 +253,26 @@ namespace Roomfire.Enemies
             Hum(dt);
             _rig.Tick(dt, new EnemyMotion
             {
-                FloorY = _ctx.FloorY, LookAt = _ctx.PlayerHead,
+                FloorY = Ground, LookAt = _ctx.PlayerHead,
                 Windup = _winding ? Mathf.Clamp01(_windup / Mathf.Max(0.01f, Definition.AttackWindup)) : -1f,
             });
         }
 
+        /// <summary>What its feet stand on: the floor, or for one that is still climbing out of it, as far below its body.</summary>
+        private float Ground => _fromFloor && (_state == State.Emerging || _state == State.Inactive) ? Mathf.Min(_ctx.FloorY, transform.position.y - Definition.BodyHeight) : _ctx.FloorY;
+
         /// <summary>
         /// The contact shadow follows the body after it moved this frame: gone while the body is still
-        /// behind the wall, fading in as it comes through, faded with the lift above its walking height,
-        /// and gone once the body is in pieces.
+        /// behind the wall or over its hole, fading in as it comes through, faded with the lift above its
+        /// walking height, and gone once the body is in pieces.
         /// </summary>
         private void LateUpdate()
         {
             if (_shadow == null || _state == State.Inactive) return;
             float fade = 1f;
             if (_state == State.Emerging)
-                fade = Vector3.Dot(transform.position - _portalCenter, _portalForward) / (Definition.Radius + 0.35f);
+                fade = _fromFloor ? Mathf.InverseLerp(0.3f, 0.5f + Definition.Radius, Flat(transform.position - _portalCenter).magnitude)
+                                  : Vector3.Dot(transform.position - _portalCenter, _portalForward) / (Definition.Radius + 0.35f);
             else if (_state == State.Dying) fade = 1f - _stateTime / ShadowOutSeconds;
             float lift = transform.position.y - (_ctx.FloorY + Definition.BodyHeight);
             _shadow.Place(transform, _ctx.FloorY, lift, 1f, fade);

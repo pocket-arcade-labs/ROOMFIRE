@@ -5,11 +5,17 @@ two clear walls. Note device, OS, build, room size and lighting.
 
 ## Scan
 - [ ] Floor and two walls are found within 20 s in a normal room; checks turn on.
-- [ ] START NOW works with only a floor; portals then float 3 m away.
+- [ ] START NOW works with only a floor; drones then climb out of the floor 2–3 m
+      ahead, never behind a real wall.
 - [ ] Scan grid disappears when the run starts; shots still leave marks on walls.
 
-## Enemies and portals
-- [ ] Portals open on real walls at believable heights, 0.75 s before the drone.
+## Enemies and breaches
+- [ ] The wall cracks for 0.75 s, then a hole opens at a believable height and the
+      drone comes out of it. The hole stays on its wall while you walk round it.
+- [ ] No black patch, seam or flicker round the hole; its light and plaster fit the
+      room by day and with a lamp.
+- [ ] A drone still in the hole can be hit. Marks beside the hole stay, and the
+      wall is whole again about 6 s after the last drone.
 - [ ] Skitter reaches your feet and bumps; Warden orbits at head height; Breacher turns slowly.
 - [ ] Warden shots can be sidestepped at 3 m.
 - [ ] Breacher takes visibly less damage from the front, more from the back.

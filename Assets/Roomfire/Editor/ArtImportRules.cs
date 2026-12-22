@@ -72,8 +72,9 @@ namespace Roomfire.EditorTools
         /// 3: the drones' meshes readable (DECISIONS 130).
         /// 4: the impact effects' atlases linear, clamped, with their alpha (DECISIONS 132).
         /// 5: the sounds and the music (DECISIONS 133).
+        /// 6: *_Surface maps are data, *_Color maps keep their alpha (the breach, DECISIONS 140).
         /// </summary>
-        public override uint GetVersion() => 5;
+        public override uint GetVersion() => 6;
 
         /// <summary>
         /// The sounds (tools/audio/make.py) are unpacked when they load, in the background, so a shot starts on
@@ -112,8 +113,8 @@ namespace Roomfire.EditorTools
             string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
             ti.textureType = file.EndsWith("_Normal") ? TextureImporterType.NormalMap : TextureImporterType.Default;
             bool effect = assetPath.StartsWith(EffectsRoot) && assetPath.IndexOf('/', EffectsRoot.Length) < 0;
-            ti.sRGBTexture = !(effect || file.EndsWith("_MetallicSmoothness") || file.EndsWith("_Occlusion") || file.EndsWith("_Normal"));
-            ti.alphaSource = file.EndsWith("_MetallicSmoothness") || (effect && !file.EndsWith("_Normal")) ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
+            ti.sRGBTexture = !(effect || file.EndsWith("_MetallicSmoothness") || file.EndsWith("_Occlusion") || file.EndsWith("_Normal") || file.EndsWith("_Surface"));
+            ti.alphaSource = file.EndsWith("_MetallicSmoothness") || file.EndsWith("_Color") || (effect && !file.EndsWith("_Normal")) ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
             if (effect) ti.wrapMode = TextureWrapMode.Clamp;
             ti.mipmapEnabled = true;
             ti.anisoLevel = 4;
@@ -126,6 +127,7 @@ namespace Roomfire.EditorTools
                 // tools/art/blender/v2/astc.py (shipped_blocks) reads this line for gate v2 and the composer
                 s.format = file.EndsWith("_Normal") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
                 if (effect && file.EndsWith("_Mask")) s.format = TextureImporterFormat.ASTC_4x4; // its depth is walked through
+                if (file.EndsWith("_Surface")) s.format = TextureImporterFormat.ASTC_5x5; // a normal and an occlusion in one
                 ti.SetPlatformTextureSettings(s);
             }
         }

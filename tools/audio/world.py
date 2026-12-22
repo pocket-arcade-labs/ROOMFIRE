@@ -220,7 +220,7 @@ def power_down():
     return placed(at(n + 0.1, [(0, run, 0.8), (n - 0.02, part(r, 0.1, 480, 8000, 0.05), 0.5)]), 0.25)
 
 
-BREAK_AT = 0.72  # WallPortal opens its hole in 0.75 s
+BREAK_AT = 0.72  # WallBreach opens its hole in 0.75 s
 
 
 def breakout():

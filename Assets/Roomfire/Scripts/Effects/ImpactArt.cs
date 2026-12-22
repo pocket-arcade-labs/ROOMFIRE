@@ -22,6 +22,12 @@ namespace Roomfire.Effects
         public Material Chip, Shard;
         /// <summary>One armour plate in pieces, for a player who goes down.</summary>
         public GameObject Plates;
+        /// <summary>The holes drones knock through the wall, and the pieces of it (tools/art/fx/breach.py).</summary>
+        public GameObject BreachModel;
+        /// <summary>Behind the wall, seen through the opening only; and the same for a piece in the room.</summary>
+        public Material Breach, BreachPiece;
+        /// <summary>The two sheets that cut the hole out of the camera's picture, and the cracks round it.</summary>
+        public Material BreachOpening, BreachWall, BreachCracks;
 
         private static ImpactArt _loaded;
 
