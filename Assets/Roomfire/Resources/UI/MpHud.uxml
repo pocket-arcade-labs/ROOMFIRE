@@ -43,7 +43,7 @@
                 </ui:VisualElement>
                 <ui:Button name="mp-start" text="START MATCH" class="rf-cta" />
                 <ui:VisualElement class="rf-cta-row">
-                    <ui:Button name="mp-show-marker" text="SHOW ORIGIN MARKER" class="rf-cta rf-cta--secondary" />
+                    <ui:Button name="mp-show-marker" text="SHOW SYNC CODE" class="rf-cta rf-cta--secondary" />
                     <ui:Button name="mp-close" text="CLOSE ROOM" class="rf-cta rf-cta--secondary" />
                 </ui:VisualElement>
                 <ui:Label name="mp-lobby-note" text="" class="rf-menu-note" />
@@ -86,7 +86,7 @@
                     </ui:VisualElement>
                     <ui:Button name="mp-wait-weapon-next" text="&gt;" class="rf-mp__arrow" />
                 </ui:VisualElement>
-                <ui:Button name="mp-rescan" text="RE-SCAN ORIGIN MARKER" class="rf-cta rf-cta--secondary" />
+                <ui:Button name="mp-rescan" text="SCAN SYNC CODE AGAIN" class="rf-cta rf-cta--secondary" />
                 <ui:Button name="mp-leave" text="LEAVE" class="rf-cta rf-cta--secondary" />
             </ui:VisualElement>
         </ui:VisualElement>

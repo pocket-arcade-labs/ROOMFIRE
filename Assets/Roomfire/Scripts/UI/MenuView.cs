@@ -1,0 +1,95 @@
+using System;
+using Roomfire.Core;
+using Roomfire.UI.V2;
+using Roomfire.Weapons;
+using UnityEngine;
+
+namespace Roomfire.UI
+{
+    /// <summary>
+    /// The v2 menus in the game: one document over the HUD and the match overlay, the saved settings,
+    /// and the switch back to the v1 screens. If the menus throw, they are put away for this run and
+    /// <see cref="TryShow"/> answers false, so each caller shows its own v1 screen instead (DECISIONS 125).
+    /// </summary>
+    public sealed class MenuView : MonoBehaviour
+    {
+        private const string TextPref = "rf.a11y.textsize", MotionPref = "rf.a11y.reducemotion", VolumePref = "rf.audio.volume", HapticsPref = "rf.haptics";
+        private const float LogoWidth = 430f;
+
+        public RfMenu Menu { get; private set; }
+        public bool Ready { get; private set; }
+        public bool Showing => Ready && Menu.Visible;
+        /// <summary>Fills in what Home shows (name, level, weapon, best wave).</summary>
+        public Action<RfMenuState> Profile;
+
+        public void Init(GameConfig config)
+        {
+            var doc = UiDocuments.Add(this, config.PanelSettings, 7, null); // over the multiplayer overlay (6), under the share screen (10)
+            ColorScheme.Attach(doc.rootVisualElement);
+            Menu = new RfMenu(doc.rootVisualElement);
+            var s = Menu.State;
+            RfTheme.FromOs(out var size, out bool still);
+            s.TextSize = (UiTextSize)Mathf.Clamp(PlayerPrefs.GetInt(TextPref, (int)size), 0, 2);
+            s.ReduceMotion = PlayerPrefs.GetInt(MotionPref, still ? 1 : 0) == 1;
+            s.ReduceFlashing = AccessibilitySettings.ReduceFlashing;
+            s.Volume = Mathf.Clamp01(PlayerPrefs.GetFloat(VolumePref, 1f));
+            s.Haptics = PlayerPrefs.GetInt(HapticsPref, 1) == 1;
+            s.Palette = (int)ColorScheme.Preset;
+            AudioListener.volume = s.Volume;
+            Haptics.Enabled = s.Haptics;
+            Menu.SettingsChanged += Save;
+            try
+            {
+                float scale = Mathf.Sqrt(Mathf.Max(1, Screen.width) / 1920f * Mathf.Max(1, Screen.height) / 1080f);
+                s.Logo = Roomfire.Recording.LogoRasterizer.Render(Mathf.RoundToInt(LogoWidth * scale));
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e); // the menus work without it
+            }
+            Ready = true;
+        }
+
+        private void Save()
+        {
+            var s = Menu.State;
+            PlayerPrefs.SetInt(TextPref, (int)s.TextSize);
+            PlayerPrefs.SetInt(MotionPref, s.ReduceMotion ? 1 : 0);
+            PlayerPrefs.SetFloat(VolumePref, s.Volume);
+            PlayerPrefs.SetInt(HapticsPref, s.Haptics ? 1 : 0);
+            AudioListener.volume = s.Volume;
+            Haptics.Enabled = s.Haptics;
+            if (AccessibilitySettings.ReduceFlashing != s.ReduceFlashing) AccessibilitySettings.ReduceFlashing = s.ReduceFlashing;
+            if ((int)ColorScheme.Preset != s.Palette) ColorScheme.SetPreset((ColorPreset)s.Palette);
+        }
+
+        /// <summary>Shows a menu screen; false when the menus are not available and the caller's own screen should show.</summary>
+        public bool TryShow(string id)
+        {
+            if (!Ready) return false;
+            try
+            {
+                if (id == RfMenu.Home) Profile?.Invoke(Menu.State);
+                Menu.Show(id);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                Ready = false;
+                gameObject.SetActive(false);
+                return false;
+            }
+        }
+
+        public void Hide()
+        {
+            if (Showing) Menu.Hide();
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) PlayerPrefs.Save();
+        }
+    }
+}

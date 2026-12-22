@@ -8,7 +8,7 @@
                 <ui:Label text="PAUSED" class="rf-title" />
                 <ui:Label name="pause-note" text="" class="rf-pause__note" />
                 <ui:Button name="pause-resume" text="RESUME" class="rf-cta" />
-                <ui:Button name="pause-reanchor" text="RE-SCAN ORIGIN MARKER" class="rf-cta rf-cta--secondary" />
+                <ui:Button name="pause-reanchor" text="SCAN SYNC CODE AGAIN" class="rf-cta rf-cta--secondary" />
                 <ui:Button name="pause-palette" text="COLOURS: STANDARD" class="rf-cta rf-cta--secondary" />
                 <ui:Button name="pause-leave" text="LEAVE" class="rf-cta rf-cta--secondary" />
             </ui:VisualElement>

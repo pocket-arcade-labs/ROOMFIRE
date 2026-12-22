@@ -3,6 +3,7 @@
     "rootNamespace": "Roomfire",
     "references": [
         "Roomfire.Core",
+        "Roomfire.UI.V2",
         "Unity.InputSystem",
         "Unity.XR.ARFoundation",
         "Unity.XR.ARSubsystems",

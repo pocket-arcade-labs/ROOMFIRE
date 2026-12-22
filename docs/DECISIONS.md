@@ -3846,3 +3846,17 @@ Format: date — decision — why.
      in tools/ but has not been re-exported. The edits of the review round
      that was cut short were set aside, not committed. From now on, each
      asset gets at most one review round before it goes to the device.
+125. **2026-12-22 — The v2 menus run the game.** One document (`MenuView`,
+     sorting order 7) holds one `RfShell` with the real screens: play safe,
+     Home, play with friends, scan, lobby, modes, armoury, settings,
+     licences, pause and results (`Scripts/UI/V2/Menu`). They are views:
+     every choice is an event, and `HudController`, `MpHud` and `PauseSheet`
+     keep their APIs and hand their screens over. The v1 versions stay in
+     those documents as the fallback: if the menus fail to start or throw,
+     they are put away for that run and the v1 screen shows. The match HUD,
+     the sync code screen and the death panel are still v1. Screens show
+     only what the game does today, so the mocks' team balance, finishes,
+     streak tab, face consent and "tonight" score are left out. The weapon
+     picked in the armoury is the loadout in every mode, Cam Mode and Defend
+     the Room included. The origin marker is called "sync code" in the UI.
+     Armoury pictures are side renders of the exported game models.

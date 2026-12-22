@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Roomfire.UI.V2;
 
 namespace Roomfire.UI
 {
@@ -10,7 +11,7 @@ namespace Roomfire.UI
     {
         public string Name;
         public Roomfire.Core.Team Team;
-        public bool IsLocal;
+        public bool IsLocal, IsHost;
         public int Kills, Deaths, Score;
     }
 
@@ -62,7 +63,69 @@ namespace Roomfire.UI
         public PlayerTagLayer Tags => _tags;
         /// <summary>Damage arcs toward attackers and the edge flash; ticked by the flow with the camera.</summary>
         public DamageArcs Damage => _damage;
-        public string PlayerName => _name.value;
+        public string PlayerName => _menu != null && _menu.Ready ? _menu.Menu.State.PlayerName : _name.value;
+
+        private MenuView _menu;
+        /// <summary>A mode was picked by name (v2 menus).</summary>
+        public event Action<Roomfire.Core.GameModeKind> ModePicked;
+        /// <summary>A weapon was picked by id (v2 menus).</summary>
+        public event Action<int> WeaponPicked;
+
+        /// <summary>
+        /// Shows home, the lobby, scanning, the wait and the results on the v2 menus. The marker and the
+        /// match stay here, and so do this document's own versions of the others, as the fallback.
+        /// </summary>
+        public void UseMenu(MenuView menu)
+        {
+            _menu = menu;
+            var m = menu.Menu;
+            m.HostRequested += () => HostRequested?.Invoke();
+            m.JoinRequested += () => JoinRequested?.Invoke();
+            m.MarkerRequested += () => ShowMarkerRequested?.Invoke();
+            m.StartRequested += () => StartRequested?.Invoke();
+            m.RescanRequested += () => RescanRequested?.Invoke();
+            m.LeaveRoomRequested += () => LeaveRequested?.Invoke();
+            m.AgainRequested += () => AgainRequested?.Invoke();
+            m.RecapRequested += () => RecapRequested?.Invoke();
+            m.ModePicked += k => ModePicked?.Invoke(k);
+            m.WeaponPicked += id => WeaponPicked?.Invoke(id);
+            m.BackRequested += id =>
+            {
+                if (id == RfMenu.Scan) ScanCancelRequested?.Invoke();
+                else BackRequested?.Invoke();
+            };
+        }
+
+        private static string MenuScreen(Screen s)
+        {
+            switch (s)
+            {
+                case Screen.Home: return RfMenu.Friends;
+                case Screen.Lobby:
+                case Screen.Wait: return RfMenu.Lobby;
+                case Screen.Scan: return RfMenu.Scan;
+                case Screen.Over: return RfMenu.Results;
+                default: return null;
+            }
+        }
+
+        // The menus' copy of what the setters below wrote; drawn when one of these screens is up.
+        private void Sync(Action<RfMenuState> write)
+        {
+            if (_menu == null || !_menu.Ready) return;
+            write(_menu.Menu.State);
+            if (_menu.Menu.Flow != null && _menu.Menu.Flow == MenuScreen(Current)) _menu.Menu.Refresh();
+        }
+
+        private static void Copy(RfMenuState s, IReadOnlyList<MpRosterEntry> rows)
+        {
+            s.Players.Clear();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var r = rows[i];
+                s.Players.Add(new RfMenuPlayer { Name = r.Name, Team = r.Team, IsLocal = r.IsLocal, IsHost = r.IsHost, Kills = r.Kills, Deaths = r.Deaths, Score = r.Score });
+            }
+        }
 
         public event Action HostRequested, JoinRequested, BackRequested;
         public event Action<int> ModeStepRequested;
@@ -193,13 +256,25 @@ namespace Roomfire.UI
         public void Show(Screen s)
         {
             Current = s;
-            Set(_home, s == Screen.Home);
-            Set(_lobby, s == Screen.Lobby);
+            string id = MenuScreen(s);
+            bool v2 = false;
+            if (_menu != null)
+            {
+                if (id != null)
+                {
+                    if (s == Screen.Lobby || s == Screen.Wait) _menu.Menu.State.IsHost = s == Screen.Lobby;
+                    if (s == Screen.Scan) _menu.Menu.State.IsHost = false; // only guests scan
+                    v2 = _menu.TryShow(id);
+                }
+                else if (s != Screen.None || (_menu.Menu.Flow != RfMenu.Home && _menu.Menu.Flow != RfMenu.Safety)) _menu.Hide();
+            }
+            Set(_home, !v2 && s == Screen.Home);
+            Set(_lobby, !v2 && s == Screen.Lobby);
             Set(_marker, s == Screen.Marker);
-            Set(_scan, s == Screen.Scan);
-            Set(_wait, s == Screen.Wait);
+            Set(_scan, !v2 && s == Screen.Scan);
+            Set(_wait, !v2 && s == Screen.Wait);
             Set(_match, s == Screen.Match);
-            Set(_over, s == Screen.Over);
+            Set(_over, !v2 && s == Screen.Over);
             if (s != Screen.Match)
             {
                 Set(_dead, false);
@@ -211,7 +286,7 @@ namespace Roomfire.UI
             // camera scan pass touches through.
             _root.pickingMode = PickingMode.Ignore;
             _safe.SetBackdrop(s == Screen.Marker ? SafeArea.BackdropLight
-                : s == Screen.Home || s == Screen.Lobby || s == Screen.Wait || s == Screen.Over ? SafeArea.Backdrop
+                : !v2 && (s == Screen.Home || s == Screen.Lobby || s == Screen.Wait || s == Screen.Over) ? SafeArea.Backdrop
                 : null);
             if (s == Screen.Match)
             {
@@ -250,6 +325,7 @@ namespace Roomfire.UI
         {
             _name.SetValueWithoutNotify(name);
             _homeNote.text = note;
+            Sync(m => { m.PlayerName = name; m.FriendsNote = note; });
             Show(Screen.Home);
         }
 
@@ -258,18 +334,35 @@ namespace Roomfire.UI
             _qr.style.backgroundImage = new StyleBackground(qr);
             _code.text = "ROOM " + code;
             _lobbyNote.text = "";
+            Sync(m => { m.JoinQr = qr; m.RoomCode = code; m.RoomNote = ""; });
             Show(Screen.Lobby);
         }
 
-        public void SetHomeNote(string text) => _homeNote.text = text;
-        public void SetLobbyNote(string text) => _lobbyNote.text = text;
-        public void SetMode(string text) => _mode.text = text;
+        public void SetHomeNote(string text)
+        {
+            _homeNote.text = text;
+            Sync(m => m.FriendsNote = text);
+        }
+        public void SetLobbyNote(string text)
+        {
+            _lobbyNote.text = text;
+            Sync(m => m.RoomNote = text);
+        }
+
+        /// <summary>Host: the sync code was shown once, and why the match cannot start yet (null when it can).</summary>
+        public void SetStart(bool markerShown, string blocked) => Sync(m => { m.MarkerShown = markerShown; m.StartBlocked = blocked; });
+        public void SetMode(string text, Roomfire.Core.GameModeKind mode)
+        {
+            _mode.text = text;
+            Sync(m => m.Mode = mode);
+        }
         public void SetStartEnabled(bool on) => _start.SetEnabled(on);
 
         public void SetRoster(IReadOnlyList<MpRosterEntry> players)
         {
             Fill(_players, players);
             Fill(_waitPlayers, players);
+            Sync(m => Copy(m, players));
         }
 
         /// <summary>
@@ -336,18 +429,28 @@ namespace Roomfire.UI
         {
             _scanTitle.text = title;
             _scanText.text = text;
+            Sync(m => { m.ScanTitle = title; m.ScanText = text; });
             Show(Screen.Scan);
         }
 
-        public void SetScanText(string text) => _scanText.text = text;
+        public void SetScanText(string text)
+        {
+            _scanText.text = text;
+            Sync(m => m.ScanText = text);
+        }
 
         public void ShowWait(string text)
         {
             _waitText.text = text;
+            Sync(m => m.RoomNote = text);
             Show(Screen.Wait);
         }
 
-        public void SetWaitText(string text) => _waitText.text = text;
+        public void SetWaitText(string text)
+        {
+            _waitText.text = text;
+            Sync(m => m.RoomNote = text);
+        }
 
         // ------------------------------------------------------------------ match
 
@@ -525,6 +628,15 @@ namespace Roomfire.UI
                                ColorScheme.Modifier(r.Team, viewer)));
             }
             _overRecap.EnableInClassList("rf-hidden", !recap);
+            Sync(m =>
+            {
+                m.ResultTitle = title;
+                m.ResultMvp = mvp.Replace("MVP", "").Trim();
+                m.ResultXp = xp;
+                m.LevelProgress = levelProgress;
+                m.HasRecap = recap;
+                Copy(m, rows);
+            });
             Show(Screen.Over);
         }
 

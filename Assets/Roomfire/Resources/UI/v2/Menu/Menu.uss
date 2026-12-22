@@ -1,0 +1,110 @@
+/* The game's menu screens (Scripts/UI/V2/Menu). Tokens, type and controls come from the v2 sheets;
+   this file only places them. Spans: 154k - 32 on the 1816 content width. */
+.rf-menu-body { position: absolute; }
+.rf-menu-bar { position: absolute; height: 128px; flex-direction: row; align-items: stretch; }
+.rf-menu-bar .rf-notice { margin-right: 32px; }
+.rf-menu-bar__btn { margin-right: 32px; min-width: 276px; }
+.rf-menu-grow { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.rf-menu-row { flex-direction: row; align-items: center; }
+.rf-menu-cols { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.rf-menu-wrap { flex-direction: row; flex-wrap: wrap; }
+.rf-menu-gap8 { margin-top: 8px; }
+.rf-menu-gap24 { margin-top: 24px; }
+.rf-menu-foot { margin-top: auto; }
+.rf-menu-scroll { flex-grow: 1; flex-shrink: 1; }
+.rf-menu-detail { padding: 24px 28px; }
+.rf-menu-render { flex-grow: 1; flex-shrink: 1; min-height: 0; margin: 16px 0; -unity-background-scale-mode: scale-to-fit; }
+
+/* safety */
+.rf-menu-safety { flex-direction: row; flex-wrap: wrap; padding: 32px 32px 0 32px; }
+.rf-menu-safety__row { width: 50%; flex-direction: row; align-items: flex-start; padding-right: 32px; margin-bottom: 40px; }
+.rf-menu-safety__icon { margin-right: 24px; flex-shrink: 0; }
+
+/* home */
+.rf-menu-home__top { flex-direction: row; align-items: center; height: 96px; margin-bottom: 32px; flex-shrink: 0; }
+.rf-menu-home__logo { width: 430px; height: 96px; -unity-background-scale-mode: scale-to-fit; margin-right: auto; }
+.rf-menu-home__me { flex-direction: row; align-items: center; margin-right: 32px; }
+.rf-menu-home__mecol { width: 400px; margin-left: 24px; }
+.rf-menu-home__main { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.rf-menu-home__kit { width: 1046px; margin-right: 32px; padding: 32px; }
+.rf-menu-home__kithd { flex-direction: row; align-items: flex-start; }
+.rf-menu-home__ways { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.rf-menu-way { flex-grow: 1; margin-bottom: 24px; }
+.rf-menu-way:last-child { margin-bottom: 0; }
+
+/* friends */
+.rf-menu-friends__name { padding: 0 32px; margin-bottom: 32px; }
+.rf-menu-friends__ways { flex-direction: row; margin-right: -32px; }
+.rf-menu-friends__way { flex-grow: 1; flex-basis: 0; margin-right: 32px; padding: 32px; min-height: 300px; }
+.rf-menu-friends__note { margin-top: 32px; }
+
+/* scan */
+.rf-menu-scan { flex-grow: 1; align-items: center; justify-content: center; }
+.rf-menu-scan .rf-icon { width: 420px; height: 420px; }
+
+/* lobby */
+.rf-menu-lobby { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.rf-menu-lobby__join { width: 430px; margin-right: 32px; padding: 24px; }
+.rf-menu-lobby__paper { background-color: #FFFFFF; border-radius: 6px; padding: 16px; width: 382px; height: 382px; }
+.rf-menu-lobby__qr { flex-grow: 1; -unity-background-scale-mode: scale-to-fit; }
+.rf-menu-lobby__room { flex-grow: 1; flex-shrink: 1; min-width: 0; margin-right: 32px; padding: 24px; }
+.rf-menu-lobby__hd { margin-bottom: 16px; }
+.rf-menu-lobby__players { flex-direction: row; flex-wrap: wrap; margin-right: -16px; }
+.rf-menu-lobby__side { width: 584px; }
+.rf-menu-lobby__card { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; padding: 20px 24px; margin-bottom: 24px; }
+.rf-menu-lobby__card:last-child { margin-bottom: 0; }
+.rf-menu-lobby__modeicon { margin-right: 24px; flex-shrink: 0; }
+.rf-menu-player {
+    width: 48%; height: 96px; margin-right: 2%; margin-bottom: 16px; padding: 0 20px; flex-direction: row; align-items: center;
+    background-color: var(--rf-s2); border-radius: var(--rf-r); border-width: 2px; border-color: rgba(0, 0, 0, 0);
+}
+.rf-menu-player--you { border-color: var(--rf-ink); }
+.rf-menu-player__name { flex-grow: 1; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rf-menu-player .rf-tag { margin-left: 12px; }
+
+/* modes: 4 cards a row, 3 at the larger text sizes */
+.rf-menu-modes__grid { width: 1216px; margin-right: 32px; flex-shrink: 0; }
+.rf-menu-modes__grid .rf-mode { margin-right: 16px; margin-bottom: 16px; }
+
+/* armoury */
+.rf-menu-armoury__grid { width: 594px; margin-right: 32px; flex-shrink: 0; }
+.rf-menu-armoury__grid .rf-weapon { margin-right: 16px; margin-bottom: 16px; }
+.rf-text--l .rf-menu-armoury__grid, .rf-text--xl .rf-menu-armoury__grid { width: 408px; }
+.rf-menu-armoury__stats { width: 430px; margin-left: 32px; justify-content: space-between; }
+.rf-menu-armoury__stats .rf-stat { margin-bottom: 0; }
+
+/* settings */
+.rf-menu-settings { flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.rf-menu-settings__four .rf-lrow__ctl { width: 738px; }
+
+/* pause */
+.rf-menu-pause { width: 892px; }
+.rf-menu-pause .rf-menu-way { flex-grow: 0; min-height: 128px; }
+
+/* results */
+.rf-menu-results__title { margin-bottom: 16px; flex-shrink: 0; }
+.rf-menu-results__board { flex-grow: 1; flex-shrink: 1; min-width: 0; margin-right: 32px; padding: 8px 0; }
+.rf-menu-results__rows { flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.rf-menu-results__side { width: 584px; }
+.rf-menu-results__xp { white-space: normal; }
+.rf-menu-result { flex-direction: row; align-items: center; height: 72px; padding: 0 24px; flex-shrink: 0; border-width: 2px; border-color: rgba(0, 0, 0, 0); border-radius: var(--rf-r); }
+.rf-menu-result--head { padding-left: 72px; }
+.rf-menu-result.rf-menu-player--you { border-color: var(--rf-ink); }
+.rf-menu-result__mark { margin-right: 16px; flex-shrink: 0; }
+.rf-menu-result__name { flex-grow: 1; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rf-menu-result__num { width: 120px; -unity-text-align: middle-right; }
+.rf-menu-result__num--wide { width: 180px; }
+
+/* the player's colour set (ColorScheme puts the class on the document root); values as in UI/Tokens.uss */
+.rf-palette--protan .rf-v2 {
+    --rf-ally: rgb(86, 180, 233);
+    --rf-enemy: rgb(240, 228, 66);
+}
+.rf-palette--deutan .rf-v2 {
+    --rf-ally: rgb(86, 180, 233);
+    --rf-enemy: rgb(240, 228, 66);
+}
+.rf-palette--tritan .rf-v2 {
+    --rf-ally: rgb(64, 196, 200);
+    --rf-enemy: rgb(250, 130, 170);
+}

@@ -86,6 +86,23 @@ namespace Roomfire
                 Hud.ScreenShown += s => BootDiagnostics.GameHudShowing(s == UiScreen.Hud);
                 Hud.Init(Config, Input, Rig != null ? Rig.WorldCamera : null);
             });
+            // Before the notice, which shows on it; without it the HUD document's own notice and menu show.
+            if (Hud != null)
+                Stage("menus", () =>
+                {
+                    var menu = View<MenuView>("Menus");
+                    menu.Init(Config);
+                    menu.Profile = s =>
+                    {
+                        MpFlow.FillProfile(s, Config.DefaultWeaponId);
+                        s.BestWave = PlayerPrefs.GetInt(PveDirector.BestWaveKey, 0);
+                    };
+                    menu.Menu.SafetyAccepted += () => Hud.Show(UiScreen.Menu);
+                    menu.Menu.CamRequested += EnterCamMode;
+                    menu.Menu.PveRequested += EnterPve;
+                    menu.Menu.FriendsRequested += EnterMp;
+                    Hud.MenuView = menu;
+                });
             // Its own stage: if part of the HUD failed to build, the notice may still show.
             if (Hud != null)
                 Stage("safety notice", () =>
@@ -160,6 +177,7 @@ namespace Roomfire
                 NeedPart(PostMatch, "the post-match flow");
                 var mpHud = View<MpHud>("MpHud");
                 mpHud.Init(Config);
+                if (Hud.MenuView != null) mpHud.UseMenu(Hud.MenuView);
                 var mp = Part<MpFlow>("Multiplayer");
                 mp.Init(Config, Rig, Weapon, mpHud, PostMatch);
                 mp.ExitRequested += ShowMenu;
@@ -171,6 +189,7 @@ namespace Roomfire
             {
                 var pause = View<PauseSheet>("PauseSheet");
                 pause.Init(Config);
+                if (Hud.MenuView != null) pause.UseMenu(Hud.MenuView);
                 pause.Closed += () => Time.timeScale = 1f;
                 pause.ReanchorRequested += () => { if (Mp != null) Mp.Reanchor(); };
                 pause.LeaveConfirmed += LeaveFromPause;
@@ -314,10 +333,18 @@ namespace Roomfire
         private void ShowCamMode()
         {
             if (Missing(Weapon, "The weapon")) return;
+            EquipLoadout();
             Weapon.gameObject.SetActive(true);
             Hud.SetModeLabel("CAM MODE");
             Hud.SetRecordButtonVisible(true);
             Hud.Show(UiScreen.Hud);
+        }
+
+        /// <summary>The solo modes play with the weapon picked in the armoury.</summary>
+        private void EquipLoadout()
+        {
+            var def = Config.GetWeapon(MpFlow.SavedWeapon(Config.DefaultWeaponId));
+            if (def != null && Weapon.Controller.Definition != def) Weapon.Equip(def);
         }
 
         private void EnterPve()
@@ -339,6 +366,7 @@ namespace Roomfire
             }
             OnCameraAnswer(true);
             if (Missing(Pve, "Defend the Room")) return;
+            EquipLoadout();
             Weapon.gameObject.SetActive(true);
             Hud.SetModeLabel("DEFEND THE ROOM");
             Hud.SetRecordButtonVisible(false);
@@ -394,7 +422,7 @@ namespace Roomfire
             {
                 if (!Mp.InMatch) return;
                 options.Note = "The match keeps running while this is open.";
-                options.ReanchorLabel = Mp.IsHost ? "SHOW ORIGIN MARKER" : "RE-SCAN ORIGIN MARKER";
+                options.ReanchorLabel = Mp.IsHost ? "SHOW SYNC CODE" : "SCAN SYNC CODE AGAIN";
                 options.LeaveTitle = "LEAVE THE MATCH?";
                 options.LeaveText = Mp.IsHost
                     ? "You are hosting. Leaving closes the room and ends the match for everyone."

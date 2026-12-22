@@ -1,4 +1,5 @@
 using System;
+using Roomfire.UI.V2;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -33,6 +34,16 @@ namespace Roomfire.UI
         private Button _reanchor, _palette;
 
         public bool IsOpen { get; private set; }
+
+        private MenuView _menu;
+        /// <summary>Shows the pause on the v2 menus; this document's own sheet stays as the fallback.</summary>
+        public void UseMenu(MenuView menu)
+        {
+            _menu = menu;
+            menu.Menu.ResumeRequested += Close;
+            menu.Menu.ReanchorRequested += () => { Close(); ReanchorRequested?.Invoke(); };
+            menu.Menu.LeaveMatchRequested += () => { Close(); LeaveConfirmed?.Invoke(); };
+        }
 
         /// <summary>The sheet closed, whichever way (resume, re-anchor, leave or <see cref="Close"/>).</summary>
         public event Action Closed;
@@ -83,6 +94,19 @@ namespace Roomfire.UI
 
         public void Open(in PauseOptions options)
         {
+            if (_menu != null)
+            {
+                var s = _menu.Menu.State;
+                s.PauseNote = options.Note;
+                s.ReanchorLabel = options.ReanchorLabel;
+                s.LeaveTitle = options.LeaveTitle;
+                s.LeaveText = options.LeaveText;
+                if (_menu.TryShow(RfMenu.Pause))
+                {
+                    IsOpen = true;
+                    return;
+                }
+            }
             SetText(_note, options.Note);
             _reanchor.EnableInClassList("rf-hidden", string.IsNullOrEmpty(options.ReanchorLabel));
             if (!string.IsNullOrEmpty(options.ReanchorLabel)) _reanchor.text = options.ReanchorLabel;
@@ -99,6 +123,8 @@ namespace Roomfire.UI
         {
             if (!IsOpen) return;
             IsOpen = false;
+            // Only its own screen: results or Home may already have taken over.
+            if (_menu != null && _menu.Menu.Flow == RfMenu.Pause) _menu.Hide();
             _pause.AddToClassList("rf-hidden");
             _safe.SetBackdrop(null);
             Closed?.Invoke();

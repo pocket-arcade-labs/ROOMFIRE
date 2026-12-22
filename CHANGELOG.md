@@ -6,6 +6,10 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- New menus in the game: play safe, Home, play with friends, lobby, modes,
+  armoury with real weapon numbers, settings (volume, team colours, text
+  size, reduce flashing, vibration, reduce motion, licences), pause and
+  results. The weapon you pick is used in every mode.
 - First-person hands: gloved tactical hands with forearm sleeves, rigged
   and textured (Art/Hands/FPHands), with a solved grip for each of the six
   weapons (gun hand on the grip with the trigger finger on the trigger,

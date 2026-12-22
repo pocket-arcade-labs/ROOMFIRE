@@ -1,5 +1,6 @@
 using System;
 using Roomfire.Core;
+using Roomfire.UI.V2;
 using Roomfire.Weapons;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -178,12 +179,18 @@ namespace Roomfire.UI
             el.RegisterCallback<PointerCancelEvent>(_ => el.RemoveFromClassList("rf-button--pressed"));
         }
 
+        /// <summary>The v2 menus, or null when they did not start: the notice and menu in this document show then.</summary>
+        public MenuView MenuView { get; set; }
+
         public void Show(UiScreen s)
         {
-            Set(_safety, s == UiScreen.Safety);
-            Set(_menu, s == UiScreen.Menu);
+            bool v2 = MenuView != null && (s == UiScreen.Safety || s == UiScreen.Menu)
+                && MenuView.TryShow(s == UiScreen.Safety ? RfMenu.Safety : RfMenu.Home);
+            if (s == UiScreen.Hud && MenuView != null) MenuView.Hide();
+            Set(_safety, !v2 && s == UiScreen.Safety);
+            Set(_menu, !v2 && s == UiScreen.Menu);
             Set(_hud, s == UiScreen.Hud);
-            _safe.SetBackdrop(s == UiScreen.Safety || s == UiScreen.Menu ? SafeArea.Backdrop : null);
+            _safe.SetBackdrop(!v2 && (s == UiScreen.Safety || s == UiScreen.Menu) ? SafeArea.Backdrop : null);
             // In play a toast is one line (Hud.uss); menu notes may wrap.
             _toast.EnableInClassList("rf-toast--line", s == UiScreen.Hud);
             if (s != UiScreen.Hud) ReleaseFire(_firePointer);
@@ -219,6 +226,11 @@ namespace Roomfire.UI
 
         public void ShowToast(string text, float seconds = 2.5f)
         {
+            if (MenuView != null && MenuView.Showing)
+            {
+                MenuView.Menu.Toast(text);
+                return;
+            }
             _toastText.text = text;
             Set(_toast, true);
             _toastUntil = Time.unscaledTime + seconds;

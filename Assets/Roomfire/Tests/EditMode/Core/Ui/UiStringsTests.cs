@@ -79,12 +79,16 @@ namespace Roomfire.Tests
 
             var key = new Regex("\"([a-z][a-z0-9_]*(?:\\.[a-z0-9_]+)+)\"");
             int used = 0;
-            foreach (var file in Directory.GetFiles(controls, "*.cs"))
+            foreach (var file in Directory.GetFiles(controls, "*.cs", SearchOption.AllDirectories))
                 foreach (System.Text.RegularExpressions.Match m in key.Matches(File.ReadAllText(file)))
                 {
                     used++;
                     Assert.IsTrue(table.Has(m.Groups[1].Value), $"{Path.GetFileName(file)} uses {m.Groups[1].Value}, which en.txt lacks");
                 }
+            // built from a prefix in RfMenuModes
+            foreach (var mode in new[] { "tdm", "ffa", "dom", "ctf", "kc", "snd", "gun" })
+                foreach (var part in new[] { ".name", ".goal", ".about" })
+                    Assert.IsTrue(table.Has("modes." + mode + part), "en.txt lacks modes." + mode + part);
             Assert.That(used, Is.GreaterThanOrEqualTo(10), "the controls stopped using keyed strings");
         }
     }

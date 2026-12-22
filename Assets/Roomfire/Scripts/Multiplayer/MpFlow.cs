@@ -60,7 +60,8 @@ namespace Roomfire.Multiplayer
         private State _state;
         private int _modeIndex;
         private float _connectStarted;
-        private int _equippedId;
+        /// <summary>What the rig holds now: Cam Mode and Defend the Room equip the loadout too, so it is read, not tracked.</summary>
+        private int EquippedId => _weapon.Controller.Definition != null ? _weapon.Controller.Definition.Id : 0;
         private MatchRules _rules;
         private GameModeKind _rulesMode = (GameModeKind)255;
         private readonly List<MpRosterEntry> _roster = new List<MpRosterEntry>(NetSession.MaxPlayers);
@@ -102,7 +103,6 @@ namespace Roomfire.Multiplayer
             _rig = rig;
             _weapon = weapon;
             _hud = hud;
-            _equippedId = config.DefaultWeaponId;
             _confirmAudio = HitConfirmAudio.Create(transform);
 
             var sessionGo = new GameObject("NetSession");
@@ -166,6 +166,8 @@ namespace Roomfire.Multiplayer
             _weaponId = PlayerPrefs.GetInt(WeaponPref, config.DefaultWeaponId);
             if (!WeaponCatalog.IsValid(_weaponId)) _weaponId = WeaponCatalog.CorvinRifle;
             _hud.WeaponStepRequested += StepWeapon;
+            _hud.WeaponPicked += PickWeapon;
+            _hud.ModePicked += k => StepMode(System.Array.IndexOf(Modes, k) - _modeIndex);
             _hud.StreakRequested += k => { if (_match != null && _state == State.Match) _match.UseStreak(k); };
             _hud.InteractHeld += held => { if (_match != null) _match.SetInteract(held); };
             ShowWorldMarks(false);
@@ -188,7 +190,14 @@ namespace Roomfire.Multiplayer
         private void StepWeapon(int delta)
         {
             int n = WeaponCatalog.MorrowLmg - WeaponCatalog.WaspSidearm + 1;
-            _weaponId = WeaponCatalog.WaspSidearm + ((_weaponId - WeaponCatalog.WaspSidearm + delta) % n + n) % n;
+            PickWeapon(WeaponCatalog.WaspSidearm + ((_weaponId - WeaponCatalog.WaspSidearm + delta) % n + n) % n);
+        }
+
+        /// <summary>The loadout, in every mode; kept on this phone.</summary>
+        private void PickWeapon(int id)
+        {
+            if (!WeaponCatalog.IsValid(id)) return;
+            _weaponId = id;
             PlayerPrefs.SetInt(WeaponPref, _weaponId);
             _hud.SetWeapon(WeaponName(_weaponId), ClassName(_weaponId));
             if (_match != null) _match.SetLoadout(_weaponId);
@@ -256,7 +265,7 @@ namespace Roomfire.Multiplayer
             _reanchoring = false;
             _weapon.Controller.InfiniteReserve = true;
             _weapon.Controller.CatalogStats = false;
-            if (_equippedId != _config.DefaultWeaponId) Equip(_config.DefaultWeaponId);
+            if (EquippedId != _weaponId) Equip(_weaponId);
             _weapon.Controller.ShooterId = 0;
             WeaponHudRequested?.Invoke(false, null);
             _tearingDown = false;
@@ -308,7 +317,7 @@ namespace Roomfire.Multiplayer
         private void StepMode(int delta)
         {
             _modeIndex = (_modeIndex + delta + Modes.Length) % Modes.Length;
-            _hud.SetMode(ModeName(Modes[_modeIndex]));
+            _hud.SetMode(ModeName(Modes[_modeIndex]), Modes[_modeIndex]);
         }
 
         private void OnShowMarker()
@@ -336,7 +345,7 @@ namespace Roomfire.Multiplayer
             if (_state != State.HostLobby || _match == null) return;
             if (!SharedOrigin.Anchored)
             {
-                _hud.SetLobbyNote("Tap SHOW ORIGIN MARKER first so everyone shares the room.");
+                _hud.SetLobbyNote("Tap SHOW SYNC CODE first so everyone shares the room.");
                 return;
             }
             if (_session.Players.Count < 2 && _rig.IsAr)
@@ -396,7 +405,7 @@ namespace Roomfire.Multiplayer
         {
             _state = State.ScanOrigin;
             _hud.ShowScan("POINT AT THE HOST'S SCREEN",
-                "Ask the host to tap SHOW ORIGIN MARKER. Hold your phone 30 to 60 cm from it until it locks.");
+                "Ask the host to tap SHOW SYNC CODE. Hold your phone 30 to 60 cm from it until it locks.");
             _marker.BeginScan();
         }
 
@@ -447,9 +456,26 @@ namespace Roomfire.Multiplayer
             if (_state == State.HostLobby || _state == State.HostMarker)
             {
                 int n = _session.Players.Count;
-                _hud.SetLobbyNote(n < 2 ? "Friends scan this code, then point their camera at the origin marker."
-                                        : n + " IN THE ROOM. Show the marker to anyone who has not locked yet.");
+                _hud.SetStart(SharedOrigin.Anchored, n < 2 && _rig.IsAr ? "Waiting for a friend" : null);
+                _hud.SetLobbyNote(n < 2 ? "Friends scan this code, then point their camera at the sync code."
+                                        : n + " IN THE ROOM. Show the sync code to anyone who has not locked yet.");
             }
+        }
+
+        /// <summary>The loadout weapon saved on this phone.</summary>
+        public static int SavedWeapon(int fallback)
+        {
+            int id = PlayerPrefs.GetInt(WeaponPref, fallback);
+            return WeaponCatalog.IsValid(id) ? id : fallback;
+        }
+
+        /// <summary>The saved name, level and weapon, for the menus' Home.</summary>
+        public static void FillProfile(Roomfire.UI.V2.RfMenuState s, int defaultWeapon)
+        {
+            s.PlayerName = PlayerPrefs.GetString(NamePref, "PLAYER");
+            s.WeaponId = SavedWeapon(defaultWeapon);
+            s.Level = Progression.LevelForXp(LoadXp(), out long into);
+            s.LevelProgress = s.Level >= Progression.MaxLevel ? 1f : (float)into / Progression.XpToAdvance(s.Level);
         }
 
         private void BuildRoster(bool sortByScore)
@@ -457,7 +483,7 @@ namespace Roomfire.Multiplayer
             _roster.Clear();
             foreach (var id in _session.Players)
             {
-                var e = new MpRosterEntry { Name = _session.NameOf(id), IsLocal = id == _session.LocalPlayerId };
+                var e = new MpRosterEntry { Name = _session.NameOf(id), IsLocal = id == _session.LocalPlayerId, IsHost = id == 0 };
                 if (_match != null && _match.Views.TryGetValue(id, out var v))
                 {
                     e.Team = v.Team; e.Kills = v.Kills; e.Deaths = v.Deaths; e.Score = v.Score;
@@ -765,7 +791,7 @@ namespace Roomfire.Multiplayer
             _hud.SetStreaks(me.Life == LifeState.Alive ? me.StreakMask : 0, me.Overcharged);
             UpdateStreakMarks(me);
 
-            if (me.WeaponId > 0 && me.WeaponId != _equippedId) Equip(me.WeaponId);
+            if (me.WeaponId > 0 && me.WeaponId != EquippedId) Equip(me.WeaponId);
             // Round 0 is "no round yet" (set at match start): the first round number to arrive is
             // adopted without a refill, so only a real round change refills, as on the host.
             int round = _match.Objectives.Round;
@@ -1055,7 +1081,6 @@ namespace Roomfire.Multiplayer
             var def = _config.GetWeapon(id);
             if (def == null) return;
             _weapon.Equip(def);
-            _equippedId = id;
         }
 
         // ------------------------------------------------------------------ world marks and grading

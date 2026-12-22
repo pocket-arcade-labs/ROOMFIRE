@@ -14,11 +14,11 @@ devices, OS, build, network, room size and lighting.
 - [ ] A ninth phone is refused with ROOM IS FULL.
 
 ## Shared origin
-- [ ] SHOW ORIGIN MARKER shows a white screen with a square 5 cm wide (measure it).
+- [ ] SHOW SYNC CODE shows a white screen with a square 5 cm wide (measure it).
 - [ ] A client locks within 3 s at 30 to 60 cm, in normal room light.
 - [ ] After lock, stand side by side: the other player's capsule sits on their body (within 10 cm).
 - [ ] Host walks 3 m away and shows the marker again: a late joiner lines up with the others.
-- [ ] RE-SCAN ORIGIN MARKER fixes a client that drifted.
+- [ ] SCAN SYNC CODE AGAIN fixes a client that drifted.
 
 ## Match
 - [ ] START needs the marker shown and at least two players.
