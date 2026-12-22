@@ -241,13 +241,16 @@ namespace Roomfire.UI.V2
             get
             {
                 if (!State.IsHost) return null;
-                if (!State.MarkerShown)
-                    return new RfPrimary { Text = RfStrings.Get("lobby.show_sync"), Sub = RfStrings.Get("lobby.show_sync_sub"), Icon = "sync" };
-                if (!State.BasesPlaced)
-                    return new RfPrimary { Text = RfStrings.Get("lobby.place_bases"), Sub = RfStrings.Get("lobby.place_bases_sub"), Icon = "clearfloor" };
+                if (!State.MarkerShown) return Step("lobby.show_sync", "sync");
+                if (!State.BasesPlaced) return Step("lobby.place_bases", "clearfloor");
                 return new RfPrimary { Text = RfStrings.Get("lobby.start"), Disabled = State.StartBlocked != null, DisabledReason = State.StartBlocked };
             }
         }
+
+        // At LARGEST the words alone fill the button; a second line would take its height from the room above.
+        private RfPrimary Step(string key, string icon) => State.TextSize == UiTextSize.Largest
+            ? new RfPrimary { Text = RfStrings.Get(key) }
+            : new RfPrimary { Text = RfStrings.Get(key), Sub = RfStrings.Get(key + "_sub"), Icon = icon };
 
         public RfLobbyScreen(RfMenu menu) : base(menu, true)
         {

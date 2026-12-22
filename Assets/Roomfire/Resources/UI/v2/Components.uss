@@ -462,6 +462,8 @@
 .rf-slider__area { flex-grow: 1; align-self: stretch; }
 .rf-slider__hit { top: -16px; bottom: -16px; }
 .rf-slider__readout { width: 96px; margin-left: var(--rf-sp-24); -unity-text-align: middle-right; flex-shrink: 0; } /* after the track, ending on the column's edge with the controls above and below (settings_v2) */
+.rf-text--l .rf-slider__readout { width: 112px; }
+.rf-text--xl .rf-slider__readout { width: 132px; }
 .rf-slider__track { position: absolute; left: 0; right: 0; top: 45px; height: 6px; background-color: var(--rf-track); }
 .rf-slider__fill {
     position: absolute; left: 0; right: 0; top: 45px; height: 6px; background-color: var(--rf-ink);

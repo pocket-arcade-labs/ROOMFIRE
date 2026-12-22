@@ -39,6 +39,9 @@
 /* friends */
 .rf-menu-friends__name { padding: 0 32px; margin-bottom: 32px; }
 .rf-menu-friends__name .rf-lrow { border-bottom-width: 0; }
+.rf-menu-friends__name .rf-lrow__ctl,
+.rf-text--l .rf-menu-friends__name .rf-lrow__ctl, .rf-text--xl .rf-menu-friends__name .rf-lrow__ctl { width: 640px; }
+.rf-menu-friends__name .rf-fieldc { flex-grow: 1; } /* a place to type in, not a box the size of the name */
 .rf-menu-friends__ways { flex-direction: row; margin-right: -32px; }
 .rf-menu-friends__way { flex-grow: 1; flex-basis: 0; margin-right: 32px; padding: 32px; min-height: 300px; }
 .rf-menu-friends__note { margin-top: 32px; }
@@ -79,6 +82,7 @@
 .rf-menu-modes__grid { width: 1224px; margin-right: 24px; flex-shrink: 0; }
 .rf-menu-modes__grid .rf-mode { margin-right: 16px; margin-bottom: 16px; min-height: 264px; padding-top: 16px; padding-bottom: 12px; }
 .rf-menu-modes__grid .rf-mode__name { margin-top: 8px; }
+.rf-text--l .rf-menu-modes__grid .rf-mode, .rf-text--xl .rf-menu-modes__grid .rf-mode { width: 388px; } /* three and the same 12 to spare */
 
 /* armoury */
 /* three rows of two fit the shortest phone (596 units), so all six weapons show at once */
@@ -90,11 +94,18 @@
 .rf-text--l .rf-menu-armoury__grid .rf-weapon, .rf-text--xl .rf-menu-armoury__grid .rf-weapon { height: auto; min-height: 224px; }
 .rf-menu-armoury__stats { width: 430px; flex-shrink: 0; margin-left: 32px; justify-content: space-between; }
 .rf-menu-armoury__stats .rf-stat { margin-bottom: 0; }
+/* LARGE and LARGEST: a wider column, so five stats keep name and value on one line above their bar */
+.rf-text--l .rf-menu-armoury__stats, .rf-text--xl .rf-menu-armoury__stats { width: 600px; }
+.rf-text--l .rf-menu-armoury__stats .rf-stat__name, .rf-text--xl .rf-menu-armoury__stats .rf-stat__name { width: auto; }
+.rf-text--l .rf-menu-armoury__stats .rf-stat__value, .rf-text--xl .rf-menu-armoury__stats .rf-stat__value { margin-left: 12px; }
 
 /* settings */
 .rf-menu-settings { flex-grow: 1; flex-shrink: 1; min-height: 0; }
 .rf-menu-settings__four .rf-lrow__ctl { width: 800px; }
-.rf-menu-settings__some .rf-lrow__ctl { width: 640px; }
+.rf-menu-settings__some .rf-lrow__ctl,
+.rf-text--l .rf-menu-settings__some .rf-lrow__ctl, .rf-text--xl .rf-menu-settings__some .rf-lrow__ctl { width: 640px; }
+.rf-text--l .rf-menu-settings__four .rf-lrow__ctl { width: 800px; }
+.rf-text--xl .rf-menu-settings__four .rf-lrow__ctl { width: 940px; }
 
 /* pause */
 .rf-menu-pause { width: 892px; }

@@ -239,9 +239,9 @@ namespace Roomfire.Tests.UiV2
             return found;
         }
 
-        /// <summary>Texts drawn over a control or past the edge of their plate. A card too low for its words
-        /// (the larger text sizes) shrinks the label's box and not its ink, so the boxes alone look fine.
-        /// Texts in a scroll view are left to <see cref="CutItems"/>.</summary>
+        /// <summary>Texts drawn over a control, past the edge of their plate or past their own box, and words
+        /// broken inside. A card too low for its words (the larger text sizes) shrinks the label's box and not
+        /// its ink, so the boxes alone look fine. Where a text in a scroll view ends is left to <see cref="CutItems"/>.</summary>
         public static List<string> SpilledTexts(VisualElement page)
         {
             var found = new List<string>();
@@ -249,9 +249,16 @@ namespace Roomfire.Tests.UiV2
             page.Query<VisualElement>(className: "rf-pressable").ForEach(c => { if (Shown(c)) controls.Add(c); });
             page.Query<TextElement>().ForEach(t =>
             {
-                if (string.IsNullOrEmpty(t.text) || !Shown(t) || t.GetFirstAncestorOfType<ScrollView>() != null) return;
+                if (string.IsNullOrEmpty(t.text) || !Shown(t) || t.contentRect.width < 1f) return;
+                if (t.resolvedStyle.whiteSpace == WhiteSpace.Normal)
+                    foreach (var word in t.text.Split(' ', '\u00A0', '\n'))
+                    {
+                        float wide = t.MeasureTextSize(word, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
+                        if (wide > t.contentRect.width + 1f) found.Add($"\"{word}\" is broken inside: {wide:0} wide in {t.contentRect.width:0}");
+                    }
+                if (t.GetFirstAncestorOfType<ScrollView>() != null) return;
                 var ink = Ink(t);
-                if (ink.width < 1f) return;
+                if (ink.height > t.contentRect.height + 8f) found.Add($"\"{t.text}\" needs {ink.height:0} and has {t.contentRect.height:0}");
                 for (var p = t.hierarchy.parent; p != null && p != page; p = p.hierarchy.parent)
                 {
                     if (!p.ClassListContains("rf-plate") && !p.ClassListContains("rf-notice") && !p.ClassListContains("rf-pressable")) continue;
@@ -275,7 +282,8 @@ namespace Roomfire.Tests.UiV2
         private static Rect Ink(TextElement t)
         {
             var box = t.contentRect;
-            float h = t.MeasureTextSize(t.text, box.width, VisualElement.MeasureMode.Exactly, 0f, VisualElement.MeasureMode.Undefined).y;
+            // 1 wider: a box as wide as its text measures a hair short of it, and one line came back as two
+            float h = t.MeasureTextSize(t.text, box.width + 1f, VisualElement.MeasureMode.Exactly, 0f, VisualElement.MeasureMode.Undefined).y;
             float y = box.y;
             switch (t.resolvedStyle.unityTextAlign)
             {

@@ -281,7 +281,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   does not answer, the others read so under the score.
 - On an iPhone the game's sound went to the speaker at the ear while your voice
   was recorded.
-- At the larger text sizes the lobby's texts ran over its buttons.
+- At the larger text sizes texts ran over buttons in the lobby and over their bars
+  in the armoury, the modes stood two in a row, and settings broke words in two.
+- The field for your name was as small as the name in it.
 - The match HUD and the share screen could come up without their styles.
 - A Breacher standing still could lose a leg for a frame.
 
