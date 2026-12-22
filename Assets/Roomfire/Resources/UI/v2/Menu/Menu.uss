@@ -65,12 +65,14 @@
 /* modes: 4 cards a row, 3 at the larger text sizes */
 /* 8 wider than its cards: at a scale that is not whole, cards round up to a pixel and the last one wrapped */
 .rf-menu-modes__grid { width: 1224px; margin-right: 24px; flex-shrink: 0; }
-.rf-menu-modes__grid .rf-mode { margin-right: 16px; margin-bottom: 16px; min-height: 264px; padding-top: 20px; }
+.rf-menu-modes__grid .rf-mode { margin-right: 16px; margin-bottom: 16px; min-height: 264px; padding-top: 16px; padding-bottom: 12px; }
+.rf-menu-modes__grid .rf-mode__name { margin-top: 8px; }
 
 /* armoury */
 /* three rows of two fit the shortest phone (596 units), so all six weapons show at once */
 .rf-menu-armoury__grid { width: 602px; margin-right: 24px; flex-shrink: 0; }
 .rf-menu-armoury__grid .rf-weapon { margin-right: 16px; margin-bottom: 16px; min-height: 180px; height: 180px; padding: 12px 16px; }
+.rf-menu-armoury__grid .rf-weapon__class { letter-spacing: 2px; }
 .rf-menu-armoury__grid .rf-weapon__img { min-height: 0; flex-shrink: 1; margin: 4px 0; }
 .rf-text--l .rf-menu-armoury__grid, .rf-text--xl .rf-menu-armoury__grid { width: 408px; }
 .rf-text--l .rf-menu-armoury__grid .rf-weapon, .rf-text--xl .rf-menu-armoury__grid .rf-weapon { height: auto; min-height: 224px; }
