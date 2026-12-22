@@ -6,6 +6,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Shots break the room: holes with depth in walls and furniture, plaster
+  flaking off, chips that fall to the floor and dust, all in the colours of
+  your own room. A shotgun tears up a wall with every pellet.
+- A player who is hit loses chips of armour where the shot landed, and one who
+  goes down drops a broken chest plate that stays on the floor. No blood, and
+  never a mark on a person.
+- Drones spark, smoke and burst when hit, and the Warden fires glowing bolts
+  you can see coming.
 - New drones in Defend the Room: Skitter, Warden and Breacher are built,
   textured machines that walk on planted feet, lean into turns and draw back
   before they strike. Bullet marks land on their armour, legs, heads and
@@ -223,6 +231,10 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   Internal Testing and TestFlight.
 - Repository foundation: Unity `.gitignore`, Git LFS rules, All Rights Reserved
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
+
+### Fixed
+- The match HUD and the share screen could come up without their styles.
+- A Breacher standing still could lose a leg for a frame.
 
 ### Changed
 - Build #12: the M4-pattern rifle, the M9-pattern pistol and the gloved hands are rebuilt on the v2 art pipeline (reference-matched shapes, new finishes, 4K/2K maps); the weapon shader gains detail normals and specular anti-aliasing.

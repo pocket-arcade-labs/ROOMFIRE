@@ -3947,3 +3947,28 @@ Format: date — decision — why.
      damage to the body: spec section 8 says no blood, the store rules forbid
      realistic portrayals of real people being hurt or killed, and clips of it
      would be shared.
+132. **2026-12-22 — One owner for what a shot does: `ImpactFx`.** It replaces the
+     dark spots and the primitive sparks of the first version.
+     - Marks are carved, not painted. `tools/art/fx/decals.py` breaks each
+       material the way it breaks (plaster flakes off round the hole, wood
+       splinters, steel bares) as a height field, and `ImpactDecal.shader`
+       walks into it, so a hole has walls when you step to its side. The
+       plaster, dust and chips take their colours from the camera image at the
+       crosshair (`RoomColour`): the same mark belongs to a white and to a
+       beige wall. All marks are one mesh and one draw.
+     - 160 marks for 45 s instead of the spec's 64 for 8 s: they cost one draw
+       however many there are, and a wall that remembers the fight is the point.
+     - Where nothing is scanned, or something stands in front of the scanned
+       wall, one ray for each shot asks the AR session for the real surface
+       (`SurfaceProbe`; depth on ARCore, estimated planes on ARKit).
+     - A person never gets a mark. Marks in Cam Mode and in matches need a
+       working body check; without one the shot raises only dust and chips. A
+       mark fades while someone stands in front of it.
+     - A hit player gets chips of the armour they wear in the game, sparks and
+       grit. One who goes down loses a chest plate: six broken pieces
+       (`designs.py`, Plates, 4638 triangles) that fall and stay on the floor.
+     - A drone's shots are bolts, not spheres: a hot streak in a glow that also
+       covers, since light alone does not show on a white wall.
+     - Dust is one simulated burst (`tools/art/fx/puffs.py`), 64 frames.
+     `ImpactSnapshotTests` prints eleven pictures of it on every CI run. Not yet
+     judged on a phone.
