@@ -8,6 +8,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ### Added
 - A match starts on 3, 2, 1, GO, seen and heard at the same moment on every
   phone in the room; nobody can fire or score before it.
+- A saved full match carries its kills as chapters.
 - Faces in a clip or a recap can be blurred before it is shared: a switch on
   the share screen, off until you ask for it. It works on the phone itself, and
   you see the result before it is sent.

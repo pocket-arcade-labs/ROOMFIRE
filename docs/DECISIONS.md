@@ -4034,3 +4034,10 @@ Format: date — decision — why.
        locked, now also while a player is down. The line under the score says
        what ends the match.
      - The result sound is on the host's clock too.
+136. **2026-12-22 — Kills are chapters in the full-match file.** Spec 11.2 asks
+     for markers in the file as well as beside it. `Mp4Chapters` adds the
+     chapter list ffmpeg and VLC read (moov/udta/chpl) after the segments are
+     joined, on both platforms, without another encode: it writes a new index at
+     the end of the file and then strikes out the old one. Checked with ffprobe
+     on files with the index first and last; which editing apps show it has not
+     been tried. The JSON beside the file stays.

@@ -366,14 +366,37 @@ namespace Roomfire.Recording
             yield return null;
             while (ClipEncoder.ConcatState == EncoderState.Recording) yield return null;
             if (ClipEncoder.ConcatState != EncoderState.Done) _rec.CreatorVideoPath = null;
+            else WriteChapters();
+        }
+
+        /// <summary>When the first recorded frame was taken, on the recording clock.</summary>
+        private double Origin()
+        {
+            double origin = double.MaxValue;
+            foreach (var s in _rec.Segments) if (!s.Deleted && s.Start >= 0) origin = Math.Min(origin, s.Start);
+            return origin == double.MaxValue ? 0 : origin;
+        }
+
+        /// <summary>The same moments as chapters inside the whole match's file, for players and editors that show them.</summary>
+        private void WriteChapters()
+        {
+            double origin = Origin();
+            var list = new List<Mp4Chapters.Chapter> { new Mp4Chapters.Chapter { Time = 0, Title = "Start" } };
+            int kills = 0;
+            foreach (var m in _rec.Moments)
+            {
+                string title = m.Kind == MomentKind.Kill ? "Kill " + (++kills).ToString(CultureInfo.InvariantCulture)
+                    : m.Kind == MomentKind.FinalKill ? "Final kill" : m.Kind == MomentKind.KillstreakEarned ? "Killstreak" : "Objective";
+                list.Add(new Mp4Chapters.Chapter { Time = m.Time - origin, Title = title });
+            }
+            try { Mp4Chapters.Write(_rec.CreatorVideoPath, list); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Debug.LogWarning("[ROOMFIRE] No chapters in the match video: " + e.Message); }
         }
 
         /// <summary>JSON sidecar of kill markers for editing apps (times relative to the first recorded frame).</summary>
         private void WriteMarkers()
         {
-            double origin = double.MaxValue;
-            foreach (var s in _rec.Segments) if (!s.Deleted && s.Start >= 0) origin = Math.Min(origin, s.Start);
-            if (origin == double.MaxValue) origin = 0;
+            double origin = Origin();
             var sb = new StringBuilder();
             sb.Append("{\n  \"app\": \"ROOMFIRE\",\n  \"version\": 1,\n  \"markers\": [");
             for (int i = 0; i < _rec.Moments.Count; i++)
@@ -384,8 +407,9 @@ namespace Roomfire.Recording
                   .Append(", \"kind\": \"").Append(m.Kind.ToString()).Append("\" }");
             }
             sb.Append("\n  ]\n}\n");
-            _rec.MarkersPath = Path.Combine(_rec.Directory, "ROOMFIRE_match.markers.json");
-            File.WriteAllText(_rec.MarkersPath, sb.ToString());
+            string path = Path.Combine(_rec.Directory, "ROOMFIRE_match.markers.json");
+            try { File.WriteAllText(path, sb.ToString()); _rec.MarkersPath = path; }
+            catch (IOException e) { Debug.LogWarning("[ROOMFIRE] No markers beside the match video: " + e.Message); } // a full disk must not lose the recap
         }
 
         private void Cleanup()
