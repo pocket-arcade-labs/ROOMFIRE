@@ -88,7 +88,7 @@ lobby.you = You
 lobby.change_mode = Change mode
 lobby.change_weapon = Change weapon
 lobby.show_sync = Show sync code
-lobby.show_sync_sub = Everyone points at it once
+lobby.show_sync_sub = Everyone scans it once
 lobby.start = Start match
 lobby.rescan = Scan sync code again
 
@@ -143,7 +143,7 @@ settings.volume = Volume
 settings.volume_text = Weapons, hits and voices.
 settings.palette = Team colours
 settings.palette_text = Sets that stay apart with red, green or blue weakness.
-settings.palette_options = Standard|Red|Green|Blue
+settings.palette_options = Default|Red|Green|Blue
 settings.text = Text size
 settings.text_text = Menus and buttons.
 settings.flash = Reduce flashing

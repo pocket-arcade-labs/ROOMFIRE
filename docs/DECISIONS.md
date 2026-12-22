@@ -3860,3 +3860,8 @@ Format: date — decision — why.
      picked in the armoury is the loadout in every mode, Cam Mode and Defend
      the Room included. The origin marker is called "sync code" in the UI.
      Armoury pictures are side renders of the exported game models.
+     The first run of the menus' PlayMode test found that back on a screen
+     the game opened directly (friends, scan, lobby, pause) went to the
+     system, because the shell never asked a screen at the root of its stack.
+     A root that asks now keeps back; only Home and the safety notice hand it
+     to the system.

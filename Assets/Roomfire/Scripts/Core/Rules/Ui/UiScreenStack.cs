@@ -262,7 +262,10 @@ namespace Roomfire.Core
                     default: return UiBackResult.ClosedOverlay;
                 }
             }
-            if (_screens.Count <= 1) return UiBackResult.PassToSystem;
+            if (_screens.Count == 0) return UiBackResult.PassToSystem;
+            // A root with nothing under it still asks or swallows back: the game's flow resets the stack
+            // to the lobby, and back there must not leave the app.
+            if (_screens.Count == 1 && Top.Back == UiBackPolicy.Pop) return UiBackResult.PassToSystem;
             switch (Top.Back)
             {
                 case UiBackPolicy.Ask: return UiBackResult.Ask;

@@ -78,7 +78,7 @@ namespace Roomfire.UI.V2
             var friends = Button(ways, RfStrings.Get("home.friends"), "friends", () => Menu.Raise("friends"), "rf-menu-way", RfButtonVariant.Primary);
             friends.Sub = RfStrings.Get("home.friends_sub");
             _pve = Button(ways, RfStrings.Get("home.pve"), "defend", () => Menu.Raise("pve"), "rf-menu-way");
-            var cam = Button(ways, RfStrings.Get("home.cam"), "camera", () => Menu.Raise("cam"), "rf-menu-way");
+            var cam = Button(ways, RfStrings.Get("home.cam"), "camera", () => Menu.Raise("cam"), "rf-menu-way rf-menu-last");
             cam.Sub = RfStrings.Get("home.cam_sub");
         }
 
@@ -152,7 +152,7 @@ namespace Roomfire.UI.V2
         public RfScanScreen(RfMenu menu) : base(menu)
         {
             var mid = RfDom.El(Body, "rf-menu-scan");
-            mid.Add(new RfIcon { Icon = "scanret" });
+            mid.Add(new RfIcon("scanret", 360) { StrokeWidth = 6f });
             _text = new RfNoticePlate { IconName = "scan" };
             Body.Add(_text);
         }
@@ -167,7 +167,7 @@ namespace Roomfire.UI.V2
     /// </summary>
     public sealed class RfLobbyScreen : RfMenuScreen
     {
-        private readonly VisualElement _join, _qr, _players, _modeBox, _weapon;
+        private readonly VisualElement _join, _qr, _players, _modeBox, _weapon, _thumb;
         private readonly Label _code, _count, _modeName, _modeGoal, _weaponName, _weaponClass;
         private readonly RfIcon _modeIcon;
         private readonly RfNoticePlate _note;
@@ -211,9 +211,13 @@ namespace Roomfire.UI.V2
             _modeName = RfDom.Text(mn, "", "rf-t-ctitle");
             _modeGoal = RfDom.Text(mn, "", "rf-t-body rf-menu-gap8");
             Button(_modeBox, RfStrings.Get("lobby.change_mode"), "swap", () => Shell.Push(RfMenu.Modes), "rf-menu-foot").Inline = true;
-            var wb = RfDom.El(side, "rf-plate rf-menu-lobby__card");
-            _weaponClass = RfDom.Text(wb, "", "rf-t-eyebrow");
-            _weaponName = RfDom.Text(wb, "", "rf-t-ctitle");
+            var wb = RfDom.El(side, "rf-plate rf-menu-lobby__card rf-menu-last");
+            var wt = RfDom.El(wb, "rf-menu-row");
+            var wn = RfDom.El(wt, "rf-menu-grow");
+            _weaponClass = RfDom.Text(wn, "", "rf-t-eyebrow");
+            _weaponName = RfDom.Text(wn, "", "rf-t-ctitle");
+            // The host's card shares the column with the mode: its picture sits beside the name.
+            _thumb = RfDom.El(wt, "rf-menu-lobby__thumb");
             _weapon = RfDom.El(wb, "rf-menu-render");
             Button(wb, RfStrings.Get("lobby.change_weapon"), "swap", () => Shell.Push(RfMenu.Armoury), "rf-menu-foot").Inline = true;
 
@@ -239,6 +243,9 @@ namespace Roomfire.UI.V2
             _modeGoal.text = RfMenuModes.Goal(State.Mode);
             _weaponClass.text = UiText.Caps(ClassName(State.WeaponId));
             _weaponName.text = UiText.Caps(WeaponName(State.WeaponId));
+            RfDom.Show(_thumb, host);
+            RfDom.Show(_weapon, !host);
+            _thumb.style.backgroundImage = WeaponImage(State.WeaponId);
             _weapon.style.backgroundImage = WeaponImage(State.WeaponId);
             _note.Text = State.RoomNote;
             _players.Clear();

@@ -74,6 +74,16 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void ARootThatAsksKeepsBack()
+        {
+            // The game's flow resets the stack to the lobby: back there must ask, not leave the app.
+            var s = new UiScreenStack();
+            s.ResetTo(Lobby);
+            Assert.That(s.HandleBack(out var c), Is.EqualTo(UiBackResult.Ask));
+            Assert.That(c.Changed, Is.False);
+        }
+
+        [Test]
         public void BackInTheLobbyAsksInsteadOfPopping()
         {
             var s = new UiScreenStack();
