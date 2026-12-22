@@ -81,6 +81,10 @@ namespace Roomfire.Multiplayer
         private bool _reanchoring;
         // The host refills ammo on every spawn: after each death, and for everyone when an S&D round starts.
         private int _ammoDeaths, _ammoRound;
+        // The countdown: the next number to sound (3, 2, 1, 0 for GO, then None), and what ends the match.
+        private int _countCue;
+        private bool _counting;
+        private string _countGoal;
 
         private Volume _greyscale;
         private UniversalAdditionalCameraData _cameraData, _viewModelData;
@@ -118,6 +122,9 @@ namespace Roomfire.Multiplayer
             _session.Joined += OnJoined;
             _session.Ended += OnSessionEnded;
             _session.Received += OnMessage;
+            // Room sounds (the countdown, the result) start on the host's clock.
+            var session = _session;
+            UiFeedback.HostNow = () => session != null && session.IsActive ? session.Now : double.NaN;
 
             // On a child of this mode's GameObject, not the rig: if this Init throws, the boot stage
             // destroys that GameObject and the marker with it.
@@ -575,6 +582,8 @@ namespace Roomfire.Multiplayer
             _weapon.Controller.Refill();
             _ammoDeaths = _match.Local.Deaths;
             _ammoRound = _match.Objectives.Round;
+            _countCue = MatchCountdown.From;
+            _countGoal = UiText.Caps(RfMenuModes.Goal(_match.Mode));
             ShowMatchUi();
             if (_recording) _postMatch.Cancel();
             _postMatch.Begin(RecordingSettings.MatchOptions);
@@ -586,6 +595,7 @@ namespace Roomfire.Multiplayer
             var mode = _match.Mode;
             var rules = RulesFor(mode);
             _hud.Show(MpHud.Screen.Match);
+            _counting = false; // the goal line is written again if the countdown still runs
             ApplyViewer(rules);
             _hud.HideDead();
             ShowWorldMarks(true);
@@ -718,7 +728,7 @@ namespace Roomfire.Multiplayer
                 recapComing = _postMatch.Finish(() => recap, false);
             }
 
-            UiFeedback.PlayAt(UiCues.ResultBanner, double.NaN, res.Draw ? UiSounds.Drawn : title == "VICTORY" ? UiSounds.Won : UiSounds.Lost);
+            UiFeedback.PlayAt(UiCues.ResultBanner, _match.StartsAt + _match.Elapsed + MatchCountdown.CueLead, res.Draw ? UiSounds.Drawn : title == "VICTORY" ? UiSounds.Won : UiSounds.Lost);
             BuildRoster(true);
             _hud.ShowOver(title, mvp, xpLine, levelProgress, _roster, recapComing);
             _state = State.Over;
@@ -816,7 +826,9 @@ namespace Roomfire.Multiplayer
                 a = me.Kills; b = 0;
                 foreach (var kv in _match.Views) if (kv.Key != _session.LocalPlayerId && kv.Value.Kills > b) b = kv.Value.Kills;
             }
-            _hud.SetMatch(a, b, clock, me.Life == LifeState.Alive ? _hp : 0f, me.Protected && me.Life == LifeState.Alive);
+            UpdateCountdown();
+            if (_counting && rules.TimeLimitSeconds > 0) clock = (int)rules.TimeLimitSeconds;
+            _hud.SetMatch(a, b, clock, me.Life == LifeState.Alive ? _hp : 0f, me.Protected && me.Life == LifeState.Alive && !_counting);
             _hud.SetStreaks(me.Life == LifeState.Alive ? me.StreakMask : 0, me.Overcharged);
             UpdateStreakMarks(me);
 
@@ -833,8 +845,34 @@ namespace Roomfire.Multiplayer
             }
 
             UpdateLife(me, rules);
-            if (_match.IsObjectiveMode) UpdateObjectives(me);
+            if (_match.IsObjectiveMode && !_counting) UpdateObjectives(me);
             UpdateRings(me.Life == LifeState.WalkingBack ? me.Team : (Team)255);
+        }
+
+        /// <summary>
+        /// 3, 2, 1, GO on the host's clock: the numbers are drawn from the time left and their sounds handed to
+        /// the audio clock ahead, so every phone in the room shows and plays them together. The line under the
+        /// score says what ends the match meanwhile.
+        /// </summary>
+        private void UpdateCountdown()
+        {
+            double now = _session.Now, start = _match.StartsAt;
+            int step = MatchCountdown.Step(now, start);
+            _hud.SetCountdown(step, step == MatchCountdown.None ? 0f : (float)MatchCountdown.SinceStep(now, start, step));
+            // A phone that comes in late sounds only what is still ahead.
+            while (_countCue >= MatchCountdown.Go && now > start - _countCue) _countCue--;
+            if (MatchCountdown.CueDue(now, start, _countCue))
+            {
+                UiFeedback.PlayAt(UiCues.Countdown, start - _countCue, _countCue);
+                _countCue--;
+            }
+            bool counting = now < start;
+            if (counting != _counting)
+            {
+                _counting = counting;
+                _hud.SetObjective(counting ? _countGoal : null);
+                _nextObjectiveText = 0f;
+            }
         }
 
         /// <summary>

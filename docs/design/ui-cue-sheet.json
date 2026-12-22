@@ -635,13 +635,13 @@
       "id": "match.countdown",
       "owner": "front-end",
       "scope": "Room",
-      "trigger": "host START: start time = Session.Now + 3.0 s, sent at least 250 ms ahead; step = 3, 2, 1, 0 (GO)",
+      "trigger": "host START: start time = Session.Now + 3.5 s (MatchCountdown.Seconds), sent at once; step = 3, 2, 1, 0 (GO), each sound scheduled 300 ms ahead",
       "motion": {
         "property": "scale, opacity",
         "from": "1",
         "to": "0.92, 0",
         "ms": 900,
-        "easing": "ease-out-cubic"
+        "easing": "ease-out-cubic (opacity holds to 540 ms, then linear)"
       },
       "sound": {
         "name": "countdown",

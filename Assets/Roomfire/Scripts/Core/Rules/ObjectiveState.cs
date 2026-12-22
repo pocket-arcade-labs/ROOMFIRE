@@ -72,7 +72,8 @@ namespace Roomfire.Core
             PlantSite = tracker.PlantSite;
             PlantProgress = tracker.PlantProgress;
             DefuseProgress = tracker.DefuseProgress;
-            double left = Planted ? match.BombDetonateTime - now : match.Rules.RoundTimeSeconds - (now - match.RoundStartTime);
+            double left = Planted ? match.BombDetonateTime - now
+                : match.Rules.RoundTimeSeconds - System.Math.Max(0.0, now - match.RoundStartTime); // a full clock through the countdown
             RoundSecondsLeft = (float)System.Math.Max(0.0, left);
         }
 

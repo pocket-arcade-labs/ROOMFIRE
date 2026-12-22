@@ -98,6 +98,17 @@ namespace Roomfire.Tests.UiV2
             switch (id)
             {
                 case "match": Match(); break;
+                case "count":
+                    Match();
+                    Set("mp-count");
+                    Set("mp-objective");
+                    Set("mp-feed", false);
+                    Set("crosshair", false);
+                    Text("mp-objective", "FIRST TEAM TO 30");
+                    Text("mp-score-own-value", "0");
+                    Text("mp-score-other-value", "0");
+                    Text("mp-clock", "10:00");
+                    break;
                 case "objective":
                     Match();
                     foreach (var n in new[] { "mp-interact", "mp-objective", "mp-streak-1", "mp-overcharge", "mp-protected", "ammo-prompt" }) Set(n);
@@ -161,7 +172,7 @@ namespace Roomfire.Tests.UiV2
                 foreach (var size in UiV2SnapshotTests.Sizes)
                 {
                     yield return Open(size);
-                    foreach (var id in new[] { "match", "objective", "dead", "marker", "cam", "pve", "pvescan", "pveover", "share" })
+                    foreach (var id in new[] { "match", "count", "objective", "dead", "marker", "cam", "pve", "pvescan", "pveover", "share" })
                     {
                         _root.Clear();
                         Build(id);

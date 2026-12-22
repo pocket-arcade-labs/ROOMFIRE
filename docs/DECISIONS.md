@@ -4021,3 +4021,16 @@ Format: date — decision — why.
        the detector itself fails twice running, there is no file at all. SAVE
        FULL MATCH is the raw recording and says that its faces are not blurred.
      Not yet tried on a phone.
+135. **2026-12-22 — A match starts on a countdown.** START used to begin the
+     match on the tap, while the host still looked at the button.
+     - The host sets the start 3.5 s ahead on its own clock and sends that time
+       in the setup message (protocol 3). Every phone counts down to it by
+       itself, so the numbers and their sounds land together; half a second
+       before the 3 is for the message to arrive.
+     - The match is running from the tap (players have spawned, the recording
+       has begun) but not live: `Match.IsLive` refuses shots, and the clocks,
+       objectives and spawn protection count from GO.
+     - The number stands on the crosshair, which hides while the weapon is
+       locked, now also while a player is down. The line under the score says
+       what ends the match.
+     - The result sound is on the host's clock too.

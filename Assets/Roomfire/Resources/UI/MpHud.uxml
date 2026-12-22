@@ -144,6 +144,8 @@
                 <ui:Label name="mp-overcharge" text="OVERCHARGE" class="rf-mp__overcharge rf-hidden" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:Label name="mp-protected" text="SPAWN PROTECTION" class="rf-caption rf-mp__protected rf-glyph rf-hidden" picking-mode="Ignore" />
+            <!-- 3, 2, 1, GO where the crosshair will be. -->
+            <ui:Label name="mp-count" text="3" language-direction="LTR" class="rf-mp__count rf-glyph rf-hidden" picking-mode="Ignore" />
         </ui:VisualElement>
 
         <!-- Death: kill-cam, walk-back, spectating. A card at the bottom, so the room stays in view to walk in. -->

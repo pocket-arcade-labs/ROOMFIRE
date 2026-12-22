@@ -22,6 +22,8 @@ devices, OS, build, network, room size and lighting.
 
 ## Match
 - [ ] START needs the marker shown and at least two players.
+- [ ] Hold the phones side by side: 3, 2, 1, GO appears and sounds together on
+      all of them, and FIRE does nothing before GO.
 - [ ] Shots on a player at 3 m register; shots 1 m to the side never do.
 - [ ] Hit marker on every confirmed hit; red marker on the kill.
 - [ ] Hit confirm comes as marker, sound and (where due) haptic together: ink X and a tick on a hit, a growing red X with a bar under it and a falling two-note cue on an elimination, a hollow X and a dull knock when the target is under spawn protection. With an automatic held on a target, each hit pops the marker again (separate hits, not one steady X); the phone pulses on hits only with a semi-automatic or pump weapon and on every elimination.

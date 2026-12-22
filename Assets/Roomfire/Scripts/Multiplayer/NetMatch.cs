@@ -56,7 +56,12 @@ namespace Roomfire.Multiplayer
         public Match HostMatch { get; private set; }
         public GameModeKind Mode { get; private set; }
         public MatchPhase Phase { get; private set; } = MatchPhase.Lobby;
+        /// <summary>Seconds since GO, as of the last snapshot; below zero during the countdown.</summary>
         public float Elapsed { get; private set; }
+        /// <summary>When the match starts (GO), on the host clock.</summary>
+        public double StartsAt { get; private set; }
+        /// <summary>The match is running and its countdown is over.</summary>
+        public bool IsLive => Phase == MatchPhase.Running && Session.Now >= StartsAt;
         public int ScoreAlpha { get; private set; }
         public int ScoreBravo { get; private set; }
         public Vector3 BaseAlpha { get; private set; }   // shared space
@@ -191,7 +196,8 @@ namespace Roomfire.Multiplayer
             _sentries.Clear();
             Objectives.Mode = mode;
             Objectives.Round = 0; // no round yet: the last match's count must not read as a round change
-            HostMatch.Start(Session.Now);
+            StartsAt = Session.Now + MatchCountdown.Seconds;
+            HostMatch.Start(StartsAt);
             foreach (var id in _scratchIds) SendSetup(id);
             BroadcastSnapshot();
         }
@@ -203,6 +209,7 @@ namespace Roomfire.Multiplayer
             w.Vec(SharedOrigin.ToV3(BaseAlpha));
             w.Vec(SharedOrigin.ToV3(BaseBravo));
             w.F32(FloorY);
+            w.F64(HostMatch.StartTime);
             Session.SendTo(to, w, true);
         }
 
@@ -233,7 +240,7 @@ namespace Roomfire.Multiplayer
             }
 
             var local = Local;
-            if (_weapon != null) _weapon.enabled = Phase == MatchPhase.Running ? local.Life == LifeState.Alive : true;
+            if (_weapon != null) _weapon.enabled = Phase == MatchPhase.Running ? local.Life == LifeState.Alive && now >= StartsAt : true;
 
             if (!Session.IsHost || HostMatch == null) return;
 
@@ -548,6 +555,7 @@ namespace Roomfire.Multiplayer
                     BaseAlpha = SharedOrigin.ToVector3(r.Vec());
                     BaseBravo = SharedOrigin.ToVector3(r.Vec());
                     FloorY = r.F32();
+                    StartsAt = r.F64();
                     Layout = ObjectiveLayout.FromBases(SharedOrigin.ToV3(BaseAlpha), SharedOrigin.ToV3(BaseBravo));
                     Objectives.Mode = Mode;
                     Objectives.Round = 0; // no round yet: the last match's count must not read as a round change

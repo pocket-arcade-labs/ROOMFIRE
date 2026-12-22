@@ -121,7 +121,7 @@ namespace Roomfire.Core
             for (int i = 0; i < players.Count; i++) _lastFeet[players[i].Id] = players[i].Feet;
 
             Respawns(now, players);
-            if (_m.Phase != MatchPhase.Running) return;
+            if (!_m.IsLive(now)) return;
             switch (_m.Rules.Mode)
             {
                 case GameModeKind.Domination: Domination(dt, players); break;

@@ -90,6 +90,13 @@
    prompt below it; MpHud moves it with the crosshair onto the screen centre. */
 .rf-mp__protected { position: absolute; left: 0; right: 0; top: 50%; margin-top: -200px; -unity-text-align: middle-center; color: var(--rf-ink); }
 
+/* The countdown, centred on the crosshair, which hides while the weapon is locked. MpHud scales and fades it. */
+.rf-mp__count {
+    position: absolute; left: 0; right: 0; top: 50%; height: 320px; margin-top: -160px; padding: 0;
+    font-size: 280px; -unity-font: var(--rf-font-display); -unity-text-align: middle-center; color: var(--rf-ink);
+    -unity-text-outline-width: 2px;
+}
+
 /* Hit marker: drawn by HitMarker (hit, blocked, elimination), centred on the crosshair; room for the 1.5x elimination. */
 .rf-mp__hitmarker {
     position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin-left: -60px; margin-top: -60px;

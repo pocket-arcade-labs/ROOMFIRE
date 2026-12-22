@@ -33,6 +33,7 @@ namespace Roomfire.UI
         private Label _ammoMag, _ammoReserve, _ammoPrompt, _weaponName, _recordTime, _modeLabel, _toastText, _menuNote;
         private VisualElement _btnFire, _btnAim, _btnReload, _btnMenu;
         private Crosshair _crosshair;
+        private bool _shownCrosshair = true;
         private float _hitFlashAt = float.NegativeInfinity;
         private WeaponController _weapon;
         private PlayerInputState _input;
@@ -283,6 +284,13 @@ namespace Roomfire.UI
                 Set(_toast, false);
             }
             if (_weapon == null || _hud.ClassListContains("rf-hidden")) return;
+
+            // No crosshair while the weapon is locked: the countdown stands there, and a player who is down can't fire.
+            if (_weapon.enabled != _shownCrosshair)
+            {
+                _shownCrosshair = _weapon.enabled;
+                Set(_crosshair, _shownCrosshair);
+            }
 
             int mag = _weapon.AmmoInMag;
             if (mag != _shownMag)

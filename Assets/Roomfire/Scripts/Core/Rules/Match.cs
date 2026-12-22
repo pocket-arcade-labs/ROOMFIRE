@@ -152,6 +152,10 @@ namespace Roomfire.Core
             return true;
         }
 
+        /// <summary>
+        /// Starts the match at <paramref name="now"/>. A time still ahead makes it wait: everyone has spawned, but
+        /// no shot counts and no clock or objective moves before it (<see cref="IsLive"/>).
+        /// </summary>
         public void Start(double now)
         {
             if (Phase != MatchPhase.Lobby) return;
@@ -168,6 +172,9 @@ namespace Roomfire.Core
             }
             if (Rules.Mode == GameModeKind.SearchAndDestroy) BeginRound(now, 1);
         }
+
+        /// <summary>The match is running and its countdown is over.</summary>
+        public bool IsLive(double now) => Phase == MatchPhase.Running && now >= StartTime;
 
         // ------------------------------------------------------------------ combat
 
@@ -201,7 +208,7 @@ namespace Roomfire.Core
         {
             report = default;
             report.VictimId = -1;
-            if (Phase != MatchPhase.Running) return ShotVerdict.MatchNotRunning;
+            if (!IsLive(now)) return ShotVerdict.MatchNotRunning;
 
             var shooter = Get(claim.ShooterId);
             if (shooter == null) return ShotVerdict.UnknownPlayer;
@@ -246,7 +253,7 @@ namespace Roomfire.Core
         {
             var victim = Get(victimId);
             var attacker = Get(attackerId);
-            if (Phase != MatchPhase.Running || victim == null || !victim.IsAlive || victim.IsProtected(now))
+            if (!IsLive(now) || victim == null || !victim.IsAlive || victim.IsProtected(now))
                 return new DamageReport { VictimId = -1 };
             if (attacker != null && Rules.Teams && !Rules.FriendlyFire && attacker.Team == victim.Team && attacker != victim)
                 return new DamageReport { VictimId = -1 };
@@ -548,7 +555,7 @@ namespace Roomfire.Core
                 if (now >= RoundOverUntil) BeginRound(now, Round + 1);
                 return;
             }
-            if (Phase != MatchPhase.Running) return;
+            if (!IsLive(now)) return;
 
             for (int i = 0; i < _players.Count; i++)
             {

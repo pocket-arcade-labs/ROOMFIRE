@@ -15,7 +15,7 @@ namespace Roomfire.Core
         Kill = 7,       // host -> clients
         Ping = 8,       // client -> host
         Pong = 9,       // host -> client
-        Setup = 10,     // host -> clients: mode, bases, phase changes
+        Setup = 10,     // host -> clients: mode, bases, floor, start time on the host clock
         Reload = 11,    // client -> host
         Damage = 12,    // host -> victim and shooter: hit marker / damage direction
         Left = 13,      // host -> clients: a player left the room
@@ -162,8 +162,8 @@ namespace Roomfire.Core
     /// </summary>
     public struct JoinInfo
     {
-        /// <summary>2: snapshots carry each player's shots fired and hit.</summary>
-        public const int ProtocolVersion = 2;
+        /// <summary>2: snapshots carry each player's shots fired and hit. 3: the setup carries the start time.</summary>
+        public const int ProtocolVersion = 3;
         public const string Scheme = "roomfire://join";
         /// <summary>Join code alphabet: no 0/O/1/I/L so it can be read aloud and typed.</summary>
         public const string CodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";

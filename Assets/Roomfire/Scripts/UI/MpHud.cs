@@ -24,6 +24,8 @@ namespace Roomfire.UI
     public sealed class MpHud : MonoBehaviour
     {
         private const float FeedSeconds = 5f;
+        /// <summary>A number of the countdown, from the moment it shows until it has faded (cue sheet, match.countdown).</summary>
+        private const float CountSeconds = 0.9f;
         private const int FeedLines = 3;
         private const float FallbackDpi = 460f;
 
@@ -38,7 +40,7 @@ namespace Roomfire.UI
         private DamageArcs _damage;
         private VisualElement _home, _lobby, _marker, _scan, _wait, _match, _over;
         private Label _homeNote, _code, _mode, _lobbyNote, _scanTitle, _scanText, _waitText, _scoreOwn, _scoreOther, _scoreOwnLabel, _scoreOtherLabel;
-        private Label _clock, _modeTag, _health, _protected, _deadTitle, _deadBy, _deadHint, _overTitle, _overMvp;
+        private Label _clock, _modeTag, _health, _protected, _count, _deadTitle, _deadBy, _deadHint, _overTitle, _overMvp;
         private VisualElement _scoreOwnBox, _scoreOtherBox, _interact, _interactFill;
         private Label _objective, _interactLabel, _level, _overXp, _overcharge, _lobbyWeapon, _lobbyClass, _waitWeapon, _waitClass;
         private VisualElement _overXpFill;
@@ -54,6 +56,7 @@ namespace Roomfire.UI
         private readonly bool[] _feedMine = new bool[FeedLines];
         private int _shownHealth = -1, _shownA = int.MinValue, _shownB = int.MinValue, _shownClock = -1;
         private bool _shownProtected;
+        private int _shownCount = Roomfire.Core.MatchCountdown.None;
         /// <summary>The viewer is on Bravo: Bravo's score goes on the first (own) plate.</summary>
         private bool _bravoFirst;
         private static string[] _clockText;
@@ -188,6 +191,7 @@ namespace Roomfire.UI
             _modeTag = root.Q<Label>("mp-mode-tag");
             _health = root.Q<Label>("mp-health");
             _protected = root.Q<Label>("mp-protected");
+            _count = root.Q<Label>("mp-count");
             _safe.Changed += CentreOnCrosshair;
             CentreOnCrosshair();
             _deadTitle = root.Q<Label>("mp-dead-title");
@@ -316,6 +320,7 @@ namespace Roomfire.UI
             var offset = _safe.CentreOffset;
             _hitmarker.style.translate = new Translate(offset.x, offset.y);
             _protected.style.translate = new Translate(0f, offset.y);
+            _count.style.translate = new Translate(offset.x, offset.y);
             _damage.SetInsets(_safe.Left, _safe.Top, _safe.Right, _safe.Bottom);
         }
 
@@ -501,6 +506,26 @@ namespace Roomfire.UI
                 _shownProtected = isProtected;
                 _protected.EnableInClassList("rf-hidden", !isProtected);
             }
+        }
+
+        /// <summary>
+        /// The number of the countdown (3, 2, 1, 0 for GO; None hides it), <paramref name="seconds"/> after it
+        /// began: it settles to 0.92 of its size and is gone before the next one. With reduced motion the
+        /// numbers just change.
+        /// </summary>
+        public void SetCountdown(int step, float seconds)
+        {
+            if (step != _shownCount)
+            {
+                _shownCount = step;
+                Set(_count, step >= 0);
+                if (step >= 0) _count.text = step == Roomfire.Core.MatchCountdown.Go ? "GO" : NumberText.Get(step);
+            }
+            if (step < 0) return;
+            bool still = _menu != null && _menu.Ready && _menu.Menu.State.ReduceMotion;
+            float t = Mathf.Clamp01(seconds / CountSeconds), settle = 1f - (1f - t) * (1f - t) * (1f - t);
+            _count.style.scale = new Scale(Vector2.one * (still ? 1f : Mathf.Lerp(1f, 0.92f, settle)));
+            _count.style.opacity = still ? 1f : 1f - Mathf.InverseLerp(0.6f, 1f, t);
         }
 
         private static string ClockText(int s)
