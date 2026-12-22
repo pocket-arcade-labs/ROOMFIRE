@@ -145,7 +145,7 @@ class State:
         assert kind in ("fire", "reload", "reload-empty", "inspect"), kind
         self.kind, self.t, self.prof = kind, t, profile(cls)
         self.parts = {p["name"]: p for p in parts if p.get("move")}
-        self.parts_reload = "magazine" in self.parts and "bolt_carrier" in self.parts
+        self.parts_reload = "magazine" in self.parts and ("bolt_carrier" in self.parts or "slide" in self.parts)
         self.r = reload(t, self.parts_reload, kind == "reload-empty") if kind.startswith("reload") else reload(-1, False, False)
         self.turn, self.wobble = inspect(t) if kind == "inspect" else (0.0, 0.0)
         self.trigger = 1.0 if kind == "fire" else 0.0
@@ -179,8 +179,11 @@ class State:
         r = self.r
         reloading = self.kind.startswith("reload")
         bolt = 1.0 if self.kind == "fire" else (r["bolt_open"] if reloading else 0.0)
-        return {"bolt_carrier": bolt, "charging_handle": r["charge"], "trigger": self.trigger,
-                "bolt_catch": r["bolt_catch"], "mag_release": r["mag_release"],
+        # a pistol: the slide is the bolt, the barrel goes back with it until it unlocks
+        barrel, slide = self.parts.get("barrel"), self.parts.get("slide")
+        unlock = min(1.0, bolt * slide["travel"] / barrel["travel"]) if barrel and slide else 0.0
+        return {"bolt_carrier": bolt, "slide": bolt, "barrel": unlock, "charging_handle": r["charge"], "trigger": self.trigger,
+                "bolt_catch": r["bolt_catch"], "slide_stop": r["bolt_catch"], "mag_release": r["mag_release"],
                 "dust_cover": 1.0 if self.kind != "inspect" else 0.0}
 
     def part_transform(self, name):
@@ -227,7 +230,7 @@ class State:
             if side == "L":
                 forearm = forearm + a["hand_arc"] * (math.sin(wb * math.pi) + math.sin(wc * math.pi))
                 if not mag:
-                    forearm = forearm + a["hand_away"] * r["hand_away"]
+                    forearm = forearm + a["hand_away"] * to_mag
             curl = a["trigger_curl"] * self.trigger if side == "R" else 0.0
             blend, final, D, P = {}, {}, {}, {}
             for b in bones:

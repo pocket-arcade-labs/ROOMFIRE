@@ -39,7 +39,7 @@ namespace Roomfire.Weapons
         private WeaponController _weapon;
         private static readonly WeaponPart[] NoParts = new WeaponPart[0];
         private Part[] _parts = new Part[0];
-        private int _magazine = -1, _bolt = -1, _charge = -1, _trigger = -1, _catch = -1, _release = -1, _dust = -1;
+        private int _magazine = -1, _bolt = -1, _charge = -1, _trigger = -1, _catch = -1, _release = -1, _dust = -1, _barrel = -1;
 
         private float _lastShot = -100f;
         private float _inspectStart = -100f;
@@ -88,7 +88,7 @@ namespace Roomfire.Weapons
         /// </summary>
         public void Bind(WeaponDefinition def, GameObject model, bool hasArt)
         {
-            _magazine = _bolt = _charge = _trigger = _catch = _release = _dust = -1;
+            _magazine = _bolt = _charge = _trigger = _catch = _release = _dust = _barrel = -1;
             _lastShot = -100f;
             _inspectStart = -100f;
             _boltLocked = false;
@@ -120,10 +120,13 @@ namespace Roomfire.Weapons
                 switch (p.Name)
                 {
                     case "magazine": _magazine = n; break;
-                    case "bolt_carrier": _bolt = n; break;
+                    case "bolt_carrier":
+                    case "slide": _bolt = n; break; // a pistol's slide is its bolt
+                    case "barrel": _barrel = n; break;
                     case "charging_handle": _charge = n; break;
                     case "trigger": _trigger = n; break;
-                    case "bolt_catch": _catch = n; break;
+                    case "bolt_catch":
+                    case "slide_stop": _catch = n; break;
                     case "mag_release": _release = n; break;
                     case "dust_cover": _dust = n; break;
                     default: continue; // a part nothing drives (selector): left at rest
@@ -218,6 +221,9 @@ namespace Roomfire.Weapons
 
             if (_magazine >= 0) Slide(_magazine, MagazineDisplacement);
             if (_bolt >= 0) Move(_bolt, bolt);
+            // A tilting barrel goes back with the slide until it unlocks, then waits there.
+            if (_barrel >= 0 && _bolt >= 0 && _parts[_barrel].Travel > 0f)
+                Move(_barrel, Mathf.Min(1f, bolt * _parts[_bolt].Travel / _parts[_barrel].Travel));
             if (_charge >= 0) Move(_charge, r.Charge);
             if (_trigger >= 0) Move(_trigger, Trigger);
             if (_catch >= 0) Move(_catch, boltCatch);
