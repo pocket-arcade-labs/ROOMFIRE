@@ -248,6 +248,40 @@
     }
    }
   },
+  "TallowDMR": {
+   "reference": {
+    "dir": "docs/art/reference/TallowDMR",
+    "frame": {
+     "forward": ["z", 1.0, 345.0],
+     "right": ["x", 1.0, 0.0],
+     "up": ["y", 1.0, -35.0],
+     "_why": "dimensions.json frame: X forward from the butt (Unity z + the config's trigger_y_mm 345), Z up from the bore (Unity y 0.035, the rig's muzzle height), Y right (Unity x)."
+    },
+    "views": {
+     "side": {
+      "file": "silhouette_side.png",
+      "u": ["forward", -10.0, 0.6],
+      "v": ["up", 55.0, -0.6],
+      "weight": "hard",
+      "confidence": "high (traced)"
+     },
+     "top": {
+      "file": "silhouette_top.png",
+      "u": ["forward", -10.0, 0.6],
+      "v": ["right", -45.0, 0.6],
+      "weight": "warn",
+      "confidence": "low (constructed)"
+     },
+     "front": {
+      "file": "silhouette_front.png",
+      "u": ["right", 45.0, -0.6],
+      "v": ["up", 55.0, -0.6],
+      "weight": "warn",
+      "confidence": "low (constructed)"
+     }
+    }
+   }
+  },
   "Bastion12": {
    "reference": {
     "dir": "docs/art/reference/Bastion12",

@@ -1,0 +1,429 @@
+{
+ "name": "TallowDMR",
+ "about": "TallowDMR (M14-pattern marksman rifle, walnut stock) v2: bake_masks.py and compose.py config. partmake.py fills @BUILD@ with the build folder (build.py --out). Points are Unity model space in mm (x right, y up, z forward, origin on the trigger blade): model = (pack Y, pack Z + 35, pack X - 345), pack = docs/art/reference/TallowDMR/dimensions.json (X forward from the butt, Z up from the bore).",
+ "low": {
+  "path": "@BUILD@/bake.blend",
+  "objects": "_low",
+  "to_model": [
+   [-1, 0, 0],
+   [0, 0, 1],
+   [0, 1, 0]
+  ],
+  "offset_mm": [0, 0, 0]
+ },
+ "high": {
+  "path": "@BUILD@/bake.blend",
+  "objects": "_high",
+  "to_low": "none"
+ },
+ "rig": "@BUILD@/root/Assets/Roomfire/Art/Weapons/TallowDMR/TallowDMR.rig.json",
+ "finishes": "tools/art/texture/finishes.json",
+ "hands": {
+  "poses": "Assets/Roomfire/Art/Hands/HandPoses.json",
+  "fbx": "Assets/Roomfire/Art/Hands/FPHands.fbx",
+  "rig": "Assets/Roomfire/Art/Hands/FPHands.rig.json",
+  "weights": {
+   "grip_R": 1.0,
+   "support_L": 1.0
+  },
+  "near_mm": 1.5,
+  "far_mm": 7.0
+ },
+ "bake": {
+  "cage_mm": 0.9,
+  "max_ray_mm": 6.0,
+  "ao_mm": [1.5, 6.0, 25.0],
+  "thickness_mm": 10.0,
+  "edge_deg": 20.0,
+  "edge_max_mm": 8.0
+ },
+ "compose": {
+  "seed": 5,
+  "axes": {
+   "default": [0, 0, 1],
+   "trigger": [0, -1, 0],
+   "magazine": [0, -0.9975, 0.0705],
+   "buttplate": [0, 1, 0],
+   "knobs": [1, 0, 0],
+   "mag_release": [0, 1, 0],
+   "front_sight": [0, 1, 0],
+   "swivels": [0, -1, 0],
+   "aperture": [0, 1, 0]
+  },
+  "wood": [
+   {
+    "_why": "one plank for the stock, another for the handguard, a little lighter, as on the reference photo",
+    "parts": [
+     "stock"
+    ],
+    "pith_mm": [-70, -190],
+    "slope": 0.05,
+    "wander_mm": 7,
+    "across_mm": 0,
+    "along_mm": 0
+   },
+   {
+    "parts": [
+     "handguard"
+    ],
+    "pith_mm": [55, -170],
+    "slope": -0.02,
+    "wander_mm": 6,
+    "across_mm": 420,
+    "along_mm": 700,
+    "tone": 1.18
+   }
+  ],
+  "zones": [],
+  "carbon": [
+   {
+    "name": "the open action",
+    "a": [8, 43, 50],
+    "b": [8, 43, 104],
+    "radius_mm": 14,
+    "strength": 0.55
+   },
+   {
+    "name": "flash suppressor: slots and mouth",
+    "a": [0, 35, 696],
+    "b": [0, 35, 776],
+    "radius_mm": 12,
+    "strength": 0.9
+   },
+   {
+    "name": "gas cylinder's front",
+    "a": [0, 12, 512],
+    "b": [0, 12, 560],
+    "radius_mm": 13,
+    "strength": 0.45
+   }
+  ],
+  "oil": [
+   {
+    "name": "bolt",
+    "a": [0, 35, 20],
+    "b": [0, 35, 126],
+    "radius_mm": 14,
+    "strength": 0.5,
+    "parts": [
+     "bolt_carrier"
+    ]
+   },
+   {
+    "name": "operating rod's track",
+    "a": [16, 34, 96],
+    "b": [16, 34, 158],
+    "radius_mm": 8,
+    "strength": 0.4,
+    "parts": [
+     "receiver",
+     "oprod"
+    ]
+   }
+  ],
+  "rub": [
+   {
+    "name": "operating rod's handle, pulled by hand",
+    "a": [22, 31, 96],
+    "b": [34, 31, 90],
+    "radius_mm": 10,
+    "parts": [
+     "oprod"
+    ],
+    "strength": 0.9,
+    "polish": true
+   },
+   {
+    "name": "operating rod's bar, sliding along the forend",
+    "a": [18, 31, 150],
+    "b": [17, 31, 276],
+    "radius_mm": 9,
+    "parts": [
+     "oprod"
+    ],
+    "strength": 0.75
+   },
+   {
+    "name": "operating rod's hump",
+    "a": [16, 46, 120],
+    "b": [16, 48, 144],
+    "radius_mm": 9,
+    "parts": [
+     "oprod"
+    ],
+    "strength": 0.6
+   },
+   {
+    "name": "the bolt's track on the receiver",
+    "a": [14, 35, -8],
+    "b": [14, 35, 102],
+    "radius_mm": 6,
+    "parts": [
+     "receiver"
+    ],
+    "strength": 0.9
+   },
+   {
+    "name": "receiver's bridge and shoulders (carried, slung)",
+    "a": [0, 48, 6],
+    "b": [0, 48, 146],
+    "radius_mm": 18,
+    "parts": [
+     "receiver"
+    ],
+    "strength": 0.45
+   },
+   {
+    "name": "receiver's heel, the thumb",
+    "a": [0, 37, -46],
+    "b": [0, 40, -20],
+    "radius_mm": 17,
+    "parts": [
+     "receiver"
+    ],
+    "strength": 0.5
+   },
+   {
+    "name": "clip guide",
+    "parts": [
+     "guide"
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "rear sight's ears",
+    "parts": [
+     "rear_sight"
+    ],
+    "strength": 0.6
+   },
+   {
+    "name": "sight knobs, turned by hand",
+    "parts": [
+     "knobs"
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "bolt lock",
+    "parts": [
+     "lock"
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "magazine's body and floor plate",
+    "parts": [
+     "magazine"
+    ],
+    "strength": 0.6
+   },
+   {
+    "name": "magazine catch",
+    "parts": [
+     "mag_release"
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "trigger guard's bow",
+    "parts": [
+     "guard"
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "trigger's face",
+    "parts": [
+     "trigger"
+    ],
+    "strength": 0.6
+   },
+   {
+    "name": "butt plate",
+    "parts": [
+     "buttplate"
+    ],
+    "strength": 0.9
+   },
+   {
+    "name": "sling swivels",
+    "parts": [
+     "swivels"
+    ],
+    "strength": 0.9
+   },
+   {
+    "name": "front band and clips",
+    "parts": [
+     "bands"
+    ],
+    "strength": 0.6
+   },
+   {
+    "name": "gas cylinder",
+    "parts": [
+     "gas",
+     "gaslock"
+    ],
+    "strength": 0.45
+   },
+   {
+    "name": "front sight's ears",
+    "parts": [
+     "front_sight"
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "suppressor's prongs and crown",
+    "a": [0, 35, 764],
+    "b": [0, 35, 777],
+    "radius_mm": 13,
+    "parts": [
+     "suppressor"
+    ],
+    "strength": 1.0
+   },
+   {
+    "name": "suppressor's length",
+    "parts": [
+     "suppressor",
+     "nut"
+    ],
+    "strength": 0.4
+   },
+   {
+    "name": "the pistol grip, the firing hand",
+    "a": [0, -6, -62],
+    "b": [0, -52, -116],
+    "radius_mm": 30,
+    "parts": [
+     "stock"
+    ],
+    "strength": 0.9,
+    "polish": true
+   },
+   {
+    "name": "forend, the support hand",
+    "a": [0, 2, 190],
+    "b": [0, 0, 380],
+    "radius_mm": 28,
+    "parts": [
+     "stock"
+    ],
+    "strength": 0.5,
+    "polish": true
+   },
+   {
+    "name": "comb, the cheek",
+    "a": [0, 0, -300],
+    "b": [0, 2, -150],
+    "radius_mm": 16,
+    "parts": [
+     "stock"
+    ],
+    "strength": 0.4,
+    "polish": true
+   },
+   {
+    "name": "toe and heel of the butt",
+    "a": [0, -4, -340],
+    "b": [0, -120, -326],
+    "radius_mm": 24,
+    "parts": [
+     "stock"
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "wood round the magazine",
+    "a": [0, -24, 52],
+    "b": [0, -20, 134],
+    "radius_mm": 22,
+    "parts": [
+     "stock"
+    ],
+    "strength": 0.6
+   }
+  ],
+  "markings": [
+   {
+    "text": "TALLOW DMR",
+    "center": [0, 39.26, -24.4],
+    "right": [1, 0, 0],
+    "up": [0, 0.17, 0.985],
+    "height_mm": 2.7,
+    "depth_mm": 0.12,
+    "parts": [
+     "receiver"
+    ],
+    "reach_mm": 3
+   },
+   {
+    "text": "CAL 7.62",
+    "center": [0, 38.19, -30.6],
+    "right": [1, 0, 0],
+    "up": [0, 0.17, 0.985],
+    "height_mm": 2.5,
+    "depth_mm": 0.12,
+    "parts": [
+     "receiver"
+    ],
+    "reach_mm": 3
+   },
+   {
+    "text": "TD-41877",
+    "center": [0, 37.12, -36.8],
+    "right": [1, 0, 0],
+    "up": [0, 0.17, 0.985],
+    "height_mm": 2.5,
+    "depth_mm": 0.12,
+    "parts": [
+     "receiver"
+    ],
+    "reach_mm": 3
+   }
+  ],
+  "font": "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf",
+  "roughness": {
+   "phosphate": 0.72,
+   "walnut_oiled": 0.52
+  },
+  "crest": [
+   {
+    "_why": "handling polish on the convex edges: a dark finish shows its form on a phone by these speculars (as on the other rebuilt weapons)",
+    "parts": [
+     "receiver",
+     "rear_sight",
+     "guide",
+     "oprod",
+     "gas",
+     "gaslock",
+     "suppressor",
+     "front_sight",
+     "bands",
+     "guard",
+     "buttplate"
+    ],
+    "band_mm": [1.0, 2.2],
+    "rough_delta": 0.14,
+    "lift": 0.5,
+    "lift_to": 0.1,
+    "strength": 0.9
+   }
+  ],
+  "dust": {
+   "stock": 0.5,
+   "handguard": 0.6
+  },
+  "finish_patch": {
+   "_doc": "The rifle's older parkerising reads faintly green (the reference photo's receiver, G/R 1.04).",
+   "phosphate": {
+    "albedo_linear": {
+     "target_rgb": [0.0585, 0.0615, 0.059]
+    }
+   }
+  }
+ }
+}

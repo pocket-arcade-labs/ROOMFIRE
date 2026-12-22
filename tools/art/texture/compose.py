@@ -611,6 +611,26 @@ def main(argv=None):
                 alb[m, 0] += rb / 2
                 alb[m, 2] -= rb / 2
 
+    # ------------------------------------------------------------------ wood (per asset)
+    # compose.wood [{"parts": [...], ...}]: a stock is one block of walnut cut to shape (wood.py): rings, fibres
+    # and pores as a solid in model space, so the figure runs over the edges from one face to the next.
+    grain_h = np.zeros(N, np.float32)
+    in_wood = np.zeros(N, bool)
+    with Timer("wood"):
+        for wi, wd in enumerate(cc.get("wood", []) if "base" in layers else []):
+            import wood
+            t = lib[wd.get("scan", "walnut_veneer")]
+            scan_path = os.path.join(a.cc0 or os.path.join(os.environ.get("TMPDIR", "/tmp"), "roomfire-cc0"),
+                                     "textures", t["id"], "%s_diff_%s.%s" % (t["id"], t["resolution"], t["maps"]["Diffuse"]))
+            if not os.path.isfile(scan_path):
+                sys.exit("compose: missing CC0 source %s (run tools/art/texture/fetch_cc0.py)" % scan_path)
+            m = np.nonzero(np.isin(pid, [parts.index(q) for q in wd["parts"] if q in parts]) & (metal < 0.5))[0]
+            wa, wr, wh = wood.figure(wd, P[m], Nm[m], T[m], wood.Scan(scan_path, t["mm_per_px"]), seed + 31 * wi)
+            alb[m] *= wa
+            rough[m] += wr
+            grain_h[m] = wh
+            in_wood[m] = True
+
     # ------------------------------------------------------------------ shared drivers
     with Timer("drivers"):
         rub = np.zeros(N, np.float32)
@@ -724,7 +744,7 @@ def main(argv=None):
                     # the source's pixel laid at covers_mm / crop_px on the weapon
                     scale = (t["mm_per_px"]) / (tile["covers_mm"] / tile["crop_px"])
                     if src is not None:
-                        h = triplanar(src, P[m], Nm[m], T[m], scale, seed + 31 * k)
+                        h = grain_h[m] if in_wood[m].all() else triplanar(src, P[m], Nm[m], T[m], scale, seed + 31 * k)
                         band_ = mn.get("hp_tilt_deg_p50", [0.5, 1.0])
                         target = 0.5 * (float(band_[0]) + float(band_[1]))      # the middle of the band
                         # the height amplitude is solved after the slope is known (see normals below)
@@ -1094,6 +1114,23 @@ def main(argv=None):
                 rough[m] += amt * (rd[1] + (rd[0] - rd[1]) * var)
                 # where the aim view looks the polish is roughness only (the sight picture keeps its tone)
                 alb[m] *= (1 + amt * (1 - az[m]) * (am[0] - 1 + (am[1] - am[0]) * var))[:, None]
+
+    # ------------------------------------------------------------------ dents in wood
+    with Timer("wood"):
+        if in_wood.any() and "wear" in layers:
+            # knocks on the edges and where the stock is carried bare lighter wood; grime stays in the seams
+            wm = np.nonzero(in_wood)[0]
+            where = np.clip(0.75 * convex_wide[wm] + 0.5 * rub[wm] + 0.12 * exposure[wm], 0, 1) * (1 - az[wm])
+            spots = smoothstep(0.70, 0.76, vnoise3(P[wm] / np.array([1.5, 1.5, 2.6], np.float32), seed + 451))
+            spots *= smoothstep(0.50, 0.64, fbm3(P[wm] / 24.0, 2, seed + 457)) * smoothstep(0.2, 0.6, where)
+            worn = conv_band[wm] * smoothstep(0.42, 0.68, fbm3(P[wm] / 10.0, 3, seed + 461)) * where
+            bare = np.clip(spots + 0.7 * worn, 0, 1)
+            dm_ = fspec(part_finish[parts[int(pid[wm[0]])]]).get("wear", {}).get("dings", {}).get("albedo_mult", [1.25, 1.6])
+            alb[wm] *= (1 + bare * (0.5 * (dm_[0] + dm_[1]) - 1))[:, None]
+            rough[wm] += 0.08 * bare
+            height[wm] -= 0.05 * spots
+            alb[wm] *= (1 - 0.38 * concave[wm] - 0.22 * np.clip(cavity[wm] * 1.5, 0, 1))[:, None]
+            report["wood"] = {"bare_pct": round(100 * float((T[wm] ** 2 * bare).sum() / (T[wm] ** 2).sum()), 2)}
 
     # ------------------------------------------------------------------ crest polish
     with Timer("polish"):

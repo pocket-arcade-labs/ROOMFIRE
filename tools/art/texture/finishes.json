@@ -1042,7 +1042,7 @@
     "grain": "the source's luminance pattern regraded to this colour: latewood and figure 20 to 40 percent darker than the mean, grain along the stock's length, pores rougher (+0.05 to +0.10)"
    },
    "wear": {
-    "handling": {
+    "handling_polish": {
      "albedo_mult": [
       0.75,
       0.9
@@ -2730,11 +2730,11 @@
   "TallowDMR": {
    "real_type": "M14-pattern marksman rifle, walnut stock",
    "parts": {
-    "stock (and wooden handguard)": "walnut_oiled",
-    "receiver, barrel, operating rod, gas cylinder, flash suppressor, sights, butt plate, trigger guard": "phosphate (greener variant, G/R 1.04)",
-    "operating rod rails, bolt": "phosphate_oiled",
-    "magazine": "phosphate",
-    "pins, screws, sling swivels": "black_oxide"
+    "stock, handguard": "walnut_oiled (one plank each: compose.wood)",
+    "receiver, guide, rear_sight, knobs, oprod, barrel, gas, gaslock, suppressor, nut, bands, buttplate, guard, magazine, mag_release, escutcheon": "phosphate (greener variant, G/R 1.04: the bake config's finish_patch)",
+    "bolt_carrier, lock": "phosphate_oiled",
+    "aperture, trigger, front_sight, swivels": "black_oxide",
+    "round": "brass"
    }
   },
   "MorrowM60R": {
