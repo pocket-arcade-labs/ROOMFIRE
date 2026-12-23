@@ -1,0 +1,65 @@
+name: Virtual phone
+
+# Starts a device build's APK on an Android emulator and walks through its first screens, with a picture of
+# each in the log (tools/ci/virtual_phone.py, DECISIONS 161). build.yml calls it for its own APK; a push whose
+# head commit message has [phone-test] tries the newest APK there is, without building one.
+on:
+  workflow_call:
+    inputs:
+      run_id:
+        description: The run whose APK to try
+        type: string
+        required: true
+  push:
+    branches: ["claude/**"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  start:
+    name: Starts on a virtual phone
+    if: inputs.run_id != '' || contains(github.event.head_commit.message, '[phone-test]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      IMAGE: system-images;android-34;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - name: The APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          [ -n "$RUN" ] || RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '[.artifacts[] | select((.name | startswith("ROOMFIRE-android-")) and (.expired | not))][0].workflow_run.id')
+          echo "APK of run $RUN"
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --pattern 'ROOMFIRE-android-*' --dir apk
+          find apk -name "*.apk" -exec ls -l {} \;
+      - name: The phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          TOOLS=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | "$TOOLS/sdkmanager" --licenses > /dev/null || true
+          "$TOOLS/sdkmanager" emulator platform-tools "$IMAGE" | grep -v "%" || true
+          echo no | "$TOOLS/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6 --force
+          CONFIG=$(find "$HOME" -path "*phone.avd/config.ini" 2>/dev/null | head -1)
+          printf 'hw.ramSize=6144\ndisk.dataPartition.size=6G\nhw.keyboard=yes\n' >> "$CONFIG"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/emulator/emulator" -version | head -1
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -noaudio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -camera-back emulated -qemu -cpu host > emulator.log 2>&1 &
+      - name: Wait for it
+        run: |
+          timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
+            || { tail -60 emulator.log; exit 1; }
+          adb shell wm size 1080x2340
+          adb shell svc power stayon true
+      - name: The game
+        run: python3 tools/ci/virtual_phone.py "$(find apk -name '*.apk' | head -1)"
+      - name: The emulator's own log
+        if: failure()
+        run: tail -80 emulator.log
