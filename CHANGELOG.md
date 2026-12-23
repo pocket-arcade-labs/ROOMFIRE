@@ -283,12 +283,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   from about 30 cm; before, the first failed at any distance and the second needed the
   phones almost touching. ENLARGE shows the room's code across the whole screen, bright,
   and the game says when it has the sync code in sight and what to try when it has not.
-- A host who lays the phone on a table while friends scan it is told how to hold it:
-  there its camera sees nothing, and everyone who scanned it stood somewhere else.
+- A host who lays the phone on a table while friends scan it, or turns it round to them,
+  is told to hold it as in a match, with friends beside: its camera has to see the room, or
+  everyone who scans it stands somewhere else.
 - Players stand a few centimetres nearer to where they really are: the sync code is
   now measured from the camera's lens, not from the middle of the phone.
-- Android phones find each other on a Wi-Fi without internet too, and a room is never
-  opened on the mobile network, where nobody could join it.
+- Android phones find each other on a Wi-Fi without internet too, and with a VPN on where
+  the VPN allows it. A room is never opened on the mobile network, where nobody could join
+  it.
 - Friends can play together: in every build before this one no phone could open a
   room, so nobody could join one either.
 - A friend can come in while a match runs: they are in it as soon as they have
