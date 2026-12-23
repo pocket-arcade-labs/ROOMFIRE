@@ -211,7 +211,19 @@ namespace Roomfire.Tests.Art
             yield return At(RfMenu.Pause);
             yield return Press(Menu.Shell.PrimaryButton, "RESUME");
             yield return InPlay();
+
+            // The phone's own back button opens it as well, and closes it.
+            yield return Back();
+            yield return At(RfMenu.Pause);
+            yield return Back();
+            yield return InPlay();
             yield return LeaveByMenu();
+            yield return At(RfMenu.Home);
+
+            // Over a menu, it closes what lies on top.
+            _root.Share.Open();
+            yield return Back();
+            Assert.IsFalse(_root.Share.IsOpen, "back does not close the share screen");
             yield return At(RfMenu.Home);
             NoFaults();
         }
@@ -300,6 +312,11 @@ namespace Roomfire.Tests.Art
             var match = _root.Mp.GetComponentInChildren<NetMatch>();
             _friend = Join(room, "NOAM");
             yield return Until(() => Menu.State.Players.Count == 2, 15f, "the friend is not in the lobby");
+
+            yield return Press(Labelled("lobby.enlarge"), "ENLARGE");
+            yield return Until(() => Shown(Named("mp-marker-done")), 5f, "the join code does not show");
+            yield return Back();
+            yield return At(RfMenu.Lobby);
 
             // One button leads through it: the code that shares the room, the two bases, the start.
             yield return Press(Menu.Shell.PrimaryButton, "SHOW SYNC CODE");
@@ -432,6 +449,14 @@ namespace Roomfire.Tests.Art
             if (under == null || under != e && !e.Contains(under))
                 Fail(what + " cannot be pressed, over it is " + (under == null ? "nothing" : under.name + " ." + string.Join(".", under.GetClasses())));
             UiV2ShellTests.Tap(e);
+            yield return null;
+        }
+
+        /// <summary>The phone's back button or gesture. The menus take none while they change.</summary>
+        private IEnumerator Back()
+        {
+            yield return Wait(0.7f);
+            Menu.Shell.Back();
             yield return null;
         }
 

@@ -191,6 +191,10 @@ namespace Roomfire.UI.V2
         /// Turn off when something else owns back (the match HUD).
         /// </summary>
         public bool RouteSystemBack { get; set; } = true;
+        /// <summary>
+        /// Asked first, menus or not: what lies over them, and what shows while they are away. True: it took it.
+        /// </summary>
+        public Func<bool> BackFirst { get; set; }
 
         /// <summary>Binds to a cloned ScreenFrame.uxml (by element names) and applies the v2 theme to <paramref name="root"/>.</summary>
         public RfShell(VisualElement root)
@@ -619,10 +623,15 @@ namespace Roomfire.UI.V2
 
         private void PollBack()
         {
-            if (!RouteSystemBack) return;
             var kb = UnityEngine.InputSystem.Keyboard.current;
-            if (kb == null || !kb.escapeKey.wasPressedThisFrame) return;
-            if (HandleBack()) return;
+            if (kb != null && kb.escapeKey.wasPressedThisFrame) Back();
+        }
+
+        /// <summary>The phone's back button or gesture, or Escape.</summary>
+        public void Back()
+        {
+            if (BackFirst != null && BackFirst()) return;
+            if (!RouteSystemBack || HandleBack()) return;
 #if UNITY_ANDROID && !UNITY_EDITOR
             using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
             using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))

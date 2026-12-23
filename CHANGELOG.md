@@ -292,6 +292,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   first screen no longer warns of it on top of the safety notices.
 - A screen's title stays where it is. It jumped out of its frame for a moment whenever it changed, and on
   some screens whenever anything did.
+- Android's back button works during play too: it opens the pause sheet, and it closes the share screen and
+  the two codes. It did nothing there, or reached a menu that was covered.
 - The game starts with its first screen. Since the new menus came in, every menu and match
   screen lay below the bottom edge of the display, and nobody could have got past the start.
 - Back in a match after you were down, FIRE waits until the weapon is up again; it fired

@@ -57,6 +57,8 @@ each line (pass / fail + note). Attach clips to the milestone PR.
 - [ ] REC starts recording: indicator turns on, seconds count up.
 - [ ] Recording stops automatically at 60 s.
 - [ ] On stop the share sheet opens; the clip plays in Photos / Gallery.
+- [ ] Android's back button or gesture: during play it opens the pause sheet and closes it again; on the
+      share screen it closes that. An accidental swipe from the edge while shooting does neither.
 - [ ] Clip is 16:9, 1920×1080 (1280×720 on low-memory devices), 30 fps, with
       game audio in sync (fire a burst and check the flashes against the sound).
 - [ ] Watermark is top-left, about 8% of the frame's height, inside the safe

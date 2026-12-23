@@ -4552,3 +4552,10 @@ Format: date — decision — why.
        `TheMenusInMotion` prints six moments of each kind of change.
      - The virtual phone also films a clip in Cam Mode, which needs no AR service. The file goes into the log
        with the pictures, so the phone's own video encoder, its colours and its sound are looked at too.
+
+163. **2026-12-23 — The phone's back button during play.** In the menus it always worked. During play, on a
+     code and on the share screen it did nothing, and with the share screen over the results it went to the
+     menu underneath, whose question nobody could see. One place decides now (`GameRoot.Back`, asked by
+     `RfShell.Back` before the menus): it closes the share screen, leaves a code as DONE does, leaves the
+     results of a run as MENU does, and during play opens the pause sheet. A swipe by accident does not get
+     there: while the system's bars are hidden, Android takes the first one to show them.

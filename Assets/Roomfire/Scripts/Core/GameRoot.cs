@@ -111,6 +111,7 @@ namespace Roomfire
                     menu.Menu.CamRequested += EnterCamMode;
                     menu.Menu.PveRequested += EnterPve;
                     menu.Menu.FriendsRequested += EnterMp;
+                    menu.Menu.Shell.BackFirst = Back;
                     Hud.MenuView = menu;
                 });
             // Its own stage: if part of the HUD failed to build, the notice may still show.
@@ -484,6 +485,19 @@ namespace Roomfire
                 options.LeaveText = Recorder != null && Recorder.IsRecording ? "The clip being recorded stops." : null;
             }
             Pause.Open(in options);
+        }
+
+        /// <summary>
+        /// The phone's back button or gesture where no menu has it: it leaves what lies over the game, as that one's
+        /// own button does, and during play it opens the pause sheet. False: the menu that is up takes it.
+        /// </summary>
+        private bool Back()
+        {
+            if (Share != null && Share.IsOpen) Share.Close();
+            else if (Hud.MenuView.Showing) return false;
+            else if (Mp != null && Mp.IsActive && Mp.CoversMatch) Mp.Back();
+            else if (Pve == null || !Pve.Back()) OpenPause();
+            return true;
         }
 
         // Back from a call or another app in the middle of a run: the phone has to find the room again first,

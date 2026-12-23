@@ -105,6 +105,12 @@ namespace Roomfire.UI
             };
         }
 
+        /// <summary>The phone's back button on the only view here that is neither menu nor match, a code: as DONE.</summary>
+        public void Back()
+        {
+            if (Current == Screen.Marker) MarkerDoneRequested?.Invoke();
+        }
+
         private static string MenuScreen(Screen s)
         {
             switch (s)

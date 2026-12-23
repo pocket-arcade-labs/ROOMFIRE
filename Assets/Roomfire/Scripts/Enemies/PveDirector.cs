@@ -116,6 +116,14 @@ namespace Roomfire.Enemies
             _poolRoot.gameObject.SetActive(false);
         }
 
+        /// <summary>The phone's back button on the results of a run: as MENU there. False during a run.</summary>
+        public bool Back()
+        {
+            if (!_active || !_over) return false;
+            ExitRequested?.Invoke();
+            return true;
+        }
+
         private void Restart()
         {
             ClearField();
