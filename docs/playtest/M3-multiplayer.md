@@ -12,7 +12,7 @@ lighting.
 - [ ] On a Wi-Fi without internet (unplug the router's line, or a hotspot with data off) and with
       mobile data on, an Android phone hosts and another joins.
 - [ ] An Android phone and an iPhone each host from their own hotspot, and the other joins.
-- [ ] JOIN WITH QR CODE reads the code in the host's lobby within 2 s at 10 to 20 cm.
+- [ ] JOIN A ROOM reads the code in the host's lobby within 2 s at 10 to 20 cm.
 - [ ] ENLARGE in the lobby shows the code alone on white, 5.5 cm wide or as high as the
       screen, and it is read within 2 s at 20 to 40 cm. The screen is bright while it
       shows and as before after DONE.
