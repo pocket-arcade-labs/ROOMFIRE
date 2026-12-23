@@ -27,13 +27,15 @@ namespace Roomfire.Recording
         public WatermarkCorner Corner;
         /// <summary>Logo width as a fraction of the frame's shorter side.</summary>
         public float Width;
+        /// <summary>The frame shows the HUD too: whatever the corner, the logo goes where nothing of it stands.</summary>
+        public bool WithHud;
 
         public static WatermarkLayout Default => new WatermarkLayout { Corner = WatermarkCorner.TopLeft, Width = DefaultWidth };
 
         /// <summary>Applies the entitlement and limits. Non-Pro users always get the default.</summary>
         public static WatermarkLayout Resolve(WatermarkLayout requested, bool isPro)
         {
-            if (!isPro) return Default;
+            if (!isPro) { requested.Corner = WatermarkCorner.TopLeft; requested.Width = DefaultWidth; }
             requested.Width = Mathf.Clamp(requested.Width <= 0f ? DefaultWidth : requested.Width, MinWidth, MaxWidth);
             return requested;
         }
@@ -46,7 +48,7 @@ namespace Roomfire.Recording
         {
             bool left = Corner == WatermarkCorner.TopLeft || Corner == WatermarkCorner.BottomLeft;
             bool top = Corner == WatermarkCorner.TopLeft || Corner == WatermarkCorner.TopRight;
-            var r = RecordingFormat.WatermarkRect(left, top, Width, logoAspect, frameWidth, frameHeight);
+            var r = RecordingFormat.WatermarkRect(left, top, Width, logoAspect, frameWidth, frameHeight, WithHud);
             return new Vector4(r.X, r.Y, r.W, r.H);
         }
     }

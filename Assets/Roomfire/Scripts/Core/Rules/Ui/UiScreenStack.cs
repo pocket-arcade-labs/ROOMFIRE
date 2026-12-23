@@ -211,6 +211,14 @@ namespace Roomfire.Core
             return Emit(new UiNavChange(from, root, from.IsValid ? UiNavDirection.Back : UiNavDirection.Forward), closed);
         }
 
+        /// <summary>Empties the stack: everything was put away. No screen follows, so only the overlays' list is told of.</summary>
+        public void Clear()
+        {
+            bool closed = DropOverlays();
+            _screens.Clear();
+            if (closed) OverlaysChanged?.Invoke();
+        }
+
         public bool HasOverlay(string id) => _overlays.IndexOf(id) >= 0;
 
         /// <summary>

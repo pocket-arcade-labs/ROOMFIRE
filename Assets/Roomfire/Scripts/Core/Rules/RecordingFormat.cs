@@ -32,9 +32,32 @@ namespace Roomfire.Core
             height = aspect == ClipAspect.Landscape ? shortSide : longSide;
         }
 
-        /// <summary>H.264 bitrate by pixel count, so a frame's shape does not change its quality.</summary>
-        public static int VideoBitrate(int width, int height) =>
-            (long)width * height >= 1920L * 1080L ? 10_000_000 : 6_000_000;
+        /// <summary>
+        /// Frame size of a video of the whole screen, buttons and all: in the screen's own shape, as large as full HD (or
+        /// 720p) has room for, which every phone can encode. Its width is a multiple of 16 and its height one of 8, as
+        /// 1920 x 1080 has them, because encoders work in blocks.
+        /// </summary>
+        public static void ScreenSize(int screenWidth, int screenHeight, bool big, out int width, out int height)
+        {
+            OutputSize(ClipAspect.Landscape, big, out width, out height);
+            if (screenWidth <= 0 || screenHeight <= 0) return;
+            if ((long)screenWidth * height > (long)screenHeight * width) height = Blocks((float)width * screenHeight / screenWidth, 8, height);
+            else width = Blocks((float)height * screenWidth / screenHeight, 16, width);
+        }
+
+        private static int Blocks(float side, int block, int most)
+        {
+            int whole = (int)(side / block + 0.5f) * block;
+            return whole < most ? whole : most;
+        }
+
+        /// <summary>H.264 bitrate by pixel count, so a frame's shape does not change its quality: 6 Mbit/s at 720p, 10 at full HD.</summary>
+        public static int VideoBitrate(int width, int height)
+        {
+            const float hd = 1280f * 720f, fullHd = 1920f * 1080f;
+            float part = ((float)width * height - hd) / (fullHd - hd);
+            return part <= 0f ? 6_000_000 : part >= 1f ? 10_000_000 : 6_000_000 + (int)(4_000_000f * part);
+        }
 
         /// <summary>Less than this may be missing from a recording's sound: blocks of it that are still on their way (s).</summary>
         public const double SoundSlack = 0.25;
@@ -75,17 +98,24 @@ namespace Roomfire.Core
         }
 
         /// <summary>
+        /// Below the HUD's first line (REC and the mode, at the top left) and above its killstreak buttons nothing else of
+        /// it stands, in heights of the screen: there the mark goes on a video of the whole screen.
+        /// </summary>
+        public const float HudFreeTop = 0.12f, HudFreeBottom = 0.38f;
+
+        /// <summary>
         /// Where the watermark goes. <paramref name="widthOfShortSide"/> is the logo's width as a
         /// fraction of the frame's shorter side (so it is the same size in pixels on a 1920 x 1080
-        /// and a 1080 x 1920 frame); <paramref name="logoAspect"/> is the logo's height / width.
+        /// and a 1080 x 1920 frame); <paramref name="logoAspect"/> is the logo's height / width. With
+        /// <paramref name="hud"/> the frame shows the HUD too, which leaves one place free.
         /// </summary>
-        public static FrameRect WatermarkRect(bool left, bool top, float widthOfShortSide, float logoAspect, int width, int height)
+        public static FrameRect WatermarkRect(bool left, bool top, float widthOfShortSide, float logoAspect, int width, int height, bool hud = false)
         {
             float shortSide = width < height ? width : height;
             float wPx = widthOfShortSide * shortSide;
             float w = wPx / width, h = wPx * logoAspect / height;
             SafeZone(width, height, out float sl, out float st, out float sr, out float sb);
-            return new FrameRect(left ? sl : sr - w, top ? st : sb - h, w, h);
+            return hud ? new FrameRect(sl, HudFreeTop, w, h) : new FrameRect(left ? sl : sr - w, top ? st : sb - h, w, h);
         }
 
         /// <summary>

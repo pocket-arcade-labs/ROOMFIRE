@@ -214,6 +214,72 @@ namespace Roomfire.Tests.UiV2
         }
 
         /// <summary>
+        /// The menus go away for a match with the home screen on top. The pause menu then came in behind it: the home
+        /// screen was seen for a moment in the middle of the match, on its way out.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AMenuOverTheGameDoesNotBeginWithTheScreenFromBeforeIt()
+        {
+            yield return Open(UiV2SnapshotTests.Sizes[0]);
+            var shell = _menu.Shell;
+            _menu.Show(RfMenu.Home);
+            shell.Push(RfMenu.Settings);
+            shell.ShowDialog("question", new RfDialog { Title = "Q", Action = "A" });
+            yield return Settle();
+            var before = shell.Current;
+            var primary = shell.PrimaryButton;
+            _menu.Hide();
+            yield return Settle(); // the match
+            _menu.Show(RfMenu.Pause);
+            var pause = shell.Current;
+            Assert.AreEqual(RfMenu.Pause, pause.Id);
+            Assert.Less(shell.Veil.resolvedStyle.backgroundColor.a, 0.1f, "the veil of the screen from before hides the game");
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.IsNull(before.panel, "the settings are still there");
+                Assert.AreEqual(1, shell.Screens.childCount);
+                Assert.AreEqual(0, shell.Overlays.childCount);
+                if (i == 1) // drawn once, and the fade begins a frame later
+                {
+                    Assert.Less(pause.resolvedStyle.opacity, 0.5f, "it does not fade in");
+                    Assert.Less(shell.TopBand.resolvedStyle.opacity, 0.5f);
+                }
+                yield return null;
+            }
+            yield return Settle();
+            void Whole(string id)
+            {
+                Assert.AreEqual(id, _menu.Current);
+                Assert.AreEqual(1f, shell.Current.resolvedStyle.opacity, 0.01f);
+                Assert.AreEqual(DisplayStyle.Flex, shell.Current.resolvedStyle.display);
+                Assert.AreEqual(1, shell.Screens.childCount);
+            }
+            Whole(RfMenu.Pause);
+            Assert.AreEqual(1f, shell.TopBand.resolvedStyle.opacity, 0.01f);
+            Assert.AreEqual(1f, primary.resolvedStyle.opacity, 0.01f);
+            Assert.AreEqual(RfStrings.Get("pause.title"), shell.TopBand.Title);
+            Assert.AreEqual(RfStrings.Get("pause.resume"), primary.Text);
+            Assert.AreEqual(UiLegibility.ScrimAlpha(UiScrim.Focus, 1f), shell.Veil.resolvedStyle.backgroundColor.a, 0.02f);
+
+            // A second time in the same match it is simply there again.
+            _menu.Hide();
+            yield return Settle();
+            _menu.Show(RfMenu.Pause);
+            Assert.AreSame(pause, shell.Current);
+            yield return null;
+            Whole(RfMenu.Pause);
+
+            // Out of the match, in one frame: the pause menu leaves and the home screen follows, as between two screens.
+            _menu.Hide();
+            _menu.Show(RfMenu.Home);
+            Assert.IsNotNull(pause.panel);
+            Assert.IsTrue(RfMotion.IsInert(pause));
+            yield return Settle();
+            Whole(RfMenu.Home);
+            Assert.IsNull(pause.panel);
+        }
+
+        /// <summary>
         /// For the eye: six moments of the first third of a second after each kind of change. Pictures at rest never
         /// show what happens between them (DECISIONS 162).
         /// </summary>
@@ -233,8 +299,9 @@ namespace Roomfire.Tests.UiV2
             yield return Strip("a_player_leaves", size, () => { _menu.State.Players.RemoveAt(3); _menu.Refresh(); });
             yield return Strip("to_modes", size, () => _menu.Shell.Push(RfMenu.Modes));
             yield return Strip("a_line_over_it", size, () => _menu.Toast(RfStrings.Get("bases.too_close")));
-            _menu.Show(RfMenu.Pause);
+            _menu.Hide();
             yield return Settle();
+            yield return Strip("over_the_game", size, () => _menu.Show(RfMenu.Pause));
             yield return Strip("a_question", size, () => UiV2ShellTests.Tap(
                 _menu.Shell.Current.Query<RfButton>().Where(b => b.Text == RfStrings.Get("pause.leave")).First()));
         }

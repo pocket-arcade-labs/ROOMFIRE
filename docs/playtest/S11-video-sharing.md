@@ -18,7 +18,9 @@ in a normally lit room. Record device, OS version and build number.
 - [ ] A phone with under 200 MB free: the match ends with its results and a way out.
 - [ ] Highlights mode: 10-min match holds ≥ 30 fps (frame-time overlay) and the
       device does not throttle; storage used by the match folder stays small.
-- [ ] Creator mode, HUD Full: full match file plays end to end, watermark top-left.
+- [ ] Creator mode, HUD Full: full match file plays end to end and shows the whole screen,
+      FIRE and RELOAD included; watermark at the left below REC, clear of every text.
+      The recap shows its footage whole too, between black bars.
 - [ ] Creator mode, HUD Clean: only weapon, crosshair and hit FX visible.
 - [ ] Audio Game / Mic / Both: Both gives two audio tracks (check in VLC).
 - [ ] `ROOMFIRE_match.markers.json` lists every kill at the right time.
@@ -54,8 +56,9 @@ in a normally lit room. Record device, OS version and build number.
 - [ ] Android, Full HUD: a clip recorded on each landscape side comes out
       upright (Vulkan pre-transform is off, DECISIONS 89).
 - [ ] On a 19.5:9 or 20:9 phone the 16:9 file is a centre crop of the
-      screen: a little of each side is cut (expected). Clips and recaps have no buttons in
-      them; in a full match with Full HUD, FIRE and RELOAD are partly cut (expected).
+      view: a little of each side is cut (expected). Clips and recaps have no buttons in
+      them, except the recap of a full match kept with Full HUD.
+- [ ] A clip's 9:16 version and its copy with blurred faces: a shot is heard when it is seen.
 - [ ] BLUR FACES on a clip and on a recap, 16:9 and 9:16, with two people
       moving, turning away and coming back: every face stays covered, sound
       and picture match, and nothing is sent before the preview was shown. How

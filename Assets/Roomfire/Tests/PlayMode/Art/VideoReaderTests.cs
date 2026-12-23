@@ -27,6 +27,7 @@ namespace Roomfire.Tests.Art
         {
             VideoReader.Stand = null;
             ClipEncoder.Stand = null;
+            ClipEncoder.StandSound = null;
         }
 
         [Test]
@@ -69,6 +70,42 @@ namespace Roomfire.Tests.Art
             Assert.AreEqual(0, PretendVideo.Open, "a file was left open");
         }
 
+        /// <summary>A match kept with its buttons is wider than its recap, which must not cut through them.</summary>
+        [Test]
+        public void FootageWithTheHudIsWholeInAWideRecap()
+        {
+            NeedsGraphics();
+            const int across = 416, down = 192; // 19.5:9
+            VideoReader.Stand = path => new PretendVideo(across, down, new[] { 0.0, 1.0 }) { Dark = 5 };
+            foreach (var (hud, w, h) in new[] { (true, W, H), (false, W, H), (true, H, W) })
+            {
+                var match = new MatchRecording { WithHud = hud };
+                match.Segments.Add(new RecordedSegment { Path = "match", Start = 0, End = 1.0 });
+                var c = new FrameCompositor(w, h, RecordingSettings.Watermark);
+                var footage = new RecapFootage(match, c, w, h);
+                try
+                {
+                    Run(footage.Find(0.5));
+                    var px = Read(footage.Shown);
+                    // The rows that it fills: all of them where it is cut, and as many as its shape gives where it is whole.
+                    int rows = hud && w > h ? Mathf.RoundToInt(w * (float)down / across) : h, bar = (h - rows) / 2;
+                    for (int y = 0; y < h; y++)
+                    {
+                        if (Mathf.Abs(y - bar) < 2 || Mathf.Abs(y - (h - bar)) < 2) continue; // where the one goes over into the other
+                        foreach (int x in new[] { 1, w / 2, w - 2 })
+                            if (y >= bar && y < h - bar) Assert.AreEqual(5, PretendVideo.Number(px[y * w + x]), $"{x}, {y} of {w} x {h}");
+                            else Assert.Less(px[y * w + x].g, 4, $"{x}, {y} of {w} x {h}");
+                    }
+                }
+                finally
+                {
+                    footage.Dispose();
+                    c.Dispose();
+                }
+            }
+            Assert.AreEqual(0, PretendVideo.Open, "a file was left open");
+        }
+
         private static int At(double[] times, double time)
         {
             int i = 0;
@@ -77,7 +114,7 @@ namespace Roomfire.Tests.Art
         }
 
         [UnityTest]
-        public IEnumerator AClipsUprightVersionHasEveryPictureAtItsTime()
+        public IEnumerator AClipsUprightVersionHasEveryPictureAndItsSoundAtTheirTimes()
         {
             NeedsGraphics();
             var times = new[] { 0.0, 0.033, 0.066, 1.5, 4.75, 4.8, 5.0, 8.25 };
@@ -85,7 +122,15 @@ namespace Roomfire.Tests.Art
             VideoReader.Stand = path => video;
             string folder = Path.Combine(Application.temporaryCachePath, "version-test"), clip = Path.Combine(folder, "ROOMFIRE_1.mp4");
             Directory.CreateDirectory(folder);
-            using (var sound = new PcmSidecar.Writer(clip, 48000, 2)) sound.Write(new float[48000], 48000);
+            // A slow phone gave its first picture 1.4 s after the button was pressed. The sound runs from the button, and
+            // the video from that picture: what was heard before it (0.25 here) belongs to no version.
+            const double first = 1.4;
+            int before = (int)(first * 48000) * 2, after = 48000;
+            var heard = new float[before + after];
+            for (int i = 0; i < heard.Length; i++) heard[i] = i < before ? 0.25f : 0.5f;
+            using (var sound = new PcmSidecar.Writer(clip, 48000, 2)) sound.Write(heard, heard.Length);
+            var loud = new List<float>();
+            ClipEncoder.StandSound = (track, samples, n) => { for (int i = 0; i < n; i++) loud.Add(samples[i]); };
 
             var got = new List<(int, double)>();
             ClipRecorder.OutputSize(ClipAspect.Vertical, out int w, out int h);
@@ -101,7 +146,7 @@ namespace Roomfire.Tests.Art
             try
             {
                 var upright = new ClipVersion(ClipAspect.Vertical, false);
-                export.For(clip).Make(upright, null, p => done = p, why => failed = why);
+                export.For(clip, first).Make(upright, null, p => done = p, why => failed = why);
                 yield return Until(() => done != null || failed != null);
                 Assert.IsNull(failed);
                 Assert.AreEqual(ClipExport.OutputPathFor(clip, ClipAspect.Landscape, upright), done);
@@ -111,6 +156,8 @@ namespace Roomfire.Tests.Art
                     Assert.AreEqual(i, got[i].Item1, "the picture sent as number " + i);
                     Assert.AreEqual(times[i], got[i].Item2, 2e-6);
                 }
+                Assert.AreEqual(after, loud.Count, "all of the sound from the first picture on");
+                Assert.AreEqual(0.5f, loud[0], 1e-3f, "it begins with what was heard before the first picture");
 
                 // One that ends in the middle is no version at all.
                 done = null;

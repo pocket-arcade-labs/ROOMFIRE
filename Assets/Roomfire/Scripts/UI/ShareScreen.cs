@@ -96,7 +96,12 @@ namespace Roomfire.UI
             _player.renderMode = VideoRenderMode.RenderTexture;
             _player.audioOutputMode = VideoAudioOutputMode.Direct;
             _player.source = VideoSource.Url;
-            _player.frameReady += (p, frame) => { p.sendFrameReadyEvents = false; _hasPicture = true; };
+            _player.frameReady += (p, frame) =>
+            {
+                if (frame < 1) return; // it announces the first one while its texture is still black
+                p.sendFrameReadyEvents = false;
+                _hasPicture = true;
+            };
 
             _root.AddToClassList("rf-hidden");
         }

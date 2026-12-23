@@ -280,6 +280,28 @@ namespace Roomfire.UI.V2
             return Stack.ResetTo(Entry(id)).Changed ? UiNavResult.Moved : UiNavResult.NoChange;
         }
 
+        /// <summary>
+        /// Puts everything away at once: screens, dialogs, chrome and veil. For menus that come back over a game: the next
+        /// screen fades in over it, where the one they were left on would first be seen going (DECISIONS 180).
+        /// </summary>
+        public void Blank()
+        {
+            Veil.style.transitionDuration = RfMotion.Instant; // before the stack: its overlays going sets the veil too
+            _queue.Clear();
+            _overlayViews.Clear();
+            Overlays.Clear();
+            Stack.Clear();
+            _current?.OnExit();
+            _current = null;
+            foreach (var s in _live.Values) s.RemoveFromHierarchy();
+            _live.Clear();
+            RfMotion.Cut(TopBand);
+            RfMotion.Cut(PrimaryButton);
+            _bandOn = _primaryOn = false;
+            SetScrim();
+            Veil.style.transitionDuration = new StyleList<TimeValue>(StyleKeyword.Null);
+        }
+
         private UiNavResult Nav(UiNavRequest r)
         {
             if (_changing > 0) return _queue.Add(r) ? UiNavResult.Queued : UiNavResult.NoChange;

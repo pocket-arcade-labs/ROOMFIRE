@@ -8,7 +8,7 @@ namespace Roomfire.Recording
 {
     /// <summary>
     /// GPU half of the recorder: grabs the finished frame, centre-crops it to the output's shape
-    /// (16:9 for recordings, which is the landscape screen give or take a few pixels; 9:16 for the
+    /// (16:9 for recordings without the HUD, the screen's own with it; 9:16 for the
     /// vertical export of a 16:9 file), burns in the watermark
     /// (the only path to an exported frame, so it cannot be skipped), converts to NV12 and reads it back
     /// asynchronously into a small pool of persistent buffers. Nothing here allocates per frame.
@@ -97,8 +97,8 @@ namespace Roomfire.Recording
         }
 
         /// <summary>
-        /// False only for frames whose source already carries the same watermark (recap of creator-mode
-        /// footage), so the logo is not stacked twice. Every exported file still ends up watermarked.
+        /// False only for frames whose source already carries the same watermark and keeps it (the 16:9 recap of
+        /// creator-mode footage), so the logo is not stacked twice. Every exported file still ends up watermarked.
         /// </summary>
         public bool BurnWatermark
         {
@@ -194,21 +194,24 @@ namespace Roomfire.Recording
             Graphics.Blit(source, _rgba, _material, 0);
         }
 
-        /// <summary>Copies the part of a source that goes into the output; into a texture of any size.</summary>
-        public void Crop(Texture source, bool flipY, RenderTexture into)
+        /// <summary>
+        /// Copies the part of a source that goes into the output; into a texture of any size. All of it with
+        /// <paramref name="whole"/>, between black bars where its shape is another one.
+        /// </summary>
+        public void Crop(Texture source, bool flipY, RenderTexture into, bool whole = false)
         {
-            SetCrop(source, flipY);
+            SetCrop(source, flipY, whole);
             Graphics.Blit(source, into, _material, 2);
         }
 
-        /// <summary>The middle of the source, in the output's shape.</summary>
-        private void SetCrop(Texture source, bool flipY)
+        /// <summary>The middle of the source in the output's shape, or the whole source in the middle of it.</summary>
+        private void SetCrop(Texture source, bool flipY, bool whole = false)
         {
             float srcAspect = (float)source.width / source.height, dstAspect = (float)Width / Height;
-            Vector4 crop = srcAspect > dstAspect
-                ? new Vector4(dstAspect / srcAspect, 1f, (1f - dstAspect / srcAspect) * 0.5f, 0f)
-                : new Vector4(1f, srcAspect / dstAspect, 0f, (1f - srcAspect / dstAspect) * 0.5f);
-            _material.SetVector(CropId, crop);
+            float x = 1f, y = 1f;
+            if (srcAspect > dstAspect != whole) x = dstAspect / srcAspect;
+            else y = srcAspect / dstAspect;
+            _material.SetVector(CropId, new Vector4(x, y, (1f - x) * 0.5f, (1f - y) * 0.5f));
             _material.SetFloat(FlipId, flipY ? 1f : 0f);
             _material.SetVector(CrosshairId, new Vector4(_crosshairGap, srcAspect, _crosshairUnit, _crosshairHit));
         }

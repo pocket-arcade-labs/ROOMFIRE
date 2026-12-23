@@ -53,8 +53,9 @@ namespace Roomfire.Recording
         private static EncoderState _nullState;
         private static EncoderState _nullConcat;
         private static long _nullFirst = -1, _nullLast = -1;
-        /// <summary>Set by tests, which have no phone: is shown what the encoder would get.</summary>
+        /// <summary>Set by tests, which have no phone: are shown what the encoder would get, pictures and sound.</summary>
         public static Action<NativeArray<byte>, long> Stand;
+        public static Action<int, float[], int> StandSound;
 
         public static string SegmentPath(string prefix, int index) => $"{prefix}_{index:D5}.mp4";
 
@@ -108,6 +109,8 @@ namespace Roomfire.Recording
             fixed (float* p = interleaved) RoomfireRec_PushAudio(track, (IntPtr)p, sampleCount);
 #elif UNITY_ANDROID && !UNITY_EDITOR
             Jni.PushAudio(track, interleaved, sampleCount);
+#else
+            StandSound?.Invoke(track, interleaved, sampleCount);
 #endif
         }
 

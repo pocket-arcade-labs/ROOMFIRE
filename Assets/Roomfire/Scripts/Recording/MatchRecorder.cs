@@ -46,6 +46,9 @@ namespace Roomfire.Recording
         public int Channels;
         public bool CreatorMode;
         public bool WatermarkBurned;    // segments already carry the watermark (creator mode)
+        public bool WithHud;            // they show the whole screen, buttons and numbers too, in the screen's shape
+        /// <summary>Of its pictures. The same again after an interruption, or its files could not be joined.</summary>
+        public int Width, Height;
         public string CreatorVideoPath; // whole match (creator mode), after concatenation
         public string MarkersPath;      // JSON sidecar with kill markers
 
@@ -178,6 +181,7 @@ namespace Roomfire.Recording
                 Channels = _audio.Channels,
                 CreatorMode = options.CreatorMode,
                 WatermarkBurned = options.CreatorMode,
+                WithHud = options.Hud == HudCapture.Full,
             };
             _base = 0;
             foreach (var seg in _rec.Segments) _base = Math.Max(_base, seg.End + Gap);
@@ -216,9 +220,16 @@ namespace Roomfire.Recording
 
             if (!Open(options, cut)) { Cleanup(); yield break; }
 
-            ClipRecorder.OutputSize(out int w, out int h);
+            if (_rec.Width == 0)
+            {
+                if (_rec.WithHud) ClipRecorder.ScreenSize(out _rec.Width, out _rec.Height);
+                else ClipRecorder.OutputSize(out _rec.Width, out _rec.Height);
+            }
+            int w = _rec.Width, h = _rec.Height;
+            var mark = RecordingSettings.Watermark;
+            mark.WithHud = _rec.WithHud;
             _compositor?.Dispose();
-            _compositor = new FrameCompositor(w, h, RecordingSettings.Watermark);
+            _compositor = new FrameCompositor(w, h, mark);
             // Highlight-only segments are intermediate files (never exported, deleted after the recap):
             // the recap burns the watermark. Creator-mode segments become an export themselves.
             _compositor.BurnWatermark = options.CreatorMode;
@@ -242,7 +253,7 @@ namespace Roomfire.Recording
                 else { _mic.Dispose(); _mic = null; }
             }
 
-            if (options.Hud == HudCapture.Clean) _view = new CleanView(_rig, _hud);
+            if (!_rec.WithHud) _view = new CleanView(_rig, _hud);
 
             var config = new EncoderConfig
             {

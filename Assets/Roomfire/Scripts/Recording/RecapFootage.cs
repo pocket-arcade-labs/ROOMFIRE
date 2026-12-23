@@ -8,7 +8,8 @@ namespace Roomfire.Recording
     /// What was on the screen at a time of the match, for its recap. The files are gone through from picture to
     /// picture, and each stays until the next is due, as it did in the match: a phone that had a hard time filmed
     /// fewer than 30 a second, and unevenly. Only where a highlight begins is it jumped to. The times that are
-    /// asked for only go up, as those of a recap do.
+    /// asked for only go up, as those of a recap do. Footage with the HUD is shown whole in a 16:9 recap, between
+    /// black bars, or its buttons and numbers would be cut through; for 9:16 the middle has to do.
     /// </summary>
     public sealed class RecapFootage : IDisposable
     {
@@ -17,6 +18,7 @@ namespace Roomfire.Recording
 
         private readonly MatchRecording _match;
         private readonly FrameCompositor _compositor;
+        private readonly bool _whole;
         private VideoReader _reader;
         private string _path;
         /// <summary>When the picture that was read last is due in its file (s), and whether it still has to be kept. For a file with
@@ -35,6 +37,7 @@ namespace Roomfire.Recording
         {
             _match = match;
             _compositor = compositor;
+            _whole = match.WithHud && width > height;
             Shown = ClipExport.Frame("RecapPicture", width, height);
         }
 
@@ -83,7 +86,7 @@ namespace Roomfire.Recording
         private void Keep()
         {
             _fresh = false;
-            _compositor.Crop(_reader.Picture, false, Shown);
+            _compositor.Crop(_reader.Picture, false, Shown, _whole);
             Pictures++;
         }
 

@@ -96,6 +96,8 @@ namespace Roomfire.UI.V2
         public string Flow { get; private set; }
         /// <summary>The screen on top, or null while the menu is hidden.</summary>
         public string Current => Visible ? Shell.Current?.Id : null;
+        /// <summary>The frame it was hidden in.</summary>
+        private int _hidden;
 
         public event Action SafetyAccepted, CamRequested, PveRequested, FriendsRequested;
         public event Action HostRequested, JoinRequested, MarkerRequested, StartRequested, RescanRequested;
@@ -141,6 +143,9 @@ namespace Roomfire.UI.V2
         /// <summary>Goes to a screen of the game's flow. Whatever was opened over the last one is dropped.</summary>
         public void Show(string id)
         {
+            // Back over the game after a while: the screen from before it must not be seen leaving. Hidden and shown in one
+            // frame (LEAVE, then the home screen), the one still follows the other.
+            if (!Visible && Time.frameCount != _hidden && Shell.Current != null && Shell.Current.Id != id) Shell.Blank();
             Visible = true;
             Flow = id;
             _host.style.display = DisplayStyle.Flex;
@@ -153,6 +158,7 @@ namespace Roomfire.UI.V2
 
         public void Hide()
         {
+            if (Visible) _hidden = Time.frameCount;
             Visible = false;
             Flow = null;
             _host.style.display = DisplayStyle.None;

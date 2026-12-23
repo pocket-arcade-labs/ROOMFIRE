@@ -93,6 +93,10 @@ namespace Roomfire.Recording
         public static void OutputSize(ClipAspect aspect, out int width, out int height) =>
             RecordingFormat.OutputSize(aspect, BigFrames, out width, out height);
 
+        /// <summary>Recording size for the whole screen, buttons and all.</summary>
+        public static void ScreenSize(out int width, out int height) =>
+            RecordingFormat.ScreenSize(Screen.width, Screen.height, BigFrames, out width, out height);
+
         private void StartRecording()
         {
             if (_finishing)
@@ -228,7 +232,9 @@ namespace Roomfire.Recording
             }
             LastClipPath = _path;
             ClipSaved?.Invoke(_path);
-            if (ShareScreen != null) ShareScreen.ShowVideo(_path, null, _export.For(_path), LastFrame);
+            // The sound beside the clip runs from the press of the button, the clip itself from its first picture.
+            ClipEncoder.SegmentSpan(0, out long first, out _);
+            if (ShareScreen != null) ShareScreen.ShowVideo(_path, null, _export.For(_path, Math.Max(0, first) / 1e6), LastFrame);
             else ShareService.Share(_path);
         }
 

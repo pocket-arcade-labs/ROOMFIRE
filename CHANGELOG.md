@@ -292,6 +292,12 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- The pause menu and the results come up over the game at once. For a moment the home screen stood there first.
+- A full match kept with its buttons shows the whole screen, in the screen's own shape. FIRE, RELOAD and the
+  ammunition were cut at the sides, in the recap too, and the logo lay over the name of the mode.
+- The sound of a clip's 9:16 version, and of its copy with blurred faces, keeps to the picture. It was late by as
+  long as the phone took for its first picture.
+- The 9:16 recap of a match that is kept in full has the ROOMFIRE logo from start to end.
 - On Android, the game no longer closes when the phone changes its colours, its bold text or the screen's
   colour mode while you play.
 - The 9:16 version of a clip, the copy with blurred faces and the recap are made on slow phones too, and show every

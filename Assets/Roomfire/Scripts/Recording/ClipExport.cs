@@ -116,6 +116,9 @@ namespace Roomfire.Recording
                 return new Reader(file, rate, channels);
             }
 
+            /// <summary>Leaves out so many seconds of what follows.</summary>
+            public void Skip(double seconds) => _file.Seek((long)(seconds * SampleRate) * Channels * 2, SeekOrigin.Current);
+
             /// <summary>Reads up to count interleaved samples into dst; returns how many (0 at the end).</summary>
             public int Read(float[] dst, int count)
             {
@@ -188,28 +191,32 @@ namespace Roomfire.Recording
         }
 
         /// <summary>The versions of one 16:9 clip, for the share screen; null when it has no sidecar to take its sound from.</summary>
-        public IClipVersions For(string videoPath) => File.Exists(PcmSidecar.PathFor(videoPath)) ? new Versions(this, videoPath) : null;
+        /// <param name="begins">Where in that sound the clip begins (s).</param>
+        public IClipVersions For(string videoPath, double begins = 0) =>
+            File.Exists(PcmSidecar.PathFor(videoPath)) ? new Versions(this, videoPath, begins) : null;
 
         private sealed class Versions : IClipVersions
         {
             private readonly ClipExport _owner;
             private readonly string _path;
-            public Versions(ClipExport owner, string path) { _owner = owner; _path = path; }
+            private readonly double _begins;
+            public Versions(ClipExport owner, string path, double begins) { _owner = owner; _path = path; _begins = begins; }
             public int FacesFound => _owner.FacesFound;
             public void Cancel() => _owner.Cancel();
             public void Make(ClipVersion version, Action<float> progress, Action<string> done, Action<string> failed) =>
-                _owner.Run(_path, ClipAspect.Landscape, version, progress, done, failed);
+                _owner.Run(_path, ClipAspect.Landscape, version, progress, done, failed, _begins);
         }
 
         /// <param name="shape">The source's own shape.</param>
-        public void Run(string source, ClipAspect shape, ClipVersion version, Action<float> progress, Action<string> done, Action<string> failed)
+        /// <param name="begins">Where in the sound of its sidecar the source begins (s).</param>
+        public void Run(string source, ClipAspect shape, ClipVersion version, Action<float> progress, Action<string> done, Action<string> failed, double begins = 0)
         {
             Cancel();
-            _again = () => Run(source, shape, version, progress, done, failed);
+            _again = () => Run(source, shape, version, progress, done, failed, begins);
             FacesFound = -1;
             _output = OutputPathFor(source, shape, version);
             if (_made.Contains(_output) && File.Exists(_output)) done?.Invoke(_output);
-            else _routine = StartCoroutine(Routine(source, shape, version, progress, done, failed));
+            else _routine = StartCoroutine(Routine(source, shape, version, progress, done, failed, begins));
         }
 
         /// <summary>Stops an export in progress without calling back; a half-written file is removed.</summary>
@@ -235,12 +242,13 @@ namespace Roomfire.Recording
             else if (!paused && _resume != null) _resume();
         }
 
-        private IEnumerator Routine(string source, ClipAspect shape, ClipVersion version, Action<float> progress, Action<string> done, Action<string> failed)
+        private IEnumerator Routine(string source, ClipAspect shape, ClipVersion version, Action<float> progress, Action<string> done, Action<string> failed, double begins)
         {
             yield return null; // so that _routine is set before anything can end
             string sorry = version.BlurFaces ? "Faces could not be blurred on this phone" : "The 9:16 cut could not be made on this phone";
             _pcm = PcmSidecar.Reader.Open(source);
             if (_pcm == null) { Fail(failed, "This clip has no sound track to cut with"); yield break; }
+            _pcm.Skip(begins);
 
             float until = Time.realtimeSinceStartup + EncoderWait;
             while (ClipEncoder.IsBusy)

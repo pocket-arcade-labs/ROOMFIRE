@@ -265,14 +265,16 @@ Builds on the Milestone 1 clip pipeline (§3). One capture path, three outputs.
 ### 11.2 Creator mode (raw recording for self-editing)
 - Optional full-match POV recording, not only highlights: Settings > Keep the
   full match, once matches are recorded.
-- HUD toggle: **Full** or **Clean** (weapon, crosshair, hit FX only).
+- HUD toggle: **Full** (the whole screen, in its own shape within 1920×1080) or
+  **Clean** (weapon, crosshair, hit FX only; 16:9).
 - Audio: game, mic, or both; separate audio tracks where the encoder allows.
 - Kill markers written to the file's metadata (MP4 chapter/timed-metadata
   track) and to a JSON sidecar, for fast editing.
 
 ### 11.3 Watermark (all exported video, recap and raw)
 - ROOMFIRE logo, ~8% of the frame's short side, 70% opacity, inside the safe
-  zones of the frame's shape (TikTok/Instagram zones for 9:16); default top-left.
+  zones of the frame's shape (TikTok/Instagram zones for 9:16); default top-left,
+  below the HUD's first line where a video shows the HUD.
 - Pro users may move and resize it within the safe zones. Nobody can remove it.
 
 ### 11.4 Quality rules

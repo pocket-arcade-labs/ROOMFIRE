@@ -357,7 +357,7 @@ class Walk:
         if app(front()) == PACKAGE:
             self.wrong.append("MORE opens no share sheet")
         else:
-            time.sleep(4)
+            time.sleep(15)  # it comes up over the game, and then looks for a picture of the video
             self.show("share_sheet")
             shell("input", "keyevent", "KEYCODE_BACK")
             t0 = time.time()

@@ -18,6 +18,24 @@ namespace Roomfire.Tests
             Assert.That((w, h), Is.EqualTo((720, 1280)));
         }
 
+        [TestCase(2340, 1080, true, 1920, 888)]
+        [TestCase(2400, 1080, true, 1920, 864)]
+        [TestCase(2532, 1170, true, 1920, 888)]
+        [TestCase(2340, 1080, false, 1280, 592)]
+        [TestCase(1920, 1080, true, 1920, 1080)]
+        [TestCase(1334, 750, true, 1920, 1080)]  // almost 16:9
+        [TestCase(2360, 1640, true, 1552, 1080)] // a tablet: less wide than a video
+        [TestCase(2560, 1600, false, 1152, 720)]
+        public void AVideoOfTheWholeScreenHasItsShape(int screenW, int screenH, bool big, int w, int h)
+        {
+            RecordingFormat.ScreenSize(screenW, screenH, big, out int width, out int height);
+            Assert.That((width, height), Is.EqualTo((w, h)));
+            // What the blocks take off at the edges is less than the HUD's own margin there (27 of 1080).
+            RecordingFormat.CentreCrop(screenW, screenH, width, height, out float keepW, out float keepH);
+            Assert.That((1f - keepW) * screenW, Is.LessThan(screenH * 20f / 1080f));
+            Assert.That((1f - keepH) * screenH, Is.LessThan(screenH * 20f / 1080f));
+        }
+
         [Test]
         public void SoundThatNeverCameIsSilenceAndNotAShift()
         {
@@ -39,6 +57,8 @@ namespace Roomfire.Tests
             Assert.That(RecordingFormat.VideoBitrate(720, 1280), Is.EqualTo(6_000_000));
             Assert.That(RecordingFormat.VideoBitrate(1920, 1080), Is.EqualTo(10_000_000));
             Assert.That(RecordingFormat.VideoBitrate(1080, 1920), Is.EqualTo(10_000_000));
+            Assert.That(RecordingFormat.VideoBitrate(1280, 592), Is.EqualTo(6_000_000));
+            Assert.That(RecordingFormat.VideoBitrate(1920, 888), Is.EqualTo(8_720_000).Within(1_000)); // a phone's whole screen
         }
 
         [Test]
@@ -74,6 +94,20 @@ namespace Roomfire.Tests
             Assert.That((1f - tr) * 1080, Is.EqualTo(160f).Within(1e-3f));
             Assert.That(tt * 1920, Is.EqualTo(180f).Within(1e-3f));
             Assert.That((1f - tb) * 1920, Is.EqualTo(440f).Within(1e-3f));
+        }
+
+        [Test]
+        public void OnTheWholeScreenTheWatermarkIsClearOfTheHud()
+        {
+            foreach (var (fw, fh) in new[] { (1920, 888), (1920, 1080), (1552, 1080), (1280, 592) })
+                foreach (bool left in new[] { true, false })
+                {
+                    var r = RecordingFormat.WatermarkRect(left, left, 0.16f, 0.7f, fw, fh, hud: true);
+                    Assert.That(r.X, Is.EqualTo(0.04f));
+                    Assert.That(r.Y, Is.EqualTo(RecordingFormat.HudFreeTop));
+                    Assert.That(r.Y + r.H, Is.LessThan(RecordingFormat.HudFreeBottom));
+                    Assert.That(r.X + r.W, Is.LessThan(0.2f)); // the score begins at 0.3
+                }
         }
 
         [Test]

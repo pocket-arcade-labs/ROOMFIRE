@@ -43,8 +43,9 @@ Shader "Hidden/Roomfire/ClipComposite"
         float3 Cropped(float2 uv)
         {
             float2 suv = uv * _CropScaleOffset.xy + _CropScaleOffset.zw;
+            float2 inside = step(abs(suv - 0.5), 0.5); // black beside a source that is shown whole
             if (_SourceFlipY > 0.5) suv.y = 1.0 - suv.y;
-            return tex2D(_MainTex, suv).rgb;
+            return tex2D(_MainTex, suv).rgb * (inside.x * inside.y);
         }
 
         // Four ticks along the axes of p, from and to so far from the middle, wide to each side; soft over a pixel.

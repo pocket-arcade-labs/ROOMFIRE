@@ -53,7 +53,8 @@ namespace Roomfire.UI.V2
         private static readonly EventCallback<ClickEvent> BlockClick = evt => evt.StopImmediatePropagation();
         private static readonly EventCallback<NavigationSubmitEvent> BlockSubmit = evt => evt.StopImmediatePropagation();
         private static readonly StylePropertyName Opacity = new StylePropertyName("opacity");
-        private static readonly StyleList<TimeValue> Instant =
+        /// <summary>As an inline transition-duration: a value set while it stands counts at once.</summary>
+        internal static readonly StyleList<TimeValue> Instant =
             new StyleList<TimeValue>(new List<TimeValue> { new TimeValue(0, TimeUnit.Millisecond) });
 
         public static string ClassOf(RfMove m) => "rf-m--" + Kinds[(int)m];
@@ -253,6 +254,16 @@ namespace Roomfire.UI.V2
                     done?.Invoke();
                 });
             });
+        }
+
+        /// <summary>Hides <paramref name="e"/> at once, without an exit, and ends the move it is in.</summary>
+        public static void Cut(VisualElement e)
+        {
+            Bump(e);
+            ClearMoves(e);
+            e.AddToClassList("rf-m--off");
+            SetInert(e, true);
+            e.style.display = DisplayStyle.None;
         }
 
         private static readonly ConditionalWeakTable<VisualElement, List<VisualElement>> Ghosts =

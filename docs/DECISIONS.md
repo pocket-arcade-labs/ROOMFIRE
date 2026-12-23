@@ -4759,3 +4759,26 @@ Format: date — decision — why.
      - Tested without a phone: the way back to the screen's colours, which picture the recap shows at each time, every picture of
        a 9:16 version at its own time. The Android reader also ran on a computer against a pretend decoder, with jumps, failures
        and a file closed half way. On phones only the virtual one tries it so far.
+
+180. **2026-12-23 — A menu over the game starts from nothing.** In the video of a whole match the home screen stood in the middle
+     of the match for a moment, before the pause menu. The menus go away for a match as they are, with the home screen on top,
+     and when they came back it was seen leaving.
+     - A menu that comes back on another screen first puts everything away at once: screens, dialogs, the bar above, the button
+       below and the veil. The new screen then fades in over the game (`RfShell.Blank`). This is the way for the pause menu,
+       the results and whatever else comes up over a match.
+     - Where a menu goes and another comes in one frame, as with LEAVE and then the home screen, the one still follows the
+       other. A second pause finds its menu standing there.
+
+181. **2026-12-23 — A full match with its buttons has the screen's own shape (amends 85, 89 and 170).** With EVERYTHING chosen for
+     the full match, its 16:9 file left out what stands at the sides of a phone's wider screen: FIRE, half of RELOAD, the
+     ammunition, the dot of REC. The logo lay over the name of the mode.
+     - The file is as large as the screen's shape has room for in 1920 x 1080 (1280 x 720 on small phones): 1920 x 888 on a
+       19.5:9 phone. Every phone that encodes full HD can encode that; a wider picture, as sharp as the screen, not all.
+     - The logo stands at the left below the HUD's first line, where in no mode anything of the HUD stands. It is as large as
+       on the other videos.
+     - The 16:9 recap of such a match shows the footage whole, between black bars. Its 9:16 version takes the middle, as for
+       every match, and has the logo over its footage again: the wide footage's own is cut away there, and none was drawn.
+     - A CLEAN full match, and clips, stay 16:9.
+     - A clip's other versions have its sound from its first picture on. They had it from the press of the button, which on the
+       virtual phone was 1.4 s earlier. The clip itself was right.
+     - The share screen's preview waits for the player's second picture. The first is announced while it is still black.

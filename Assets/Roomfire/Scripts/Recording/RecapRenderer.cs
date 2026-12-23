@@ -179,7 +179,7 @@ namespace Roomfire.Recording
                     double s = sec.Clip.SourceStart + (t - sec.Start);
                     yield return _footage.Find(s);
                     source = _footage.Pictures > 0 ? _footage.Shown : _cards.Target; // nothing could be read so far: hold the card plate
-                    _compositor.BurnWatermark = !rec.WatermarkBurned;
+                    _compositor.BurnWatermark = !rec.WatermarkBurned || Aspect == ClipAspect.Vertical; // the tall cut leaves the footage's own out
                 }
                 else
                 {

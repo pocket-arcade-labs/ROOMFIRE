@@ -219,6 +219,26 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void ClearingLeavesNothingToComeFrom()
+        {
+            var stack = new UiScreenStack();
+            stack.ResetTo(new UiScreenEntry("home", UiScrim.Solid));
+            stack.Push(new UiScreenEntry("settings", UiScrim.Solid));
+            stack.PushOverlay("question");
+            int overlays = 0;
+            var changes = new List<UiNavChange>();
+            stack.OverlaysChanged += () => overlays++;
+            stack.Changed += changes.Add;
+            stack.Clear();
+            Assert.That((stack.Count, stack.OverlayCount, overlays, changes.Count), Is.EqualTo((0, 0, 1, 0)));
+            // The same screen as before is a new one, and nothing leaves for it.
+            stack.ResetTo(new UiScreenEntry("home", UiScrim.Solid));
+            Assert.That(changes.Count, Is.EqualTo(1));
+            Assert.That(changes[0].From.IsValid, Is.False);
+            Assert.That(changes[0].Direction, Is.EqualTo(UiNavDirection.Forward));
+        }
+
+        [Test]
         public void PopToAnUnknownScreenDoesNothing()
         {
             var s = new UiScreenStack();
