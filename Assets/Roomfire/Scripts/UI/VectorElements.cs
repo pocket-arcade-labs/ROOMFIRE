@@ -109,7 +109,7 @@ namespace Roomfire.UI
         private float _gapPx = 14f;
         private float _hitFlash;
         private static readonly Color Ink = new Color(0.949f, 0.945f, 0.925f, 0.95f);
-        private static readonly Color Shadow = new Color(0f, 0f, 0f, 0.55f);
+        private static readonly Color Shadow = new Color(0f, 0f, 0f, 0.83f); // looks as .55 does in a drawing tool: phones blend in linear light (DECISIONS 153)
 
         public Crosshair()
         {
@@ -200,7 +200,7 @@ namespace Roomfire.UI
         private const float Inner = 9f, Outer = 22f, BarGap = 10f, BarHalf = 13f;
         private static readonly CustomStyleProperty<Color> InkProperty = new CustomStyleProperty<Color>("--rf-hitmarker-ink");
         private static readonly CustomStyleProperty<Color> KillProperty = new CustomStyleProperty<Color>("--rf-hitmarker-kill");
-        private static readonly Color Shadow = new Color(0f, 0f, 0f, 0.6f);
+        private static readonly Color Shadow = new Color(0f, 0f, 0f, 0.87f); // as .6, see the crosshair's
 
         private Color _ink = new Color(0.949f, 0.945f, 0.925f);
         private Color _kill = new Color(0.941f, 0.353f, 0.157f);
@@ -267,7 +267,7 @@ namespace Roomfire.UI
                 // Hollow: an ink outline round a dark core, so it never reads as a landed hit.
                 Cross(p, c, s, 11f, shadow);
                 Cross(p, c, s, 7f, ink);
-                Cross(p, c, s, 3f, new Color(0f, 0f, 0f, 0.85f * alpha));
+                Cross(p, c, s, 3f, new Color(0f, 0f, 0f, 0.98f * alpha));
                 return;
             }
             Cross(p, c, s, 7f, shadow);

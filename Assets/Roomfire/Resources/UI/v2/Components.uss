@@ -97,7 +97,7 @@
 .rf-btn--secondary.rf-is-pressed, .rf-btn--secondary.rf-pin-pressed { background-color: var(--rf-s2); }
 .rf-btn--secondary .rf-btn__sub { color: var(--rf-ink-2); }
 .rf-btn--tertiary { background-color: rgba(0, 0, 0, 0); color: var(--rf-ink); padding: var(--rf-sp-16) var(--rf-sp-8); }
-.rf-btn--tertiary.rf-is-pressed, .rf-btn--tertiary.rf-pin-pressed { background-color: var(--rf-wash); }
+.rf-btn--tertiary.rf-is-pressed, .rf-btn--tertiary.rf-pin-pressed { background-color: var(--rf-press); }
 .rf-btn--paper {
     background-color: var(--rf-paper); color: var(--rf-paper-ink);
     border-width: var(--rf-stroke); border-color: var(--rf-paper-ink);
@@ -108,7 +108,7 @@
 /* disabled always says why: a quiet plate (the s1 ground with the 8% ink wash over it, so it holds
    on a bright room), ink-3 label, the reason in ink-2. A disabled tertiary stays bare. */
 .rf-btn.rf-btn--disabled {
-    background-color: rgba(27, 28, 30, 0.88); color: var(--rf-ink-3);
+    background-color: rgba(27, 28, 30, 0.973); color: var(--rf-ink-3);
     border-width: var(--rf-stroke); border-color: var(--rf-line);
     scale: 1 1;
 }
@@ -125,7 +125,7 @@
 .rf-btn__row, .rf-btn__sub { transition-property: opacity; transition-duration: 120ms; transition-timing-function: linear; } /* spec: LabelCrossfade */
 .rf-btn--metering .rf-btn__row, .rf-btn--metering .rf-btn__sub { opacity: 0; }
 .rf-btn--metering .rf-btn__meter { opacity: 1; }
-.rf-btn--primary .rf-meter__seg { background-color: rgba(14, 15, 16, 0.25); }
+.rf-btn--primary .rf-meter__seg { background-color: rgba(14, 15, 16, 0.44); } /* [.25] */
 .rf-btn--primary .rf-meter__seg--on { background-color: var(--rf-on-accent); }
 /* progress on the primary: the bar is ink on the accent (accent on accent would not show) */
 .rf-btn--primary .rf-btn__bar-fill { background-color: var(--rf-on-accent); }
@@ -156,7 +156,7 @@
     border-color: rgba(0, 0, 0, 0);
     transition-property: background-color, scale; transition-duration: 120ms; transition-timing-function: ease-out-cubic; /* spec: Release */
 }
-.rf-ibtn.rf-is-pressed, .rf-ibtn.rf-pin-pressed { background-color: var(--rf-wash); transition-duration: 70ms; } /* spec: Press */
+.rf-ibtn.rf-is-pressed, .rf-ibtn.rf-pin-pressed { background-color: var(--rf-press); transition-duration: 70ms; } /* spec: Press */
 .rf-ibtn--sec { background-color: var(--rf-s1); border-width: var(--rf-stroke); border-color: var(--rf-line-2); }
 .rf-ibtn--sec.rf-is-pressed, .rf-ibtn--sec.rf-pin-pressed { background-color: var(--rf-s2); }
 .rf-ibtn.rf-ibtn--disabled { color: var(--rf-ink-4); border-color: var(--rf-line); background-color: rgba(0, 0, 0, 0); }
@@ -249,12 +249,12 @@
 .rf-seat__face { color: var(--rf-ink-2); }
 .rf-seat__marks > .rf-recdot { margin-left: var(--rf-sp-4); margin-right: -4px; } /* optical: the 12u dot sits in a 24 box; its outer air hangs into the seat's padding */
 .rf-seat__l2 { flex-direction: row; align-items: center; justify-content: space-between; height: var(--rf-tag-h); }
-/* the tag gives way (ellipsis) only as a last resort; the kit is one fixed 56x20 box at .55, the
+/* the tag gives way (ellipsis) only as a last resort; the kit is one fixed 56x20 box at [.55], the
    render fitted in it, shown whole or not at all */
 .rf-seat__l2 > .rf-tag { flex-shrink: 1; min-width: 0; }
 .rf-seat__l2 > .rf-tag .rf-tag__text { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
 .rf-seat__kit {
-    width: 56px; height: 20px; margin-left: var(--rf-sp-8); flex-shrink: 0; opacity: 0.55;
+    width: 56px; height: 20px; margin-left: var(--rf-sp-8); flex-shrink: 0; opacity: 0.33;
     -unity-background-scale-mode: scale-to-fit;
 }
 .rf-seat__l2 > .rf-tag--ok { padding-right: 0; }
@@ -284,7 +284,7 @@
 /* a 2u ink-2 line in a 1u dark keyline (4 wide in all), as the crown has: it reads on a dark room and on a white wall */
 .rf-arplate__stem {
     width: 4px; height: 48px; background-color: rgba(242, 241, 236, 0.8);
-    border-left-width: 1px; border-right-width: 1px; border-color: rgba(14, 15, 16, 0.8);
+    border-left-width: 1px; border-right-width: 1px; border-color: rgba(14, 15, 16, 0.95);
 }
 /* MVP: the crown floats 32 under the plate (mvp_v2), ink with a dark keyline, no stem */
 .rf-arplate__crown { margin-top: var(--rf-sp-32); color: var(--rf-ink); }
@@ -414,7 +414,7 @@
 }
 /* items are 82 inside the 96 control and at least 122 wide; picks also take half of each 6 gap: 128 or more */
 .rf-seg__hit { top: -24px; bottom: -24px; left: -3px; right: -3px; }
-.rf-seg__item.rf-is-pressed, .rf-seg__item.rf-pin-pressed { background-color: var(--rf-wash); }
+.rf-seg__item.rf-is-pressed, .rf-seg__item.rf-pin-pressed { background-color: var(--rf-press); }
 .rf-seg__item--first { margin-left: 0; }
 /* physical (FIRE HAND: LEFT | RIGHT): the items name the phone's sides, so RTL keeps their order */
 .rf-seg__item--icon { flex-direction: row; }
@@ -442,7 +442,7 @@
     border-radius: var(--rf-r); color: var(--rf-ink-2);
 }
 .rf-tab__text { letter-spacing: 4.69px; white-space: normal; margin-left: var(--rf-sp-16); flex-shrink: 1; }
-.rf-tab.rf-is-pressed, .rf-tab.rf-pin-pressed { background-color: var(--rf-wash); }
+.rf-tab.rf-is-pressed, .rf-tab.rf-pin-pressed { background-color: var(--rf-press); }
 .rf-tab--on.rf-is-pressed { background-color: var(--rf-s3); }
 
 /* ---- band tabs (top band: armoury WEAPON / FINISH / STREAKS): 96 tall, s3 + 4u underline inset 20 ---- */
@@ -453,7 +453,7 @@
 .rf-btab__hit { top: -16px; bottom: -16px; }
 .rf-btab--on { background-color: var(--rf-s3); color: var(--rf-ink); }
 .rf-btab--on .rf-btab__under { opacity: 1; }
-.rf-btab.rf-is-pressed, .rf-btab.rf-pin-pressed { background-color: var(--rf-wash); }
+.rf-btab.rf-is-pressed, .rf-btab.rf-pin-pressed { background-color: var(--rf-press); }
 .rf-tab--on { background-color: var(--rf-s3); color: var(--rf-ink); }
 .rf-tab .rf-rail { top: 20px; bottom: 20px; }
 
@@ -512,7 +512,7 @@
    and selectors see the row as its parent), so it is named through the row, never as "__ctl > *" */
 .rf-lrow .rf-seg, .rf-lrow .rf-slider { flex-grow: 1; }
 .rf-lrow--wide .rf-seg, .rf-lrow--wide .rf-slider, .rf-lrow--wide .rf-fieldc { flex-shrink: 1; } /* a field's error line wraps inside the 400 column */
-.rf-lrow--toggle.rf-is-pressed { background-color: var(--rf-wash); }
+.rf-lrow--toggle.rf-is-pressed { background-color: var(--rf-press); }
 /* a disabled control's reason takes the description line, in ink after a lock: the answer, not a hint */
 .rf-lrow--reason .rf-lrow__desc { color: var(--rf-ink); }
 /* a field row: the label block lines up with the field (its first line on the field's text), not with
@@ -657,7 +657,7 @@
 /* ---- disabled with a reason (.rf-off): not yours to change, or not now. The control dims to ink-3
    and its current choice to a quiet wash; a tap answers with the reason as a toast (spec 3R). ---- */
 .rf-seg.rf-off .rf-seg__item { color: var(--rf-ink-3); }
-.rf-seg.rf-off .rf-seg__item--on { background-color: var(--rf-wash); }
+.rf-seg.rf-off .rf-seg__item--on { background-color: var(--rf-press); }
 .rf-seg.rf-off .rf-seg__under { background-color: var(--rf-ink-3); }
 .rf-toggle.rf-off { background-color: var(--rf-track); }
 .rf-toggle.rf-off .rf-toggle__knob { background-color: var(--rf-ink-3); }

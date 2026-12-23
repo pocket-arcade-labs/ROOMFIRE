@@ -40,7 +40,7 @@
 .rf-mp__marker-done { position: absolute; right: var(--rf-space-3); top: 50%; translate: 0 -50%; width: 400px; margin-top: 0; }
 .rf-mp__marker-icon { color: rgb(14, 15, 16); margin-bottom: var(--rf-space-2); }
 .rf-mp__marker-title { font-size: var(--rf-type-title); white-space: normal; -unity-font: var(--rf-font-bold); color: rgb(14, 15, 16); margin-bottom: var(--rf-space-1); }
-.rf-mp__marker-text { font-size: var(--rf-type-body); -unity-font: var(--rf-font-medium); color: rgba(14, 15, 16, 0.72); white-space: normal; }
+.rf-mp__marker-text { font-size: var(--rf-type-body); -unity-font: var(--rf-font-medium); color: rgb(81, 82, 83); white-space: normal; }
 
 .rf-mp__scan { position: absolute; left: 0; top: 0; right: 0; bottom: 0; flex-direction: row; align-items: center; justify-content: space-between; padding: var(--rf-space-3); }
 /* Landscape: what to scan on the left, the frame in the middle of the screen, CANCEL on the right. */

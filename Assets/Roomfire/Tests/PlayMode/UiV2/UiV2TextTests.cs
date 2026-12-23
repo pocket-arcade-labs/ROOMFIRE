@@ -47,6 +47,13 @@ namespace Roomfire.Tests.UiV2
             return panel;
         }
 
+        /// <summary>The colour behind a test's panel. A linear project, which the phones' is, takes the clear value as light.</summary>
+        public static void Behind(PanelSettings panel, Color colour)
+        {
+            panel.clearColor = true;
+            panel.colorClearValue = QualitySettings.activeColorSpace == ColorSpace.Linear ? colour.linear : colour;
+        }
+
         private RenderTexture _rt;
         private PanelSettings _panel;
         private GameObject _go;

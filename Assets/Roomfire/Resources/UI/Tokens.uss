@@ -1,6 +1,7 @@
 /* Tokens of the in-match screens (HUD, sync code, room scan, share, recap cards). One type family with
    the menus (Saira), the same colours, corners and strokes as v2/Tokens.uss (DECISIONS 127).
-   Flat fills, hairlines. No glow, no gradients, no emoji (spec §9). */
+   Flat fills, hairlines. No glow, no gradients, no emoji (spec §9). See-through values as there: solid tints on
+   plates, and alphas for the phones' linear light with the design's in brackets (DECISIONS 153). */
 :root {
     /* UiV2FontSetup repeats every rule that uses one of these with the prewarmed font asset
        (Generated/HudFonts.uss), which also brings the Hebrew fallback. */
@@ -24,19 +25,19 @@
     --rf-type-display: 96px;
 
     --rf-ink: rgb(242, 241, 236);
-    --rf-ink-dim: rgba(242, 241, 236, 0.72);
-    --rf-plate: rgba(17, 18, 20, 0.86);
-    --rf-plate-strong: rgba(17, 18, 20, 0.93);
-    --rf-stroke-line: rgba(242, 241, 236, 0.28);
-    --rf-track: rgba(242, 241, 236, 0.16);
+    --rf-ink-dim: rgb(179, 179, 176); /* [.72] */
+    --rf-plate: rgba(17, 18, 20, 0.973); /* [.86] */
+    --rf-plate-strong: rgba(17, 18, 20, 0.99); /* [.93] */
+    --rf-stroke-line: rgb(90, 90, 89); /* [.28] on a control over the room */
+    --rf-track: rgb(53, 54, 55); /* [.16] */
     /* FIRE and AIM, which sit over the dark receiver at hip: denser than a plate, still see-through. */
-    --rf-plate-control: rgba(14, 15, 16, 0.74);
+    --rf-plate-control: rgba(14, 15, 16, 0.92); /* [.74] */
     --rf-rim-control: rgba(242, 241, 236, 0.5);
     /* Veil that dims the live view behind a sheet; the scene stays readable through it. */
-    --rf-scrim: rgba(14, 15, 16, 0.55);
+    --rf-scrim: rgba(14, 15, 16, 0.8); /* [.55] */
     /* Plain white behind the origin marker, so the camera scanning it sees high contrast. */
     --rf-marker-paper: rgb(255, 255, 255);
-    --rf-hairline: rgba(242, 241, 236, 0.14);
+    --rf-hairline: rgb(48, 49, 50); /* [.14] */
     /* Colour is reserved for meaning, and every colour cue also has a shape, place or label.
        Accent marks what matters on a screen and is its own hue, never a team's or danger's.
        Ally and enemy are per viewer (ColorScheme.cs): your side is always the ally colour while
@@ -60,7 +61,7 @@
     --rf-touch-min: 144px;
     --rf-touch-gap: 30px;
     /* Dark edge under text that has no plate behind it, like the crosshair's under-stroke. */
-    --rf-glyph-edge: rgba(14, 15, 16, 0.8);
+    --rf-glyph-edge: rgba(14, 15, 16, 0.95); /* [.8] */
 }
 
 /* Colour-blind presets: ColorScheme puts one of these classes on each document root, and the

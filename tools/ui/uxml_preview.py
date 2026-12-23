@@ -1100,7 +1100,20 @@ def convert_decl(prop, value, uss_path):
         return [("--ut-ls", m.group(1) if m else "0")]
     if prop.startswith(DROP):
         return []
-    return [(prop, value)]
+    return [(prop, re.sub(r"rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)", design_alpha, value))]
+
+
+def design_alpha(m):
+    """A dark see-through colour as a browser must blend it: the sheets carry the alpha for the phones'
+    linear light (Tokens.uss, DECISIONS 153), which would come out too dense in sRGB."""
+    r, g, b, a = int(m.group(1)), int(m.group(2)), int(m.group(3)), float(m.group(4))
+    if max(r, g, b) > 60 or not 0 < a < 1:
+        return m.group(0)
+    base = (r + g + b) / 3 / 255
+    light = base / 12.92 if base <= .04045 else ((base + .055) / 1.055) ** 2.4
+    seen = 1 - a + a * light  # over white
+    seen = 12.92 * seen if seen <= .0031308 else 1.055 * seen ** (1 / 2.4) - .055
+    return f"rgba({r}, {g}, {b}, {(1 - seen) / (1 - base):.3f})"
 
 
 # Content containers: a control's children sit in these boxes, but UI Toolkit matches selectors against
@@ -1839,7 +1852,7 @@ def page_html(nodes, css, panel_w, panel_h, hair, variant="default", backdrop=No
     body = "".join(to_html(n) for n in nodes)
     ground = ""
     if variant == "room" and backdrop:
-        # The room behind the shell's veil at the Room scrim (.42).
+        # The room behind the shell's veil at the Room scrim (.42 in a browser's sRGB, .66 on the phone).
         ground = (f"background: linear-gradient(rgba(14,15,16,.42), rgba(14,15,16,.42)), "
                   f"url('file://{html.escape(os.path.abspath(backdrop))}') center / cover no-repeat;")
     return (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{BASE_CSS}\n{font_faces()}\n{css}\n{extra}</style></head>'

@@ -2,32 +2,37 @@
    Scoped on the root class .rf-v2 so v2 screens can live next to the v1 Tokens.uss.
    1 unit = 1 panel unit (PanelSettings 1920x1080, match 0.5).
    Rules: accent = the single primary action and progress fills only. Danger is never a fill
-   (icon plus text; the one exception is the REC dot). Information text is never below 32. */
+   (icon plus text; the one exception is the REC dot). Information text is never below 32.
+   See-through values: the phones blend in linear light, where a light tint comes out far brighter and
+   a dark plate far paler than the same alpha in a browser or a drawing tool. So tints on plates are
+   solid colours, and the alphas below are the ones that look right on a phone; the alpha the design
+   states is in brackets (DECISIONS 153). */
 
 .rf-v2 {
     /* ink */
     --rf-ink: #F2F1EC;
-    --rf-ink-2: rgba(242, 241, 236, 0.72);
-    --rf-ink-3: rgba(242, 241, 236, 0.5);
-    --rf-ink-4: rgba(242, 241, 236, 0.3);
-    --rf-line: rgba(242, 241, 236, 0.14);
-    --rf-line-2: rgba(242, 241, 236, 0.28);
-    --rf-wash: rgba(242, 241, 236, 0.06);      /* segmented and field ground */
-    --rf-fill-off: rgba(242, 241, 236, 0.08);  /* disabled button fill */
-    --rf-track: rgba(242, 241, 236, 0.16);     /* bar, meter, toggle and slider tracks */
+    --rf-ink-2: #B3B3B0;                       /* ink at [.72] on a plate */
+    --rf-ink-3: #828280;                       /* [.5] */
+    --rf-ink-4: #545555;                       /* [.3] */
+    --rf-line: #303132;                        /* [.14] */
+    --rf-line-2: #505050;                      /* [.28] */
+    --rf-wash: #1E1F21;                        /* [.06] segmented and field ground */
+    --rf-press: #2B2C2D;                       /* the ground of a bare control while pressed: a step above the wash and a dialog */
+    --rf-fill-off: #232425;                    /* [.08] disabled button fill */
+    --rf-track: #353637;                       /* [.16] bar, meter, toggle and slider tracks */
 
     /* surfaces */
     --rf-bg: #0E0F10;
-    --rf-s1: rgba(17, 18, 20, 0.86);           /* plates; .92 in bright rooms (.rf-bright) */
-    --rf-s1-open: rgba(17, 18, 20, 0.6);       /* OPEN seat */
-    --rf-s2: rgba(34, 36, 40, 0.94);           /* picked gallery item, your board row */
+    --rf-s1: rgba(17, 18, 20, 0.973);          /* [.86] plates; [.92] in bright rooms (.rf-bright) */
+    --rf-s1-open: rgba(17, 18, 20, 0.84);      /* [.6] OPEN seat */
+    --rf-s2: rgba(34, 36, 40, 0.986);          /* [.94] picked gallery item, your board row */
     --rf-s3: #2A2C31;                          /* current choice, level badge */
     --rf-stage: #24262A;                       /* weapon render stage */
     --rf-solid: #141518;
     --rf-raised: #1F2125;                      /* a dialog card: one step above the focus-scrimmed screen */
-    --rf-scrim-room: rgba(14, 15, 16, 0.42);   /* raised to .65 by light estimation (UiLegibility) */
-    --rf-scrim-focus: rgba(14, 15, 16, 0.72);
-    --rf-scrim-solid: rgba(14, 15, 16, 0.93);
+    --rf-scrim-room: rgba(14, 15, 16, 0.66);   /* [.42] raised to [.65] by light estimation (UiLegibility) */
+    --rf-scrim-focus: rgba(14, 15, 16, 0.92);  /* [.72] */
+    --rf-scrim-solid: rgba(14, 15, 16, 0.99);  /* [.93] */
 
     /* accent and states */
     --rf-accent: #F05A28;
@@ -37,8 +42,8 @@
     --rf-danger: #D64034;
     --rf-paper: #FFFFFF;
     --rf-paper-ink: #0E0F10;
-    --rf-paper-2: rgba(14, 15, 16, 0.66);
-    --rf-paper-line: rgba(14, 15, 16, 0.16);
+    --rf-paper-2: #606161;                     /* paper-ink at [.66] on paper */
+    --rf-paper-line: #D8D9D9;                  /* [.16] */
     --rf-paper-ok: #2E7D32;
 
     /* teams: viewer-relative, coded by shape first (ally solid chevron, enemy hollow diamond) */
@@ -136,12 +141,12 @@
     --rf-ctl-w-l: 560px;
 }
 
-/* bright room: plates rise to .92 so ink-3 and ally hold contrast over white (spec 2.2), and the
-   OPEN seat's .6 plate to .8 (ink-2 OPEN / LOCKED at 5.6:1 over white). On the root, or on one
+/* bright room: plates rise to [.92] so ink-3 and ally hold contrast over white (spec 2.2), and the
+   OPEN seat's [.6] plate to [.8] (ink-2 OPEN / LOCKED at 5.6:1 over white). On the root, or on one
    subtree under it (it then keeps the root's text size). */
 .rf-v2.rf-bright, .rf-v2 .rf-bright {
-    --rf-s1: rgba(17, 18, 20, 0.92);
-    --rf-s1-open: rgba(17, 18, 20, 0.8);
+    --rf-s1: rgba(17, 18, 20, 0.988);
+    --rf-s1-open: rgba(17, 18, 20, 0.952);
 }
 
 /* TEAM MARKERS BOLD: marks 1.5x, rails 12, outlines 4, no hue change */

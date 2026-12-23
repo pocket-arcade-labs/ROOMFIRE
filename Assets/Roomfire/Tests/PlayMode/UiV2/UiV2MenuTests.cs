@@ -29,8 +29,7 @@ namespace Roomfire.Tests.UiV2
             _rt = new RenderTexture(size.x, size.y, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             _rt.Create();
             _panel = UiV2TextTests.Panel(_rt);
-            _panel.clearColor = true;
-            _panel.colorClearValue = new Color32(0x3A, 0x38, 0x35, 0xFF); // a lit room behind the menus
+            UiV2TextTests.Behind(_panel, new Color32(0x3A, 0x38, 0x35, 0xFF)); // a lit room behind the menus
             _go = new GameObject("UiV2MenuTests");
             var doc = _go.AddComponent<UIDocument>();
             doc.panelSettings = _panel;

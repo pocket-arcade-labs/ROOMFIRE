@@ -7,15 +7,30 @@ namespace Roomfire.Core
     /// plates, s1 at .86, raised to .92 when the room is bright (a .86 plate over white gives ink-3 4.1:1
     /// and ally 3.9:1; .92 gives 4.5 and 4.7). The room scrim is .42 and rises to .65 with the light
     /// estimate. Light level is LightMath's (1 = a normally lit room). Increase Contrast forces both.
+    /// Those are the design's alphas, blended as a drawing tool does. The phones blend in linear light, where
+    /// the same alpha leaves a dark plate much paler, so the constants are the alphas that look like them there
+    /// (<see cref="OnPhone"/>, DECISIONS 153).
     /// </summary>
     public static class UiLegibility
     {
-        public const float RoomScrim = 0.42f;
-        public const float RoomScrimBright = 0.65f;
-        public const float FocusScrim = 0.72f;
-        public const float SolidScrim = 0.93f;
-        public const float Plate = 0.86f;
-        public const float PlateBright = 0.92f;
+        public const float RoomScrim = 0.66f;        // looks as .42
+        public const float RoomScrimBright = 0.87f;  // .65
+        public const float FocusScrim = 0.92f;       // .72
+        public const float SolidScrim = 0.99f;       // .93
+        public const float Plate = 0.973f;           // .86
+        public const float PlateBright = 0.988f;     // .92
+
+        /// <summary>The alpha that, blended in linear light, leaves a dark plate as dark as the design's alpha does in sRGB.</summary>
+        /// <param name="alpha">The design's alpha.</param>
+        /// <param name="plate">The plate's grey, 0 to 1 in sRGB.</param>
+        /// <param name="room">The grey behind it.</param>
+        public static float OnPhone(float alpha, float plate, float room)
+        {
+            float seen = Linear(room + (plate - room) * alpha);
+            return (Linear(room) - seen) / (Linear(room) - Linear(plate));
+        }
+
+        private static float Linear(float c) => c <= 0.04045f ? c / 12.92f : (float)Math.Pow((c + 0.055f) / 1.055f, 2.4f);
 
         /// <summary>The room scrim starts rising at this light level and is at its maximum at the next.</summary>
         public const float ScrimRiseFrom = 1.0f;
@@ -39,7 +54,7 @@ namespace Roomfire.Core
             }
         }
 
-        /// <summary>Whether plates are in their bright (.92) state, given the state they are in now.</summary>
+        /// <summary>Whether plates are in their bright state, given the state they are in now.</summary>
         public static bool BrightPlates(bool brightNow, float lightLevel, bool increaseContrast = false)
         {
             if (increaseContrast) return true;

@@ -4363,6 +4363,33 @@ Format: date — decision — why.
        finishes 23 to 28 at the hip.
      - Everything else in the world has the same light. In the engine's pictures bare metal on
        the drones, the turret and the flag poles is brighter, and nothing burns out.
+     - **The engine's own pictures agree** (`WeaponSnapshotTests`, all six at the hip and aimed):
+       median L* 16 to 20, p90 31 to 34, highlights 30 to 55 above the median. The Blender
+       preview of the same scene is a little lighter in the middle (median 20 to 26).
      - Not a matter of light, and still open: the gate's texture checks (grain, wear, lumps,
        baked detail), which decision 124 leaves for the phone.
+     - Not seen on a phone yet.
+
+153. **2026-12-23 — The screens look on a phone as they were designed.** Amends 108 and 127
+     and the v2 tokens. The builds draw in linear light, and there UI Toolkit blends anything
+     see-through in linear light too. The design's alphas were chosen and judged in a browser,
+     and then in the engine's tests, whose bare project was in Unity's Gamma colour space: both
+     blend as a drawing tool does. On a phone the .86 plate over a lit wall would have been grey
+     76 and not 41, hairlines twice as bright, menu grounds brownish grey, and a disabled
+     control hard to tell from an enabled one.
+     - **Tints on plates are solid colours**: the second to fourth ink, hairlines, washes and
+       tracks. They look the same everywhere.
+     - **Dark plates and scrims keep an alpha**, the one that looks like the design's in linear
+       light: .86 is .973, .92 is .988, the room scrim's .42 to .65 is .66 to .87, focus .92,
+       solid .99. `UiLegibility.OnPhone` is the formula, and a test holds the constants to the
+       design's. So the contrast figures in the design hold on the phone. The dark strokes round
+       the crosshair, the hit marker, the damage arcs and the name tags follow. AIM's rim stays:
+       108 judged it in linear light.
+     - `--rf-press` is the pressed ground of a bare control; a solid wash would not show on
+       another wash or on a dialog.
+     - **The tests draw as a phone does**: linear colour space (`ArtScene` checks it), and the
+       held weapon's camera in the picture's shape. Before, parts beyond the test's window were
+       missing from the picture. Every earlier picture from the engine was paler than the phone.
+       The drones, the gear, the breach and the hits were looked at again and stand as they are.
+     - The browser preview turns the dark alphas back, so it still shows the design.
      - Not seen on a phone yet.

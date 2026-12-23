@@ -68,10 +68,14 @@ namespace Roomfire.Tests.UiV2
             (1, 0, false), (1, 1, true), (1, 2, true), (1, 5, false),
         };
 
-        /// <summary>Builds the v2 font assets in the editor first, if they are missing (reflection: the editor assembly is not referenced).</summary>
+        /// <summary>
+        /// The builds' colour space (a bare project is Gamma, and see-through plates blend differently there), and the
+        /// v2 font assets, if they are missing (reflection: the editor assembly is not referenced).
+        /// </summary>
         public void Setup()
         {
 #if UNITY_EDITOR
+            UnityEditor.PlayerSettings.colorSpace = ColorSpace.Linear;
             var t = Type.GetType("Roomfire.EditorTools.UiV2FontSetup, Roomfire.Editor");
             var build = t?.GetMethod("Build", new[] { typeof(bool) });
             if (build == null) { Debug.LogWarning("UiV2SnapshotTests: UiV2FontSetup not found; rendering from the TTFs."); return; }
@@ -420,13 +424,12 @@ namespace Roomfire.Tests.UiV2
             public IEnumerator Open()
             {
                 // sRGB target: in a linear project the hardware encodes on write, so the bytes read back are
-                // the sRGB values a phone screen shows; in gamma the flag is ignored.
+                // the sRGB values a phone screen shows.
                 _rt = new RenderTexture(_size.x, _size.y, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "UiV2Snapshot" };
                 _rt.Create();
                 // The game's v2 panel (text settings, ICU data) when it was built; same maths otherwise.
                 _panel = UiV2TextTests.Panel(_rt);
-                _panel.clearColor = true;
-                _panel.colorClearValue = Room;
+                UiV2TextTests.Behind(_panel, Room);
 
                 _go = new GameObject("UiV2Snapshot");
                 var doc = _go.AddComponent<UIDocument>();

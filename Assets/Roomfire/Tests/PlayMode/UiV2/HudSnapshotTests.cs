@@ -27,8 +27,7 @@ namespace Roomfire.Tests.UiV2
             _rt = new RenderTexture(size.x, size.y, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             _rt.Create();
             _panel = UiV2TextTests.Panel(_rt);
-            _panel.clearColor = true;
-            _panel.colorClearValue = new Color32(0xB9, 0xB2, 0xA6, 0xFF); // a lit wall behind the match
+            UiV2TextTests.Behind(_panel, new Color32(0xB9, 0xB2, 0xA6, 0xFF)); // a lit wall behind the match
             _go = new GameObject("HudSnapshotTests");
             var doc = _go.AddComponent<UIDocument>();
             doc.panelSettings = _panel;
@@ -103,7 +102,7 @@ namespace Roomfire.Tests.UiV2
 
         private void Build(string id)
         {
-            var veil = new Color(17f / 255f, 18f / 255f, 20f / 255f, 0.93f);
+            var veil = new Color(17f / 255f, 18f / 255f, 20f / 255f, 0.99f); // --rf-plate-strong
             switch (id)
             {
                 case "match": Match(); break;

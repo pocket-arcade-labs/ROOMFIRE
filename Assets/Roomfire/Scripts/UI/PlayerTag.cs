@@ -32,7 +32,7 @@ namespace Roomfire.UI
 
         private static readonly CustomStyleProperty<Color> AllyProperty = new CustomStyleProperty<Color>("--rf-tag-ally");
         private static readonly CustomStyleProperty<Color> EnemyProperty = new CustomStyleProperty<Color>("--rf-tag-enemy");
-        private static readonly Color Outline = new Color(0.055f, 0.059f, 0.063f, 0.8f);
+        private static readonly Color Outline = new Color(0.055f, 0.059f, 0.063f, 0.95f); // as .8 in sRGB (DECISIONS 153)
 
         private readonly Label _name;
         private Color _ally = new Color32(76, 145, 224, 255);

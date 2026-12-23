@@ -449,8 +449,8 @@ namespace Roomfire.UI.V2
         }
 
         /// <summary>
-        /// AR light estimate (LightMath: 1 = nominal). The room scrim rises from .42 to .65 and plates go
-        /// to .92 in bright rooms, with hysteresis; Increase Contrast forces both.
+        /// AR light estimate (LightMath: 1 = nominal). The room scrim rises and plates close up in bright
+        /// rooms (UiLegibility), with hysteresis; Increase Contrast forces both.
         /// </summary>
         public void SetLight(float level, bool increaseContrast = false)
         {

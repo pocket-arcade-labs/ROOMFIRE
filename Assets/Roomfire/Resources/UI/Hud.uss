@@ -136,7 +136,7 @@
 #btn-aim.rf-button--pressed, #btn-aim.rf-button--active { border-color: var(--rf-accent); }
 /* Nothing to do (full magazine): still tappable, visibly at rest. Only the icon and label dim,
    so the press ring stays at full strength. */
-.rf-button--idle > .rf-icon, .rf-button--idle > .rf-button-label { opacity: 0.45; }
+.rf-button--idle > .rf-icon, .rf-button--idle > .rf-button-label { opacity: 0.25; } /* [.45], see Tokens.uss */
 .rf-button-label { font-size: var(--rf-type-caption); letter-spacing: 1.5px; -unity-font: var(--rf-font-semibold); color: var(--rf-ink); }
 
 #ammo { flex-direction: row; align-items: flex-end; }
@@ -197,7 +197,7 @@
 /* On the white sync code screen. */
 .rf-cta--paper { background-color: var(--rf-marker-paper); border-width: 2px; border-color: var(--rf-on-accent); color: var(--rf-on-accent); }
 .rf-cta--paper:active { background-color: rgb(226, 226, 224); }
-.rf-cta:disabled { opacity: 0.4; }
+.rf-cta:disabled { opacity: 0.16; } /* [.4] */
 .rf-menu-note { font-size: var(--rf-type-caption); color: var(--rf-ink-dim); margin-top: var(--rf-space-1); -unity-font: var(--rf-font-medium); white-space: normal; }
 
 #brand { width: 600px; height: 420px; -unity-background-scale-mode: scale-to-fit; align-self: center; }

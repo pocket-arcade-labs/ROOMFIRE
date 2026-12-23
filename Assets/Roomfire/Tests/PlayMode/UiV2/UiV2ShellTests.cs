@@ -510,7 +510,7 @@ namespace Roomfire.Tests.UiV2
             _shell.ShowDialog("close-room", dialog);
             yield return Settle();
             Assert.AreEqual(veil, _shell.Veil.resolvedStyle.backgroundColor.a, 0.01f, "the veil keeps the screen's scrim");
-            Assert.AreEqual(0.72f, dialog.resolvedStyle.backgroundColor.a, 0.02f, "the dialog's layer is the focus scrim, above the screens and chrome");
+            Assert.AreEqual(UiLegibility.FocusScrim, dialog.resolvedStyle.backgroundColor.a, 0.02f, "the dialog's layer is the focus scrim, above the screens and chrome");
             Assert.AreEqual(1f, dialog.resolvedStyle.opacity, 0.01f, "the layer's opacity never animates");
             Assert.Greater(_shell.Overlays.parent.IndexOf(_shell.Overlays), _shell.Overlays.parent.IndexOf(_shell.Chrome));
         }

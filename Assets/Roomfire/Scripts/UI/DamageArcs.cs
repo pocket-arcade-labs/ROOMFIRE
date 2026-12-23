@@ -27,7 +27,7 @@ namespace Roomfire.UI
         private const float UnderStroke = 4f;
 
         private static readonly CustomStyleProperty<Color> DamageProperty = new CustomStyleProperty<Color>("--rf-damage");
-        private static readonly Color Shadow = new Color(0.055f, 0.059f, 0.063f, 0.6f);
+        private static readonly Color Shadow = new Color(0.055f, 0.059f, 0.063f, 0.87f); // as .6 in sRGB (DECISIONS 153)
 
         private readonly int[] _key = new int[Capacity];
         private readonly Vector3[] _source = new Vector3[Capacity];

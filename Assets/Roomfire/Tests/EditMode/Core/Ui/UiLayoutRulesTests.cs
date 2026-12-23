@@ -52,15 +52,33 @@ namespace Roomfire.Tests
         [Test]
         public void ScrimsFollowTheLightAndContrastSetting()
         {
-            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Room, 1f), Is.EqualTo(0.42f).Within(1e-6));
-            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Room, 0.2f), Is.EqualTo(0.42f).Within(1e-6));
-            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Room, 2f), Is.EqualTo(0.65f).Within(1e-6));
+            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Room, 1f), Is.EqualTo(UiLegibility.RoomScrim).Within(1e-6));
+            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Room, 0.2f), Is.EqualTo(UiLegibility.RoomScrim).Within(1e-6));
+            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Room, 2f), Is.EqualTo(UiLegibility.RoomScrimBright).Within(1e-6));
             float mid = UiLegibility.ScrimAlpha(UiScrim.Room, 1.3f);
-            Assert.That(mid, Is.GreaterThan(0.42f).And.LessThan(0.65f));
-            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Room, 0.5f, increaseContrast: true), Is.EqualTo(0.65f));
-            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Focus, 2f), Is.EqualTo(0.72f));
-            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Solid, 0f), Is.EqualTo(0.93f));
+            Assert.That(mid, Is.GreaterThan(UiLegibility.RoomScrim).And.LessThan(UiLegibility.RoomScrimBright));
+            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Room, 0.5f, increaseContrast: true), Is.EqualTo(UiLegibility.RoomScrimBright));
+            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Focus, 2f), Is.EqualTo(UiLegibility.FocusScrim));
+            Assert.That(UiLegibility.ScrimAlpha(UiScrim.Solid, 0f), Is.EqualTo(UiLegibility.SolidScrim));
             Assert.That(UiLegibility.ScrimAlpha(UiScrim.None, 1f), Is.EqualTo(0f));
+        }
+
+        /// <summary>
+        /// The design's alphas, blended as a drawing tool blends, against the constants, blended in linear light as the
+        /// phones do: over a white wall and a mid one the plate comes out the same to within a few levels of 255.
+        /// </summary>
+        [TestCase(0.42f, UiLegibility.RoomScrim, 15f)]
+        [TestCase(0.65f, UiLegibility.RoomScrimBright, 15f)]
+        [TestCase(0.72f, UiLegibility.FocusScrim, 15f)]
+        [TestCase(0.93f, UiLegibility.SolidScrim, 15f)]
+        [TestCase(0.86f, UiLegibility.Plate, 18f)]
+        [TestCase(0.92f, UiLegibility.PlateBright, 18f)]
+        public void ScrimsLookOnAPhoneAsTheyWereDesigned(float design, float phone, float plate)
+        {
+            float plateGrey = plate / 255f;
+            Assert.That(phone, Is.EqualTo(UiLegibility.OnPhone(design, plateGrey, 1f)).Within(0.02f), "over white");
+            Assert.That(phone, Is.EqualTo(UiLegibility.OnPhone(design, plateGrey, 185f / 255f)).Within(0.013f), "over a lit wall");
+            Assert.That(phone, Is.GreaterThan(design), "linear light needs a denser plate");
         }
 
         [Test]
@@ -77,8 +95,8 @@ namespace Roomfire.Tests
             Assert.That(b, Is.False);
             Assert.That(UiLegibility.BrightPlates(false, 0.1f, increaseContrast: true), Is.True);
             Assert.That(UiLegibility.BrightPlates(true, float.NaN), Is.True, "no estimate keeps the state");
-            Assert.That(UiLegibility.PlateAlpha(true), Is.EqualTo(0.92f));
-            Assert.That(UiLegibility.PlateAlpha(false), Is.EqualTo(0.86f));
+            Assert.That(UiLegibility.PlateAlpha(true), Is.EqualTo(UiLegibility.PlateBright));
+            Assert.That(UiLegibility.PlateAlpha(false), Is.EqualTo(UiLegibility.Plate));
         }
 
         [Test]
