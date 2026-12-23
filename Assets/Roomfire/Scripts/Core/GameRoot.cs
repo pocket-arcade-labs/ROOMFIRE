@@ -87,7 +87,6 @@ namespace Roomfire
             {
                 var uiGo = new GameObject("UI");
                 uiGo.transform.SetParent(transform, false);
-                _uiGo = uiGo;
                 Hud = uiGo.AddComponent<HudController>();
                 // Subscribed before Init: if a cosmetic part of Init throws, the menu still works.
                 Hud.CamModeRequested += EnterCamMode;
@@ -214,8 +213,8 @@ namespace Roomfire
             if (!_uiUp) BootDiagnostics.Stage("waiting for the UI to lay out");
         }
 
-        private GameObject _uiGo;
         private bool _uiUp;
+        private VisualElement _firstScreen;
 
         private void NeedWeapon()
         {
@@ -232,13 +231,14 @@ namespace Roomfire
         private readonly System.Collections.Generic.List<GameObject> _stageObjects = new System.Collections.Generic.List<GameObject>(4);
 
         /// <summary>
-        /// A UI view on its own GameObject under the UI root: each view adds a UIDocument, and Unity
-        /// allows one per GameObject (a second is refused and the view breaks).
+        /// A UI view on its own GameObject beside the HUD's, never under it: each view adds a UIDocument, and
+        /// Unity allows one per GameObject and lays one under another out below that one's content, off the
+        /// screen (DECISIONS 159).
         /// </summary>
         private T View<T>(string name) where T : Component
         {
             var go = new GameObject(name);
-            go.transform.SetParent(_uiGo != null ? _uiGo.transform : transform, false);
+            go.transform.SetParent(transform, false);
             _stageObjects.Add(go);
             return go.AddComponent<T>();
         }
@@ -278,20 +278,21 @@ namespace Roomfire
             _stageObjects.Clear();
         }
 
-        /// <summary>The boot overlay hides once the HUD document has a real size and has then been drawn for a few frames.</summary>
+        /// <summary>
+        /// The boot overlay hides once the screen that shows first has a real size and has then been drawn for a
+        /// few frames. The HUD's own size says nothing about the menus: it stood while they were off the screen.
+        /// </summary>
         private void WatchUiLayout()
         {
-            var root = Hud.Root;
-            if (root == null) return;
-            root.RegisterCallback<GeometryChangedEvent>(OnUiGeometry);
+            _firstScreen = Hud.MenuView != null && Hud.MenuView.Showing ? Hud.MenuView.Menu.Shell.Root : Hud.Root;
+            if (_firstScreen != null) _firstScreen.RegisterCallback<GeometryChangedEvent>(OnUiGeometry);
         }
 
         private void OnUiGeometry(GeometryChangedEvent e)
         {
-            var root = Hud.Root;
-            if (_uiUp || root == null || root.panel == null || e.newRect.width < 1f || e.newRect.height < 1f) return;
+            if (_uiUp || _firstScreen.panel == null || e.newRect.width < 1f || e.newRect.height < 1f) return;
             _uiUp = true;
-            root.UnregisterCallback<GeometryChangedEvent>(OnUiGeometry);
+            _firstScreen.UnregisterCallback<GeometryChangedEvent>(OnUiGeometry);
             BootDiagnostics.UiLaidOut();
         }
 

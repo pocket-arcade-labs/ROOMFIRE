@@ -8,8 +8,9 @@ namespace Roomfire.UI
     /// Adds a view's UIDocument with a clear error instead of a NullReferenceException.
     /// UIDocument is [DisallowMultipleComponent]: a second one on the same GameObject is refused
     /// (AddComponent logs an error and returns null), which is how build #9 lost Defend the Room,
-    /// multiplayer and the pause sheet (DECISIONS 83). Every view therefore lives on its own
-    /// GameObject, and this says so if one ever does not.
+    /// multiplayer and the pause sheet (DECISIONS 83). A document under another one's GameObject is laid
+    /// out in that one's flow, below its content and off the screen (DECISIONS 159). Every view therefore
+    /// lives on its own GameObject with no document above it, and this says so if one ever does not.
     /// </summary>
     public static class UiDocuments
     {
@@ -24,6 +25,8 @@ namespace Roomfire.UI
             if (go.TryGetComponent<UIDocument>(out _))
                 throw new InvalidOperationException(owner.GetType().Name + " needs its own GameObject: '" + go.name +
                                                     "' already has a UIDocument (Unity allows one per GameObject).");
+            if (go.transform.parent != null && go.transform.parent.GetComponentInParent<UIDocument>(true) != null)
+                throw new InvalidOperationException(owner.GetType().Name + ": '" + go.name + "' is under another UIDocument, which would lay it out off the screen.");
             if (panel == null)
                 throw new InvalidOperationException(owner.GetType().Name + ": GameConfig has no PanelSettings.");
             VisualTreeAsset tree = null;

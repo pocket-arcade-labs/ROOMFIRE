@@ -1422,7 +1422,8 @@ Format: date — decision — why.
     the count, which the next run shows directly (below). The views' UXML
     names were checked against the queries: all exist with the queried types.
     - `GameRoot` puts each view (`ShareScreen`, `PveHud`, `MpHud`,
-      `PauseSheet`) on its own child of "UI", and `PveDirector` / `MpFlow` on
+      `PauseSheet`) on its own child of "UI" (since 159 beside "UI", not under
+      it), and `PveDirector` / `MpFlow` on
       their own children of the root ("DefendTheRoom", "Multiplayer"). A stage
       that throws deactivates and destroys the GameObjects it made, and
       `Pve`, `Mp`, `Pause` and `Share` are assigned only after their `Init`
@@ -4471,3 +4472,19 @@ Format: date — decision — why.
        is not shown either: there is no picture of it.
      - Where that leaves less than 15 s, the end of what went before is added.
      - The full match as one video, and a clip in Cam Mode, still show what the screen showed.
+
+159. **2026-12-23 — Every screen stands beside the HUD, not under it.** Amends 83. A test that
+     plays the whole game (`WholeGameTests`: the notice, Cam Mode, a run, a match with a friend,
+     by pressing the buttons) stopped at the first screen: it was not there. 83 put every view's
+     document under the HUD's GameObject, and Unity lays such a document out inside the other one,
+     as high as its content and below what is there already. The new menus (125) place everything
+     absolutely, so they were 0 high at the bottom edge. On a phone the game would have started
+     with an empty screen, and the notice could not have been accepted.
+     - `GameRoot.View` puts every view under the game itself. Each document then covers the screen,
+       in the order of its sorting number, with its own style sheets only: under the HUD the
+       menus also got the HUD's.
+     - `UiDocuments.Add` refuses a document under another one, by name, on the boot overlay.
+     - The boot overlay said "UI: up", because it watched the HUD. It now watches the screen that
+       shows first.
+     - No test saw it, because each took its picture of one screen that stood alone. The builds
+       from 5be7c96 (2026-12-22) to 3a6a46e have the fault.

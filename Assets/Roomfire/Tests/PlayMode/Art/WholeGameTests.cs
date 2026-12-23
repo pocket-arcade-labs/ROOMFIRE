@@ -424,7 +424,8 @@ namespace Roomfire.Tests.Art
             var list = e.GetFirstAncestorOfType<ScrollView>();
             if (list != null) list.ScrollTo(e);
             yield return Wait(0.7f); // the screens take no press while they change
-            if (!Shown(e)) Fail(what + " is not on the screen");
+            if (!Shown(e) || !e.panel.visualTree.worldBound.Contains(e.worldBound.center))
+                Fail(what + " is not on the screen: " + e.worldBound + " of " + e.panel.visualTree.worldBound);
             var under = e.panel.Pick(e.worldBound.center);
             if (under == null || under != e && !e.Contains(under))
                 Fail(what + " cannot be pressed, over it is " + (under == null ? "nothing" : under.name + " ." + string.Join(".", under.GetClasses())));
@@ -498,7 +499,7 @@ namespace Roomfire.Tests.Art
 
         private static bool Shown(VisualElement e)
         {
-            if (e == null || e.panel == null || e.worldBound.width < 1f) return false;
+            if (e == null || e.panel == null || e.worldBound.width < 1f || e.worldBound.height < 1f) return false;
             for (var v = e; v != null; v = v.hierarchy.parent)
                 if (v.resolvedStyle.display == DisplayStyle.None || v.resolvedStyle.visibility == Visibility.Hidden) return false;
             return true;
@@ -532,9 +533,13 @@ namespace Roomfire.Tests.Art
             for (int frames = 0; frames < 5 || Time.realtimeSinceStartupAsDouble < end; frames++) yield return null;
         }
 
-        /// <summary>Says what is wrong, with a picture of it.</summary>
+        /// <summary>Says what is wrong, with a picture of it and where the screens lie.</summary>
         private void Fail(string why)
         {
+            var say = new StringBuilder("[screens]");
+            foreach (var d in _root.GetComponentsInChildren<UIDocument>(true))
+                say.Append(' ').Append(d.name).Append(' ').Append(d.rootVisualElement == null ? "none" : d.rootVisualElement.worldBound.ToString()).Append(';');
+            Debug.Log(say.ToString());
             var seen = See();
             UiV2SnapshotTests.Print("game_failed_" + TestContext.CurrentContext.Test.Name + ".png", seen.EncodeToPNG());
             Object.Destroy(seen);
