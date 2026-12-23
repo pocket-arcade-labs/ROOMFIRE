@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ROOMFIRE בדפדפן</title>
+<meta name="claude:search" content="The ROOMFIRE mobile shooter running in the browser, in Hebrew. A photographed living room stands in for the phone camera's picture; look around with a finger, the mouse or the phone itself, fire six weapons, and hold off drones that break through the walls in Defend the room, or film freely in Cam mode. A first-person arcade shooter, nothing to install.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#141517;--panel:#212327;--ink:#f3f2ee;--dim:#c6c7ca;--hot:#f15a29}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:17px/1.5 Rubik,system-ui,sans-serif;overscroll-behavior:none}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0}
+canvas{display:block;width:100%;height:100%;outline:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:var(--bg)}
+#front{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:max(20px,5vh) max(20px,5vw);background:linear-gradient(#14151700 20%,#141517d9 72%),url(page-poster.jpg) 50% 40%/cover,var(--bg)}
+h1{margin:auto 0 4px}h1 img{display:block;width:clamp(200px,52vw,330px);height:auto}
+p{margin:0;max-width:56ch}
+small{font-size:15px;color:var(--dim);display:block;max-width:62ch}
+button{align-self:flex-start;min-height:60px;min-width:180px;padding:0 34px;border:0;border-radius:3px;background:var(--hot);color:#141517;font:700 24px/1 Rubik,sans-serif;cursor:pointer;touch-action:manipulation}
+#go{display:flex;flex-wrap:wrap;gap:12px}
+#move{background:var(--panel);color:var(--ink);font-size:18px;font-weight:400;padding:0 22px}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#wait{align-self:stretch;max-width:520px;min-height:60px;display:grid;align-content:center;gap:10px}
+#wait i{display:block;height:8px;background:#0009}#wait b{display:block;height:100%;width:0;background:var(--hot)}
+[hidden]{display:none!important}
+@media(max-height:460px){#front{gap:8px;padding-block:14px}h1 img{width:150px}button{min-height:52px}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="game" tabindex="-1"></canvas></div>
+<main id="front">
+  <h1><img src="page-logo.png" alt="ROOMFIRE" width="720" height="511"></h1>
+  <p>המשחק עצמו, בלי להתקין. במקום המצלמה יש חדר מצולם, והרחפנים פורצים דרך הקירות שלו.</p>
+  <div id="go"><button id="play">לשחק</button><button id="move" hidden>להסתכל בהזזת הטלפון</button></div>
+  <div id="wait" hidden><span id="said" role="status"></span><i><b id="bar"></b></i></div>
+  <small id="how"></small>
+  <small>משחק עם חברים והקלטת סרטונים עובדים רק באפליקציה.</small>
+</main>
+<script id="parts" type="application/json">{}</script>
+<script src="loader.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const canvas = $('game'), stage = $('stage');
+const parts = JSON.parse($('parts').textContent);
+const total = parts.data.bytes + parts.code.bytes;
+const touch = matchMedia('(pointer: coarse)').matches;
+const megabytes = n => Math.round(n / 1e6);
+let turned = false, got = 0, failed = false, game = null;
+
+$('how').textContent = (touch
+  ? 'גוררים אצבע על המסך כדי להסתכל, ולוחצים FIRE כדי לירות. '
+  : 'גוררים עם העכבר כדי להסתכל. רווח יורה, F מכוון, R טוען, WASD הולכים בחדר. ')
+  + `ההורדה היא ${megabytes(total)} מגה-בייט, עדיף ברשת אלחוטית.`;
+
+// ---- Fetch: the game's data and code, out of the parts that tools/web/pack.py made
+// A part is a WebAssembly file with one custom section: 8 bytes, a zero, the size, the name, and then what we want.
+function payload(b) {
+  let i = 9;
+  while (b[i++] & 128);
+  return b.subarray(i + 1 + b[i]);
+}
+async function* fetched(files) {
+  for (const file of files) {
+    const reply = await fetch(file);
+    if (!reply.ok) throw new Error(`${file}: ${reply.status}`);
+    const reader = reply.body.getReader();
+    let head = new Uint8Array(0), open = false;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done && open) break;
+      let piece = value;
+      if (!open) { // wait until the whole head is there
+        if (value) {
+          const both = new Uint8Array(head.length + value.length);
+          both.set(head);
+          both.set(value, head.length);
+          head = both;
+        }
+        if (head.length < 64 && !done) continue;
+        open = true;
+        piece = payload(head);
+      }
+      got += piece.length;
+      if (!failed) say(`מוריד את המשחק, ${megabytes(got)} מתוך ${megabytes(total)} מגה-בייט`, got / total * 0.8);
+      yield piece;
+    }
+  }
+}
+async function unpacked(files, type) {
+  const pieces = fetched(files);
+  const packed = new ReadableStream({
+    async pull(to) {
+      const { done, value } = await pieces.next();
+      if (done) to.close(); else to.enqueue(value);
+    }
+  });
+  const reply = new Response(packed.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': type } });
+  return URL.createObjectURL(await reply.blob());
+}
+function say(text, share) {
+  $('said').textContent = text;
+  $('bar').style.width = `${Math.round(share * 100)}%`;
+}
+
+// ---- The screen: the game is wide. On an upright phone it lies on its side, so the phone is turned and not the page.
+function fit() {
+  const w = innerWidth, h = innerHeight;
+  turned = touch && h > w;
+  const wide = turned ? h : w, high = turned ? w : touch ? h : Math.min(h, Math.round(w * 0.62));
+  stage.style.width = `${wide}px`;
+  stage.style.height = `${high}px`;
+  stage.style.transform = turned ? `translateX(${w}px) rotate(90deg)` : `translateY(${Math.round((h - high) / 2)}px)`;
+}
+addEventListener('resize', fit);
+fit();
+
+// The engine reads where a finger is as if nothing were turned: it is given the canvas and the fingers that way.
+const rect = canvas.getBoundingClientRect.bind(canvas);
+canvas.getBoundingClientRect = () => turned ? new DOMRect(0, 0, canvas.clientWidth, canvas.clientHeight) : rect();
+const place = t => ({ clientX: t.clientY, clientY: innerWidth - t.clientX });
+function straight(e) {
+  if (!turned) return e;
+  const lists = {};
+  const seen = 'clientX' in e ? place(e) : {};
+  const all = list => [...list].map(t => {
+    const p = place(t);
+    return { identifier: t.identifier, target: t.target, ...p, pageX: p.clientX, pageY: p.clientY, screenX: p.clientX, screenY: p.clientY };
+  });
+  return new Proxy(e, {
+    get(from, key) {
+      if (key === 'touches' || key === 'changedTouches' || key === 'targetTouches') return lists[key] ??= all(from[key]);
+      if (key in seen) return seen[key];
+      if (key === 'movementX' && 'movementY' in from) return from.movementY;
+      if (key === 'movementY' && 'movementX' in from) return -from.movementX;
+      const value = from[key];
+      return typeof value === 'function' ? value.bind(from) : value;
+    }
+  });
+}
+const wrapped = new WeakMap();
+for (const target of [canvas, document, window]) {
+  const add = target.addEventListener.bind(target), remove = target.removeEventListener.bind(target);
+  target.addEventListener = (type, heard, how) => {
+    if (typeof heard !== 'function' || !/^(touch|mouse|pointer(?!lock))/.test(type)) return add(type, heard, how);
+    if (!wrapped.has(heard)) wrapped.set(heard, e => heard(straight(e)));
+    add(type, wrapped.get(heard), how);
+  };
+  target.removeEventListener = (type, heard, how) => remove(type, wrapped.get(heard) ?? heard, how);
+}
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+// ---- The phone itself turns the view, where a page may read its motion: in a phone's browser, not inside an app
+let motion = false, away = null, held = '';
+if (touch && self.DeviceOrientationEvent) (async () => {
+  const asks = await self.claude?.use?.('permissions');
+  if (!asks) { motion = !self.claude; return; }
+  const state = await asks.state('motion').catch(() => 'unavailable');
+  motion = state === 'granted';
+  $('move').hidden = motion || state === 'unavailable' || state === 'denied' || !$('front').contains($('move'));
+  // Allowed, the page loads anew and the phone's motion is there from the start.
+  $('move').onclick = () => { $('move').hidden = true; asks.request(['motion']).catch(() => {}); };
+})().catch(console.warn);
+
+// The browser's angles (earth: x east, y north, z up) to a turn in the game's axes (x right, y up, z ahead).
+function turnOf({ alpha, beta, gamma }) {
+  const r = Math.PI / 180, [ca, sa, cb, sb, cg, sg] = [alpha, beta, gamma].flatMap(a => [Math.cos(a * r), Math.sin(a * r)]);
+  const x = [ca * cg - sa * sb * sg, sa * cg + ca * sb * sg, -cb * sg]; // the phone's own right, top and face, on the earth
+  const y = [-sa * cb, ca * cb, sb];
+  const z = [ca * sg + sa * sb * cg, sa * sg - ca * sb * cg, cb * cg];
+  const minus = v => v.map(n => -n);
+  const angle = turned ? 90 : ((screen.orientation?.angle ?? self.orientation ?? 0) + 360) % 360;
+  const [right, up] = { 0: [x, y], 90: [minus(y), x], 180: [minus(x), minus(y)], 270: [y, minus(x)] }[angle];
+  const ahead = minus(z);
+  // Whichever way the player faces when it starts is straight ahead in the room.
+  if (away === null) away = Math.abs(ahead[2]) < 0.9 ? Math.atan2(ahead[0], ahead[1]) : Math.atan2(up[0], up[1]);
+  const c = Math.cos(away), s = Math.sin(away);
+  const [a, b, d] = [right, up, ahead].map(([e, n, h]) => [e * c - n * s, h, e * s + n * c]);
+  const m = [[a[0], b[0], d[0]], [a[1], b[1], d[1]], [a[2], b[2], d[2]]], t = m[0][0] + m[1][1] + m[2][2];
+  let q;
+  if (t > 0) { const k = 2 * Math.sqrt(t + 1); q = [(m[2][1] - m[1][2]) / k, (m[0][2] - m[2][0]) / k, (m[1][0] - m[0][1]) / k, k / 4]; }
+  else {
+    const i = m[0][0] > m[1][1] && m[0][0] > m[2][2] ? 0 : m[1][1] > m[2][2] ? 1 : 2, j = (i + 1) % 3, l = (i + 2) % 3;
+    const k = 2 * Math.sqrt(1 + m[i][i] - m[j][j] - m[l][l]);
+    q = []; q[i] = k / 4; q[j] = (m[j][i] + m[i][j]) / k; q[l] = (m[l][i] + m[i][l]) / k; q[3] = (m[l][j] - m[j][l]) / k;
+  }
+  return q.map(n => n.toFixed(5)).join(' ');
+}
+function followPhone() {
+  let latest = null;
+  addEventListener('deviceorientation', e => { if (e.beta !== null && e.gamma !== null) latest = e; });
+  const tell = () => {
+    if (latest) {
+      const now = turnOf(latest);
+      latest = null;
+      if (now !== held) game.SendMessage('BrowserPage', 'Hold', held = now);
+    }
+    requestAnimationFrame(tell);
+  };
+  tell();
+}
+
+// ---- Sound: several shots at once are louder than full. On a phone the game holds them itself, in a browser it can not.
+const into = AudioNode.prototype.connect, limits = new WeakMap();
+AudioNode.prototype.connect = function (to, ...rest) {
+  if (!(to instanceof AudioDestinationNode)) return into.call(this, to, ...rest);
+  if (!limits.has(to)) {
+    const limit = new DynamicsCompressorNode(to.context, { threshold: -6, knee: 0, ratio: 20, attack: 0.001, release: 0.12 });
+    into.call(limit, to);
+    limits.set(to, limit);
+  }
+  return into.call(this, limits.get(to), ...rest);
+};
+
+// ---- Start
+$('play').addEventListener('click', async () => {
+  const may = motion && DeviceOrientationEvent.requestPermission // an iPhone asks, and only on a tap
+    ? DeviceOrientationEvent.requestPermission().then(said => said === 'granted', () => false) : Promise.resolve(motion);
+  $('go').hidden = true;
+  $('wait').hidden = false;
+  got = 0;
+  failed = false;
+  try {
+    if (!self.DecompressionStream || !document.createElement('canvas').getContext('webgl2')) throw new Error('old');
+    const [dataUrl, codeUrl] = await Promise.all([
+      unpacked(parts.data.files, 'application/octet-stream'),
+      unpacked(parts.code.files, 'application/wasm'),
+    ]);
+    say('המשחק נפתח', 0.8);
+    game = await createUnityInstance(canvas, {
+      dataUrl, codeUrl, frameworkUrl: 'framework.js',
+      cacheControl: () => 'no-store', // the parts stay in the browser's own cache; the addresses above are new each time
+      companyName: 'Pocket Arcade Labs', productName: 'ROOMFIRE', productVersion: '0.1.0',
+      autoSyncPersistentDataPath: true, // the settings and the best wave stay for the next visit
+      devicePixelRatio: Math.min(devicePixelRatio || 1, 2),
+      showBanner: (text, kind) => console[kind === 'error' ? 'error' : 'warn'](text),
+    }, share => say('המשחק נפתח', 0.8 + share * 0.2));
+    URL.revokeObjectURL(dataUrl);
+    URL.revokeObjectURL(codeUrl);
+    $('front').hidden = true;
+    canvas.focus();
+    if (await may) followPhone();
+  } catch (e) {
+    console.error(e);
+    failed = true;
+    say(e.message === 'old' ? 'הדפדפן הזה ישן מדי למשחק. צריך דפדפן מ-2023 ואילך.' : 'המשחק לא נפתח. בודקים את החיבור לרשת ומנסים שוב.', 0);
+    $('play').textContent = 'לנסות שוב';
+    $('go').hidden = e.message === 'old';
+  }
+});
+}
+</script>
+</body>
+</html>

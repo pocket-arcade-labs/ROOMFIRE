@@ -6,6 +6,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Defend the Room shows which way to turn for a drone that is out of sight: a small mark at the edge of the
+  view, larger the nearer it is. The first two waves leave more time between their drones.
 - A version for the browser, to try the game without installing it: Defend the Room and Cam Mode in a
   photographed room, turned with a finger. Playing with friends and clips stay in the app.
 - A phone that is too slow for the game, or gets hot in a long match, draws the room and the weapon a little
@@ -286,6 +288,10 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- Videos are as bright as the screen; clips and recaps came out nearly black. They also no longer show the
+  game's buttons, cut off at the sides. The crosshair stays in them.
+- Android phones play the sounds at their full quality, not at half the rate.
+- A second run of Defend the Room no longer starts with the health and the score of the last one.
 - The game draws its picture on every Android phone. Where the GPU can not smooth edges with two
   samples a pixel, the screen stayed black, menus included.
 - Beside a camera hole the first screen keeps its two columns. On some phones it fell into one,

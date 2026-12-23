@@ -4627,3 +4627,35 @@ Format: date — decision — why.
      - A page has to fetch everything first, so the textures there are smaller (the weapons at 2K, 2 to 3.6 bits a
        pixel). How the art looks is still judged on a phone, never here.
      - Its own workflow (`web.yml`, `[web-build]`) puts nothing on the web. `tools/web` makes the page.
+
+169. **2026-12-23 — Marks for drones that are out of the picture; the first waves come one by one.** In the browser version
+     the first run ended without a drone having been seen: they crawl on the floor, a phone held level does not show the
+     floor at one's feet, and nothing said where they were.
+     - A small chevron at the edge of the view points to each drone the picture does not show, and grows with its
+       nearness. It is in the danger colour once the drone is near enough to strike (`WayMark`, `WayMarks`).
+     - It says which way to turn, which is not what the damage arcs say. They are a map seen from above, with what is
+       behind at the bottom. Here behind is left or right, and the bottom is the floor ahead.
+     - The drones of wave 1 come 3 s apart and those of wave 2 2.4 s. From wave 3 on it is as before. The numbers of
+       drones, their strength and their speed are the spec's and stay.
+     - The browser's view starts 15 degrees down, as a phone is held.
+     - Several shots at once are louder than full scale. On a phone `SoundLimiter` holds them, but a browser does not run
+       it, so the page has a limiter of its own.
+
+170. **2026-12-23 — A video looks like the screen, without its buttons (amends 14 and 85).** The clip the virtual phone filmed
+     with the real APK was nearly black: 31 of 255 on the screen was 3 in the file.
+     - The project draws in linear light (87). The compositor's picture is read as linear light, and the step to the
+       encoder's format passed that on as it was. It is encoded now. A recap had been through it twice.
+     - A 16:9 picture of a phone's wider screen cuts through FIRE, RELOAD and the pause button. Clips of Cam Mode, which the
+       spec wants without the HUD (§3), and a recap's footage are now what the cameras draw (`CleanView`). The crosshair
+       and its hit mark are drawn on, as wide open as the HUD has them.
+     - The full match as one video still shows the screen, or the clean picture, as chosen in Settings. In the first, the
+       buttons at the sides are cut as before.
+     - Only pictures that a video needs are copied, so 30 a second at most.
+     - A clip's share screen says YOUR CLIP, no longer MATCH RECAP.
+     - `VideoFrameTests` turns a frame for the encoder back into colours and compares them with the screen's.
+       `WholeGameTests` does the same for a clip of Cam Mode and prints its last picture (`game_clip.png`).
+
+171. **2026-12-23 — Sound at 48 kHz.** All sound files are 48 kHz, and the clip's sound track was 24: that is what the engine
+     mixes at on Android unless told otherwise, and it leaves nothing above 12 kHz. `ProjectSetup` sets the rate, for iOS
+     as well. The size of the mixer's blocks stays, so each now lasts half as long. Reports differ on whether Android
+     follows the setting: the sound track of the next clip from the virtual phone tells.
