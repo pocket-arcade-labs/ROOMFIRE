@@ -61,6 +61,8 @@ namespace Roomfire.Multiplayer
         public float Elapsed { get; private set; }
         /// <summary>When the match starts (GO), on the host clock.</summary>
         public double StartsAt { get; private set; }
+        /// <summary>This phone does not know where in the room it is: it says nothing about that, and does not shoot.</summary>
+        public bool Lost;
         /// <summary>The match is running and its countdown is over.</summary>
         public bool IsLive => Phase == MatchPhase.Running && Session.Now >= StartsAt;
         public int ScoreAlpha { get; private set; }
@@ -175,7 +177,7 @@ namespace Roomfire.Multiplayer
             if (gone >= 0) Session.Kick(gone, RoomEnd.CameBack);
         }
 
-        /// <summary>No position for this long, and the same name knocks again: it is them.</summary>
+        /// <summary>No position for this long: they are nowhere, and when the same name knocks again it is them.</summary>
         private const double GoneSeconds = 2;
 
         private int LoadoutOf(int id) => _loadouts.TryGetValue(id, out var chosen) && WeaponCatalog.IsValid(chosen) ? chosen : WeaponCatalog.CorvinRifle;
@@ -284,9 +286,9 @@ namespace Roomfire.Multiplayer
             double now = Session.Now;
 
             // Paced on this phone's own clock: the host's is not known until it answers, and then this one's reading of it jumps.
-            // A phone that has not scanned the sync code does not know where in the room it is, and says nothing.
+            // A phone that has not scanned the sync code, or has lost the room since, does not know where it is and says nothing.
             double here = Time.realtimeSinceStartupAsDouble;
-            if (here >= _nextPose && SharedOrigin.Anchored)
+            if (here >= _nextPose && SharedOrigin.Anchored && !Lost)
             {
                 _nextPose = here + 1.0 / PoseHz;
                 SendOwnPose(now);
@@ -301,7 +303,7 @@ namespace Roomfire.Multiplayer
             }
 
             var local = Local;
-            if (_weapon != null) _weapon.enabled = Phase == MatchPhase.Running ? local.Life == LifeState.Alive && now >= StartsAt : true;
+            if (_weapon != null) _weapon.enabled = Phase == MatchPhase.Running ? local.Life == LifeState.Alive && now >= StartsAt && !Lost : true;
 
             if (!Session.IsHost || HostMatch == null) return;
 
@@ -310,7 +312,7 @@ namespace Roomfire.Multiplayer
             for (int i = 0; i < HostMatch.Players.Count; i++)
             {
                 var p = HostMatch.Players[i];
-                if (!_hostHistories.TryGetValue(p.Id, out var h) || h.Count == 0) continue;
+                if (!_hostHistories.TryGetValue(p.Id, out var h) || h.Count == 0 || now - h.Latest.Time > GoneSeconds) continue;
                 var pos = h.Latest.Position;
                 _objPlayers.Add(new ObjectivePlayer
                 {
@@ -457,7 +459,8 @@ namespace Roomfire.Multiplayer
                 ShooterId = shooter, TargetId = -1, WeaponId = weaponId, PelletsHit = pellets,
                 BodyCheckAvailable = available, BodyConfirmed = confirmed,
             };
-            if (target != 255 && _hostHistories.TryGetValue(shooter, out var sh) && _hostHistories.TryGetValue(target, out var th))
+            if (target != 255 && _hostHistories.TryGetValue(shooter, out var sh) && _hostHistories.TryGetValue(target, out var th)
+                && !FoeTags.IsStale(sh.Latest.Time, now) && !FoeTags.IsStale(th.Latest.Time, now))
             {
                 var stats = WeaponCatalog.Get(weaponId);
                 if (ShotResolver.Resolve(sh, th, shotTime, shotTime - RemotePlayer.InterpolationDelay, now, FloorY,

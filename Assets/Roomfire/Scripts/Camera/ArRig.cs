@@ -1,3 +1,4 @@
+using Roomfire.Core;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -46,6 +47,29 @@ namespace Roomfire.CameraRig
         /// <summary>Finds the real surface behind a point of the screen (SurfaceProbe) while <see cref="SetSurfaces"/> is on; null without AR.</summary>
         public ARRaycastManager Raycasts { get; private set; }
         private AROcclusionManager _depth;
+        /// <summary>Remembers places of the real room; null without AR.</summary>
+        public ARAnchorManager Anchors { get; private set; }
+
+        /// <summary>Whether this phone knows where in the room it is. It never loses it without AR.</summary>
+        public RoomSense Sense { get; } = new RoomSense();
+
+        private void Update()
+        {
+            if (!SessionStarted) return;
+            var why = ARSession.notTrackingReason;
+            Sense.Tick(ARSession.state == ARSessionState.SessionTracking,
+                why == NotTrackingReason.Initializing || why == NotTrackingReason.Relocalizing || why == NotTrackingReason.CameraUnavailable,
+                Time.realtimeSinceStartupAsDouble);
+        }
+
+        /// <summary>
+        /// For whoever is about to get a new origin anyway. An iPhone that does not recognise the room after a call
+        /// looks for it for ever, sees no marker meanwhile and never counts as knowing where it is; this starts it afresh.
+        /// </summary>
+        public void GiveUpOldRoom()
+        {
+            if (SessionStarted && ARSession.notTrackingReason == NotTrackingReason.Relocalizing) Session.Reset();
+        }
 
         /// <summary>
         /// Looks for real surfaces, for the marks of shots. On Android that runs ARCore's depth map, which
@@ -145,7 +169,7 @@ namespace Roomfire.CameraRig
                 // camGo is under the inactive origin: disabled here, they do not start at boot.
                 CameraManager.enabled = false;
                 background.enabled = false;
-                _sessionParts = new Behaviour[] { CameraManager, background, null };
+                _sessionParts = new Behaviour[] { CameraManager, background, null, null };
                 AddTrackedPoseDriver(camGo);
                 estimator = camGo.AddComponent<ArLightEstimator>();
                 estimator.Init(CameraManager, MainLight);
@@ -180,6 +204,9 @@ namespace Roomfire.CameraRig
                 if (estimator != null) estimator.SetEnvironmentProbes(probes);
                 Raycasts = originGo.AddComponent<ARRaycastManager>();
                 Raycasts.enabled = false;
+                Anchors = originGo.AddComponent<ARAnchorManager>();
+                Anchors.enabled = false;
+                _sessionParts[3] = Anchors;
             }
 
             ViewModelCamera = CreateViewModelCamera(camGo.transform, worldData);

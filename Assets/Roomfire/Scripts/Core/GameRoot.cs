@@ -537,7 +537,13 @@ namespace Roomfire
             if (Hud == null) return;
             Input.Poll(Hud.FireHeld);
             Hud.SetMatchRecording(PostMatch != null && PostMatch.Recorder != null && PostMatch.Recorder.IsRecording);
+            // A match has its own line for this, under the score.
+            bool lost = (_filming || (Pve != null && Pve.IsPlaying)) && Rig.Sense.Found && Rig.Sense.Lost;
+            if (lost && !_lost) Hud.ShowToast("Lost the room. Look around slowly.", 4f);
+            _lost = lost;
         }
+
+        private bool _lost;
 
         private void OnDestroy()
         {

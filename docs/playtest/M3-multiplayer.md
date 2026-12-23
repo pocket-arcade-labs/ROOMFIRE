@@ -80,6 +80,13 @@ devices, OS, build, network, room size and lighting.
       THE HOST under the score within 2 s, and play goes on when it is unlocked.
 - [ ] A client locks their phone for 10 s in a match and unlocks it: within a second
       its shots count again and the others see it where it stands.
+- [ ] After such a lock the arrow over that player's head is on them again within a few
+      seconds of looking around, on every phone. Meanwhile their own phone says LOST THE
+      ROOM and does not shoot, and they have no arrow.
+- [ ] Cover the camera for 3 s: the same. Turn round fast: neither of it.
+- [ ] A client that stays lost: MENU, SCAN SYNC CODE AGAIN brings it back, on an iPhone
+      and on an Android phone.
+- [ ] After a 10-minute match with a lot of walking the arrows are still on the players.
 - [ ] Longer than about 30 s: that phone shows its results and says that the connection
       is gone, no hang.
 

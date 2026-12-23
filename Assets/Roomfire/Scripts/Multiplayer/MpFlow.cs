@@ -60,6 +60,7 @@ namespace Roomfire.Multiplayer
         private bool _recording;
         private NetSession _session;
         private OriginMarker _marker;
+        private OriginHold _hold;
         private NetMatch _match;
         private QrScanner _qr;
         private State _state;
@@ -135,6 +136,8 @@ namespace Roomfire.Multiplayer
             markerGo.transform.SetParent(transform, false);
             _marker = markerGo.AddComponent<OriginMarker>();
             _marker.Init(rig);
+            _hold = markerGo.AddComponent<OriginHold>();
+            _hold.Init(rig);
             _marker.Anchored += OnAnchored;
             _marker.Failed += msg => { if (_state == State.ScanOrigin) _hud.SetScanText(msg); };
 
@@ -786,7 +789,7 @@ namespace Roomfire.Multiplayer
             var rules = RulesFor(mode);
             _hud.Show(MpHud.Screen.Match);
             _counting = false; // the goal line is written again if the countdown still runs
-            _hostSilent = false;
+            _notice = null;
             ApplyViewer(rules);
             SetOut(false); // a player who is down is shown so again on the next frame
             _shownLife = LifeState.Alive;
@@ -805,6 +808,12 @@ namespace Roomfire.Multiplayer
             WeaponHudRequested?.Invoke(false, null);
             if (_session.IsHost)
             {
+                if (_hold.Lost)
+                {
+                    // It goes on from where it believes it is, and the others follow.
+                    _rig.GiveUpOldRoom();
+                    _hold.Renew();
+                }
                 _marker.AnchorAsHostScreen(_rig.WorldCamera.transform, MpHud.MarkerCentreOffsetMeters());
                 SendOrigin(-1);
                 _hud.ShowMarker(OriginMarker.Texture, OriginMarker.ScreenWidthMeters);
@@ -948,6 +957,7 @@ namespace Roomfire.Multiplayer
 
         private void UpdateFrame()
         {
+            if (_match != null) _match.Lost = _hold.Lost;
             switch (_state)
             {
                 case State.ScanQr:
@@ -1061,11 +1071,11 @@ namespace Roomfire.Multiplayer
             }
 
             UpdateLife(me, rules);
-            bool silent = !_counting && _session.HostSilence > HostSilentSeconds;
-            if (silent != _hostSilent)
+            string notice = Notice();
+            if (notice != _notice)
             {
-                _hostSilent = silent;
-                _hud.SetObjective(silent ? NoHost : null);
+                _notice = notice;
+                _hud.SetObjective(notice);
                 _nextObjectiveText = 0f;
             }
             if (_match.IsObjectiveMode)
@@ -1257,13 +1267,23 @@ namespace Roomfire.Multiplayer
 
             if (Time.unscaledTime < _nextObjectiveText) return;
             _nextObjectiveText = Time.unscaledTime + ObjectiveTextInterval;
-            _hud.SetObjective(_hostSilent ? NoHost : ObjectiveText(me));
+            _hud.SetObjective(_notice ?? ObjectiveText(me));
         }
 
         // The host's word decides every hit, so say why nothing happens. After half a minute the transport ends the session.
         private const double HostSilentSeconds = 1.5;
-        private const string NoHost = "NO CONNECTION TO THE HOST";
-        private bool _hostSilent;
+        private const string NoHost = "NO CONNECTION TO THE HOST", NoRoom = "LOST THE ROOM. LOOK AROUND SLOWLY",
+            NoRoomHost = "STILL LOST. TAP MENU, SHOW SYNC CODE", NoRoomGuest = "STILL LOST. TAP MENU, SCAN SYNC CODE AGAIN";
+        private string _notice;
+
+        /// <summary>Why nothing the player does counts right now, in place of the objective; null when it does.</summary>
+        private string Notice()
+        {
+            if (_counting) return null;
+            if (_session.HostSilence > HostSilentSeconds) return NoHost;
+            if (!_hold.Lost) return null;
+            return !_hold.LostForLong ? NoRoom : _session.IsHost ? NoRoomHost : NoRoomGuest;
+        }
 
         private static readonly string[] ZoneLetters = { "A", "B", "C" };
 

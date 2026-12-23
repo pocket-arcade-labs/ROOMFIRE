@@ -23,7 +23,8 @@ namespace Roomfire.Multiplayer
         public Vector3 DeviceForward { get; private set; } = Vector3.forward;
         /// <summary>
         /// A fresh pose was placed this frame: false with no pose yet or when the latest is older
-        /// than <see cref="FoeTags.StaleSeconds"/> (tracking lost on that phone, or the link dropped).
+        /// than <see cref="FoeTags.StaleSeconds"/> (tracking lost on that phone, or the link dropped). Then nobody
+        /// knows where they are, and they are not hit where they were.
         /// </summary>
         public bool Tracked { get; private set; }
         /// <summary>Top of the hit capsule (head height) in this device's world space, from the latest render.</summary>
@@ -81,7 +82,7 @@ namespace Roomfire.Multiplayer
             _capsule.height = Mathf.Max(0.6f, (t - b).magnitude + 2f * PlayerCapsule.Radius);
             // Local hits use the generous radius; the host re-checks with the real one.
             _capsule.radius = PlayerCapsule.Radius + PlayerCapsule.Tolerance * 0.5f;
-            _capsule.enabled = Alive;
+            _capsule.enabled = Alive && Tracked;
         }
     }
 }

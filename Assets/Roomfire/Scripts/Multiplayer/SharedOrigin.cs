@@ -7,7 +7,7 @@ namespace Roomfire.Multiplayer
     /// The common coordinate frame every device agrees on (spec §5.1.3). Everything sent over the
     /// network is in shared space; each device maps it to its own AR session space through this
     /// pose. Identity until anchored by the origin marker (image tracking); re-anchoring just
-    /// replaces the pose.
+    /// replaces the pose, and <see cref="OriginHold"/> keeps it on its spot in the room meanwhile.
     /// </summary>
     public static class SharedOrigin
     {
@@ -16,18 +16,26 @@ namespace Roomfire.Multiplayer
         private static Quaternion _inv = Quaternion.identity;
 
         public static bool Anchored { get; private set; }
+        /// <summary>It was put somewhere else, or taken away; not raised by <see cref="Follow"/>.</summary>
         public static event System.Action Changed;
+        public static Pose Here => new Pose(_pos, _rot);
 
         /// <summary>Sets the origin to the marker's pose in this device's session space, yaw only (gravity is shared).</summary>
         public static void Anchor(Vector3 position, Quaternion rotation)
+        {
+            Follow(position, rotation);
+            Anchored = true;
+            Changed?.Invoke();
+        }
+
+        /// <summary>The same spot in the room, in the coordinates it has on this phone by now.</summary>
+        public static void Follow(Vector3 position, Quaternion rotation)
         {
             var f = rotation * Vector3.forward;
             f.y = 0f;
             _pos = position;
             _rot = f.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(f.normalized, Vector3.up) : Quaternion.identity;
             _inv = Quaternion.Inverse(_rot);
-            Anchored = true;
-            Changed?.Invoke();
         }
 
         /// <summary>

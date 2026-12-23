@@ -4262,3 +4262,21 @@ Format: date — decision — why.
      there is no room to go back to. During the countdown there is nothing to keep, so it
      goes straight out. A host says goodbye before it closes; without that word it was the
      connection that broke, and the text says to look at the Wi-Fi.
+
+149. **2026-12-23 — A phone that has lost the room.** ARKit and ARCore stop knowing where the
+     phone is after an interruption, in the dark, or with the camera covered. The game went
+     on sending the last position, so a friend stood where they no longer were.
+     - **Nothing is said that is not known.** `RoomSense` gives a blurred picture one
+       second, in which the motion sensors carry on; after an interruption it is lost at
+       once. A lost phone sends no position. Whoever has sent none for half a second has no
+       plate, is not hit and does not hit; after two seconds they hold no zone either.
+     - **The player hears it** in place of the objective, and after eight seconds of looking
+       around in vain what else to do: the sync code again. An iPhone that still looks for
+       its old room then starts afresh, because until it finds that it sees no marker. After
+       a host's fresh start the zones can be off, since nobody else knows where they were.
+     - **The shared origin hangs on an anchor.** Both systems correct their coordinates as
+       they learn a room and promise only an anchor's place. When the anchor is not
+       found, which on Android can follow a pause, the phone counts as lost although it
+       tracks. An anchor that was never seen changes nothing, so the worst case is the
+       behaviour from before.
+     - Not tried on a phone. The numbers are guesses until the play-test.

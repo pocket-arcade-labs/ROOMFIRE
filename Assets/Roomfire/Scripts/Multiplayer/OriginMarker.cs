@@ -172,6 +172,7 @@ namespace Roomfire.Multiplayer
                 }
             }
             catch (OperationCanceledException) { return; }
+            _rig.GiveUpOldRoom();
             StartSamples();
             IsScanning = true;
             _images.enabled = true;

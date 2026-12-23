@@ -164,6 +164,20 @@ namespace Roomfire.Tests.Net
             yield return Until(() => guest.Hurt > 0, 5f, "the host's shots do not reach the guest");
             host.Input.FireHeld = false;
             yield return Until(() => guest.Match.Local.Health < 100f, 1f, "hit, and still at full health");
+
+            // A phone that has lost the room says nothing about where it is: it is not hit there, and does not shoot.
+            guest.Match.Lost = true;
+            yield return Until(() => !host.Match.Remotes[1].Tracked, 3f, "a lost phone still stands somewhere");
+            int hurt = guest.Hurt;
+            host.Input.FireHeld = guest.Input.FireHeld = true;
+            for (double end = Time.realtimeSinceStartupAsDouble + 0.5; Time.realtimeSinceStartupAsDouble < end;) yield return null;
+            host.Input.FireHeld = guest.Input.FireHeld = false;
+            Assert.IsFalse(guest.Weapon.enabled, "it shoots from nowhere");
+            Assert.AreEqual(0, host.Hurt);
+            guest.Match.Lost = false;
+            yield return Until(() => host.Match.Remotes[1].Tracked, 3f, "it knows where it is again, and nobody sees it");
+            Assert.AreEqual(hurt, guest.Hurt, "hit where nobody knew it to be");
+
             guest.Input.FireHeld = true;
             yield return Until(() => guest.Kills.Count > 0 && host.Kills.Count > 0, 8f, "the guest's shots never count");
             guest.Input.FireHeld = false;
