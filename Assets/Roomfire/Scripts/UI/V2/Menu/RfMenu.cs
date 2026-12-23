@@ -57,6 +57,8 @@ namespace Roomfire.UI.V2
         public int Palette;
         /// <summary>1 matches are recorded for a recap, 0 they are not, -1 the player has not been asked yet.</summary>
         public int RecordMatches = -1;
+        /// <summary>No video can be made here (a browser): nothing is asked about it, and no setting speaks of it.</summary>
+        public bool NoVideo;
         /// <summary>Keep the whole match as a video too (creator mode, spec 11.2).</summary>
         public bool FullMatch;
         /// <summary>What that video shows and sounds like: HudCapture and CreatorAudio by number.</summary>

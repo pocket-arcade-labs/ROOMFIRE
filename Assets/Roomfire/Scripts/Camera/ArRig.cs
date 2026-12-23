@@ -13,8 +13,8 @@ namespace Roomfire.CameraRig
 {
     /// <summary>
     /// Builds the AR session, XR Origin and back-camera rig in code (no prefab needed), plus the
-    /// overlay camera that draws the first-person view model. In the editor without an XR loader
-    /// it falls back to a mouse/keyboard look camera so gameplay can be iterated on a desktop.
+    /// overlay camera that draws the first-person view model. In the editor without an XR loader, and in
+    /// the browser version, it falls back to a look camera for mouse, keyboard and finger.
     /// </summary>
     public sealed class ArRig : MonoBehaviour
     {
@@ -25,6 +25,8 @@ namespace Roomfire.CameraRig
         public XROrigin Origin { get; private set; }
         public Light MainLight { get; private set; }
         public bool IsAr { get; private set; }
+        /// <summary>Turns the view where there is no AR; null with AR.</summary>
+        public EditorLookCamera Look { get; private set; }
         /// <summary>The device telemetry log and overlay (DECISIONS 99); also on a desktop.</summary>
         public ArTelemetry Telemetry { get; private set; }
         /// <summary>A smaller picture on a slow or hot phone (DECISIONS 164).</summary>
@@ -150,7 +152,7 @@ namespace Roomfire.CameraRig
             IsAr = XRGeneralSettings.Instance != null
                    && XRGeneralSettings.Instance.Manager != null
                    && XRGeneralSettings.Instance.Manager.activeLoader != null;
-#if !UNITY_EDITOR
+#if !UNITY_EDITOR && !UNITY_WEBGL
             // On device a missing loader means XR init failed; still try AR so the session reports why.
             IsAr = true;
 #endif
@@ -226,7 +228,9 @@ namespace Roomfire.CameraRig
             }
             else
             {
-                camGo.AddComponent<EditorLookCamera>();
+                Look = camGo.AddComponent<EditorLookCamera>();
+                // Nearer to a phone's lens held sideways (33 to 40) than Unity's 60, and still enough of the room.
+                if (PhotoRoom.Picture != null) WorldCamera.fieldOfView = 45f;
             }
 
             Origin = originGo.AddComponent<XROrigin>();

@@ -37,6 +37,8 @@ namespace Roomfire.UI
             s.Haptics = PlayerPrefs.GetInt(HapticsPref, 1) == 1;
             s.Palette = (int)ColorScheme.Preset;
             s.RecordMatches = !RecordingSettings.RecordMatchesAnswered ? -1 : RecordingSettings.RecordMatches ? 1 : 0;
+            s.NoVideo = BrowserPage.Is;
+            if (s.NoVideo) s.RecordMatches = 0;
             s.FullMatch = RecordingSettings.CreatorMode;
             s.FullMatchScreen = (int)RecordingSettings.Hud;
             s.FullMatchSound = (int)RecordingSettings.Audio;

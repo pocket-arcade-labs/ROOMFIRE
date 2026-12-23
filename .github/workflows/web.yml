@@ -1,0 +1,95 @@
+name: Browser version
+
+# The game for a page, with a photographed room where a phone has its camera (DECISIONS 168). Runs by hand and on
+# a push whose head commit message contains [web-build]. Nothing is put on the web here: what comes out is an
+# artifact and a draft release, both for people of this repository; tools/web/README.md says how a page is made of it.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main", "claude/**"]
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  UNITY_VERSION: 6000.3.30f1
+
+jobs:
+  web:
+    name: Browser (WebGL)
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[web-build]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-WebGL-${{ hashFiles('Packages/manifest.json', 'Packages/packages-lock.json') }}
+          restore-keys: Library-WebGL-
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Project setup pass (settings need an editor restart)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          targetPlatform: WebGL
+          containerRegistryImageVersion: '4'
+          buildMethod: Roomfire.EditorTools.CiBuild.Setup
+          versioning: None
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          targetPlatform: WebGL
+          # unityci/editor publishes 6000.3 images only in generation 4 (the action defaults to 3).
+          containerRegistryImageVersion: '4'
+          buildMethod: Roomfire.EditorTools.CiBuild.Web
+          buildName: ROOMFIRE
+          versioning: Custom
+          version: 0.1.0
+      - name: What came out
+        run: |
+          mkdir web && cp build/WebGL/ROOMFIRE/Build/* web/
+          ls -l web
+          for f in web/*; do echo "$f $(gzip -6 -c "$f" | wc -c) packed"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ROOMFIRE-browser-${{ github.run_number }}
+          path: web
+          retention-days: 7
+
+  # The same files where a session behind a strict proxy can fetch them; the one before is taken away.
+  draft:
+    name: Draft release
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ROOMFIRE-browser-${{ github.run_number }}
+          path: web
+      - run: |
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft and (.tag_name | startswith("browser-"))) | .id' \
+            | xargs -r -I{} gh api -X DELETE "repos/$GH_REPO/releases/{}"
+          gzip -9 web/*
+          gh release create "browser-${{ github.run_number }}" web/* --draft --target "$GITHUB_SHA" \
+            --title "Browser build ${{ github.run_number }}" --notes "Files for tools/web/pack.py. Not a release."

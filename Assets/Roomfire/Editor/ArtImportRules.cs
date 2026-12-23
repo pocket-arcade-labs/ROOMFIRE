@@ -76,8 +76,9 @@ namespace Roomfire.EditorTools
         /// 5: the sounds and the music (DECISIONS 133).
         /// 6: *_Surface maps are data, *_Color maps keep their alpha (the breach, DECISIONS 140).
         /// 7: the turret's and the modes' objects' meshes readable (DECISIONS 142).
+        /// 8: smaller pictures for browsers (DECISIONS 168).
         /// </summary>
-        public override uint GetVersion() => 7;
+        public override uint GetVersion() => 8;
 
         /// <summary>
         /// The sounds (tools/audio/make.py) are unpacked when they load, in the background, so a shot starts on
@@ -133,6 +134,12 @@ namespace Roomfire.EditorTools
                 if (file.EndsWith("_Surface")) s.format = TextureImporterFormat.ASTC_5x5; // a normal and an occlusion in one
                 ti.SetPlatformTextureSettings(s);
             }
+            // A browser fetches all of it before the game starts (DECISIONS 168): a third of a phone's bytes, the weapons at 2K.
+            var web = ti.GetPlatformTextureSettings("WebGL");
+            web.overridden = true;
+            web.maxTextureSize = assetPath.StartsWith(ArtRoot + "Weapons/") ? 2048 : 1024;
+            web.format = file.EndsWith("_Normal") || file.EndsWith("_Surface") || effect ? TextureImporterFormat.ASTC_6x6 : TextureImporterFormat.ASTC_8x8;
+            ti.SetPlatformTextureSettings(web);
         }
 
         /// <summary>
@@ -164,6 +171,12 @@ namespace Roomfire.EditorTools
                 s.format = TextureImporterFormat.ASTC_4x4;
                 ti.SetPlatformTextureSettings(s);
             }
+            // Plain in a browser: a desktop's GPU has no ASTC, and Unity unpacks only single pictures for it.
+            var web = ti.GetPlatformTextureSettings("WebGL");
+            web.overridden = true;
+            web.maxTextureSize = 1024;
+            web.format = TextureImporterFormat.RGBA32;
+            ti.SetPlatformTextureSettings(web);
         }
 
         /// <summary>
@@ -184,7 +197,7 @@ namespace Roomfire.EditorTools
             ti.ReadTextureSettings(settings);
             settings.cubemapConvolution = TextureImporterCubemapConvolution.Specular;
             ti.SetTextureSettings(settings);
-            foreach (var platform in new[] { "Android", "iPhone" })
+            foreach (var platform in new[] { "Android", "iPhone", "WebGL" })
             {
                 var s = ti.GetPlatformTextureSettings(platform);
                 s.overridden = true;

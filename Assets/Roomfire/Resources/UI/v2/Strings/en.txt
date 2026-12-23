@@ -214,3 +214,4 @@ menu.ar.failed_title = AR did not start
 menu.ar.failed_body = Check the internet connection, close other apps that use the camera, and try again. Some phones can't run AR.
 menu.ar.failed_action = Try again
 menu.ar.not_now = Not now
+menu.browser.friends = Friends need the app on their phones. In the browser: Defend the room and Cam Mode.

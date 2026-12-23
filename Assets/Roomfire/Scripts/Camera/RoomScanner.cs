@@ -13,6 +13,8 @@ namespace Roomfire.CameraRig
         public Vector3 Right;
         public float HalfWidth;
         public float HalfHeight;
+        /// <summary>No drone breaks through here: a window of the photographed room.</summary>
+        public bool StaysWhole;
     }
 
     /// <summary>
@@ -21,7 +23,8 @@ namespace Roomfire.CameraRig
     /// hit them (impact decals) but are not drawn once scanning ends: their renderers are switched off
     /// with forceRenderingOff, which ARPlaneMeshVisualizer leaves alone (it sets Renderer.enabled every
     /// frame), and planes found later copy the switched-off template. In the editor, without AR, a
-    /// 5 x 5 m virtual room stands in so PvE can be played with the mouse.
+    /// 5 x 5 m virtual room stands in so PvE can be played with the mouse; in a browser it is a photographed
+    /// one (<see cref="PhotoRoom"/>).
     /// </summary>
     public sealed class RoomScanner : MonoBehaviour
     {
@@ -216,6 +219,18 @@ namespace Roomfire.CameraRig
         private void BuildVirtualRoom()
         {
             var cam = _rig.WorldCamera.transform;
+            if (PhotoRoom.Picture != null)
+            {
+                FloorY = cam.parent.position.y; // the look control counts its height from there
+                HasFloor = true;
+                if (_virtualRoom == null) _virtualRoom = PhotoRoom.Build(transform, FloorY);
+                _virtualRoom.SetActive(true);
+                _rig.MainLight.transform.rotation = PhotoRoom.Sun;
+                Walls.Clear();
+                PhotoRoom.AddWalls(Walls, FloorY);
+                EndScan();
+                return;
+            }
             FloorY = cam.position.y - AssumedEyeHeight;
             HasFloor = true;
             if (_virtualRoom == null)

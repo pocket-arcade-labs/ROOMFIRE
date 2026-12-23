@@ -28,8 +28,10 @@ namespace Roomfire.CameraRig
 
         private void OnSecond(TelemetrySample s)
         {
-            bool playing = _rig.SessionStarted && Roomfire.BootDiagnostics.GameHudIsShowing;
-            if (!_governor.Second(DeviceThermal.Heat(s.Thermal), playing, s.Fps, s.GpuMs, s.TargetFps)) return;
+            bool playing = (_rig.SessionStarted || BrowserPage.Is) && Roomfire.BootDiagnostics.GameHudIsShowing;
+            // A browser draws as often as its screen does and is asked for no number: 60 is what the game wants.
+            float asked = s.TargetFps > 0f ? s.TargetFps : 60f;
+            if (!_governor.Second(DeviceThermal.Heat(s.Thermal), playing, s.Fps, s.GpuMs, asked)) return;
             Draw(_governor.Size, _governor.FewerPictures ? LoadGovernor.CoolFps : 0);
             string line = PerfTelemetry.F(s.Time, "0") + " s " + _governor.Why + ": size " + PerfTelemetry.F(_governor.Size, "0.00") +
                           (_governor.FewerPictures ? ", " + LoadGovernor.CoolFps + " a second" : "") + " (was " + PerfTelemetry.F(s.Fps, "0") +

@@ -26,6 +26,7 @@ namespace Roomfire.EditorTools
         public static void Setup()
         {
             ProjectSetup.Run();
+            if (EditorUserBuildSettings.activeBuildTarget == BuildTarget.WebGL) ForBrowsers();
             AssetDatabase.SaveAssets();
             Debug.Log("[ROOMFIRE] Setup pass done; settings written for the build pass.");
             if (Application.isBatchMode) EditorApplication.Exit(0);
@@ -34,6 +35,9 @@ namespace Roomfire.EditorTools
         public static void Android() => Build(BuildTarget.Android, "build/Android/ROOMFIRE.aab");
 
         public static void IOS() => Build(BuildTarget.iOS, "build/iOS/ROOMFIRE");
+
+        /// <summary>The game for a page (DECISIONS 168): tools/web makes the page out of what this leaves in Build.</summary>
+        public static void Web() => Build(BuildTarget.WebGL, "build/WebGL/ROOMFIRE");
 
         private static void Build(BuildTarget target, string output)
         {
@@ -66,6 +70,7 @@ namespace Roomfire.EditorTools
                     PlayerSettings.Android.useCustomKeystore = false;
                 }
             }
+            else if (target == BuildTarget.WebGL) ForBrowsers();
             else
             {
                 PlayerSettings.iOS.buildNumber = buildNumber.ToString();
@@ -94,6 +99,48 @@ namespace Roomfire.EditorTools
                 Debug.LogError("[ROOMFIRE] Player output check failed:\n" + BootBuildCheck.OutputProblems);
             if (Application.isBatchMode)
                 EditorApplication.Exit(ok ? 0 : 1);
+        }
+
+        /// <summary>
+        /// The browser version's settings, and the photographed room it is played in (PhotoRoom.cs), which only this
+        /// build carries. Nothing is packed here: tools/web/pack.py does that for the kinds of files a page may hold.
+        /// </summary>
+        private static void ForBrowsers()
+        {
+            const string room = "Assets/Roomfire/Resources/Generated/PhotoRoom.jpg";
+            Directory.CreateDirectory(Path.GetDirectoryName(room));
+            File.Copy("tools/web/room.jpg", room, true);
+            AssetDatabase.ImportAsset(room);
+            var picture = (TextureImporter)AssetImporter.GetAtPath(room);
+            picture.mipmapEnabled = false; // smaller copies would draw a line where the panorama's two ends meet
+            picture.wrapModeU = TextureWrapMode.Repeat;
+            picture.wrapModeV = TextureWrapMode.Clamp;
+            picture.maxTextureSize = 8192;
+            var web = picture.GetPlatformTextureSettings("WebGL");
+            web.overridden = true;
+            web.maxTextureSize = 8192;
+            web.format = TextureImporterFormat.ASTC_8x8;
+            picture.SetPlatformTextureSettings(web);
+            picture.SaveAndReimport();
+
+            EditorUserBuildSettings.webGLBuildSubtarget = WebGLTextureSubtarget.ASTC;
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Low);
+            PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.WebGL, Il2CppCodeGeneration.OptimizeSize);
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+            PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.FullWithoutStacktrace; // the boot reports count on them
+            PlayerSettings.WebGL.wasm2023 = true;
+            PlayerSettings.WebGL.threadsSupport = false; // they need a page of a kind that few hosts serve
+            PlayerSettings.WebGL.nameFilesAsHashes = false;
+            PlayerSettings.WebGL.dataCaching = false;
+            PlayerSettings.WebGL.showDiagnostics = false;
+            PlayerSettings.WebGL.initialMemorySize = 128;
+            PlayerSettings.WebGL.powerPreference = WebGLPowerPreference.HighPerformance;
+
+            // Its class is there only in an editor with the module for browsers.
+            var optimize = Type.GetType("UnityEditor.WebGL.UserBuildSettings, UnityEditor.WebGL.Extensions")?.GetProperty("codeOptimization");
+            if (optimize != null) optimize.SetValue(null, Enum.Parse(optimize.PropertyType, "DiskSize"));
+            Debug.Log("[ROOMFIRE] Code for browsers optimized for: " + (optimize != null ? optimize.GetValue(null) : "whatever Unity does by itself"));
+            AssetDatabase.SaveAssets();
         }
 
         /// <summary>

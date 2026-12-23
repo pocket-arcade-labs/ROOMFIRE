@@ -64,10 +64,10 @@ namespace Roomfire
             Stage("config", () =>
             {
                 Config = GameConfig.Instance;
-                Application.targetFrameRate = Config.TargetFrameRate;
+                Application.targetFrameRate = BrowserPage.Is ? -1 : Config.TargetFrameRate; // a browser draws with its screen
                 QualitySettings.vSyncCount = 0;
                 UnityEngine.Screen.sleepTimeout = SleepTimeout.NeverSleep;
-                ScreenOrientationPolicy.ApplyLandscape();
+                if (!BrowserPage.Is) ScreenOrientationPolicy.ApplyLandscape(); // there the page sees to it
             });
             if (Config == null) return;
 
@@ -97,6 +97,7 @@ namespace Roomfire
                 Hud.MpRequested += EnterMp;
                 Hud.ScreenShown += s => BootDiagnostics.GameHudShowing(s == UiScreen.Hud);
                 Hud.Init(Config, Input, Rig != null ? Rig.WorldCamera : null);
+                if (BrowserPage.Is && Rig != null) Hud.TurnByFinger(Rig.Look.Turn);
             });
             // Before the notice, which shows on it; without it the HUD document's own notice and menu show.
             if (Hud != null)
@@ -124,6 +125,7 @@ namespace Roomfire
                     WatchUiLayout();
                 });
             if (Rig == null) return;
+            if (BrowserPage.Is) BrowserPage.Create(Rig);
 
             Stage("body check", () => BodyCheckSetup.Install(Rig));
             Stage("weapon", () =>
@@ -188,6 +190,7 @@ namespace Roomfire
             });
             Stage("multiplayer", () =>
             {
+                if (BrowserPage.Is) return; // no page can open a room for others (EnterMp says so)
                 NeedWeapon();
                 NeedPart(PostMatch, "the post-match flow");
                 var mpHud = View<MpHud>("MpHud");
@@ -389,7 +392,7 @@ namespace Roomfire
             LookAtRoom(FxSetting.Filming);
             Weapon.gameObject.SetActive(true);
             Hud.SetModeLabel("CAM MODE");
-            Hud.SetRecordButtonVisible(true);
+            Hud.SetRecordButtonVisible(!BrowserPage.Is); // no video encoder there
             Hud.Show(UiScreen.Hud);
         }
 
@@ -458,6 +461,11 @@ namespace Roomfire
 
         private void EnterMp()
         {
+            if (BrowserPage.Is)
+            {
+                Hud.ShowToast(RfStrings.Get("menu.browser.friends"), 5f);
+                return;
+            }
             _mode = EnterMp;
             if (_cameraDenied && !CameraPermission.Granted)
             {

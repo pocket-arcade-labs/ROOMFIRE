@@ -45,7 +45,7 @@ namespace Roomfire.UI.V2
             _question.Add(_record);
             list.Add(_question);
 
-            if (Application.platform == RuntimePlatform.IPhonePlayer) return;
+            if (Application.platform == RuntimePlatform.IPhonePlayer || Application.platform == RuntimePlatform.WebGLPlayer) return;
             var note = RfDom.El(list, "rf-menu-safety__note");
             RfDom.Text(note, UiText.Keep(RfStrings.Get("safety.arcore")), "rf-t-body rf-menu-grow");
             var open = new RfButton(RfStrings.Get("safety.arcore_open"), RfButtonVariant.Tertiary) { Inline = true };
@@ -53,7 +53,11 @@ namespace Roomfire.UI.V2
             note.Add(open);
         }
 
-        protected override void Draw() => _record.Selected = State.RecordMatches < 0 ? -1 : 1 - State.RecordMatches;
+        protected override void Draw()
+        {
+            _record.Selected = State.RecordMatches < 0 ? -1 : 1 - State.RecordMatches;
+            RfDom.Show(_question, !State.NoVideo);
+        }
 
         private static void Line(VisualElement parent, string icon, string head, string text)
         {
@@ -494,7 +498,7 @@ namespace Roomfire.UI.V2
         private readonly RfSlider _volume;
         private readonly RfSegmented _text, _palette, _screen, _sound;
         private readonly RfToggle _flash, _motion, _haptics, _record, _full;
-        private readonly RfListRow _screenRow, _soundRow;
+        private readonly RfListRow _recordRow, _fullRow, _screenRow, _soundRow;
 
         public override string Id => RfMenu.Settings;
         public override string Title => RfStrings.Get("settings.title");
@@ -523,10 +527,10 @@ namespace Roomfire.UI.V2
             Row(list, "settings.motion", RfStrings.Get("settings.motion_text"), _motion, false);
             _record = new RfToggle();
             _record.changed += on => { State.RecordMatches = on ? 1 : 0; Menu.ChangeSettings(); Draw(); };
-            Row(list, "settings.record", RfStrings.Get("settings.record_text"), _record, false);
+            _recordRow = Row(list, "settings.record", RfStrings.Get("settings.record_text"), _record, false);
             _full = new RfToggle { DisabledReason = RfStrings.Get("settings.full_first") };
             _full.changed += on => { State.FullMatch = on; Menu.ChangeSettings(); Draw(); };
-            Row(list, "settings.full", RfStrings.Get("settings.full_text"), _full, false);
+            _fullRow = Row(list, "settings.full", RfStrings.Get("settings.full_text"), _full, false);
             _screen = new RfSegmented { Options = RfStrings.Get("settings.screen_options") };
             _screen.changed += i => { State.FullMatchScreen = i; Menu.ChangeSettings(); };
             _screenRow = Row(list, "settings.screen", RfStrings.Get("settings.screen_text"), _screen, true);
@@ -561,6 +565,8 @@ namespace Roomfire.UI.V2
             _full.Disabled = !_record.On;
             _screen.Selected = State.FullMatchScreen;
             _sound.Selected = State.FullMatchSound;
+            RfDom.Show(_recordRow, !State.NoVideo);
+            RfDom.Show(_fullRow, !State.NoVideo);
             RfDom.Show(_screenRow, _record.On && _full.On);
             RfDom.Show(_soundRow, _record.On && _full.On);
         }

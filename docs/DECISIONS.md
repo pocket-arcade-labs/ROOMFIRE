@@ -4612,3 +4612,18 @@ Format: date — decision — why.
      - The virtual phone of 161 cannot have the service, so it would now end at that dialog. A test build that is
        started with `roomfire.without_ar` goes on without a room after NOT NOW, and the walk goes through the lobby,
        Cam Mode with a clip, and Defend the Room. A store build has no such switch.
+
+168. **2026-12-23 — The game also runs in a browser, in a photographed room.** The owner cannot install the test
+     builds for now. A build for browsers shows the real game, not a copy of it, and it is the first one that can
+     be played and watched where it is made.
+     - One room, photographed all round, takes the place of the camera's picture ("Lebombo", Poly Haven, CC0). It
+       lies on a box of the room's own measures, read off the picture (`PhotoRoom.cs`), so walls move as walls do
+       and bullet marks and holes sit on them. Drones do not come through the window, the doors or the kitchen.
+     - The player turns with a finger drawn over the screen, also with the one that holds FIRE; on a computer with
+       the mouse, the keys and WASD. The page may pass on how the phone is held.
+     - Friends, clips and the microphone are left out: a page can open no room on the network, this Unity has no
+       microphone there, and the video encoders are the phones' own. The menu says so in one line.
+     - The phones' builds carry none of it but one small shader: the picture is copied in by `CiBuild.Web` alone.
+     - A page has to fetch everything first, so the textures there are smaller (the weapons at 2K, 2 to 3.6 bits a
+       pixel). How the art looks is still judged on a phone, never here.
+     - Its own workflow (`web.yml`, `[web-build]`) puts nothing on the web. `tools/web` makes the page.

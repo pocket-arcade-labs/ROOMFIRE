@@ -237,12 +237,14 @@ namespace Roomfire.Enemies
                 float bestScore = float.MinValue;
                 for (int i = 0; i < walls.Count; i++)
                 {
+                    if (walls[i].StaysWhole) continue;
                     Vector3 to = Flat(walls[i].Center - cam.position);
                     float score = Vector3.Dot(Flat(cam.forward).normalized, to.normalized) + Random.value * 1.2f - (i == _lastWall ? 1.5f : 0f);
                     // The side of a cupboard is a wall too; a big hole wants one that is as tall.
                     if (walls[i].Center.y + walls[i].HalfHeight > floor + def.BreachBottom + frame.height * 0.75f) score += 0.8f;
                     if (score > bestScore) { bestScore = score; best = i; }
                 }
+                if (best < 0) break;
                 var wall = walls[best];
                 float x = Random.Range(-1f, 1f) * Mathf.Max(0f, wall.HalfWidth - frame.width * 0.5f);
                 float y = floor + def.BreachBottom - frame.yMin;

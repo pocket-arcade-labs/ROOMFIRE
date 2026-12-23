@@ -6,6 +6,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- A version for the browser, to try the game without installing it: Defend the Room and Cam Mode in a
+  photographed room, turned with a finger. Playing with friends and clips stay in the app.
 - A phone that is too slow for the game, or gets hot in a long match, draws the room and the weapon a little
   smaller until it keeps up. Buttons and texts stay sharp.
 - SHOW JOIN CODE in the host's menu during a match, for a friend who comes late or whose

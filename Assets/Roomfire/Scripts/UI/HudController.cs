@@ -160,6 +160,54 @@ namespace Roomfire.UI
             _crosshair.style.marginTop = offset.y;
         }
 
+        /// <summary>
+        /// Without AR the player turns by drawing a finger over the screen: over any empty part of it, or with the one
+        /// that holds FIRE. <paramref name="turn"/> gets how far it went, in panel units.
+        /// </summary>
+        public void TurnByFinger(Action<Vector2> turn)
+        {
+            int finger = -1;
+            Vector2 at = default, fireAt = default;
+            _hud.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (finger >= 0 || OnControl(e.target as VisualElement)) return;
+                finger = e.pointerId;
+                at = e.position;
+                _hud.CapturePointer(finger);
+            });
+            _hud.RegisterCallback<PointerMoveEvent>(e =>
+            {
+                if (e.pointerId != finger) return;
+                turn((Vector2)e.position - at);
+                at = e.position;
+            });
+            void LetGo(int id)
+            {
+                if (id != finger) return;
+                finger = -1;
+                if (_hud.HasPointerCapture(id)) _hud.ReleasePointer(id);
+            }
+            _hud.RegisterCallback<PointerUpEvent>(e => LetGo(e.pointerId));
+            _hud.RegisterCallback<PointerCancelEvent>(e => LetGo(e.pointerId));
+            _hud.RegisterCallback<PointerCaptureOutEvent>(e => { if (e.target == _hud) finger = -1; });
+
+            _btnFire.RegisterCallback<PointerDownEvent>(e => fireAt = e.position);
+            _btnFire.RegisterCallback<PointerMoveEvent>(e =>
+            {
+                if (e.pointerId != _firePointer) return;
+                turn((Vector2)e.position - fireAt);
+                fireAt = e.position;
+                e.StopPropagation();
+            });
+        }
+
+        private bool OnControl(VisualElement el)
+        {
+            for (; el != null && el != _hud; el = el.parent)
+                if (el == _btnFire || el == _btnAim || el == _btnReload || el == _btnMenu || el == _recordRoot) return true;
+            return false;
+        }
+
         /// <summary>Lets go of FIRE (a sheet opened over the HUD while it was held).</summary>
         public void CancelFire() => ReleaseFire(_firePointer);
 

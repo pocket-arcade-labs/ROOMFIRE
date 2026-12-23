@@ -4,8 +4,8 @@ namespace Roomfire.Weapons
 {
     /// <summary>
     /// Shared control state. The touch HUD writes it; in the editor the mouse and keyboard also
-    /// drive it (left mouse = FIRE, right-click hold looks, F = AIM, R = RELOAD, V = inspect; on the phone RELOAD
-    /// with a full magazine inspects).
+    /// drive it (left mouse or space = FIRE, right-click hold looks, F = AIM, R = RELOAD, V = inspect; on the phone
+    /// RELOAD with a full magazine inspects). In the browser version the keys do the same and the mouse is a finger.
     /// </summary>
     public sealed class PlayerInputState
     {
@@ -39,10 +39,13 @@ namespace Roomfire.Weapons
             bool fire = hudFireHeld;
 #if UNITY_EDITOR || UNITY_STANDALONE
             var mouse = Mouse.current;
-            var kb = Keyboard.current;
             if (mouse != null && mouse.leftButton.isPressed) fire = true;
+#endif
+#if UNITY_EDITOR || UNITY_STANDALONE || UNITY_WEBGL
+            var kb = Keyboard.current;
             if (kb != null)
             {
+                if (kb.spaceKey.isPressed) fire = true;
                 if (kb.rKey.wasPressedThisFrame) _reloadQueued = true;
                 if (kb.fKey.wasPressedThisFrame) _aimToggleQueued = true;
                 if (kb.vKey.wasPressedThisFrame) _inspectQueued = true;

@@ -10,7 +10,7 @@ namespace Roomfire.Recording
     /// <summary>
     /// Microphone input for creator-mode commentary. Reads Unity's looping microphone clip into a
     /// preallocated buffer and up-mixes it to the encoder's channel count. Asked for only when the
-    /// player turns on mic audio.
+    /// player turns on mic audio. None in a browser: Unity 6000.3 has no microphone there.
     /// </summary>
     public sealed class MicTap : IDisposable
     {
@@ -39,12 +39,20 @@ namespace Roomfire.Recording
             if (!Application.HasUserAuthorization(UserAuthorization.Microphone))
                 yield return Application.RequestUserAuthorization(UserAuthorization.Microphone);
             done(Application.HasUserAuthorization(UserAuthorization.Microphone));
+#elif UNITY_WEBGL && !UNITY_EDITOR
+            done(false);
+            yield break;
 #else
             done(Microphone.devices.Length > 0);
             yield break;
 #endif
         }
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+        public bool Start(int sampleRate, int channels) => false;
+        public int Drain(float[] dst) => 0;
+        public void Dispose() { }
+#else
         public bool Start(int sampleRate, int channels)
         {
             if (Microphone.devices.Length == 0) return false;
@@ -85,5 +93,6 @@ namespace Roomfire.Recording
             if (_clip != null) Microphone.End(_device);
             _clip = null;
         }
+#endif
     }
 }
