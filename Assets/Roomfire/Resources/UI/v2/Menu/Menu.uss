@@ -75,7 +75,7 @@
 .rf-text--l .rf-menu-lobby__how, .rf-text--xl .rf-menu-lobby__how,
 .rf-text--l .rf-menu-player--you .rf-menu-player__host, .rf-text--xl .rf-menu-player--you .rf-menu-player__host,
 .rf-text--xl .rf-menu-bar__btn .rf-btn__icon, .rf-text--xl .rf-menu-bar .rf-notice__icon { display: none; }
-.rf-text--xl .rf-menu-bar .rf-notice__col { margin-left: 0; }
+.rf-text--xl .rf-menu-bar .rf-notice__col { margin-left: 0; padding: 0; } /* two lines take all of the bar's height */
 
 /* modes: 4 cards a row, 3 at the larger text sizes */
 /* 8 wider than its cards: at a scale that is not whole, cards round up to a pixel and the last one wrapped */
@@ -83,6 +83,10 @@
 .rf-menu-modes__grid .rf-mode { margin-right: 16px; margin-bottom: 16px; min-height: 264px; padding-top: 16px; padding-bottom: 12px; }
 .rf-menu-modes__grid .rf-mode__name { margin-top: 8px; }
 .rf-text--l .rf-menu-modes__grid .rf-mode, .rf-text--xl .rf-menu-modes__grid .rf-mode { width: 388px; } /* three and the same 12 to spare */
+/* LARGEST: the goal is on the panel beside the cards; without it the wide phone shows two whole rows over the
+   MORE cue, and the small one all seven modes */
+.rf-text--xl .rf-menu-modes__grid .rf-mode { min-height: 0; }
+.rf-text--xl .rf-menu-modes__grid .rf-mode__foot { display: none; }
 
 /* armoury */
 /* three rows of two fit the shortest phone (596 units), so all six weapons show at once */
