@@ -151,6 +151,7 @@ namespace Roomfire.Multiplayer
             {
                 if (_state == State.HostCode) { ShowLobby(); return; }
                 if (_state != State.HostMarker) return;
+                if (_marker.MarkerLost) { _marker.MarkerLost = false; SendOrigin(-1); } // no longer what a guest waits for
                 if (_reanchoring) ResumeMatch();
                 else ShowLobby();
             };
@@ -273,7 +274,7 @@ namespace Roomfire.Multiplayer
             if (_tearingDown) return;
             _tearingDown = true;
             _roomGone = false;
-            _marker.StopScan();
+            _marker.Forget();
             _qr = null;
             if (_recording) { _postMatch.Cancel(); _recording = false; }
             if (_match != null) { Destroy(_match.gameObject); _match = null; }
@@ -367,11 +368,15 @@ namespace Roomfire.Multiplayer
         private void ShowSyncCode()
         {
             _marker.AnchorAsHostScreen(_rig.WorldCamera.transform, MpHud.MarkerFromLens());
+            _marker.MarkerLost = _hold.Lost;
             SendOrigin(-1);
-            _hud.ShowCode(OriginMarker.Texture, OriginMarker.ScreenWidthMeters, "sync", "HOLD THIS PHONE STILL",
-                "Friends point their camera at this square, from about 30 cm, until it locks.");
+            _hud.ShowCode(OriginMarker.Texture, OriginMarker.ScreenWidthMeters, "sync", "HOLD THIS PHONE STILL", MarkerText);
             _state = State.HostMarker;
         }
+
+        private string MarkerText => _marker.MarkerLost
+            ? "This phone has lost the room. Hold it up: its camera has to see the room, not a table or a hand."
+            : "Hold it up, do not lay it down. Friends point their camera at this square, from about 30 cm, until it locks.";
 
         private float _nextMarker;
 
@@ -380,7 +385,16 @@ namespace Roomfire.Multiplayer
         {
             if (Time.unscaledTime < _nextMarker) return;
             _nextMarker = Time.unscaledTime + 0.1f;
-            if (_marker.AnchorAsHostScreen(_rig.WorldCamera.transform, MpHud.MarkerFromLens())) SendOrigin(-1);
+            bool news = false;
+            if (_marker.MarkerLost != _hold.Lost)
+            {
+                news = true;
+                _marker.MarkerLost = _hold.Lost;
+                _hud.SetCodeText(MarkerText);
+            }
+            // Without a view of the room the last place it knew stands.
+            if (_rig.SeesRoom) news |= _marker.AnchorAsHostScreen(_rig.WorldCamera.transform, MpHud.MarkerFromLens());
+            if (news) SendOrigin(-1);
         }
 
         /// <summary>Host: tells clients where the marker is in shared space. <paramref name="to"/> &lt; 0 = everyone.</summary>
@@ -391,6 +405,7 @@ namespace Roomfire.Multiplayer
             w.Vec(SharedOrigin.ToV3(_marker.MarkerSharedPosition));
             w.F32(_marker.MarkerSharedYaw);
             w.Vec(SharedOrigin.ToV3(_marker.MarkerLean));
+            w.U8((byte)(_marker.MarkerLost ? 1 : 0));
             if (to < 0) _session.SendToAll(w, true, except: _session.LocalPlayerId);
             else _session.SendTo(to, w, true);
         }
@@ -593,7 +608,8 @@ namespace Roomfire.Multiplayer
         private void TickOrigin()
         {
             if (!_marker.IsScanning) return; // it has said why
-            string say = _marker.InSight ? "There it is. Both phones still."
+            string say = _marker.MarkerLost ? "The host's phone has lost the room. It has to be held up, so that its camera sees the room."
+                : _marker.InSight ? "There it is. Both phones still."
                 : Time.unscaledTime - _scanStarted < ScanHelpSeconds ? FindIt
                 : "Not found yet. Go closer, and tilt a phone if a lamp mirrors in the host's screen.";
             if (say != _scanText) _hud.SetScanText(_scanText = say);
@@ -651,7 +667,7 @@ namespace Roomfire.Multiplayer
         {
             if (msg != NetMsg.Origin || _session.IsHost) return;
             var at = SharedOrigin.ToVector3(r.Vec());
-            _marker.MarkerAt(at, r.F32(), SharedOrigin.ToVector3(r.Vec()));
+            _marker.MarkerAt(at, r.F32(), SharedOrigin.ToVector3(r.Vec()), r.U8() != 0);
         }
 
         // ------------------------------------------------------------------ roster

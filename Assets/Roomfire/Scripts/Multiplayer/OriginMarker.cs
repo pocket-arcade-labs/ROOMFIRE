@@ -33,6 +33,15 @@ namespace Roomfire.Multiplayer
         public float MarkerSharedYaw { get; private set; }
         /// <summary>How the marker hangs: how far up its right-hand edge, its top and the way it faces point. Zero until known.</summary>
         public Vector3 MarkerLean { get; private set; }
+        /// <summary>The host's phone does not know where it is (its camera lies on a table, say), so nobody knows where its screen is and no look at it counts.</summary>
+        public bool MarkerLost { get; set; }
+
+        /// <summary>The next room has a marker of its own.</summary>
+        public void Forget()
+        {
+            StopScan();
+            MarkerAt(Vector3.zero, 0f, Vector3.zero, false);
+        }
 
         private ArRig _rig;
         private ARTrackedImageManager _images;
@@ -106,12 +115,16 @@ namespace Roomfire.Multiplayer
 
         private const float MovedMeters = 0.01f, MovedDegrees = 0.5f, LeantDegrees = 3f;
 
-        /// <summary>Client: where the host's screen is in shared space, and how it hangs.</summary>
-        public void MarkerAt(Vector3 shared, float yaw, Vector3 lean)
+        /// <summary>Client: where the host's screen is in shared space and how it hangs, if the host's phone knows.</summary>
+        public void MarkerAt(Vector3 shared, float yaw, Vector3 lean, bool lost)
         {
             MarkerSharedPosition = shared;
             MarkerSharedYaw = yaw;
             MarkerLean = lean;
+            MarkerLost = lost;
+            if (!lost) return;
+            _sighted.Clear();
+            _tracked.Clear();
         }
 
         /// <summary>
@@ -209,14 +222,14 @@ namespace Roomfire.Multiplayer
 
         private void Consider(ARTrackedImage img)
         {
-            if (!IsScanning || img.trackingState != TrackingState.Tracking || img.referenceImage.name != ImageName) return;
+            if (!IsScanning || MarkerLost || img.trackingState != TrackingState.Tracking || img.referenceImage.name != ImageName) return;
             var t = img.transform; // x its right-hand edge, y out of the picture, z its top
             Look(_tracked, t.position, t.right, t.up);
         }
 
         private void Update()
         {
-            if (!IsScanning || _sight == null || !_sight.TryTake(out var at, out var right, out var up)) return;
+            if (!IsScanning || _sight == null || !_sight.TryTake(out var at, out var right, out var up) || MarkerLost) return;
             var outward = Vector3.Cross(up, right);
             // Both phones feel which way is down. If the code hangs another way here than the host's phone says, the host
             // has just turned it, or this phone's pictures lie half a turn from where its screen says.

@@ -52,6 +52,8 @@ namespace Roomfire.CameraRig
 
         /// <summary>Whether this phone knows where in the room it is. It never loses it without AR.</summary>
         public RoomSense Sense { get; } = new RoomSense();
+        /// <summary>It knows this moment, not from a guess (<see cref="RoomSense.GraceSeconds"/>).</summary>
+        public bool SeesRoom => !SessionStarted || ARSession.state == ARSessionState.SessionTracking;
 
         private void Update()
         {

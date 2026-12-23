@@ -283,6 +283,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   from about 30 cm; before, the first failed at any distance and the second needed the
   phones almost touching. ENLARGE shows the room's code across the whole screen, bright,
   and the game says when it has the sync code in sight and what to try when it has not.
+- A host who lays the phone on a table while friends scan it is told to hold it up:
+  there its camera sees nothing, and everyone who scanned it stood somewhere else.
 - Players stand a few centimetres nearer to where they really are: the sync code is
   now measured from the camera's lens, not from the middle of the phone.
 - Android phones find each other on a Wi-Fi without internet too, and a room is never

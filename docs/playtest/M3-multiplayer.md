@@ -32,11 +32,14 @@ devices, OS, build, network, room size and lighting.
       tracking. "Upside down" there is a phone whose camera is mounted the other way.
 - [ ] The same with the host's phone the other way up, and with the guest's.
 - [ ] It says "There it is" once the code is in sight, and what else to try after 8 s without.
+- [ ] The host lays the phone on a table while it shows the sync code: within 2 s both phones
+      say that it has lost the room and has to be held up, and nobody locks. Held up again,
+      the next one locks in the right place.
 - [ ] After lock, stand side by side: the other player's capsule sits on their body (within 10 cm).
 - [ ] Host walks 3 m away and shows the marker again: a late joiner lines up with the others.
 - [ ] SCAN SYNC CODE AGAIN fixes a client that drifted.
-- [ ] The host turns to each friend in turn, tilts the phone and lays it flat on a table:
-      everyone who scans it then still lines up with the others (within 10 cm).
+- [ ] The host turns to each friend in turn and tilts the phone far back, but does not lay it
+      down: everyone who scans it then still lines up with the others (within 10 cm).
 
 ## Bases
 - [ ] After the sync code the host's button says PLACE THE BASES. A circle lies on the floor where the camera points: blue for the host's team, yellow for the other, pale in Gun Game.

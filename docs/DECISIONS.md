@@ -4302,6 +4302,9 @@ Format: date — decision — why.
      - **The lens** is taken to be 2.5 cm from the phone's top end and 1.5 cm off its middle
        line, as on most models. That leaves a centimetre or two of the 1 to 6 cm that decision
        89 accepted.
+     - **The host holds the phone up.** Laid on a table its camera sees nothing, and then it
+       does not know where its own screen is. It says so, and tells the guests, whose phones
+       wait with locking until it knows again.
      - The screen goes to full brightness while a code is up, then back.
      - Not tried on a phone: the distances are from pictures made here, and M3's play-test
        checks them.
