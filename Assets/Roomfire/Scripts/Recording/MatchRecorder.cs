@@ -29,7 +29,6 @@ namespace Roomfire.Recording
 
     public sealed class RecordedSegment
     {
-        public int Index;
         public string Path;
         public double Start; // seconds on the recording clock
         public double End;
@@ -74,12 +73,15 @@ namespace Roomfire.Recording
     /// that can appear in the recap is kept). Creator mode keeps everything and adds a mic track,
     /// clean-HUD capture and a markers sidecar. Game audio is also written as raw PCM for the recap mix.
     /// Frames are dropped, never queued, when the encoder is behind, so gameplay stays above 30 fps.
+    /// An interruption (a call, the lock screen) ends a session; the next one goes on in the same recording.
     /// </summary>
     public sealed class MatchRecorder : MonoBehaviour
     {
         public const int Fps = 30;
         public const float SegmentSeconds = 10f;
         public const double KeepMargin = 1.0;
+        /// <summary>What an interruption leaves on the recording clock: enough that no highlight runs across it (s).</summary>
+        private const double Gap = 1.0;
 
         private ArRig _rig;
         private AudioTap _audio;
@@ -92,6 +94,10 @@ namespace Roomfire.Recording
         private FileStream _pcm;
         private readonly WaitForEndOfFrame _endOfFrame = new WaitForEndOfFrame();
         private double _startTime, _nextFrameTime;
+        /// <summary>Where this session starts on the recording clock and in the list of files.</summary>
+        private double _base;
+        private int _firstSegment;
+        private Coroutine _starting;
         private MatchRecording _rec;
         private MatchRecorderOptions _options;
         private string _prefix;
@@ -100,7 +106,8 @@ namespace Roomfire.Recording
 
         public bool IsRecording { get; private set; }
         public bool IsFinishing { get; private set; }
-        public double Now => IsRecording ? Time.realtimeSinceStartupAsDouble - _startTime : 0;
+        public double Now => IsRecording ? _base + Time.realtimeSinceStartupAsDouble - _startTime : 0;
+        /// <summary>Raised after every recording that began, also when an interruption ended it; null when nothing in it can be used.</summary>
         public event Action<MatchRecording> Finished;
 
         public void Init(ArRig rig)
@@ -135,13 +142,48 @@ namespace Roomfire.Recording
             catch (UnauthorizedAccessException) { }
         }
 
-        public void Begin(MatchRecorderOptions options)
+        /// <param name="cut">What there is of this match from before an interruption: the recording goes on in it. Null for a new match.</param>
+        public void Begin(MatchRecorderOptions options, MatchRecording cut = null)
         {
             if (IsRecording || IsFinishing) return;
-            StartCoroutine(BeginRoutine(options));
+            _starting = StartCoroutine(BeginRoutine(options, cut));
         }
 
-        private IEnumerator BeginRoutine(MatchRecorderOptions options)
+        /// <summary>The recording's folder and its sound file, up to where this session starts. False when there is no room for them.</summary>
+        private bool Open(MatchRecorderOptions options, MatchRecording cut)
+        {
+            _rec = cut ?? new MatchRecording
+            {
+                Directory = Path.Combine(Application.temporaryCachePath, "match_" + DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture)),
+                SampleRate = _audio.SampleRate,
+                Channels = _audio.Channels,
+                CreatorMode = options.CreatorMode,
+                WatermarkBurned = options.CreatorMode,
+            };
+            _base = 0;
+            foreach (var seg in _rec.Segments) _base = Math.Max(_base, seg.End + Gap);
+            _firstSegment = _rec.Segments.Count;
+            _prefix = Path.Combine(_rec.Directory, "seg" + _firstSegment.ToString(CultureInfo.InvariantCulture));
+            try
+            {
+                if (cut == null) PruneOldMatches(1);
+                else if (cut.CreatorVideoPath != null) File.Delete(cut.CreatorVideoPath); // joined again when the match is over
+                _rec.CreatorVideoPath = null;
+                Directory.CreateDirectory(_rec.Directory);
+                _rec.GameAudioPath = Path.Combine(_rec.Directory, "game.pcm");
+                _pcm = new FileStream(_rec.GameAudioPath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read, 1 << 16);
+                _pcm.SetLength((long)(_base * _rec.SampleRate) * _rec.Channels * 2);
+                _pcm.Seek(0, SeekOrigin.End);
+                return true;
+            }
+            catch (IOException e)
+            {
+                Debug.LogWarning("[ROOMFIRE] No room to record the match: " + e.Message);
+                return false;
+            }
+        }
+
+        private IEnumerator BeginRoutine(MatchRecorderOptions options, MatchRecording cut)
         {
             _options = options;
             bool wantMic = options.CreatorMode && options.Audio != CreatorAudio.Game;
@@ -152,6 +194,8 @@ namespace Roomfire.Recording
                 if (!granted) { wantMic = false; _options.Audio = CreatorAudio.Game; }
             }
 
+            if (!Open(options, cut)) { Cleanup(); yield break; }
+
             ClipRecorder.OutputSize(out int w, out int h);
             _compositor?.Dispose();
             _compositor = new FrameCompositor(w, h, RecordingSettings.Watermark);
@@ -159,21 +203,6 @@ namespace Roomfire.Recording
             // the recap burns the watermark. Creator-mode segments become an export themselves.
             _compositor.BurnWatermark = options.CreatorMode;
             _compositor.FrameReady += OnFrame;
-
-            string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
-            _rec = new MatchRecording
-            {
-                Directory = Path.Combine(Application.temporaryCachePath, "match_" + stamp),
-                SampleRate = _audio.SampleRate,
-                Channels = _audio.Channels,
-                CreatorMode = options.CreatorMode,
-                WatermarkBurned = options.CreatorMode,
-            };
-            PruneOldMatches(1);
-            Directory.CreateDirectory(_rec.Directory);
-            _prefix = Path.Combine(_rec.Directory, "seg");
-            _rec.GameAudioPath = Path.Combine(_rec.Directory, "game.pcm");
-            _pcm = new FileStream(_rec.GameAudioPath, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 16);
 
             _chunk = new float[_audio.SampleRate * _audio.Channels / 2];
             _pcmBytes = new byte[_chunk.Length * 2];
@@ -294,40 +323,50 @@ namespace Roomfire.Recording
 
         private void WritePcm(float[] samples, int n)
         {
+            if (_pcm == null) return;
             for (int i = 0; i < n; i++)
             {
                 short v = (short)(Mathf.Clamp(samples[i], -1f, 1f) * 32767f);
                 _pcmBytes[2 * i] = (byte)v;
                 _pcmBytes[2 * i + 1] = (byte)(v >> 8);
             }
-            _pcm.Write(_pcmBytes, 0, n * 2);
+            try { _pcm.Write(_pcmBytes, 0, n * 2); }
+            catch (IOException) { ClosePcm(); }
+        }
+
+        /// <summary>A full disk ends the recap's game sound there, never the match or its recording.</summary>
+        private void ClosePcm()
+        {
+            var file = _pcm;
+            _pcm = null;
+            try { file?.Dispose(); }
+            catch (IOException e) { Debug.LogWarning("[ROOMFIRE] The match's sound ends early: " + e.Message); }
         }
 
         /// <summary>Learns segment spans from the encoder and, in highlight mode, deletes footage no moment needs.</summary>
         private void TrackSegments(bool final)
         {
             int count = ClipEncoder.SegmentCount;
-            for (int i = 0; i < count; i++)
+            while (_rec.Segments.Count < _firstSegment + count)
+                _rec.Segments.Add(new RecordedSegment { Path = ClipEncoder.SegmentPath(_prefix, _rec.Segments.Count - _firstSegment), Start = -1, End = -1 });
+            for (int i = _firstSegment; i < _rec.Segments.Count; i++)
             {
-                RecordedSegment seg = i < _rec.Segments.Count ? _rec.Segments[i] : null;
-                if (seg == null)
-                {
-                    seg = new RecordedSegment { Index = i, Path = ClipEncoder.SegmentPath(_prefix, i), Start = -1, End = -1 };
-                    _rec.Segments.Add(seg);
-                }
-                if (seg.End >= 0 || seg.Deleted) continue;
-                ClipEncoder.SegmentSpan(i, out long s, out long e);
-                if (s >= 0) seg.Start = s / 1e6;
-                if (e < 0) continue; // still open
-                seg.End = e / 1e6;
-                if (!_rec.CreatorMode && !final && !NeededByAnyMoment(seg, Now)) Delete(seg);
+                var seg = _rec.Segments[i];
+                if (seg.Deleted || seg.End >= 0) continue;
+                ClipEncoder.SegmentSpan(i - _firstSegment, out long s, out long e);
+                if (s >= 0) seg.Start = _base + s / 1e6;
+                if (e >= 0) seg.End = _base + e / 1e6;
+                else if (final) Delete(seg); // the encoder could not close it: the others are still good
             }
+            if (_rec.CreatorMode || final) return;
+            foreach (var seg in _rec.Segments)
+                if (!seg.Deleted && seg.End >= 0 && !NeededByAnyMoment(seg, Now)) Delete(seg);
         }
 
         private bool NeededByAnyMoment(RecordedSegment seg, double now)
         {
-            // A moment can still land after this segment closed; its pre-roll could reach back into it.
-            if (now - seg.End < RecapPlanner.PreRoll + KeepMargin) return true;
+            // A moment can still land after this segment closed; its pre-roll, or a short recap's longer one, could reach back into it.
+            if (now - seg.End < RecapPlanner.PreRoll + KeepMargin + RecapPlanner.MinMoments) return true;
             foreach (var m in _rec.Moments)
                 if (m.Time + RecapPlanner.PostRoll + KeepMargin >= seg.Start &&
                     m.Time - RecapPlanner.PreRoll - KeepMargin - RecapPlanner.MinMoments <= seg.End)
@@ -343,7 +382,14 @@ namespace Roomfire.Recording
 
         public void End()
         {
-            if (!IsRecording) return;
+            if (!IsRecording)
+            {
+                // Still asking for the microphone: the match is over before its recording began.
+                if (_starting != null && !IsFinishing) { StopCoroutine(_starting); Cleanup(); }
+                _starting = null;
+                return;
+            }
+            _starting = null;
             IsRecording = false;
             IsFinishing = true;
             ScreenOrientationPolicy.Release();
@@ -357,27 +403,27 @@ namespace Roomfire.Recording
         private IEnumerator FinishRoutine()
         {
             while (ClipEncoder.State == EncoderState.Finishing || ClipEncoder.State == EncoderState.Recording) yield return null;
-            bool ok = ClipEncoder.State == EncoderState.Done;
-            _pcm.Flush();
-            _pcm.Dispose();
-            _pcm = null;
-            if (ok)
+            ClosePcm();
+            TrackSegments(true);
+            // Whatever the encoder says of the whole: every file it closed is good, and so is what was there before an interruption.
+            bool ok = _rec.Footage().Count > 0;
+            if (ok && _rec.CreatorMode)
             {
-                TrackSegments(true);
-                // Final pass: drop segments that no moment (and not the match ending) needs.
-                if (!_rec.CreatorMode)
-                {
-                    double end = _rec.Segments.Count > 0 ? _rec.Segments[_rec.Segments.Count - 1].End : 0;
-                    foreach (var seg in _rec.Segments)
-                        if (!seg.Deleted && end - seg.End > RecapPlanner.MinMoments && !NeededByAnyMoment(seg, double.MaxValue))
-                            Delete(seg);
-                }
                 WriteMarkers();
-                if (_rec.CreatorMode) yield return ConcatCreatorFile();
+                yield return ConcatCreatorFile();
+            }
+            else if (ok)
+            {
+                // Final pass: drop segments that no moment (and not the match ending) needs.
+                double end = 0;
+                foreach (var seg in _rec.Segments) end = Math.Max(end, seg.End);
+                foreach (var seg in _rec.Segments)
+                    if (!seg.Deleted && end - seg.End > RecapPlanner.MinMoments && !NeededByAnyMoment(seg, double.MaxValue))
+                        Delete(seg);
             }
             Cleanup();
             IsFinishing = false;
-            if (ok) Finished?.Invoke(_rec);
+            Finished?.Invoke(ok ? _rec : null);
         }
 
         private IEnumerator ConcatCreatorFile()
@@ -393,41 +439,44 @@ namespace Roomfire.Recording
             else WriteChapters();
         }
 
-        /// <summary>When the first recorded frame was taken, on the recording clock.</summary>
-        private double Origin()
+        /// <summary>Where a time on the recording clock is in the joined video, whose files follow each other without the gaps between them.</summary>
+        private double InVideo(double t)
         {
-            double origin = double.MaxValue;
-            foreach (var s in _rec.Segments) if (!s.Deleted && s.Start >= 0) origin = Math.Min(origin, s.Start);
-            return origin == double.MaxValue ? 0 : origin;
+            double before = 0;
+            foreach (var s in _rec.Segments)
+            {
+                if (s.Deleted || s.End <= s.Start) continue;
+                if (t <= s.End) return before + Math.Max(0, t - s.Start);
+                before += s.End - s.Start + 1.0 / Fps; // its last frame stands for one more
+            }
+            return before;
         }
 
         /// <summary>The same moments as chapters inside the whole match's file, for players and editors that show them.</summary>
         private void WriteChapters()
         {
-            double origin = Origin();
             var list = new List<Mp4Chapters.Chapter> { new Mp4Chapters.Chapter { Time = 0, Title = "Start" } };
             int kills = 0;
             foreach (var m in _rec.Moments)
             {
                 string title = m.Kind == MomentKind.Kill ? "Kill " + (++kills).ToString(CultureInfo.InvariantCulture)
                     : m.Kind == MomentKind.FinalKill ? "Final kill" : m.Kind == MomentKind.KillstreakEarned ? "Killstreak" : "Objective";
-                list.Add(new Mp4Chapters.Chapter { Time = m.Time - origin, Title = title });
+                list.Add(new Mp4Chapters.Chapter { Time = InVideo(m.Time), Title = title });
             }
             try { Mp4Chapters.Write(_rec.CreatorVideoPath, list); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Debug.LogWarning("[ROOMFIRE] No chapters in the match video: " + e.Message); }
         }
 
-        /// <summary>JSON sidecar of kill markers for editing apps (times relative to the first recorded frame).</summary>
+        /// <summary>JSON sidecar of kill markers for editing apps (times in the whole match's video).</summary>
         private void WriteMarkers()
         {
-            double origin = Origin();
             var sb = new StringBuilder();
             sb.Append("{\n  \"app\": \"ROOMFIRE\",\n  \"version\": 1,\n  \"markers\": [");
             for (int i = 0; i < _rec.Moments.Count; i++)
             {
                 var m = _rec.Moments[i];
                 sb.Append(i == 0 ? "\n" : ",\n");
-                sb.Append("    { \"time\": ").Append((m.Time - origin).ToString("0.000", CultureInfo.InvariantCulture))
+                sb.Append("    { \"time\": ").Append(InVideo(m.Time).ToString("0.000", CultureInfo.InvariantCulture))
                   .Append(", \"kind\": \"").Append(m.Kind.ToString()).Append("\" }");
             }
             sb.Append("\n  ]\n}\n");
@@ -446,8 +495,7 @@ namespace Roomfire.Recording
             if (_crosshair != null) { Destroy(_crosshair); _crosshair = null; }
             _compositor?.Dispose();
             _compositor = null;
-            _pcm?.Dispose();
-            _pcm = null;
+            ClosePcm();
         }
 
         private void OnApplicationPause(bool paused)

@@ -189,6 +189,7 @@ public final class RoomfireRecorder {
         final ArrayBlockingQueue<Chunk> freeChunks = new ArrayBlockingQueue<>(96);
         final String path;
         final int w, h, sampleRate, channels;
+        final boolean realtime;
         final long segmentUs;
         final MediaCodec videoCodec;
         final MediaCodec[] audioCodecs;
@@ -209,6 +210,7 @@ public final class RoomfireRecorder {
             super("RoomfireRecorder");
             this.path = path;
             this.w = w; this.h = h; this.sampleRate = sampleRate; this.channels = channels;
+            this.realtime = realtime;
             this.segmentUs = segmentSeconds > 0 ? (long) (segmentSeconds * 1_000_000L) : 0;
             for (int i = 0; i < POOL; i++) freeFrames.add(new Frame(w * h * 3 / 2));
             for (int i = 0; i < 96; i++) freeChunks.add(new Chunk(Math.max(1, sampleRate * Math.max(1, channels) / 2)));
@@ -265,10 +267,13 @@ public final class RoomfireRecorder {
             }
         }
 
+        /** Only a file that closed well gets its end, so callers leave the others out. */
         private void closeMuxer() {
-            segEnd[segCount - 1] = lastWrittenVideoPts;
             try {
-                if (muxing) muxer.stop();
+                if (muxing) {
+                    muxer.stop();
+                    segEnd[segCount - 1] = lastWrittenVideoPts;
+                }
             } catch (Exception e) {
                 Log.e(TAG, "muxer stop failed", e);
             }
@@ -301,13 +306,7 @@ public final class RoomfireRecorder {
                         encodeFrame(f);
                         freeFrames.offer(f);
                     }
-                    Chunk c;
-                    while ((c = chunks.poll()) != null) {
-                        encodeAudio(c);
-                        freeChunks.offer(c);
-                    }
-                    drainVideo(false);
-                    for (int t = 0; t < audioCodecs.length; t++) drainAudio(t, false);
+                    drain();
                 }
                 signalEnd();
                 ok = lastWrittenVideoPts >= 0;
@@ -318,9 +317,24 @@ public final class RoomfireRecorder {
             }
         }
 
-        private void encodeFrame(Frame f) {
+        /** Everything but new pictures: sound in, finished sound and pictures out to the file. */
+        private void drain() throws Exception {
+            Chunk c;
+            while ((c = chunks.poll()) != null) {
+                encodeAudio(c);
+                freeChunks.offer(c);
+            }
+            drainVideo(false);
+            for (int t = 0; t < audioCodecs.length; t++) drainAudio(t, false);
+        }
+
+        private void encodeFrame(Frame f) throws Exception {
             if (f.pts <= lastVideoPts) return;
             int index = videoCodec.dequeueInputBuffer(TIMEOUT_US);
+            for (int waits = 0; index < 0 && !realtime && waits < 400; waits++) { // no frame of a recap is lost: up to 2 s
+                drain();
+                index = videoCodec.dequeueInputBuffer(TIMEOUT_US);
+            }
             if (index < 0) return; // drop
             Image img = videoCodec.getInputImage(index);
             if (img == null) {
@@ -393,6 +407,9 @@ public final class RoomfireRecorder {
 
         private boolean drainVideo(boolean ending) throws Exception {
             while (true) {
+                // The file starts once the sound's format is known, which takes its first samples: until then the
+                // encoder keeps the pictures, or the video would lose its beginning.
+                if (videoFormat != null && !muxing && !ending) return false;
                 int index = videoCodec.dequeueOutputBuffer(info, ending ? TIMEOUT_US : 0);
                 if (index == MediaCodec.INFO_TRY_AGAIN_LATER) return false;
                 if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
@@ -426,7 +443,7 @@ public final class RoomfireRecorder {
             }
         }
 
-        private boolean drainAudio(int t, boolean ending) {
+        private boolean drainAudio(int t, boolean ending) throws Exception {
             MediaCodec codec = audioCodecs[t];
             while (true) {
                 int index = codec.dequeueOutputBuffer(info, ending ? TIMEOUT_US : 0);
@@ -434,6 +451,7 @@ public final class RoomfireRecorder {
                 if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     audioFormats[t] = codec.getOutputFormat();
                     maybeStart();
+                    if (muxing && !videoKeySeen) drainVideo(ending); // the first picture before the first sound
                     continue;
                 }
                 if (index < 0) continue;

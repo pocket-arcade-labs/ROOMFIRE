@@ -16,6 +16,7 @@ namespace Roomfire.Recording
     /// WATCH RECAP (<see cref="OpenRecap"/>), showing progress, the video or the failure.
     /// Starting the next match abandons a recap that is still building: the match recorder, the
     /// renderer and Cam Mode share one native encoder, and the recap must not encode during play.
+    /// When a call or the lock screen cuts a match's recording, it goes on as soon as the app is back.
     /// The recap is 16:9; the share screen asks for its other versions (<see cref="RecapVersions"/>).
     /// </summary>
     public sealed class PostMatchFlow : MonoBehaviour
@@ -28,6 +29,9 @@ namespace Roomfire.Recording
         private RecapData _recapData;
         private ClipExport _export;
         private RecapVersions _versions;
+        /// <summary>The match being played, when it is to be recorded.</summary>
+        private MatchRecorderOptions? _live;
+        /// <summary>Waits to record it: for the last one's files, or for its own from before an interruption.</summary>
         private Coroutine _beginning;
 
         public MatchRecorder Recorder => _recorder;
@@ -74,17 +78,26 @@ namespace Roomfire.Recording
             _share.Close();
             _data = null; // a recording still finishing must not start a recap mid-match
             _versions = null;
+            _recording = null;
             _renderer.Cancel();
             _export.Cancel();
-            if (_beginning != null) StopCoroutine(_beginning);
-            _beginning = RecordingSettings.RecordMatches ? StartCoroutine(BeginWhenFree(options)) : null;
+            StopWaiting();
+            _live = RecordingSettings.RecordMatches ? options : (MatchRecorderOptions?)null;
+            if (_live.HasValue) _beginning = StartCoroutine(BeginWhenFree(options, null));
         }
 
-        private IEnumerator BeginWhenFree(MatchRecorderOptions options)
+        private IEnumerator BeginWhenFree(MatchRecorderOptions options, MatchRecording cut)
         {
-            while (_recorder.IsFinishing || ClipEncoder.IsBusy) yield return null;
+            do yield return null; // at least one frame, so that _beginning is set before it is cleared
+            while (_recorder.IsFinishing || ClipEncoder.IsBusy);
             _beginning = null;
-            _recorder.Begin(options);
+            _recorder.Begin(options, cut);
+        }
+
+        private void StopWaiting()
+        {
+            if (_beginning != null) StopCoroutine(_beginning);
+            _beginning = null;
         }
 
         public void Mark(MomentKind kind) => _recorder.Mark(kind);
@@ -95,15 +108,21 @@ namespace Roomfire.Recording
         /// </summary>
         public bool Finish(Func<RecapData> data, bool lastKillWasFinal)
         {
-            if (!_recorder.IsRecording)
+            // Cut just now: its files are still being closed. While one waits to begin, they are the last match's.
+            bool closing = _recorder.IsFinishing && _beginning == null;
+            StopWaiting();
+            _live = null;
+            _data = null;
+            if (!_recorder.IsRecording && !closing && _recording == null)
             {
-                _data = null;
+                _recorder.End();
                 return false;
             }
             _data = data;
-            if (lastKillWasFinal) _recorder.MarkLastKillFinal();
             _share.SetRendering();
+            if (_recorder.IsRecording && lastKillWasFinal) _recorder.MarkLastKillFinal();
             _recorder.End();
+            if (!_recorder.IsFinishing && _data != null) OnRecordingFinished(_recording); // the match ended before its recording could go on
             return true;
         }
 
@@ -114,16 +133,28 @@ namespace Roomfire.Recording
         public void Cancel()
         {
             _data = null;
-            if (_beginning != null) { StopCoroutine(_beginning); _beginning = null; }
-            if (_recorder.IsRecording) _recorder.End();
+            _live = null;
+            StopWaiting();
+            _recorder.End();
         }
 
         private void OnRecordingFinished(MatchRecording rec)
         {
+            if (_beginning != null) return; // the last match's, which the next one waited for
             _recording = rec;
             var data = _data;
             _data = null;
-            if (data == null) return;
+            if (data == null)
+            {
+                // The match is not over, so an interruption ended it.
+                if (_live.HasValue) _beginning = StartCoroutine(BeginWhenFree(_live.Value, rec));
+                return;
+            }
+            if (rec == null)
+            {
+                _share.SetFailure("The recap could not be made on this phone");
+                return;
+            }
             _recapData = data();
             _renderer.Render(rec, _recapData, MusicTrack.Default());
         }
@@ -139,6 +170,8 @@ namespace Roomfire.Recording
             private Action<float> _progress;
             private Action<string> _done;
             private Action<string> _failed;
+            /// <summary>The 9:16 recap, once it is whole: one that was given up half way is still in its place.</summary>
+            private string _tall;
 
             public RecapVersions(PostMatchFlow flow) { _flow = flow; }
 
@@ -150,7 +183,7 @@ namespace Roomfire.Recording
                 if (rec == null || _flow._versions != this) { failed?.Invoke("This recap is gone"); return; }
                 _version = version; _progress = progress; _done = done; _failed = failed;
                 string path = RecapRenderer.OutputPathFor(rec, version.Aspect);
-                if (System.IO.File.Exists(path)) { Blur(path, 0f); return; }
+                if (version.Aspect == ClipAspect.Landscape || _tall != null) { Blur(path, 0f); return; }
                 if (_flow._renderer.IsRendering || ClipEncoder.IsBusy) { Fail("The recorder is busy; try again in a moment"); return; }
                 _flow._renderer.Render(rec, _flow._recapData, MusicTrack.Default(), version.Aspect);
             }
@@ -162,7 +195,11 @@ namespace Roomfire.Recording
                 _flow._export.Run(path, _version.Aspect, _version, p => _progress?.Invoke(from + (1f - from) * p), Done, Fail);
             }
 
-            public void Rendered(string path) => Blur(path, 0.5f);
+            public void Rendered(string path)
+            {
+                _tall = path;
+                Blur(path, 0.5f);
+            }
 
             public void Progress(float p) => _progress?.Invoke(_version.BlurFaces ? 0.5f * p : p);
 

@@ -7,6 +7,9 @@ namespace Roomfire.Recording
 {
     public enum ShareTarget { System, Save, TikTok, InstagramReels, InstagramStories, WhatsApp }
 
+    /// <summary>What became of a video on its way to the gallery (the native sides use these numbers).</summary>
+    public enum SaveState { None = 0, Working = 1, Saved = 2, NotAllowed = 3, Failed = 4 }
+
     /// <summary>
     /// App ids the share targets need (Meta app id for Instagram Stories, TikTok client key for the
     /// Share Kit). They are written at build time from GitHub Secrets into Resources/Generated/ShareIds
@@ -127,6 +130,23 @@ namespace Roomfire.Recording
 #endif
         }
 
+        /// <summary>What became of the last video given to <see cref="SaveToGallery"/>.</summary>
+        public static SaveState Saving
+        {
+            get
+            {
+#if UNITY_IOS && !UNITY_EDITOR
+                return (SaveState)RoomfireShare_SaveState();
+#elif UNITY_ANDROID && !UNITY_EDITOR
+                using var cls = new AndroidJavaClass("com.pocketarcade.roomfire.RoomfireShare");
+                return (SaveState)cls.CallStatic<int>("saveState");
+#else
+                return SaveState.Saved;
+#endif
+            }
+        }
+
+        /// <summary>Starts to save a video; <see cref="Saving"/> tells how it went.</summary>
         public static void SaveToGallery(string path)
         {
 #if UNITY_IOS && !UNITY_EDITOR
@@ -144,6 +164,7 @@ namespace Roomfire.Recording
 #if UNITY_IOS && !UNITY_EDITOR
         [DllImport("__Internal")] private static extern void RoomfireShare_Present(string path);
         [DllImport("__Internal")] private static extern void RoomfireShare_SaveToPhotos(string path);
+        [DllImport("__Internal")] private static extern int RoomfireShare_SaveState();
         [DllImport("__Internal")] private static extern int RoomfireShare_IsAvailable(string target);
         [DllImport("__Internal")] private static extern void RoomfireShare_To(string path, string target, string metaAppId);
 #endif

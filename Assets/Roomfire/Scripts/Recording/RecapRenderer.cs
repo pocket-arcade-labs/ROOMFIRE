@@ -50,6 +50,10 @@ namespace Roomfire.Recording
         private long _framesDelivered;
         private float[] _audioChunk;
         private Coroutine _routine;
+        /// <summary>Starts the render in progress over.</summary>
+        private Action _again;
+        /// <summary>The same, while the app is away from a render it cut short.</summary>
+        private Action _resume;
 
         public bool IsRendering { get; private set; }
         public float Progress { get; private set; }
@@ -69,8 +73,9 @@ namespace Roomfire.Recording
 
         public void Render(MatchRecording rec, RecapData data, MusicTrack music, ClipAspect aspect = ClipAspect.Landscape)
         {
-            if (IsRendering) Cancel();
+            Cancel();
             Aspect = aspect;
+            _again = () => Render(rec, data, music, aspect);
             _routine = StartCoroutine(RenderRoutine(rec, data, music ?? MusicTrack.Default()));
         }
 
@@ -85,11 +90,33 @@ namespace Roomfire.Recording
         /// </summary>
         public void Cancel()
         {
-            if (!IsRendering) return;
-            StopCoroutine(_routine);
+            _resume = null;
+            if (_routine != null) StopCoroutine(_routine);
             _routine = null;
+            if (!IsRendering) return;
             if (ClipEncoder.State == EncoderState.Recording) ClipEncoder.End();
             Cleanup();
+        }
+
+        /// <summary>
+        /// Neither the encoder nor the video player is sure to live through the app going away (a call, the lock
+        /// screen), and all the footage is still there: the render starts over when the app is back.
+        /// </summary>
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused && IsRendering)
+            {
+                var again = _again;
+                Cancel();
+                _resume = again;
+            }
+            else if (!paused && _resume != null) _routine = StartCoroutine(ResumeWhenFree(_resume));
+        }
+
+        private IEnumerator ResumeWhenFree(Action again)
+        {
+            do yield return null; while (ClipEncoder.IsBusy);
+            again();
         }
 
         private IEnumerator RenderRoutine(MatchRecording rec, RecapData data, MusicTrack music)

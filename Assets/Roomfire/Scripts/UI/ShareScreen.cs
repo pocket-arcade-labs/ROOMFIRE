@@ -36,6 +36,8 @@ namespace Roomfire.UI
         private readonly string[] _files = new string[4];
         private IClipVersions _versions;
         private bool _making;
+        /// <summary>What to say once the video that is being saved is in the gallery; null when none is.</summary>
+        private string _saved;
         private ClipVersion _shown;
         private int _shownPercent = -1;
 
@@ -78,8 +80,7 @@ namespace Roomfire.UI
             _raw.clicked += () =>
             {
                 if (string.IsNullOrEmpty(_rawPath)) return;
-                ShareService.SaveToGallery(_rawPath);
-                _note.text = _shown.BlurFaces ? "Full match saved to your gallery, faces not blurred" : "Full match saved to your gallery";
+                Save(_rawPath, _shown.BlurFaces ? "Full match saved to your gallery, faces not blurred" : "Full match saved to your gallery");
             };
 
             // Fit the preview's shape into whatever space the layout gives it.
@@ -105,10 +106,26 @@ namespace Roomfire.UI
                 bool tall = _versions != null && WantsVertical(target);
                 With(tall ? new ClipVersion(ClipAspect.Vertical, _shown.BlurFaces) : _shown, p =>
                 {
-                    ShareService.Share(p, target);
-                    if (target == ShareTarget.Save) _note.text = "Saved to your gallery";
+                    if (target == ShareTarget.Save) Save(p, "Saved to your gallery");
+                    else ShareService.Share(p, target);
                 });
             };
+        }
+
+        private void Save(string path, string saved)
+        {
+            ShareService.SaveToGallery(path);
+            _saved = saved;
+            _note.text = "Saving...";
+        }
+
+        private void Update()
+        {
+            if (_saved == null) return;
+            var state = ShareService.Saving;
+            if (state == SaveState.Working) return;
+            _note.text = state == SaveState.Saved ? _saved : state == SaveState.NotAllowed ? "Allow Photos in Settings to save" : "Could not be saved";
+            _saved = null;
         }
 
         private static bool WantsVertical(ShareTarget t) =>

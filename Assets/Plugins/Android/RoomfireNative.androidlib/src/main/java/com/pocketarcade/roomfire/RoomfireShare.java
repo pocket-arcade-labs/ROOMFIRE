@@ -23,8 +23,13 @@ import java.io.OutputStream;
  */
 public final class RoomfireShare {
     private static final String TAG = "ROOMFIRE";
+    /** What became of the last save (Roomfire.Recording.SaveState); adding to Movies asks no permission. */
+    private static final int WORKING = 1, SAVED = 2, FAILED = 4;
+    private static volatile int saveState;
 
     private RoomfireShare() {}
+
+    public static int saveState() { return saveState; }
 
     public static void share(final Activity activity, final String path) {
         new Thread(() -> {
@@ -153,7 +158,8 @@ public final class RoomfireShare {
     }
 
     public static void saveToGallery(final Activity activity, final String path) {
-        new Thread(() -> publish(activity, path), "RoomfireSave").start();
+        saveState = WORKING;
+        new Thread(() -> saveState = publish(activity, path) != null ? SAVED : FAILED, "RoomfireSave").start();
     }
 
     private static Uri publish(Activity activity, String path) {
@@ -164,20 +170,23 @@ public final class RoomfireShare {
         values.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
         values.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/ROOMFIRE");
         values.put(MediaStore.Video.Media.IS_PENDING, 1);
-        Uri uri = resolver.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
-        if (uri == null) return null;
-        try (InputStream in = new FileInputStream(file); OutputStream out = resolver.openOutputStream(uri)) {
-            byte[] buf = new byte[1 << 16];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        Uri uri = null;
+        try {
+            uri = resolver.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+            if (uri == null) return null;
+            try (InputStream in = new FileInputStream(file); OutputStream out = resolver.openOutputStream(uri)) {
+                byte[] buf = new byte[1 << 16];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
+            values.clear();
+            values.put(MediaStore.Video.Media.IS_PENDING, 0);
+            resolver.update(uri, values, null, null);
+            return uri;
         } catch (Exception e) {
             Log.e(TAG, "publishing clip failed", e);
-            resolver.delete(uri, null, null);
+            if (uri != null) resolver.delete(uri, null, null);
             return null;
         }
-        values.clear();
-        values.put(MediaStore.Video.Media.IS_PENDING, 0);
-        resolver.update(uri, values, null, null);
-        return uri;
     }
 }

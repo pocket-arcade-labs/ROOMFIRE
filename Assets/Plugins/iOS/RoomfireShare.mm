@@ -1,6 +1,7 @@
 // ROOMFIRE share helpers (iOS): system share sheet and Save to Photos.
 #import <UIKit/UIKit.h>
 #import <Photos/Photos.h>
+#include <atomic>
 
 extern UIViewController *UnityGetGLViewController(void);
 
@@ -19,26 +20,36 @@ extern "C" void RoomfireShare_Present(const char *path)
     });
 }
 
+// What became of the last save (Roomfire.Recording.SaveState).
+enum { kSaveWorking = 1, kSaveDone = 2, kSaveNotAllowed = 3, kSaveFailed = 4 };
+static std::atomic<int> sSaveState(0);
+
+extern "C" int RoomfireShare_SaveState(void) { return sSaveState; }
+
 extern "C" void RoomfireShare_SaveToPhotos(const char *path)
 {
+    sSaveState = kSaveWorking;
     NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
     void (^save)(void) = ^{
         [[PHPhotoLibrary sharedPhotoLibrary] performChanges:^{
             [PHAssetChangeRequest creationRequestForAssetFromVideoAtFileURL:url];
         } completionHandler:^(BOOL success, NSError *error) {
             if (!success) NSLog(@"[ROOMFIRE] save to Photos failed: %@", error);
+            sSaveState = success ? kSaveDone : kSaveFailed;
         }];
     };
     if (@available(iOS 14, *))
     {
         [PHPhotoLibrary requestAuthorizationForAccessLevel:PHAccessLevelAddOnly handler:^(PHAuthorizationStatus s) {
             if (s == PHAuthorizationStatusAuthorized || s == PHAuthorizationStatusLimited) save();
+            else sSaveState = kSaveNotAllowed;
         }];
     }
     else
     {
         [PHPhotoLibrary requestAuthorization:^(PHAuthorizationStatus s) {
             if (s == PHAuthorizationStatusAuthorized) save();
+            else sSaveState = kSaveNotAllowed;
         }];
     }
 }
@@ -108,6 +119,7 @@ extern "C" void RoomfireShare_To(const char *path, const char *target, const cha
         };
         [PHPhotoLibrary requestAuthorizationForAccessLevel:PHAccessLevelAddOnly handler:^(PHAuthorizationStatus s) {
             if (s == PHAuthorizationStatusAuthorized || s == PHAuthorizationStatusLimited) save();
+            else RoomfireShare_Present([p UTF8String]); // the share sheet needs no access to Photos
         }];
         return;
     }

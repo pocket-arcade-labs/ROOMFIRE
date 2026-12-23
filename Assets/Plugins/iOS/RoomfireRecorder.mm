@@ -127,22 +127,29 @@ static RFSegment *OpenSegment(int index)
     return s;
 }
 
+// Only a file that closed well gets its end, so callers leave the others out.
 static void CloseSegment(RFSegment *s, int index, int64_t endPts)
 {
     if (!s) return;
-    if (index >= 0 && index < kMaxSegments) sSegEnd[index] = endPts;
-    if (!s.started)
+    // A writer that has failed (the disk is full, or the app left the screen) throws when it is told to finish.
+    @try
     {
-        [s.writer cancelWriting];
-        sOpenWriters--;
-        return;
+        if (s.started && s.writer.status == AVAssetWriterStatusWriting)
+        {
+            [s.video markAsFinished];
+            for (AVAssetWriterInput *a in s.audio) [a markAsFinished];
+            [s.writer finishWritingWithCompletionHandler:^{
+                if (s.writer.status != AVAssetWriterStatusCompleted) MarkFailed(@"finish", s.writer.error);
+                else if (index >= 0 && index < kMaxSegments) sSegEnd[index] = endPts;
+                sOpenWriters--;
+            }];
+            return;
+        }
+        if (s.writer.status == AVAssetWriterStatusWriting) [s.writer cancelWriting];
+        else MarkFailed(@"write", s.writer.error);
     }
-    [s.video markAsFinished];
-    for (AVAssetWriterInput *a in s.audio) [a markAsFinished];
-    [s.writer finishWritingWithCompletionHandler:^{
-        if (s.writer.status != AVAssetWriterStatusCompleted) MarkFailed(@"finish", s.writer.error);
-        sOpenWriters--;
-    }];
+    @catch (NSException *e) { MarkFailed(e.reason, s.writer.error); }
+    sOpenWriters--;
 }
 
 extern "C" int RoomfireRec_Begin(const char *path, int w, int h, int fps, int bitrate, int hevc,
@@ -193,7 +200,8 @@ extern "C" int RoomfireRec_CanAcceptVideo(void)
     if (sState != kStateRecording) return 0;
     if (sPendingFrames.load() >= 3) return 0;
     RFSegment *s = sCurrent;
-    return (s && s.video.readyForMoreMediaData) ? 1 : 0;
+    // One that has failed never gets ready again: the caller goes on to its end, and hears of it there.
+    return (s && (s.video.readyForMoreMediaData || s.writer.status == AVAssetWriterStatusFailed)) ? 1 : 0;
 }
 
 extern "C" void RoomfireRec_PushVideo(const uint8_t *nv12, int length, long long ptsMicros)
@@ -236,7 +244,7 @@ extern "C" void RoomfireRec_PushVideo(const uint8_t *nv12, int length, long long
                 if (sCurrent) { sSegStart[sSegmentCount] = -1; sSegEnd[sSegmentCount] = -1; sSegmentCount++; }
             }
             RFSegment *s = sCurrent;
-            if (s)
+            if (s && s.writer.status == AVAssetWriterStatusWriting)
             {
                 if (!s.started)
                 {

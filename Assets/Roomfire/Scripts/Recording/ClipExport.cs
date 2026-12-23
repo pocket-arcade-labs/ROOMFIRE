@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using Roomfire.Core;
 using Unity.Collections;
@@ -149,6 +150,10 @@ namespace Roomfire.Recording
         private const int LookLong = 1280, LookShort = 720;
 
         private Coroutine _routine;
+        /// <summary>Starts the export in progress over, and the same while the app is away from one it cut short.</summary>
+        private Action _again, _resume;
+        /// <summary>The files that were made whole: one that was given up half way may still be in its place.</summary>
+        private readonly HashSet<string> _made = new HashSet<string>();
         private VideoPlayer _player;
         private FrameCompositor _compositor;
         private PcmSidecar.Reader _pcm;
@@ -201,20 +206,34 @@ namespace Roomfire.Recording
         public void Run(string source, ClipAspect shape, ClipVersion version, Action<float> progress, Action<string> done, Action<string> failed)
         {
             Cancel();
+            _again = () => Run(source, shape, version, progress, done, failed);
             FacesFound = -1;
             _output = OutputPathFor(source, shape, version);
-            if (File.Exists(_output)) done?.Invoke(_output);
+            if (_made.Contains(_output) && File.Exists(_output)) done?.Invoke(_output);
             else _routine = StartCoroutine(Routine(source, shape, version, progress, done, failed));
         }
 
         /// <summary>Stops an export in progress without calling back; a half-written file is removed.</summary>
         public void Cancel()
         {
+            _resume = null;
             if (_routine == null) return;
             StopAllCoroutines();
             _routine = null;
             if (_encoding && ClipEncoder.State == EncoderState.Recording) ClipEncoder.End();
             Cleanup(true);
+        }
+
+        /// <summary>As the recap does (<see cref="RecapRenderer"/>): cut short by the app going away, it starts over when the app is back.</summary>
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused && _routine != null)
+            {
+                var again = _again;
+                Cancel();
+                _resume = again;
+            }
+            else if (!paused && _resume != null) _resume();
         }
 
         private IEnumerator Routine(string source, ClipAspect shape, ClipVersion version, Action<float> progress, Action<string> done, Action<string> failed)
@@ -335,6 +354,7 @@ namespace Roomfire.Recording
             Cleanup(!ok);
             if (ok)
             {
+                _made.Add(_output);
                 progress?.Invoke(1f);
                 done?.Invoke(_output);
             }
