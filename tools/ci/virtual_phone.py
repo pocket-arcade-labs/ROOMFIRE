@@ -334,12 +334,16 @@ class Walk:
             self.version("one with blurred faces", FACES, f[:-4] + "_9x16_faces.mp4", "faces")
 
     def send(self):
-        """SAVE copies the clip into the phone's gallery, and MORE has the phone ask where to send it."""
+        """SAVE copies the clip into the phone's gallery, once, and MORE has the phone ask where to send it."""
+        def gallery():
+            found = shell("find", "/data/media/0/Movies/ROOMFIRE", "-name", "'ROOMFIRE_*.mp4'")
+            return [line for line in found.splitlines() if line.startswith("/data")]
+
         press(*SAVE, self.sides)
-        t0, saved = time.time(), ""
+        t0, saved = time.time(), []
         while not saved and time.time() - t0 < 60:
             time.sleep(3)
-            saved = shell("find", "/data/media/0/Movies/ROOMFIRE", "-name", "'ROOMFIRE_*.mp4'")
+            saved = gallery()
         print(f"SAVE: in the gallery after {time.time() - t0:.0f} s: {saved or 'nothing'}", flush=True)
         if not saved:
             self.wrong.append("SAVE brings nothing into the gallery")
@@ -361,6 +365,8 @@ class Walk:
                 time.sleep(2)
         time.sleep(5)
         alive(self.pid, "after the share sheet")
+        if len(gallery()) > 1:
+            self.wrong.append(f"the clip is in the gallery more than once: {gallery()}")
 
     def version(self, what, button, to, name):
         """The same clip once more: the phone's decoder reads it and the encoder writes it anew, as for a recap."""
