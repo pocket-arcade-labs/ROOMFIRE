@@ -130,7 +130,7 @@ namespace Roomfire.Recording
 #endif
         }
 
-        /// <summary>What became of the last video given to <see cref="SaveToGallery"/>.</summary>
+        /// <summary>What became of the last video given to <see cref="SaveToGallery"/>, or to an app, which on Android goes through the gallery.</summary>
         public static SaveState Saving
         {
             get

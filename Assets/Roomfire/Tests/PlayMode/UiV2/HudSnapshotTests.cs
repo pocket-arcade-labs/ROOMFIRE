@@ -133,6 +133,8 @@ namespace Roomfire.Tests.UiV2
                     Fill("mp-interact-fill", 45f);
                     Find("mp").AddToClassList("rf-mp--hurt");
                     Find("right-cluster").AddToClassList("rf-ammo-low");
+                    // One site to the left, and the other, where the charge is, behind on the right.
+                    Ways("mp-ways", new[] { 0.35f, 1f }, new Vector3(-2.5f, Goals.Height, 0.5f), new Vector3(1.5f, Goals.Height, -2f));
                     break;
                 case "dead":
                     Match();
@@ -140,6 +142,7 @@ namespace Roomfire.Tests.UiV2
                     Text("mp-dead-by", "BY CHRISTOPHER \u00B7 TALLOW DMR \u00B7 4 M");
                     Text("mp-dead-hint", "WALK BACK TO YOUR BASE RING AND HOLD STILL");
                     Fill("mp-hold-fill", 60f);
+                    Ways("mp-ways", new[] { 0.35f }, new Vector3(2f, Goals.Height, -2.5f)); // the ring is behind them
                     break;
                 case "out":
                     Match();
@@ -177,7 +180,8 @@ namespace Roomfire.Tests.UiV2
                     Text("pve-wave", "WAVE 7");
                     Text("pve-left", "4 LEFT");
                     Text("pve-score", "2340");
-                    Ways();
+                    // Four drones: behind on the right, at the left, at the feet, and one in the picture that has no mark.
+                    Ways("pve-ways", null, new Vector3(1.2f, 0.1f, -1.8f), new Vector3(-1.5f, 0.1f, 0.4f), new Vector3(0.1f, 0.1f, 0.7f), new Vector3(0f, 1.2f, 3f));
                     break;
                 case "pvescan": Layer("UI/PveHud", veil); Set("pve-top", false); Set("pve-scan"); break;
                 case "pveover":
@@ -196,17 +200,19 @@ namespace Roomfire.Tests.UiV2
             }
         }
 
-        /// <summary>Four drones that the camera does not show: behind on the right, at the left, at the feet, and one in the picture that has no mark.</summary>
-        private void Ways()
+        /// <summary>
+        /// Marks for what the camera does not show, seen from chest height, looking north: how near each is, 0 to 1, or
+        /// by its distance if <paramref name="near"/> is null.
+        /// </summary>
+        private void Ways(string layer, float[] near, params Vector3[] at)
         {
             var eye = new GameObject("Eye").AddComponent<Camera>();
             eye.enabled = false;
             eye.transform.position = new Vector3(0f, 1.35f, 0f);
-            var ways = Find("pve-ways") as WayMarks;
-            Assert.IsNotNull(ways, "the marks for drones out of the picture are not in the layout");
+            var ways = Find(layer) as WayMarks;
+            Assert.IsNotNull(ways, "the marks for what is out of the picture are not in the layout");
             ways.Begin(eye);
-            var at = new[] { new Vector3(1.2f, 0.1f, -1.8f), new Vector3(-1.5f, 0.1f, 0.4f), new Vector3(0.1f, 0.1f, 0.7f), new Vector3(0f, 1.2f, 3f) };
-            for (int i = 0; i < at.Length; i++) ways.Point(i, at[i], WayMark.Nearness(new Vector2(at[i].x, at[i].z).magnitude));
+            for (int i = 0; i < at.Length; i++) ways.Point(i, at[i], near != null ? near[i] : WayMark.Nearness(new Vector2(at[i].x, at[i].z).magnitude));
             ways.End(1f);
             Object.DestroyImmediate(eye.gameObject);
         }

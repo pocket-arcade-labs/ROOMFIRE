@@ -1139,6 +1139,7 @@ namespace Roomfire.Multiplayer
         {
             if (_state != State.Match || _match == null) return;
             UpdateTags(_match.Local, RulesFor(_match.Mode));
+            MarkTheWay(_match.Local);
         }
 
         private void TickQr()
@@ -1250,6 +1251,30 @@ namespace Roomfire.Multiplayer
                 _hud.SetObjective(counting ? _countGoal : null);
                 _nextObjectiveText = 0f;
             }
+        }
+
+        /// <summary>How big and strong the mark of a place is that can wait, 0 to 1; what cannot has the biggest, in the danger colour.</summary>
+        private const float CanWait = 0.35f;
+        private readonly Goal[] _goals = new Goal[Goals.Most];
+
+        /// <summary>
+        /// Which way to turn for the places of the match that want this player (<see cref="Goals"/>) and are not in
+        /// the picture. None while the phone does not know where in the room it is.
+        /// </summary>
+        private void MarkTheWay(in NetPlayerView me)
+        {
+            var ways = _hud.Ways;
+            var camera = _rig.WorldCamera;
+            ways.Begin(camera);
+            if (_match.Phase == MatchPhase.Running && _notice == null)
+            {
+                var feet = SharedOrigin.ToV3(SharedOrigin.ToShared(camera.transform.position));
+                int n = Goals.For(_match.Objectives, _match.Layout, _session.LocalPlayerId, me.Team, me.Life, feet, _goals);
+                for (int i = 0; i < n; i++)
+                    ways.Point(_goals[i].Key, SharedOrigin.ToWorld(new Vector3(_goals[i].Pos.X, _match.FloorY + Goals.Height, _goals[i].Pos.Z)),
+                               _goals[i].Urgent ? 1f : CanWait);
+            }
+            ways.End(Time.deltaTime);
         }
 
         /// <summary>

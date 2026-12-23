@@ -109,7 +109,11 @@ namespace Roomfire.UI
                 With(tall ? new ClipVersion(ClipAspect.Vertical, _shown.BlurFaces) : _shown, p =>
                 {
                     if (target == ShareTarget.Save) Save(p, "Saved to your gallery");
-                    else ShareService.Share(p, target);
+                    else
+                    {
+                        ShareService.Share(p, target);
+                        _saved = ""; // the other app speaks for itself; only a video that could not be handed over is worth a word
+                    }
                 });
             };
         }

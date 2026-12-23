@@ -2,7 +2,8 @@ name: Virtual phone
 
 # Starts a device build's APK on an Android emulator and walks through its menus, with a picture of each in
 # the log (tools/ci/virtual_phone.py, DECISIONS 161 and 162). build.yml calls it for its own APK; a push whose
-# head commit message has [phone-test] tries the newest APK there is, without building one.
+# head commit message has [phone-test] tries the newest APK there is, without building one; with [phone-test clips]
+# it goes only as far as the clips of Cam Mode and what can be done with them.
 # Android 15 or newer only: the older images' translation from ARM stops at an instruction the engine uses.
 # Not "-gpu swiftshader": it finds no letter's texture and draws grey boxes. The game takes OpenGL ES here,
 # whatever it is told; its Vulkan side is seen on real phones only.
@@ -23,7 +24,7 @@ permissions:
 jobs:
   start:
     name: Starts on a virtual phone
-    if: inputs.run_id != '' || contains(github.event.head_commit.message, '[phone-test]')
+    if: inputs.run_id != '' || contains(github.event.head_commit.message, '[phone-test')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -67,6 +68,8 @@ jobs:
           adb shell wm size 1080x2340
           adb shell svc power stayon true
       - name: The game
+        env:
+          ONLY_CLIPS: ${{ contains(github.event.head_commit.message, '[phone-test clips]') }}
         run: python3 tools/ci/virtual_phone.py "$(find apk -name '*.apk' | head -1)"
       - name: The emulator's own log
         if: failure()

@@ -5,8 +5,15 @@
 
 extern UIViewController *UnityGetGLViewController(void);
 
+// What became of the last save (Roomfire.Recording.SaveState). The share sheet and the apps report their own faults.
+enum { kSaveWorking = 1, kSaveDone = 2, kSaveNotAllowed = 3, kSaveFailed = 4 };
+static std::atomic<int> sSaveState(0);
+
+extern "C" int RoomfireShare_SaveState(void) { return sSaveState; }
+
 extern "C" void RoomfireShare_Present(const char *path)
 {
+    sSaveState = kSaveDone;
     NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
     dispatch_async(dispatch_get_main_queue(), ^{
         UIViewController *root = UnityGetGLViewController();
@@ -19,12 +26,6 @@ extern "C" void RoomfireShare_Present(const char *path)
         [root presentViewController:sheet animated:YES completion:nil];
     });
 }
-
-// What became of the last save (Roomfire.Recording.SaveState).
-enum { kSaveWorking = 1, kSaveDone = 2, kSaveNotAllowed = 3, kSaveFailed = 4 };
-static std::atomic<int> sSaveState(0);
-
-extern "C" int RoomfireShare_SaveState(void) { return sSaveState; }
 
 extern "C" void RoomfireShare_SaveToPhotos(const char *path)
 {
@@ -86,6 +87,7 @@ extern "C" void RoomfireShare_To(const char *path, const char *target, const cha
     NSString *t = [NSString stringWithUTF8String:target];
     NSString *p = [NSString stringWithUTF8String:path];
     NSString *appId = metaAppId ? [NSString stringWithUTF8String:metaAppId] : @"";
+    sSaveState = kSaveDone;
 
     if ([t isEqualToString:@"instagram_stories"] && appId.length > 0)
     {

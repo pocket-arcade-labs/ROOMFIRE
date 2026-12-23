@@ -6,6 +6,7 @@ import android.content.ContentValues;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Environment;
 import android.provider.MediaStore;
@@ -15,6 +16,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Publishes a clip to Movies/ROOMFIRE through MediaStore (no storage permission needed on API 29+)
@@ -23,17 +26,20 @@ import java.io.OutputStream;
  */
 public final class RoomfireShare {
     private static final String TAG = "ROOMFIRE";
-    /** What became of the last save (Roomfire.Recording.SaveState); adding to Movies asks no permission. */
+    /** What became of the last video on its way to Movies (Roomfire.Recording.SaveState); adding to Movies asks no permission. */
     private static final int WORKING = 1, SAVED = 2, FAILED = 4;
     private static volatile int saveState;
+    /** The videos put there since the game started: one that is saved and sent to three apps is in the gallery once. */
+    private static final Map<String, Uri> published = new HashMap<>();
 
     private RoomfireShare() {}
 
     public static int saveState() { return saveState; }
 
     public static void share(final Activity activity, final String path) {
+        saveState = WORKING;
         new Thread(() -> {
-            final Uri uri = publish(activity, path);
+            final Uri uri = put(activity, path);
             if (uri == null) return;
             activity.runOnUiThread(() -> {
                 Intent send = new Intent(Intent.ACTION_SEND);
@@ -125,8 +131,9 @@ public final class RoomfireShare {
      * the app's package. Falls back to the system chooser when the app is missing.
      */
     public static void shareTo(final Activity activity, final String path, final String target, final String metaAppId) {
+        saveState = WORKING;
         new Thread(() -> {
-            final Uri uri = publish(activity, path);
+            final Uri uri = put(activity, path);
             if (uri == null) return;
             activity.runOnUiThread(() -> {
                 String pkg = installed(activity, target);
@@ -159,7 +166,28 @@ public final class RoomfireShare {
 
     public static void saveToGallery(final Activity activity, final String path) {
         saveState = WORKING;
-        new Thread(() -> saveState = publish(activity, path) != null ? SAVED : FAILED, "RoomfireSave").start();
+        new Thread(() -> put(activity, path), "RoomfireSave").start();
+    }
+
+    /** The video in Movies/ROOMFIRE, copied there unless it is there already; one at a time. */
+    private static synchronized Uri put(Activity activity, String path) {
+        String key = path + ":" + new File(path).length();
+        Uri uri = published.get(key);
+        if (uri == null || !isThere(activity, uri)) {
+            uri = publish(activity, path);
+            published.put(key, uri);
+        }
+        saveState = uri != null ? SAVED : FAILED;
+        return uri;
+    }
+
+    /** False once the player has deleted it; what lies in the bin is not found either. */
+    private static boolean isThere(Activity activity, Uri uri) {
+        try (Cursor found = activity.getContentResolver().query(uri, new String[] {MediaStore.Video.Media._ID}, null, null, null)) {
+            return found != null && found.getCount() > 0;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static Uri publish(Activity activity, String path) {

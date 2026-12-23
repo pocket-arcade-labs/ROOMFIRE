@@ -4717,3 +4717,16 @@ Format: date — decision — why.
        ask: they stay on the phone, and have to be whole at once when a call comes. The recap and the clips still ask.
      - The cards of a recap of Defend the Room say the player's name, the score in place of K/D (each run has one death), and
        NEW BEST in place of MVP. On the 9:16 card a K/D of 10 or more ran into the lines beside it.
+
+177. **2026-12-23 — A match marks where the player is wanted; a clip is in the gallery once.** Marks for what the camera does not
+     show were there for drones only (169). In a match the same holds: a phone shows a small part of the room, and zones,
+     flags, tags and sites stand on its floor.
+     - `Goals` says which places count for a player now, at most three: zones that are not theirs or are being taken; the flag to
+       take, the way home with it, their own when it is away; the nearest three tags; both sites, then the one with the charge.
+       Whoever has to walk back is shown their ring, in every mode (either ring where there are no teams).
+     - No mark for what asks nothing of the player, and none while they stand in one of the places. White where it can wait, in
+       the danger colour where the other side has it in hand. Nothing new goes over the network.
+     - Android hands a video to another app through the gallery, and did so anew for every app: a clip saved and sent to two apps
+       was there three times. It is there once now, and again only after the player has deleted it. If it cannot be copied (no
+       storage left), the share screen says so; before, the button did nothing.
+     - The walk on the virtual phone also saves a clip, opens the phone's share sheet and makes a copy with blurred faces.

@@ -6,6 +6,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- A match with friends shows which way to turn for what is out of sight: the zone, flag, tags or site that
+  counts for you now, and your ring when you have to walk back to it. Red means the other side is at it.
 - Defend the Room shows which way to turn for a drone that is out of sight: a small mark at the edge of the
   view, larger the nearer it is.
 - A gentler start in Defend the Room: the first drone breaks in where you look, the first two waves leave more
@@ -295,6 +297,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - Nothing hurts the player while Defend the Room is paused.
 - The video of a full match no longer stops for a moment every ten seconds, and its kill marks stay with the picture.
 - The recap of Defend the Room shows your name, your score and NEW BEST.
+- On Android a clip that is saved and sent to other apps is in the gallery once, and the share screen says so if the phone has no room for it.
 - The preview of a clip shows a picture of it at once, instead of an empty frame or the end of the clip before.
 - Videos are as bright as the screen; clips and recaps came out nearly black. They also no longer show the
   game's buttons, cut off at the sides. The crosshair stays in them.

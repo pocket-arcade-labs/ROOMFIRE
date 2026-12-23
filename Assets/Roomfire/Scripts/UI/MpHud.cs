@@ -40,6 +40,7 @@ namespace Roomfire.UI
         private HitMarker _hitmarker;
         private PlayerTagLayer _tags;
         private DamageArcs _damage;
+        private WayMarks _ways;
         private VisualElement _home, _lobby, _marker, _scan, _wait, _match, _over;
         private Label _homeNote, _code, _mode, _lobbyNote, _scanTitle, _scanText, _waitText, _scoreOwn, _scoreOther, _scoreOwnLabel, _scoreOtherLabel;
         private Label _clock, _modeTag, _health, _protected, _count, _deadTitle, _deadBy, _deadHint, _overTitle, _overMvp;
@@ -68,6 +69,8 @@ namespace Roomfire.UI
         public PlayerTagLayer Tags => _tags;
         /// <summary>Damage arcs toward attackers and the edge flash; ticked by the flow with the camera.</summary>
         public DamageArcs Damage => _damage;
+        /// <summary>Which way to turn for the places of the match that are out of the picture.</summary>
+        public WayMarks Ways => _ways;
         public string PlayerName => _menu != null && _menu.Ready ? _menu.Menu.State.PlayerName : _name.value;
 
         private MenuView _menu;
@@ -194,6 +197,7 @@ namespace Roomfire.UI
             _hitmarker = root.Q<HitMarker>("mp-hitmarker");
             _tags = root.Q<PlayerTagLayer>("mp-tags");
             _damage = root.Q<DamageArcs>("mp-damage");
+            _ways = root.Q<WayMarks>("mp-ways");
             _holdFill = root.Q("mp-hold-fill");
             _holdTrack = root.Q("mp-hold-track");
             _watchNext = root.Q<Button>("mp-dead-next");
@@ -310,6 +314,7 @@ namespace Roomfire.UI
                 _hitmarker.Clear();
                 _tags.HideAll();
                 _damage.Clear();
+                _ways.Clear();
             }
             // Full-screen panels get a backdrop (which also takes touches); the match HUD and the
             // camera scan pass touches through.
@@ -338,8 +343,8 @@ namespace Roomfire.UI
 
         /// <summary>
         /// The hit marker, the spawn-protection label and the damage arcs are placed from the
-        /// crosshair, which sits on the screen centre, not the safe area's; the damage flash reaches
-        /// the screen edges.
+        /// crosshair, which sits on the screen centre, not the safe area's; so are the marks for what
+        /// is out of the picture, and the damage flash reaches the screen edges.
         /// </summary>
         private void CentreOnCrosshair()
         {
@@ -348,6 +353,7 @@ namespace Roomfire.UI
             _protected.style.translate = new Translate(0f, offset.y);
             _count.style.translate = new Translate(offset.x, offset.y);
             _damage.SetInsets(_safe.Left, _safe.Top, _safe.Right, _safe.Bottom);
+            _ways.SetInsets(_safe.Left, _safe.Top, _safe.Right, _safe.Bottom);
         }
 
         private static void Set(VisualElement e, bool on) => e.EnableInClassList("rf-hidden", !on);

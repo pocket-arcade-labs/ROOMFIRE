@@ -12,6 +12,7 @@ Every picture goes to the job's log, as the test pictures do; tools/ui/fetch_sna
 Usage: virtual_phone.py <apk>, with adb on the path and one phone attached. No packages needed.
 """
 import base64
+import os
 import re
 import struct
 import subprocess
@@ -240,7 +241,8 @@ LEFT = [
     ("LEAVE", 0.230, 0.382, "defend_full_leave"),
     ("LEAVE", 0.600, 0.590, "home_last"),
 ]
-REC, FIRE, VERTICAL, RECAP = (0.873, 0.099), (0.944, 0.872), (0.742, 0.473), (0.724, 0.512)
+REC, FIRE, RECAP = (0.873, 0.099), (0.944, 0.872), (0.724, 0.512)
+SAVE, MORE, VERTICAL, FACES = (0.715, 0.637), (0.933, 0.637), (0.742, 0.473), (0.907, 0.473)
 
 
 class Walk:
@@ -327,16 +329,47 @@ class Walk:
             self.wrong.append("no clip was written")
         for f in files[:1]:
             give("phone_clip.mp4", adb("exec-out", "cat", f))
-            self.upright(f[:-4] + "_9x16.mp4")
+            self.send()
+            self.version("9:16 version of the clip", VERTICAL, f[:-4] + "_9x16.mp4", "upright")
+            self.version("one with blurred faces", FACES, f[:-4] + "_9x16_faces.mp4", "faces")
 
-    def upright(self, to):
-        """The same clip as 9:16: the phone's decoder reads it and the encoder writes it anew, as for a recap."""
-        press(*VERTICAL, self.sides)
-        self.made("9:16 version of the clip", to, 480, "phone_clip_9x16.mp4")
+    def send(self):
+        """SAVE copies the clip into the phone's gallery, and MORE has the phone ask where to send it."""
+        press(*SAVE, self.sides)
+        t0, saved = time.time(), ""
+        while not saved and time.time() - t0 < 60:
+            time.sleep(3)
+            saved = shell("find", "/data/media/0/Movies/ROOMFIRE", "-name", "'ROOMFIRE_*.mp4'")
+        print(f"SAVE: in the gallery after {time.time() - t0:.0f} s: {saved or 'nothing'}", flush=True)
+        if not saved:
+            self.wrong.append("SAVE brings nothing into the gallery")
+        time.sleep(4)
+        self.show("share_saved")
+        press(*MORE, self.sides)
+        t0 = time.time()
+        while app(front()) in (PACKAGE, "nothing") and time.time() - t0 < 60:
+            time.sleep(2)
+        print(f"MORE: {front()} is in front after {time.time() - t0:.0f} s", flush=True)
+        if app(front()) == PACKAGE:
+            self.wrong.append("MORE opens no share sheet")
+        else:
+            time.sleep(4)
+            self.show("share_sheet")
+            shell("input", "keyevent", "KEYCODE_BACK")
+            t0 = time.time()
+            while app(front()) != PACKAGE and time.time() - t0 < 60:
+                time.sleep(2)
+        time.sleep(5)
+        alive(self.pid, "after the share sheet")
+
+    def version(self, what, button, to, name):
+        """The same clip once more: the phone's decoder reads it and the encoder writes it anew, as for a recap."""
+        press(*button, self.sides)
+        self.made(what, to, 480, f"phone_clip_{name}.mp4")
         time.sleep(8)
-        self.show("share_upright")
+        self.show("share_" + name)
         self.last = look()
-        alive(self.pid, "after the 9:16 version")
+        alive(self.pid, "after the " + what)
 
     def made(self, what, path, most, name):
         """Waits for a video that the game is making; the part that makes a file one is written last."""
@@ -406,6 +439,8 @@ def walk(pid, report):
     for step in FRIENDS + CAM:
         w.go(*step)
     w.clip()
+    if os.environ.get("ONLY_CLIPS") == "true":
+        return w.wrong + errors()
     for step in AFTER:
         w.go(*step)
     press(*FIRE, w.sides, held=20000)
