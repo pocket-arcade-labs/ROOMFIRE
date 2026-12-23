@@ -4550,3 +4550,5 @@ Format: date — decision — why.
        three words and more also faded on every refresh of their screen: the words that stay together were
        not counted when old and new were compared. Pictures at rest never show this, so
        `TheMenusInMotion` prints six moments of each kind of change.
+     - The virtual phone also films a clip in Cam Mode, which needs no AR service. The file goes into the log
+       with the pictures, so the phone's own video encoder, its colours and its sound are looked at too.

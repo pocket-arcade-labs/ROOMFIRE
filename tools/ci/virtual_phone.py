@@ -2,9 +2,10 @@
 """Starts the game's APK on a virtual Android phone and walks through its menus (phone.yml, DECISIONS 161 and 162).
 
 The Unity tests play the game inside the editor. This starts the very APK a player installs: the built code,
-the packed files, the Android side, a GPU that offers no more than it must, a screen with a camera hole. The phone
-has no AR service, so the room itself can not be tested here; what the game says then, can. It fails when the app
-does not install or start, closes by itself, logs an error, leaves for another app, or when a press leads nowhere.
+the packed files, the Android side, a GPU that offers no more than it must, a screen with a camera hole, the phone's
+own video encoder. There is no AR service, so the room itself can not be tested here; what the game says then, can.
+It fails when the app does not install or start, closes by itself, logs an error, leaves for another app, writes no
+clip, or when a press leads nowhere.
 
 Every picture goes to the job's log, as the test pictures do; tools/ui/fetch_snapshots.py --job <id> gets them out.
 Usage: virtual_phone.py <apk>, with adb on the path and one phone attached. No packages needed.
@@ -52,14 +53,18 @@ def look():
     return w, h, [(px[i] * 2 + px[i + 1] * 5 + px[i + 2]) >> 3 for y in range(0, h, 4) for i in range(y * w * 4, (y + 1) * w * 4, 16)]
 
 
-def picture(name):
-    """The screen as a PNG, into the log in the test pictures' format."""
-    png = adb("exec-out", "screencap", "-p")
-    text = base64.b64encode(png).decode()
-    print(f"RFSNAP1 BEGIN {name}.png {len(text)} {len(png)}")
+def give(name, data):
+    """A file into the log, in the test pictures' format."""
+    text = base64.b64encode(data).decode()
+    print(f"RFSNAP1 BEGIN {name} {len(text)} {len(data)}")
     for n, at in enumerate(range(0, len(text), CHUNK), 1):
         print(f"RFSNAP1 {n:04d} {text[at:at + CHUNK]}")
-    print(f"RFSNAP1 END {name}.png", flush=True)
+    print(f"RFSNAP1 END {name}", flush=True)
+
+
+def picture(name):
+    """The screen, into the log."""
+    give(name + ".png", adb("exec-out", "screencap", "-p"))
 
 
 def changed(before, after):
@@ -147,7 +152,7 @@ def start():
 
 # What to press, where, and the picture it should lead to (none: part of the next step). The places are those of
 # the menu pictures of the engine tests, which are drawn in this phone's shape.
-WALK = [
+MENUS = [
     ("DON'T RECORD", 0.905, 0.630, None),
     ("I UNDERSTAND", 0.870, 0.868, "home"),
     ("the settings button", 0.958, 0.088, "settings"),
@@ -163,46 +168,88 @@ WALK = [
     ("BACK", None, None, "leave"),
     ("LEAVE", 0.600, 0.590, None),
     ("BACK", None, None, "home_after"),
-    # There is no AR service: Google's own window offers it, the game says why no room is seen, and asks again.
+]
+# There is no AR service: Google's own window offers it, the game says why no room is seen, and offers it again.
+CAM = [
     ("CAM MODE", 0.755, 0.823, "cam"),
     ("BACK", None, None, "cam_without_ar"),
+]
+AFTER = [
+    ("BACK", None, None, "cam_after_clip"),
     ("the pause button", 0.954, 0.099, "cam_menu"),
     ("LEAVE", 0.230, 0.382, "cam_leave"),
     ("LEAVE", 0.600, 0.590, "home_last"),
     ("CAM MODE", 0.755, 0.823, "cam_again"),
 ]
+REC, FIRE = (0.873, 0.099), (0.944, 0.872)
 
 
-def walk(pid, report):
-    """Through the menus and into Cam Mode; returns what was wrong, so that every picture is taken all the same."""
-    print("== the game's own start-up report")
-    print("\n".join(line.split("): ", 1)[-1][:200] for line in report.splitlines()[:24]), flush=True)
-    sides = hole()
-    print("the camera hole's strips:", sides, flush=True)
-    wrong, last = [], look()
-    picture("phone_01_first")
-    for n, (what, x, y, to) in enumerate(WALK, 2):
+class Walk:
+    """Goes from screen to screen; what is wrong is kept, so that every picture is taken all the same."""
+
+    def __init__(self, pid):
+        self.pid, self.sides, self.wrong, self.n = pid, hole(), [], 1
+        print("the camera hole's strips:", self.sides, flush=True)
+        self.last = look()
+        self.show("first")
+
+    def show(self, name):
+        picture(f"phone_{self.n:02d}_{name}")
+        self.n += 1
+
+    def go(self, what, x, y, to):
         # A second time if need be, and said so: at a frame a second a touch can get lost.
         for time_no in (1, 2):
             if x is None:
                 shell("input", "keyevent", "KEYCODE_BACK")
             else:
-                press(x, y, sides)
+                press(x, y, self.sides)
             if not to:
                 time.sleep(4)
                 break
-            now = settled(last)
-            share = changed(last, now)
+            now = settled(self.last)
+            share = changed(self.last, now)
             print(f"{what}, press {time_no}: {share:.1%} of the screen changed", flush=True)
             if share >= LEADS:
                 break
         if to:
-            picture(f"phone_{n:02d}_{to}")
-            last = now
+            self.show(to)
+            self.last = now
             if share < LEADS:
-                wrong.append(f"{what} leads nowhere")
-        alive(pid, "after " + what)
-    return wrong + errors()
+                self.wrong.append(f"{what} leads nowhere")
+        alive(self.pid, "after " + what)
+
+    def clip(self):
+        """Films a few seconds and a shot, with the phone's own video encoder. The file goes into the log too: its
+        colours, its shape and its sound are to be looked at."""
+        press(*REC, self.sides)
+        time.sleep(8)
+        press(*FIRE, self.sides, held=1500)
+        time.sleep(3)
+        self.show("filming")
+        self.go("REC once more", *REC, "share")
+        adb("root")  # the app's own folder is closed to others
+        time.sleep(4)
+        adb("wait-for-device")
+        found = shell("find", "/data/user/0/" + PACKAGE, "/data/media/0/Android/data/" + PACKAGE, "-name", "'ROOMFIRE_*.mp4'")
+        files = [line for line in found.splitlines() if line.startswith("/data")]
+        print("clips:", files, flush=True)
+        if not files:
+            self.wrong.append("no clip was written")
+        for f in files[:1]:
+            give("phone_clip.mp4", adb("exec-out", "cat", f))
+
+
+def walk(pid, report):
+    print("== the game's own start-up report")
+    print("\n".join(line.split("): ", 1)[-1][:200] for line in report.splitlines()[:24]), flush=True)
+    w = Walk(pid)
+    for step in MENUS + CAM:
+        w.go(*step)
+    w.clip()
+    for step in AFTER:
+        w.go(*step)
+    return w.wrong + errors()
 
 
 def errors():
