@@ -86,13 +86,11 @@
 #btn-aim { right: 248px; bottom: 112px; }
 #weapon-name { position: absolute; right: 0; bottom: 336px; }
 #ammo { position: absolute; right: 0; bottom: 232px; }
-#reload-bar { position: absolute; right: 0; bottom: 216px; }
 /* The name and the count sit over the weapon's rear sight on some hips (the Morrow's leaf) and over a bright
    wall on others: each has a scrim of its own that hugs it, so it reads on either without moving off the
    FIRE thumb's line, and stays clear of AIM below it, which one block over both would cover (DECISIONS 105).
-   The padding is taken back by the offsets, so the text keeps its place. The project blends UI in linear
-   light, where a 0.55 scrim leaves a bright wall bright: the strong plate and the name in full ink hold
-   the name and the count at 5.2:1 on a white wall (were 1.7 and 2.0; DECISIONS 108). */
+   The padding is taken back by the offsets, so the text keeps its place. The strong plate and the name in
+   full ink hold on a white wall, which a scrim does not (DECISIONS 108, 153). */
 #weapon-name, #ammo { background-color: var(--rf-plate-strong); border-radius: var(--rf-radius); }
 #weapon-name { right: -14px; bottom: 332px; padding: 4px 14px 4px 14px; }
 #ammo { right: -14px; bottom: 224px; padding: 4px 14px 8px 14px; }
@@ -141,14 +139,17 @@
 
 #ammo { flex-direction: row; align-items: flex-end; }
 #ammo-mag { font-size: 72px; -unity-font: var(--rf-font-display); -unity-text-align: lower-right; }
-/* The reserve is body-size text, not large text: on the strong plate over a white wall (linear blending)
-   the dim ink's 0.64 gave 3.4:1; at 0.94 it is 4.56:1, over the 4.5:1 floor (DECISIONS 111). */
+/* The reserve is body-size text, not large text, and the player reads it in a hurry: nearly full ink (DECISIONS 111). */
 #ammo-reserve { font-size: var(--rf-type-body); color: rgba(242, 241, 236, 0.94); margin-left: var(--rf-space-1); margin-bottom: 4px; -unity-font: var(--rf-font-semibold); }
 #weapon-name { font-size: var(--rf-type-body); color: var(--rf-ink); -unity-text-align: middle-right; letter-spacing: 4.69px; }
 .rf-ammo-low #ammo-mag { color: var(--rf-danger); }
 
-#reload-bar { width: 220px; height: 6px; background-color: var(--rf-track); }
-#reload-fill { height: 6px; width: 0; background-color: var(--rf-ink); }
+/* Along the plate's lower edge, as a team's line under its score, and there only while a reload runs. */
+#reload-bar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background-color: var(--rf-track);
+    border-bottom-left-radius: var(--rf-radius); border-bottom-right-radius: var(--rf-radius);
+}
+#reload-fill { height: 6px; width: 0; background-color: var(--rf-ink); border-bottom-left-radius: var(--rf-radius); }
 
 /* ---------- Overlays ---------- */
 /* Overlays sit inside the safe area (SafeArea.cs pads every document root); their veil is the

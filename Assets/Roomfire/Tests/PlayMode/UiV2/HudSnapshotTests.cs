@@ -124,6 +124,8 @@ namespace Roomfire.Tests.UiV2
                     Text("mp-objective", "PLANT AT A OR B");
                     Text("ammo-prompt", "LOW AMMO");
                     Text("ammo-mag", "3");
+                    Set("reload-bar");
+                    Fill("reload-fill", 60f);
                     Text("mp-health", "22");
                     Fill("mp-health-fill", 22f);
                     Fill("mp-interact-fill", 45f);

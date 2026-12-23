@@ -41,8 +41,8 @@
                         <ui:VisualElement name="ammo">
                             <ui:Label name="ammo-mag" text="30" class="rf-glyph" />
                             <ui:Label name="ammo-reserve" text="/ 120" class="rf-glyph" />
+                            <ui:VisualElement name="reload-bar" class="rf-hidden"><ui:VisualElement name="reload-fill" /></ui:VisualElement>
                         </ui:VisualElement>
-                        <ui:VisualElement name="reload-bar"><ui:VisualElement name="reload-fill" /></ui:VisualElement>
                         <ui:VisualElement name="btn-aim" class="rf-button rf-button--over-weapon">
                             <ui:VisualElement class="rf-button__ring" picking-mode="Ignore"><ui:VisualElement class="rf-button__ring-ink" picking-mode="Ignore" /></ui:VisualElement>
                             <v2:RfIcon icon="target" size="40" />

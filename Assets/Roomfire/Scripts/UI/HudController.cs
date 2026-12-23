@@ -29,7 +29,7 @@ namespace Roomfire.UI
 
         private UIDocument _doc;
         private SafeArea _safe;
-        private VisualElement _hud, _menu, _safety, _toast, _ammoRoot, _reloadFill, _recordRoot, _matchRec;
+        private VisualElement _hud, _menu, _safety, _toast, _ammoRoot, _reloadBar, _reloadFill, _recordRoot, _matchRec;
         private bool _shownMatchRec;
         private Label _ammoMag, _ammoReserve, _ammoPrompt, _weaponName, _recordTime, _modeLabel, _toastText, _menuNote;
         private VisualElement _btnFire, _btnAim, _btnReload, _btnMenu;
@@ -41,7 +41,7 @@ namespace Roomfire.UI
         private Camera _worldCamera;
 
         private int _shownMag = -1, _shownReserve = -1, _shownRecordSeconds = -1;
-        private bool _shownLow, _shownRecording, _shownReloadUseful = true;
+        private bool _shownLow, _shownRecording, _shownReloading, _shownReloadUseful = true;
         private AmmoPrompt _shownPrompt;
         private float _toastUntil;
         private int _firePointer = -1;
@@ -79,6 +79,7 @@ namespace Roomfire.UI
             _ammoReserve = root.Q<Label>("ammo-reserve");
             _ammoPrompt = root.Q<Label>("ammo-prompt");
             _weaponName = root.Q<Label>("weapon-name");
+            _reloadBar = root.Q("reload-bar");
             _reloadFill = root.Q("reload-fill");
             _recordRoot = root.Q("record");
             _matchRec = root.Q("match-rec");
@@ -331,7 +332,13 @@ namespace Roomfire.UI
             }
 
             UpdateAmmoCues(mag);
-            _reloadFill.style.width = Length.Percent(_weapon.ReloadProgress * 100f);
+            bool reloading = _weapon.IsReloading;
+            if (reloading) _reloadFill.style.width = Length.Percent(_weapon.ReloadProgress * 100f);
+            if (reloading != _shownReloading)
+            {
+                _shownReloading = reloading;
+                _reloadBar.EnableInClassList("rf-hidden", !reloading);
+            }
 
             // Spread cone to pixels: tan(spread) / tan(halfFov) * half screen height in panel units.
             float halfFov = _worldCamera.fieldOfView * 0.5f * Mathf.Deg2Rad;

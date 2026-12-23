@@ -4391,5 +4391,9 @@ Format: date — decision — why.
        held weapon's camera in the picture's shape. Before, parts beyond the test's window were
        missing from the picture. Every earlier picture from the engine was paler than the phone.
        The drones, the gear, the breach and the hits were looked at again and stand as they are.
+     - **The engine's pictures match the design again**: over 332 pictures of the screens the
+       mean difference is 1.0 of 255 (8.5 before). One thing changed on purpose: the reload bar
+       had an empty track under the ammunition at all times, which would now be a dark dash. It
+       runs along the plate's lower edge, and only while a reload does.
      - The browser preview turns the dark alphas back, so it still shows the design.
      - Not seen on a phone yet.
