@@ -42,20 +42,25 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq && sudo apt-get install -y -qq libpulse0 libnss3 libxkbfile1 libgl1 > /dev/null
+          export ANDROID_AVD_HOME=$HOME/avd && mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           TOOLS=$ANDROID_HOME/cmdline-tools/latest/bin
           yes | "$TOOLS/sdkmanager" --licenses > /dev/null || true
           "$TOOLS/sdkmanager" emulator platform-tools "$IMAGE" | grep -v "%" || true
           echo no | "$TOOLS/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6 --force
-          CONFIG=$(find "$HOME" -path "*phone.avd/config.ini" 2>/dev/null | head -1)
-          printf 'hw.ramSize=6144\ndisk.dataPartition.size=6G\nhw.keyboard=yes\n' >> "$CONFIG"
+          printf 'hw.ramSize=6144\ndisk.dataPartition.size=6G\nhw.keyboard=yes\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          "$ANDROID_HOME/emulator/emulator" -version | head -1
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -noaudio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect -camera-back emulated -qemu -cpu host > emulator.log 2>&1 &
       - name: Wait for it
         run: |
-          timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
-            || { tail -60 emulator.log; exit 1; }
+          for _ in $(seq 100); do
+            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            pgrep -f qemu-system > /dev/null || { echo "::error::the emulator closed"; exit 1; }
+            sleep 3
+          done
+          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo "::error::the emulator did not come up in 5 minutes"; exit 1; }
           adb shell wm size 1080x2340
           adb shell svc power stayon true
       - name: The game
