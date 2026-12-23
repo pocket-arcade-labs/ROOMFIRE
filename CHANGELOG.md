@@ -61,6 +61,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - Kill-cam: the last three seconds of whoever got you are drawn in the room.
   Out for the round in Search and Destroy, you watch your teammates one after
   the other. While you are down the weapon sinks away and its buttons are gone.
+- The machine gun is rebuilt in separate parts after the real type, and reloads
+  through its feed cover: up it goes, the empty bandoleer comes out, a full one
+  goes in with its belt in the tray, and the cover is slapped shut.
 - The marksman rifle is rebuilt in separate parts after the real type, with a
   walnut stock whose grain runs through the wood, a bolt that moves with its
   handle and a magazine that comes out.
@@ -276,6 +279,26 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- Friends can play together: in every build before this one no phone could open a
+  room, so nobody could join one either.
+- A friend can come in while a match runs: they are in it as soon as they have
+  scanned the sync code, on the smaller team, or back on their own team after
+  their phone closed the game. Before, they stood in the room and took no part.
+- When a team has nobody left, the match ends with the score as it stands. The
+  feed says who came in and who left.
+- The sync code follows the host's hand. Whoever scanned it after the host had
+  turned the phone stood somewhere else in the room than they really did.
+- Planting the charge shows how far it is, and between two rounds of Search and
+  Destroy the texts say what happened.
+- Gun Game no longer stops for a moment at every new weapon.
+- A call, a message or a locked screen no longer ends the recording of a match:
+  it goes on when the game is back, and so do a recap or a 9:16 version that were
+  being made. With the phone's storage full the results still come.
+- On Android the recap and the 9:16 version could lose their first second.
+- "Saved" is said once the video is in the gallery, and otherwise why it is not.
+- A long match no longer fills the phone with footage the recap does not need.
+- Wardens stay in front of your walls instead of flying through them to where no
+  shot could reach them.
 - After a phone was locked in a match its shots could miss for some seconds: the
   clock it shares with the host is set right at once now. While the host's phone
   does not answer, the others read so under the score.

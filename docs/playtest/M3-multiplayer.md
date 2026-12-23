@@ -12,6 +12,11 @@ devices, OS, build, network, room size and lighting.
 - [ ] A phone on another network times out after 10 s with the Wi-Fi message.
 - [ ] Names show in the host's roster and on every client; leaving removes them everywhere.
 - [ ] A ninth phone is refused with ROOM IS FULL.
+- [ ] A friend who joins during a match (not Search and Destroy) scans the sync code and
+      is in it at once: a team, a base ring, and shots that count both ways.
+- [ ] Close the game on one phone in a match and join again with the same name: the same
+      team, and only one of you on the scoreboard.
+- [ ] In Search and Destroy a late phone is refused with MATCH IN PROGRESS.
 
 ## Shared origin
 - [ ] SHOW SYNC CODE shows a white screen with a square 5 cm wide (measure it).
@@ -19,6 +24,8 @@ devices, OS, build, network, room size and lighting.
 - [ ] After lock, stand side by side: the other player's capsule sits on their body (within 10 cm).
 - [ ] Host walks 3 m away and shows the marker again: a late joiner lines up with the others.
 - [ ] SCAN SYNC CODE AGAIN fixes a client that drifted.
+- [ ] The host turns to each friend in turn, tilts the phone and lays it flat on a table:
+      everyone who scans it then still lines up with the others (within 10 cm).
 
 ## Bases
 - [ ] After the sync code the host's button says PLACE THE BASES. A circle lies on the floor where the camera points: blue for the host's team, yellow for the other, pale in Gun Game.
@@ -62,6 +69,9 @@ devices, OS, build, network, room size and lighting.
 - [ ] Scoreboard is sorted by score with your row marked; MVP is named.
 - [ ] Host BACK TO ROOM returns to the lobby; a new match starts for everyone.
 - [ ] Host leaving ends the room for clients with a message.
+- [ ] Everyone of one team leaves: the match ends with the score as it stands.
+- [ ] The host leaves in the middle of Search and Destroy and opens a new room: friends
+      get into it.
 
 ## A phone that goes quiet
 - [ ] The host locks their phone for 5 s in a match: the others read NO CONNECTION TO

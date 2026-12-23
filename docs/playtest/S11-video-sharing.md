@@ -13,6 +13,9 @@ in a normally lit room. Record device, OS version and build number.
 - [ ] iPhone, with the voice: the game still plays through the loudspeaker, as loud as
       without it, not through the speaker at the ear.
 - [ ] After three matches and a restart of the app its storage is back to where it was.
+- [ ] Take a call, or lock the phone for 5 s, in the middle of a match: REC is back within
+      a second or two, and the recap and the full match hold what was before and after.
+- [ ] A phone with under 200 MB free: the match ends with its results and a way out.
 - [ ] Highlights mode: 10-min match holds ≥ 30 fps (frame-time overlay) and the
       device does not throttle; storage used by the match folder stays small.
 - [ ] Creator mode, HUD Full: full match file plays end to end, watermark top-left.
@@ -32,6 +35,9 @@ in a normally lit room. Record device, OS version and build number.
 - [ ] Recap is 1920x1080 (16:9), 19–34 s, intro → highlights → stats → outro;
       VERTICAL gives a 1080x1920 version with tall cards.
 - [ ] Cuts land on beats; the final kill is included; no frozen frames.
+- [ ] Leave the app while the recap or a 9:16 version is being made: it goes on (from the
+      start) when you are back.
+- [ ] Android: the first second of the recap and of the 9:16 version is there, not black.
 - [ ] Stats card matches the scoreboard (kills, K/D, accuracy, MVP badge).
 - [ ] Watermark appears exactly once on every frame (not doubled in creator mode).
 
@@ -40,6 +46,8 @@ in a normally lit room. Record device, OS version and build number.
 - [ ] Buttons for apps that are not installed are hidden; MORE always works.
 - [ ] TikTok, Reels, Stories, WhatsApp each open with the video attached.
 - [ ] SAVE puts the file in Photos / Movies/ROOMFIRE; SAVE FULL MATCH in creator mode.
+- [ ] iPhone, Photos not allowed: SAVE says so instead of "Saved", and REELS opens the
+      share sheet.
 - [ ] Cam Mode REC clip also opens the share screen.
 - [ ] VERTICAL on a 60 s clip recorded while the game was busy (below 30 fps):
       sound and picture still match at the end of the 9:16 file.
@@ -60,3 +68,5 @@ in a normally lit room. Record device, OS version and build number.
   on real time: the recap can include the frozen scene, and moment times count
   the pause. Cam Mode also keeps recording while the pause sheet is open.
   Check on device how it looks before deciding whether recording should pause.
+- When the host leaves in the middle of a match the room closes, and the others lose
+  that match's recap with it.

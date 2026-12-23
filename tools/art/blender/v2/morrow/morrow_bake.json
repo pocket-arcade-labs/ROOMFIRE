@@ -93,7 +93,7 @@
    {"name": "comb, the cheek", "a": [0, 76, -340], "b": [0, 74, -290], "radius_mm": 22, "parts": ["stock"], "strength": 0.4, "polish": true}
   ],
   "markings": [
-   {"text": "MORROW M60R", "center": [1, 77.67, -100], "right": [1, 0, 0], "up": [0, 0.052, 0.9986], "height_mm": 2.5, "depth_mm": 0.12, "parts": ["feed_cover"], "reach_mm": 3},
+   {"text": "MORROW WX-29", "center": [1, 77.67, -100], "right": [1, 0, 0], "up": [0, 0.052, 0.9986], "height_mm": 2.5, "depth_mm": 0.12, "parts": ["feed_cover"], "reach_mm": 3},
    {"text": "CAL 7.62 LINK", "center": [1, 77.2, -109], "right": [1, 0, 0], "up": [0, 0.052, 0.9986], "height_mm": 2.2, "depth_mm": 0.12, "parts": ["feed_cover"], "reach_mm": 3},
    {"text": "MR-20764", "center": [1, 76.74, -118], "right": [1, 0, 0], "up": [0, 0.052, 0.9986], "height_mm": 2.2, "depth_mm": 0.12, "parts": ["feed_cover"], "reach_mm": 3}
   ],

@@ -1,45 +1,316 @@
 {
-  "name": "MorrowM60R",
-  "muzzle": [
-    0.0,
-    0.035,
-    0.729
-  ],
-  "lengthM": 1.105,
-  "triangles": 14800,
-  "hip": [
-    0.2671,
-    -0.1417,
-    0.46
-  ],
-  "hipRot": [
-    -4.5,
-    -10.0,
-    4.0
-  ],
-  "aim": [
-    0.0,
-    -0.1239,
-    0.1958
-  ],
-  "aimRot": [
-    0.106,
+ "name": "MorrowM60R",
+ "hip": [
+  0.2671,
+  -0.1417,
+  0.46
+ ],
+ "hipRot": [
+  -4.5,
+  -10.0,
+  4.0
+ ],
+ "aim": [
+  0.0,
+  -0.1195,
+  0.1958
+ ],
+ "aimRot": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "eject": [
+  0.023,
+  0.034,
+  0.018
+ ],
+ "gripHand": [
+  0.0,
+  -0.062,
+  -0.068
+ ],
+ "supportHand": [
+  0.0,
+  -0.011,
+  0.235
+ ],
+ "muzzle": [
+  0.0,
+  0.035,
+  0.729
+ ],
+ "lengthM": 1.1033,
+ "triangles": 14042,
+ "rearSight": [
+  0.0,
+  0.1195,
+  0.0586
+ ],
+ "frontSight": [
+  0.0,
+  0.1195,
+  0.6142
+ ],
+ "detailMask": true,
+ "parts": [
+  {
+   "name": "receiver",
+   "node": "MorrowM60R_LOD0",
+   "finish": "phosphate",
+   "triangles": 310
+  },
+  {
+   "name": "stock",
+   "node": "Stock",
+   "finish": "polymer_furniture",
+   "triangles": 332
+  },
+  {
+   "name": "buttplate",
+   "node": "ButtPlate",
+   "finish": "phosphate",
+   "triangles": 296
+  },
+  {
+   "name": "shoulder_rest",
+   "node": "ShoulderRest",
+   "finish": "phosphate",
+   "triangles": 180
+  },
+  {
+   "name": "tunnel",
+   "node": "BufferHousing",
+   "finish": "paint_baked",
+   "triangles": 260
+  },
+  {
+   "name": "feed_cover",
+   "node": "FeedCover",
+   "finish": "paint_baked",
+   "triangles": 1104,
+   "pivot": [
+    0.0006,
+    0.0704,
+    0.0366
+   ],
+   "move": "rotate",
+   "axis": [
+    1.0,
     0.0,
     0.0
-  ],
-  "eject": [
-    0.023,
-    0.031,
-    -0.008
-  ],
-  "gripHand": [
+   ],
+   "travel": 78.0,
+   "units": "degrees",
+   "note": "+78 deg about +Y (pack right) lifts the cover's rear end; open while the belt is changed"
+  },
+  {
+   "name": "feed_plate",
+   "node": "FeedPlate",
+   "finish": "phosphate_oiled",
+   "triangles": 280,
+   "parent": "FeedCover"
+  },
+  {
+   "name": "tray",
+   "node": "FeedTray",
+   "finish": "phosphate",
+   "triangles": 354
+  },
+  {
+   "name": "bolt_carrier",
+   "node": "Bolt",
+   "finish": "phosphate_oiled",
+   "triangles": 220,
+   "pivot": [
     0.0,
-    -0.081,
-    -0.058
-  ],
-  "supportHand": [
+    0.035,
+    -0.126
+   ],
+   "move": "slide",
+   "axis": [
     0.0,
-    -0.011,
-    0.3
-  ]
+    0.0,
+    1.0
+   ],
+   "travel": 0.1,
+   "units": "metres",
+   "note": "fires from the open bolt: at rest it is held back, a shot runs it forward and back, the last one leaves it forward"
+  },
+  {
+   "name": "charging_handle",
+   "node": "CockingHandle",
+   "finish": "phosphate",
+   "triangles": 152
+  },
+  {
+   "name": "magazine",
+   "node": "Bandoleer",
+   "finish": "canvas_od",
+   "triangles": 180,
+   "pivot": [
+    -0.0924,
+    0.005,
+    -0.011
+   ],
+   "move": "slide",
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "travel": 0.125,
+   "units": "metres",
+   "note": "the bandoleer off its hanger, straight out to the left with the belt, over the tray's lip"
+  },
+  {
+   "name": "cases",
+   "node": "BeltCases",
+   "finish": "brass",
+   "triangles": 544,
+   "parent": "Bandoleer"
+  },
+  {
+   "name": "bullets",
+   "node": "BeltBullets",
+   "finish": "copper_jacket",
+   "triangles": 320,
+   "parent": "Bandoleer"
+  },
+  {
+   "name": "links",
+   "node": "BeltLinks",
+   "finish": "phosphate_oiled",
+   "triangles": 1164,
+   "parent": "Bandoleer"
+  },
+  {
+   "name": "grip",
+   "node": "PistolGrip",
+   "finish": "polymer_furniture",
+   "triangles": 396
+  },
+  {
+   "name": "housing",
+   "node": "TriggerHousing",
+   "finish": "phosphate",
+   "triangles": 374
+  },
+  {
+   "name": "trigger",
+   "node": "Trigger",
+   "finish": "black_oxide",
+   "triangles": 140,
+   "pivot": [
+    0.0,
+    -0.015,
+    -0.014
+   ],
+   "move": "rotate",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "travel": 9.0,
+   "units": "degrees",
+   "note": "+9 deg about +Y (pack right) swings the blade rearward"
+  },
+  {
+   "name": "rear_sight",
+   "node": "RearSight",
+   "finish": "phosphate",
+   "triangles": 830
+  },
+  {
+   "name": "leaf",
+   "node": "SightLeaf",
+   "finish": "black_oxide",
+   "triangles": 304
+  },
+  {
+   "name": "slide",
+   "node": "SightSlide",
+   "finish": "black_oxide",
+   "triangles": 486
+  },
+  {
+   "name": "forearm",
+   "node": "Forearm",
+   "finish": "polymer_furniture",
+   "triangles": 36
+  },
+  {
+   "name": "liner",
+   "node": "ForearmLiner",
+   "finish": "phosphate",
+   "triangles": 356
+  },
+  {
+   "name": "shield",
+   "node": "BarrelShield",
+   "finish": "phosphate",
+   "triangles": 1352
+  },
+  {
+   "name": "swivel",
+   "node": "SlingSwivel",
+   "finish": "black_oxide",
+   "triangles": 202
+  },
+  {
+   "name": "barrel",
+   "node": "Barrel",
+   "finish": "phosphate",
+   "triangles": 556
+  },
+  {
+   "name": "gas",
+   "node": "GasCylinder",
+   "finish": "phosphate",
+   "triangles": 618
+  },
+  {
+   "name": "flash_hider",
+   "node": "FlashHider",
+   "finish": "phosphate",
+   "triangles": 826
+  },
+  {
+   "name": "front_sight",
+   "node": "FrontSight",
+   "finish": "phosphate",
+   "triangles": 354
+  },
+  {
+   "name": "yoke",
+   "node": "BipodYoke",
+   "finish": "phosphate",
+   "triangles": 344
+  },
+  {
+   "name": "legs",
+   "node": "BipodLegs",
+   "finish": "phosphate",
+   "triangles": 876
+  },
+  {
+   "name": "carry_handle",
+   "node": "CarryHandle",
+   "finish": "phosphate",
+   "triangles": 220
+  },
+  {
+   "name": "carry_grip",
+   "node": "CarryGrip",
+   "finish": "polymer_furniture",
+   "triangles": 76,
+   "parent": "CarryHandle"
+  }
+ ],
+ "states": {
+  "ready": "every part at rest: bolt held back on the sear, cocking handle forward, cover shut, belt in the tray",
+  "fire": "the bolt runs forward 100 mm and back; after the last round it stays forward",
+  "reload": "cover up, bandoleer and belt off to the left, a full one on, cover down; an empty gun is cocked with the handle on the right"
+ }
 }

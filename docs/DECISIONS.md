@@ -4216,3 +4216,41 @@ Format: date — decision — why.
        leaves a phone (§8), so where they stand and aim is what there is to share.
      - The weapon sinks out of view, and the crosshair, its buttons and the empty
        health plate go with it. Before, FIRE stayed there and did nothing.
+146. **2026-12-22 — The machine gun is rebuilt in parts; all six weapons are now.**
+     MorrowM60R follows the shotgun's way (137): the original pattern of the M60,
+     measured on a full-size photograph of its left side.
+     - 32 parts, 14,042 triangles, 2048 textures. The feed cover, the bolt with its
+       handle, the bandoleer with its belt and the trigger are parts of their own,
+       so it reloads through its cover (139).
+     - Its outline covers 83 % of the photograph's (intersection over union), less
+       than the others for known reasons: there the legs are down, the carrying
+       handle is up, the sight leaf is folded and no belt is in, and the camera
+       stood a little to the side. In the game the legs and the handle are folded,
+       the leaf stands and a bandoleer hangs on its hanger.
+     - Widths of the forearm, its shield and the right side come from a second
+       photograph; the rest from the reference pack's table.
+     - The peep in the sight leaf is wider than the real one's: on a phone it would
+       hide what it is aimed at.
+     - Its engraving is the game's name and an invented number (41). The review
+       sheet is `docs/art/turntables/morrowm60r_v2.jpg`.
+147. **2026-12-23 — One reading of the whole game against its engine, and what it changed.**
+     Four readers went through hosting, the modes, the recording and solo play, and a
+     second reading tried to refute each finding. Every one of the faults was real, the
+     first being that no build up to #22 could open a room: Netcode refuses to start a
+     manager that hangs under another object. The rules that came out of it:
+     - **Late friends:** they are in the match from their first position on, because
+       before the sync code they stand nowhere. They join the smaller team. The same
+       typed name whose phone has been silent for 2 s gets its old team back, and the
+       old connection is closed. Search and Destroy lets nobody in, as before.
+     - **An empty side ends the match** by the score as it stands. Without that an empty
+       team loses every round on the clock.
+     - **The sync code** follows the host's hand: the origin stays, and guests hear where
+       the screen is now. The way it faces is read off its level edge, which holds from
+       upright down to flat on a table.
+     - **Recording:** an interruption does not end it. What was recorded before and after
+       is one recording, joined without the gap. A file the encoder could not close costs
+       that file only, and a full disk costs the sound of the rest.
+     - **Scanned walls** are a guess: they take marks, and never shield a player or a
+       drone. Wardens keep in front of them.
+     - `PhonesTogetherTests` plays all of the first three in the engine with up to five
+       phones in one process. A camera and a radio are still a play-test's to check.
