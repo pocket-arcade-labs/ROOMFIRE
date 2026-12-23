@@ -56,11 +56,9 @@ def picture(name):
     return lums
 
 
-def changed(before, after, what):
-    """A press must lead somewhere: the share of the screen that is not what it was."""
-    share = sum(abs(a - b) > 16 for a, b in zip(before, after)) / len(after)
-    print(f"{what}: {share:.1%} of the screen changed", flush=True)
-    return [] if share > 0.02 else [f"{what}: the screen stayed as it was"]
+def changed(before, after):
+    """How much of the screen is not what it was."""
+    return sum(abs(a - b) > 16 for a, b in zip(before, after)) / len(after)
 
 
 def gpu():
@@ -75,11 +73,12 @@ def size():
     return max(w, h), min(w, h)
 
 
-def tap(x, y, wait):
-    """A place on the screen, in parts of its width and height (landscape)."""
+def press(x, y, held=250):
+    """A finger on a place of the screen, in parts of its width and height. Held as long as a real press: "input
+    tap" goes down and up within one frame of this slow GPU."""
     w, h = size()
-    shell("input", "tap", str(int(x * w)), str(int(y * h)))
-    time.sleep(wait)
+    at = [str(int(x * w)), str(int(y * h))]
+    shell("input", "swipe", *at, *at, str(held))
 
 
 def alive(pid, when):
@@ -109,24 +108,49 @@ def start(graphics):
     raise Failed("no start-up report in 240 seconds")
 
 
+# What to press, where, and the picture it should lead to (none: part of the next step). The places are those of
+# the menu pictures of the engine tests, which are drawn in this phone's shape.
+WALK = [
+    ("DON'T RECORD", 0.905, 0.562, None),
+    ("I UNDERSTAND", 0.870, 0.868, "home"),
+    ("the settings button", 0.958, 0.088, "settings"),
+    ("the way back", 0.042, 0.090, "home_again"),
+    ("CHANGE WEAPON", 0.411, 0.257, "armoury"),
+    ("TALLOW DMR", 0.085, 0.700, "armoury_other"),
+    ("EQUIP", 0.867, 0.868, "home_other"),
+    ("PLAY WITH FRIENDS", 0.755, 0.290, "friends"),
+    ("HOST A ROOM", 0.255, 0.562, "lobby"),
+    ("CHANGE MODE", 0.843, 0.375, "modes"),
+    ("FREE FOR ALL", 0.230, 0.310, None),
+    ("USE THIS MODE", 0.866, 0.868, "lobby_other"),
+    ("BACK", None, None, "leave"),
+    ("LEAVE", 0.600, 0.590, None),
+    ("BACK", None, None, "home_after"),
+    ("CAM MODE", 0.755, 0.823, "cam"),
+]
+
+
 def walk(pid, report):
-    """Through the first screens; returns what was wrong, so that every picture is taken all the same."""
+    """Through the menus and into Cam Mode; returns what was wrong, so that every picture is taken all the same."""
     print("== the game's own start-up report")
     print("\n".join(line.split("): ", 1)[-1][:200] for line in report.splitlines()[:24]), flush=True)
-    first = picture("phone_1_first")
-    alive(pid, "on the first screen")
-    tap(0.905, 0.562, 1.5)  # DON'T RECORD
-    tap(0.87, 0.868, 4)     # I UNDERSTAND
-    home = picture("phone_2_home")
-    alive(pid, "after the safety screen")
-    tap(0.755, 0.823, 15)   # CAM MODE
-    cam = picture("phone_3_cam")
-    alive(pid, "in Cam Mode")
-    shell("input", "keyevent", "KEYCODE_BACK")
-    time.sleep(3)
-    picture("phone_4_back")
-    alive(pid, "after the back button")
-    return changed(first, home, "I UNDERSTAND") + changed(home, cam, "CAM MODE") + errors()
+    wrong, last = [], picture("phone_01_first")
+    for n, (what, x, y, to) in enumerate(WALK, 2):
+        if x is None:
+            shell("input", "keyevent", "KEYCODE_BACK")
+        else:
+            press(x, y)
+        time.sleep(3 if to else 1.5)
+        alive(pid, "after " + what)
+        if not to:
+            continue
+        now = picture(f"phone_{n:02d}_{to}")
+        share = changed(last, now)
+        print(f"{what}: {share:.1%} of the screen changed", flush=True)
+        if share < 0.02:
+            wrong.append(f"{what} leads nowhere")
+        last = now
+    return wrong + errors()
 
 
 def errors():
