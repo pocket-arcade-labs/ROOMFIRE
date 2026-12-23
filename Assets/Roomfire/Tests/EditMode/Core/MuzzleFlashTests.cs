@@ -111,6 +111,17 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void APhoneSetToFewerPixelsThanItsPanelHasIsMeasuredByWhatItShows()
+        {
+            // A 6.8 inch panel of 1440 pixels across at 515 per inch that shows 1080 of them: 386 per inch, whichever it reports.
+            Assert.That(MuzzleFlash.PanelDpi(515f, 515f, 450f, 1080f, 1440f), Is.EqualTo(386.25f).Within(0.01f));
+            Assert.That(MuzzleFlash.PanelDpi(386f, 386f, 450f, 1080f, 1440f), Is.EqualTo(386f));
+            // The same phone at its full resolution, and a small phone at its own.
+            Assert.That(MuzzleFlash.PanelDpi(515f, 515f, 600f, 1440f, 1440f), Is.EqualTo(515f));
+            Assert.That(MuzzleFlash.PanelDpi(476f, 476f, 480f, 1080f, 1080f), Is.EqualTo(476f));
+        }
+
+        [Test]
         public void ATabletFlashStaysWellUnderTheGeneralFlashLimit()
         {
             // WCAG 2.3.1: under 25 % of any 10 x 7.5 degree field. The flash is a fixed share of the

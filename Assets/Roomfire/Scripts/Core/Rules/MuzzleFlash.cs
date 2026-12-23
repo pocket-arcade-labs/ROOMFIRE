@@ -148,19 +148,26 @@ namespace Roomfire.Core
             return cm <= ReferenceScreenCm ? 1f : ReferenceScreenCm / cm;
         }
 
+        /// <summary>The short side of the smallest screens the game runs on is 57 mm.</summary>
+        public const float NarrowestPhoneInches = 2.2f;
+
         /// <summary>
         /// The panel's dots per inch from Android's DisplayMetrics: the mean of <paramref name="xdpi"/> and
         /// <paramref name="ydpi"/> when they agree with each other (within 10 %) and with the density bucket
         /// (0.6-1.6 times <paramref name="densityDpi"/>, as display zoom moves the bucket), else the bucket;
         /// 0 if neither is known. Android's Screen.dpi is the bucket, not the panel (420 on a Pixel 6
         /// whose panel is 411), and some devices report a default 160 for xdpi and ydpi.
+        /// A phone set to fewer pixels than its panel has (<paramref name="shownPx"/> of <paramref name="modePx"/> on
+        /// the short side) may still report the panel's dpi. Then its screen would come out narrower than
+        /// <see cref="NarrowestPhoneInches"/>, and the dpi is brought down to the pixels that are shown.
         /// </summary>
-        public static float PanelDpi(float xdpi, float ydpi, float densityDpi)
+        public static float PanelDpi(float xdpi, float ydpi, float densityDpi, float shownPx = 0f, float modePx = 0f)
         {
             float bucket = densityDpi > 0f ? densityDpi : 0f;
             if (!(xdpi > 0f) || !(ydpi > 0f)) return bucket;
             float mean = 0.5f * (xdpi + ydpi);
             if (System.Math.Abs(xdpi - ydpi) > 0.1f * mean) return bucket;
+            if (shownPx > 0f && shownPx < 0.95f * modePx && shownPx / mean < NarrowestPhoneInches) mean *= shownPx / modePx;
             if (bucket > 0f && (mean < 0.6f * bucket || mean > 1.6f * bucket)) return bucket;
             return mean;
         }

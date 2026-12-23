@@ -182,17 +182,20 @@ namespace Roomfire.Core
                 hull += _hx[i] * _hy[j] - _hx[j] * _hy[i];
             }
             cx /= n; cy /= n; hull = Math.Abs(hull) * 0.5;
-            int a = Farthest(n, cx, cy), c = Farthest(n, _hx[a], _hy[a]), b = -1, d = -1;
-            double ux = _hx[c] - _hx[a], uy = _hy[c] - _hy[a], most = 0, least = 0;
-            for (int i = 0; i < n; i++)
-            {
-                double side = ux * (_hy[i] - _hy[a]) - uy * (_hx[i] - _hx[a]);
-                if (side > most) { most = side; b = i; }
-                if (side < least) { least = side; d = i; }
-            }
-            if (b < 0 || d < 0) return false;
-            // In a picture y grows downwards, so clockwise is a, d, c, b.
-            Set(0, a); Set(1, d); Set(2, c); Set(3, b);
+            // Three corners: the one farthest out, the one farthest from it (seen from the side that is not always the one
+            // across), the one farthest from the line between them. The fourth is what sticks out most from that triangle.
+            int a = Farthest(n, cx, cy), b = Farthest(n, _hx[a], _hy[a]);
+            int c = Outermost(n, a, b, out double one), other = Outermost(n, b, a, out double two);
+            if (two > one) c = other;
+            if (a == b || Math.Max(one, two) <= 0) return false;
+            Order(ref a, ref b); Order(ref b, ref c); Order(ref a, ref b);
+            int d = Outermost(n, a, b, out double most), e = Outermost(n, b, c, out double more), f = Outermost(n, c, a, out double last);
+            if (more > most) { most = more; d = e; }
+            if (last > most) { most = last; d = f; }
+            if (most <= 0) return false;
+            // The outline runs clockwise in the picture, and so do they in its order.
+            Order(ref c, ref d); Order(ref b, ref c); Order(ref a, ref b);
+            Set(0, a); Set(1, b); Set(2, c); Set(3, d);
             double area = 0;
             for (int i = 0; i < 4; i++)
             {
@@ -221,6 +224,25 @@ namespace Roomfire.Core
             return n + 1;
         }
 
+        private static void Order(ref int a, ref int b)
+        {
+            if (a > b) { int t = a; a = b; b = t; }
+        }
+
+        /// <summary>The point of the hull farthest out to the left of the way from one of its points to another, and twice the area it adds.</summary>
+        private int Outermost(int n, int from, int to, out double area)
+        {
+            double ux = _hx[to] - _hx[from], uy = _hy[to] - _hy[from];
+            int best = -1;
+            area = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double beyond = uy * (_hx[i] - _hx[from]) - ux * (_hy[i] - _hy[from]);
+                if (beyond > area) { area = beyond; best = i; }
+            }
+            return best;
+        }
+
         private int Farthest(int n, double x, double y)
         {
             int best = 0; double far = -1;
@@ -240,19 +262,27 @@ namespace Roomfire.Core
         /// </summary>
         private bool Measure(byte[] p, int w, int h)
         {
+            ToPicture(0);
             for (int s = 0; s < 4; s++)
             {
-                int e = (s + 1) & 3;
+                int e = (s + 1) & 3, before = (s + 3) & 3;
                 double dx = _qx[e] - _qx[s], dy = _qy[e] - _qy[s], len = Math.Sqrt(dx * dx + dy * dy);
                 if (len < 8) return false;
-                dx /= len; dy /= len;
-                double nx = dy, ny = -dx; // out of the marker
-                double inside = Math.Max(1.5, len * 0.055), outside = Math.Max(2.0, Math.Min(8.0, len * 0.07));
+                double inU = SideU[before] - SideU[s], inV = SideV[before] - SideV[s];
                 int count = Math.Max(10, Math.Min(_px.Length, (int)(len / 1.5))), found = 0;
                 for (int i = 0; i < count; i++)
                 {
-                    double along = len * (0.1 + 0.8 * i / (count - 1));
-                    double x = _qx[s] + dx * along, y = _qy[s] + dy * along;
+                    // From inside the border outwards, as the marker lies in the picture: seen from the side it is
+                    // much shallower than it is wide, and so is its border.
+                    double along = 0.1 + 0.8 * i / (count - 1);
+                    double u = SideU[s] + (SideU[e] - SideU[s]) * along, v = SideV[s] + (SideV[e] - SideV[s]) * along;
+                    InPicture(u, v, out double x, out double y);
+                    InPicture(u + inU * InBorder, v + inV * InBorder, out double nx, out double ny);
+                    nx = x - nx; ny = y - ny;
+                    double depth = Math.Sqrt(nx * nx + ny * ny);
+                    if (!(depth > 0.2)) continue;
+                    nx /= depth; ny /= depth;
+                    double inside = Math.Max(1.5, Math.Min(80.0, depth)), outside = Math.Max(2.0, Math.Min(8.0, depth * 1.3));
                     if (Edge(p, w, h, x, y, nx, ny, inside, outside, out double off))
                     {
                         _px[found] = x + nx * off; _py[found] = y + ny * off;
@@ -278,6 +308,9 @@ namespace Roomfire.Core
         }
 
         private double _rms;
+        /// <summary>How deep inside the border a side is measured from: 0.7 of the border's width, in sides of the marker.</summary>
+        private const double InBorder = 0.055;
+        private static readonly double[] SideU = { 0, 1, 1, 0 }, SideV = { 0, 0, 1, 1 };
 
         private bool Edge(byte[] p, int w, int h, double x, double y, double nx, double ny, double inside, double outside, out double off)
         {
@@ -289,10 +322,10 @@ namespace Roomfire.Core
             {
                 double at = i * step - inside, v = At(p, w, h, x + nx * at, y + ny * at);
                 _profile[i] = v;
-                if (v < low) { low = v; lowAt = i; }
+                if (v < low) { low = v; lowAt = i; high = -1; } // the paper's white is what comes after the border's black
                 if (v > high) { high = v; highAt = i; }
             }
-            if (high - low < 20 || highAt <= lowAt) return false;
+            if (high - low < 20) return false;
             double half = (low + high) * 0.5;
             for (int i = lowAt + 1; i <= highAt; i++)
             {
@@ -334,8 +367,8 @@ namespace Roomfire.Core
 
         private static double At(byte[] p, int w, int h, double x, double y)
         {
+            if (!(x >= 0 && y >= 0 && x < w - 1 && y < h - 1)) return 128; // nor what is no number
             int x0 = (int)x, y0 = (int)y;
-            if (x < 0 || y < 0 || x0 >= w - 1 || y0 >= h - 1) return 128;
             double fx = x - x0, fy = y - y0;
             int i = y0 * w + x0;
             return (p[i] * (1 - fx) + p[i + 1] * fx) * (1 - fy) + (p[i + w] * (1 - fx) + p[i + w + 1] * fx) * fy;
@@ -354,9 +387,8 @@ namespace Roomfire.Core
                 for (int gy = 0; gy < Grid; gy++)
                     for (int gx = 0; gx < Grid; gx++)
                     {
-                        double u = from + width * (gx + 0.5) / Grid, v = from + width * (gy + 0.5) / Grid;
-                        double z = _h[6] * u + _h[7] * v + 1;
-                        _seen[gy * Grid + gx] = At(p, w, h, (_h[0] * u + _h[1] * v + _h[2]) / z, (_h[3] * u + _h[4] * v + _h[5]) / z);
+                        InPicture(from + width * (gx + 0.5) / Grid, from + width * (gy + 0.5) / Grid, out double x, out double y);
+                        _seen[gy * Grid + gx] = At(p, w, h, x, y);
                     }
                 Centre(_seen);
                 double match = 0;
@@ -378,6 +410,14 @@ namespace Roomfire.Core
             _h[0] = x1 - x0 + g * x1; _h[1] = x3 - x0 + k * x3; _h[2] = x0;
             _h[3] = y1 - y0 + g * y1; _h[4] = y3 - y0 + k * y3; _h[5] = y0;
             _h[6] = g; _h[7] = k;
+        }
+
+        /// <summary>Where a point of the unit square is in the picture, by the last <see cref="ToPicture"/>.</summary>
+        private void InPicture(double u, double v, out double x, out double y)
+        {
+            double z = _h[6] * u + _h[7] * v + 1;
+            x = (_h[0] * u + _h[1] * v + _h[2]) / z;
+            y = (_h[3] * u + _h[4] * v + _h[5]) / z;
         }
 
         /// <summary>Takes the mean out and makes the length 1, so that a product of two is their correlation.</summary>

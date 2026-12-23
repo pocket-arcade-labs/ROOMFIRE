@@ -158,7 +158,7 @@ namespace Roomfire.Tests.UiV2
                 case "code":
                     Layer("UI/MpHud", Color.white);
                     Set("mp-marker");
-                    Find("mp-marker-image").style.width = Find("mp-marker-image").style.height = 1015f; // 5.5 cm on the smallest iPhone, where it is all of the height
+                    Find("mp-marker-image").style.width = Find("mp-marker-image").style.height = _root.resolvedStyle.height * 0.94f; // MpHud.LargestCode, on a screen that is lower than 5.5 cm
                     Find("mp-marker-image").style.backgroundColor = Color.black;
                     Text("mp-marker-title", "SCAN TO JOIN");
                     Text("mp-marker-text", "In ROOMFIRE: Play with friends, then Join a room.");

@@ -4295,7 +4295,12 @@ Format: date — decision — why.
      - **The game looks for the sync code itself** (`MarkerFinder`, `MarkerPose`,
        `MarkerSight`), beside the phone's image tracking; whichever is sure first sets the
        origin. Several looks have to agree within 3 cm and 3 degrees. In the pictures made
-       here it is found up to 45 cm away in 640x480 and 60 cm in an iPhone's.
+       here it is found up to 45 cm away in 640x480 and 60 cm in an iPhone's, and from up to
+       60 degrees aside.
+     - **The codes have their true size.** Android's density for the layout is a rounded class,
+       and a sync code drawn too large looks nearer than it is, by as much. The size
+       now comes from the panel's own density (`ScreenDensity`), also where the phone shows
+       fewer pixels than its panel has.
      - **The host also says how its screen leans** (protocol 4). Both phones feel which way is
        down, so a guest whose camera is mounted the other way round notices and turns its
        pictures.

@@ -139,6 +139,25 @@ namespace Roomfire.Tests
             Assert.Less(turned / sure, 2.5);
         }
 
+        // From there it is much shallower in the picture than it is wide, and so is the border it is measured by.
+        [TestCase(0, 58)]
+        [TestCase(58, 0)]
+        [TestCase(-42, 44)]
+        public void TheMarkerIsFoundFromFarAsideToo(double yaw, double pitch)
+        {
+            _rng = new Random(5);
+            var finder = new MarkerFinder();
+            for (int i = 0; i < 2; i++)
+            {
+                var s = Take(960, 720, 750, 0.13, yaw, pitch, i * 97 + 7);
+                Assert.IsTrue(finder.Find(s.Luma, s.W, s.H), "not found");
+                Assert.IsTrue(MarkerPose.Solve(finder.X, finder.Y, s.F, s.F, s.Cx, s.Cy, Side, out var p));
+                double dx = p.Tx - s.T[0], dy = p.Ty - s.T[1], dz = p.Tz - s.T[2];
+                Assert.Less(Math.Sqrt(dx * dx + dy * dy + dz * dz), 0.004, "off by more than 4 mm");
+                Assert.Less(Math.Max(Angle(s.R, p.Rx, p.Ry, p.Rz), Angle(s.D, p.Dx, p.Dy, p.Dz)), 2, "turned the wrong way");
+            }
+        }
+
         [Test]
         public void NothingElseIsTakenForIt()
         {

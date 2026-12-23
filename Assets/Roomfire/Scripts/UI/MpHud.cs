@@ -457,17 +457,22 @@ namespace Roomfire.UI
             _markerIcon.Icon = icon;
             _markerTitle.text = title;
             _markerText.text = text;
-            float dpi = UnityEngine.Screen.dpi > 50f ? UnityEngine.Screen.dpi : FallbackDpi;
-            float pixels = widthMeters / 0.0254f * dpi;
+            float pixels = widthMeters / 0.0254f * Dpi;
             // Panel points per screen pixel, from the laid-out root (the panel scales to the reference width).
             float rootWidth = _doc.rootVisualElement.resolvedStyle.width;
             float pointsPerPixel = rootWidth > 1f && !float.IsNaN(rootWidth) ? rootWidth / Mathf.Max(1, UnityEngine.Screen.width) : 1f;
-            float size = Mathf.Min(pixels, UnityEngine.Screen.height * 0.94f) * pointsPerPixel;
+            float size = Mathf.Min(pixels, UnityEngine.Screen.height * LargestCode) * pointsPerPixel;
             _markerImage.style.width = size;
             _markerImage.style.height = size;
         }
 
+        /// <summary>A code takes at most this much of the screen's height: white has to stay round it.</summary>
+        public const float LargestCode = 0.94f;
+
         public void SetCodeText(string text) => _markerText.text = text;
+
+        /// <summary>The panel's own density where it is known: on Android Screen.dpi is a rounded class, and a code's size has to be right.</summary>
+        private static float Dpi => ScreenDensity.Dpi > 50f ? ScreenDensity.Dpi : FallbackDpi;
 
         /// <summary>The main lens is about this far from the screen's top end, and this far from its middle line (metres).</summary>
         private const float LensFromEnd = 0.025f, LensFromMiddle = 0.015f;
@@ -480,7 +485,7 @@ namespace Roomfire.UI
         /// </summary>
         public static Vector2 MarkerFromLens()
         {
-            float metres = 0.0254f / (UnityEngine.Screen.dpi > 50f ? UnityEngine.Screen.dpi : FallbackDpi);
+            float metres = 0.0254f / Dpi;
             float along = Mathf.Clamp(UnityEngine.Screen.width * metres * 0.5f - LensFromEnd, 0.02f, 0.06f);
             var lens = new Vector2(along, -LensFromMiddle) * (UnityEngine.Screen.orientation == ScreenOrientation.LandscapeRight ? 1f : -1f);
             var safe = UnityEngine.Screen.safeArea;
