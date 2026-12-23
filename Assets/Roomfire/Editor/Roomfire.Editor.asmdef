@@ -5,6 +5,7 @@
         "Roomfire.Core",
         "Roomfire.Runtime",
         "Unity.XR.ARFoundation",
+        "Unity.XR.ARCore.Editor",
         "Unity.XR.Management",
         "Unity.XR.Management.Editor",
         "Unity.RenderPipelines.Core.Runtime",

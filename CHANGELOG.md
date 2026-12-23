@@ -279,6 +279,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- The Play Store will offer the game to every ARCore phone, also to those that do not measure
+  depth; the game works without it.
 - An Android phone reads the code of a friend's room, and both phones find the sync code
   from about 30 cm; before, the first failed at any distance and the second needed the
   phones almost touching. ENLARGE shows the room's code across the whole screen, bright,

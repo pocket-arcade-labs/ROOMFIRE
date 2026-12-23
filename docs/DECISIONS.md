@@ -4397,3 +4397,10 @@ Format: date — decision — why.
        runs along the plate's lower edge, and only while a reload does.
      - The browser preview turns the dark alphas back, so it still shows the design.
      - Not seen on a phone yet.
+
+154. **2026-12-23 — Depth is optional on Android.** The ARCore plug-in declares the Depth API
+     as required unless told otherwise, and the Play Store then
+     [offers the game only to phones that have it](https://developers.google.com/ar/develop/unity-arf/depth/developer-guide).
+     The game uses it only to find a sofa or a cupboard that a shot meets; without it the
+     scanned planes answer (`SurfaceProbe`). `ProjectSetup.DepthIsOptional` says so. An APK
+     installed by hand was never affected.

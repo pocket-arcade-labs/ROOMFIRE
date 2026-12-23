@@ -7,6 +7,7 @@ using Roomfire.Weapons;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.SceneManagement;
+using UnityEditor.XR.ARCore;
 using UnityEditor.XR.Management;
 using UnityEditor.XR.Management.Metadata;
 using UnityEngine;
@@ -315,7 +316,25 @@ namespace Roomfire.EditorTools
             }
             Assign(perTarget, BuildTargetGroup.iOS, "UnityEngine.XR.ARKit.ARKitLoader");
             Assign(perTarget, BuildTargetGroup.Android, "UnityEngine.XR.ARCore.ARCoreLoader");
+            DepthIsOptional();
             AddDefine(NamedBuildTarget.iOS, ArKitLoaderDefine);
+        }
+
+        /// <summary>
+        /// Depth only helps a shot find the furniture (SurfaceProbe); without it the planes answer. The plug-in's
+        /// default is Required, which hides the game in the Play Store from every phone that has none (DECISIONS 154).
+        /// </summary>
+        private static void DepthIsOptional()
+        {
+            var settings = ARCoreSettings.currentSettings;
+            if (settings == null)
+            {
+                settings = ScriptableObject.CreateInstance<ARCoreSettings>();
+                AssetDatabase.CreateAsset(settings, "Assets/XR/ARCoreSettings.asset");
+                ARCoreSettings.currentSettings = settings;
+            }
+            settings.depth = ARCoreSettings.Requirement.Optional;
+            EditorUtility.SetDirty(settings);
         }
 
         /// <summary>
