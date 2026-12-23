@@ -4659,3 +4659,13 @@ Format: date — decision — why.
      mixes at on Android unless told otherwise, and it leaves nothing above 12 kHz. `ProjectSetup` sets the rate, for iOS
      as well. The size of the mixer's blocks stays, so each now lasts half as long. Reports differ on whether Android
      follows the setting: the sound track of the next clip from the virtual phone tells.
+
+172. **2026-12-23 — A video's sound stays with its picture.** The clip of the virtual phone had 20.5 s of picture and 14.6 s
+     of sound: that phone stands still for seconds, longer than the game keeps sound for the recorder.
+     - A recording puts its sound by counting samples, so after a gap all of it came too early, in the clip, in its 9:16
+       version and in a recap. `AudioTap` now gives as much as time has passed: what never came is silence. Up to a
+       quarter of a second may be on its way (`RecordingFormat.MissingSound`).
+     - The Android encoder counted nothing for sound it had to turn down. It does, as the iPhone's always did, and it
+       first makes room by taking the finished sound out.
+     - The walk on the virtual phone also has the 9:16 version made: the phone decodes its own clip and encodes it anew,
+       which is what a recap does.

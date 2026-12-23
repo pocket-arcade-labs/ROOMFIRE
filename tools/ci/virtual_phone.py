@@ -225,7 +225,7 @@ END = [
     ("LEAVE", 0.230, 0.382, "defend_leave"),
     ("LEAVE", 0.600, 0.590, "home_last"),
 ]
-REC, FIRE = (0.873, 0.099), (0.944, 0.872)
+REC, FIRE, VERTICAL = (0.873, 0.099), (0.944, 0.872), (0.742, 0.473)
 
 
 class Walk:
@@ -313,6 +313,25 @@ class Walk:
             self.wrong.append("no clip was written")
         for f in files[:1]:
             give("phone_clip.mp4", adb("exec-out", "cat", f))
+            self.upright(f[:-4] + "_9x16.mp4")
+
+    def upright(self, to):
+        """The same clip as 9:16: the phone's decoder reads it and the encoder writes it anew, as for a recap."""
+        press(*VERTICAL, self.sides)
+        t0, made = time.time(), b""
+        while b"moov" not in made and time.time() - t0 < 300:  # written last
+            time.sleep(5)
+            made = adb("exec-out", "cat", to)
+        done = b"moov" in made
+        print(f"the 9:16 version: {'made' if done else 'not made'} after {time.time() - t0:.0f} s, {len(made)} bytes", flush=True)
+        time.sleep(8)
+        self.show("share_upright")
+        self.last = look()
+        if done:
+            give("phone_clip_9x16.mp4", made)
+        else:
+            self.wrong.append("no 9:16 version of the clip was made")
+        alive(self.pid, "after the 9:16 version")
 
 
 def walk(pid, report):

@@ -1,4 +1,6 @@
+using System;
 using System.Threading;
+using Roomfire.Core;
 using UnityEngine;
 
 namespace Roomfire.Recording
@@ -6,7 +8,8 @@ namespace Roomfire.Recording
     /// <summary>
     /// Copies the mixed game audio off the audio thread. Lives next to the AudioListener;
     /// OnAudioFilterRead writes into a single-producer/single-consumer ring and the main thread
-    /// drains it into the encoder. No allocations after construction.
+    /// drains it into the encoder. What it gives is as long as the time since <see cref="Arm"/>, so that a video's
+    /// sound stays with its picture. No allocations after construction.
     /// </summary>
     [RequireComponent(typeof(AudioListener))]
     public sealed class AudioTap : MonoBehaviour
@@ -17,11 +20,13 @@ namespace Roomfire.Recording
         private int _capacity;
         private long _written; // samples (interleaved) written by the audio thread
         private long _read;    // samples consumed by the main thread
+        private long _given;   // samples given since it was armed, silence too
+        private long _silence; // of which so many are still to be given, before those in the ring
+        private double _since;
         private volatile bool _armed;
 
         public int SampleRate { get; private set; }
         public int Channels { get; private set; }
-        public long DroppedSamples { get; private set; }
 
         private void Awake()
         {
@@ -34,7 +39,8 @@ namespace Roomfire.Recording
         public void Arm()
         {
             Interlocked.Exchange(ref _read, Interlocked.Read(ref _written));
-            DroppedSamples = 0;
+            _given = _silence = 0;
+            _since = Time.realtimeSinceStartupAsDouble;
             _armed = true;
         }
 
@@ -69,25 +75,40 @@ namespace Roomfire.Recording
         /// <summary>
         /// Samples to drain now. The audio thread goes on adding to them, so whoever empties the tap takes this many and
         /// no more: where sound is mixed faster than it is played (a machine without a sound card), it is never empty.
+        /// Sound that never came, or that nobody took in time, is among them as silence.
         /// </summary>
-        public int Waiting => (int)System.Math.Min(Interlocked.Read(ref _written) - _read, _capacity);
+        public int Due()
+        {
+            long waiting = Math.Min(Interlocked.Read(ref _written) - _read, _capacity);
+            _silence += RecordingFormat.MissingSound(Time.realtimeSinceStartupAsDouble - _since, SampleRate, Channels, _given + _silence + waiting);
+            return (int)Math.Min(_silence + waiting, int.MaxValue);
+        }
 
         /// <summary>Copies up to dst.Length available samples (whole frames), and at most <paramref name="most"/>, into dst. Returns the count copied.</summary>
         public int Drain(float[] dst, int most)
         {
+            if (_silence > 0)
+            {
+                int still = (int)Math.Min(_silence, Math.Min(dst.Length, most));
+                still -= still % Channels;
+                Array.Clear(dst, 0, still);
+                _silence -= still;
+                _given += still;
+                return still;
+            }
             long w = Interlocked.Read(ref _written);
             long r = _read;
             long available = w - r;
             if (available > _capacity)
             {
-                DroppedSamples += available - _capacity;
                 r = w - _capacity;
                 available = _capacity;
             }
-            int count = (int)System.Math.Min(available, System.Math.Min(dst.Length, most));
+            int count = (int)Math.Min(available, Math.Min(dst.Length, most));
             count -= count % Channels;
             for (int i = 0; i < count; i++) dst[i] = _ring[(int)((r + i) % _capacity)];
             _read = r + count;
+            _given += count;
             return count;
         }
     }

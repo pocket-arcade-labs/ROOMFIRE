@@ -36,6 +36,20 @@ namespace Roomfire.Core
         public static int VideoBitrate(int width, int height) =>
             (long)width * height >= 1920L * 1080L ? 10_000_000 : 6_000_000;
 
+        /// <summary>Less than this may be missing from a recording's sound: blocks of it that are still on their way (s).</summary>
+        public const double SoundSlack = 0.25;
+
+        /// <summary>
+        /// How much silence a recording's sound needs after so many seconds, in samples of all channels, when it has
+        /// <paramref name="have"/> of them. Its place in the video is told by counting samples, so where some never came
+        /// (a hold-up, sound that was off for a moment) all that follows would be too early.
+        /// </summary>
+        public static long MissingSound(double seconds, int rate, int channels, long have)
+        {
+            long missing = (long)(seconds * rate) * channels - have;
+            return missing > SoundSlack * rate * channels ? missing - missing % channels : 0;
+        }
+
         /// <summary>
         /// Watermark safe zone as left, top, right and bottom edges in fractions of the frame. A tall
         /// frame keeps clear of what TikTok and Reels draw over a 1080 x 1920 video (status and tabs

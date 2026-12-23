@@ -19,6 +19,19 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void SoundThatNeverCameIsSilenceAndNotAShift()
+        {
+            // Ten seconds of stereo at 48 kHz, all but the last blocks: nothing is missing.
+            Assert.That(RecordingFormat.MissingSound(10.0, 48000, 2, 960_000), Is.EqualTo(0));
+            Assert.That(RecordingFormat.MissingSound(10.0, 48000, 2, 960_000 - 2 * 9_600), Is.EqualTo(0));
+            // Mixed ahead of time, as where there is no sound card.
+            Assert.That(RecordingFormat.MissingSound(10.0, 48000, 2, 2_000_000), Is.EqualTo(0));
+            // Two seconds held up: all of them, in whole pairs of left and right.
+            Assert.That(RecordingFormat.MissingSound(10.0, 48000, 2, 960_000 - 192_001), Is.EqualTo(192_000));
+            Assert.That(RecordingFormat.MissingSound(10.0, 48000, 1, 480_000 - 96_001), Is.EqualTo(96_001));
+        }
+
+        [Test]
         public void BitrateFollowsPixelCountNotWidth()
         {
             // The old width test gave a 1280 x 720 frame the full-HD rate.

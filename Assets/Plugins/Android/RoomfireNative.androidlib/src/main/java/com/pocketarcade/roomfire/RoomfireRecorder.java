@@ -93,7 +93,12 @@ public final class RoomfireRecorder {
         Worker wk = worker;
         if (state != RECORDING || wk == null || track < 0 || track >= wk.audioCodecs.length) return;
         Chunk c = wk.freeChunks.poll();
-        if (c == null) return;
+        if (c == null) { // the encoder is far behind: lost, and the next one says so
+            wk.lost[track] += count / wk.channels;
+            return;
+        }
+        c.lostBefore = wk.lost[track];
+        wk.lost[track] = 0;
         FloatBuffer fb = samples.order(ByteOrder.nativeOrder()).asFloatBuffer();
         int n = Math.min(count, c.pcm.length);
         for (int i = 0; i < n; i++) {
@@ -179,6 +184,7 @@ public final class RoomfireRecorder {
         final short[] pcm;
         int count;
         int track;
+        int lostBefore; // samples of each channel that came before it and were lost
         Chunk(int size) { pcm = new short[size]; }
     }
 
@@ -193,7 +199,8 @@ public final class RoomfireRecorder {
         final long segmentUs;
         final MediaCodec videoCodec;
         final MediaCodec[] audioCodecs;
-        final long[] audioFrames;
+        final long[] audioFrames; // so many samples of each channel came before: where the next one belongs in the video
+        final int[] lost = new int[MAX_TRACKS]; // on the game's thread alone
         final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         MediaFormat videoFormat;
         final MediaFormat[] audioFormats;
@@ -363,12 +370,20 @@ public final class RoomfireRecorder {
             lastVideoPts = f.pts;
         }
 
-        private void encodeAudio(Chunk c) {
+        private void encodeAudio(Chunk c) throws Exception {
             MediaCodec codec = audioCodecs[c.track];
+            audioFrames[c.track] += c.lostBefore;
             int offset = 0;
             while (offset < c.count) {
                 int index = codec.dequeueInputBuffer(TIMEOUT_US);
-                if (index < 0) return;
+                for (int waits = 0; index < 0 && waits < 20; waits++) { // it may wait for its own finished sound to be taken
+                    drainAudio(c.track, false);
+                    index = codec.dequeueInputBuffer(TIMEOUT_US);
+                }
+                if (index < 0) { // lost, but what follows keeps its place in the video
+                    audioFrames[c.track] += (c.count - offset) / channels;
+                    return;
+                }
                 ByteBuffer in = codec.getInputBuffer(index);
                 in.clear();
                 in.order(ByteOrder.nativeOrder());

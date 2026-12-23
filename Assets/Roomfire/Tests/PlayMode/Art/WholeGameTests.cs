@@ -635,7 +635,7 @@ namespace Roomfire.Tests.Art
             UiV2SnapshotTests.Print(file, clip.EncodeToPNG());
             Assert.AreEqual(16f / 9f, (float)frame.width / frame.height, 0.01f);
             var light = Read(_large, TextureFormat.RGBAHalf, true);
-            // Rows from the middle down, where nothing but the picture is; the clip is higher than the screen here.
+            // The lower four fifths of both: the watermark is above them.
             float seen = 0f, filmed = 0f;
             int n = 0;
             for (int i = 0; i < 400; i++)

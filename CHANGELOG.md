@@ -290,6 +290,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ### Fixed
 - Videos are as bright as the screen; clips and recaps came out nearly black. They also no longer show the
   game's buttons, cut off at the sides. The crosshair stays in them.
+- After a hold-up on a busy phone, a video's sound no longer runs ahead of its picture.
 - Android phones play the sounds at their full quality, not at half the rate.
 - A second run of Defend the Room no longer starts with the health and the score of the last one.
 - The game draws its picture on every Android phone. Where the GPU can not smooth edges with two
