@@ -485,6 +485,13 @@ namespace Roomfire
             Pause.Open(in options);
         }
 
+        // Back from a call or another app in the middle of a run: the phone has to find the room again first,
+        // so the run waits on the sheet for the player.
+        private void OnApplicationPause(bool paused)
+        {
+            if (!paused && Pve != null && Pve.IsPlaying) OpenPause();
+        }
+
         private void LeaveFromPause()
         {
             if (Mp != null && Mp.IsActive) Mp.LeaveMatch();

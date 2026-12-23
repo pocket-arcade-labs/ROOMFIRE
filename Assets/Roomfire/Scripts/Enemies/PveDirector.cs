@@ -40,6 +40,8 @@ namespace Roomfire.Enemies
         private int _shots, _shotHits, _lastWall = -1;
 
         public bool IsActive => _active;
+        /// <summary>A run is going on: past the room scan, and not over yet.</summary>
+        public bool IsPlaying => _active && !_over && _run.Phase != PvePhase.Idle;
         public event System.Action ExitRequested;
 
         public void Init(GameConfig config, ArRig rig, WeaponRig weapon, PveHud hud, RoomScanner scanner, PostMatchFlow postMatch, ImpactFx fx)

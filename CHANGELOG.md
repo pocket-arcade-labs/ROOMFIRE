@@ -299,6 +299,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - A long match no longer fills the phone with footage the recap does not need.
 - Wardens stay in front of your walls instead of flying through them to where no
   shot could reach them.
+- After a call or another app, a run of Defend the Room waits on the pause sheet
+  instead of going on while the phone still looks for the room.
 - After a phone was locked in a match its shots could miss for some seconds: the
   clock it shares with the host is set right at once now. While the host's phone
   does not answer, the others read so under the score.

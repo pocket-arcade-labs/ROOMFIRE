@@ -33,6 +33,8 @@ two clear walls. Note device, OS, build, room size and lighting.
 - [ ] Bastion 12 (13 per pellet, up from 12): with every pellet on target inside 2 m, a wave 4–5 Breacher takes one shot fewer from behind (4, was 5) and from the front (8, was 9); Skitters and Wardens need as many shots as before. Note whether the shotgun now feels too strong.
 - [ ] Run over shows wave, best, kills, score; NEW BEST only when beaten.
 - [ ] RUN OVER shows first; WATCH RECAP opens the share screen (progress, then the recap); PLAY AGAIN and MENU work.
+- [ ] Lock the phone in the middle of a wave and unlock it: the pause sheet is open and
+      the drones stand still until RESUME.
 
 ## Performance
 - [ ] Wave 8+ with 10 drones holds ≥ 30 fps (target 60); 10-minute run without throttling.
