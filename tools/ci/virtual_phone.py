@@ -78,14 +78,19 @@ def changed(before, after):
     return sum(abs(a - b) > 16 for a, b in zip(before[2], after[2])) / len(after[2])
 
 
-def settled(last, most=20):
+def settled(last, most=60, moving=20):
     """The screen once it is another one than before and stands still, or as it is after so many seconds. This GPU
-    needs up to a second for a frame."""
-    t0, now = time.time(), look()
+    needs up to a second for a frame, and the answer to a press can take it more than twenty. In play nothing stands
+    still: that is not waited for longer than "moving"."""
+    t0, other, now = time.time(), None, look()
     while time.time() - t0 < most:
         time.sleep(1)
         before, now = now, look()
-        if changed(last, now) >= LEADS and changed(before, now) < 0.002:
+        if changed(last, now) < LEADS:
+            other = None
+            continue
+        other = other or time.time()
+        if changed(before, now) < 0.002 or time.time() - other > moving:
             break
     return now
 
@@ -246,9 +251,10 @@ class Walk:
             if not to:
                 time.sleep(4)
                 break
+            t0 = time.time()
             now = settled(self.last)
             share = changed(self.last, now)
-            print(f"{what}, press {time_no}: {share:.1%} of the screen changed", flush=True)
+            print(f"{what}, press {time_no}: {share:.1%} of the screen changed in {time.time() - t0:.0f} s", flush=True)
             if share >= LEADS:
                 break
         if to:

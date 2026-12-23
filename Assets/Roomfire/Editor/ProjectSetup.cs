@@ -207,6 +207,7 @@ namespace Roomfire.EditorTools
             // While the microphone records, an iPhone plays the game through the ear speaker unless told otherwise.
             Switch(player, "Force IOS Speakers When Recording", true);
             SendsNothingToUnity(player);
+            SoundRate();
         }
 
         /// <summary>
@@ -223,6 +224,20 @@ namespace Roomfire.EditorTools
             Off(connect, "InsightsSettings.m_EngineDiagnosticsEnabled");
             Off(connect, "CrashReportingSettings.m_Enabled");
             Off(connect, "UnityAnalyticsSettings.m_Enabled");
+        }
+
+        /// <summary>
+        /// The sound files are 48 kHz, and so is what phones play. Left at 0 the engine mixes at 24 on Android, which
+        /// leaves nothing above 12 kHz of a shot, in play and in the videos (DECISIONS 171).
+        /// </summary>
+        private static void SoundRate()
+        {
+            var found = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/AudioManager.asset");
+            var audio = found.Length > 0 ? new SerializedObject(found[0]) : null;
+            var rate = audio?.FindProperty("m_SampleRate");
+            if (rate == null) { Debug.LogWarning("[ROOMFIRE] No setting for the sound's rate: Android plays at 24 kHz."); return; }
+            rate.intValue = 48000;
+            audio.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void Off(SerializedObject settings, string path) => Switch(settings, path, false);
