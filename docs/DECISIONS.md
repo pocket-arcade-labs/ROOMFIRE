@@ -4586,6 +4586,8 @@ Format: date — decision — why.
        Vulkan and Metal tell those apart. Unity's own ways (`Shader.WarmupAllShaders`, a recorded
        `GraphicsStateCollection`) would need a list made on each kind of phone and kept up to date by hand.
      - The marks' mesh has its final layout from the start; before, the first mark gave it another one.
+     - The engine test found one gap at its first run: a hole in the wall got its shapes only when it opened, and
+       the pieces it throws were on nothing before that. Both are held ready now.
      - Not included: the grey picture of a player who is out, which has to be switched on for the whole screen.
      - `WholeGameTests` lists the shader versions that play draws and the rehearsal did not. The editor there
        runs on OpenGL, which knows nothing of layouts, so how long the first shot takes is for a real phone:
@@ -4597,3 +4599,16 @@ Format: date — decision — why.
      The virtual phone of build #95 never gave the game the screen, so the engine waited until the time was up, and
      nothing told what was in front. The walk now switches off the "isn't responding" windows of the phone's own
      apps, says and shows what is in front, and asks for the screen again.
+
+167. **2026-12-23 — No AR, no mode: the game goes home and says so (amends 162).** The first walk through a
+     real APK on Android 16 showed what a player sees who turns Google's AR service down: the mode opened all the
+     same, without a room, and a line in another typeface lay over HOST A ROOM and JOIN A ROOM.
+     - `ArRig` notices that the session switched itself off and tells `GameRoot.NoRoom`: the mode is left, and a dialog
+       on the home screen offers the installation, or another try. Its button opens the same mode again, which has
+       Google's window come up again.
+     - Nobody is told that their phone cannot run AR. Google's check gives the same answer for a phone that is offline.
+     - The plain card of the start-up report is left with what happens while a session runs: camera access off, or no
+       picture in eight seconds. It counts only the time the game itself was in front, not minutes in the store.
+     - The virtual phone of 161 cannot have the service, so it would now end at that dialog. A test build that is
+       started with `roomfire.without_ar` goes on without a room after NOT NOW, and the walk goes through the lobby,
+       Cam Mode with a clip, and Defend the Room. A store build has no such switch.

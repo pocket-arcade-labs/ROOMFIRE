@@ -168,7 +168,7 @@ namespace Roomfire.Tests
             r.RequestSession();
             r.SetSecondsWithoutFrames(BootReport.ArStartTimeout);
             string n = r.Notice;
-            Assert.That(n, Does.Contain("no image"));
+            Assert.That(n, Does.Contain("no picture yet"));
             r.RecordError("spam", null);
             Assert.That(ReferenceEquals(n, r.Notice), Is.True);
         }
@@ -181,7 +181,7 @@ namespace Roomfire.Tests
             r.RequestSession();
             r.SetSecondsWithoutFrames(BootReport.ArStartTimeout + 1f);
             // Tracking without a camera image is still a black room.
-            Assert.That(r.Notice, Does.Contain("state: tracking"));
+            Assert.That(r.Notice, Does.Contain("no picture yet"));
             r.SetFrameArrived();
             Assert.That(r.Notice, Is.Null);
             StringAssert.Contains("camera frames arriving", r.Text);
@@ -208,8 +208,10 @@ namespace Roomfire.Tests
         {
             Assert.That(BootReport.ArNotice(ArStatus.None, CameraAccess.Unknown, false, 0f), Is.Null);
             Assert.That(BootReport.ArNotice(ArStatus.Ready, CameraAccess.Granted, false, 100f), Is.Null);
-            // The first camera mode offers to install Google's AR service; the first screen says nothing of it.
+            // A session that does not start is told on the home screen, not by this card (DECISIONS 167).
             Assert.That(BootReport.ArNotice(ArStatus.NeedsInstall, CameraAccess.Unknown, false, 0f), Is.Null);
+            Assert.That(BootReport.ArNotice(ArStatus.NeedsInstall, CameraAccess.Granted, true, 1f), Is.Null);
+            Assert.That(BootReport.ArNotice(ArStatus.Unsupported, CameraAccess.Granted, false, 100f), Is.Null);
             // Frames arrived (the host passes 0): no notice, whatever the tracking state.
             Assert.That(BootReport.ArNotice(ArStatus.SessionTracking, CameraAccess.Granted, true, 0f), Is.Null);
             Assert.That(BootReport.ArNotice(ArStatus.SessionInitializing, CameraAccess.Granted, true, 0f), Is.Null);
@@ -218,27 +220,45 @@ namespace Roomfire.Tests
         [Test]
         public void NoticesForEveryWayARCanFail()
         {
-            Assert.That(BootReport.ArNotice(ArStatus.Unsupported, CameraAccess.Unknown, false, 0f), Does.Contain("cannot run AR"));
-            Assert.That(BootReport.ArNotice(ArStatus.NeedsInstall, CameraAccess.Granted, true, 0f), Does.Contain("Google Play Services for AR"));
             Assert.That(BootReport.ArNotice(ArStatus.Ready, CameraAccess.Denied, true, 0f), Does.Contain("Camera access is off"));
             // Denied before any camera mode: the menu says nothing yet.
             Assert.That(BootReport.ArNotice(ArStatus.Ready, CameraAccess.Denied, false, 0f), Is.Null);
             Assert.That(BootReport.ArNotice(ArStatus.Ready, CameraAccess.Granted, true, BootReport.ArStartTimeout - 0.1f), Is.Null);
-            Assert.That(BootReport.ArNotice(ArStatus.Ready, CameraAccess.Granted, true, BootReport.ArStartTimeout), Does.Contain("state: ready"));
+            Assert.That(BootReport.ArNotice(ArStatus.Ready, CameraAccess.Granted, true, BootReport.ArStartTimeout), Does.Contain("no picture yet"));
+            // Only a test build points a person to our own papers.
+            Assert.That(BootReport.ArNotice(ArStatus.Ready, CameraAccess.Granted, true, BootReport.ArStartTimeout), Does.Not.Contain("docs/"));
+            Assert.That(BootReport.ArNotice(ArStatus.Ready, CameraAccess.Granted, true, BootReport.ArStartTimeout, true), Does.Contain("state: ready"));
         }
 
         [Test]
         public void ATappedNoticeStaysAwayUntilItChanges()
         {
             var r = new BootReport();
-            r.SetAr(ArStatus.NeedsInstall);
+            r.SetAr(ArStatus.Ready);
+            r.SetSecondsWithoutFrames(BootReport.ArStartTimeout);
             Assert.That(r.Notice, Is.Null);
             r.RequestSession();
-            Assert.That(r.Notice, Is.Not.Null);
+            Assert.That(r.Notice, Does.Contain("no picture yet"));
             r.DismissNotice();
             Assert.That(r.Notice, Is.Null);
-            r.SetAr(ArStatus.Unsupported);
-            Assert.That(r.Notice, Does.Contain("cannot run AR"));
+            r.SetCamera(CameraAccess.Denied);
+            Assert.That(r.Notice, Does.Contain("Camera access is off"));
+        }
+
+        [Test]
+        public void ASessionThatDidNotStartLeavesNoNotice()
+        {
+            var r = new BootReport();
+            r.SetAr(ArStatus.Ready);
+            r.RequestSession();
+            r.SetSecondsWithoutFrames(BootReport.ArStartTimeout);
+            Assert.That(r.Notice, Is.Not.Null);
+            r.DropSession();
+            Assert.That(r.Notice, Is.Null);
+            StringAssert.Contains("session not started", r.Text);
+            // Asked for once more, the wait starts at zero.
+            r.RequestSession();
+            Assert.That(r.Notice, Is.Null);
         }
 
         // Build #9 on device: three stages failed and the overlay named them run together and showed

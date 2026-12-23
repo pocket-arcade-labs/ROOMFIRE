@@ -154,7 +154,7 @@ namespace Roomfire.Core
                 if (_noticeVersion != _arVersion)
                 {
                     _noticeVersion = _arVersion;
-                    string n = ArNotice(Ar, Camera, SessionRequested, FramesArrived ? 0f : SecondsWithoutFrames);
+                    string n = ArNotice(Ar, Camera, SessionRequested, FramesArrived ? 0f : SecondsWithoutFrames, Verbose);
                     _notice = n == _dismissedNotice ? null : n;
                 }
                 return _notice;
@@ -328,6 +328,15 @@ namespace Roomfire.Core
 
         public void RequestSession() { if (!SessionRequested) { SessionRequested = true; ArChanged(); } }
 
+        /// <summary>The session that was asked for did not start and is off again.</summary>
+        public void DropSession()
+        {
+            if (!SessionRequested) return;
+            SessionRequested = false;
+            SecondsWithoutFrames = 0f;
+            ArChanged();
+        }
+
         /// <summary>The AR camera delivered a frame (the host reports only the first).</summary>
         public void SetFrameArrived() { if (!FramesArrived) { FramesArrived = true; ArChanged(); } }
 
@@ -365,22 +374,19 @@ namespace Roomfire.Core
             ArChanged();
         }
 
-        /// <summary>The message for the player when AR cannot show the room, or null when nothing is wrong.</summary>
+        /// <summary>
+        /// The message for the player when AR cannot show the room, or null when nothing is wrong. A session that does
+        /// not start at all is not told here but on the home screen (GameRoot.NoRoom, DECISIONS 167).
+        /// </summary>
         /// <param name="secondsWithoutFrames">Seconds since the session started with no camera frame yet (0 once one arrived).</param>
-        public static string ArNotice(ArStatus ar, CameraAccess camera, bool sessionRequested, float secondsWithoutFrames)
+        public static string ArNotice(ArStatus ar, CameraAccess camera, bool sessionRequested, float secondsWithoutFrames, bool verbose = false)
         {
-            if (ar == ArStatus.Unsupported)
-                return "This phone cannot run AR (ARKit or ARCore is not supported), so ROOMFIRE cannot show your room.";
-            // Nothing before the first camera mode: opening one has Google's own window offer the installation.
-            if (ar == ArStatus.NeedsInstall)
-                return sessionRequested ? "ROOMFIRE needs Google Play Services for AR to see your room. Install or update it in the Play Store, then go back and open the mode again." : null;
-            if (ar == ArStatus.Installing)
-                return "Installing Google Play Services for AR...";
             if (!sessionRequested) return null;
             if (camera == CameraAccess.Denied)
                 return "Camera access is off, so the room cannot be shown. Turn on Camera for ROOMFIRE in the phone's Settings.";
             if (secondsWithoutFrames >= ArStartTimeout)
-                return "The AR camera has sent no image yet (state: " + Name(ar) + "). Close ROOMFIRE and open it again; if it stays black, see docs/playtest/device-logs.md.";
+                return "The camera has sent no picture yet. Close ROOMFIRE and open it again." +
+                       (verbose ? " (AR state: " + Name(ar) + ". If it stays black: docs/playtest/device-logs.md)" : "");
             return null;
         }
 

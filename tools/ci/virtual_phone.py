@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Starts the game's APK on a virtual Android phone and walks through its menus (phone.yml, DECISIONS 161 and 162).
+"""Starts the game's APK on a virtual Android phone and walks through it (phone.yml, DECISIONS 161, 162 and 167).
 
 The Unity tests play the game inside the editor. This starts the very APK a player installs: the built code,
 the packed files, the Android side, a GPU that offers no more than it must, a screen with a camera hole, the phone's
 own video encoder. There is no AR service, so the room itself can not be tested here; what the game says then, can.
+After that the modes open without a room, which only a test build started with WITHOUT_AR does.
 It fails when the app does not install or start, closes by itself, logs an error, leaves for another app, writes no
 clip, or when a press leads nowhere.
 
@@ -19,12 +20,14 @@ import time
 
 PACKAGE = "com.pocketarcade.roomfire"
 ACTIVITY = PACKAGE + "/com.unity3d.player.UnityPlayerGameActivity"
+WITHOUT_AR = ("--ez", "roomfire.without_ar", "true")  # GameRoot.AskedToGoWithout
 STARTED = "Boot report after start-up"
 READY = "[ROOMFIRE] Rehearsed"  # everything that may appear in play was drawn once (DECISIONS 165)
 FATAL = re.compile(r"FATAL EXCEPTION|Fatal signal|CHECK failed|Force finishing activity|ANR in ")
 # The one error a build that is right logs here: the AR package's own, when its session finds no AR service.
 NO_AR = re.compile(r"SessionSubsystem failed to start\. Disabling")
-FRAME = re.compile(r"^\s*(at )?[\w.<>`/+|]+[:.][\w.<>`|]+\s*\(.*\)|^\[ line|^\(Filename")
+# A line of a stack trace; the log cuts a long one off anywhere.
+FRAME = re.compile(r"^\s*(at )?[\w.<>`/+|]+[:.][\w.<>`|]+\s*\(|^\s*(at )?[\w.<>`/+|:]+$|^\[ line|^\(Filename")
 CHUNK = 8000
 LEADS = 0.02  # a press that changes less of the screen leads nowhere
 START = 420  # seconds: it needs about 260 here, most of them for the shaders
@@ -122,9 +125,18 @@ def press(x, y, sides=(0.0, 0.0), held=500):
 
 
 def front():
-    """Whose window takes the presses now."""
-    found = re.findall(r"mCurrentFocus=Window\{\S+ \S+ ([^\s/}]+)", shell("dumpsys", "window"))
+    """Whose window takes the presses now: the app, and which of its screens."""
+    found = re.findall(r"mCurrentFocus=Window\{\S+ \S+ ([^\s}]+)", shell("dumpsys", "window"))
     return found[-1] if found else "nothing"
+
+
+def app(window):
+    return window.split("/")[0]
+
+
+def googles(window):
+    """Google's offer of its AR service is a screen of its own inside the game's app."""
+    return app(window) == PACKAGE and "/" in window and window != ACTIVITY
 
 
 def alive(pid, when):
@@ -132,7 +144,7 @@ def alive(pid, when):
     if now != pid:
         raise Failed(f"the game closed by itself {when} (process {pid}, now {now or 'none'})")
     first = front()
-    if first not in (PACKAGE, "nothing"):
+    if app(first) not in (PACKAGE, "nothing"):
         raise Failed(f"{first} is in front of the game {when}")
 
 
@@ -140,7 +152,7 @@ def start():
     """Starts the game and waits for its own start-up report; returns the process and the report."""
     adb("logcat", "-G", "8M")
     adb("logcat", "-c")
-    print(shell("am", "start", "-W", "-n", ACTIVITY), flush=True)
+    print(shell("am", "start", "-W", "-n", ACTIVITY, *WITHOUT_AR), flush=True)
     t0, pid, asked = time.time(), "", 0
     while time.time() - t0 < START:
         time.sleep(3)
@@ -155,13 +167,13 @@ def start():
             print(f"== everything process {pid} said\n" + "\n".join(line[-260:] for line in log("--pid=" + pid).splitlines()[-70:]), flush=True)
             raise Failed("the game closed by itself while it started")
         # The engine waits for as long as another window has the focus. Build #95's phone never gave it.
-        if time.time() - t0 > 30 * (asked + 1) and front() != PACKAGE:
+        if time.time() - t0 > 30 * (asked + 1) and app(front()) != PACKAGE:
             asked += 1
             print(f"after {time.time() - t0:.0f} s {front()} has the focus, not the game", flush=True)
             if asked == 1:
                 picture("phone_00_in_front")
             shell("cmd", "statusbar", "collapse")
-            shell("am", "start", "-n", ACTIVITY)
+            shell("am", "start", "-n", ACTIVITY, *WITHOUT_AR)
     raise Failed(f"no start-up report in {START} seconds")
 
 
@@ -175,6 +187,15 @@ MENUS = [
     ("CHANGE WEAPON", 0.411, 0.257, "armoury"),
     ("TALLOW DMR", 0.085, 0.700, "armoury_other"),
     ("EQUIP", 0.867, 0.868, "home_other"),
+]
+# There is no AR service: the first mode has Google's own window offer it. Turned down, the game is on its home
+# screen again, says so, and offers it once more.
+OFFERS = [
+    ("PLAY WITH FRIENDS", 0.755, 0.290, "no_ar"),
+    ("INSTALL", 0.610, 0.585, "no_ar_again"),
+]
+FRIENDS = [
+    ("NOT NOW", 0.365, 0.585, "home_without_ar"),
     ("PLAY WITH FRIENDS", 0.755, 0.290, "friends"),
     ("HOST A ROOM", 0.255, 0.562, "lobby"),
     ("CHANGE MODE", 0.843, 0.375, "modes"),
@@ -184,17 +205,20 @@ MENUS = [
     ("LEAVE", 0.600, 0.590, None),
     ("BACK", None, None, "home_after"),
 ]
-# There is no AR service: Google's own window offers it, the game says why no room is seen, and offers it again.
-CAM = [
-    ("CAM MODE", 0.755, 0.823, "cam"),
-    ("BACK", None, None, "cam_without_ar"),
-]
+CAM = [("CAM MODE", 0.755, 0.823, "cam")]
 AFTER = [
     ("BACK", None, None, "cam_after_clip"),
     ("the pause button", 0.954, 0.099, "cam_menu"),
     ("LEAVE", 0.230, 0.382, "cam_leave"),
+    ("LEAVE", 0.600, 0.590, "home_after_cam"),
+    ("DEFEND THE ROOM", 0.755, 0.557, "scan"),
+    ("START NOW", 0.500, 0.858, "defend"),
+]
+# Back opens the menu in play, too. No wall is known here, so the drones come out of the floor.
+END = [
+    ("BACK", None, None, "defend_menu"),
+    ("LEAVE", 0.230, 0.382, "defend_leave"),
     ("LEAVE", 0.600, 0.590, "home_last"),
-    ("CAM MODE", 0.755, 0.823, "cam_again"),
 ]
 REC, FIRE = (0.873, 0.099), (0.944, 0.872)
 
@@ -234,6 +258,32 @@ class Walk:
                 self.wrong.append(f"{what} leads nowhere")
         alive(self.pid, "after " + what)
 
+    def offer(self, what, x, y, to):
+        """A press that has Google offer its AR service, which the phone's back button turns down."""
+        for time_no in (1, 2):
+            press(x, y, self.sides)
+            t0 = time.time()
+            while not googles(front()) and time.time() - t0 < 40:
+                time.sleep(2)
+            print(f"{what}, press {time_no}: {front()} is in front after {time.time() - t0:.0f} s", flush=True)
+            if googles(front()):
+                break
+        else:
+            self.show("no_offer")
+            self.last = look()
+            self.wrong.append(f"{what}: Google does not offer its AR service")
+            return
+        time.sleep(3)
+        self.show("google")
+        seen = look()
+        shell("input", "keyevent", "KEYCODE_BACK")
+        t0 = time.time()
+        while googles(front()) and time.time() - t0 < 40:
+            time.sleep(2)
+        self.last = settled(seen)
+        self.show(to)
+        alive(self.pid, "after " + what)
+
     def clip(self):
         """Films a few seconds and a shot, with the phone's own video encoder. The file goes into the log too: its
         colours, its shape and its sound are to be looked at."""
@@ -263,10 +313,19 @@ def walk(pid, report):
     print("== the game's own start-up report")
     print("\n".join(line.split("): ", 1)[-1][:200] for line in report.splitlines()[:24]), flush=True)
     w = Walk(pid)
-    for step in MENUS + CAM:
+    for step in MENUS:
+        w.go(*step)
+    for step in OFFERS:
+        w.offer(*step)
+    for step in FRIENDS + CAM:
         w.go(*step)
     w.clip()
     for step in AFTER:
+        w.go(*step)
+    press(*FIRE, w.sides, held=20000)
+    w.show("defend_later")
+    w.last = look()
+    for step in END:
         w.go(*step)
     return w.wrong + errors()
 
@@ -301,7 +360,7 @@ def main():
                         if READY in line or "[ROOMFIRE] Picture at" in line), flush=True)
         if wrong:
             raise Failed("; ".join(wrong))
-        print("OK: the game starts and its menus work")
+        print("OK: the game starts, its menus work, and it can be played")
     except Failed as e:
         print("in front at the end:", front(), flush=True)
         picture("phone_99_at_the_end")

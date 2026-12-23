@@ -57,9 +57,22 @@ namespace Roomfire.CameraRig
         /// <summary>It knows this moment, not from a guess (<see cref="RoomSense.GraceSeconds"/>).</summary>
         public bool SeesRoom => !SessionStarted || ARSession.state == ARSessionState.SessionTracking;
 
+        /// <summary>
+        /// The session that was asked for did not start: Google's AR service is missing and was not installed, or this phone
+        /// cannot run AR. It is off again; <see cref="StartSession"/> tries anew.
+        /// </summary>
+        public event System.Action NoSession;
+
         private void Update()
         {
             if (!SessionStarted) return;
+            if (!Session.enabled) // it switches itself off when it cannot start
+            {
+                StopSession();
+                Roomfire.BootDiagnostics.SessionDropped();
+                NoSession?.Invoke();
+                return;
+            }
             var why = Why;
             Sense.Tick(ARSession.state == ARSessionState.SessionTracking,
                 why == NotTrackingReason.Initializing || why == NotTrackingReason.Relocalizing || why == NotTrackingReason.CameraUnavailable,
@@ -101,17 +114,21 @@ namespace Roomfire.CameraRig
         /// <summary>The AR session runs (camera mode entered with camera access).</summary>
         public bool SessionStarted => _sessionGo != null && _sessionGo.activeSelf;
 
+        private void StopSession()
+        {
+            foreach (var part in _sessionParts)
+                if (part != null) part.enabled = false;
+            _sessionGo.SetActive(false);
+        }
+
         /// <summary>
-        /// Starts the AR session; call after camera access is granted. Idempotent. A session that could not start has
-        /// switched itself off (Google's AR service is missing, and was not installed): then all of it starts anew,
-        /// which offers the installation again.
+        /// Starts the AR session; call after camera access is granted. Idempotent while it runs. Where Google's AR
+        /// service is missing or too old, Google's own window offers it first; refused, <see cref="NoSession"/> says so.
         /// </summary>
         public void StartSession()
         {
             if (_sessionGo == null || (_sessionGo.activeSelf && Session.enabled)) return;
-            foreach (var part in _sessionParts)
-                if (part != null) part.enabled = false;
-            _sessionGo.SetActive(false);
+            StopSession();
             Session.enabled = true;
             _sessionGo.SetActive(true);
             foreach (var part in _sessionParts)

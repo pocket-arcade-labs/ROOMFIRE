@@ -215,8 +215,8 @@ namespace Roomfire.UI.V2
 
     /// <summary>
     /// Dialog: 760 wide on the focus scrim, title 48, body 32. CANCEL is tertiary on the left, the
-    /// action on the right. Only for irreversible actions; the destructive action is a secondary with
-    /// the warn icon, never a danger fill.
+    /// action on the right. For irreversible actions, and for a mode that could not open (RfMenu.SayNoAr); the
+    /// destructive action is a secondary with the warn icon, never a danger fill.
     /// </summary>
     [UxmlElement]
     public partial class RfDialog : VisualElement

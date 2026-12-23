@@ -23,9 +23,10 @@ namespace Roomfire
     /// CiBuild for non-release runs) show the full panel for any boot error; release builds show a
     /// one-line banner, and only for exceptions or failed stages. Three fingers held for two seconds
     /// hide or bring the panel back (not while the in-game HUD shows, where three fingers are play);
-    /// ROOMFIRE_BOOT_OVERLAY keeps it on from the start. When AR cannot show the room (unsupported,
-    /// needs install, camera denied, no camera frame 8 s after starting) a message card says so over
-    /// the game until tapped away. Once booted nothing here allocates per frame.
+    /// ROOMFIRE_BOOT_OVERLAY keeps it on from the start. When a running AR session cannot show the room
+    /// (camera denied, no camera frame in 8 s) a message card says so over the game until tapped away; a
+    /// session that does not start is told on the home screen (GameRoot.NoRoom). Once booted nothing here
+    /// allocates per frame.
     /// </summary>
     [DefaultExecutionOrder(-200)]
     public sealed class BootDiagnostics : MonoBehaviour
@@ -43,7 +44,7 @@ namespace Roomfire
         private float _pressHeld;
         private bool _pressLatched;
         private float _nextPermissionPoll;
-        private float _sessionRequestedAt = -1f;
+        private float _withoutFrames;
         private float _firstFrameAt = -1f;
         private static bool _gameHudShowing;
         private static bool _countingFrames;
@@ -227,13 +228,16 @@ namespace Roomfire
         {
             Pending.RequestSession();
             ReportXr();
-            if (_instance != null) _instance._sessionRequestedAt = Time.realtimeSinceStartup;
+            if (_instance != null) _instance._withoutFrames = 0f;
             if (cameraManager != null && _cameraManager == null && !Pending.FramesArrived)
             {
                 _cameraManager = cameraManager;
                 _cameraManager.frameReceived += OnCameraFrameHandler;
             }
         }
+
+        /// <summary>The session did not start and is off again.</summary>
+        public static void SessionDropped() => Pending.DropSession();
 
         private static void OnCameraFrame(ARCameraFrameEventArgs args)
         {
@@ -254,8 +258,12 @@ namespace Roomfire
             float now = Time.realtimeSinceStartup;
             if (_firstFrameAt < 0f) _firstFrameAt = now;
 
-            if (Pending.SessionRequested && !Pending.FramesArrived && _sessionRequestedAt >= 0f)
-                Pending.SetSecondsWithoutFrames(now - _sessionRequestedAt);
+            // Only what the game itself has waited: Google's window and the Play Store may lie over it for minutes.
+            if (Pending.SessionRequested && !Pending.FramesArrived)
+            {
+                _withoutFrames += Mathf.Min(Time.unscaledDeltaTime, 0.5f);
+                Pending.SetSecondsWithoutFrames(_withoutFrames);
+            }
 
             // Without a render pipeline nothing reports rendered frames; count Update frames instead.
             if (Pending.UiLaidOut && !Pending.Settled && GraphicsSettings.currentRenderPipeline == null)

@@ -137,6 +137,14 @@ namespace Roomfire.Tests.UiV2
                     Look("guest" + at, size, draws, defects);
                     _menu.Show(RfMenu.Home);
                     yield return Settle();
+                    foreach (bool install in new[] { true, false })
+                    {
+                        _menu.SayNoAr(install, () => { });
+                        yield return Settle();
+                        Look((install ? "no_ar" : "ar_failed") + at, size, draws, defects, _menu.Shell.Root.Q<RfDialog>());
+                        _menu.Shell.CloseOverlay();
+                        yield return Settle();
+                    }
                     foreach (var id in new[] { RfMenu.Modes, RfMenu.Armoury, RfMenu.Settings, RfMenu.Licences })
                     {
                         _menu.Shell.Push(id);
@@ -168,10 +176,10 @@ namespace Roomfire.Tests.UiV2
             Assert.IsEmpty(defects, "menu screens with defects:\n" + string.Join("\n", defects));
         }
 
-        private void Look(string id, Vector2Int size, bool draws, List<string> defects)
+        private void Look(string id, Vector2Int size, bool draws, List<string> defects, VisualElement over = null)
         {
             string file = "menu_" + id + "_" + size.x + "x" + size.y + ".png";
-            var screen = _menu.Shell.Current;
+            var screen = over ?? _menu.Shell.Current;
             foreach (var d in UiV2SnapshotTests.CutItems(screen)) defects.Add(file + ": " + d);
             foreach (var d in UiV2SnapshotTests.OverlappingControls(screen)) defects.Add(file + ": " + d);
             foreach (var d in UiV2SnapshotTests.SpilledTexts(screen)) defects.Add(file + ": " + d);
@@ -422,6 +430,30 @@ namespace Roomfire.Tests.UiV2
             Assert.AreEqual(2, on);
             Assert.IsNull(_menu.Shell.Stack.TopOverlay, "nothing to ask about");
             Assert.AreEqual(0, left);
+        }
+
+        [UnityTest]
+        public IEnumerator WithoutArTheModeIsOfferedAgain()
+        {
+            yield return Open(UiV2SnapshotTests.Sizes[0]);
+            int again = 0, notNow = 0;
+            _menu.Show(RfMenu.Home);
+            _menu.SayNoAr(true, () => again++, () => notNow++); // at once, as the game does
+            yield return Settle();
+            Assert.AreEqual(RfMenu.NoAr, _menu.Shell.Stack.TopOverlay, "the home screen came and took the dialog away");
+            var go = _menu.Shell.Root.Q<RfDialog>().Query<RfButton>().Where(b => b.Text == RfStrings.Get("menu.ar.install_action")).First();
+            UiV2ShellTests.Tap(go);
+            Assert.AreEqual(1, again);
+            Assert.AreEqual(0, notNow);
+            Assert.IsNull(_menu.Shell.Stack.TopOverlay);
+            yield return Settle();
+            _menu.SayNoAr(true, () => again++, () => notNow++);
+            yield return Settle();
+            Assert.IsTrue(_menu.Shell.HandleBack(), "back turns it down");
+            Assert.AreEqual(1, again);
+            Assert.AreEqual(1, notNow);
+            Assert.IsNull(_menu.Shell.Stack.TopOverlay);
+            Assert.AreEqual(RfMenu.Home, _menu.Current);
         }
 
         [UnityTest]

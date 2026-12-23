@@ -74,7 +74,8 @@ namespace Roomfire
             Stage("AR rig", () =>
             {
                 Rig = ArRig.Create(transform);
-                // Availability only (no camera, no prompt): an unsupported phone is told so at once.
+                Rig.NoSession += NoRoom;
+                // Availability only (no camera, no prompt), for the start-up report and for what NoRoom says.
                 if (Rig.IsAr) StartCoroutine(ARSession.CheckAvailability());
             });
             Stage("sounds", () =>
@@ -304,20 +305,51 @@ namespace Roomfire
         }
 
         private bool _cameraDenied;
+        private System.Action _mode; // opens the mode the player chose last
+        private bool _withoutAr;
 
-        private void OnEnable() => ARSession.stateChanged += OnArStateChanged;
-
-        private void OnDisable() => ARSession.stateChanged -= OnArStateChanged;
-
-        private void OnArStateChanged(ARSessionStateChangedEventArgs e)
+        /// <summary>
+        /// The AR session did not start, and no mode can do without the room: back to the home screen, which says so
+        /// and opens the mode again if the player wants to (DECISIONS 167). A phone that is offline and lacks Google's
+        /// service reports the same as one that cannot run AR at all, so nobody is told the latter for certain.
+        /// </summary>
+        internal void NoRoom()
         {
             if (Hud == null) return;
-            if (e.state == ARSessionState.Unsupported)
-                Hud.ShowToast("This phone does not support AR tracking", 6f);
+            bool install = ARSession.state is ARSessionState.NeedsInstall or ARSessionState.Installing;
+            ShowMenu();
+            if (Hud.MenuView != null && Hud.MenuView.Showing)
+                Hud.MenuView.Menu.SayNoAr(install, _mode ?? EnterCamMode, () => _withoutAr = AskedToGoWithout());
+            else
+                Hud.ShowToast(RfStrings.Get(install ? "menu.ar.install_body" : "menu.ar.failed_body"), 6f);
+        }
+
+        /// <summary>
+        /// The cloud's virtual phone cannot have Google's service. In a test build started with this extra
+        /// (tools/ci/virtual_phone.py), NOT NOW means that modes open without a room, so that the rest of the game
+        /// can be walked through there. A store build does not know it.
+        /// </summary>
+        private static bool AskedToGoWithout()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR && ROOMFIRE_BOOT_DIAGNOSTICS
+            try
+            {
+                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+                using var intent = activity.Call<AndroidJavaObject>("getIntent");
+                return intent.Call<bool>("getBooleanExtra", "roomfire.without_ar", false);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[ROOMFIRE] What the game was started with cannot be read: " + e.Message);
+            }
+#endif
+            return false;
         }
 
         private void EnterCamMode()
         {
+            _mode = EnterCamMode;
             if (_cameraDenied && !CameraPermission.Granted)
             {
                 CameraPermission.OpenSettings();
@@ -339,7 +371,7 @@ namespace Roomfire
         {
             _cameraDenied = !granted;
             BootDiagnostics.CameraAnswered(granted);
-            if (granted && Rig != null) Rig.StartSession();
+            if (granted && Rig != null && !_withoutAr) Rig.StartSession();
         }
 
         /// <summary>A mode did not start in this boot (its stage failed); the boot overlay has the reason.</summary>
@@ -397,6 +429,7 @@ namespace Roomfire
 
         private void EnterPve()
         {
+            _mode = EnterPve;
             if (_cameraDenied && !CameraPermission.Granted)
             {
                 CameraPermission.OpenSettings();
@@ -425,6 +458,7 @@ namespace Roomfire
 
         private void EnterMp()
         {
+            _mode = EnterMp;
             if (_cameraDenied && !CameraPermission.Granted)
             {
                 CameraPermission.OpenSettings();

@@ -83,6 +83,8 @@ namespace Roomfire.UI.V2
     {
         public const string Safety = "safety", Home = "home", Friends = "friends", Scan = "scan", Lobby = "lobby", Bases = "bases",
             Modes = "modes", Armoury = "armoury", Settings = "settings", Licences = "licences", Pause = "pause", Results = "results";
+        /// <summary>The dialog of <see cref="SayNoAr"/>.</summary>
+        public const string NoAr = "no-ar";
 
         private readonly VisualElement _host;
         public RfShell Shell { get; }
@@ -216,6 +218,27 @@ namespace Roomfire.UI.V2
             };
             d.confirmed += () => Raise("leave-room");
             Shell.ShowDialog("leave-room", d);
+        }
+
+        /// <summary>
+        /// The mode that was opened cannot see the room: Google's AR service is missing (<paramref name="install"/>), or AR
+        /// did not start for another reason. <paramref name="again"/> opens the mode once more, and Google offers its
+        /// service once more; <paramref name="notNow"/> runs when the player turns that down.
+        /// </summary>
+        public void SayNoAr(bool install, Action again, Action notNow = null)
+        {
+            var d = new RfDialog
+            {
+                Title = RfStrings.Get(install ? "menu.ar.install_title" : "menu.ar.failed_title"),
+                Body = RfStrings.Get(install ? "menu.ar.install_body" : "menu.ar.failed_body"),
+                Action = RfStrings.Get(install ? "menu.ar.install_action" : "menu.ar.failed_action"),
+                Cancel = RfStrings.Get("menu.ar.not_now"),
+                ActionKind = RfActionKind.Primary,
+                CloseOnConfirm = true,
+            };
+            d.confirmed += again;
+            d.cancelled += notNow;
+            Shell.ShowDialog(NoAr, d);
         }
     }
 

@@ -15,9 +15,11 @@ camera permission and the first error. Take a screenshot of it and send it.
 - Hold **three fingers** on the screen for **two seconds** to bring it back
   (or hide it again). This does not work during a fight, where three fingers
   are fire, aim and move; use it from the menu.
-- If AR cannot show your room (phone not supported, Google Play Services for AR
-  missing, camera access off, or the camera never starting) a message card says
+- If camera access is off, or the camera sends no picture, a message card says
   so. Tap anywhere to close it.
+- If AR does not start at all (Google Play Services for AR missing, no internet
+  to check for it, or a phone that cannot run AR), the game goes back to its home
+  screen and says so there, with a button that tries again.
 
 ## Performance and light log (no computer needed)
 

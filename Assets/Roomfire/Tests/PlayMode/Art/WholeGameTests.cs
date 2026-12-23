@@ -230,6 +230,14 @@ namespace Roomfire.Tests.Art
             yield return At(RfMenu.Pause);
             yield return Back();
             yield return InPlay();
+
+            // On a phone where AR does not start: home again, which says so and opens the mode anew.
+            _root.NoRoom();
+            yield return At(RfMenu.Home);
+            Assert.AreEqual(RfMenu.NoAr, Menu.Shell.Stack.TopOverlay);
+            Assert.IsFalse(_root.Weapon.gameObject.activeInHierarchy, "the weapon stays behind the menu");
+            yield return Press(Menu.Shell.Root.Q<RfDialog>().Query<RfButton>().Where(b => b.Text == RfStrings.Get("menu.ar.failed_action")).First(), "TRY AGAIN");
+            yield return InPlay();
             yield return LeaveByMenu();
             yield return At(RfMenu.Home);
 
