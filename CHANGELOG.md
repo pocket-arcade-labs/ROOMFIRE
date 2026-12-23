@@ -284,6 +284,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ### Fixed
 - The game starts with its first screen. Since the new menus came in, every menu and match
   screen lay below the bottom edge of the display, and nobody could have got past the start.
+- Back in a match after you were down, FIRE waits until the weapon is up again; it fired
+  from below the screen before.
 - After a call or a locked screen an iPhone finds its place in the room again; before, the
   others could stand beside where they really were, and nobody was told.
 - When the host's phone has to start afresh in the room, everyone hears that they have to

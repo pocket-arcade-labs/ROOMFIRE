@@ -66,8 +66,14 @@ namespace Roomfire.Recording
             }
         }
 
-        /// <summary>Copies up to dst.Length available samples (whole frames) into dst. Returns the count copied.</summary>
-        public int Drain(float[] dst)
+        /// <summary>
+        /// Samples to drain now. The audio thread goes on adding to them, so whoever empties the tap takes this many and
+        /// no more: where sound is mixed faster than it is played (a machine without a sound card), it is never empty.
+        /// </summary>
+        public int Waiting => (int)System.Math.Min(Interlocked.Read(ref _written) - _read, _capacity);
+
+        /// <summary>Copies up to dst.Length available samples (whole frames), and at most <paramref name="most"/>, into dst. Returns the count copied.</summary>
+        public int Drain(float[] dst, int most)
         {
             long w = Interlocked.Read(ref _written);
             long r = _read;
@@ -78,7 +84,7 @@ namespace Roomfire.Recording
                 r = w - _capacity;
                 available = _capacity;
             }
-            int count = (int)Mathf.Min(available, dst.Length);
+            int count = (int)System.Math.Min(available, System.Math.Min(dst.Length, most));
             count -= count % Channels;
             for (int i = 0; i < count; i++) dst[i] = _ring[(int)((r + i) % _capacity)];
             _read = r + count;

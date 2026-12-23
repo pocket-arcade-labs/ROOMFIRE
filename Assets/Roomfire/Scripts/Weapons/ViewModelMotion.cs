@@ -23,6 +23,8 @@ namespace Roomfire.Weapons
         private const float DefaultAimSeconds = 0.18f;
         /// <summary>How long the weapon takes to sink out of view or come back up, how far, and how much its muzzle dips.</summary>
         private const float StowSeconds = 0.35f, StowDrop = 0.5f, StowDipDeg = 28f;
+        /// <summary>This much of the way down (3 cm) the weapon counts as in the hands again and fires.</summary>
+        private const float InHandStow = 0.15f;
 
         private Transform _camera;
         private WeaponController _weapon;
@@ -204,6 +206,7 @@ namespace Roomfire.Weapons
             Quaternion baseRot = Quaternion.Slerp(Quaternion.Euler(def.HipRotation), Quaternion.Euler(def.AimRotation), aimEase);
 
             _stow = Mathf.MoveTowards(_stow, Stowed ? 1f : 0f, dt / StowSeconds);
+            _weapon.InHand = _stow < InHandStow;
             if (_stow > 0f)
             {
                 float down = _stow * _stow * (3f - 2f * _stow);

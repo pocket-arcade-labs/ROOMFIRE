@@ -29,6 +29,8 @@ namespace Roomfire.Weapons
         public int AmmoReserve { get; private set; }
         public bool IsReloading { get; private set; }
         public bool IsAiming { get; private set; }
+        /// <summary>False while the weapon is out of view or still coming up (<see cref="ViewModelMotion"/>): FIRE waits for it.</summary>
+        public bool InHand { get; set; } = true;
         /// <summary>Extra spread from sustained fire, degrees. Decays when not firing.</summary>
         public float Bloom { get; private set; }
         /// <summary>0..1 reload progress for the HUD.</summary>
@@ -124,7 +126,7 @@ namespace Roomfire.Weapons
             bool fire = _input.FireHeld;
             if (!fire) _triggerReleased = true;
 
-            if (fire && !IsReloading && _cadence.Ready(shotClock))
+            if (fire && InHand && !IsReloading && _cadence.Ready(shotClock))
             {
                 bool needsRelease = s.FireMode != FireMode.Auto;
                 if (!needsRelease || _triggerReleased)

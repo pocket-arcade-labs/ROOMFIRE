@@ -4488,3 +4488,20 @@ Format: date — decision — why.
        shows first.
      - No test saw it, because each took its picture of one screen that stood alone. The builds
        from 5be7c96 (2026-12-22) to 3a6a46e have the fault.
+
+160. **2026-12-23 — What a game played through in the engine showed.** The first run of
+     `WholeGameTests` past the notice (159) got through the lobby, the bases, the count, being shot,
+     the way back, the kill and the results of a match, and through a run of Defend the Room. It found:
+     - A weapon that shoots before it is there. A player who is back in the match had FIRE at once,
+       while the weapon still came up: the tracer rose from below the screen. `WeaponController.InHand`
+       holds the shot for the 0.3 s until the weapon is 3 cm from its place.
+     - A recording that never ended. The loops that empty `AudioTap` ran until it was empty, and on a
+       machine without a sound card the engine mixes faster than they read: 31 minutes, until the disk
+       was full. A phone's sound comes at its own pace, so there they end at once; they now take what
+       was waiting when they began, and no more.
+     - A drone whose bite ends the run played its sound after it was taken away.
+     - Memory: in 150 frames of each, no script of the game takes any frame after frame, except
+       `NetMatch`: 41 bytes a frame on average. That is Netcode, which turns a message's name into a new
+       48 byte array each time one is sent; the unnamed kind makes one on arrival instead, so it stays.
+       The test lets a script take 64 bytes a frame. Unity's own input for UI Toolkit takes 1.2 KB a
+       frame in the editor; whether it does on a phone is not known.

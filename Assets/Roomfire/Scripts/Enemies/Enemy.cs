@@ -295,11 +295,11 @@ namespace Roomfire.Enemies
 
             if (dist <= Definition.AttackRange && _cooldown <= 0f)
             {
-                _ctx.DamagePlayer(_stats.ContactDamage, transform.position);
                 _knock = -dir * 2.4f; // bump off and come again
                 _rig.Attack();
                 _cooldown = Definition.AttackCooldown;
                 Play("bite");
+                _ctx.DamagePlayer(_stats.ContactDamage, transform.position); // last: the run may end here, and take this drone away
             }
         }
 
@@ -371,9 +371,9 @@ namespace Roomfire.Enemies
                     _winding = false;
                     _rig.Attack();
                     Play("ram");
+                    _cooldown = Definition.AttackCooldown;
                     if (dist <= Definition.AttackRange + 0.35f && Vector3.Dot(transform.forward, dir) > 0.5f)
                         _ctx.DamagePlayer(_stats.ContactDamage, pos);
-                    _cooldown = Definition.AttackCooldown;
                 }
                 return; // planted while swinging
             }

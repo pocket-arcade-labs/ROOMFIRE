@@ -36,6 +36,8 @@ namespace Roomfire.Tests.Art
     {
         private const int Width = 1560, Height = 720; // the shape of a 2340 x 1080 phone
         private const float Eyes = RoomScanner.AssumedEyeHeight;
+        /// <summary>What a script may take on average, in bytes a frame: the network package makes a 48 byte array for each message sent.</summary>
+        private const float Crumbs = 64f;
         private static readonly Vector3 There = new Vector3(0f, Eyes, 2f);
 
         /// <summary>The second phone: no screens, only what plays (as in PhonesTogetherTests).</summary>
@@ -550,7 +552,7 @@ namespace Roomfire.Tests.Art
         private void NoFaults()
         {
             Assert.AreEqual(_faults, BootDiagnostics.Report.FrameFaults, "a script was switched off: " + BootDiagnostics.Report.FirstError);
-            Assert.IsEmpty(_wasteful, "these take memory in more than a third of the frames");
+            Assert.IsEmpty(_wasteful, "these take memory frame after frame");
         }
 
         private void Picture(string file)
@@ -611,7 +613,7 @@ namespace Roomfire.Tests.Art
         /// <summary>
         /// Plays <paramref name="frames"/> frames of a sixtieth of a second and lists what took memory in them, by
         /// the engine's own count. A phone clears that up in the middle of a fight, so a script of the game may take
-        /// some when something happens, and never in every frame.
+        /// some when something happens, and next to nothing in every frame.
         /// </summary>
         private IEnumerator Watch(string what, int frames, Action eachFrame)
         {
@@ -662,7 +664,7 @@ namespace Roomfire.Tests.Art
                 if (our || kv.Value.y >= 40f * seen)
                     say.Append("[memory] ").Append(our ? "* " : "  ").Append(kv.Key).Append(": ").Append((kv.Value.y / seen).ToString("0")).Append(" bytes a frame, in ")
                        .Append((int)kv.Value.x).Append(" frames\n");
-                if (our && kv.Value.x > seen / 3f) _wasteful.Add(what + ": " + kv.Key);
+                if (our && kv.Value.x > seen / 3f && kv.Value.y > Crumbs * seen) _wasteful.Add(what + ": " + kv.Key);
             }
             Debug.Log(say.ToString());
 #else

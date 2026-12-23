@@ -335,7 +335,7 @@ namespace Roomfire.Recording
         private void DrainAudio()
         {
             int n;
-            while ((n = _audio.Drain(_chunk)) > 0)
+            for (int left = _audio.Waiting; (n = _audio.Drain(_chunk, left)) > 0; left -= n)
             {
                 if (_gameToTrack0) ClipEncoder.PushAudio(0, _chunk, n);
                 WritePcm(_chunk, n);
