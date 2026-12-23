@@ -65,8 +65,9 @@ namespace Roomfire.EditorTools
         }
 
         /// <summary>
-        /// What Tests/PlayMode/Art draws with: the render pipeline, the definitions and the drones' materials.
-        /// The pipeline is left unset, so the other tests in the same run keep the project they had.
+        /// What Tests/PlayMode/Art draws with: the phones' linear light, the render pipeline, the definitions and
+        /// the drones' materials. The pipeline is left unset, so the other tests in the same run keep the project
+        /// they had; linear light stays on, and the screens' pictures blend as on a phone too.
         /// </summary>
         public static void ArtForTests() => TestArt(false);
 
@@ -77,6 +78,7 @@ namespace Roomfire.EditorTools
         {
             var was = GraphicsSettings.defaultRenderPipeline;
             int level = QualitySettings.GetQualityLevel();
+            PlayerSettings.colorSpace = ColorSpace.Linear; // as Player(): a bare project is Gamma, and all it draws comes out pale
             Folders();
             Layers();
             RenderPipeline();

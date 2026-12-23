@@ -51,6 +51,7 @@ namespace Roomfire.Tests.Art
         public IEnumerator Open()
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Inconclusive("no graphics device");
+            Assert.AreEqual(ColorSpace.Linear, QualitySettings.activeColorSpace, "the phones draw in linear light");
 #if UNITY_EDITOR
             UnityEditor.ShaderUtil.allowAsyncCompilation = false; // or the first pictures are cyan
             _was = GraphicsSettings.defaultRenderPipeline;
@@ -64,7 +65,11 @@ namespace Roomfire.Tests.Art
             yield return null;
 
             var root = Keep(new GameObject(GetType().Name)).transform;
-            Eye = ArRig.Create(root).WorldCamera;
+            var rig = ArRig.Create(root);
+            Eye = rig.WorldCamera;
+            // On a phone both cameras have the screen's shape. Here the pictures are wider than the test's window, and
+            // the held weapon's camera would leave out the parts outside the window.
+            rig.ViewModelCamera.aspect = (float)Size.x / Size.y;
             foreach (var look in Eye.GetComponents<EditorLookCamera>()) look.enabled = false;
             _large = Keep(new RenderTexture(Size.x, Size.y, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear) { antiAliasing = 4 });
             _small = Keep(new RenderTexture(Size.x / 20, Size.y / 20, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear));
