@@ -93,6 +93,8 @@ namespace Roomfire.UI.V2
 
         public event Action SafetyAccepted, CamRequested, PveRequested, FriendsRequested;
         public event Action HostRequested, JoinRequested, MarkerRequested, StartRequested, RescanRequested;
+        /// <summary>The host: the join code as large as the screen.</summary>
+        public event Action CodeRequested;
         /// <summary>The host: place the two bases (or place them anew); put one where the camera points.</summary>
         public event Action BasesRequested, BaseRequested;
         /// <summary>Leave the room: the host closes it, a guest walks out. Confirmed already.</summary>
@@ -180,6 +182,7 @@ namespace Roomfire.UI.V2
                 case "friends": FriendsRequested?.Invoke(); break;
                 case "host": HostRequested?.Invoke(); break;
                 case "join": JoinRequested?.Invoke(); break;
+                case "code": CodeRequested?.Invoke(); break;
                 case "marker": MarkerRequested?.Invoke(); break;
                 case "start": StartRequested?.Invoke(); break;
                 case "rescan": RescanRequested?.Invoke(); break;

@@ -243,6 +243,7 @@ namespace Roomfire.Tests.UiV2
         {
             yield return Open(UiV2SnapshotTests.Sizes[0]);
             var asked = new List<string>();
+            _menu.CodeRequested += () => asked.Add("large");
             _menu.MarkerRequested += () => asked.Add("code");
             _menu.BasesRequested += () => asked.Add("bases");
             _menu.BaseRequested += () => asked.Add("here");
@@ -250,6 +251,9 @@ namespace Roomfire.Tests.UiV2
             var go = _menu.Shell.PrimaryButton;
             _menu.Show(RfMenu.Lobby);
             yield return Settle();
+            UiV2ShellTests.Tap(_menu.Shell.Current.Query<RfButton>().Where(b => b.Text == RfStrings.Get("lobby.enlarge")).First());
+            CollectionAssert.AreEqual(new[] { "large" }, asked, "the join code as large as the screen");
+            asked.Clear();
             UiV2ShellTests.Tap(go);
             _menu.State.MarkerShown = true;
             _menu.Refresh();

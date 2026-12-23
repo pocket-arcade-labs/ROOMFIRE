@@ -7,8 +7,12 @@ devices, OS, build, network, room size and lighting.
 ## Join
 - [ ] PLAY WITH FRIENDS, HOST A ROOM shows a QR code and a 6-letter room code.
 - [ ] With no Wi-Fi or hotspot, HOST shows the network message instead of a dead room.
-- [ ] JOIN WITH QR CODE reads the host's code within 2 s at 20 to 50 cm.
-- [ ] A QR code that is not a ROOMFIRE link says so and keeps scanning.
+- [ ] JOIN WITH QR CODE reads the code in the host's lobby within 2 s at 10 to 20 cm.
+- [ ] ENLARGE in the lobby shows the code alone on white, 5.5 cm wide or as high as the
+      screen, and it is read within 2 s at 20 to 40 cm. The screen is bright while it
+      shows and as before after DONE.
+- [ ] A QR code that is not a ROOMFIRE room says so and keeps scanning.
+- [ ] With a build from before 2026-12-23 on one of the phones, it says that the versions differ.
 - [ ] A phone on another network times out after 10 s with the Wi-Fi message.
 - [ ] Names show in the host's roster and on every client; leaving removes them everywhere.
 - [ ] A ninth phone is refused with ROOM IS FULL.
@@ -20,7 +24,11 @@ devices, OS, build, network, room size and lighting.
 
 ## Shared origin
 - [ ] SHOW SYNC CODE shows a white screen with a square 5 cm wide (measure it).
-- [ ] A client locks within 3 s at 30 to 60 cm, in normal room light.
+- [ ] A client locks within 3 s at 20 to 45 cm, in normal room light, on Android and iPhone.
+      The log says how: `[ROOMFIRE] Sync code: own sight, from 0.31 m`, or the phone's image
+      tracking. "Upside down" there is a phone whose camera is mounted the other way.
+- [ ] The same with the host's phone the other way up, and with the guest's.
+- [ ] It says "There it is" once the code is in sight, and what else to try after 8 s without.
 - [ ] After lock, stand side by side: the other player's capsule sits on their body (within 10 cm).
 - [ ] Host walks 3 m away and shows the marker again: a late joiner lines up with the others.
 - [ ] SCAN SYNC CODE AGAIN fixes a client that drifted.

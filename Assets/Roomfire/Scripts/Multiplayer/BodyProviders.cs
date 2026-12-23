@@ -1,6 +1,5 @@
 using Roomfire.CameraRig;
 using Roomfire.Core;
-using Unity.Collections;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
@@ -78,19 +77,10 @@ namespace Roomfire.Multiplayer
                     var plane = image.GetPlane(0);
                     _w = image.width; _h = image.height;
                     if (_mask.Length != _w * _h) _mask = new byte[_w * _h];
-                    Copy(plane.data, plane.rowStride, plane.pixelStride, _w, _h, _mask);
+                    CameraLuma.Copy(plane.data, plane.rowStride, plane.pixelStride, _w, _h, _mask);
                 }
             }
             return BodyMask.Hit(_mask, _w, _h, BodyMaskMap.StencilTurn(BodyMask.Display), vp, 128);
-        }
-
-        private static void Copy(NativeArray<byte> src, int rowStride, int pixelStride, int w, int h, byte[] dst)
-        {
-            for (int y = 0; y < h; y++)
-            {
-                int row = y * rowStride;
-                for (int x = 0; x < w; x++) dst[y * w + x] = src[row + x * pixelStride];
-            }
         }
     }
 
@@ -153,7 +143,7 @@ namespace Roomfire.Multiplayer
                 var plane = image.GetPlane(0);
                 w = (image.width / 2) & ~1; h = (image.height / 2) & ~1;
                 if (_luma.Length != w * h) { _luma = new byte[w * h]; _send = new sbyte[w * h]; }
-                QrScanner.Downsample(plane.data, plane.rowStride, plane.pixelStride, w, h, _luma);
+                CameraLuma.Halve(plane.data, plane.rowStride, plane.pixelStride, w, h, _luma);
             }
             System.Buffer.BlockCopy(_luma, 0, _send, 0, _luma.Length);
             // The back camera's sensor is mounted 90 degrees from the phone's natural portrait on

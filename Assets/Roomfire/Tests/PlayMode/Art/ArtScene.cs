@@ -120,6 +120,24 @@ namespace Roomfire.Tests.Art
             return new Color(Mathf.GammaToLinearSpace(c.r / 255f), Mathf.GammaToLinearSpace(c.g / 255f), Mathf.GammaToLinearSpace(c.b / 255f));
         }
 
+        /// <summary>What the camera sees as brightness values, the top row first, as a phone's camera hands its picture over.</summary>
+        protected byte[] Luma(out int w, out int h)
+        {
+            var tex = Shoot();
+            var px = tex.GetPixels32();
+            Object.Destroy(tex);
+            w = Size.x;
+            h = Size.y;
+            var luma = new byte[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    var c = px[(h - 1 - y) * w + x];
+                    luma[y * w + x] = (byte)((c.r * 77 + c.g * 150 + c.b * 29) >> 8);
+                }
+            return luma;
+        }
+
         private Texture2D Shoot()
         {
             Eye.targetTexture = _large;

@@ -50,13 +50,13 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- Host: marker on screen at a fixed physical size -->
+        <!-- Host: a code for the friends' cameras, at a physical size. The sync code; the join code sets its own words -->
         <ui:VisualElement name="mp-marker" class="rf-mp__marker rf-hidden">
             <ui:VisualElement name="mp-marker-image" class="rf-mp__marker-image" />
             <ui:VisualElement class="rf-mp__marker-side">
-                <v2:RfIcon icon="sync" size="64" class="rf-mp__marker-icon" />
-                <ui:Label text="HOLD THIS PHONE STILL" class="rf-mp__marker-title" />
-                <ui:Label text="Friends point their camera at this square until it locks." class="rf-mp__marker-text" />
+                <v2:RfIcon name="mp-marker-icon" icon="sync" size="64" class="rf-mp__marker-icon" />
+                <ui:Label name="mp-marker-title" text="HOLD THIS PHONE STILL" class="rf-mp__marker-title" />
+                <ui:Label name="mp-marker-text" text="Friends point their camera at this square until it locks." class="rf-mp__marker-text" />
             </ui:VisualElement>
             <ui:Button name="mp-marker-done" text="DONE" class="rf-cta rf-cta--paper rf-mp__marker-done" />
         </ui:VisualElement>

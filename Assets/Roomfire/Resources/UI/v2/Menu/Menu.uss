@@ -54,6 +54,7 @@
 .rf-menu-lobby__join { width: 430px; flex-shrink: 0; margin-right: 32px; padding: 24px; }
 .rf-menu-lobby__paper { flex-shrink: 0; background-color: #FFFFFF; border-radius: 6px; padding: 16px; width: 382px; height: 382px; }
 .rf-menu-lobby__qr { flex-grow: 1; -unity-background-scale-mode: scale-to-fit; }
+.rf-menu-lobby__how { margin-top: 12px; }
 .rf-menu-lobby__room { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; margin-right: 32px; padding: 24px; }
 .rf-menu-lobby__hd { margin-bottom: 16px; }
 .rf-menu-lobby__players { flex-direction: row; flex-wrap: wrap; margin-right: -16px; }

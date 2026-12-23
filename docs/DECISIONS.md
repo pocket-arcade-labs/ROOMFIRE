@@ -4275,8 +4275,33 @@ Format: date — decision — why.
        its old room then starts afresh, because until it finds that it sees no marker. After
        a host's fresh start the zones can be off, since nobody else knows where they were.
      - **The shared origin hangs on an anchor.** Both systems correct their coordinates as
-       they learn a room and promise only an anchor's place. When the anchor is not
-       found, which on Android can follow a pause, the phone counts as lost although it
-       tracks. An anchor that was never seen changes nothing, so the worst case is the
+       they learn a room and promise only an anchor's place. When a phone that was lost
+       does not find its anchor again, which on Android can follow a pause, it counts as
+       lost although it tracks. An anchor that is only out of the camera's view says
+       nothing, and one that was never seen changes nothing, so the worst case is the
        behaviour from before.
      - Not tried on a phone. The numbers are guesses until the play-test.
+
+150. **2026-12-23 — Both codes are read from where people stand.** Pictures made here the way a
+     phone's camera makes them showed that an Android guest could not read the join code from
+     any distance: the game halved a 640x480 picture that had nothing to spare. And ARCore
+     sees an image first when it fills a quarter of the picture, which a 5 cm square does from
+     about 10 cm.
+     - **The join code is 20 letters and digits** (`R`, the version, address, port and room
+       code), not the spec's link (§5.1, decision 33). The code then has 21 squares a side
+       in place of 33, each half as large again. Nothing outside the game opened the link.
+       ENLARGE in the lobby shows it 5.5 cm wide on a white page. Pictures up to 1000 pixels
+       across are read whole.
+     - **The game looks for the sync code itself** (`MarkerFinder`, `MarkerPose`,
+       `MarkerSight`), beside the phone's image tracking; whichever is sure first sets the
+       origin. Several looks have to agree within 3 cm and 3 degrees. In the pictures made
+       here it is found up to 45 cm away in 640x480 and 60 cm in an iPhone's.
+     - **The host also says how its screen leans** (protocol 4). Both phones feel which way is
+       down, so a guest whose camera is mounted the other way round notices and turns its
+       pictures.
+     - **The lens** is taken to be 2.5 cm from the phone's top end and 1.5 cm off its middle
+       line, as on most models. That leaves a centimetre or two of the 1 to 6 cm that decision
+       89 accepted.
+     - The screen goes to full brightness while a code is up, then back.
+     - Not tried on a phone: the distances are from pictures made here, and M3's play-test
+       checks them.

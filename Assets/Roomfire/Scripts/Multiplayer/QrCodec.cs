@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Unity.Collections;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
-using UnityEngine.XR.ARSubsystems;
 using ZXing;
 using ZXing.Common;
 using ZXing.QrCode;
@@ -12,16 +10,17 @@ using ZXing.QrCode;
 namespace Roomfire.Multiplayer
 {
     /// <summary>
-    /// QR codes for joining (spec §5.1): the host renders its join link, clients read it from the
-    /// AR camera's luminance plane. Decoding runs on a worker thread at a few frames per second on
-    /// a half-resolution copy, so the camera view never hitches. Nothing is stored or sent.
+    /// QR codes for joining (spec §5.1): the host shows its room, clients read it from the AR camera's
+    /// luminance plane (<see cref="CameraLuma"/>). Decoding runs on a worker thread at a few frames per
+    /// second, so the camera view never hitches. Nothing is stored or sent.
     /// </summary>
     public static class QrCodec
     {
-        /// <summary>Black-on-white QR texture, <paramref name="moduleSize"/> px per module, 2-module quiet zone.</summary>
-        public static Texture2D Encode(string text, int moduleSize = 12)
+        /// <summary>Black-on-white QR texture, 12 px per module, with a white edge of <paramref name="quiet"/> modules (none on a white page).</summary>
+        public static Texture2D Encode(string text, int quiet = 2)
         {
-            var hints = new Dictionary<EncodeHintType, object> { { EncodeHintType.MARGIN, 2 }, { EncodeHintType.ERROR_CORRECTION, ZXing.QrCode.Internal.ErrorCorrectionLevel.M } };
+            const int moduleSize = 12;
+            var hints = new Dictionary<EncodeHintType, object> { { EncodeHintType.MARGIN, quiet }, { EncodeHintType.ERROR_CORRECTION, ZXing.QrCode.Internal.ErrorCorrectionLevel.M } };
             BitMatrix m = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, hints);
             int w = m.Width * moduleSize, h = m.Height * moduleSize;
             var px = new Color32[w * h];
@@ -39,7 +38,7 @@ namespace Roomfire.Multiplayer
         }
     }
 
-    /// <summary>Scans camera frames for a ROOMFIRE join link. Call <see cref="Tick"/> every frame while scanning.</summary>
+    /// <summary>Scans camera frames for a QR code. Call <see cref="Tick"/> every frame while scanning.</summary>
     public sealed class QrScanner
     {
         private const float Interval = 0.2f;
@@ -64,32 +63,10 @@ namespace Roomfire.Multiplayer
             }
             if (_camera == null || Time.unscaledTime < _next) return null;
             _next = Time.unscaledTime + Interval;
-            if (!_camera.TryAcquireLatestCpuImage(out XRCpuImage image)) return null;
-            int w, h;
-            using (image)
-            {
-                if (image.planeCount < 1) return null;
-                var plane = image.GetPlane(0); // Y (luminance) on both ARKit and ARCore
-                w = image.width / 2; h = image.height / 2;
-                if (_luma.Length != w * h) _luma = new byte[w * h];
-                Downsample(plane.data, plane.rowStride, plane.pixelStride, w, h, _luma);
-            }
+            if (!CameraLuma.TryGet(_camera, ref _luma, out int w, out int h)) return null;
             var luma = _luma;
             _task = Task.Run(() => Decode(luma, w, h));
             return null;
-        }
-
-        internal static void Downsample(NativeArray<byte> src, int rowStride, int pixelStride, int w, int h, byte[] dst)
-        {
-            for (int y = 0; y < h; y++)
-            {
-                int r0 = 2 * y * rowStride, r1 = r0 + rowStride;
-                for (int x = 0; x < w; x++)
-                {
-                    int c = 2 * x * pixelStride;
-                    dst[y * w + x] = (byte)((src[r0 + c] + src[r0 + c + pixelStride] + src[r1 + c] + src[r1 + c + pixelStride]) >> 2);
-                }
-            }
         }
 
         private string Decode(byte[] luma, int w, int h)

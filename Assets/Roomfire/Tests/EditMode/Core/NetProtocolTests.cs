@@ -57,9 +57,10 @@ namespace Roomfire.Tests
         }
 
         [Test]
-        public void JoinLink_RoundTrips()
+        public void JoinCode_RoundTripsInTheTwentyLettersOfTheSmallestQrCode()
         {
             var info = new JoinInfo { Ip = "192.168.1.20", Port = 7777, Code = "K7Q2MX", Version = JoinInfo.ProtocolVersion };
+            Assert.That(info.ToString(), Is.EqualTo("R4C0A801141E61K7Q2MX"));
             Assert.That(JoinInfo.TryParse(info.ToString(), out var back), Is.True);
             Assert.That(back.Ip, Is.EqualTo("192.168.1.20"));
             Assert.That(back.Port, Is.EqualTo(7777));
@@ -68,15 +69,21 @@ namespace Roomfire.Tests
         }
 
         [TestCase("https://example.com")]
-        [TestCase("roomfire://join?ip=8.8.8.8&port=7777&code=K7Q2MX&v=1")]          // public address
-        [TestCase("roomfire://join?ip=192.168.1.20&port=80&code=K7Q2MX&v=1")]        // privileged port
-        [TestCase("roomfire://join?ip=192.168.1.20&port=7777&code=K7Q2M0&v=1")]      // 0 not in alphabet
-        [TestCase("roomfire://join?ip=192.168.1.20&port=7777&code=K7Q2MX")]          // no version
-        [TestCase("roomfire://join?ip=192.168.1.256&port=7777&code=K7Q2MX&v=1")]
+        [TestCase("R4080808081E61K7Q2MX")]                                          // public address
+        [TestCase("R4C0A801140050K7Q2MX")]                                          // privileged port
+        [TestCase("R4C0A801141E61K7Q2M0")]                                          // 0 not in alphabet
+        [TestCase("R0C0A801141E61K7Q2MX")]                                          // no version
+        [TestCase("R4C0A8011G1E61K7Q2MX")]                                          // not hexadecimal
+        [TestCase("R4 0A801141E61K7Q2MX")]
+        [TestCase("X4C0A801141E61K7Q2MX")]
+        [TestCase("R4C0A801141E61K7Q2MXA")]
+        [TestCase("roomfire://join?ip=192.168.1.20&port=7777&code=K7Q2MX&v=3")]      // a room of an older build
         [TestCase("")]
-        public void JoinLink_RejectsAnythingElse(string text)
+        [TestCase(null)]
+        public void JoinCode_RejectsAnythingElse(string text)
         {
             Assert.That(JoinInfo.TryParse(text, out _), Is.False);
+            Assert.That(JoinInfo.IsOlder(text), Is.EqualTo(text != null && text.Contains("://join")));
         }
 
         [Test]

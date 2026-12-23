@@ -279,6 +279,12 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- An Android phone reads the code of a friend's room, and both phones find the sync code
+  from about 30 cm; before, the first failed at any distance and the second needed the
+  phones almost touching. ENLARGE shows the room's code across the whole screen, bright,
+  and the game says when it has the sync code in sight and what to try when it has not.
+- Players stand a few centimetres nearer to where they really are: the sync code is
+  now measured from the camera's lens, not from the middle of the phone.
 - Friends can play together: in every build before this one no phone could open a
   room, so nobody could join one either.
 - A friend can come in while a match runs: they are in it as soon as they have

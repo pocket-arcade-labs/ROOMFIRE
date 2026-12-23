@@ -226,7 +226,7 @@ namespace Roomfire.UI.V2
     public sealed class RfLobbyScreen : RfMenuScreen
     {
         private readonly VisualElement _join, _qr, _players, _modeBox, _weapon, _thumb;
-        private readonly Label _code, _count, _modeName, _modeGoal, _weaponName, _weaponClass;
+        private readonly Label _count, _modeName, _modeGoal, _weaponName, _weaponClass;
         private readonly RfIcon _modeIcon;
         private readonly RfNoticePlate _note;
         private readonly RfButton _sync, _rescan, _bases;
@@ -257,8 +257,8 @@ namespace Roomfire.UI.V2
             var cols = RfDom.El(Body, "rf-menu-lobby");
             _join = RfDom.El(cols, "rf-plate rf-menu-lobby__join");
             _qr = RfDom.El(RfDom.El(_join, "rf-menu-lobby__paper"), "rf-menu-lobby__qr");
-            RfDom.Caps(_join, RfStrings.Get("lobby.join"), "rf-t-label rf-menu-gap24");
-            _code = RfDom.Text(_join, "", "rf-t-body rf-menu-gap8 rf-menu-lobby__how");
+            RfDom.Caps(_join, RfStrings.Get("lobby.join"), "rf-t-label rf-menu-lobby__how");
+            Button(_join, RfStrings.Get("lobby.enlarge"), "qr", () => Menu.Raise("code"), "rf-menu-foot").Inline = true;
 
             var room = RfDom.El(cols, "rf-plate rf-menu-lobby__room");
             var hd = RfDom.El(room, "rf-menu-row rf-menu-lobby__hd");
@@ -301,7 +301,6 @@ namespace Roomfire.UI.V2
             RfDom.Show(_bases, host && State.MarkerShown && State.BasesPlaced);
             RfDom.Show(_rescan, !host);
             _qr.style.backgroundImage = State.JoinQr;
-            _code.text = UiText.Keep(RfStrings.Get("lobby.join_text"));
             _count.text = State.Players.Count + "/8";
             _modeIcon.Icon = RfMenuModes.Icon(State.Mode);
             _modeName.text = UiText.Keep(UiText.Caps(RfMenuModes.Name(State.Mode)));

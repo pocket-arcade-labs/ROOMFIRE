@@ -32,9 +32,9 @@
 
 /* Marker screen is plain white so the camera sees maximum contrast. */
 .rf-mp__marker { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
-/* Landscape: the 5 cm square sits in the middle of the screen, so its centre is the screen's centre
-   (the shared origin is taken there, decision 89); the words sit in a narrow strip on the left and
-   DONE on the right. Strips stay 400 wide so they clear the square on a 16:9 iPhone SE. */
+/* Landscape: the code sits in the middle of the screen (the shared origin is taken there, decision
+   150); the words sit in a narrow strip on the left and DONE on the right. Strips stay 400 wide so
+   they clear a code as high as the screen of a 16:9 iPhone SE. */
 .rf-mp__marker-image { position: absolute; left: 50%; top: 50%; translate: -50% -50%; -unity-background-scale-mode: scale-to-fit; flex-shrink: 0; }
 .rf-mp__marker-side { position: absolute; left: var(--rf-space-3); top: 50%; translate: 0 -50%; width: 400px; }
 .rf-mp__marker-done { position: absolute; right: var(--rf-space-3); top: 50%; translate: 0 -50%; width: 400px; margin-top: 0; }

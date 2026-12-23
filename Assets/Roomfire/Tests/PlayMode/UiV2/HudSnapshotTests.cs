@@ -155,6 +155,14 @@ namespace Roomfire.Tests.UiV2
                     Find("mp-marker-image").style.width = Find("mp-marker-image").style.height = 780f; // 5 cm on a 460 dpi phone, at most
                     Find("mp-marker-image").style.backgroundColor = Color.black;
                     break;
+                case "code":
+                    Layer("UI/MpHud", Color.white);
+                    Set("mp-marker");
+                    Find("mp-marker-image").style.width = Find("mp-marker-image").style.height = 1015f; // 5.5 cm on the smallest iPhone, where it is all of the height
+                    Find("mp-marker-image").style.backgroundColor = Color.black;
+                    Text("mp-marker-title", "SCAN TO JOIN");
+                    Text("mp-marker-text", "In ROOMFIRE: Play with friends, then Join a room.");
+                    break;
                 case "cam": Layer("UI/Hud"); Set("hud"); break;
                 case "pve":
                     Layer("UI/Hud");
@@ -196,7 +204,7 @@ namespace Roomfire.Tests.UiV2
                 foreach (var size in UiV2SnapshotTests.Sizes)
                 {
                     yield return Open(size);
-                    foreach (var id in new[] { "match", "count", "objective", "dead", "out", "marker", "cam", "pve", "pvescan", "pveover", "share" })
+                    foreach (var id in new[] { "match", "count", "objective", "dead", "out", "marker", "code", "cam", "pve", "pvescan", "pveover", "share" })
                     {
                         _root.Clear();
                         Build(id);

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text;
 
 namespace Roomfire.Core
@@ -157,24 +158,36 @@ namespace Roomfire.Core
     }
 
     /// <summary>
-    /// The join link in the host's QR code (spec §5.1):
-    /// <c>roomfire://join?ip=192.168.1.20&amp;port=7777&amp;code=K7Q2MX&amp;v=1</c>.
+    /// What the host's QR code says (spec §5.1): which phone on this network, which room and which version of the game,
+    /// in 20 letters and digits, <c>R4C0A801141E61K7Q2MX</c>. That is just what the smallest QR code holds, and the
+    /// fewer squares a code has, the farther away a camera reads it (DECISIONS 150).
     /// </summary>
     public struct JoinInfo
     {
-        /// <summary>2: snapshots carry each player's shots fired and hit. 3: the setup carries the start time.</summary>
-        public const int ProtocolVersion = 3;
-        public const string Scheme = "roomfire://join";
+        /// <summary>
+        /// 2: snapshots carry each player's shots fired and hit. 3: the setup carries the start time. 4: the origin
+        /// says how the host's screen hangs.
+        /// </summary>
+        public const int ProtocolVersion = 4;
         /// <summary>Join code alphabet: no 0/O/1/I/L so it can be read aloud and typed.</summary>
         public const string CodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
         public const int CodeLength = 6;
+
+        private const char Mark = 'R';
+        private const string Versions = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        private const int IpAt = 2, PortAt = IpAt + 8, CodeAt = PortAt + 4, Length = CodeAt + CodeLength;
 
         public string Ip;
         public ushort Port;
         public string Code;
         public int Version;
 
-        public override string ToString() => $"{Scheme}?ip={Ip}&port={Port}&code={Code}&v={Version}";
+        public override string ToString()
+        {
+            var text = new StringBuilder(Length).Append(Mark).Append(Versions[Version]);
+            foreach (var part in Ip.Split('.')) text.Append(int.Parse(part, CultureInfo.InvariantCulture).ToString("X2", CultureInfo.InvariantCulture));
+            return text.Append(Port.ToString("X4", CultureInfo.InvariantCulture)).Append(Code).ToString();
+        }
 
         public static string NewCode(Random rng)
         {
@@ -190,32 +203,25 @@ namespace Roomfire.Core
             return true;
         }
 
-        /// <summary>Parses a scanned link. Rejects anything that is not a well-formed private-LAN ROOMFIRE link.</summary>
+        /// <summary>A room of a build from before version 4, whose code was a link.</summary>
+        public static bool IsOlder(string text) => text != null && text.StartsWith("roomfire://", StringComparison.Ordinal);
+
+        /// <summary>Reads a scanned code. Rejects anything that is not a ROOMFIRE room on a private network.</summary>
         public static bool TryParse(string text, out JoinInfo info)
         {
             info = default;
-            if (string.IsNullOrEmpty(text) || text.Length > 200) return false;
-            text = text.Trim();
-            if (!text.StartsWith(Scheme + "?", StringComparison.Ordinal)) return false;
-            string ip = null, code = null; int port = -1, v = -1;
-            foreach (var pair in text.Substring(Scheme.Length + 1).Split('&'))
-            {
-                int eq = pair.IndexOf('=');
-                if (eq <= 0) return false;
-                string k = pair.Substring(0, eq), val = pair.Substring(eq + 1);
-                switch (k)
-                {
-                    case "ip": ip = val; break;
-                    case "port": if (!int.TryParse(val, out port)) return false; break;
-                    case "code": code = val; break;
-                    case "v": if (!int.TryParse(val, out v)) return false; break;
-                }
-            }
-            if (ip == null || code == null || port < 1024 || port > 65535 || v < 1) return false;
-            if (!IsPrivateIPv4(ip) || !IsValidCode(code)) return false;
-            info = new JoinInfo { Ip = ip, Port = (ushort)port, Code = code, Version = v };
+            if (text == null || text.Length != Length || text[0] != Mark) return false;
+            int version = Versions.IndexOf(text[1]);
+            string code = text.Substring(CodeAt);
+            if (version < 1 || !IsValidCode(code) || !Hex(text, IpAt, PortAt, out uint ip) || !Hex(text, PortAt, CodeAt, out uint port)) return false;
+            string at = (ip >> 24) + "." + (ip >> 16 & 255) + "." + (ip >> 8 & 255) + "." + (ip & 255);
+            if (port < 1024 || !IsPrivateIPv4(at)) return false;
+            info = new JoinInfo { Ip = at, Port = (ushort)port, Code = code, Version = version };
             return true;
         }
+
+        private static bool Hex(string text, int from, int to, out uint value) =>
+            uint.TryParse(text.Substring(from, to - from), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value);
 
         /// <summary>Only same-network addresses: a QR code must never point a phone at the internet.</summary>
         public static bool IsPrivateIPv4(string ip)

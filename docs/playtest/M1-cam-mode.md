@@ -82,8 +82,8 @@ each line (pass / fail + note). Attach clips to the milestone PR.
 - [ ] Multiplayer: shots on a player hit on both landscape sides (body mask
       upright on ARKit and on ML Kit), and the shared origin lines up.
 - [ ] Origin marker: the square is in the middle of the host's screen; joiners
-      line up the same whichever way up the host holds the phone (the
-      lens-to-screen-centre offset of a few cm remains, DECISIONS 89).
+      line up the same whichever way up the host holds the phone (one or
+      two cm can remain, DECISIONS 150).
 - [ ] iPad or a foldable's inner screen (if tested): the hip weapon stays on
       screen, moved in towards the centre.
 

@@ -34,6 +34,8 @@ namespace Roomfire.UI
         private UIDocument _doc;
         private SafeArea _safe;
         private Button _overRecap;
+        private RfIcon _markerIcon;
+        private Label _markerTitle, _markerText;
         private VisualElement _root, _qr, _players, _waitPlayers, _markerImage, _board, _healthFill, _holdFill, _holdTrack, _dead;
         private HitMarker _hitmarker;
         private PlayerTagLayer _tags;
@@ -75,7 +77,7 @@ namespace Roomfire.UI
         public event Action<int> WeaponPicked;
 
         /// <summary>
-        /// Shows home, the lobby, scanning, the wait and the results on the v2 menus. The marker and the
+        /// Shows home, the lobby, scanning, the wait and the results on the v2 menus. The codes and the
         /// match stay here, and so do this document's own versions of the others, as the fallback.
         /// </summary>
         public void UseMenu(MenuView menu)
@@ -85,6 +87,7 @@ namespace Roomfire.UI
             m.HostRequested += () => HostRequested?.Invoke();
             m.JoinRequested += () => JoinRequested?.Invoke();
             m.MarkerRequested += () => ShowMarkerRequested?.Invoke();
+            m.CodeRequested += () => ShowCodeRequested?.Invoke();
             m.StartRequested += () => StartRequested?.Invoke();
             m.RescanRequested += () => RescanRequested?.Invoke();
             m.BasesRequested += () => BasesRequested?.Invoke();
@@ -137,6 +140,8 @@ namespace Roomfire.UI
         public event Action HostRequested, JoinRequested, BackRequested;
         public event Action<int> ModeStepRequested;
         public event Action ShowMarkerRequested, MarkerDoneRequested, StartRequested, CloseRequested;
+        /// <summary>The host: the join code as large as the screen (v2 menus).</summary>
+        public event Action ShowCodeRequested;
         /// <summary>The S&amp;D hold button was pressed (true) or released (false).</summary>
         public event Action<bool> InteractHeld;
         public event Action<int> WeaponStepRequested;
@@ -175,6 +180,9 @@ namespace Roomfire.UI
             _players = root.Q("mp-players");
             _waitPlayers = root.Q("mp-wait-players");
             _markerImage = root.Q("mp-marker-image");
+            _markerIcon = root.Q<RfIcon>("mp-marker-icon");
+            _markerTitle = root.Q<Label>("mp-marker-title");
+            _markerText = root.Q<Label>("mp-marker-text");
             _board = root.Q("mp-board");
             _healthFill = root.Q("mp-health-fill");
             _hitmarker = root.Q<HitMarker>("mp-hitmarker");
@@ -300,6 +308,7 @@ namespace Roomfire.UI
             // Full-screen panels get a backdrop (which also takes touches); the match HUD and the
             // camera scan pass touches through.
             _root.pickingMode = PickingMode.Ignore;
+            Bright(s == Screen.Marker);
             _safe.SetBackdrop(s == Screen.Marker ? SafeArea.BackdropLight
                 : !v2 && (s == Screen.Home || s == Screen.Lobby || s == Screen.Wait || s == Screen.Over) ? SafeArea.Backdrop
                 : null);
@@ -336,6 +345,36 @@ namespace Roomfire.UI
         }
 
         private static void Set(VisualElement e, bool on) => e.EnableInClassList("rf-hidden", !on);
+
+        private bool _bright;
+#if UNITY_IOS && !UNITY_EDITOR
+        private float _brightnessBefore;
+#endif
+
+        /// <summary>A code for another phone's camera is shown as bright as the screen goes: a dimmed one can flicker in the picture.</summary>
+        private void Bright(bool on)
+        {
+            if (_bright == on) return;
+            _bright = on;
+#if UNITY_IOS && !UNITY_EDITOR
+            if (on) _brightnessBefore = UnityEngine.Screen.brightness;
+            UnityEngine.Screen.brightness = on ? 1f : _brightnessBefore;
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            // The window's own brightness; less than 0 is the player's setting again.
+            using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+            activity.Call("runOnUiThread", new AndroidJavaRunnable(() =>
+            {
+                using (activity)
+                using (var window = activity.Call<AndroidJavaObject>("getWindow"))
+                using (var look = window.Call<AndroidJavaObject>("getAttributes"))
+                {
+                    look.Set("screenBrightness", on ? 1f : -1f);
+                    window.Call("setAttributes", look);
+                }
+            }));
+#endif
+        }
 
         public void ShowHome(string name, string note = "")
         {
@@ -410,35 +449,44 @@ namespace Roomfire.UI
 
         private static string TeamName(Roomfire.Core.Team team) => team == Roomfire.Core.Team.Bravo ? "BRAVO" : "ALPHA";
 
-        /// <summary>Host: white screen with the origin marker drawn exactly <paramref name="widthMeters"/> wide.</summary>
-        public void ShowMarker(Texture2D marker, float widthMeters)
+        /// <summary>Host: a code on a white screen, <paramref name="widthMeters"/> wide or as large as the screen lets it be.</summary>
+        public void ShowCode(Texture2D code, float widthMeters, string icon, string title, string text)
         {
             Show(Screen.Marker);
-            _markerImage.style.backgroundImage = new StyleBackground(marker);
+            _markerImage.style.backgroundImage = new StyleBackground(code);
+            _markerIcon.Icon = icon;
+            _markerTitle.text = title;
+            _markerText.text = text;
             float dpi = UnityEngine.Screen.dpi > 50f ? UnityEngine.Screen.dpi : FallbackDpi;
             float pixels = widthMeters / 0.0254f * dpi;
             // Panel points per screen pixel, from the laid-out root (the panel scales to the reference width).
             float rootWidth = _doc.rootVisualElement.resolvedStyle.width;
             float pointsPerPixel = rootWidth > 1f && !float.IsNaN(rootWidth) ? rootWidth / Mathf.Max(1, UnityEngine.Screen.width) : 1f;
-            float size = pixels * pointsPerPixel;
+            float size = Mathf.Min(pixels, UnityEngine.Screen.height * 0.94f) * pointsPerPixel;
             _markerImage.style.width = size;
             _markerImage.style.height = size;
         }
 
+        public void SetCodeText(string text) => _markerText.text = text;
+
+        /// <summary>The main lens is about this far from the screen's top end, and this far from its middle line (metres).</summary>
+        private const float LensFromEnd = 0.025f, LensFromMiddle = 0.015f;
+
         /// <summary>
-        /// Where the origin marker's centre is on the glass, in metres from the screen centre (x right,
-        /// y up). The marker is centred in the safe area, so this is half the difference of the safe
-        /// insets: zero on iPhones (equal side insets), a few millimetres on an Android phone with a
-        /// one-sided cutout. It flips with the screen side, as the cutout does.
+        /// Where the marker's centre is on the glass as seen from the back camera's lens, in metres (x right, y up).
+        /// The marker is centred in the safe area. The lens is near the phone's top end, which is on the left in
+        /// LandscapeLeft and on the right in LandscapeRight, and on most models off the middle line towards the side
+        /// that is up in LandscapeLeft. This is right to a centimetre or two; the models differ (DECISIONS 150).
         /// </summary>
-        public static Vector2 MarkerCentreOffsetMeters()
+        public static Vector2 MarkerFromLens()
         {
-            float dpi = UnityEngine.Screen.dpi > 50f ? UnityEngine.Screen.dpi : FallbackDpi;
+            float metres = 0.0254f / (UnityEngine.Screen.dpi > 50f ? UnityEngine.Screen.dpi : FallbackDpi);
+            float along = Mathf.Clamp(UnityEngine.Screen.width * metres * 0.5f - LensFromEnd, 0.02f, 0.06f);
+            var lens = new Vector2(along, -LensFromMiddle) * (UnityEngine.Screen.orientation == ScreenOrientation.LandscapeRight ? 1f : -1f);
             var safe = UnityEngine.Screen.safeArea;
-            if (safe.width < 1f || safe.height < 1f) return Vector2.zero;
-            float dx = safe.center.x - UnityEngine.Screen.width * 0.5f;
-            float dy = safe.center.y - UnityEngine.Screen.height * 0.5f;
-            return new Vector2(dx, dy) * (0.0254f / dpi);
+            if (safe.width < 1f || safe.height < 1f) return -lens;
+            var marker = safe.center - new Vector2(UnityEngine.Screen.width, UnityEngine.Screen.height) * 0.5f;
+            return marker * metres - lens;
         }
 
         public void ShowScan(string title, string text)

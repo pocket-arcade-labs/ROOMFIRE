@@ -22,7 +22,7 @@ namespace Roomfire.Multiplayer
     /// </summary>
     public sealed class MpFlow : MonoBehaviour
     {
-        private enum State { Off, Home, HostLobby, HostMarker, HostBases, ScanQr, Connecting, ScanOrigin, ClientWait, Match, Over }
+        private enum State { Off, Home, HostLobby, HostCode, HostMarker, HostBases, ScanQr, Connecting, ScanOrigin, ClientWait, Match, Over }
 
         private const string NamePref = "rf.mp.name";
         private const string WeaponPref = "rf.mp.weapon";
@@ -145,9 +145,11 @@ namespace Roomfire.Multiplayer
             _hud.JoinRequested += OnJoin;
             _hud.BackRequested += () => Exit();
             _hud.ModeStepRequested += StepMode;
+            _hud.ShowCodeRequested += OnShowCode;
             _hud.ShowMarkerRequested += OnShowMarker;
             _hud.MarkerDoneRequested += () =>
             {
+                if (_state == State.HostCode) { ShowLobby(); return; }
                 if (_state != State.HostMarker) return;
                 if (_reanchoring) ResumeMatch();
                 else ShowLobby();
@@ -321,7 +323,11 @@ namespace Roomfire.Multiplayer
             _match = NetMatch.Create(transform, _session, _rig.WorldCamera, _weapon.Controller);
             HookMatch();
             _hud.SetBasesPlaced(false);
-            _hud.ShowLobby(QrCodec.Encode(_session.HostInfo.ToString()), _session.HostInfo.Code);
+            if (_joinCode != null) Destroy(_joinCode);
+            if (_joinCodeLarge != null) Destroy(_joinCodeLarge);
+            _joinCode = QrCodec.Encode(_session.HostInfo.ToString());
+            _joinCodeLarge = QrCodec.Encode(_session.HostInfo.ToString(), 0);
+            _hud.ShowLobby(_joinCode, _session.HostInfo.Code);
             _state = State.HostLobby;
             _modeIndex = 0;
             StepMode(0);
@@ -341,12 +347,29 @@ namespace Roomfire.Multiplayer
             _hud.SetMode(ModeName(Modes[_modeIndex]), Modes[_modeIndex]);
         }
 
-        private void OnShowMarker()
+        private Texture2D _joinCode, _joinCodeLarge;
+        private const float LargeCodeMeters = 0.055f;
+
+        /// <summary>The join code as large as the screen, which a camera reads from across a table.</summary>
+        private void OnShowCode()
         {
             if (_state != State.HostLobby) return;
-            _marker.AnchorAsHostScreen(_rig.WorldCamera.transform, MpHud.MarkerCentreOffsetMeters());
+            _hud.ShowCode(_joinCodeLarge, LargeCodeMeters, "qr", "SCAN TO JOIN", "In ROOMFIRE: Play with friends, then Join a room.");
+            _state = State.HostCode;
+            RefreshRoster();
+        }
+
+        private void OnShowMarker()
+        {
+            if (_state == State.HostLobby) ShowSyncCode();
+        }
+
+        private void ShowSyncCode()
+        {
+            _marker.AnchorAsHostScreen(_rig.WorldCamera.transform, MpHud.MarkerFromLens());
             SendOrigin(-1);
-            _hud.ShowMarker(OriginMarker.Texture, OriginMarker.ScreenWidthMeters);
+            _hud.ShowCode(OriginMarker.Texture, OriginMarker.ScreenWidthMeters, "sync", "HOLD THIS PHONE STILL",
+                "Friends point their camera at this square, from about 30 cm, until it locks.");
             _state = State.HostMarker;
         }
 
@@ -357,7 +380,7 @@ namespace Roomfire.Multiplayer
         {
             if (Time.unscaledTime < _nextMarker) return;
             _nextMarker = Time.unscaledTime + 0.1f;
-            if (_marker.AnchorAsHostScreen(_rig.WorldCamera.transform, MpHud.MarkerCentreOffsetMeters())) SendOrigin(-1);
+            if (_marker.AnchorAsHostScreen(_rig.WorldCamera.transform, MpHud.MarkerFromLens())) SendOrigin(-1);
         }
 
         /// <summary>Host: tells clients where the marker is in shared space. <paramref name="to"/> &lt; 0 = everyone.</summary>
@@ -367,6 +390,7 @@ namespace Roomfire.Multiplayer
             var w = _session.Begin(NetMsg.Origin);
             w.Vec(SharedOrigin.ToV3(_marker.MarkerSharedPosition));
             w.F32(_marker.MarkerSharedYaw);
+            w.Vec(SharedOrigin.ToV3(_marker.MarkerLean));
             if (to < 0) _session.SendToAll(w, true, except: _session.LocalPlayerId);
             else _session.SendTo(to, w, true);
         }
@@ -539,6 +563,7 @@ namespace Roomfire.Multiplayer
             }
             _qr = new QrScanner(_rig.CameraManager);
             _hud.ShowScan("SCAN THE HOST'S QR CODE", "On the host's phone: PLAY WITH FRIENDS, then HOST A ROOM.");
+            _scanStarted = Time.unscaledTime;
             _state = State.ScanQr;
         }
 
@@ -554,9 +579,24 @@ namespace Roomfire.Multiplayer
         private void BeginOriginScan()
         {
             _state = State.ScanOrigin;
-            _hud.ShowScan("POINT AT THE HOST'S SCREEN",
-                "Ask the host to tap SHOW SYNC CODE. Hold your phone 30 to 60 cm from it until it locks.");
+            _scanStarted = Time.unscaledTime;
+            _hud.ShowScan("POINT AT THE HOST'S SCREEN", _scanText = FindIt);
             _marker.BeginScan();
+        }
+
+        private const string FindIt = "Ask the host to tap SHOW SYNC CODE. Hold your phone about 30 cm from it until it locks.";
+        /// <summary>After so long without a code, the scan says what else to try.</summary>
+        private const float ScanHelpSeconds = 8f;
+        private float _scanStarted;
+        private string _scanText;
+
+        private void TickOrigin()
+        {
+            if (!_marker.IsScanning) return; // it has said why
+            string say = _marker.InSight ? "There it is. Both phones still."
+                : Time.unscaledTime - _scanStarted < ScanHelpSeconds ? FindIt
+                : "Not found yet. Go closer, and tilt a phone if a lamp mirrors in the host's screen.";
+            if (say != _scanText) _hud.SetScanText(_scanText = say);
         }
 
         private void OnAnchored()
@@ -611,7 +651,7 @@ namespace Roomfire.Multiplayer
         {
             if (msg != NetMsg.Origin || _session.IsHost) return;
             var at = SharedOrigin.ToVector3(r.Vec());
-            _marker.MarkerAt(at, r.F32());
+            _marker.MarkerAt(at, r.F32(), SharedOrigin.ToVector3(r.Vec()));
         }
 
         // ------------------------------------------------------------------ roster
@@ -639,12 +679,13 @@ namespace Roomfire.Multiplayer
         {
             BuildRoster(false);
             _hud.SetRoster(_roster);
-            if (_state == State.HostLobby || _state == State.HostMarker)
+            if (_state == State.HostLobby || _state == State.HostCode || _state == State.HostMarker)
             {
                 int n = _session.Players.Count;
                 _hud.SetStart(SharedOrigin.Anchored, n < 2 && _rig.IsAr ? "Waiting for a friend" : null);
-                _hud.SetLobbyNote(n < 2 ? "Once in, each friend scans your sync code."
+                _hud.SetLobbyNote(n < 2 ? "On a friend's phone: Play with friends, then Join a room."
                                         : n + " in the room. Everyone scans the sync code once.");
+                if (_state == State.HostCode && n > 1) _hud.SetCodeText(n + " in the room. When all are in, tap DONE.");
             }
         }
 
@@ -815,10 +856,7 @@ namespace Roomfire.Multiplayer
                     _rig.GiveUpOldRoom();
                     _hold.Renew();
                 }
-                _marker.AnchorAsHostScreen(_rig.WorldCamera.transform, MpHud.MarkerCentreOffsetMeters());
-                SendOrigin(-1);
-                _hud.ShowMarker(OriginMarker.Texture, OriginMarker.ScreenWidthMeters);
-                _state = State.HostMarker;
+                ShowSyncCode();
             }
             else BeginOriginScan();
         }
@@ -970,6 +1008,9 @@ namespace Roomfire.Multiplayer
                     if (Time.unscaledTime - _connectStarted > ConnectTimeout)
                         LeaveToHome(NotReached);
                     break;
+                case State.ScanOrigin:
+                    TickOrigin();
+                    break;
                 case State.HostMarker:
                     TickMarker();
                     break;
@@ -1015,7 +1056,14 @@ namespace Roomfire.Multiplayer
         private void TickQr()
         {
             var text = _qr?.Tick();
-            if (text == null) return;
+            if (text == null)
+            {
+                if (Time.unscaledTime - _scanStarted < ScanHelpSeconds) return;
+                _scanStarted = float.PositiveInfinity; // said once
+                _hud.SetScanText("Not read yet? Ask the host to tap ENLARGE, and hold your phone about 30 cm from it.");
+                return;
+            }
+            if (JoinInfo.IsOlder(text)) { LeaveToHome(Explain(RoomEnd.OtherVersion)); return; }
             if (!JoinInfo.TryParse(text, out var info))
             {
                 _hud.SetScanText("That code is not a ROOMFIRE room. Scan the code on the host's screen.");
