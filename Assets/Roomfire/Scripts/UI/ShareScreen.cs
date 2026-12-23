@@ -31,6 +31,7 @@ namespace Roomfire.UI
         private Button _raw, _vertical, _blur;
         private VideoPlayer _player;
         private RenderTexture _previewRt;
+        private Texture _still;
         private string _path, _rawPath;
         /// <summary>The versions made so far: 16:9 and 9:16, each as it is and with blurred faces.</summary>
         private readonly string[] _files = new string[4];
@@ -196,11 +197,23 @@ namespace Roomfire.UI
                 _previewRt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { name = "ROOMFIRE Share Preview" };
                 _previewRt.Create();
             }
+            Still(version);
             _player.targetTexture = _previewRt;
             _video.image = _previewRt;
             _player.url = "file://" + _files[Index(version)];
             FitPreview(_preview.layout.width, _preview.layout.height);
             if (IsOpen && !_making) _player.Play();
+        }
+
+        /// <summary>
+        /// Until the player has the video's first picture, which takes a slow phone a while, the preview shows the last
+        /// one that was filmed, and never what an earlier video left there. With faces to blur it stays black instead.
+        /// </summary>
+        private void Still(ClipVersion version)
+        {
+            bool any = _still != null && !version.BlurFaces;
+            float part = any && version.Aspect == ClipAspect.Vertical ? Mathf.Min(1f, 9f * _still.height / (16f * _still.width)) : 1f;
+            Graphics.Blit(any ? _still : Texture2D.blackTexture, _previewRt, new Vector2(part, 1f), new Vector2((1f - part) * 0.5f, 0f));
         }
 
         private void FitPreview(float boxW, float boxH)
@@ -251,11 +264,11 @@ namespace Roomfire.UI
             _options.AddToClassList("rf-hidden");
         }
 
-        /// <summary>Opens straight onto a finished video (a Cam Mode clip).</summary>
-        public void ShowVideo(string path, string rawMatchPath = null, IClipVersions versions = null)
+        /// <summary>Opens straight onto a finished video (a Cam Mode clip); still is a picture out of it, for while it loads.</summary>
+        public void ShowVideo(string path, string rawMatchPath = null, IClipVersions versions = null, Texture still = null)
         {
             _title.text = "YOUR CLIP";
-            SetVideo(path, rawMatchPath, versions);
+            SetVideo(path, rawMatchPath, versions, still);
             Open();
         }
 
@@ -264,9 +277,10 @@ namespace Roomfire.UI
         /// SAVE FULL MATCH; versions makes the others on request (null: neither switch, and the vertical
         /// platforms get the 16:9 file).
         /// </summary>
-        public void SetVideo(string path, string rawMatchPath = null, IClipVersions versions = null)
+        public void SetVideo(string path, string rawMatchPath = null, IClipVersions versions = null, Texture still = null)
         {
             CancelMaking();
+            _still = still;
             _path = path;
             _rawPath = rawMatchPath;
             Array.Clear(_files, 0, _files.Length);

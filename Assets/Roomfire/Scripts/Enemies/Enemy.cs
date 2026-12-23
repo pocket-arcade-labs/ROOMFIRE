@@ -284,7 +284,7 @@ namespace Roomfire.Enemies
         /// A Skitter jumps this far back after a bite (m), where the room lets it, and comes again: at one's feet it is
         /// under the picture of a phone, from there it is in it and can be shot at.
         /// </summary>
-        private const float JumpBack = 1.1f;
+        private const float JumpBack = 1.9f;
         private const float KnockStop = 6f;
 
         private void TickSkitter(float dt)

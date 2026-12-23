@@ -290,6 +290,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- The preview of a clip shows a picture of it at once, instead of an empty frame or the end of the clip before.
 - Videos are as bright as the screen; clips and recaps came out nearly black. They also no longer show the
   game's buttons, cut off at the sides. The crosshair stays in them.
 - After a hold-up on a busy phone, a video's sound no longer runs ahead of its picture.

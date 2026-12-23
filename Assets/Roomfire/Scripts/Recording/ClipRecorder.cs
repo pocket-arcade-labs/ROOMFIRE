@@ -228,7 +228,7 @@ namespace Roomfire.Recording
             }
             LastClipPath = _path;
             ClipSaved?.Invoke(_path);
-            if (ShareScreen != null) ShareScreen.ShowVideo(_path, null, _export.For(_path));
+            if (ShareScreen != null) ShareScreen.ShowVideo(_path, null, _export.For(_path), LastFrame);
             else ShareService.Share(_path);
         }
 

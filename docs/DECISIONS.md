@@ -4674,8 +4674,9 @@ Format: date — decision — why.
      - Who did nothing was dead about ten seconds into wave 1. The first drone of a run now breaks in where the player
        looks, so the game shows by itself what it is about. The drones of wave 1 come 4 s apart and those of wave 2 3 s,
        and a hit costs half and three quarters of what it costs from wave 3 on, where all is as in the spec.
-     - A Skitter that has bitten jumps 1.1 m back instead of half a metre. It used to stay at one's feet, under the
-       picture, and a whole run could go by without one having been seen.
+     - A Skitter that has bitten jumps 1.9 m back instead of half a metre. It used to stay at one's feet, under the
+       picture, and a whole run could go by without one having been seen. The third browser build tried 1.1 m: from there
+       only its back shows at the picture's lower edge, for one frame of the film.
      - Every run starts with a full magazine; PLAY AGAIN went on with what was left.
      - The browser alone: the weapon picked in the armoury was not the one in play (the friends' part keeps the choice,
        and a page has none), and shots in Cam Mode left no holes (they wait until people are recognised, and nobody
