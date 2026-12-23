@@ -32,6 +32,13 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void ASlowPhoneIsNotTakenForAStuckOne()
+        {
+            Assert.That(RecordingFormat.Waited(1f / 60f), Is.EqualTo(1f / 60f)); // eight seconds are eight seconds
+            Assert.That(RecordingFormat.Waited(2f), Is.EqualTo(0.1f)); // eighty frames, however long they take
+        }
+
+        [Test]
         public void BitrateFollowsPixelCountNotWidth()
         {
             // The old width test gave a 1280 x 720 frame the full-HD rate.

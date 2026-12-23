@@ -291,6 +291,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 
 ### Fixed
 - The 9:16 version of a clip and the recap no longer give up on a phone that is slow to open the video.
+- The recap is made faster on a phone that recorded unevenly, and says so when it could not read the match.
+- Nothing hurts the player while Defend the Room is paused.
 - The preview of a clip shows a picture of it at once, instead of an empty frame or the end of the clip before.
 - Videos are as bright as the screen; clips and recaps came out nearly black. They also no longer show the
   game's buttons, cut off at the sides. The crosshair stays in them.

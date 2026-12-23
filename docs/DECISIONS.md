@@ -4690,3 +4690,18 @@ Format: date — decision — why.
        in the export and in the recap: slow is not stuck, and after a match a real phone is at its hottest.
      - A part of a match that the player can not open is tried once, not once for each of its pictures.
      - BACK in the very frame of the last hit left the pause menu lying over the results. The end of a run closes it.
+
+175. **2026-12-23 — The recap walks through its footage, and the virtual phone makes one.** The recap after a match had never
+     been made outside of the plan and the unit tests: the editor has no encoder, and the walk said no to recording.
+     - It asked the player for each of its pictures by number, counted at the average rate of the file. A phone films
+       unevenly, more so when it is hot, and every number that was off made the player search the file: from the last key
+       frame on, many times a second. It now goes on from picture to picture, each with its own time, and one stays until
+       the next is due. It jumps only to where a highlight begins.
+     - A file that owes three pictures in a row is left alone, and a recap that shows nothing of the match counts as failed
+       instead of being half a minute of one card.
+     - The 9:16 version of a clip took a last picture more than 1.5 s before the end for half a video. On a phone that filmed
+       one every other second it is just the last one; the measure is now the clip's own longest gap.
+     - Paused is paused: a drone within reach still bit once, and a player who walked into one, or into a shot that hung in
+       the air, was hit.
+     - The walk answers RECORD, opens the pause menu in play and goes on, lets the run end, waits for the recap and looks at
+       it. Its job may take 90 minutes for that.

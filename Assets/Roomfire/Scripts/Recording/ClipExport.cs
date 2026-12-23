@@ -159,6 +159,9 @@ namespace Roomfire.Recording
         private PcmSidecar.Reader _pcm;
         private long _playerFrame, _frames, _pts, _pushed;
         private double _frameTime, _deliveredSeconds;
+        /// <summary>The longest time between two of the clip's pictures (s), and how many there were.</summary>
+        private double _gap, _length;
+        private int _count;
         private bool _frameArrived, _have, _ended, _encoding, _unreadable;
         private string _output;
         private float[] _audio;
@@ -267,11 +270,12 @@ namespace Roomfire.Recording
             if (!_player.isPrepared) { Fail(failed, "The clip could not be opened"); yield break; }
             _player.Pause();
             _playerFrame = _pts = -1;
-            _frameTime = 0;
+            _frameTime = _gap = 0;
+            _count = 0;
             _ended = false;
 
             _frames = (long)_player.frameCount;
-            double length = _player.length > 0 ? _player.length : _frames / (double)ClipRecorder.Fps;
+            _length = _player.length > 0 ? _player.length : _frames / (double)ClipRecorder.Fps;
             double rate = _player.frameRate > 1 ? _player.frameRate : ClipRecorder.Fps;
             ClipRecorder.OutputSize(version.Aspect, out int w, out int h);
             _compositor = new FrameCompositor(w, h, RecordingSettings.Watermark) { BurnWatermark = version.Aspect != shape };
@@ -340,7 +344,7 @@ namespace Roomfire.Recording
                         sent++;
                     }
                 }
-                progress?.Invoke(0.95f * Mathf.Clamp01((float)(_frameTime / Math.Max(1e-3, length))));
+                progress?.Invoke(0.95f * Mathf.Clamp01((float)(_frameTime / Math.Max(1e-3, _length))));
             }
 
             _compositor.Flush();
@@ -348,8 +352,10 @@ namespace Roomfire.Recording
             ClipEncoder.End();
             while (ClipEncoder.State == EncoderState.Finishing || ClipEncoder.State == EncoderState.Recording) yield return null;
             _encoding = false;
-            // The player gives no more frames when the app was away for a while: half a video is none.
-            bool ok = ClipEncoder.State == EncoderState.Done && _frameTime > length - 1.5;
+            // The player gives no more frames when the app was away for a while: half a video is none. The last picture
+            // of a slow phone, which filmed one every other second, can be as far from the end as they are from each other.
+            bool ok = ClipEncoder.State == EncoderState.Done && _frameTime > _length - Math.Max(1.5, 2 * _gap);
+            Debug.Log($"[ROOMFIRE] Video {Path.GetFileName(_output)}: {_count} pictures up to {_frameTime:0.00} of {_length:0.00} s, {(ok ? "whole" : "given up")}");
             if (_faces != null) FacesFound = _faces.Count;
             _routine = null;
             Cleanup(!ok);
@@ -366,15 +372,17 @@ namespace Roomfire.Recording
         private IEnumerator Next()
         {
             _have = false;
-            while (!_have && !_ended)
+            for (int tries = 0; !_have && !_ended; tries++)
             {
                 _frameArrived = false;
                 if (_playerFrame < 0) _player.frame = 0; // sought, so that frame 0 is never skipped
                 else _player.StepForward();
                 for (float waited = 0f; !_frameArrived && waited < RecordingFormat.PictureWait; waited += RecordingFormat.Waited(Time.unscaledDeltaTime)) yield return null;
-                _ended = !_frameArrived || (_frames > 0 && _playerFrame >= _frames - 1);
+                _ended = !_frameArrived || (_frames > 0 && _playerFrame >= _frames - 1 && _frameTime > _length - 0.25) || tries == 10; // ten steps that lead nowhere
                 long pts = (long)(_frameTime * 1_000_000.0);
                 if (!_frameArrived || _player.texture == null || pts <= _pts) continue;
+                if (_pts >= 0) _gap = Math.Max(_gap, (pts - _pts) / 1e6);
+                _count++;
                 _pts = pts;
                 _have = true;
             }
@@ -425,7 +433,7 @@ namespace Roomfire.Recording
             return true;
         }
 
-        private static RenderTexture Frame(string name, int w, int h)
+        internal static RenderTexture Frame(string name, int w, int h)
         {
             var rt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = name, wrapMode = TextureWrapMode.Clamp };
             rt.Create();

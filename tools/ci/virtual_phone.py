@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Starts the game's APK on a virtual Android phone and walks through it (phone.yml, DECISIONS 161, 162 and 167).
+"""Starts the game's APK on a virtual Android phone and walks through it (phone.yml, DECISIONS 161, 162, 167 and 175).
 
 The Unity tests play the game inside the editor. This starts the very APK a player installs: the built code,
 the packed files, the Android side, a GPU that offers no more than it must, a screen with a camera hole, the phone's
 own video encoder. There is no AR service, so the room itself can not be tested here; what the game says then, can.
 After that the modes open without a room, which only a test build started with WITHOUT_AR does.
 It fails when the app does not install or start, closes by itself, logs an error, leaves for another app, writes no
-clip, or when a press leads nowhere.
+clip or no recap, or when a press leads nowhere.
 
 Every picture goes to the job's log, as the test pictures do; tools/ui/fetch_snapshots.py --job <id> gets them out.
 Usage: virtual_phone.py <apk>, with adb on the path and one phone attached. No packages needed.
@@ -31,6 +31,7 @@ FRAME = re.compile(r"^\s*(at )?[\w.<>`/+|]+[:.][\w.<>`|]+\s*\(|^\s*(at )?[\w.<>`
 CHUNK = 8000
 LEADS = 0.02  # a press that changes less of the screen leads nowhere
 START = 420  # seconds: it needs about 260 here, most of them for the shaders
+TOLD = re.compile(r"\[ROOMFIRE\] (Rehearsed|Picture at|Video|Recap)")  # what the game says about its own work
 
 
 class Failed(Exception):
@@ -185,7 +186,7 @@ def start():
 # What to press, where, and the picture it should lead to (none: part of the next step). The places are those of
 # the menu pictures of the engine tests, which are drawn in this phone's shape.
 MENUS = [
-    ("DON'T RECORD", 0.905, 0.630, None),
+    ("RECORD", 0.745, 0.630, None),
     ("I UNDERSTAND", 0.870, 0.868, "home"),
     ("the settings button", 0.958, 0.088, "settings"),
     ("the way back", 0.042, 0.090, "home_again"),
@@ -218,14 +219,15 @@ AFTER = [
     ("LEAVE", 0.600, 0.590, "home_after_cam"),
     ("DEFEND THE ROOM", 0.755, 0.557, "scan"),
     ("START NOW", 0.500, 0.858, "defend"),
-]
-# Back opens the menu in play, too. No wall is known here, so the drones come out of the floor.
-END = [
+    # Back opens the menu in play, too, and nothing happens to the player meanwhile.
     ("BACK", None, None, "defend_menu"),
-    ("LEAVE", 0.230, 0.382, "defend_leave"),
-    ("LEAVE", 0.600, 0.590, "home_last"),
+    ("RESUME", 0.870, 0.868, "defend_again"),
 ]
-REC, FIRE, VERTICAL = (0.873, 0.099), (0.944, 0.872), (0.742, 0.473)
+END = [
+    ("BACK", None, None, "run_over_again"),
+    ("MENU", 0.724, 0.686, "home_last"),
+]
+REC, FIRE, VERTICAL, RECAP = (0.873, 0.099), (0.944, 0.872), (0.742, 0.473), (0.724, 0.512)
 
 
 class Walk:
@@ -306,8 +308,7 @@ class Walk:
         adb("root")  # the app's own folder is closed to others
         time.sleep(4)
         adb("wait-for-device")
-        found = shell("find", "/data/user/0/" + PACKAGE, "/data/media/0/Android/data/" + PACKAGE, "-name", "'ROOMFIRE_*.mp4'")
-        files = [line for line in found.splitlines() if line.startswith("/data")]
+        files = videos()
         print("clips:", files, flush=True)
         if not files:
             self.wrong.append("no clip was written")
@@ -318,20 +319,46 @@ class Walk:
     def upright(self, to):
         """The same clip as 9:16: the phone's decoder reads it and the encoder writes it anew, as for a recap."""
         press(*VERTICAL, self.sides)
-        t0, made = time.time(), b""
-        while b"moov" not in made and time.time() - t0 < 480:  # written last
-            time.sleep(5)
-            made = adb("exec-out", "cat", to)
-        done = b"moov" in made
-        print(f"the 9:16 version: {'made' if done else 'not made'} after {time.time() - t0:.0f} s, {len(made)} bytes", flush=True)
+        self.made("9:16 version of the clip", to, 480, "phone_clip_9x16.mp4")
         time.sleep(8)
         self.show("share_upright")
         self.last = look()
-        if done:
-            give("phone_clip_9x16.mp4", made)
-        else:
-            self.wrong.append("no 9:16 version of the clip was made")
         alive(self.pid, "after the 9:16 version")
+
+    def made(self, what, path, most, name):
+        """Waits for a video that the game is making; the part that makes a file one is written last."""
+        t0, data = time.time(), b""
+        while b"moov" not in data and time.time() - t0 < most:
+            time.sleep(5)
+            data = adb("exec-out", "cat", path)
+        done = b"moov" in data
+        print(f"the {what}: {'made' if done else 'not made'} after {time.time() - t0:.0f} s, {len(data)} bytes", flush=True)
+        if done and len(data) < 16e6:
+            give(name, data)
+        if not done:
+            self.wrong.append(f"no {what} was made")
+
+    def recap(self):
+        """Nobody steps aside, so the run ends by itself. While its results show, the phone makes the recap: it decodes
+        what it filmed of the run, draws the cards, mixes the sound with the music and encodes all of it."""
+        t0, files = time.time(), []
+        while not files and time.time() - t0 < 600:
+            time.sleep(10)
+            files = videos("ROOMFIRE_recap.mp4")
+        print(f"the run is over, and its recap begun, after {time.time() - t0:.0f} s: {files}", flush=True)
+        self.show("run_over")
+        self.last = look()
+        if not files:
+            self.wrong.append("no recap was begun")
+            return
+        self.made("recap", files[0], 2400, "phone_recap.mp4")
+        self.go("WATCH RECAP", *RECAP, "recap")
+
+
+def videos(name="ROOMFIRE_*.mp4"):
+    """The game's own videos on the phone."""
+    found = shell("find", "/data/user/0/" + PACKAGE, "/data/media/0/Android/data/" + PACKAGE, "-name", f"'{name}'")
+    return [line for line in found.splitlines() if line.startswith("/data")]
 
 
 def walk(pid, report):
@@ -349,7 +376,7 @@ def walk(pid, report):
         w.go(*step)
     press(*FIRE, w.sides, held=20000)
     w.show("defend_later")
-    w.last = look()
+    w.recap()
     for step in END:
         w.go(*step)
     return w.wrong + errors()
@@ -381,8 +408,7 @@ def main():
         wrong = walk(pid, report)
         wrong += ["the log has a crash: " + line[-200:] for line in log().splitlines()
                   if FATAL.search(line) and (PACKAGE in line or f"({pid:>5})" in line)][:1]
-        print("\n".join(line.split("): ", 1)[-1][:200] for line in log("-s", "Unity").splitlines()
-                        if READY in line or "[ROOMFIRE] Picture at" in line), flush=True)
+        print("\n".join(line.split("): ", 1)[-1][:200] for line in log("-s", "Unity").splitlines() if TOLD.search(line)), flush=True)
         if wrong:
             raise Failed("; ".join(wrong))
         print("OK: the game starts, its menus work, and it can be played")

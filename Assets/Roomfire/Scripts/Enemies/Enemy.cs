@@ -221,6 +221,7 @@ namespace Roomfire.Enemies
         private void Update()
         {
             float dt = Time.deltaTime;
+            if (dt <= 0f) return; // the pause menu is up: the player may walk into it, and is not bitten
             _stateTime += dt;
             switch (_state)
             {

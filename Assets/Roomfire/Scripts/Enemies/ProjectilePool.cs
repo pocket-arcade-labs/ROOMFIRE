@@ -105,6 +105,7 @@ namespace Roomfire.Enemies
         private void Update()
         {
             float dt = Time.deltaTime;
+            if (dt <= 0f) return; // paused: they hang in the air, and the player may walk through them
             Vector3 head = _ctx.PlayerHead;
             for (int i = 0; i < Capacity; i++)
             {
