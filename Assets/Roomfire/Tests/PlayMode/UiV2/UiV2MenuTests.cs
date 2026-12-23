@@ -59,6 +59,7 @@ namespace Roomfire.Tests.UiV2
             s.PauseNote = "The match keeps running while this is open.";
             s.FullMatch = true;
             s.ReanchorLabel = "SHOW SYNC CODE";
+            s.PauseJoinCode = true;
             s.LeaveTitle = "LEAVE THE MATCH?";
             s.LeaveText = "You leave the room. The match goes on without you.";
             string[] names = { "Noa", "Itai", "Yoav", "Dana", "Maya", "Gal", "Christopher", "Maximilian" };

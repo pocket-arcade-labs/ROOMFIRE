@@ -58,19 +58,31 @@ namespace Roomfire.CameraRig
         private void Update()
         {
             if (!SessionStarted) return;
-            var why = ARSession.notTrackingReason;
+            var why = Why;
             Sense.Tick(ARSession.state == ARSessionState.SessionTracking,
                 why == NotTrackingReason.Initializing || why == NotTrackingReason.Relocalizing || why == NotTrackingReason.CameraUnavailable,
                 Time.realtimeSinceStartupAsDouble);
         }
 
+        // Asked of the session itself: ARSession.notTrackingReason stands still while a phone goes from one reason to the next.
+        private NotTrackingReason Why => Session.subsystem != null ? Session.subsystem.notTrackingReason : NotTrackingReason.None;
+
+        // The old reason can stand for some frames after a reset.
+        private const float ResetSeconds = 2f;
+        private float _nextReset;
+
         /// <summary>
-        /// For whoever is about to get a new origin anyway. An iPhone that does not recognise the room after a call
-        /// looks for it for ever, sees no marker meanwhile and never counts as knowing where it is; this starts it afresh.
+        /// For whoever is about to get a new origin anyway, or has looked for the old one long enough. An iPhone that does
+        /// not recognise the room after a call looks for it for ever, as <c>RoomfireDevice.mm</c> asks it to, sees no marker
+        /// meanwhile and never counts as knowing where it is; this starts it afresh. Anything that stood in the room is
+        /// then elsewhere. True when it did.
         /// </summary>
-        public void GiveUpOldRoom()
+        public bool GiveUpOldRoom()
         {
-            if (SessionStarted && ARSession.notTrackingReason == NotTrackingReason.Relocalizing) Session.Reset();
+            if (!SessionStarted || Time.unscaledTime < _nextReset || Why != NotTrackingReason.Relocalizing) return false;
+            _nextReset = Time.unscaledTime + ResetSeconds;
+            Session.Reset();
+            return true;
         }
 
         /// <summary>

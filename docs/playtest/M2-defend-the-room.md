@@ -17,7 +17,8 @@ two clear walls. Note device, OS, build, room size and lighting.
 - [ ] A drone still in the hole can be hit. Marks beside the hole stay, and the
       wall is whole again about 6 s after the last drone.
 - [ ] Skitter reaches your feet and bumps; Warden orbits at head height, always in front of your walls and never out of reach behind one; Breacher turns slowly.
-- [ ] Warden shots can be sidestepped at 3 m.
+- [ ] Warden shots can be sidestepped at 3 m. Stand with a scanned wall at your shoulder: it
+      turns round before it comes nearer than about a metre.
 - [ ] Breacher takes visibly less damage from the front, more from the back.
 - [ ] No drone flickers, sinks into the floor or stacks on another.
 

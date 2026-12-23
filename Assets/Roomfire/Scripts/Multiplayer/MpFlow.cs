@@ -44,6 +44,8 @@ namespace Roomfire.Multiplayer
         public bool InMatch => _state == State.Match;
         /// <summary>This phone hosts the room: leaving closes it for everyone.</summary>
         public bool IsHost => _session.IsHost;
+        /// <summary>This phone hosts a match that a friend can still come into: there is a seat, and the mode has respawns.</summary>
+        public bool LetsFriendsIn => InMatch && IsHost && !_session.MatchLocked && _session.Players.Count < NetSession.MaxPlayers;
         public event Action ExitRequested;
         /// <summary>The match needs the weapon HUD (true) or the overlay only (false).</summary>
         public event Action<bool, string> WeaponHudRequested;
@@ -149,7 +151,13 @@ namespace Roomfire.Multiplayer
             _hud.ShowMarkerRequested += OnShowMarker;
             _hud.MarkerDoneRequested += () =>
             {
-                if (_state == State.HostCode) { ShowLobby(); return; }
+                if (_state == State.HostCode)
+                {
+                    if (!_reanchoring) ShowLobby();
+                    else if (_newcomer) ShowSyncCode(); // whoever just came in needs that next
+                    else ResumeMatch();
+                    return;
+                }
                 if (_state != State.HostMarker) return;
                 if (_marker.MarkerLost) { _marker.MarkerLost = false; SendOrigin(-1); } // no longer what a guest waits for
                 if (_reanchoring) ResumeMatch();
@@ -166,7 +174,7 @@ namespace Roomfire.Multiplayer
                 else if (_state == State.ScanOrigin && SharedOrigin.Anchored)
                 {
                     _marker.StopScan(); // it only scanned once more, and was in the room before
-                    ComeIn("Waiting for the host to start.");
+                    ComeIn(_marker.Outdated ? "The host started afresh. Scan the sync code again." : "Waiting for the host to start.");
                 }
                 else LeaveToHome("");
             };
@@ -318,16 +326,13 @@ namespace Roomfire.Multiplayer
             string hostName = TakeName();
             if (!_session.Host(hostName, LocalFlags()))
             {
-                _hud.SetHomeNote("Join a Wi-Fi network or turn on this phone's hotspot, then try again.");
+                _hud.SetHomeNote("Join a Wi-Fi network, or turn on this phone's hotspot and connect your friend's phone to it. Then try again.");
                 return;
             }
             _match = NetMatch.Create(transform, _session, _rig.WorldCamera, _weapon.Controller);
             HookMatch();
             _hud.SetBasesPlaced(false);
-            if (_joinCode != null) Destroy(_joinCode);
-            if (_joinCodeLarge != null) Destroy(_joinCodeLarge);
-            _joinCode = QrCodec.Encode(_session.HostInfo.ToString());
-            _joinCodeLarge = QrCodec.Encode(_session.HostInfo.ToString(), 0);
+            DrawJoinCode();
             _hud.ShowLobby(_joinCode, _session.HostInfo.Code);
             _state = State.HostLobby;
             _modeIndex = 0;
@@ -351,13 +356,51 @@ namespace Roomfire.Multiplayer
         private Texture2D _joinCode, _joinCodeLarge;
         private const float LargeCodeMeters = 0.055f;
 
-        /// <summary>The join code as large as the screen, which a camera reads from across a table.</summary>
+        private void DrawJoinCode()
+        {
+            if (_joinCode != null) Destroy(_joinCode);
+            if (_joinCodeLarge != null) Destroy(_joinCodeLarge);
+            string link = _session.HostInfo.ToString();
+            _joinCode = QrCodec.Encode(link);
+            _joinCodeLarge = QrCodec.Encode(link, 0);
+        }
+
+        /// <summary>
+        /// The join code as large as the screen, which a camera reads from across a table. In a match it is for a friend
+        /// who comes late, or comes back after their game closed (DECISIONS 147).
+        /// </summary>
         private void OnShowCode()
         {
-            if (_state != State.HostLobby) return;
+            bool late = _state == State.Match && _session.IsHost;
+            if (_state != State.HostLobby && !late) return;
+            if (late)
+            {
+                _reanchoring = true;
+                WeaponHudRequested?.Invoke(false, null);
+            }
+            _newcomer = false;
+            _session.FollowAddress();
+            DrawJoinCode();
             _hud.ShowCode(_joinCodeLarge, LargeCodeMeters, "qr", "SCAN TO JOIN", "In ROOMFIRE: Play with friends, then Join a room.");
             _state = State.HostCode;
             RefreshRoster();
+        }
+
+        /// <summary>Someone came into the room while the match ran and its join code was on the screen.</summary>
+        private bool _newcomer;
+
+        private const float AddressSeconds = 2f;
+        private float _nextAddress;
+
+        /// <summary>A join code is on the screen: it names the address this phone has now, whatever network it was on before.</summary>
+        private void TickJoinCode()
+        {
+            if (Time.unscaledTime < _nextAddress) return;
+            _nextAddress = Time.unscaledTime + AddressSeconds;
+            if (!_session.FollowAddress()) return;
+            DrawJoinCode();
+            _hud.SetJoinCode(_joinCode);
+            if (_state == State.HostCode) _hud.SetCode(_joinCodeLarge);
         }
 
         private void OnShowMarker()
@@ -369,13 +412,22 @@ namespace Roomfire.Multiplayer
         {
             _marker.AnchorAsHostScreen(_rig.WorldCamera.transform, MpHud.MarkerFromLens());
             _marker.MarkerLost = _hold.Lost;
+            _afresh = false;
             SendOrigin(-1);
-            _hud.ShowCode(OriginMarker.Texture, OriginMarker.ScreenWidthMeters, "sync", "HOLD THIS PHONE STILL", MarkerText);
+            _hud.ShowCode(OriginMarker.Texture, OriginMarker.ScreenWidthMeters, "sync", "HOLD THIS PHONE STILL", _markerText = MarkerText);
             _state = State.HostMarker;
         }
 
-        private string MarkerText => _marker.MarkerLost
-            ? "This phone has lost the room. Hold it in front of you: its camera has to see the room, not a table, a hand or you."
+        /// <summary>This phone went on without its old place in the room while the code was up, so nobody is locked to it any more.</summary>
+        private bool _afresh;
+        private string _markerText;
+
+        private string MarkerText =>
+            _marker.MarkerLost ? "This phone has lost the room. Hold it in front of you: its camera has to see the room, not a table, a hand or you."
+            : _afresh ? _reanchoring
+                ? "Everyone has to scan again: MENU, SCAN SYNC CODE AGAIN, then the camera at this square from about 30 cm, until it locks."
+                : "Everyone scans once more, also who was locked: beside you, camera at this square from about 30 cm, until it locks."
+            : _reanchoring ? "Beside you, camera at this square from about 30 cm, until it locks. Whoever already plays taps MENU, SCAN SYNC CODE AGAIN first."
             : "Hold it in front of you, as in a match. Friends come beside you and point their camera at this square, from about 30 cm, until it locks.";
 
         private float _nextMarker;
@@ -386,12 +438,21 @@ namespace Roomfire.Multiplayer
             if (Time.unscaledTime < _nextMarker) return;
             _nextMarker = Time.unscaledTime + 0.1f;
             bool news = false;
+            // It has looked for the room, and for its place in it, long enough: it goes on from where it believes it is,
+            // and everyone else follows by scanning once more.
+            if (_rig.Sense.ForLong) _rig.GiveUpOldRoom();
+            if (_hold.SpotGone)
+            {
+                _hold.Renew();
+                _afresh = news = true;
+            }
             if (_marker.MarkerLost != _hold.Lost)
             {
                 news = true;
                 _marker.MarkerLost = _hold.Lost;
-                _hud.SetCodeText(MarkerText);
             }
+            string say = MarkerText;
+            if (say != _markerText) _hud.SetCodeText(_markerText = say);
             // Without a view of the room the last place it knew stands.
             if (_rig.SeesRoom) news |= _marker.AnchorAsHostScreen(_rig.WorldCamera.transform, MpHud.MarkerFromLens());
             if (news) SendOrigin(-1);
@@ -406,6 +467,7 @@ namespace Roomfire.Multiplayer
             w.F32(_marker.MarkerSharedYaw);
             w.Vec(SharedOrigin.ToV3(_marker.MarkerLean));
             w.U8((byte)(_marker.MarkerLost ? 1 : 0));
+            w.U8((byte)_hold.Turn);
             if (to < 0) _session.SendToAll(w, true, except: _session.LocalPlayerId);
             else _session.SendTo(to, w, true);
         }
@@ -553,7 +615,8 @@ namespace Roomfire.Multiplayer
                 ShowLobby();
                 return;
             }
-            ComeIn("Waiting for the host to start the next match.");
+            if (_marker.Outdated) BeginOriginScan();
+            else ComeIn("Waiting for the host to start the next match.");
         }
 
         // ------------------------------------------------------------------ client
@@ -608,6 +671,7 @@ namespace Roomfire.Multiplayer
         private void TickOrigin()
         {
             if (!_marker.IsScanning) return; // it has said why
+            _rig.GiveUpOldRoom(); // after a call in the middle of it
             string say = _marker.MarkerLost ? "The host's phone has lost the room. The host has to hold it so that its camera sees the room."
                 : _marker.InSight ? "There it is. Both phones still."
                 : Time.unscaledTime - _scanStarted < ScanHelpSeconds ? FindIt
@@ -644,7 +708,8 @@ namespace Roomfire.Multiplayer
         }
 
         private const string NotReached = "Could not reach the room. Use the same Wi-Fi, or one phone's hotspot, and no VPN. "
-            + "On an iPhone, allow ROOMFIRE in Settings > Privacy & Security > Local Network.";
+            + "On an iPhone, allow ROOMFIRE in Settings > Privacy & Security > Local Network. "
+            + "If the host changed networks, close the room and host again.";
 
         /// <summary>The session's few words for why, as a sentence that says what to do about it.</summary>
         private string Explain(string reason)
@@ -666,8 +731,11 @@ namespace Roomfire.Multiplayer
         private void OnMessage(int from, NetMsg msg, ref ByteReader r)
         {
             if (msg != NetMsg.Origin || _session.IsHost) return;
+            bool was = _marker.Outdated;
             var at = SharedOrigin.ToVector3(r.Vec());
-            _marker.MarkerAt(at, r.F32(), SharedOrigin.ToVector3(r.Vec()), r.U8() != 0);
+            _marker.MarkerAt(at, r.F32(), SharedOrigin.ToVector3(r.Vec()), r.U8() != 0, r.U8());
+            // The host's phone started afresh: whoever waits for the match is taken to the scan, and need not find it.
+            if (_marker.Outdated && !was && _state == State.ClientWait) BeginOriginScan();
         }
 
         // ------------------------------------------------------------------ roster
@@ -676,6 +744,7 @@ namespace Roomfire.Multiplayer
         {
             if (_session.IsHost && id != _session.LocalPlayerId && SharedOrigin.Anchored) SendOrigin(id);
             if (_session.IsHost && id != _session.LocalPlayerId) UiFeedback.Play(UiCues.LobbyJoin);
+            _newcomer |= _state == State.HostCode && _reanchoring;
             if (_state == State.Match) _hud.PushFeed(name + " JOINED", false);
             RefreshRoster();
         }
@@ -701,7 +770,8 @@ namespace Roomfire.Multiplayer
                 _hud.SetStart(SharedOrigin.Anchored, n < 2 && _rig.IsAr ? "Waiting for a friend" : null);
                 _hud.SetLobbyNote(n < 2 ? "On a friend's phone: Play with friends, then Join a room."
                                         : n + " in the room. Everyone scans the sync code once.");
-                if (_state == State.HostCode && n > 1) _hud.SetCodeText(n + " in the room. When all are in, tap DONE.");
+                if (_state == State.HostCode && n > 1 && (!_reanchoring || _newcomer))
+                    _hud.SetCodeText(n + (_reanchoring ? " in the room. When all are in, tap DONE: the sync code comes next." : " in the room. When all are in, tap DONE."));
             }
         }
 
@@ -864,16 +934,7 @@ namespace Roomfire.Multiplayer
             if (_state != State.Match) return;
             _reanchoring = true;
             WeaponHudRequested?.Invoke(false, null);
-            if (_session.IsHost)
-            {
-                if (_hold.Lost)
-                {
-                    // It goes on from where it believes it is, and the others follow.
-                    _rig.GiveUpOldRoom();
-                    _hold.Renew();
-                }
-                ShowSyncCode();
-            }
+            if (_session.IsHost) ShowSyncCode();
             else BeginOriginScan();
         }
 
@@ -1012,7 +1073,7 @@ namespace Roomfire.Multiplayer
 
         private void UpdateFrame()
         {
-            if (_match != null) _match.Lost = _hold.Lost;
+            if (_match != null) _match.Lost = _hold.Lost || _marker.Outdated;
             switch (_state)
             {
                 case State.ScanQr:
@@ -1026,6 +1087,10 @@ namespace Roomfire.Multiplayer
                     break;
                 case State.ScanOrigin:
                     TickOrigin();
+                    break;
+                case State.HostLobby:
+                case State.HostCode:
+                    TickJoinCode();
                     break;
                 case State.HostMarker:
                     TickMarker();
@@ -1113,7 +1178,8 @@ namespace Roomfire.Multiplayer
             else
             {
                 a = me.Kills; b = 0;
-                foreach (var kv in _match.Views) if (kv.Key != _session.LocalPlayerId && kv.Value.Kills > b) b = kv.Value.Kills;
+                for (int id = 0; id < NetSession.MaxPlayers; id++) // not foreach: through the interface that would allocate in every frame
+                    if (id != _session.LocalPlayerId && _match.Views.TryGetValue(id, out var v) && v.Kills > b) b = v.Kills;
             }
             UpdateCountdown();
             if (_counting && rules.TimeLimitSeconds > 0) clock = (int)rules.TimeLimitSeconds;
@@ -1340,7 +1406,8 @@ namespace Roomfire.Multiplayer
         // The host's word decides every hit, so say why nothing happens. After half a minute the transport ends the session.
         private const double HostSilentSeconds = 1.5;
         private const string NoHost = "NO CONNECTION TO THE HOST", NoRoom = "LOST THE ROOM. LOOK AROUND SLOWLY",
-            NoRoomHost = "STILL LOST. TAP MENU, SHOW SYNC CODE", NoRoomGuest = "STILL LOST. TAP MENU, SCAN SYNC CODE AGAIN";
+            NoRoomHost = "STILL LOST. TAP MENU, SHOW SYNC CODE", NoRoomGuest = "STILL LOST. TAP MENU, SCAN SYNC CODE AGAIN",
+            OldOrigin = "SYNC LOST. TAP MENU, SCAN SYNC CODE AGAIN";
         private string _notice;
 
         /// <summary>Why nothing the player does counts right now, in place of the objective; null when it does.</summary>
@@ -1348,6 +1415,7 @@ namespace Roomfire.Multiplayer
         {
             if (_counting) return null;
             if (_session.HostSilence > HostSilentSeconds) return NoHost;
+            if (_marker.Outdated) return OldOrigin;
             if (!_hold.Lost) return null;
             return !_hold.LostForLong ? NoRoom : _session.IsHost ? NoRoomHost : NoRoomGuest;
         }
@@ -1487,12 +1555,11 @@ namespace Roomfire.Multiplayer
             int n = 0;
             if (scanForMe)
             {
-                foreach (var kv in _match.Remotes)
+                for (int id = 0; id < NetSession.MaxPlayers && n < _scanLines.Length; id++)
                 {
-                    if (n >= _scanLines.Length) break;
-                    if (!_match.Views.TryGetValue(kv.Key, out var v) || v.Life != LifeState.Alive) continue;
-                    if (kv.Key == _scanOwner || (RulesFor(_match.Mode).Teams && v.Team == _scanTeam)) continue;
-                    var p = kv.Value.DevicePosition;
+                    if (!_match.Remotes.TryGetValue(id, out var rp) || !_match.Views.TryGetValue(id, out var v) || v.Life != LifeState.Alive) continue;
+                    if (id == _scanOwner || (RulesFor(_match.Mode).Teams && v.Team == _scanTeam)) continue;
+                    var p = rp.DevicePosition;
                     var floor = SharedOrigin.ToWorld(new Vector3(0f, _match.FloorY, 0f)).y;
                     _lineScratch[0] = new Vector3(p.x, floor, p.z);
                     _lineScratch[1] = new Vector3(p.x, p.y + 0.4f, p.z);

@@ -4415,3 +4415,48 @@ Format: date — decision — why.
      - The marks on plaster and steel, and the scorch, are unchanged.
      - The engine's test takes the floor's picture while the dust stands and again after it;
        before, it looked only when the dust had gone.
+
+156. **2026-12-23 — A second reading of joining, the codes and the shared place.** Amends 149.
+     Readers went through what had changed since 147, and others tried to refute what they
+     found. Of ten faults nine were certain; the tenth, how the hotspot's hint is worded, could
+     not be settled and was changed because it does no harm. What came out of it:
+     - **A phone that finds the room again but not its place in it goes on without after 3 s**
+       (`SpotSense`), in the lobby as in a match, while it shows the sync code. Before, a host
+       whose phone had lain on the table could be stuck in the lobby: nobody locked on any more,
+       and only a new room helped.
+     - **The origin has a number.** It goes up whenever the host goes on without the old place,
+       and the host's message carries it (protocol 5). A phone locked to an older number counts
+       as lost and reads SYNC LOST, TAP MENU, SCAN SYNC CODE AGAIN; one that waits in the lobby
+       is taken to the scan by itself. Before, host and guests played in two different rooms, and
+       nobody was told.
+     - **An iPhone looks for the old room after a call.** AR Foundation's session delegate does not
+       answer when ARKit
+       [asks whether to](https://developer.apple.com/documentation/arkit/arsessionobserver/sessionshouldattemptrelocalization(_:)),
+       and then ARKit starts over by itself after some seconds, wherever the phone is by then.
+       `RoomfireDevice.mm` answers yes. The game then has to end the search: at once when a camera
+       mode opens or the sync code is scanned, after 8 s when nobody shares the place, and with the
+       sync code on the host's screen.
+     - **After a pause an Android phone does not trust its anchor** until ARCore has reported on it
+       anew. For half a second it still says what it said before.
+     - **A friend who comes late finds the join code**: MENU, SHOW JOIN CODE on the host's phone
+       while a match runs, and DONE leads on to the sync code. The code follows the phone to
+       another network.
+     - **The kill that ends a match is in the recap.** It ends the recording in the same frame, so
+       it lies up to a quarter of a second after the last picture.
+     - **A Warden keeps 1.2 m from the player** where the room allows it. A wall beside the player
+       pulls its circle in, and it flew up to the phone.
+     - Whoever leaves a match while down has a weapon that shoots in the other modes.
+     - The rules are tested without a phone. How ARCore and ARKit behave here is read from their
+       documents and the plug-ins, so the numbers are guesses until the play-test.
+
+157. **2026-12-23 — The rifle's surface again.** Of the six weapons the CorvinAR7 looked the
+     plainest: its large flat sides had next to no wear on their edges (0.15 % of the anodised
+     metal, where the table asks for 0.5 to 3), because the places a hand and a holster touch had
+     been drawn beside the edges and not over them. Only the textures were made again, from the
+     same bake; the model did not change.
+     - Wear on the rail, the seam between the receivers, the front of the magazine well and the
+       trigger guard: 0.79 %. Long pale scratches that read as strokes of paint are gone.
+     - An engraved CORVIN AR7 with a calibre and a serial number, all three made up, on the
+       magazine well. No maker's mark, as in 41.
+     - The magazine has less wear than the table asks for (0.4 %, 2 to 6), on purpose: more of it
+       looked like paint. The gate's checks of the baked detail still fail, as in 124.

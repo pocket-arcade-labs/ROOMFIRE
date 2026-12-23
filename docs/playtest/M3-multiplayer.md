@@ -21,8 +21,11 @@ lighting.
 - [ ] A phone on another network times out after 10 s with the Wi-Fi message.
 - [ ] Names show in the host's roster and on every client; leaving removes them everywhere.
 - [ ] A ninth phone is refused with ROOM IS FULL.
-- [ ] A friend who joins during a match (not Search and Destroy) scans the sync code and
-      is in it at once: a team, a base ring, and shots that count both ways.
+- [ ] A friend comes in during a match (not Search and Destroy): the host taps MENU, SHOW JOIN
+      CODE, the friend scans it, DONE brings up the sync code, the friend scans that and is in
+      the match at once: a team, a base ring, and shots that count both ways.
+- [ ] With the join code on the screen the host's phone changes to another Wi-Fi: within a few
+      seconds the code is another one, and a friend on that Wi-Fi gets in.
 - [ ] Close the game on one phone in a match and join again with the same name: the same
       team, and only one of you on the scoreboard.
 - [ ] In Search and Destroy a late phone is refused with MATCH IN PROGRESS.
@@ -38,6 +41,10 @@ lighting.
       say that it has lost the room and how to hold it, and nobody locks. Held up again,
       the next one locks in the right place. The same when the host turns the phone round to a
       friend, so that its camera sees only the host.
+- [ ] In the lobby, with a friend already locked, the host's phone lies face up on a table for
+      half a minute and is then held up in another corner of the room with the sync code on it:
+      after a few seconds at most it can be scanned again. If it says that everyone scans once
+      more, the friend's phone has gone to the scan by itself.
 - [ ] After lock, stand side by side: the other player's capsule sits on their body (within 10 cm).
 - [ ] Host walks 3 m away and shows the marker again: a late joiner lines up with the others.
 - [ ] SCAN SYNC CODE AGAIN fixes a client that drifted.
@@ -100,6 +107,12 @@ lighting.
 - [ ] After such a lock the arrow over that player's head is on them again within a few
       seconds of looking around, on every phone. Meanwhile their own phone says LOST THE
       ROOM and does not shoot, and they have no arrow.
+- [ ] The same with an iPhone after a call of a minute, during which the player walks to the
+      other side of the room: it says LOST THE ROOM, finds it when it is pointed at something
+      it saw before, and the arrows are on the players again.
+- [ ] The host's phone stays lost: MENU, SHOW SYNC CODE. Within 5 s of seeing the room it says
+      that everyone has to scan again, the friends' phones say SYNC LOST, and after each has
+      scanned all of them line up (within 10 cm).
 - [ ] Cover the camera for 3 s: the same. Turn round fast: neither of it.
 - [ ] First room on a freshly installed iPhone: the question about the local network comes
       with the sync code, before anyone scans. A friend can join after Allow.

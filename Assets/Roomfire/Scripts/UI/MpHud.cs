@@ -393,6 +393,13 @@ namespace Roomfire.UI
             Show(Screen.Lobby);
         }
 
+        /// <summary>The lobby's join code, drawn anew because this phone's address changed.</summary>
+        public void SetJoinCode(Texture2D qr)
+        {
+            _qr.style.backgroundImage = new StyleBackground(qr);
+            Sync(m => m.JoinQr = qr);
+        }
+
         public void SetHomeNote(string text)
         {
             _homeNote.text = text;
@@ -465,6 +472,9 @@ namespace Roomfire.UI
             _markerImage.style.width = size;
             _markerImage.style.height = size;
         }
+
+        /// <summary>Another picture of the same size in the place of the code that is shown.</summary>
+        public void SetCode(Texture2D code) => _markerImage.style.backgroundImage = new StyleBackground(code);
 
         /// <summary>A code takes at most this much of the screen's height: white has to stay round it.</summary>
         public const float LargestCode = 0.94f;

@@ -363,6 +363,7 @@ namespace Roomfire
         private void LookAtRoom(FxSetting setting)
         {
             bool alone = setting == FxSetting.Alone;
+            Rig.GiveUpOldRoom(); // nothing stands in it yet
             if (Effects != null) Effects.Setting = setting;
             BodyCheckSetup.SetActive(!alone || Application.platform == RuntimePlatform.IPhonePlayer);
             Rig.SetSurfaces(BodyCheckSetup.Running);
@@ -466,6 +467,7 @@ namespace Roomfire
                 if (!Mp.InMatch) return;
                 options.Note = "The match keeps running while this is open.";
                 options.ReanchorLabel = Mp.IsHost ? "SHOW SYNC CODE" : "SCAN SYNC CODE AGAIN";
+                options.JoinCode = Mp.LetsFriendsIn;
                 options.LeaveTitle = "LEAVE THE MATCH?";
                 options.LeaveText = Mp.IsHost
                     ? "You are hosting. Leaving closes the room and ends the match for everyone."
@@ -541,6 +543,8 @@ namespace Roomfire
             bool lost = (_filming || (Pve != null && Pve.IsPlaying)) && Rig.Sense.Found && Rig.Sense.Lost;
             if (lost && !_lost) Hud.ShowToast("Lost the room. Look around slowly.", 4f);
             _lost = lost;
+            // Nobody shares a place with this phone, so after looking for the old room in vain it starts in a new one.
+            if (Rig != null && Rig.Sense.ForLong && !SharedOrigin.Anchored && Rig.GiveUpOldRoom() && Effects != null) Effects.Clear();
         }
 
         private bool _lost;

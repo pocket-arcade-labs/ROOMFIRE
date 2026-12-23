@@ -577,7 +577,7 @@ namespace Roomfire.UI.V2
     /// <summary>In-match menu. Leaving asks first and says what it costs.</summary>
     public sealed class RfPauseScreen : RfMenuScreen
     {
-        private readonly RfButton _sync;
+        private readonly RfButton _join, _sync;
 
         public override string Id => RfMenu.Pause;
         public override string Title => RfStrings.Get("pause.title");
@@ -590,13 +590,15 @@ namespace Roomfire.UI.V2
         public RfPauseScreen(RfMenu menu) : base(menu)
         {
             var col = RfDom.El(Body, "rf-menu-pause");
+            _join = Button(col, RfStrings.Get("pause.join_code"), "qr", () => Menu.Raise("code"), "rf-menu-way");
             _sync = Button(col, "", "sync", () => Menu.Raise("reanchor"), "rf-menu-way");
             Button(col, RfStrings.Get("settings.title"), "settings", () => Shell.Push(RfMenu.Settings), "rf-menu-way");
-            Button(col, RfStrings.Get("pause.leave"), "exit", AskLeave, "rf-menu-way");
+            Button(col, RfStrings.Get("pause.leave"), "exit", AskLeave, "rf-menu-way rf-menu-last");
         }
 
         protected override void Draw()
         {
+            RfDom.Show(_join, State.PauseJoinCode);
             RfDom.Show(_sync, !string.IsNullOrEmpty(State.ReanchorLabel));
             _sync.Text = State.ReanchorLabel ?? "";
         }

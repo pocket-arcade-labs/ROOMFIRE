@@ -131,7 +131,10 @@ namespace Roomfire.Multiplayer
                 Session.PlayerJoined -= OnPlayerJoined;
                 Session.PlayerLeft -= OnPlayerLeft;
             }
-            if (_weapon != null) { _weapon.Fired -= OnLocalFired; _weapon.ReloadStarted -= OnLocalReload; }
+            if (_weapon == null) return;
+            _weapon.Fired -= OnLocalFired;
+            _weapon.ReloadStarted -= OnLocalReload;
+            _weapon.enabled = true; // it may have been off: down, in the countdown, or lost
         }
 
         // ------------------------------------------------------------------ roster

@@ -1,6 +1,8 @@
 // ROOMFIRE device status: heat for the telemetry log (ArTelemetry, DeviceThermal), and the player's own
-// settings the menu starts from (RfTheme.FromOs). Called on the main thread.
+// settings the menu starts from (RfTheme.FromOs). Called on the main thread. At the end: what an iPhone does when it
+// comes back to the room after a call.
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 
 extern "C" {
 
@@ -23,3 +25,23 @@ char *RoomfireDevice_TextSize(void) {
 }
 
 }
+
+// After a call or another app ARKit asks its delegate whether to look for the room it knew. AR Foundation's delegate has
+// no answer to that, and then ARKit gives up by itself after some seconds and counts from wherever the phone is by then:
+// the friends in a match would stand beside the real room, and nobody would know. With this answer it goes on looking
+// and says so, and ArRig.GiveUpOldRoom ends that when it is time. If the class ever has an answer of its own, that stays.
+static BOOL RoomfireLookForTheRoom(id self, SEL _cmd, id session) {
+    return YES;
+}
+
+@interface RoomfireRoom : NSObject
+@end
+
+@implementation RoomfireRoom
++ (void)load {
+    Class delegate = objc_getClass("SessionProvider");
+    if (delegate) {
+        class_addMethod(delegate, sel_registerName("sessionShouldAttemptRelocalization:"), (IMP)RoomfireLookForTheRoom, "B@:@");
+    }
+}
+@end

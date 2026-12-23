@@ -160,6 +160,23 @@ namespace Roomfire.Multiplayer
             return true;
         }
 
+        /// <summary>
+        /// The host's phone may change its network while the room is open, to a friend's hotspot for one. The room listens
+        /// on every address, so only the code has to follow: true when <see cref="HostInfo"/> now names another one.
+        /// </summary>
+        public bool FollowAddress()
+        {
+            if (!IsHost || !_open) return false;
+            var ip = LocalLanAddress();
+            if (ip == null || ip == HostInfo.Ip) return false;
+            Debug.Log("[ROOMFIRE] The host's phone has another address now; the join code follows.");
+            var info = HostInfo;
+            info.Ip = ip;
+            HostInfo = info;
+            AskForLocalNetwork(ip);
+            return true;
+        }
+
         /// <summary>Connects to a host from its scanned QR link.</summary>
         public bool Connect(JoinInfo info, string playerName, PlayerFlags flags)
         {

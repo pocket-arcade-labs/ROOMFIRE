@@ -6,6 +6,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- SHOW JOIN CODE in the host's menu during a match, for a friend who comes late or whose
+  game closed. DONE then leads to the sync code.
+- The rifle has worn edges and an engraved name; it was the plainest of the six.
 - The host places the two bases: point the phone at the floor and press. They stay
   for the next matches in the room, and can be moved from the lobby.
 - The game asks whether your matches may be recorded before it records any, and
@@ -279,6 +282,14 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- After a call or a locked screen an iPhone finds its place in the room again; before, the
+  others could stand beside where they really were, and nobody was told.
+- When the host's phone has to start afresh in the room, everyone hears that they have to
+  scan the sync code again, and a host whose phone lay on the table is no longer stuck.
+- The kill that ends a match is in the recap.
+- A Warden near a wall no longer flies up to your face.
+- The weapon shoots in the other modes after you left a match while you were down.
+- If the host's phone changes to another network, its join code changes with it.
 - Hits on the floor and on furniture can be seen: a chipped crater with cracks, and as much
   dust and as many splinters as on a wall.
 - The Play Store will offer the game to every ARCore phone, also to those that do not measure

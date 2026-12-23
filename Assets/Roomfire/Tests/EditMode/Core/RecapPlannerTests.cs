@@ -62,6 +62,17 @@ namespace Roomfire.Tests
             Assert.That(plan.Clips.Exists(c => c.SourceStart <= 300 && c.SourceEnd >= 300));
         }
 
+        [TestCase(0.008, true)]
+        [TestCase(0.2, true)]
+        [TestCase(1.0, false)]
+        public void TheKillThatEndsTheMatch_LiesJustAfterTheLastPicture(double late, bool shown)
+        {
+            var footage = Footage(0, 600);
+            var plan = RecapPlanner.Plan(new List<Moment> { new Moment(100, MomentKind.Kill), new Moment(600 + late, MomentKind.FinalKill) }, footage, Bpm);
+            AssertWellFormed(plan, footage);
+            Assert.That(plan.Clips.Exists(c => c.SourceEnd > 600 - 0.51), Is.EqualTo(shown));
+        }
+
         [Test]
         public void ManyKills_StayWithinMaximum_AndAlwaysIncludeTheFinalKill()
         {

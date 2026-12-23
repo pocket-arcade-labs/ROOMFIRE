@@ -189,6 +189,7 @@ settings.version = Version {0}. The privacy policy, fonts and libraries.
 
 pause.title = Paused
 pause.resume = Resume
+pause.join_code = Show join code
 pause.leave = Leave
 
 results.again = Back to the room

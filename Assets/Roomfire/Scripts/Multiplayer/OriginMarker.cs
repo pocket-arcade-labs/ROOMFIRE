@@ -36,11 +36,17 @@ namespace Roomfire.Multiplayer
         /// <summary>The host's phone does not know where it is (its camera lies on a table, say), so nobody knows where its screen is and no look at it counts.</summary>
         public bool MarkerLost { get; set; }
 
+        // Which origin the host's phone has (OriginHold.Turn), and which one this phone is locked to.
+        private int _hostOrigin, _lockedOrigin;
+        /// <summary>Client: the host's phone had to go on without the origin this phone is locked to, so only another look at the code brings the two together.</summary>
+        public bool Outdated => SharedOrigin.Anchored && _lockedOrigin != _hostOrigin;
+
         /// <summary>The next room has a marker of its own.</summary>
         public void Forget()
         {
             StopScan();
-            MarkerAt(Vector3.zero, 0f, Vector3.zero, false);
+            MarkerAt(Vector3.zero, 0f, Vector3.zero, false, 0);
+            _lockedOrigin = 0;
         }
 
         private ArRig _rig;
@@ -115,14 +121,16 @@ namespace Roomfire.Multiplayer
 
         private const float MovedMeters = 0.01f, MovedDegrees = 0.5f, LeantDegrees = 3f;
 
-        /// <summary>Client: where the host's screen is in shared space and how it hangs, if the host's phone knows.</summary>
-        public void MarkerAt(Vector3 shared, float yaw, Vector3 lean, bool lost)
+        /// <summary>Client: where the host's screen is in shared space and how it hangs, if the host's phone knows, and by which origin.</summary>
+        public void MarkerAt(Vector3 shared, float yaw, Vector3 lean, bool lost, int origin)
         {
             MarkerSharedPosition = shared;
             MarkerSharedYaw = yaw;
             MarkerLean = lean;
             MarkerLost = lost;
-            if (!lost) return;
+            bool same = origin == _hostOrigin;
+            _hostOrigin = origin;
+            if (!lost && same) return;
             _sighted.Clear();
             _tracked.Clear();
         }
@@ -147,6 +155,7 @@ namespace Roomfire.Multiplayer
             {
                 // Editor / no AR: the virtual room shares the session origin.
                 SharedOrigin.Anchor(Vector3.zero, Quaternion.identity);
+                _lockedOrigin = _hostOrigin;
                 Anchored?.Invoke();
                 return;
             }
@@ -251,6 +260,7 @@ namespace Roomfire.Multiplayer
             float yaw = Quaternion.LookRotation(Heading(right, outward)).eulerAngles.y;
             if (!looks.Add(SharedOrigin.ToV3(at), yaw, SharedOrigin.ToV3(MarkerSharedPosition), MarkerSharedYaw, out var origin, out float turn)) return;
             SharedOrigin.Anchor(SharedOrigin.ToVector3(origin), Quaternion.Euler(0f, turn, 0f));
+            _lockedOrigin = _hostOrigin;
             Debug.Log("[ROOMFIRE] Sync code: " + (looks == _tracked ? "the phone's image tracking" : _sight.UpsideDown ? "own sight, upside down" : "own sight")
                 + ", from " + Vector3.Distance(_rig.WorldCamera.transform.position, at).ToString("0.00") + " m");
             StopScan();

@@ -159,16 +159,17 @@ namespace Roomfire.Core
 
     /// <summary>
     /// What the host's QR code says (spec §5.1): which phone on this network, which room and which version of the game,
-    /// in 20 letters and digits, <c>R4C0A801141E61K7Q2MX</c>. That is just what the smallest QR code holds, and the
+    /// in 20 letters and digits, <c>R5C0A801141E61K7Q2MX</c>. That is just what the smallest QR code holds, and the
     /// fewer squares a code has, the farther away a camera reads it (DECISIONS 150).
     /// </summary>
     public struct JoinInfo
     {
         /// <summary>
         /// 2: snapshots carry each player's shots fired and hit. 3: the setup carries the start time. 4: the origin
-        /// says how the host's screen hangs, and whether the host's phone knows where it is.
+        /// says how the host's screen hangs, and whether the host's phone knows where it is. 5: and which origin it is,
+        /// so that a phone locked to an older one knows.
         /// </summary>
-        public const int ProtocolVersion = 4;
+        public const int ProtocolVersion = 5;
         /// <summary>Join code alphabet: no 0/O/1/I/L so it can be read aloud and typed.</summary>
         public const string CodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
         public const int CodeLength = 6;

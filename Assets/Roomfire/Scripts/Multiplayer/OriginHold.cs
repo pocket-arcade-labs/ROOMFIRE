@@ -18,16 +18,16 @@ namespace Roomfire.Multiplayer
 
         private ArRig _rig;
         private ARAnchor _anchor;
-        private bool _wanted, _held, _busy;
-        // This phone lost itself since the anchor was last seen. Only then does an anchor that is not seen say
-        // something: one that is merely out of the camera's view need not be followed all the time.
-        private bool _broken;
-        private int _turn;
+        private bool _wanted, _busy;
         private float _nextTry;
-        private readonly RoomSense _spot = new RoomSense();
+        private readonly SpotSense _spot = new SpotSense();
 
         public bool Lost => _rig.Sense.Lost || _spot.Lost;
         public bool LostForLong => _rig.Sense.ForLong || _spot.ForLong;
+        /// <summary>This phone sees the room again, but the spot in it that everyone shares will not come back: it has to go on without (<see cref="Renew"/>).</summary>
+        public bool SpotGone => _wanted && _spot.Gone;
+        /// <summary>Which origin this is: it goes up with every <see cref="Renew"/>, so that a phone locked to an older one can tell.</summary>
+        public int Turn { get; private set; }
 
         public void Init(ArRig rig)
         {
@@ -42,11 +42,15 @@ namespace Roomfire.Multiplayer
         {
             Remove(_anchor);
             _anchor = null;
-            _held = _broken = false;
-            _turn++;
+            Turn++;
             _wanted = SharedOrigin.Anchored && _rig.Anchors != null;
             _nextTry = 0f;
-            _spot.Tick(true, false, 0.0);
+            _spot.Renew();
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (!paused) _spot.Return(Time.realtimeSinceStartupAsDouble);
         }
 
         private void Remove(ARAnchor anchor)
@@ -57,24 +61,16 @@ namespace Roomfire.Multiplayer
         private void Update()
         {
             if (!_wanted) return;
-            _broken |= _rig.Sense.Lost;
-            if (_anchor == null && !(_held && _broken))
-            {
-                // A phone that has not found itself in the room cannot remember a place in it yet.
-                var system = _rig.Anchors.subsystem;
-                if (_busy || _rig.Sense.Lost || Time.unscaledTime < _nextTry || system == null || !system.running) return;
-                _nextTry = Time.unscaledTime + RetrySeconds;
-                _ = Put(_turn);
-                return;
-            }
-            // An anchor that was never seen says nothing either: the origin then stays where it was put.
-            if (_anchor != null && _anchor.trackingState == TrackingState.Tracking)
-            {
-                _held = true;
-                _broken = false;
+            bool there = _anchor != null;
+            // An anchor that was never seen says nothing: the origin then stays where it was put.
+            if (_spot.Tick(_rig.Sense.Lost, there, there && _anchor.trackingState == TrackingState.Tracking, Time.realtimeSinceStartupAsDouble))
                 SharedOrigin.Follow(_anchor.transform.position, _anchor.transform.rotation);
-            }
-            _spot.Tick(!(_held && _broken), false, Time.realtimeSinceStartupAsDouble);
+            if (there || _spot.Missing) return;
+            // A phone that has not found itself in the room cannot remember a place in it yet.
+            var system = _rig.Anchors.subsystem;
+            if (_busy || _rig.Sense.Lost || Time.unscaledTime < _nextTry || system == null || !system.running) return;
+            _nextTry = Time.unscaledTime + RetrySeconds;
+            _ = Put(Turn);
         }
 
         private async Awaitable Put(int turn)
@@ -84,7 +80,7 @@ namespace Roomfire.Multiplayer
             {
                 var put = await _rig.Anchors.TryAddAnchorAsync(SharedOrigin.Here);
                 if (!put.status.IsSuccess()) return;
-                if (turn == _turn) _anchor = put.value;
+                if (turn == Turn) _anchor = put.value;
                 else Remove(put.value);
             }
             finally { _busy = false; }

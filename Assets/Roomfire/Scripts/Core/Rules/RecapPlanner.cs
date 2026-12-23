@@ -80,6 +80,8 @@ namespace Roomfire.Core
         public const double PreRoll = 2.5;
         public const double PostRoll = 1.0;
         public const int MinBeatsPerClip = 2;
+        /// <summary>How long (seconds) after the last picture of a range a moment still belongs to it.</summary>
+        public const double LateMoment = 0.25;
         private const double Eps = 1e-6;
 
         public static RecapPlan Plan(IReadOnlyList<Moment> moments, IReadOnlyList<TimeRange> footage, double bpm)
@@ -98,7 +100,13 @@ namespace Roomfire.Core
                 {
                     var m = moments[i];
                     int r = RangeContaining(footage, m.Time);
-                    if (r < 0) continue;
+                    if (r < 0)
+                    {
+                        // The kill that ends a match ends its recording in the same frame, so it lies just after the last picture.
+                        r = RangeContaining(footage, m.Time - LateMoment);
+                        if (r < 0) continue;
+                        m.Time = footage[r].End;
+                    }
                     double s = Math.Max(m.Time - PreRoll, footage[r].Start);
                     double e = Math.Min(m.Time + PostRoll, footage[r].End);
                     if (e - s < Eps) continue;

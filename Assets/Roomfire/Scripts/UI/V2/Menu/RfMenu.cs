@@ -47,6 +47,8 @@ namespace Roomfire.UI.V2
 
         // pause
         public string PauseNote, ReanchorLabel, LeaveTitle, LeaveText;
+        /// <summary>The host's match still lets friends in, so the menu offers the join code.</summary>
+        public bool PauseJoinCode;
 
         // settings
         public UiTextSize TextSize;

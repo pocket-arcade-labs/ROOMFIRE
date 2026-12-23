@@ -112,9 +112,10 @@
 .rf-text--l .rf-menu-settings__four .rf-lrow__ctl { width: 800px; }
 .rf-text--xl .rf-menu-settings__four .rf-lrow__ctl { width: 940px; }
 
-/* pause */
+/* pause: the host's four rows just fit at the largest text size */
 .rf-menu-pause { width: 892px; }
-.rf-menu-pause .rf-menu-way { flex-grow: 0; min-height: 128px; }
+.rf-menu-pause .rf-menu-way { flex-grow: 0; min-height: 128px; margin-bottom: 16px; }
+.rf-menu-pause .rf-menu-last { margin-bottom: 0; }
 
 /* results */
 .rf-menu-results__title { margin-bottom: 16px; flex-shrink: 0; }

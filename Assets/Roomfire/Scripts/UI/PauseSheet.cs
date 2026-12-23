@@ -12,6 +12,8 @@ namespace Roomfire.UI
         public string Note;
         /// <summary>Label of the re-anchor button; null hides it (only multiplayer shares an origin).</summary>
         public string ReanchorLabel;
+        /// <summary>The host can let a friend in while the match runs: offer the join code.</summary>
+        public bool JoinCode;
         /// <summary>Question on the confirmation page, such as LEAVE THE MATCH?</summary>
         public string LeaveTitle;
         /// <summary>What leaving costs, shown under the question (the host is told the room closes), or null.</summary>
@@ -99,6 +101,7 @@ namespace Roomfire.UI
                 var s = _menu.Menu.State;
                 s.PauseNote = options.Note;
                 s.ReanchorLabel = options.ReanchorLabel;
+                s.PauseJoinCode = options.JoinCode;
                 s.LeaveTitle = options.LeaveTitle;
                 s.LeaveText = options.LeaveText;
                 if (_menu.TryShow(RfMenu.Pause))

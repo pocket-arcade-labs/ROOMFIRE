@@ -303,15 +303,29 @@ namespace Roomfire.Enemies
             }
         }
 
+        /// <summary>A Warden keeps this far (metres) from the player where the room lets it: its shots can be sidestepped from there.</summary>
+        private const float WardenNearest = 1.2f;
+
+        private Vector3 OrbitGoal(Vector3 feet, float angle) =>
+            _ctx.InRoom(feet, feet + new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle)) * Definition.OrbitRadius, Definition.Radius + 0.2f);
+
         private void TickWarden(float dt)
         {
             Vector3 feet = _ctx.PlayerFeet;
             _orbitFlipIn -= dt;
             if (_orbitFlipIn <= 0f) { _orbitDir = -_orbitDir; _orbitFlipIn = Random.Range(2f, 4.5f); }
-            if (!_winding) _orbitAngle += _orbitDir * (_stats.MoveSpeed / Definition.OrbitRadius) * dt;
-
-            Vector3 goal = feet + new Vector3(Mathf.Sin(_orbitAngle), 0f, Mathf.Cos(_orbitAngle)) * Definition.OrbitRadius;
-            goal = _ctx.InRoom(feet, goal, Definition.Radius + 0.2f);
+            Vector3 goal = OrbitGoal(feet, _orbitAngle);
+            if (!_winding)
+            {
+                // A wall beside the player pulls the circle in. It turns round there rather than fly past their face, and it
+                // keeps its pace where the circle is small, so that it is soon out of there.
+                float room = (goal - feet).magnitude;
+                float next = _orbitAngle + _orbitDir * (_stats.MoveSpeed / Mathf.Clamp(room, 0.5f, Definition.OrbitRadius)) * dt;
+                Vector3 then = OrbitGoal(feet, next);
+                float left = (then - feet).magnitude;
+                if (left < WardenNearest && left < room) _orbitDir = -_orbitDir;
+                else { _orbitAngle = next; goal = then; }
+            }
             goal.y = _ctx.FloorY + Definition.BodyHeight + Mathf.Sin(_stateTime * 1.7f) * 0.06f;
             Vector3 pos = Vector3.MoveTowards(transform.position, goal, _stats.MoveSpeed * 1.4f * dt);
             pos += _ctx.Separation(this) * dt;
