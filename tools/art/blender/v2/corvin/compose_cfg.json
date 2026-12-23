@@ -1,6 +1,20 @@
 {
  "about": "compose section of the CorvinAR7 v2 asset config (build.py writes it into <work>/chain_cfg.json). Model frame mm: Unity x right, y up, z forward; from the pack frame (x, y, z) -> (x, z + 35, y).",
  "seed": 7,
+ "roughness": {"anod_hardcoat": 0.46},
+ "marking_albedo_mult": 1.4,
+ "micro_max_mm": {"phosphate": 0.09},
+ "finish_patch": {
+  "_why": "Phosphate at the light end of its range, so barrel, sights and dust cover part from the receivers. Scratches short and straight: a long curved one across a flank, or a bright one on the magazine, reads as a stroke of paint. Polymer gets glossier where it is handled, not lighter.",
+  "anod_hardcoat": {"wear": {"scratches": {"length_mm": {"median": 16, "max": 38}, "curvature_deg_per_10mm": [0.0, 1.0], "count_per_dm2": [2.0, 4.0], "cut_share": [0.1, 0.2]}, "edge_wear": {"band_mm": [0.4, 2.5]}}},
+  "phosphate": {"albedo_linear": {"target_rgb": [0.0735, 0.0745, 0.0745]}},
+  "mag_dryfilm": {"wear": {"scratches": {"cut_share": [0.0, 0.0], "width_mm": [0.06, 0.18], "length_mm": {"median": 12, "max": 28}, "curvature_deg_per_10mm": [0.0, 0.8], "count_per_dm2": [2.0, 4.0], "burnish_rough_delta": [-0.06, -0.03]}}},
+  "polymer_furniture": {"wear": {"scuffs": null, "burnish": {"albedo_mult": [1.0, 1.02]}}}
+ },
+ "crest": [
+  {"_why": "a dark hard coat reads on a phone by its edges: they are rubbed smoother and a little lighter; each tooth of the rail draws its own share", "parts": ["receiver_upper", "handguard", "receiver_lower", "charging_handle", "buffer_tube", "sight_rear"], "band_mm": [1.5, 3.0], "rough_delta": 0.28, "lift": 0.8, "lift_to": 0.09, "strength": 1.0, "pitch_mm": 10.01, "pitch_axis": 2, "phase_mm": -19.78, "pitch_above_mm": 63.65, "untouched": 0.6},
+  {"_why": "phosphate edges burnish on the barrel's shoulders, flash hider, front sight and dust cover", "parts": ["barrel", "sight_front", "dust_cover"], "band_mm": [1.0, 2.0], "rough_delta": 0.15, "lift": 0.3, "lift_to": 0.1, "strength": 0.8}
+ ],
  "axes": {
   "default": [0, 0, 1],
   "magazine": [0, -0.973, 0.232],
@@ -26,15 +40,25 @@
  ],
  "rub": [
   {"name": "support hand on the handguard's bottom and lower sides (HandPoses supportHand)", "a": [0, 12, 185], "b": [0, 12, 275], "radius_mm": 26, "strength": 1.0, "parts": ["handguard"]},
-  {"name": "magazine well mouth", "a": [0, -28.9, 26], "b": [0, -28.9, 110], "radius_mm": 10, "strength": 0.8},
+  {"name": "magazine well mouth", "a": [0, -28.9, 34], "b": [0, -28.9, 108], "radius_mm": 22, "strength": 0.9, "parts": ["receiver_lower"]},
+  {"name": "magazine well's front corners", "a": [0, 10, 109], "b": [0, -28.9, 109], "radius_mm": 22, "strength": 1.0, "parts": ["receiver_lower"]},
+  {"name": "receivers' seam, left (sling, vest)", "a": [-12.6, 24.4, 112], "b": [-12.6, 24.4, -76], "radius_mm": 5, "strength": 0.55, "parts": ["receiver_lower", "receiver_upper"]},
+  {"name": "receivers' seam, right", "a": [12.6, 24.4, 112], "b": [12.6, 24.4, -76], "radius_mm": 5, "strength": 0.55, "parts": ["receiver_lower", "receiver_upper"]},
+  {"name": "upper receiver's front edge", "a": [0, 30, 114.5], "b": [0, 58, 114.5], "radius_mm": 22, "strength": 0.7, "parts": ["receiver_upper"]},
+  {"name": "handguard's rear edge", "a": [0, 24, 116], "b": [0, 58, 116], "radius_mm": 27, "strength": 0.6, "parts": ["handguard"]},
+  {"name": "handguard's front edge (set down on it)", "a": [0, 24, 370], "b": [0, 58, 370], "radius_mm": 27, "strength": 1.0, "parts": ["handguard"]},
+  {"name": "bolt catch's fence", "a": [-14, 12, 20], "b": [-14, 18, 38], "radius_mm": 12, "strength": 0.9, "parts": ["receiver_lower"]},
+  {"name": "magazine release's fence", "a": [14, 8, 28], "b": [14, 8, 42], "radius_mm": 11, "strength": 0.9, "parts": ["receiver_lower"]},
+  {"name": "ejection port's edge", "a": [13, 42, 24], "b": [13, 42, 104], "radius_mm": 14, "strength": 0.7, "parts": ["receiver_upper"]},
   {"name": "charging handle latch", "a": [-21, 53, -86], "b": [-12, 53, -80], "radius_mm": 7, "strength": 0.9},
-  {"name": "takedown pin bosses", "a": [-16, 18.9, -50.97], "b": [16, 18.9, -50.97], "radius_mm": 6, "strength": 0.5},
-  {"name": "pivot pin bosses", "a": [-16, 19.72, 114.17], "b": [16, 19.72, 114.17], "radius_mm": 6, "strength": 0.5},
-  {"name": "top rail and its slot edges (optics, sling, rests)", "a": [0, 66.6, -76], "b": [0, 66.6, 370], "radius_mm": 5, "strength": 0.25, "parts": ["receiver_upper", "handguard"]},
+  {"name": "takedown pin bosses", "a": [-16, 18.9, -50.97], "b": [16, 18.9, -50.97], "radius_mm": 9, "strength": 0.8},
+  {"name": "pivot pin bosses", "a": [-16, 19.72, 114.17], "b": [16, 19.72, 114.17], "radius_mm": 9, "strength": 0.8},
+  {"name": "top rail's slot edges, left (optics, sling, rests)", "a": [-10, 66.6, -76], "b": [-10, 66.6, 370], "radius_mm": 6, "strength": 0.6, "parts": ["receiver_upper", "handguard"]},
+  {"name": "top rail's slot edges, right", "a": [10, 66.6, -76], "b": [10, 66.6, 370], "radius_mm": 6, "strength": 0.6, "parts": ["receiver_upper", "handguard"]},
   {"name": "rear sight ears' tops", "a": [-11, 105, -30], "b": [11, 105, -30], "radius_mm": 7, "strength": 0.5, "parts": ["sight_rear"]},
   {"name": "front sight ears' and post's tops", "a": [-11, 101, 340], "b": [11, 101, 340], "radius_mm": 7, "strength": 0.6, "parts": ["sight_front"]},
   {"name": "muzzle device and crown", "a": [0, 35, 466], "b": [0, 35, 517], "radius_mm": 14, "strength": 0.9},
-  {"name": "trigger guard bar (gear drag)", "a": [0, -40, -12], "b": [0, -40, 34], "radius_mm": 6, "strength": 0.3, "parts": ["receiver_lower"]},
+  {"name": "trigger guard bar (gear drag)", "a": [0, -40, -12], "b": [0, -40, 34], "radius_mm": 11, "strength": 0.7, "parts": ["receiver_lower"]},
   {"name": "trigger face", "parts": ["trigger"], "strength": 0.6},
   {"name": "selector, worked by the thumb", "parts": ["selector"], "strength": 0.5},
   {"name": "bolt catch and magazine release, pressed", "parts": ["bolt_catch", "mag_release"], "strength": 0.6},
@@ -42,19 +66,20 @@
   {"name": "magazine feed lips and top", "a": [0, 14, 41], "b": [0, 14, 96], "radius_mm": 8, "strength": 0.7, "parts": ["magazine"]},
   {"name": "magazine front corners below the well (pouch drag)", "a": [0, -31, 109], "b": [0, -121, 130.4], "radius_mm": 8, "strength": 0.6, "parts": ["magazine"]},
   {"name": "magazine rear corners below the well (pouch drag)", "a": [0, -31, 35.2], "b": [0, -125, 60.6], "radius_mm": 8, "strength": 0.6, "parts": ["magazine"]},
-  {"name": "magazine ribs' crowns, left (pouch drag)", "a": [-11.5, -35, 58], "b": [-11.5, -115, 69], "radius_mm": 3.5, "strength": 0.35, "parts": ["magazine"]},
-  {"name": "magazine ribs' crowns, left (pouch drag)", "a": [-11.5, -35, 64], "b": [-11.5, -115, 77], "radius_mm": 3.5, "strength": 0.35, "parts": ["magazine"]},
-  {"name": "magazine ribs' crowns, right (pouch drag)", "a": [11.5, -35, 58], "b": [11.5, -115, 69], "radius_mm": 3.5, "strength": 0.35, "parts": ["magazine"]},
-  {"name": "magazine ribs' crowns, right (pouch drag)", "a": [11.5, -35, 64], "b": [11.5, -115, 77], "radius_mm": 3.5, "strength": 0.35, "parts": ["magazine"]},
+  {"name": "magazine ribs' crowns, left (pouch drag)", "a": [-11.5, -35, 58], "b": [-11.5, -115, 69], "radius_mm": 3.5, "strength": 0.15, "parts": ["magazine"]},
+  {"name": "magazine ribs' crowns, left (pouch drag)", "a": [-11.5, -35, 64], "b": [-11.5, -115, 77], "radius_mm": 3.5, "strength": 0.15, "parts": ["magazine"]},
+  {"name": "magazine ribs' crowns, right (pouch drag)", "a": [11.5, -35, 58], "b": [11.5, -115, 69], "radius_mm": 3.5, "strength": 0.15, "parts": ["magazine"]},
+  {"name": "magazine ribs' crowns, right (pouch drag)", "a": [11.5, -35, 64], "b": [11.5, -115, 77], "radius_mm": 3.5, "strength": 0.15, "parts": ["magazine"]},
   {"name": "receiver lower rear (gear, slings)", "a": [-16, 15, -88], "b": [16, 15, -88], "radius_mm": 10, "strength": 0.3, "parts": ["receiver_lower"]},
   {"name": "stock heel and toe (shoulder, ground)", "a": [0, 53, -300], "b": [0, -71, -289], "radius_mm": 8, "strength": 0.6, "parts": ["stock"]}
  ],
  "markings": [
-  {"text": "SAFE", "center": [-11.2, 5.5, -17.0], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 2.2, "depth_mm": 0.05, "parts": ["receiver_lower"], "reach_mm": 3},
-  {"text": "SEMI", "center": [-11.2, 17.4, -30.14], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 2.2, "depth_mm": 0.05, "parts": ["receiver_lower"], "reach_mm": 3},
-  {"text": "AUTO", "center": [-11.2, 5.5, -43.6], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 2.2, "depth_mm": 0.05, "parts": ["receiver_lower"], "reach_mm": 3},
-  {"text": "CAL 5.56", "center": [-13.2, -9.0, 70.0], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 1.8, "depth_mm": 0.04, "parts": ["receiver_lower"], "reach_mm": 3},
-  {"text": "RF7-0418", "center": [-13.2, -13.0, 70.0], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 1.8, "depth_mm": 0.04, "parts": ["receiver_lower"], "reach_mm": 3}
+  {"text": "SAFE", "center": [-11.2, 5.5, -17.0], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 2.4, "depth_mm": 0.1, "parts": ["receiver_lower"], "reach_mm": 3},
+  {"text": "SEMI", "center": [-11.2, 17.4, -30.14], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 2.4, "depth_mm": 0.1, "parts": ["receiver_lower"], "reach_mm": 3},
+  {"text": "AUTO", "center": [-11.2, 5.5, -43.6], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 2.4, "depth_mm": 0.1, "parts": ["receiver_lower"], "reach_mm": 3},
+  {"text": "CORVIN AR7", "center": [-13.2, 12.0, 76.0], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 5.0, "depth_mm": 0.14, "parts": ["receiver_lower"], "reach_mm": 3},
+  {"text": "CAL 5.56 MM", "center": [-13.2, 3.6, 76.0], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 3.0, "depth_mm": 0.1, "parts": ["receiver_lower"], "reach_mm": 3},
+  {"text": "RF7-0418", "center": [-13.2, -2.6, 76.0], "right": [0, 0, -1], "up": [0, 1, 0], "height_mm": 3.0, "depth_mm": 0.1, "parts": ["receiver_lower"], "reach_mm": 3}
  ],
  "font": "Assets/Roomfire/Fonts/Saira/Saira-Medium.ttf"
 }
