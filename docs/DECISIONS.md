@@ -94,7 +94,7 @@ Format: date — decision — why.
     keeps every segment and concatenates them losslessly at match end.
 19. **2026-12-17 — Recap is rendered after the match, offline.** Highlights are
     planned by the engine-free `RecapPlanner` (tested) with beat-snapped cuts,
-    decoded with VideoPlayer frame stepping, mixed with a 16-bit game-audio
+    decoded with VideoPlayer frame stepping (since 179 with the game's own reader), mixed with a 16-bit game-audio
     sidecar plus music, and encoded with backpressure (no dropped frames). It
     never runs during gameplay, so it cannot cost match frame rate. The share
     screen shows a progress bar meanwhile.
@@ -1695,7 +1695,7 @@ Format: date — decision — why.
     - 9:16 clip export: the source clip is variable frame rate (the recorder
       stamps real time and skips frames when the game is slow), so
       `VerticalExport` (since 134 `ClipExport`) steps through the decoded frames in order, stamps
-      each with its own presentation time (`VideoPlayer.time` at
+      each with its own presentation time (since 179 the reader's; `VideoPlayer.time` at
       `frameReady`) and feeds the real-time PCM sidecar up to the last
       delivered frame's time. Counting frames at a fixed rate made a clip
       that lost 5% of its frames 3 s out of sync by the end of a minute. The
@@ -4741,3 +4741,21 @@ Format: date — decision — why.
        so there is nothing to do when they change. Android 16's own definitions know all four.
      - The walk gives the phone other colours at its end, and the game has to be there still. When the game closes, the walk now
        also shows what the phone's system did to its screen, and which programs of the phone went.
+
+179. **2026-12-23 — The game reads its own videos itself.** The walk on the virtual phone went through a whole match for the
+     first time: its recap came out with the right cards and nearly still footage, and a clip's 9:16 version was given up
+     after one picture. Both stepped Unity's VideoPlayer from picture to picture. It is made to play: on a slow phone it
+     says that the codec stands still, and the picture does not come.
+     - `VideoReader` asks the phone's decoder (MediaCodec on Android, AVAssetReader on iPhones) for the next picture, or for
+       the one of a certain time, and waits for as long as the decoder works. It gets the picture as memory, with its own time,
+       and turns it back into the screen's colours. The 9:16 version, the copy with blurred faces and the recap use it; the
+       share screen still plays with Unity's player, which has the sound.
+     - A decoder that neither takes nor gives anything for 15 seconds, or fails, is replaced by Android's own one in software.
+       A video of which a part is missing is still none; a part of a match that cannot be read is left out of the recap.
+     - A clip's sound begins with its picture. The recorder threw away what the sound's encoder had finished before the video's
+       encoder gave its first picture, two seconds of it on the virtual phone. It keeps that sound now, up to twenty seconds.
+     - The share screen shows the last filmed picture until the player really has one. The player draws black before that.
+     - Android's share sheet may look at the video it is to show, so it has its picture and its name; it had a bare number.
+     - Tested without a phone: the way back to the screen's colours, which picture the recap shows at each time, every picture of
+       a 9:16 version at its own time. The Android reader also ran on a computer against a pretend decoder, with jumps, failures
+       and a file closed half way. On phones only the virtual one tries it so far.

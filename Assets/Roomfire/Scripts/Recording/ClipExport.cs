@@ -6,7 +6,6 @@ using Roomfire.Core;
 using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Video;
 
 namespace Roomfire.Recording
 {
@@ -131,7 +130,7 @@ namespace Roomfire.Recording
     }
 
     /// <summary>
-    /// Makes another version of a finished video: decodes it frame by frame (offline, as the recap does),
+    /// Makes another version of a finished video: reads it picture by picture (<see cref="VideoReader"/>),
     /// crops each frame to the new shape, blurs the faces in it if asked, and encodes it again with the sound
     /// from its <see cref="PcmSidecar"/>. A 9:16 cut keeps the middle 31.6% of the width (the crosshair and
     /// the aimed weapon stay, the hip weapon and the HUD's corner controls are cut) and gets the watermark
@@ -154,15 +153,12 @@ namespace Roomfire.Recording
         private Action _again, _resume;
         /// <summary>The files that were made whole: one that was given up half way may still be in its place.</summary>
         private readonly HashSet<string> _made = new HashSet<string>();
-        private VideoPlayer _player;
+        private VideoReader _reader;
         private FrameCompositor _compositor;
         private PcmSidecar.Reader _pcm;
-        private long _playerFrame, _frames, _pts, _pushed;
-        private double _frameTime, _deliveredSeconds;
-        /// <summary>The longest time between two of the clip's pictures (s), and how many there were.</summary>
-        private double _gap, _length;
-        private int _count;
-        private bool _frameArrived, _have, _ended, _encoding, _unreadable;
+        private long _pushed;
+        private double _deliveredSeconds;
+        private bool _encoding;
         private string _output;
         private float[] _audio;
 
@@ -253,30 +249,10 @@ namespace Roomfire.Recording
                 yield return null;
             }
 
-            _player = gameObject.AddComponent<VideoPlayer>();
-            _player.playOnAwake = false;
-            _player.source = VideoSource.Url;
-            _player.renderMode = VideoRenderMode.APIOnly;
-            _player.audioOutputMode = VideoAudioOutputMode.None;
-            _player.skipOnDrop = false;
-            _player.waitForFirstFrame = true;
-            _player.sendFrameReadyEvents = true;
-            _player.frameReady += (p, idx) => { _playerFrame = idx; _frameTime = p.time; _frameArrived = true; };
-            _unreadable = false;
-            _player.errorReceived += (p, message) => _unreadable = true;
-            _player.url = source;
-            _player.Prepare();
-            for (float waited = 0f; !_player.isPrepared && !_unreadable && waited < RecordingFormat.OpenWait; waited += RecordingFormat.Waited(Time.unscaledDeltaTime)) yield return null;
-            if (!_player.isPrepared) { Fail(failed, "The clip could not be opened"); yield break; }
-            _player.Pause();
-            _playerFrame = _pts = -1;
-            _frameTime = _gap = 0;
-            _count = 0;
-            _ended = false;
+            _reader = new VideoReader(source);
+            yield return _reader.Opening();
+            if (_reader.State != VideoReader.Ready) { Fail(failed, "The clip could not be opened"); yield break; }
 
-            _frames = (long)_player.frameCount;
-            _length = _player.length > 0 ? _player.length : _frames / (double)ClipRecorder.Fps;
-            double rate = _player.frameRate > 1 ? _player.frameRate : ClipRecorder.Fps;
             ClipRecorder.OutputSize(version.Aspect, out int w, out int h);
             _compositor = new FrameCompositor(w, h, RecordingSettings.Watermark) { BurnWatermark = version.Aspect != shape };
             _compositor.FrameReady += OnFrame;
@@ -288,7 +264,7 @@ namespace Roomfire.Recording
             {
                 Width = w,
                 Height = h,
-                Fps = Mathf.RoundToInt((float)rate),
+                Fps = ClipRecorder.Fps,
                 VideoBitrate = RecordingFormat.VideoBitrate(w, h),
                 PreferHevc = false, // share targets: H.264 (decision 13)
                 AudioSampleRate = _pcm.SampleRate,
@@ -302,33 +278,35 @@ namespace Roomfire.Recording
             _encoding = true;
 
             // The clip is variable frame rate: the recorder stamps real time and skips frames when the
-            // game runs slow. So step through the decoded frames in order and stamp each with its own
-            // presentation time (not index / rate), and feed the real-time audio up to that time.
-            int read = 0, sent = 0;
+            // game runs slow. So take its pictures in order and stamp each with its own time (not
+            // index / rate), and feed the real-time audio up to that time.
+            int count = 0, read = 0, sent = 0;
             bool more = true;
             while (more || sent < read)
             {
                 if (more)
                 {
-                    yield return Next();
-                    more = _have;
+                    yield return _reader.Next();
+                    more = _reader.State == VideoReader.Ready;
+                    if (more) count++;
                 }
+                long pts = (long)Math.Round(_reader.Time * 1e6);
                 if (_faces == null)
                 {
                     if (!more) break;
-                    yield return Send(_player.texture, _pts);
+                    yield return Send(_reader.Picture, pts);
                     if (ClipEncoder.State == EncoderState.Failed) { Fail(failed, sorry); yield break; }
                 }
                 else
                 {
                     if (more)
                     {
-                        _compositor.Crop(_player.texture, false, _queue[read % Queue]);
-                        _queuePts[read % Queue] = _pts;
+                        _compositor.Crop(_reader.Picture, false, _queue[read % Queue]);
+                        _queuePts[read % Queue] = pts;
                         if (read % LookEvery == 0)
                         {
                             while (_looking) yield return null;
-                            Look(_queue[read % Queue], read, _pts);
+                            Look(_queue[read % Queue], read, pts);
                         }
                         read++;
                     }
@@ -344,7 +322,7 @@ namespace Roomfire.Recording
                         sent++;
                     }
                 }
-                progress?.Invoke(0.95f * Mathf.Clamp01((float)(_frameTime / Math.Max(1e-3, _length))));
+                progress?.Invoke(0.95f * Mathf.Clamp01((float)(_reader.Time / Math.Max(1e-3, _reader.Length))));
             }
 
             _compositor.Flush();
@@ -352,10 +330,8 @@ namespace Roomfire.Recording
             ClipEncoder.End();
             while (ClipEncoder.State == EncoderState.Finishing || ClipEncoder.State == EncoderState.Recording) yield return null;
             _encoding = false;
-            // The player gives no more frames when the app was away for a while: half a video is none. The last picture
-            // of a slow phone, which filmed one every other second, can be as far from the end as they are from each other.
-            bool ok = ClipEncoder.State == EncoderState.Done && _frameTime > _length - Math.Max(1.5, 2 * _gap);
-            Debug.Log($"[ROOMFIRE] Video {Path.GetFileName(_output)}: {_count} pictures up to {_frameTime:0.00} of {_length:0.00} s, {(ok ? "whole" : "given up")}");
+            bool ok = ClipEncoder.State == EncoderState.Done && _reader.State == VideoReader.End && count > 0; // half a video is none
+            Debug.Log($"[ROOMFIRE] Video {Path.GetFileName(_output)}: {count} pictures up to {_reader.Time:0.00} of {_reader.Length:0.00} s, {(ok ? "whole" : "given up")}");
             if (_faces != null) FacesFound = _faces.Count;
             _routine = null;
             Cleanup(!ok);
@@ -366,26 +342,6 @@ namespace Roomfire.Recording
                 done?.Invoke(_output);
             }
             else failed?.Invoke(sorry);
-        }
-
-        /// <summary>Steps the player to the next frame that is later than the last one; _have is false past the end.</summary>
-        private IEnumerator Next()
-        {
-            _have = false;
-            for (int tries = 0; !_have && !_ended; tries++)
-            {
-                _frameArrived = false;
-                if (_playerFrame < 0) _player.frame = 0; // sought, so that frame 0 is never skipped
-                else _player.StepForward();
-                for (float waited = 0f; !_frameArrived && waited < RecordingFormat.PictureWait; waited += RecordingFormat.Waited(Time.unscaledDeltaTime)) yield return null;
-                _ended = !_frameArrived || (_frames > 0 && _playerFrame >= _frames - 1 && _frameTime > _length - 0.25) || tries == 10; // ten steps that lead nowhere
-                long pts = (long)(_frameTime * 1_000_000.0);
-                if (!_frameArrived || _player.texture == null || pts <= _pts) continue;
-                if (_pts >= 0) _gap = Math.Max(_gap, (pts - _pts) / 1e6);
-                _count++;
-                _pts = pts;
-                _have = true;
-            }
         }
 
         private IEnumerator Send(Texture frame, long pts)
@@ -490,7 +446,7 @@ namespace Roomfire.Recording
             if (_look != null) { _look.Release(); Destroy(_look); _look = null; }
             if (_queue != null) foreach (var rt in _queue) if (rt != null) { rt.Release(); Destroy(rt); }
             _queue = null;
-            if (_player != null) { Destroy(_player); _player = null; }
+            if (_reader != null) { _reader.Dispose(); _reader = null; }
             if (_pcm != null) { _pcm.Dispose(); _pcm = null; }
             if (removeOutput && !string.IsNullOrEmpty(_output))
             {

@@ -6,12 +6,15 @@
 //         W x (H * 3/2): rows [0, H) are luma, rows [H, 1.5H) are interleaved CbCr. Row 0 = top of image.
 //         It reads the composite as linear light, and a video holds what a screen's bytes hold: encoded.
 // Pass 2: the crop alone, for copies of a frame.
+// Pass 3: the way back from pass 1, for a picture that was read from a video: its luma and its CbCr as two textures
+//         with the top row first, into the colours of the screen.
 Shader "Hidden/Roomfire/ClipComposite"
 {
     Properties
     {
         _MainTex ("Source", 2D) = "black" {}
         _Watermark ("Watermark", 2D) = "black" {}
+        _Chroma ("CbCr of a video's picture", 2D) = "gray" {}
     }
     SubShader
     {
@@ -159,6 +162,26 @@ Shader "Hidden/Roomfire/ClipComposite"
             #pragma vertex vert
             #pragma fragment frag
             fixed4 frag(v2f i) : SV_Target { return fixed4(Cropped(i.uv), 1.0); }
+            ENDCG
+        }
+
+        Pass // 3: NV12 -> RGBA
+        {
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            sampler2D _Chroma;
+            fixed4 frag(v2f i) : SV_Target
+            {
+                float2 top = float2(i.uv.x, 1.0 - i.uv.y);
+                float y = (tex2D(_MainTex, top).r * 255.0 - 16.0) / 219.0;
+                float2 c = (tex2D(_Chroma, top).rg * 255.0 - 128.0) / 224.0;
+                float3 rgb = saturate(float3(y + 1.5748 * c.y, y - 0.1873 * c.x - 0.4681 * c.y, y + 1.8556 * c.x));
+                #ifndef UNITY_COLORSPACE_GAMMA
+                rgb = float3(GammaToLinearSpaceExact(rgb.r), GammaToLinearSpaceExact(rgb.g), GammaToLinearSpaceExact(rgb.b));
+                #endif
+                return fixed4(rgb, 1.0);
+            }
             ENDCG
         }
     }

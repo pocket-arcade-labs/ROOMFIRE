@@ -53,6 +53,8 @@ namespace Roomfire.Recording
         private static EncoderState _nullState;
         private static EncoderState _nullConcat;
         private static long _nullFirst = -1, _nullLast = -1;
+        /// <summary>Set by tests, which have no phone: is shown what the encoder would get.</summary>
+        public static Action<NativeArray<byte>, long> Stand;
 
         public static string SegmentPath(string prefix, int index) => $"{prefix}_{index:D5}.mp4";
 
@@ -95,6 +97,7 @@ namespace Roomfire.Recording
 #else
             if (_nullFirst < 0) _nullFirst = ptsMicros;
             _nullLast = ptsMicros;
+            Stand?.Invoke(nv12, ptsMicros);
 #endif
         }
 

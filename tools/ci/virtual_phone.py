@@ -419,13 +419,23 @@ class Walk:
         self.made("recap", files[0], 2400, "phone_recap.mp4")
         self.go("WATCH RECAP", *RECAP, "recap")
 
+    def down(self):
+        """To the end of the list on the screen. A quick swipe is one touch to a phone that draws a picture a second, so
+        these are slow ones; and there are more than it takes, as a touch can get lost."""
+        w, h = size()
+        for _ in range(6):
+            shell("input", "swipe", str(w // 2), str(int(h * 0.8)), str(w // 2), str(int(h * 0.25)), "4000")
+            time.sleep(3)
+        time.sleep(5)
+        now = look()
+        print(f"down the list: {changed(self.last, now):.1%} of the screen changed", flush=True)
+        if changed(self.last, now) < LEADS:
+            self.wrong.append("the list does not move")
+        self.last = now
+
     def whole_match(self):
         """With KEEP THE FULL MATCH a run is one video, also one that the player leaves."""
-        w, h = size()
-        for _ in range(2):  # down the list
-            shell("input", "swipe", str(w // 2), str(int(h * 0.85)), str(w // 2), str(int(h * 0.2)), "600")
-            time.sleep(6)
-        self.last = look()
+        self.down()
         for step in FULL:
             self.go(*step)
         press(*FIRE, self.sides, held=15000)
@@ -499,7 +509,8 @@ def main():
         wrong = walk(pid, report)
         wrong += ["the log has a crash: " + line[-200:] for line in log().splitlines()
                   if FATAL.search(line) and (PACKAGE in line or f"({pid:>5})" in line)][:1]
-        print("\n".join(line.split("): ", 1)[-1][:200] for line in log("-s", "Unity").splitlines() if TOLD.search(line)), flush=True)
+        print("\n".join(line.split("): ", 1)[-1][:200] for line in log("-s", "Unity").splitlines() if TOLD.search(line)))
+        print("\n".join(line[:240] for line in log("-s", "ROOMFIRE").splitlines()[-60:]), flush=True)  # its Java classes
         if wrong:
             raise Failed("; ".join(wrong))
         print("OK: the game starts, its menus work, and it can be played")

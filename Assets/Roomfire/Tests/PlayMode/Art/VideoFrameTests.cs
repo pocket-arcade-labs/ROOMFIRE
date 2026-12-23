@@ -9,7 +9,8 @@ namespace Roomfire.Tests.Art
 {
     /// <summary>
     /// A frame as the phone's video encoder gets it, turned back into colours as a player does it: they are those of
-    /// the screen, the right way up, with the crosshair where the shot goes. Prints the picture (video_frame.png).
+    /// the screen, the right way up, with the crosshair where the shot goes. So they are once more when the game reads
+    /// the frame back out of a video. Prints the picture (video_frame.png).
     /// The first videos from a real build held linear light and were far too dark (DECISIONS 170).
     /// </summary>
     public sealed class VideoFrameTests
@@ -30,9 +31,11 @@ namespace Roomfire.Tests.Art
             var c = new FrameCompositor(W, H, RecordingSettings.Watermark) { BurnWatermark = false };
             c.FrameReady += (nv12, pts) => { _frame = nv12.ToArray(); _pts = pts; };
             Color32[] plain, crossed;
+            byte[] video;
             try
             {
                 plain = Encoded(c, source, 7);
+                video = _frame;
                 c.SetCrosshair(20f, 1f / 1080f, 1f);
                 crossed = Encoded(c, source, 40);
             }
@@ -42,12 +45,14 @@ namespace Roomfire.Tests.Art
                 Object.Destroy(source);
             }
             Print("video_frame.png", crossed);
+            var read = ReadBack(video);
 
             for (int row = 0; row < Rows; row++)
                 for (int col = 0; col < Columns; col++)
                 {
                     int x = (col * 2 + 1) * W / Columns / 2, y = (row * 2 + 1) * H / Rows / 2;
                     Same(Patch(col, row), plain[y * W + x], "column " + col + ", row " + row);
+                    Same(Patch(col, row), read[(H - 1 - y) * W + x], "read back, column " + col + ", row " + row);
                 }
 
             // The ticks begin 20 of 1080 parts of the height from the middle, 14 long, 2.5 wide; the hit mark lies between them.
@@ -74,6 +79,24 @@ namespace Roomfire.Tests.Art
                     px[y * W + x] = new Color32(Byte(l + 1.7927f * cr), Byte(l - 0.2132f * cb - 0.5329f * cr), Byte(l + 2.1124f * cb), 255);
                 }
             return px;
+        }
+
+        private static Color32[] ReadBack(byte[] nv12)
+        {
+            VideoReader.Stand = path => new PretendVideo(W, H, nv12);
+            var reader = new VideoReader("");
+            try
+            {
+                VideoReaderTests.Run(reader.Opening());
+                VideoReaderTests.Run(reader.Next());
+                Assert.AreEqual(VideoReader.Ready, reader.State);
+                return VideoReaderTests.Read(reader.Picture);
+            }
+            finally
+            {
+                reader.Dispose();
+                VideoReader.Stand = null;
+            }
         }
 
         private static byte Byte(float v) => (byte)Mathf.Clamp(Mathf.RoundToInt(v), 0, 255);

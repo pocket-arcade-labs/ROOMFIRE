@@ -294,13 +294,16 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ### Fixed
 - On Android, the game no longer closes when the phone changes its colours, its bold text or the screen's
   colour mode while you play.
-- The 9:16 version of a clip and the recap no longer give up on a phone that is slow to open the video.
+- The 9:16 version of a clip, the copy with blurred faces and the recap are made on slow phones too, and show every
+  picture that was filmed. On some, the recap's footage stood nearly still and the 9:16 version was given up.
+- A clip's sound begins with its picture; on a slow phone the first moments were silent.
 - The recap is made faster on a phone that recorded unevenly, and says so when it could not read the match.
 - Nothing hurts the player while Defend the Room is paused.
 - The video of a full match no longer stops for a moment every ten seconds, and its kill marks stay with the picture.
 - The recap of Defend the Room shows your name, your score and NEW BEST.
 - On Android a clip that is saved and sent to other apps is in the gallery once, and the share screen says so if the phone has no room for it.
-- The preview of a clip shows a picture of it at once, instead of an empty frame or the end of the clip before.
+- The preview of a clip shows a picture of it at once, instead of an empty frame or the end of the clip before, and
+  Android's share sheet shows the clip and its name.
 - Videos are as bright as the screen; clips and recaps came out nearly black. They also no longer show the
   game's buttons, cut off at the sides. The crosshair stays in them.
 - After a hold-up on a busy phone, a video's sound no longer runs ahead of its picture.

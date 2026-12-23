@@ -5,7 +5,6 @@ using System.IO;
 using Roomfire.Core;
 using Unity.Collections;
 using UnityEngine;
-using UnityEngine.Video;
 
 namespace Roomfire.Recording
 {
@@ -38,16 +37,7 @@ namespace Roomfire.Recording
         private readonly WaitForEndOfFrame _endOfFrame = new WaitForEndOfFrame();
         private FrameCompositor _compositor;
         private RecapCards _cards;
-        private VideoPlayer _player;
-        private string _playerPath;
-        /// <summary>A part of the match that has nothing more to give: it is not asked again for each of its pictures.</summary>
-        private string _unreadable;
-        /// <summary>The time in its file of the picture that the player has now (s), and whether that one still has to be kept.</summary>
-        private double _nextTime;
-        private bool _fresh, _frameArrived;
-        /// <summary>The picture before that one: it is shown until the next is due.</summary>
-        private RenderTexture _shown;
-        private int _pictures, _jumps, _missed, _missedInARow;
+        private RecapFootage _footage;
         private float[] _mix;
         /// <summary>The recap's sound again, for its version with blurred faces.</summary>
         private PcmSidecar.Writer _sidecar;
@@ -97,7 +87,7 @@ namespace Roomfire.Recording
         public void Cancel()
         {
             _resume = null;
-            if (_routine != null) StopCoroutine(_routine);
+            if (_routine != null) StopAllCoroutines(); // with those that it waits for
             _routine = null;
             if (!IsRendering) return;
             if (ClipEncoder.State == EncoderState.Recording) ClipEncoder.End();
@@ -105,7 +95,7 @@ namespace Roomfire.Recording
         }
 
         /// <summary>
-        /// Neither the encoder nor the video player is sure to live through the app going away (a call, the lock
+        /// Neither the encoder nor the decoder is sure to live through the app going away (a call, the lock
         /// screen), and all the footage is still there: the render starts over when the app is back.
         /// </summary>
         private void OnApplicationPause(bool paused)
@@ -138,9 +128,7 @@ namespace Roomfire.Recording
             _compositor.FrameReady += OnFrame;
             _cards = RecapCards.Create(transform, w, h);
             _cards.SetData(data);
-            SetupPlayer();
-            _shown = ClipExport.Frame("RecapPicture", w, h);
-            _pictures = _jumps = _missed = 0;
+            _footage = new RecapFootage(rec, _compositor, w, h);
             double began = Time.realtimeSinceStartupAsDouble;
 
             _sampleRate = rec.SampleRate;
@@ -189,8 +177,8 @@ namespace Roomfire.Recording
                 if (sec.Kind == Kind.Clip)
                 {
                     double s = sec.Clip.SourceStart + (t - sec.Start);
-                    yield return FindPicture(rec, s);
-                    source = _pictures > 0 ? _shown : _cards.Target; // nothing could be read so far: hold the card plate
+                    yield return _footage.Find(s);
+                    source = _footage.Pictures > 0 ? _footage.Shown : _cards.Target; // nothing could be read so far: hold the card plate
                     _compositor.BurnWatermark = !rec.WatermarkBurned;
                 }
                 else
@@ -216,8 +204,8 @@ namespace Roomfire.Recording
             PushAudioUpTo(total);
             ClipEncoder.End();
             while (ClipEncoder.State == EncoderState.Finishing || ClipEncoder.State == EncoderState.Recording) yield return null;
-            Debug.Log($"[ROOMFIRE] Recap of {totalFrames} frames from {_pictures} pictures with {_jumps} jumps, {_missed} did not come; it took {Time.realtimeSinceStartupAsDouble - began:0} s");
-            Finish(ClipEncoder.State == EncoderState.Done && (_pictures > 0 || plan.Clips.Count == 0)); // a recap that shows nothing of the match is none
+            Debug.Log($"[ROOMFIRE] Recap of {totalFrames} frames from {_footage.Pictures} pictures with {_footage.Jumps} jumps, {_footage.Unread} files could not be read; it took {Time.realtimeSinceStartupAsDouble - began:0} s");
+            Finish(ClipEncoder.State == EncoderState.Done && (_footage.Pictures > 0 || plan.Clips.Count == 0)); // a recap that shows nothing of the match is none
         }
 
         private void BuildSections(RecapPlan plan)
@@ -240,94 +228,6 @@ namespace Roomfire.Recording
             for (int i = 0; i < _sections.Count; i++)
                 if (t < _sections[i].End - 1e-9) return _sections[i];
             return _sections[_sections.Count - 1];
-        }
-
-        // ---- Video decode: one VideoPlayer, stepped frame by frame (offline, exact).
-
-        private void SetupPlayer()
-        {
-            _player = gameObject.AddComponent<VideoPlayer>();
-            _player.playOnAwake = false;
-            _player.source = VideoSource.Url;
-            _player.renderMode = VideoRenderMode.APIOnly;
-            _player.audioOutputMode = VideoAudioOutputMode.None;
-            _player.skipOnDrop = false;
-            _player.waitForFirstFrame = true;
-            _player.sendFrameReadyEvents = true;
-            _player.frameReady += (p, idx) => { _nextTime = p.time; _fresh = _frameArrived = true; };
-            _unreadable = null;
-            _player.errorReceived += (p, message) => _unreadable = _playerPath;
-        }
-
-        /// <summary>A highlight that begins this much after the picture at hand (s) is jumped to, a nearer one walked to.</summary>
-        private const double FarAhead = 1.0;
-
-        /// <summary>
-        /// Has <see cref="_shown"/> hold what was on the screen at a time of the match. The player goes on from picture
-        /// to picture, and each stays until the next is due, as it did in the match: a phone that had a hard time filmed
-        /// fewer than 30 a second, and unevenly. It jumps only to where a highlight begins; a jump costs it many steps.
-        /// </summary>
-        private IEnumerator FindPicture(MatchRecording rec, double sourceTime)
-        {
-            RecordedSegment seg = null;
-            foreach (var s in rec.Segments)
-                if (!s.Deleted && sourceTime >= s.Start - 1e-3 && sourceTime <= s.End + 0.05) { seg = s; break; }
-            if (seg == null || seg.Path == _unreadable) yield break;
-
-            double due = sourceTime - seg.Start + 0.5 / Fps;
-            if (_playerPath != seg.Path)
-            {
-                _playerPath = seg.Path;
-                _player.url = seg.Path;
-                _player.Prepare();
-                for (float waited = 0f; !_player.isPrepared && _unreadable != seg.Path && waited < RecordingFormat.OpenWait; waited += RecordingFormat.Waited(Time.unscaledDeltaTime)) yield return null;
-                if (!_player.isPrepared) { _unreadable = seg.Path; _playerPath = null; yield break; }
-                _player.Pause();
-                _nextTime = double.NegativeInfinity;
-                _missedInARow = 0;
-            }
-
-            if (due > _nextTime + FarAhead)
-            {
-                _jumps++;
-                _nextTime = double.NegativeInfinity;
-                _fresh = _frameArrived = false;
-                if (due > 1.0 / Fps) _player.time = due - 0.5 / Fps;
-                else _player.frame = 0; // sought as well, so that the first picture is never skipped
-                yield return Arrival();
-                if (!_frameArrived) yield break;
-                Keep(); // also when it is a little late: the one before it is another highlight's
-            }
-            for (int still = 0; _nextTime <= due;)
-            {
-                if (_fresh) Keep();
-                if (_nextTime > seg.End - seg.Start - 1.5 / Fps) break; // the file's last one
-                double before = _nextTime;
-                _frameArrived = false;
-                _player.StepForward();
-                yield return Arrival();
-                if (!_frameArrived) yield break;
-                if (_nextTime > before) still = 0;
-                else if (++still == 3) { _unreadable = seg.Path; break; } // steps that lead nowhere
-            }
-        }
-
-        /// <summary>Waits for the picture that the player was asked for. A file that owes three in a row is left alone.</summary>
-        private IEnumerator Arrival()
-        {
-            for (float waited = 0f; !_frameArrived && waited < RecordingFormat.PictureWait; waited += RecordingFormat.Waited(Time.unscaledDeltaTime)) yield return null;
-            if (_frameArrived) { _missedInARow = 0; yield break; }
-            _missed++;
-            if (++_missedInARow == 3) _unreadable = _playerPath;
-        }
-
-        /// <summary>The picture that the player has is the one to show from now on.</summary>
-        private void Keep()
-        {
-            _fresh = false;
-            if (_player.texture == null) return;
-            _compositor.Crop(_player.texture, false, _shown);
-            _pictures++;
         }
 
         private void OnFrame(NativeArray<byte> nv12, long pts)
@@ -453,10 +353,11 @@ namespace Roomfire.Recording
             _sidecar = null;
             if (_compositor != null) { _compositor.Dispose(); _compositor = null; }
             if (_cards != null) { Destroy(_cards.gameObject); _cards = null; }
-            if (_player != null) { Destroy(_player); _player = null; _playerPath = null; }
-            if (_shown != null) { _shown.Release(); Destroy(_shown); _shown = null; }
+            if (_footage != null) { _footage.Dispose(); _footage = null; }
             _mix = null;
             IsRendering = false;
         }
+
+        private void OnDestroy() => Cancel();
     }
 }

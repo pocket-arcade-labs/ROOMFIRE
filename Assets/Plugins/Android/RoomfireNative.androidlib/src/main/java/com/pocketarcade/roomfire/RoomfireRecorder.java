@@ -12,7 +12,7 @@ import android.util.Log;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
-import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.Locale;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -188,6 +188,18 @@ public final class RoomfireRecorder {
         Chunk(int size) { pcm = new short[size]; }
     }
 
+    /** A piece of finished sound. */
+    private static final class Packet {
+        final int track;
+        final ByteBuffer data;
+        final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+        Packet(int track, ByteBuffer data, MediaCodec.BufferInfo from) {
+            this.track = track;
+            this.data = ByteBuffer.allocateDirect(from.size).put(data);
+            info.set(0, from.size, from.presentationTimeUs, from.flags);
+        }
+    }
+
     private static final class Worker extends Thread {
         final ArrayBlockingQueue<Frame> frames = new ArrayBlockingQueue<>(POOL);
         final ArrayBlockingQueue<Frame> freeFrames = new ArrayBlockingQueue<>(POOL);
@@ -207,6 +219,11 @@ public final class RoomfireRecorder {
         MediaMuxer muxer;
         int videoTrack = -1;
         final int[] audioTrack;
+        /**
+         * What the sound's encoder finished before the first picture was in the file: a slow phone's video encoder can
+         * take seconds for that one, and a recording would be silent for as long. At most some twenty seconds of it.
+         */
+        final ArrayDeque<Packet> early = new ArrayDeque<>();
         boolean muxing;
         boolean videoKeySeen;
         long lastVideoPts = -1;
@@ -451,6 +468,8 @@ public final class RoomfireRecorder {
                         muxer.writeSampleData(videoTrack, out, info);
                         if (segStart[segCount - 1] < 0) segStart[segCount - 1] = info.presentationTimeUs;
                         lastWrittenVideoPts = info.presentationTimeUs;
+                        for (Packet p; (p = early.poll()) != null; )
+                            if (p.info.presentationTimeUs >= segStart[0]) muxer.writeSampleData(audioTrack[p.track], p.data, p.info);
                     }
                 }
                 videoCodec.releaseOutputBuffer(index, false);
@@ -466,17 +485,16 @@ public final class RoomfireRecorder {
                 if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     audioFormats[t] = codec.getOutputFormat();
                     maybeStart();
-                    if (muxing && !videoKeySeen) drainVideo(ending); // the first picture before the first sound
                     continue;
                 }
                 if (index < 0) continue;
                 ByteBuffer out = codec.getOutputBuffer(index);
                 boolean config = (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
-                // Audio before the first written video frame of a file is dropped so every file starts on video.
-                if (muxing && videoKeySeen && segStart[segCount - 1] >= 0 && !config && info.size > 0 && out != null) {
+                if (!config && info.size > 0 && out != null) {
                     out.position(info.offset);
                     out.limit(info.offset + info.size);
-                    muxer.writeSampleData(audioTrack[t], out, info);
+                    if (lastWrittenVideoPts >= 0) muxer.writeSampleData(audioTrack[t], out, info);
+                    else if (early.size() < 1024) early.add(new Packet(t, out, info)); // every file starts on video
                 }
                 codec.releaseOutputBuffer(index, false);
                 if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return true;

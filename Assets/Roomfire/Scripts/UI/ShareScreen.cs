@@ -30,8 +30,10 @@ namespace Roomfire.UI
         private Label _title, _status, _percent, _note;
         private Button _raw, _vertical, _blur;
         private VideoPlayer _player;
-        private RenderTexture _previewRt;
+        /// <summary>What the player draws into, and what stands there until it has a picture (<see cref="Still"/>).</summary>
+        private RenderTexture _previewRt, _stillRt;
         private Texture _still;
+        private bool _hasPicture;
         private string _path, _rawPath;
         /// <summary>The versions made so far: 16:9 and 9:16, each as it is and with blurred faces.</summary>
         private readonly string[] _files = new string[4];
@@ -94,6 +96,7 @@ namespace Roomfire.UI
             _player.renderMode = VideoRenderMode.RenderTexture;
             _player.audioOutputMode = VideoAudioOutputMode.Direct;
             _player.source = VideoSource.Url;
+            _player.frameReady += (p, frame) => { p.sendFrameReadyEvents = false; _hasPicture = true; };
 
             _root.AddToClassList("rf-hidden");
         }
@@ -127,6 +130,8 @@ namespace Roomfire.UI
 
         private void Update()
         {
+            if (_hasPicture) _video.image = _previewRt; // a frame after it came, so it is drawn by now
+            _hasPicture = false;
             if (_saved == null) return;
             var state = ShareService.Saving;
             if (state == SaveState.Working) return;
@@ -197,27 +202,32 @@ namespace Roomfire.UI
             if (_previewRt == null || _previewRt.width != w)
             {
                 _player.targetTexture = null;
-                if (_previewRt != null) { _previewRt.Release(); Destroy(_previewRt); }
+                Clear();
                 _previewRt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { name = "ROOMFIRE Share Preview" };
+                _stillRt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { name = "ROOMFIRE Share Still" };
                 _previewRt.Create();
+                _stillRt.Create();
             }
-            Still(version);
             _player.targetTexture = _previewRt;
-            _video.image = _previewRt;
             _player.url = "file://" + _files[Index(version)];
             FitPreview(_preview.layout.width, _preview.layout.height);
+            Still();
             if (IsOpen && !_making) _player.Play();
         }
 
         /// <summary>
-        /// Until the player has the video's first picture, which takes a slow phone a while, the preview shows the last
-        /// one that was filmed, and never what an earlier video left there. With faces to blur it stays black instead.
+        /// Until the player has the video's first picture, which takes a slow phone a while and is black before, the preview
+        /// shows the last one that was filmed, and never what an earlier video left there. With faces to blur it stays
+        /// black instead.
         /// </summary>
-        private void Still(ClipVersion version)
+        private void Still()
         {
-            bool any = _still != null && !version.BlurFaces;
-            float part = any && version.Aspect == ClipAspect.Vertical ? Mathf.Min(1f, 9f * _still.height / (16f * _still.width)) : 1f;
-            Graphics.Blit(any ? _still : Texture2D.blackTexture, _previewRt, new Vector2(part, 1f), new Vector2((1f - part) * 0.5f, 0f));
+            bool any = _still != null && !_shown.BlurFaces;
+            float part = any && _shown.Aspect == ClipAspect.Vertical ? Mathf.Min(1f, 9f * _still.height / (16f * _still.width)) : 1f;
+            Graphics.Blit(any ? _still : Texture2D.blackTexture, _stillRt, new Vector2(part, 1f), new Vector2((1f - part) * 0.5f, 0f));
+            _video.image = _stillRt;
+            _hasPicture = false;
+            _player.sendFrameReadyEvents = true;
         }
 
         private void FitPreview(float boxW, float boxH)
@@ -332,12 +342,17 @@ namespace Roomfire.UI
             IsOpen = true;
             _root.RemoveFromClassList("rf-hidden");
             _safe.SetBackdrop(SafeArea.Backdrop);
-            if (!string.IsNullOrEmpty(_path)) _player.Play();
+            if (string.IsNullOrEmpty(_path)) return;
+            Still(); // again, as the player starts over
+            _player.Play();
         }
 
-        private void OnDestroy()
+        private void Clear()
         {
             if (_previewRt != null) { _previewRt.Release(); Destroy(_previewRt); }
+            if (_stillRt != null) { _stillRt.Release(); Destroy(_stillRt); }
         }
+
+        private void OnDestroy() => Clear();
     }
 }

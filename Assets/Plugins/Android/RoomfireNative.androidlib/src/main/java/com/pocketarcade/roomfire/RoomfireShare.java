@@ -1,6 +1,7 @@
 package com.pocketarcade.roomfire;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.ActivityNotFoundException;
@@ -41,14 +42,21 @@ public final class RoomfireShare {
         new Thread(() -> {
             final Uri uri = put(activity, path);
             if (uri == null) return;
-            activity.runOnUiThread(() -> {
-                Intent send = new Intent(Intent.ACTION_SEND);
-                send.setType("video/mp4");
-                send.putExtra(Intent.EXTRA_STREAM, uri);
-                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                activity.startActivity(Intent.createChooser(send, null));
-            });
+            activity.runOnUiThread(() -> activity.startActivity(sheet(activity, uri, "video/mp4")));
         }, "RoomfireShare").start();
+    }
+
+    /**
+     * The phone's share sheet for a file. The sheet itself may look at it only through the clip data, and shows its
+     * picture and its name then; without, it has a number to show.
+     */
+    private static Intent sheet(Activity activity, Uri uri, String mime) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType(mime);
+        send.putExtra(Intent.EXTRA_STREAM, uri);
+        send.setClipData(ClipData.newUri(activity.getContentResolver(), null, uri));
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        return Intent.createChooser(send, null);
     }
 
     /**
@@ -60,12 +68,8 @@ public final class RoomfireShare {
             final Uri uri = publishDocument(activity, path, mime);
             if (uri == null) return;
             activity.runOnUiThread(() -> {
-                Intent send = new Intent(Intent.ACTION_SEND);
-                send.setType(mime);
-                send.putExtra(Intent.EXTRA_STREAM, uri);
-                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 try {
-                    activity.startActivity(Intent.createChooser(send, null));
+                    activity.startActivity(sheet(activity, uri, mime));
                 } catch (ActivityNotFoundException e) {
                     Log.w(TAG, "no app to share the document with; it is in Download/ROOMFIRE", e);
                 }
@@ -154,11 +158,7 @@ public final class RoomfireShare {
                     activity.grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     activity.startActivity(intent);
                 } catch (ActivityNotFoundException e) {
-                    Intent send = new Intent(Intent.ACTION_SEND);
-                    send.setType("video/mp4");
-                    send.putExtra(Intent.EXTRA_STREAM, uri);
-                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    activity.startActivity(Intent.createChooser(send, null));
+                    activity.startActivity(sheet(activity, uri, "video/mp4"));
                 }
             });
         }, "RoomfireShareTo").start();
