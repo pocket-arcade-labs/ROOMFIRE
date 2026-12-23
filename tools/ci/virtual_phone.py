@@ -20,7 +20,7 @@ PACKAGE = "com.pocketarcade.roomfire"
 ACTIVITY = PACKAGE + "/com.unity3d.player.UnityPlayerGameActivity"
 STARTED = "Boot report after start-up"
 FATAL = re.compile(r"FATAL EXCEPTION|Fatal signal|\*\*\* \*\*\* \*\*\*|CHECK failed|Force finishing activity")
-GRAPHICS = re.compile(r"vulkan|opengl|renderer|graphics|gpu", re.I)
+FRAME = re.compile(r"^\s*(at )?[\w.<>`/+|]+[:.][\w.<>`|]+\s*\(.*\)|^\[ line|^\(Filename")
 CHUNK = 8000
 
 
@@ -112,7 +112,7 @@ def start(graphics):
 def walk(pid, report):
     """Through the first screens; returns what was wrong, so that every picture is taken all the same."""
     print("== the game's own start-up report")
-    print("\n".join(line[-200:] for line in report.splitlines()[:40]), flush=True)
+    print("\n".join(line.split("): ", 1)[-1][:200] for line in report.splitlines()[:24]), flush=True)
     first = picture("phone_1_first")
     alive(pid, "on the first screen")
     tap(0.905, 0.562, 1.5)  # DON'T RECORD
@@ -134,7 +134,7 @@ def errors():
     lines = [line.split("): ", 1)[-1] for line in log("Unity:E", "*:S").splitlines() if "): " in line]
     kinds = {}
     for line in lines:
-        if line.strip() and not line.startswith("["):
+        if line.strip() and not FRAME.search(line):
             kinds[line] = kinds.get(line, 0) + 1
     for line, n in list(kinds.items())[:20]:
         print(f"error, {n} times: {line[:240]}")
@@ -151,8 +151,6 @@ def main():
         shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
         gpu()
         pid, report = start(sys.argv[2] if len(sys.argv) > 2 else "vulkan")
-        print("== the engine on the graphics\n" + "\n".join(
-            line[-200:] for line in log("-s", "Unity").splitlines() if GRAPHICS.search(line))[:3000], flush=True)
         wrong = walk(pid, report)
         wrong += ["the log has a crash: " + line[-200:] for line in log().splitlines() if FATAL.search(line)][:1]
         if wrong:

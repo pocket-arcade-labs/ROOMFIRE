@@ -176,6 +176,18 @@ jobs:
           track: internal
           status: ${{ inputs.play_release || 'draft' }}
 
+  # The APK above, opened on a virtual phone (DECISIONS 161). Store runs build a bundle, which no phone opens.
+  phone:
+    name: Virtual phone
+    needs: android
+    if: ${{ !(startsWith(github.ref, 'refs/tags/') || inputs.upload) }}
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/phone.yml
+    with:
+      run_id: ${{ github.run_id }}
+
   ios-xcode:
     name: iOS (Xcode project)
     needs: [secrets-check, unity-tests]

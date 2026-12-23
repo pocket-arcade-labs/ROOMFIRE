@@ -364,6 +364,15 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void TheGpuIsNamedOnceItDrew()
+        {
+            var r = new BootReport();
+            StringAssert.DoesNotContain("Graphics:", r.Text);
+            r.SetGraphics("Vulkan, Mali-G78, 4 samples a pixel, the screen's buffer 1");
+            StringAssert.Contains("Graphics: Vulkan, Mali-G78", r.Text);
+        }
+
+        [Test]
         public void TheBannerNamesTheFirstFailedStage()
         {
             var r = new BootReport();

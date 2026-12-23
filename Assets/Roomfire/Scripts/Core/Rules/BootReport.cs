@@ -127,6 +127,8 @@ namespace Roomfire.Core
         public string Header { get; private set; } = "";
         /// <summary>The XR loader and its subsystems as the host found them, or null before it looked.</summary>
         public string Xr { get; private set; }
+        /// <summary>The graphics interface, the GPU and how the picture is smoothed, or null before the first frame.</summary>
+        public string Graphics { get; private set; }
         /// <summary>Errors whose message was new after <see cref="MaxDistinctErrors"/> distinct ones were counted.</summary>
         public int OtherErrors { get; private set; }
         /// <summary>Per-frame updates stopped after they threw (see <see cref="RecordFrameFault"/>).</summary>
@@ -164,6 +166,8 @@ namespace Roomfire.Core
         public void SetVerbose(bool verbose) { if (verbose != Verbose) { Verbose = verbose; Version++; } }
 
         public void SetXr(string xr) { if (xr != Xr) { Xr = xr; Version++; } }
+
+        public void SetGraphics(string graphics) { if (graphics != Graphics) { Graphics = graphics; Version++; } }
 
         public void BeginStage(string name)
         {
@@ -415,6 +419,7 @@ namespace Roomfire.Core
                 _sb.Append("Camera permission: ").Append(Camera == CameraAccess.Granted ? "granted" : Camera == CameraAccess.Denied ? "denied" : "not asked yet").Append('\n');
                 _sb.Append("UI: ").Append(UiReady ? "up" : _laidOut ? "laid out, not drawn yet" : "not up yet").Append('\n');
                 if (Xr != null) _sb.Append("XR: ").Append(Xr).Append('\n');
+                if (Graphics != null) _sb.Append("Graphics: ").Append(Graphics).Append('\n');
                 if (Verbose) _sb.Append("Build: development or playtest (all errors shown)\n");
                 if (FailedStages > 0) AppendFailedStages();
                 if (_frameFaultCount > 0)

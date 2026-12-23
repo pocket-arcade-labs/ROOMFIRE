@@ -282,6 +282,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- The game draws its picture on every Android phone. Where the GPU can not smooth edges with two
+  samples a pixel, the screen stayed black, menus included.
 - The game starts with its first screen. Since the new menus came in, every menu and match
   screen lay below the bottom edge of the display, and nobody could have got past the start.
 - Back in a match after you were down, FIRE waits until the weapon is up again; it fired

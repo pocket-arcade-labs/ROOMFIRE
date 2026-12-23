@@ -4505,3 +4505,25 @@ Format: date — decision — why.
        48 byte array each time one is sent; the unnamed kind makes one on arrival instead, so it stays.
        The test lets a script take 64 bytes a frame. Unity's own input for UI Toolkit takes 1.2 KB a
        frame in the editor; whether it does on a phone is not known.
+
+161. **2026-12-23 — The APK opens on a virtual phone after every build, and what that found.** Until
+     now an APK was first opened by a person. `phone.yml` starts it on an Android 16 emulator, once on
+     Vulkan and once on OpenGL ES, presses through the safety screen, the home screen and Cam Mode, and
+     prints a picture of each. It fails when the game closes, logs any error, or a press changes nothing.
+     `[phone-test]` in a commit message tries the newest APK without building one.
+     - **A black game on phones whose GPU has no 2 samples a pixel.** The project smooths edges with 2.
+       Vulkan promises only 1 and 4, the emulator's GPU has just those, and so have some phones (a
+       Mali-G310 lists 1, 4 and 8). The screen's own buffer was then made with 1 while URP went on asking
+       for 2, and every pass that draws on the screen failed, the menus included.
+     - `EdgeSmoothing` gives the screen's buffer 1 sample on Android. Nothing on it needs more: the room
+       and the weapon are drawn into a texture before. URP does the same by itself, but only
+       where one camera draws, and here the weapon has its own. The texture keeps 2 samples, and gets 4
+       where there is no 2. Phones with 2 have less to draw than before.
+     - 4 samples cost such a phone about twice the memory traffic of 2. To be judged on the first
+       one, together with its frame rate; 1 sample would be the way back.
+     - The start-up report now names the graphics interface, the GPU and the samples.
+     - What it can not show: AR. The emulator has no Google Play Services for AR, and the plug-in is
+       built for ARM only. Android 12 to 14 images do not run the game: their translation from ARM stops at
+       an instruction the engine uses (12 and 14), or takes no ARM app at all (13).
+     - One test run of today ended in a crash of the software graphics driver under the editor, while it drew
+       a menu; the same code had passed an hour before. Noted, in case it comes back.

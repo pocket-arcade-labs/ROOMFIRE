@@ -194,6 +194,7 @@ namespace Roomfire
             int frame = Time.frameCount;
             if (frame == _lastCountedFrame) return;
             _lastCountedFrame = frame;
+            if (Pending.Graphics == null) Pending.SetGraphics(EdgeSmoothing.Summary());
             Pending.FrameRendered();
             if (Pending.Settled)
             {
