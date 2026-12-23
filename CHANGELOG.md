@@ -7,7 +7,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 
 ### Added
 - Defend the Room shows which way to turn for a drone that is out of sight: a small mark at the edge of the
-  view, larger the nearer it is. The first two waves leave more time between their drones.
+  view, larger the nearer it is.
+- A gentler start in Defend the Room: the first drone breaks in where you look, the first two waves leave more
+  time between their drones, and their hits cost less. Every run starts with a full magazine.
 - A version for the browser, to try the game without installing it: Defend the Room and Cam Mode in a
   photographed room, turned with a finger. Playing with friends and clips stay in the app.
 - A phone that is too slow for the game, or gets hot in a long match, draws the room and the weapon a little

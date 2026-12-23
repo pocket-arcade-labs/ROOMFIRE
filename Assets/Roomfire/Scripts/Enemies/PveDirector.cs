@@ -138,6 +138,8 @@ namespace Roomfire.Enemies
         private void BeginRun()
         {
             _shots = _shotHits = 0;
+            _lastWall = -1;
+            _weapon.Controller.Refill();
             _ctx.FloorY = _scanner.FloorY;
             _run.Start();
             _hud.ShowPlaying();
@@ -236,14 +238,14 @@ namespace Roomfire.Enemies
             Enemy enemy = null;
             foreach (var e in _pools[(int)kind]) if (!e.gameObject.activeSelf) { enemy = e; break; }
             if (enemy == null || _over) { _run.EnemyDespawned(); return; }
-            enemy.Spawn(breach.transform.position, breach.transform.rotation, WaveRules.HealthScale(_run.Wave));
+            enemy.Spawn(breach.transform.position, breach.transform.rotation, WaveRules.HealthScale(_run.Wave), WaveRules.DamageScale(_run.Wave));
             _ctx.Active.Add(enemy);
         }
 
         /// <summary>
         /// Where the next hole goes: in a scanned wall, not the one just used, preferring walls in front of the
-        /// player so that they see it, and clear of the holes that are there. With no room for it on a wall, or
-        /// no wall found, it is in the floor (spec §4 fallback).
+        /// player so that they see it, and clear of the holes that are there. The first one of a run is where the
+        /// player looks. With no room for it on a wall, or no wall found, it is in the floor (spec §4 fallback).
         /// </summary>
         private BreachSize Place(EnemyDefinition def, out Vector3 centre, out Quaternion intoRoom)
         {
@@ -252,7 +254,9 @@ namespace Roomfire.Enemies
             var size = (BreachSize)def.Kind;
             Rect frame = WallBreach.Frame(size);
             var walls = _scanner.Walls;
-            for (int tries = 0; tries < PlaceTries && walls.Count > 0; tries++)
+            Vector3 look = Flat(cam.forward).normalized;
+            bool first = _lastWall < 0;
+            for (int tries = 0; tries < PlaceTries && walls.Count > 0; tries++, first = false)
             {
                 int best = -1;
                 float bestScore = float.MinValue;
@@ -260,14 +264,15 @@ namespace Roomfire.Enemies
                 {
                     if (walls[i].StaysWhole) continue;
                     Vector3 to = Flat(walls[i].Center - cam.position);
-                    float score = Vector3.Dot(Flat(cam.forward).normalized, to.normalized) + Random.value * 1.2f - (i == _lastWall ? 1.5f : 0f);
+                    float score = Vector3.Dot(look, to.normalized) + (first ? 0f : Random.value * 1.2f) - (i == _lastWall ? 1.5f : 0f);
                     // The side of a cupboard is a wall too; a big hole wants one that is as tall.
                     if (walls[i].Center.y + walls[i].HalfHeight > floor + def.BreachBottom + frame.height * 0.75f) score += 0.8f;
                     if (score > bestScore) { bestScore = score; best = i; }
                 }
                 if (best < 0) break;
                 var wall = walls[best];
-                float x = Random.Range(-1f, 1f) * Mathf.Max(0f, wall.HalfWidth - frame.width * 0.5f);
+                float reach = Mathf.Max(0f, wall.HalfWidth - frame.width * 0.5f);
+                float x = first ? Mathf.Clamp(SeenAt(wall, cam.position, look), -reach, reach) : Random.Range(-1f, 1f) * reach;
                 float y = floor + def.BreachBottom - frame.yMin;
                 if (def.BreachBottom > 0f) y = Mathf.Min(y, Mathf.Max(wall.Center.y + wall.HalfHeight - frame.yMax, floor - frame.yMin));
                 centre = wall.Center + wall.Right * x + wall.Normal * 0.005f;
@@ -296,6 +301,13 @@ namespace Roomfire.Enemies
             centre.y = floor + 0.005f;
             intoRoom = Quaternion.LookRotation(Vector3.up, way);
             return BreachSize.Floor;
+        }
+
+        /// <summary>How far to the right of a wall's middle somebody looks at it (m), who stands <paramref name="at"/>; 0 if they look past it.</summary>
+        private static float SeenAt(in RoomWall wall, Vector3 at, Vector3 look)
+        {
+            float to = Vector3.Dot(wall.Center - at, wall.Normal), along = Vector3.Dot(look, wall.Normal);
+            return along > -0.1f || to > 0f ? 0f : Vector3.Dot(at + look * (to / along) - wall.Center, wall.Right);
         }
 
         private bool Crowded(Vector3 centre, Rect frame)

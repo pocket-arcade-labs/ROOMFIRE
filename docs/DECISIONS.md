@@ -4660,7 +4660,7 @@ Format: date — decision — why.
      as well. The size of the mixer's blocks stays, so each now lasts half as long. Reports differ on whether Android
      follows the setting: the sound track of the next clip from the virtual phone tells.
 
-172. **2026-12-23 — A video's sound stays with its picture.** The clip of the virtual phone had 20.5 s of picture and 14.6 s
+172. **2026-12-23 — A video's sound stays with its picture.** The clip of the virtual phone had 20.5 s of picture and 12 s
      of sound: that phone stands still for seconds, longer than the game keeps sound for the recorder.
      - A recording puts its sound by counting samples, so after a gap all of it came too early, in the clip, in its 9:16
        version and in a recap. `AudioTap` now gives as much as time has passed: what never came is silence. Up to a
@@ -4669,3 +4669,14 @@ Format: date — decision — why.
        first makes room by taking the finished sound out.
      - The walk on the virtual phone also has the 9:16 version made: the phone decodes its own clip and encodes it anew,
        which is what a recap does.
+
+173. **2026-12-23 — The first minute of somebody who does not know the game (amends 169).** Seen in the second browser build:
+     - Who did nothing was dead about ten seconds into wave 1. The first drone of a run now breaks in where the player
+       looks, so the game shows by itself what it is about. The drones of wave 1 come 4 s apart and those of wave 2 3 s,
+       and a hit costs half and three quarters of what it costs from wave 3 on, where all is as in the spec.
+     - A Skitter that has bitten jumps 1.1 m back instead of half a metre. It used to stay at one's feet, under the
+       picture, and a whole run could go by without one having been seen.
+     - Every run starts with a full magazine; PLAY AGAIN went on with what was left.
+     - The browser alone: the weapon picked in the armoury was not the one in play (the friends' part keeps the choice,
+       and a page has none), and shots in Cam Mode left no holes (they wait until people are recognised, and nobody
+       stands in a photograph).

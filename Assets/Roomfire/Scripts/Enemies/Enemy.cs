@@ -29,6 +29,7 @@ namespace Roomfire.Enemies
 
         private PveContext _ctx;
         private EnemyStats _stats;
+        private float _damage;
         private EnemyRig _rig;
         /// <summary>One for what it does, one for its motors, which run as long as it does.</summary>
         private AudioSource _audio, _motor;
@@ -109,9 +110,10 @@ namespace Roomfire.Enemies
         /// Starts to come through a hole in the wall. <paramref name="portalRot"/> looks into the room; out of
         /// a hole in the floor it looks up, and the drone climbs over the edge nearest the player.
         /// </summary>
-        public void Spawn(Vector3 portalCenter, Quaternion portalRot, float healthScale)
+        public void Spawn(Vector3 portalCenter, Quaternion portalRot, float healthScale, float damageScale = 1f)
         {
             MaxHealth = _stats.MaxHealth * healthScale;
+            _damage = _stats.ContactDamage * damageScale;
             Health = MaxHealth;
             Vector3 fwd = portalRot * Vector3.forward;
             _portalCenter = portalCenter;
@@ -278,6 +280,13 @@ namespace Roomfire.Enemies
             _shadow.Place(transform, _ctx.FloorY, lift, 1f, fade);
         }
 
+        /// <summary>
+        /// A Skitter jumps this far back after a bite (m), where the room lets it, and comes again: at one's feet it is
+        /// under the picture of a phone, from there it is in it and can be shot at.
+        /// </summary>
+        private const float JumpBack = 1.1f;
+        private const float KnockStop = 6f;
+
         private void TickSkitter(float dt)
         {
             Vector3 feet = _ctx.PlayerFeet;
@@ -287,7 +296,7 @@ namespace Roomfire.Enemies
             Vector3 dir = dist > 1e-3f ? to / dist : transform.forward;
 
             Vector3 vel = _knock.sqrMagnitude > 0.01f ? _knock : dir * _stats.MoveSpeed;
-            _knock = Vector3.MoveTowards(_knock, Vector3.zero, 6f * dt);
+            _knock = Vector3.MoveTowards(_knock, Vector3.zero, KnockStop * dt);
             pos += (vel + _ctx.Separation(this)) * dt;
             pos.y = _ctx.FloorY + Definition.BodyHeight;
             transform.position = pos;
@@ -295,11 +304,12 @@ namespace Roomfire.Enemies
 
             if (dist <= Definition.AttackRange && _cooldown <= 0f)
             {
-                _knock = -dir * 2.4f; // bump off and come again
+                float back = Vector3.Dot(_ctx.InRoom(feet, pos - dir * JumpBack, Definition.Radius) - pos, -dir);
+                _knock = -dir * Mathf.Sqrt(2f * KnockStop * Mathf.Max(back, 0.2f));
                 _rig.Attack();
                 _cooldown = Definition.AttackCooldown;
                 Play("bite");
-                _ctx.DamagePlayer(_stats.ContactDamage, transform.position); // last: the run may end here, and take this drone away
+                _ctx.DamagePlayer(_damage, transform.position); // last: the run may end here, and take this drone away
             }
         }
 
@@ -341,7 +351,7 @@ namespace Roomfire.Enemies
                 {
                     _winding = false;
                     Vector3 muzzle = _rig.Muzzle;
-                    _ctx.Projectiles.Fire(muzzle, (_ctx.PlayerHead - muzzle).normalized * Definition.ProjectileSpeed, _stats.ContactDamage);
+                    _ctx.Projectiles.Fire(muzzle, (_ctx.PlayerHead - muzzle).normalized * Definition.ProjectileSpeed, _damage);
                     _rig.Attack();
                     _cooldown = Definition.AttackCooldown * Random.Range(0.85f, 1.2f);
                     Play("wardenshot");
@@ -373,7 +383,7 @@ namespace Roomfire.Enemies
                     Play("ram");
                     _cooldown = Definition.AttackCooldown;
                     if (dist <= Definition.AttackRange + 0.35f && Vector3.Dot(transform.forward, dir) > 0.5f)
-                        _ctx.DamagePlayer(_stats.ContactDamage, pos);
+                        _ctx.DamagePlayer(_damage, pos);
                 }
                 return; // planted while swinging
             }

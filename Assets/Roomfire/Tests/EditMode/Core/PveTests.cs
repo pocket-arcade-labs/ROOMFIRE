@@ -47,11 +47,14 @@ namespace Roomfire.Tests
         [Test]
         public void FirstWaves_LeaveTimeForEachDrone_AndThenItGetsTighter()
         {
-            Assert.That(WaveRules.SpawnInterval(1), Is.EqualTo(3f));
+            Assert.That(WaveRules.SpawnInterval(1), Is.EqualTo(4f));
+            Assert.That(WaveRules.DamageScale(1), Is.EqualTo(0.5f));
+            Assert.That(WaveRules.DamageScale(3), Is.EqualTo(1f));
             for (int wave = 2; wave <= 20; wave++)
             {
                 Assert.That(WaveRules.SpawnInterval(wave), Is.LessThanOrEqualTo(WaveRules.SpawnInterval(wave - 1)));
                 Assert.That(WaveRules.SpawnInterval(wave), Is.GreaterThanOrEqualTo(0.6f));
+                Assert.That(WaveRules.DamageScale(wave), Is.InRange(WaveRules.DamageScale(wave - 1), 1f));
             }
         }
 

@@ -233,7 +233,7 @@ namespace Roomfire.Multiplayer
         {
             if (!WeaponCatalog.IsValid(id)) return;
             _weaponId = id;
-            PlayerPrefs.SetInt(WeaponPref, _weaponId);
+            KeepWeapon(id);
             _hud.SetWeapon(WeaponName(_weaponId), ClassName(_weaponId));
             if (_match != null) _match.SetLoadout(_weaponId);
             _weapon.Preload(_config.GetWeapon(_weaponId));
@@ -778,6 +778,8 @@ namespace Roomfire.Multiplayer
                     _hud.SetCodeText(n + (_reanchoring ? " in the room. When all are in, tap DONE: the sync code comes next." : " in the room. When all are in, tap DONE."));
             }
         }
+
+        public static void KeepWeapon(int id) => PlayerPrefs.SetInt(WeaponPref, id);
 
         /// <summary>The loadout weapon saved on this phone.</summary>
         public static int SavedWeapon(int fallback)

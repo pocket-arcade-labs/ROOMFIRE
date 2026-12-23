@@ -175,7 +175,7 @@ namespace Roomfire.Effects
                     Armour(shot.Origin + p.Direction * reach, -p.Direction, share);
                     continue;
                 }
-                Strike(in p, probed, people || Setting == FxSetting.Alone, share, scale, i);
+                Strike(in p, probed, people || Setting == FxSetting.Alone || PhotoRoom.Picture != null, share, scale, i); // nobody walks into a photograph
             }
             _pellets.Clear();
         }

@@ -114,6 +114,7 @@ namespace Roomfire
                     menu.Menu.CamRequested += EnterCamMode;
                     menu.Menu.PveRequested += EnterPve;
                     menu.Menu.FriendsRequested += EnterMp;
+                    menu.Menu.WeaponPicked += id => { if (Mp == null) MpFlow.KeepWeapon(id); }; // the solo modes take it from there
                     menu.Menu.Shell.BackFirst = Back;
                     Hud.MenuView = menu;
                 });
