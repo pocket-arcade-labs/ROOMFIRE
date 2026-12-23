@@ -51,6 +51,10 @@ Taken on a phone, in the game, in a real room. Everyone in them has agreed; none
 | App Store | iPhone 6.9": 2868 x 1320. None for iPad: the app is for iPhone only ([sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)) |
 | Google Play | at least two phone screenshots, 16:9, 1920 x 1080 or more; a feature graphic 1024 x 500; the icon 512 x 512 |
 
+Two of these are here already. The feature graphic is [feature-graphic.png](feature-graphic.png): the logo beside a
+picture the engine drew of drones coming through a wall; one from a real room can take its place later. The icon is
+[AppIcon_Android_Legacy.png](../../Assets/Roomfire/Art/AppIcon/AppIcon_Android_Legacy.png).
+
 A good set: a friend across the room with the arrow over their head; a drone climbing out of the wall; the
 rifle up close; the seven modes; the results with the recap.
 
