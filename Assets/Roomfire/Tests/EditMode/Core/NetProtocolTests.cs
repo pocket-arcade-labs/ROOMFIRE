@@ -86,21 +86,23 @@ namespace Roomfire.Tests
             Assert.That(JoinInfo.IsOlder(text), Is.EqualTo(text != null && text.Contains("://join")));
         }
 
-        [TestCase("wlan0", 2)]
-        [TestCase("en0", 2)]
-        [TestCase("bridge100", 2)]     // an iPhone's hotspot
-        [TestCase("ap_br_wlan2", 2)]   // an Android phone's
-        [TestCase("swlan0", 2)]
-        [TestCase("eth0", 1)]
-        [TestCase("Wi-Fi", 1)]
-        [TestCase("rmnet_data0", 0)]
-        [TestCase("ccmni1", 0)]
-        [TestCase("pdp_ip0", 0)]
-        [TestCase("utun4", 0)]
-        [TestCase("tun0", 0)]
-        public void ARoomOpensOnWifiOrAHotspot_NeverOnTheMobileNetwork(string name, int rank)
+        [TestCase("wlan0", "192.168.1.20", 4)]
+        [TestCase("en0", "10.0.0.7", 4)]
+        [TestCase("bridge100", "172.20.10.1", 4)]     // an iPhone's hotspot
+        [TestCase("ap_br_wlan2", "192.168.43.1", 4)]  // an Android phone's
+        [TestCase("swlan0", "192.168.43.1", 4)]
+        [TestCase("eth0", "192.168.1.20", 3)]
+        [TestCase("en2", "169.254.12.9", 2)]          // a computer on the cable
+        [TestCase("wlan0", "93.184.216.34", 0)]
+        [TestCase("rmnet_data0", "10.23.4.5", 0)]
+        [TestCase("ccmni1", "10.23.4.5", 0)]
+        [TestCase("pdp_ip0", "10.23.4.5", 0)]
+        [TestCase("utun4", "10.8.0.2", 0)]
+        [TestCase("tun0", "10.8.0.2", 0)]
+        [TestCase("lo", "127.0.0.1", 0)]
+        public void ARoomOpensOnWifiOrAHotspot_NeverOnTheMobileNetwork(string name, string ip, int rank)
         {
-            Assert.AreEqual(rank, JoinInfo.LanRank(name));
+            Assert.AreEqual(rank, JoinInfo.LanRank(name, ip));
         }
 
         [Test]

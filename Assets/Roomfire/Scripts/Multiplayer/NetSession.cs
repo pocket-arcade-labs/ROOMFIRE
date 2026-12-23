@@ -536,32 +536,40 @@ namespace Roomfire.Multiplayer
 #endif
         }
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private bool _tied;
+
         /// <summary>
         /// Before a room's sockets open: they are to use the network it is on, which on Android is not certain (see
         /// RoomNetwork.java). Null after the room.
         /// </summary>
-#if UNITY_ANDROID && !UNITY_EDITOR
         private void UseNetworkOf(string address)
         {
             if (address == null && !_tied) return;
             _tied = false;
+            AskAndroid(address == null ? "leave" : "use", (network, activity) =>
+            {
+                if (address == null) { network.CallStatic("leave", activity); return; }
+                var to = network.CallStatic<string>("use", activity, address);
+                _tied = !string.IsNullOrEmpty(to);
+                if (_tied) Debug.Log("[ROOMFIRE] The room is not on Android's own choice of network; tied to " + to);
+            });
+        }
+
+        private static void AskAndroid(string what, Action<AndroidJavaClass, AndroidJavaObject> ask)
+        {
             try
             {
                 using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
                 using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
                 using var network = new AndroidJavaClass("com.pocketarcade.roomfire.RoomNetwork");
-                if (address == null) { network.CallStatic("leave", activity); return; }
-                var to = network.CallStatic<string>("use", activity, address);
-                _tied = !string.IsNullOrEmpty(to);
-                if (_tied) Debug.Log("[ROOMFIRE] The room is not on Android's own choice of network; tied to " + to);
+                ask(network, activity);
             }
             catch (Exception e)
             {
-                Debug.LogWarning("[ROOMFIRE] The network is left to Android: " + e.Message);
+                Debug.LogWarning("[ROOMFIRE] The network is left to Android (" + what + "): " + e.Message);
             }
         }
-
-        private bool _tied;
 #else
         private void UseNetworkOf(string address) { }
 #endif
@@ -570,6 +578,12 @@ namespace Roomfire.Multiplayer
         public static string LocalLanAddress()
         {
             string best = null;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // Android names the Wi-Fi itself. Only a phone that is the hotspot is not told, and looks through the list below.
+            AskAndroid("address", (network, activity) => best = network.CallStatic<string>("address", activity));
+            if (!string.IsNullOrEmpty(best)) return best;
+            best = null;
+#endif
             int rank = 0;
             try
             {
@@ -577,14 +591,14 @@ namespace Roomfire.Multiplayer
                 {
                     // Some phones do not let an app read the state, and then it is Unknown.
                     if (ni.OperationalStatus == OperationalStatus.Down || ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
-                    int r = JoinInfo.LanRank(ni.Name);
-                    if (r <= rank) continue;
                     foreach (var ua in ni.GetIPProperties().UnicastAddresses)
                     {
-                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork || !JoinInfo.IsPrivateIPv4(ua.Address.ToString())) continue;
-                        best = ua.Address.ToString();
+                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                        var ip = ua.Address.ToString();
+                        int r = JoinInfo.LanRank(ni.Name, ip);
+                        if (r <= rank) continue;
+                        best = ip;
                         rank = r;
-                        break;
                     }
                 }
             }

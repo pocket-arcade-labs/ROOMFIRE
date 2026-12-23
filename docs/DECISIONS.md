@@ -4314,15 +4314,18 @@ Format: date — decision — why.
      - Not tried on a phone: the distances are from pictures made here, and M3's play-test
        checks them.
 
-151. **2026-12-23 — The room's network.** Two cases in which nobody could have joined:
+151. **2026-12-23 — The room's network.** Cases in which nobody could have joined:
      - **A host on the mobile network.** Operators and VPNs give out private addresses too, so
        the game took one for the room's. It now opens a room on Wi-Fi or its own hotspot
-       only (`JoinInfo.LanRank`), and otherwise says that there is none.
+       only (`JoinInfo.LanRank`), and otherwise says that there is none. On Android the
+       address comes from the system's own word for the Wi-Fi; the list of interfaces, which
+       Android has cut down since version 11, serves only a phone that is the hotspot.
      - **A Wi-Fi without internet** (a router with no line, a hotspot with no data). Android
        sends through the network that has the internet, which is then the mobile one, and the
        phones do not reach each other. `RoomNetwork.java` ties the game's sockets to the network
        the room's address is on while the room is open. Where that is Android's own choice,
-       which is the usual case, it does nothing.
+       which is the usual case, it does nothing. The same goes for a phone with a VPN on,
+       if the VPN lets an app past it; if not, the game says to switch it off.
      - The scan names ENLARGE at once: the small code in the lobby is read from 10 to 20 cm,
        and not every phone focuses that close.
      - Android 17 asks the player before an app may use the local network, but only for apps that

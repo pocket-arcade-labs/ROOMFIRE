@@ -241,14 +241,16 @@ namespace Roomfire.Core
         private static readonly string[] MobileOrVpn = { "rmnet", "ccmni", "seth", "sipa", "wwan", "pdp_ip", "ppp", "tun", "utun", "ipsec", "clat", "v4-", "lo", "dummy" };
 
         /// <summary>
-        /// Whether friends' phones can be on a network interface of this name: 2 for Wi-Fi and this phone's hotspot, 1 for
-        /// one that is not known, 0 for the mobile network and VPNs. Those often give out private addresses too, and a
-        /// room opened there would be one that nobody reaches.
+        /// How likely friends' phones are to be on this phone's network interface of this name and address: more for Wi-Fi
+        /// and its own hotspot than for one that is not known, less for an address the phone gave itself because nobody
+        /// did, 0 for the mobile network and VPNs. Those often give out private addresses too, and a room opened there
+        /// would be one that nobody reaches.
         /// </summary>
-        public static int LanRank(string name)
+        public static int LanRank(string name, string ip)
         {
-            if (Array.Exists(MobileOrVpn, p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase))) return 0;
-            return Array.Exists(WifiOrHotspot, p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase)) ? 2 : 1;
+            if (!IsPrivateIPv4(ip) || Array.Exists(MobileOrVpn, p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase))) return 0;
+            int rank = Array.Exists(WifiOrHotspot, p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase)) ? 4 : 3;
+            return ip.StartsWith("169.254.", StringComparison.Ordinal) ? rank - 2 : rank;
         }
     }
 
