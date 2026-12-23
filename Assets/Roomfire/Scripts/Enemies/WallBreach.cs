@@ -272,6 +272,13 @@ namespace Roomfire.Enemies
             _wall.transform.localPosition = new Vector3(0f, 0f, -WallBehind);
             _inside = Part("Inside", _art != null ? _art.Breach : null, out _insideRenderer);
             _cracks = Part("Cracks", _art != null ? _art.BreachCracks : null, out _cracksRenderer);
+            // Shapes from the start, and one piece that never shows: the rehearsal draws only what it finds (DECISIONS 165).
+            _inside.sharedMesh = _cuts[0].Inside;
+            _opening.sharedMesh = _cuts[0].Opening;
+            _cracks.sharedMesh = _cuts[0].Cracks;
+            var piece = Part("Piece", _art != null ? _art.BreachPiece : null, out _);
+            piece.sharedMesh = _pieces[0];
+            piece.gameObject.SetActive(false);
             _from = new GameObject("From").transform;
             _from.SetParent(transform, false);
             _audio = gameObject.AddComponent<AudioSource>();

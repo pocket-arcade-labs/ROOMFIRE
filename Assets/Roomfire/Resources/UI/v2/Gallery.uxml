@@ -634,7 +634,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="page-icons" class="rf-gal-page ">
-            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 21 of 21" title="RF Line v2 · 87 glyphs"></rf:RfTopBand>
+            <rf:RfTopBand class="rf-gal-band" nav="Back" eyebrow="Component gallery · 21 of 21" title="RF Line v2 · 88 glyphs"></rf:RfTopBand>
             <ui:VisualElement class="rf-gal-body">
                 <ui:VisualElement class="rf-gal-glyphs">
                   <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="access" size="48" /><ui:Label class="rf-t-body rf-gal-glyph__name rf-gal-ref" text="access" /></ui:VisualElement>
@@ -666,6 +666,7 @@
                   <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="face" size="48" /><ui:Label class="rf-t-body rf-gal-glyph__name rf-gal-ref" text="face" /></ui:VisualElement>
                   <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="faceblur" size="48" /><ui:Label class="rf-t-body rf-gal-glyph__name rf-gal-ref" text="faceblur" /></ui:VisualElement>
                   <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="ffa" size="48" /><ui:Label class="rf-t-body rf-gal-glyph__name rf-gal-ref" text="ffa" /></ui:VisualElement>
+                  <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="fire" size="48" /><ui:Label class="rf-t-body rf-gal-glyph__name rf-gal-ref" text="fire" /></ui:VisualElement>
                   <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="friends" size="48" /><ui:Label class="rf-t-body rf-gal-glyph__name rf-gal-ref" text="friends" /></ui:VisualElement>
                   <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="gun" size="48" /><ui:Label class="rf-t-body rf-gal-glyph__name rf-gal-ref" text="gun" /></ui:VisualElement>
                   <ui:VisualElement class="rf-gal-glyph"><rf:RfIcon icon="hand" size="48" /><ui:Label class="rf-t-body rf-gal-glyph__name rf-gal-ref" text="hand" /></ui:VisualElement>
