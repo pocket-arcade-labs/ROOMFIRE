@@ -83,7 +83,9 @@ Device builds: run the **Device builds** workflow (Actions tab), or push a tag
 `m1`, `m2`, ... It builds an Android App Bundle and uploads it to Play Internal
 Testing, and builds the Xcode project, archives it on macOS with automatic
 signing through the App Store Connect API key, and uploads it to TestFlight.
-Each job skips with a notice if its secrets are missing. Locally,
+Each job skips with a notice if its secrets are missing. Without the Android signing
+secrets the result is an APK to install by hand, signed with a debug key that the next
+build does not have: remove an older ROOMFIRE from the phone before installing it. Locally,
 `Roomfire.EditorTools.CiBuild.Android` / `.IOS` are the same entry points.
 
 The Play app must exist in Play Console with one manual upload before the API

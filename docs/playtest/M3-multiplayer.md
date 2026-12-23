@@ -1,8 +1,9 @@
 # Play-test checklist — M3 same-room multiplayer
 
 At least two real phones (one iPhone 12 class, one Pixel 6 class), then four
-and up to eight. All on the same Wi-Fi, or on one phone's hotspot. Note the
-devices, OS, build, network, room size and lighting.
+and up to eight. All with the same build (remove an older one first), on the same
+Wi-Fi or on one phone's hotspot. Note the devices, OS, build, network, room size and
+lighting.
 
 ## Join
 - [ ] PLAY WITH FRIENDS, HOST A ROOM shows a QR code and a 6-letter room code.
