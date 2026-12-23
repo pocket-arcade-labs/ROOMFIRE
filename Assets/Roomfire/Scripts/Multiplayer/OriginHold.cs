@@ -19,6 +19,9 @@ namespace Roomfire.Multiplayer
         private ArRig _rig;
         private ARAnchor _anchor;
         private bool _wanted, _held, _busy;
+        // This phone lost itself since the anchor was last seen. Only then does an anchor that is not seen say
+        // something: one that is merely out of the camera's view need not be followed all the time.
+        private bool _broken;
         private int _turn;
         private float _nextTry;
         private readonly RoomSense _spot = new RoomSense();
@@ -39,7 +42,7 @@ namespace Roomfire.Multiplayer
         {
             Remove(_anchor);
             _anchor = null;
-            _held = false;
+            _held = _broken = false;
             _turn++;
             _wanted = SharedOrigin.Anchored && _rig.Anchors != null;
             _nextTry = 0f;
@@ -54,7 +57,8 @@ namespace Roomfire.Multiplayer
         private void Update()
         {
             if (!_wanted) return;
-            if (_anchor == null && !_held)
+            _broken |= _rig.Sense.Lost;
+            if (_anchor == null && !(_held && _broken))
             {
                 // A phone that has not found itself in the room cannot remember a place in it yet.
                 var system = _rig.Anchors.subsystem;
@@ -63,11 +67,14 @@ namespace Roomfire.Multiplayer
                 _ = Put(_turn);
                 return;
             }
-            // An anchor that was never seen says nothing: the origin then stays where it was put.
-            bool seen = _anchor != null && _anchor.trackingState == TrackingState.Tracking;
-            _held |= seen;
-            if (seen) SharedOrigin.Follow(_anchor.transform.position, _anchor.transform.rotation);
-            _spot.Tick(seen || !_held, false, Time.realtimeSinceStartupAsDouble);
+            // An anchor that was never seen says nothing either: the origin then stays where it was put.
+            if (_anchor != null && _anchor.trackingState == TrackingState.Tracking)
+            {
+                _held = true;
+                _broken = false;
+                SharedOrigin.Follow(_anchor.transform.position, _anchor.transform.rotation);
+            }
+            _spot.Tick(!(_held && _broken), false, Time.realtimeSinceStartupAsDouble);
         }
 
         private async Awaitable Put(int turn)
