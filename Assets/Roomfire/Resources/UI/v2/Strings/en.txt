@@ -63,7 +63,7 @@ safety.camera_text = Images are processed on this phone and never uploaded.
 safety.record = Record your matches?
 safety.record_text = For your recap, kept on this phone. Only if everyone in the room agrees to be filmed.
 safety.record_options = Record|Don't record
-safety.record_first = Choose above first
+safety.record_first = Answer first
 safety.arcore = This application runs on Google Play Services for AR (ARCore), which is provided by Google and governed by the Google Privacy Policy.
 safety.arcore_open = Google Privacy Policy
 

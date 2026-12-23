@@ -307,8 +307,6 @@ namespace Roomfire
             if (Hud == null) return;
             if (e.state == ARSessionState.Unsupported)
                 Hud.ShowToast("This phone does not support AR tracking", 6f);
-            else if (e.state == ARSessionState.NeedsInstall)
-                Hud.ShowToast("Install Google Play Services for AR to play", 6f);
         }
 
         private void EnterCamMode()

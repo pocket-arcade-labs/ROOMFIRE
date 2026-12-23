@@ -371,8 +371,9 @@ namespace Roomfire.Core
         {
             if (ar == ArStatus.Unsupported)
                 return "This phone cannot run AR (ARKit or ARCore is not supported), so ROOMFIRE cannot show your room.";
+            // Nothing before the first camera mode: opening one has Google's own window offer the installation.
             if (ar == ArStatus.NeedsInstall)
-                return "ROOMFIRE needs Google Play Services for AR. Install or update it from the Play Store, then open ROOMFIRE again.";
+                return sessionRequested ? "ROOMFIRE needs Google Play Services for AR to see your room. Install or update it in the Play Store, then go back and open the mode again." : null;
             if (ar == ArStatus.Installing)
                 return "Installing Google Play Services for AR...";
             if (!sessionRequested) return null;

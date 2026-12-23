@@ -284,6 +284,12 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ### Fixed
 - The game draws its picture on every Android phone. Where the GPU can not smooth edges with two
   samples a pixel, the screen stayed black, menus included.
+- Beside a camera hole the first screen keeps its two columns. On some phones it fell into one,
+  and the question about recording, which the way on waits for, lay below the edge. Where it is
+  out of view, at the largest text, a press on I UNDERSTAND now brings it up.
+- Google's AR service can be installed or updated from inside the game. The first camera mode
+  offers it, and after a "no" the next one offers it again; before, only a restart did. The
+  first screen no longer warns of it on top of the safety notices.
 - The game starts with its first screen. Since the new menus came in, every menu and match
   screen lay below the bottom edge of the display, and nobody could have got past the start.
 - Back in a match after you were down, FIRE waits until the weapon is up again; it fired

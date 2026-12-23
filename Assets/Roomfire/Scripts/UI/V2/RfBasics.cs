@@ -324,6 +324,8 @@ namespace Roomfire.UI.V2
         private readonly RfPress _press;
 
         public event Action clicked;
+        /// <summary>Pressed while disabled; the reason has been shown.</summary>
+        public event Action refused;
 
         [UxmlAttribute("text")] public string Text { get => _text; set { _text = value ?? ""; Refresh(); } }
         [UxmlAttribute("sub")] public string Sub { get => _subText; set { _subText = value ?? ""; Refresh(); } }
@@ -392,6 +394,7 @@ namespace Roomfire.UI.V2
             {
                 string why = Reason;
                 if (_disabled && !string.IsNullOrEmpty(why)) RfShell.Of(this)?.ShowReason(why);
+                if (_disabled) refused?.Invoke();
             };
             _press.RejectCue = () => _disabled ? UiCues.Reject : null;
             RegisterCallback<AttachToPanelEvent>(_ => WarnIfNoReason());

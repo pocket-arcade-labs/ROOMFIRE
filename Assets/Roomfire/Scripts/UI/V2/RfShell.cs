@@ -68,6 +68,8 @@ namespace Roomfire.UI.V2
         protected internal virtual void OnEnter() { }
         protected internal virtual void OnExit() { }
         protected internal virtual void OnPrimary() { }
+        /// <summary>The primary was pressed while it waits for something: a screen brings that into view.</summary>
+        protected internal virtual void OnPrimaryRefused() { }
         /// <summary>Back on a screen with UiBackPolicy.Ask: confirm, then call Shell.Pop().</summary>
         protected internal virtual void OnAskBack() => Shell?.Pop();
 
@@ -212,6 +214,7 @@ namespace Roomfire.UI.V2
                 if (IsBusy || Stack.OverlayCount > 0) return;
                 _current?.OnPrimary();
             };
+            PrimaryButton.refused += () => { if (!IsBusy && Stack.OverlayCount == 0) _current?.OnPrimaryRefused(); };
             Stack.Changed += OnChanged;
             Stack.OverlaysChanged += SyncOverlays;
             Overlays.pickingMode = PickingMode.Ignore;
@@ -660,12 +663,15 @@ namespace Roomfire.UI.V2
                 l.style.translate = new Translate(0, l == layer ? -lift : 0f);
         }
 
+        /// <summary>The part of the screen that no hole or bar takes, in pixels, where the screen can not say (a test).</summary>
+        public Rect? SafeArea { get; set; }
+
         /// <summary>Places the persistent chrome on the fluid 12-column grid (spec 2.3) from the safe area.</summary>
         private void LayoutChrome(bool force)
         {
             var r = Root.layout;
             if (r.width <= 0f || r.height <= 0f) return;
-            var safe = Screen.safeArea;
+            var safe = SafeArea ?? Screen.safeArea;
             var panel = new Vector2(r.width, r.height);
             var screen = new Vector2(Screen.width, Screen.height);
             bool rtl = RfTheme.Rtl(Root);

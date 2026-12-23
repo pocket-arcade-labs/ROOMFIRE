@@ -14,6 +14,8 @@ namespace Roomfire.UI.V2
     {
         public const string GooglePrivacy = "https://policies.google.com/privacy";
         private readonly RfSegmented _record;
+        private readonly ScrollView _list;
+        private readonly RfListRow _question;
 
         public override string Id => RfMenu.Safety;
         public override string Title => RfStrings.Get("safety.title");
@@ -29,7 +31,7 @@ namespace Roomfire.UI.V2
 
         public RfSafetyScreen(RfMenu menu) : base(menu)
         {
-            var list = Scroller(Body, "rf-menu-settings");
+            var list = _list = Scroller(Body, "rf-menu-settings");
             var plate = RfDom.El(list, "rf-plate rf-menu-safety");
             Line(plate, "clearfloor", RfStrings.Get("safety.floor"), RfStrings.Get("safety.floor_text"));
             Line(plate, "friends", RfStrings.Get("safety.friends"), RfStrings.Get("safety.friends_text"));
@@ -38,10 +40,10 @@ namespace Roomfire.UI.V2
 
             _record = new RfSegmented { Options = RfStrings.Get("safety.record_options") };
             _record.changed += i => { State.RecordMatches = i == 0 ? 1 : 0; Menu.ChangeSettings(); RefreshChrome(); };
-            var row = new RfListRow { RowName = RfStrings.Get("safety.record"), Description = RfStrings.Get("safety.record_text"), Wide = true };
-            row.AddToClassList("rf-menu-safety__record");
-            row.Add(_record);
-            list.Add(row);
+            _question = new RfListRow { RowName = RfStrings.Get("safety.record"), Description = RfStrings.Get("safety.record_text"), Wide = true };
+            _question.AddToClassList("rf-menu-safety__record");
+            _question.Add(_record);
+            list.Add(_question);
 
             if (Application.platform == RuntimePlatform.IPhonePlayer) return;
             var note = RfDom.El(list, "rf-menu-safety__note");
@@ -63,6 +65,9 @@ namespace Roomfire.UI.V2
         }
 
         protected internal override void OnPrimary() => Menu.Raise("safety");
+
+        // At the largest text the question stands below the notices, out of view.
+        protected internal override void OnPrimaryRefused() => _list.ScrollTo(_question);
     }
 
     /// <summary>Home: the player, their weapon and the three ways to play.</summary>

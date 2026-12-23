@@ -99,10 +99,18 @@ namespace Roomfire.CameraRig
         /// <summary>The AR session runs (camera mode entered with camera access).</summary>
         public bool SessionStarted => _sessionGo != null && _sessionGo.activeSelf;
 
-        /// <summary>Starts the AR session; call after camera access is granted. Idempotent.</summary>
+        /// <summary>
+        /// Starts the AR session; call after camera access is granted. Idempotent. A session that could not start has
+        /// switched itself off (Google's AR service is missing, and was not installed): then all of it starts anew,
+        /// which offers the installation again.
+        /// </summary>
         public void StartSession()
         {
-            if (_sessionGo == null || _sessionGo.activeSelf) return;
+            if (_sessionGo == null || (_sessionGo.activeSelf && Session.enabled)) return;
+            foreach (var part in _sessionParts)
+                if (part != null) part.enabled = false;
+            _sessionGo.SetActive(false);
+            Session.enabled = true;
             _sessionGo.SetActive(true);
             foreach (var part in _sessionParts)
                 if (part != null) part.enabled = true;

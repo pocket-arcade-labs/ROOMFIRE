@@ -208,6 +208,8 @@ namespace Roomfire.Tests
         {
             Assert.That(BootReport.ArNotice(ArStatus.None, CameraAccess.Unknown, false, 0f), Is.Null);
             Assert.That(BootReport.ArNotice(ArStatus.Ready, CameraAccess.Granted, false, 100f), Is.Null);
+            // The first camera mode offers to install Google's AR service; the first screen says nothing of it.
+            Assert.That(BootReport.ArNotice(ArStatus.NeedsInstall, CameraAccess.Unknown, false, 0f), Is.Null);
             // Frames arrived (the host passes 0): no notice, whatever the tracking state.
             Assert.That(BootReport.ArNotice(ArStatus.SessionTracking, CameraAccess.Granted, true, 0f), Is.Null);
             Assert.That(BootReport.ArNotice(ArStatus.SessionInitializing, CameraAccess.Granted, true, 0f), Is.Null);
@@ -217,7 +219,7 @@ namespace Roomfire.Tests
         public void NoticesForEveryWayARCanFail()
         {
             Assert.That(BootReport.ArNotice(ArStatus.Unsupported, CameraAccess.Unknown, false, 0f), Does.Contain("cannot run AR"));
-            Assert.That(BootReport.ArNotice(ArStatus.NeedsInstall, CameraAccess.Unknown, false, 0f), Does.Contain("Google Play Services for AR"));
+            Assert.That(BootReport.ArNotice(ArStatus.NeedsInstall, CameraAccess.Granted, true, 0f), Does.Contain("Google Play Services for AR"));
             Assert.That(BootReport.ArNotice(ArStatus.Ready, CameraAccess.Denied, true, 0f), Does.Contain("Camera access is off"));
             // Denied before any camera mode: the menu says nothing yet.
             Assert.That(BootReport.ArNotice(ArStatus.Ready, CameraAccess.Denied, false, 0f), Is.Null);
@@ -230,6 +232,8 @@ namespace Roomfire.Tests
         {
             var r = new BootReport();
             r.SetAr(ArStatus.NeedsInstall);
+            Assert.That(r.Notice, Is.Null);
+            r.RequestSession();
             Assert.That(r.Notice, Is.Not.Null);
             r.DismissNotice();
             Assert.That(r.Notice, Is.Null);

@@ -24,7 +24,10 @@ namespace Roomfire.Tests.UiV2
         private GameObject _go;
         private RfMenu _menu;
 
-        private IEnumerator Open(Vector2Int size)
+        /// <summary>The strip beside the camera hole of a Pixel 6 on its side, in pixels of <see cref="UiV2SnapshotTests.Sizes"/>[0].</summary>
+        private const int Hole = 118;
+
+        private IEnumerator Open(Vector2Int size, int hole = 0)
         {
             _rt = new RenderTexture(size.x, size.y, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             _rt.Create();
@@ -35,6 +38,8 @@ namespace Roomfire.Tests.UiV2
             doc.panelSettings = _panel;
             yield return null;
             _menu = new RfMenu(doc.rootVisualElement);
+            float strip = Screen.width * (float)hole / size.x;
+            if (hole > 0) _menu.Shell.SafeArea = new Rect(strip, 0f, Screen.width - strip, Screen.height);
             Fill(_menu.State);
         }
 
@@ -97,11 +102,14 @@ namespace Roomfire.Tests.UiV2
             Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
             try
             {
-                foreach (var size in UiV2SnapshotTests.Sizes)
-                foreach (var text in new[] { UiTextSize.Default, UiTextSize.Largest })
+                foreach (var (size, text, hole, at) in new[]
                 {
-                    string at = text == UiTextSize.Largest ? "_xl" : "";
-                    yield return Open(size);
+                    (UiV2SnapshotTests.Sizes[0], UiTextSize.Default, 0, ""), (UiV2SnapshotTests.Sizes[0], UiTextSize.Largest, 0, "_xl"),
+                    (UiV2SnapshotTests.Sizes[1], UiTextSize.Default, 0, ""), (UiV2SnapshotTests.Sizes[1], UiTextSize.Largest, 0, "_xl"),
+                    (UiV2SnapshotTests.Sizes[0], UiTextSize.Default, Hole, "_hole"),
+                })
+                {
+                    yield return Open(size, hole);
                     _menu.State.TextSize = text;
                     foreach (var id in flow)
                     {
@@ -203,6 +211,37 @@ namespace Roomfire.Tests.UiV2
             yield return Settle();
             Assert.AreEqual(0, _menu.Shell.Current.Q<RfSegmented>().Selected, "the next start shows the answer given");
             Assert.IsFalse(_menu.Shell.PrimaryButton.Disabled);
+        }
+
+        [UnityTest]
+        public IEnumerator TheQuestionAboutRecordingIsInViewOrComesThere()
+        {
+            yield return Open(UiV2SnapshotTests.Sizes[0], Hole);
+            _menu.Show(RfMenu.Safety);
+            yield return Settle();
+            Assert.Greater(_menu.Shell.Grid.Left, 130f, "the strip beside the hole stays free");
+            var notices = _menu.Shell.Current.Query(className: "rf-menu-safety__row").ToList();
+            Assert.AreEqual(notices[0].worldBound.yMin, notices[1].worldBound.yMin, 1f, "two notices in a row");
+            Assert.IsTrue(QuestionInView(), "beside a camera hole");
+            Close();
+            yield return null;
+
+            // The largest text pushes it out of view; the button that waits for the answer brings it back.
+            yield return Open(UiV2SnapshotTests.Sizes[1]);
+            _menu.State.TextSize = UiTextSize.Largest;
+            _menu.Show(RfMenu.Safety);
+            yield return Settle();
+            Assert.IsFalse(QuestionInView(), "else this test shows nothing");
+            UiV2ShellTests.Tap(_menu.Shell.PrimaryButton);
+            yield return Settle();
+            Assert.IsTrue(QuestionInView(), "after a press on the button that waits for it");
+        }
+
+        private bool QuestionInView()
+        {
+            var row = _menu.Shell.Current.Q<RfListRow>();
+            var view = row.GetFirstAncestorOfType<ScrollView>().contentViewport.worldBound;
+            return row.worldBound.yMin >= view.yMin - 1f && row.worldBound.yMax <= view.yMax + 1f;
         }
 
         [UnityTest]
