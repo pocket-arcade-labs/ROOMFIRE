@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Roomfire.Core;
+using Roomfire.UI;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.TestTools;
@@ -175,6 +177,7 @@ namespace Roomfire.Tests.UiV2
                     Text("pve-wave", "WAVE 7");
                     Text("pve-left", "4 LEFT");
                     Text("pve-score", "2340");
+                    Ways();
                     break;
                 case "pvescan": Layer("UI/PveHud", veil); Set("pve-top", false); Set("pve-scan"); break;
                 case "pveover":
@@ -191,6 +194,21 @@ namespace Roomfire.Tests.UiV2
                     Text("share-note", "Check the preview: a face can be missed");
                     break;
             }
+        }
+
+        /// <summary>Four drones that the camera does not show: behind on the right, at the left, at the feet, and one in the picture that has no mark.</summary>
+        private void Ways()
+        {
+            var eye = new GameObject("Eye").AddComponent<Camera>();
+            eye.enabled = false;
+            eye.transform.position = new Vector3(0f, 1.35f, 0f);
+            var ways = Find("pve-ways") as WayMarks;
+            Assert.IsNotNull(ways, "the marks for drones out of the picture are not in the layout");
+            ways.Begin(eye);
+            var at = new[] { new Vector3(1.2f, 0.1f, -1.8f), new Vector3(-1.5f, 0.1f, 0.4f), new Vector3(0.1f, 0.1f, 0.7f), new Vector3(0f, 1.2f, 3f) };
+            for (int i = 0; i < at.Length; i++) ways.Point(i, at[i], WayMark.Nearness(new Vector2(at[i].x, at[i].z).magnitude));
+            ways.End(1f);
+            Object.DestroyImmediate(eye.gameObject);
         }
 
         [UnityTest, Timeout(600000)]

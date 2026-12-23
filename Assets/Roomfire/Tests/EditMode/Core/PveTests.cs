@@ -44,6 +44,17 @@ namespace Roomfire.Tests
             }
         }
 
+        [Test]
+        public void FirstWaves_LeaveTimeForEachDrone_AndThenItGetsTighter()
+        {
+            Assert.That(WaveRules.SpawnInterval(1), Is.EqualTo(3f));
+            for (int wave = 2; wave <= 20; wave++)
+            {
+                Assert.That(WaveRules.SpawnInterval(wave), Is.LessThanOrEqualTo(WaveRules.SpawnInterval(wave - 1)));
+                Assert.That(WaveRules.SpawnInterval(wave), Is.GreaterThanOrEqualTo(0.6f));
+            }
+        }
+
         private static int RunWave(PveRun run, int guard = 100000)
         {
             int spawned = 0;

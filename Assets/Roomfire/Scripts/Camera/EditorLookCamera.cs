@@ -13,6 +13,8 @@ namespace Roomfire.CameraRig
         private const float Sensitivity = 0.12f;
         private const float WalkSpeed = 1.4f;
         private const float StandingEyes = 1.6f;
+        /// <summary>In the browser the view starts tilted down as people hold a phone: most drones come over the floor (degrees).</summary>
+        private const float HeldTilt = 15f;
         /// <summary>Degrees for a panel unit under the finger: half the screen turns the player by about 110.</summary>
         private const float FingerDegrees = 0.11f;
         private float _yaw;
@@ -21,7 +23,9 @@ namespace Roomfire.CameraRig
 
         private void Start()
         {
-            transform.localPosition = new Vector3(0f, PhotoRoom.Picture != null ? PhotoRoom.LensHeight : StandingEyes, 0f);
+            bool photographed = PhotoRoom.Picture != null;
+            transform.localPosition = new Vector3(0f, photographed ? PhotoRoom.LensHeight : StandingEyes, 0f);
+            if (photographed) _pitch = HeldTilt;
         }
 
         /// <summary>A finger or the mouse was drawn over the screen so far, in panel units: the view goes the same way.</summary>

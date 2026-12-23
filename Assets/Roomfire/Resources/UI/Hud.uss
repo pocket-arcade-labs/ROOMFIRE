@@ -23,6 +23,9 @@
 /* Damage direction (DamageArcs): arcs and the edge flash in the danger colour. */
 .rf-damage-arcs { --rf-damage: var(--rf-danger); }
 
+/* Which way to turn for what the camera does not show (WayMarks); danger once it is about to strike. */
+.rf-way-marks { --rf-way: var(--rf-ink); --rf-way-strikes: var(--rf-danger); }
+
 /* Friend-or-foe plates (PlayerTag): chevron and diamond in the viewer-relative side colours,
    the name in ink with the glyph edge, at the in-match body size. */
 .rf-tag { --rf-tag-ally: var(--rf-ally); --rf-tag-enemy: var(--rf-enemy); }

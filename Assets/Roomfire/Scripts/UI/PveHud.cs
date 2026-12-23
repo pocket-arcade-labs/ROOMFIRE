@@ -1,4 +1,5 @@
 using System;
+using Roomfire.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -22,7 +23,8 @@ namespace Roomfire.UI
 
     /// <summary>
     /// Defend the Room overlay: scan guide, health, wave and score, wave banner, damage arcs toward
-    /// the enemy that hit (the same element as multiplayer) and the run-over panel. Text is
+    /// the enemy that hit (the same element as multiplayer), marks for the drones that are out of the
+    /// picture and the run-over panel. Text is
     /// rewritten only when a value changes.
     /// </summary>
     public sealed class PveHud : MonoBehaviour
@@ -34,6 +36,7 @@ namespace Roomfire.UI
         private Button _recap;
         private VisualElement _root, _scan, _over, _healthFill, _scanFill, _record;
         private DamageArcs _damage;
+        private WayMarks _ways;
         private Transform _view;
         private Label _health, _wave, _left, _score, _banner, _scanFloor, _scanWalls, _overWave, _overBest, _overKills, _overScore;
         private float _bannerUntil;
@@ -44,6 +47,8 @@ namespace Roomfire.UI
         public event Action StartNowRequested;
         public event Action PlayAgainRequested;
         public event Action MenuRequested;
+        /// <summary>Which way to turn for what is out of the picture.</summary>
+        public WayMarks Ways => _ways;
         /// <summary>WATCH RECAP on the run-over screen.</summary>
         public event Action RecapRequested;
 
@@ -64,8 +69,9 @@ namespace Roomfire.UI
             _healthFill = root.Q("pve-health-fill");
             _scanFill = root.Q("pve-scan-fill");
             _damage = root.Q<DamageArcs>("pve-damage");
-            _safe.Changed += () => _damage.SetInsets(_safe.Left, _safe.Top, _safe.Right, _safe.Bottom);
-            _damage.SetInsets(_safe.Left, _safe.Top, _safe.Right, _safe.Bottom);
+            _ways = root.Q<WayMarks>("pve-ways");
+            _safe.Changed += SetInsets;
+            SetInsets();
             _record = root.Q("pve-over-record");
             _health = root.Q<Label>("pve-health-value");
             _wave = root.Q<Label>("pve-wave");
@@ -91,6 +97,12 @@ namespace Roomfire.UI
             enabled = true;
         }
 
+        private void SetInsets()
+        {
+            _damage.SetInsets(_safe.Left, _safe.Top, _safe.Right, _safe.Bottom);
+            _ways.SetInsets(_safe.Left, _safe.Top, _safe.Right, _safe.Bottom);
+        }
+
         public void Hide()
         {
             _root.AddToClassList("rf-hidden");
@@ -98,10 +110,13 @@ namespace Roomfire.UI
             _over.AddToClassList("rf-hidden");
             _safe.SetBackdrop(null);
             _damage.Clear();
+            _ways.Clear();
         }
 
         public void ShowScan()
         {
+            SetStatus(PveHealth.Max, 1, 0, 0, 0f); // behind the guide stands what a run starts with, not what the last one left
+            _left.text = "";
             _root.RemoveFromClassList("rf-hidden");
             _over.AddToClassList("rf-hidden");
             _scan.RemoveFromClassList("rf-hidden");
@@ -197,6 +212,7 @@ namespace Roomfire.UI
             _over.RemoveFromClassList("rf-hidden");
             _safe.SetBackdrop(SafeArea.Backdrop);
             _damage.Clear();
+            _ways.Clear();
             _recap.EnableInClassList("rf-hidden", !recap);
             _overWave.text = NumberText.Get(wave);
             _overBest.text = NumberText.Get(best);

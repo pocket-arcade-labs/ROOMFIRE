@@ -4,6 +4,7 @@
     "references": [
         "Roomfire.Core",
         "Roomfire.UI.V2",
+        "Roomfire.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

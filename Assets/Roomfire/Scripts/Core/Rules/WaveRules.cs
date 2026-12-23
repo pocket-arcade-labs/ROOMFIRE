@@ -55,8 +55,11 @@ namespace Roomfire.Core
             skitters = rest - wardens;
         }
 
-        /// <summary>Seconds between portal spawns in a wave; tighter as waves go up, floor 0.6 s.</summary>
-        public static float SpawnInterval(int wave) => Math.Max(0.6f, 2.2f - 0.15f * wave);
+        /// <summary>
+        /// Seconds between portal spawns in a wave; tighter as waves go up, floor 0.6 s. The first two leave time to
+        /// find a drone, aim and shoot before the next one comes.
+        /// </summary>
+        public static float SpawnInterval(int wave) => wave <= 1 ? 3f : wave == 2 ? 2.4f : Math.Max(0.6f, 2.2f - 0.15f * wave);
 
         /// <summary>Health multiplier so later waves stay a threat: +6% per wave after 5.</summary>
         public static float HealthScale(int wave) => wave <= 5 ? 1f : 1f + 0.06f * (wave - 5);

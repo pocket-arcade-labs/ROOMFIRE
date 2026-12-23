@@ -71,6 +71,8 @@ namespace Roomfire.Enemies
         public bool IsIdle => _state == State.Idle;
         /// <summary>There is a hole and nothing on its way through it: another drone may use it.</summary>
         public bool IsFree => _state == State.Open && _onOpen == null && _t > 1.6f;
+        /// <summary>The wall gives way, or a drone is on its way through the hole.</summary>
+        public bool IsOpening => _onOpen != null;
         /// <summary>Half the opening's width and height (m).</summary>
         public Vector2 Half => _cut.Frame.size * 0.5f;
 

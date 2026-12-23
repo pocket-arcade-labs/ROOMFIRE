@@ -21,6 +21,8 @@ namespace Roomfire.Enemies
         /// <summary>How often a drone comes through a hole that is there already.</summary>
         private const float ReuseShare = 0.35f;
         private const int PlaceTries = 12;
+        /// <summary>The marks tell the drones of one kind from those of the next by this step.</summary>
+        private const int KeysPerPool = 64;
         /// <summary>How far ahead a hole in the floor may be (m).</summary>
         private const float FloorBreachNear = 1.7f, FloorBreachFar = 3f;
 
@@ -189,7 +191,26 @@ namespace Roomfire.Enemies
                 if (!_ctx.Active[i].gameObject.activeSelf) _ctx.Active.RemoveAt(i);
 
             _hud.SetStatus(_run.Health.Current, _run.Wave, _run.RemainingInWave, _run.Score, _run.Phase == PvePhase.Break ? _run.BreakRemaining : 0f);
+            MarkTheWay();
         }
+
+        /// <summary>
+        /// A phone shows a small part of the room, and most drones come over the floor: whatever is out of the picture
+        /// is marked on the side to turn to, from the moment its wall gives way.
+        /// </summary>
+        private void MarkTheWay()
+        {
+            var ways = _hud.Ways;
+            ways.Begin(_rig.WorldCamera);
+            for (int k = 0; k < _pools.Length; k++)
+                for (int i = 0; i < _pools[k].Count; i++)
+                    if (_pools[k][i].IsAlive) PointAt(ways, k * KeysPerPool + i, _pools[k][i].transform.position);
+            for (int i = 0; i < _breaches.Length; i++)
+                if (_breaches[i].IsOpening) PointAt(ways, _pools.Length * KeysPerPool + i, _breaches[i].transform.position);
+            ways.End(Time.deltaTime);
+        }
+
+        private void PointAt(WayMarks ways, int key, Vector3 at) => ways.Point(key, at, WayMark.Nearness(Flat(at - _ctx.PlayerFeet).magnitude));
 
         /// <summary>A drone of this kind is on its way: the wall cracks, or it uses a hole that is there.</summary>
         private void OpenBreach(EnemyKind kind)

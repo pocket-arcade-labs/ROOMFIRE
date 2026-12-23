@@ -3,6 +3,8 @@
     <ui:VisualElement name="pve" class="rf-pve" picking-mode="Ignore">
         <!-- Damage direction: arcs round the crosshair toward the enemy, and an edge flash. -->
         <rf:DamageArcs name="pve-damage" class="rf-fill rf-damage-arcs" picking-mode="Ignore" />
+        <!-- Drones that the camera does not show: which way to turn for each. -->
+        <rf:WayMarks name="pve-ways" class="rf-fill rf-way-marks" picking-mode="Ignore" />
 
         <ui:VisualElement name="pve-top" class="rf-plate rf-pve__top" picking-mode="Ignore">
             <ui:VisualElement class="rf-pve__health" picking-mode="Ignore">
