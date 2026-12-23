@@ -4254,3 +4254,11 @@ Format: date — decision — why.
        drone. Wardens keep in front of them.
      - `PhonesTogetherTests` plays all of the first three in the engine with up to five
        phones in one process. A camera and a radio are still a play-test's to check.
+
+148. **2026-12-23 — The results outlive the room.** The results, the experience and the
+     recap are on each phone, so a room that closes takes none of them away. A phone that
+     loses the host in a running match ends it for itself, by the score it last heard and
+     the same rule as a side that is empty. It then says why, and DONE leads out, because
+     there is no room to go back to. During the countdown there is nothing to keep, so it
+     goes straight out. A host says goodbye before it closes; without that word it was the
+     connection that broke, and the text says to look at the Wi-Fi.

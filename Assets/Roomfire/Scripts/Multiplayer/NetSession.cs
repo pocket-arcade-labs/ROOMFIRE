@@ -15,6 +15,17 @@ namespace Roomfire.Multiplayer
     public delegate void NetMessageHandler(int fromPlayer, NetMsg msg, ref ByteReader r);
 
     /// <summary>
+    /// Why a phone is not, or no longer, in the room. The host sends these words with the goodbye, always in
+    /// capitals: that tells them from Netcode's own account of a connection.
+    /// </summary>
+    public static class RoomEnd
+    {
+        public const string HostLeft = "HOST LEFT", Lost = "CONNECTION LOST", WrongCode = "WRONG ROOM CODE", Full = "ROOM IS FULL",
+            InMatch = "MATCH IN PROGRESS", OtherVersion = "UPDATE THE APP: VERSION MISMATCH", BadRequest = "BAD JOIN REQUEST",
+            CameBack = "YOU CAME BACK ON ANOTHER CONNECTION";
+    }
+
+    /// <summary>
     /// LAN session for same-room play (spec §5): NGO over UnityTransport, host = server, up to 8
     /// players. All gameplay traffic is our own compact protocol (<see cref="NetProtocol"/>) sent as
     /// two NGO named messages, one reliable and one unreliable-sequenced; no NetworkObjects are
@@ -120,7 +131,7 @@ namespace Roomfire.Multiplayer
             _nm.ConnectionApprovalCallback = Approve;
             _nm.OnClientConnectedCallback += OnClientConnected;
             _nm.OnClientDisconnectCallback += OnClientDisconnected;
-            _nm.OnTransportFailure += () => EndSession("NETWORK LOST");
+            _nm.OnTransportFailure += () => EndSession(RoomEnd.Lost);
         }
 
         // ------------------------------------------------------------------ start / stop
@@ -175,23 +186,31 @@ namespace Roomfire.Multiplayer
 
         public void Leave()
         {
-            if (_nm != null && (_nm.IsListening || _nm.ShutdownInProgress))
-            {
-                UnregisterHandlers();
-                _nm.Shutdown();
-            }
+            // A host says goodbye, so that the others can tell a room that was closed from a connection that broke.
+            if (_open && IsHost && _nm != null && _nm.IsListening && !_nm.ShutdownInProgress)
+                foreach (var kv in _playerToClient)
+                    if (kv.Key != 0) _nm.DisconnectClient(kv.Value, RoomEnd.HostLeft);
+            Close();
             _clientToPlayer.Clear(); _playerToClient.Clear(); _names.Clear(); _flags.Clear(); _pendingHello.Clear();
             LocalPlayerId = -1;
             IsHost = false;
             MatchLocked = false;
-            _open = false;
         }
 
+        private void Close()
+        {
+            _open = false;
+            if (_nm == null || (!_nm.IsListening && !_nm.ShutdownInProgress)) return;
+            UnregisterHandlers();
+            _nm.Shutdown();
+        }
+
+        /// <summary>The connection is gone. Who was in the room stays known until <see cref="Leave"/>: the results on this phone name them.</summary>
         private void EndSession(string reason)
         {
-            bool was = _open;
-            Leave();
-            if (was) Ended?.Invoke(reason);
+            if (!_open) { Leave(); return; }
+            Close();
+            Ended?.Invoke(reason);
         }
 
         // ------------------------------------------------------------------ host: approval and roster
@@ -201,7 +220,7 @@ namespace Roomfire.Multiplayer
             res.CreatePlayerObject = false;
             res.Approved = req.ClientNetworkId == NetworkManager.ServerClientId; // the host's own
             if (res.Approved) return;
-            if (req.Payload == null || req.Payload.Length == 0) { res.Reason = "BAD JOIN REQUEST"; return; }
+            if (req.Payload == null || req.Payload.Length == 0) { res.Reason = RoomEnd.BadRequest; return; }
             try
             {
                 var r = new ByteReader(req.Payload, req.Payload.Length);
@@ -209,16 +228,16 @@ namespace Roomfire.Multiplayer
                 string code = r.Str();
                 string name = Sanitize(r.Str());
                 var flags = (PlayerFlags)r.U8();
-                if (version != JoinInfo.ProtocolVersion) { res.Reason = "UPDATE THE APP: VERSION MISMATCH"; return; }
-                if (code != HostInfo.Code) { res.Reason = "WRONG ROOM CODE"; return; }
-                if (_names.Count + _pendingHello.Count >= MaxPlayers) { res.Reason = "ROOM IS FULL"; return; }
-                if (MatchLocked) { res.Reason = "MATCH IN PROGRESS"; return; }
+                if (version != JoinInfo.ProtocolVersion) { res.Reason = RoomEnd.OtherVersion; return; }
+                if (code != HostInfo.Code) { res.Reason = RoomEnd.WrongCode; return; }
+                if (_names.Count + _pendingHello.Count >= MaxPlayers) { res.Reason = RoomEnd.Full; return; }
+                if (MatchLocked) { res.Reason = RoomEnd.InMatch; return; }
                 _pendingHello[req.ClientNetworkId] = (name, flags);
                 res.Approved = true;
             }
             catch (FormatException)
             {
-                res.Reason = "BAD JOIN REQUEST";
+                res.Reason = RoomEnd.BadRequest;
             }
         }
 
@@ -228,7 +247,7 @@ namespace Roomfire.Multiplayer
         private void OnClientConnected(ulong clientId)
         {
             if (!IsHost || clientId == _nm.LocalClientId) return;
-            if (!_pendingHello.TryGetValue(clientId, out var hello)) { _nm.DisconnectClient(clientId, "BAD JOIN REQUEST"); return; }
+            if (!_pendingHello.TryGetValue(clientId, out var hello)) { _nm.DisconnectClient(clientId, RoomEnd.BadRequest); return; }
             _pendingHello.Remove(clientId);
             int id = 1;
             while (_names.ContainsKey(id)) id++;
@@ -257,10 +276,10 @@ namespace Roomfire.Multiplayer
             if (_nm == null) return;
             if (!IsHost || clientId == _nm.LocalClientId)
             {
-                // Our own words, sent by the host, are in capitals; anything else is Netcode's account of the connection.
+                // The host's own words are in capitals; anything else is Netcode's account of a connection that broke.
                 string reason = _nm.DisconnectReason;
                 bool ours = !string.IsNullOrEmpty(reason) && reason == reason.ToUpperInvariant();
-                EndSession(ours ? reason : "HOST LEFT");
+                EndSession(ours ? reason : RoomEnd.Lost);
                 return;
             }
             _pendingHello.Remove(clientId);

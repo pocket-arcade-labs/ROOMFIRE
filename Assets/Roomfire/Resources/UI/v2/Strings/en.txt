@@ -192,6 +192,7 @@ pause.resume = Resume
 pause.leave = Leave
 
 results.again = Back to the room
+results.done = Done
 results.leave = Leave room
 results.recap = Watch recap
 results.player = Player

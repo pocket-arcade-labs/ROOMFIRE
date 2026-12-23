@@ -172,7 +172,7 @@ namespace Roomfire.Multiplayer
                 if (!_hostHistories.TryGetValue(other, out var h) || h.Count == 0 || now - h.Latest.Time > GoneSeconds) gone = other;
             }
             HostMatch.AddPlayer(id, gone >= 0 ? HostMatch.Get(gone).Team : Team.None, LoadoutOf(id));
-            if (gone >= 0) Session.Kick(gone, "YOU CAME BACK ON ANOTHER CONNECTION");
+            if (gone >= 0) Session.Kick(gone, RoomEnd.CameBack);
         }
 
         /// <summary>No position for this long, and the same name knocks again: it is them.</summary>
@@ -248,9 +248,32 @@ namespace Roomfire.Multiplayer
             Session.SendTo(to, w, true);
         }
 
-        public void HostEnd()
+        /// <summary>
+        /// The result by the score as it stands, from what the host last told this phone: for a match that is cut
+        /// short because the host is gone.
+        /// </summary>
+        public MatchResult Standing()
         {
-            if (Session.IsHost && HostMatch != null && HostMatch.Phase == MatchPhase.Running) HostMatch.EndMatch();
+            var best = default(NetPlayerView);
+            var mvp = default(NetPlayerView);
+            bool any = false, tie = false;
+            foreach (var v in _views.Values)
+            {
+                if (!any) { any = true; best = mvp = v; continue; }
+                if (v.Kills == best.Kills) tie = true;
+                else if (v.Kills > best.Kills) { best = v; tie = false; }
+                int c = v.Score != mvp.Score ? v.Score.CompareTo(mvp.Score) : v.Kills != mvp.Kills ? v.Kills.CompareTo(mvp.Kills) : mvp.Deaths.CompareTo(v.Deaths);
+                if (c > 0) mvp = v;
+            }
+            var r = new MatchResult { WinningPlayerId = byte.MaxValue, MvpId = any ? mvp.Id : byte.MaxValue };
+            if (!MatchRules.For(Mode).Teams)
+            {
+                if (tie || !any) r.Draw = true;
+                else r.WinningPlayerId = best.Id;
+            }
+            else if (ScoreAlpha == ScoreBravo) r.Draw = true;
+            else r.WinningTeam = ScoreAlpha > ScoreBravo ? Team.Alpha : Team.Bravo;
+            return r;
         }
 
         // ------------------------------------------------------------------ frame

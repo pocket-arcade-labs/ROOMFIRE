@@ -175,6 +175,8 @@ namespace Roomfire.Tests.Net
             yield return Until(() => guest.Match.ScoreBravo == 1 && host.Match.ScoreBravo == 1, 3f, "the score differs");
             Assert.AreNotEqual(LifeState.Alive, host.Match.Local.Life);
             Assert.AreEqual(1, guest.Match.Local.Kills);
+            Assert.AreEqual(Team.Bravo, guest.Match.Standing().WinningTeam, "were it over now");
+            Assert.AreEqual(1, guest.Match.Standing().MvpId);
 
             // The guest leaves: nobody is left to play against.
             guest.Leave();
@@ -211,7 +213,7 @@ namespace Roomfire.Tests.Net
             yield return Until(() => again.Match != null && again.Match.Local.Team != Team.None, 10f, "whoever comes back is not in the match");
             Assert.AreEqual(Team.Bravo, again.Match.Local.Team, "not their own team");
             yield return Until(() => noam.Ended != null, 5f, "the old connection stays");
-            Assert.AreEqual("YOU CAME BACK ON ANOTHER CONNECTION", noam.Ended);
+            Assert.AreEqual(RoomEnd.CameBack, noam.Ended);
             Assert.AreEqual(MatchPhase.Running, host.Match.Phase);
             yield return Until(() => host.Match.HostMatch.Players.Count == 4 && maya.Session.Players.Count == 4, 5f, "somebody is counted twice");
         }
@@ -223,7 +225,7 @@ namespace Roomfire.Tests.Net
             var guest = Take(GuestStands, HostStands);
             Join(guest, host, "NOAM", code: "ZZZZZZ");
             yield return Until(() => guest.Ended != null, 10f, "a wrong code is not refused");
-            Assert.AreEqual("WRONG ROOM CODE", guest.Ended);
+            Assert.AreEqual(RoomEnd.WrongCode, guest.Ended);
             Assert.IsNull(guest.Match);
 
             // The same phone tries again with the right one.
@@ -237,13 +239,17 @@ namespace Roomfire.Tests.Net
             host.Match.HostStart(GameModeKind.SearchAndDestroy);
             var late = Join(host, "MAYA", new Vector3(1.5f, 1.45f, 3f));
             yield return Until(() => late.Ended != null, 10f, "somebody came into Search and Destroy");
-            Assert.AreEqual("MATCH IN PROGRESS", late.Ended);
+            Assert.AreEqual(RoomEnd.InMatch, late.Ended);
 
             // The host closes the room, then opens another one on the same phone.
             host.Leave();
             yield return Until(() => guest.Ended != null, 10f, "the guest does not hear that the room is closed");
-            Assert.AreEqual("HOST LEFT", guest.Ended);
+            Assert.AreEqual(RoomEnd.HostLeft, guest.Ended);
+            // The results on the guest's phone still know who they are about.
+            Assert.IsTrue(guest.Match.Standing().Draw);
+            Assert.AreEqual("NOAM", guest.Session.NameOf(guest.Session.LocalPlayerId));
             guest.Leave();
+            Assert.AreEqual(-1, guest.Session.LocalPlayerId);
             for (int i = 0; i < 5; i++) yield return null;
             Assert.IsTrue(host.Session.Host("DANA", PlayerFlags.None, _port), "no second room");
             host.Enter();

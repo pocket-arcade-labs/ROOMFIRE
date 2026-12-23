@@ -42,6 +42,8 @@ namespace Roomfire.UI.V2
         // results
         public string ResultTitle = "", ResultMvp = "", ResultXp = "";
         public bool HasRecap;
+        /// <summary>The room closed behind the results.</summary>
+        public bool RoomGone;
 
         // pause
         public string PauseNote, ReanchorLabel, LeaveTitle, LeaveText;

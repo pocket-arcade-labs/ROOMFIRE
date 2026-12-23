@@ -619,12 +619,12 @@ namespace Roomfire.UI.V2
         private readonly VisualElement _rows;
         private readonly Label _title, _mvp, _xp;
         private readonly RfBar _bar;
-        private readonly RfButton _recap;
+        private readonly RfButton _recap, _leave;
 
         public override string Id => RfMenu.Results;
         public override RfNav Nav => RfNav.None;
         public override UiBackPolicy Back => UiBackPolicy.Ask;
-        public override RfPrimary Primary => new RfPrimary { Text = RfStrings.Get("results.again") };
+        public override RfPrimary Primary => new RfPrimary { Text = RfStrings.Get(State.RoomGone ? "results.done" : "results.again") };
 
         public RfResultsScreen(RfMenu menu) : base(menu, true)
         {
@@ -643,7 +643,7 @@ namespace Roomfire.UI.V2
             _bar = new RfBar();
             _bar.AddToClassList("rf-menu-gap24");
             xp.Add(_bar);
-            Button(Bar, RfStrings.Get("results.leave"), "exit", () => Menu.AskLeaveRoom(), "rf-menu-bar__btn");
+            _leave = Button(Bar, RfStrings.Get("results.leave"), "exit", () => Menu.AskLeaveRoom(), "rf-menu-bar__btn");
             _recap = Button(Bar, RfStrings.Get("results.recap"), "clips", () => Menu.Raise("recap"), "rf-menu-bar__btn");
             Button(Bar, RfStrings.Get("home.change_weapon"), "swap", () => Shell.Push(RfMenu.Armoury), "rf-menu-bar__btn");
         }
@@ -663,6 +663,7 @@ namespace Roomfire.UI.V2
             _xp.text = State.ResultXp;
             _bar.Value = State.LevelProgress;
             RfDom.Show(_recap, State.HasRecap);
+            RfDom.Show(_leave, !State.RoomGone);
             _rows.Clear();
             var viewer = State.Viewer;
             foreach (var p in State.Players)
@@ -679,6 +680,11 @@ namespace Roomfire.UI.V2
         }
 
         protected internal override void OnPrimary() => Menu.Raise("again");
-        protected internal override void OnAskBack() => Menu.AskLeaveRoom();
+
+        protected internal override void OnAskBack()
+        {
+            if (State.RoomGone) Menu.Raise("again");
+            else Menu.AskLeaveRoom();
+        }
     }
 }

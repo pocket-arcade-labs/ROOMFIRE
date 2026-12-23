@@ -701,10 +701,14 @@ namespace Roomfire.UI
                 m.ResultXp = xp;
                 m.LevelProgress = levelProgress;
                 m.HasRecap = recap;
+                m.RoomGone = false;
                 Copy(m, rows);
             });
             Show(Screen.Over);
         }
+
+        /// <summary>The room closed while the results are up: there is none to go back to, or to leave.</summary>
+        public void SetRoomGone() => Sync(m => m.RoomGone = true);
 
         /// <summary>One line over the screen that shows, for a moment.</summary>
         public void Say(string text)

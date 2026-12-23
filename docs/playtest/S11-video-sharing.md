@@ -68,5 +68,3 @@ in a normally lit room. Record device, OS version and build number.
   on real time: the recap can include the frozen scene, and moment times count
   the pause. Cam Mode also keeps recording while the pause sheet is open.
   Check on device how it looks before deciding whether recording should pause.
-- When the host leaves in the middle of a match the room closes, and the others lose
-  that match's recap with it.

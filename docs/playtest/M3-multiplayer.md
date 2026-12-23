@@ -68,7 +68,9 @@ devices, OS, build, network, room size and lighting.
 - [ ] The match ends at the score limit or the timer; every phone shows VICTORY / DEFEAT / DRAW.
 - [ ] Scoreboard is sorted by score with your row marked; MVP is named.
 - [ ] Host BACK TO ROOM returns to the lobby; a new match starts for everyone.
-- [ ] Host leaving ends the room for clients with a message.
+- [ ] The host leaves in the middle of a match: every other phone shows the results with
+      the score as it stood and says who closed the room; WATCH RECAP plays, DONE leads
+      out. The same when the host leaves from the results.
 - [ ] Everyone of one team leaves: the match ends with the score as it stands.
 - [ ] The host leaves in the middle of Search and Destroy and opens a new room: friends
       get into it.
@@ -78,7 +80,8 @@ devices, OS, build, network, room size and lighting.
       THE HOST under the score within 2 s, and play goes on when it is unlocked.
 - [ ] A client locks their phone for 10 s in a match and unlocks it: within a second
       its shots count again and the others see it where it stands.
-- [ ] Longer than about 30 s: the room ends for that phone with a message, no hang.
+- [ ] Longer than about 30 s: that phone shows its results and says that the connection
+      is gone, no hang.
 
 ## Performance
 - [ ] 8 players, 10-minute TDM: ≥ 30 fps on every phone (target 60), no thermal throttling.

@@ -273,6 +273,32 @@ namespace Roomfire.Tests.UiV2
         }
 
         [UnityTest]
+        public IEnumerator TheResultsStayWhenTheRoomCloses()
+        {
+            yield return Open(UiV2SnapshotTests.Sizes[0]);
+            int on = 0, left = 0;
+            _menu.AgainRequested += () => on++;
+            _menu.LeaveRoomRequested += () => left++;
+            _menu.State.HasRecap = true;
+            _menu.Show(RfMenu.Results);
+            yield return Settle();
+            bool Offers(string key) => _menu.Shell.Current.Query<RfButton>().Where(b => b.resolvedStyle.display == DisplayStyle.Flex && b.Text == RfStrings.Get(key)).First() != null;
+            Assert.IsTrue(Offers("results.leave") && Offers("results.recap"));
+            _menu.State.RoomGone = true;
+            _menu.Refresh();
+            yield return Settle();
+            Assert.AreEqual(RfMenu.Results, _menu.Current);
+            Assert.IsFalse(Offers("results.leave"), "there is no room to leave");
+            Assert.IsTrue(Offers("results.recap"), "the recap is lost with the room");
+            Assert.AreEqual(RfStrings.Get("results.done"), _menu.Shell.PrimaryButton.Text);
+            UiV2ShellTests.Tap(_menu.Shell.PrimaryButton);
+            Assert.IsTrue(_menu.Shell.HandleBack());
+            Assert.AreEqual(2, on);
+            Assert.IsNull(_menu.Shell.Stack.TopOverlay, "nothing to ask about");
+            Assert.AreEqual(0, left);
+        }
+
+        [UnityTest]
         public IEnumerator BackAsksTheGame()
         {
             yield return Open(UiV2SnapshotTests.Sizes[0]);

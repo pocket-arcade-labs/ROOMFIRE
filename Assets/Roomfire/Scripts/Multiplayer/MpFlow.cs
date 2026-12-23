@@ -267,6 +267,7 @@ namespace Roomfire.Multiplayer
         {
             if (_tearingDown) return;
             _tearingDown = true;
+            _roomGone = false;
             _marker.StopScan();
             _qr = null;
             if (_recording) { _postMatch.Cancel(); _recording = false; }
@@ -501,6 +502,7 @@ namespace Roomfire.Multiplayer
         private void OnAgain()
         {
             if (_state != State.Over) return;
+            if (_roomGone) { LeaveToHome(""); return; }
             WeaponHudRequested?.Invoke(false, null);
             _weapon.Preload(_config.GetWeapon(_weaponId)); // Gun Game leaves its last weapon in the hands
             if (_session.IsHost)
@@ -566,10 +568,39 @@ namespace Roomfire.Multiplayer
             ComeIn("Locked to the room. Waiting for the host to start.");
         }
 
+        /// <summary>The room is gone behind the results: they stay, and what comes after them is the way home.</summary>
+        private bool _roomGone;
+
         private void OnSessionEnded(string reason)
         {
             if (_state == State.Off || _tearingDown) return;
-            LeaveToHome(string.IsNullOrEmpty(reason) ? "The room closed." : reason);
+            string why = Explain(reason);
+            // The results and the recap are on this phone, so whoever looks at them keeps them. A match that was going
+            // on ends here as it stands: its recap would go with the room.
+            if ((_state == State.Match || _reanchoring) && _match != null && _match.Elapsed > 0f) OnMatchEnded(_match.Standing());
+            if (_state != State.Over) { LeaveToHome(why); return; }
+            _roomGone = true;
+            _hud.SetRoomGone();
+            _hud.Say(why);
+        }
+
+        private const string NotReached = "Could not reach the room. Check that both phones are on the same Wi-Fi.";
+
+        /// <summary>The session's few words for why, as a sentence that says what to do about it.</summary>
+        private string Explain(string reason)
+        {
+            switch (reason)
+            {
+                case RoomEnd.HostLeft: return "The host closed the room.";
+                case RoomEnd.Lost:
+                    return _state == State.Connecting ? NotReached : "The connection to the room is gone. Check that both phones are on the same Wi-Fi.";
+                case RoomEnd.WrongCode: return "That is the code of an older room. Scan the one the host's screen shows now.";
+                case RoomEnd.Full: return "The room is full: " + NetSession.MaxPlayers + " can play.";
+                case RoomEnd.InMatch: return "They are playing Search and Destroy. Scan again when that match is over.";
+                case RoomEnd.OtherVersion: return "The host's phone has another version of ROOMFIRE. Install the same one on both.";
+                case RoomEnd.CameBack: return "You came back into the room on another connection.";
+                default: return "The host's phone did not understand the request. Scan the code again.";
+            }
         }
 
         private void OnMessage(int from, NetMsg msg, ref ByteReader r)
@@ -924,7 +955,7 @@ namespace Roomfire.Multiplayer
                     break;
                 case State.Connecting:
                     if (Time.unscaledTime - _connectStarted > ConnectTimeout)
-                        LeaveToHome("Could not reach the room. Check that both phones are on the same Wi-Fi.");
+                        LeaveToHome(NotReached);
                     break;
                 case State.HostMarker:
                     TickMarker();
@@ -978,6 +1009,7 @@ namespace Roomfire.Multiplayer
                 return;
             }
             _qr = null;
+            if (info.Version != JoinInfo.ProtocolVersion) { LeaveToHome(Explain(RoomEnd.OtherVersion)); return; }
             string joinName = TakeName();
             if (!_session.Connect(info, joinName, LocalFlags()))
             {
