@@ -38,6 +38,9 @@ namespace Roomfire.UI
         private Camera _camera;
         private bool _drawn;
 
+        /// <summary>At least one mark is on the screen.</summary>
+        public bool Shows => _drawn;
+
         public WayMarks()
         {
             pickingMode = PickingMode.Ignore;

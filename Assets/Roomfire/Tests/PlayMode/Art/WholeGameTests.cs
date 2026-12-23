@@ -403,14 +403,19 @@ namespace Roomfire.Tests.Art
             yield return Wait(1f);
             Picture("game_down.png");
 
-            // Back to their own base, and still there for a moment.
+            // Back to their own base, which is behind them: a mark says so. And still there for a moment.
             yield return Until(() => match.Local.Life == LifeState.WalkingBack, 15f, "the kill-cam does not end");
+            var ways = (WayMarks)Named("mp-ways");
+            yield return Until(() => ways.Shows, 3f, "nothing says which way their base is");
+            yield return Wait(0.5f);
+            Picture("game_back.png");
             Vector3 home = SharedOrigin.ToWorld(match.BaseAlpha);
             Eye.position = new Vector3(home.x, Eyes, home.z);
             Look(Chest(There));
             yield return Until(() => match.Local.Life == LifeState.Alive, 20f, "at their own base and not back in");
             yield return InPlay();
             Assert.IsFalse(Shown(Named("mp-dead")));
+            yield return Until(() => !ways.Shows, 3f, "the mark stays for somebody who is back in");
 
             // And now the other way round.
             yield return Until(() => !match.Views[friend].Protected, 10f, "nobody can hurt the friend");
