@@ -52,13 +52,13 @@ LAMP_RADIUS = 0.32
 LAMP_RADIANCE = 6.5 * np.array([1.0, 0.95, 0.86])
 WINDOW_POS = np.array([0.5, 0.15, HALF_Z])   # ahead
 WINDOW_HALF = 0.62
-WINDOW_RADIANCE = 7.0 * np.array([0.97, 1.0, 1.03])
+WINDOW_RADIANCE = 5.0 * np.array([0.97, 1.0, 1.03])
 BACK_POS = np.array([0.25, 0.20, -HALF_Z])   # behind
 BACK_HALF = 0.58
-BACK_RADIANCE = 4.5 * np.array([0.97, 1.0, 1.03])
+BACK_RADIANCE = 3.5 * np.array([0.97, 1.0, 1.03])
 SHADE_POS = np.array([-2.1, 0.10, 0.35])     # a lamp's shade, at the left
 SHADE_HALF = (0.24, 0.20)
-SHADE_RADIANCE = 8.0 * np.array([1.0, 0.88, 0.70])
+SHADE_RADIANCE = 7.0 * np.array([1.0, 0.88, 0.70])
 BOUNCE = 0.42                                # light everywhere, against the fixtures' powers below
 FIXTURES = ((LAMP_POS, (0.0, -1.0, 0.0), 1.0), (WINDOW_POS, (0.0, 0.0, -1.0), 1.4),
             (BACK_POS, (0.0, 0.0, 1.0), 1.0), (SHADE_POS, None, 0.35))
@@ -67,7 +67,7 @@ FIXTURES = ((LAMP_POS, (0.0, -1.0, 0.0), 1.0), (WINDOW_POS, (0.0, 0.0, -1.0), 1.
 # rooms, each seen in 8 directions through a phone camera's field of view and exposed as the phone
 # would, the frame averages 0.24 (quarter to three quarters 0.21 to 0.28) in linear light and the whole
 # sphere, lights and all, 0.52 (0.35 to 0.97): the lights that a frame seldom shows are more than half
-# of it. This room comes to 0.53 with its lights. Before DECISIONS 152 it was 0.113, its
+# of it. This room comes to 0.46 with its lights. Before DECISIONS 152 it was 0.113, its
 # upper half dimmed and its lights no brighter than a sheet of paper, and dark metal had nothing to
 # mirror: every weapon read as a black cut-out.
 WALLS_LUMINANCE = 0.20

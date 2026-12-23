@@ -4332,3 +4332,37 @@ Format: date — decision — why.
      - Android 17 asks the player before an app may use the local network, but only for apps that
        target API 37 ([rule](https://developer.android.com/privacy-and-security/local-network-permission)).
        We target 36, which the store asks for now. The next target needs that question.
+
+152. **2026-12-23 — Weapons lit as a real room lights them.** Amends 64, 67, 71, 72, 99 and
+     117. Every weapon read as a black cut-out in the hand. The finishes are right: under the
+     real light of the room in the gate's picture the same weapons read as dark metal. The
+     game gave their tops and sides about half of that light, and their reflections a fifth.
+     - **Measured, not guessed** (`tools/lighting/measure_rooms.py`): 17 real rooms, each in 8
+       directions, exposed as a phone exposes them. Per unit of light level the medians are
+       0.56 from above, 0.23 from below, 0.86 on the brightest side, 0.24 on the darkest and
+       0.52 all round, where the picture itself averages 0.24. More than half of a room's
+       light comes from windows and lamps that the picture seldom shows. The rooms are CC0,
+       from Poly Haven; they are measured and not shipped.
+     - **The guessed light** comes over the player's shoulder (50 degrees down, was 70) at
+       0.55 of the level (0.6). The ambient is 0.36 from above and 0.24 from below (0.50 and
+       0.20). The same light stands before the first estimate.
+     - **The tint no longer darkens.** Scaled to its largest channel, it took a third of the
+       light away under a 3600 K lamp. Main light, ambient and reflection now share one tint
+       with half of the reported colour.
+     - **The player's own shade** takes a fifth of the light from above. Decision 72 took 60
+       and 75 %, tuned to two black binders in one photo.
+     - **The stand-in reflection** is a room with windows and lamps as strong as real ones:
+       0.46 on average (0.113).
+     - **A main light that ARCore reports** is as strong as its brightness says; it was twice
+       that. AR Foundation's simulated camera uses the same scale.
+     - **The gate's in-room check passes on all six weapons**; before, only the MorrowM60R
+       passed. At the hip p90 L* is 27 to 30 (13 to 17 before), and the highlights stand 24 to
+       47 above the median (11 to 22 before; the check asks for 12). Over eight directions the median and p90 average 1.05 and
+       1.12 times what the room's real light gives, aimed 0.92 and 1.00 times.
+     - **The target of p90 L* 30 is not worth chasing further**: the real light gives these
+       finishes 23 to 28 at the hip.
+     - Everything else in the world has the same light. In the engine's pictures bare metal on
+       the drones, the turret and the flag poles is brighter, and nothing burns out.
+     - Not a matter of light, and still open: the gate's texture checks (grain, wear, lumps,
+       baked detail), which decision 124 leaves for the phone.
+     - Not seen on a phone yet.

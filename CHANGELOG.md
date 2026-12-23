@@ -337,6 +337,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - A Breacher standing still could lose a leg for a frame.
 
 ### Changed
+- Weapons look like metal in the hand, no longer like black cut-outs: the game lights them
+  as real rooms do, with windows and lamps that show in the steel. Drones, the turret and
+  everything else in the room share that light.
 - On iOS the game is for iPhone only.
 - Build #12: the M4-pattern rifle, the M9-pattern pistol and the gloved hands are rebuilt on the v2 art pipeline (reference-matched shapes, new finishes, 4K/2K maps); the weapon shader gains detail normals and specular anti-aliasing.
 - The assault rifle (CorvinAR7) is rebuilt on the v2 art pipeline: an

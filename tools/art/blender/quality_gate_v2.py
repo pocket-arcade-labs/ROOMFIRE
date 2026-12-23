@@ -1301,7 +1301,7 @@ def in_room(a, g, screen, th, s, jpg):
     dark finish its form; (2) finishes apart on screen: every judged finishes.json pair present on
     the weapon with min_px screen pixels each differs by dL50_min in median L* or dL90_min in p90 L*
     (gloss shows in the highlights), measured by projecting the texels' finishes into the frame. The
-    absolute p90 L* is reported against the Phase C lighting target (p90_Lstar_target), not gated."""
+    absolute p90 L* is reported against p90_Lstar_target (a lighting outcome, DECISIONS 152), not gated."""
     T = th["in_room_hip"]
     if not s or "weapon" not in s or not jpg or not os.path.isfile(jpg):
         return {"pass": False, "note": "not measured: pass --fp-stats hip=<stats.json> or --blender"}

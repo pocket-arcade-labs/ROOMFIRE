@@ -31,6 +31,8 @@ each line (pass / fail + note). Attach clips to the milestone PR.
 - [ ] Virtual lighting follows the room: turn a lamp on/off and the weapon's
       shading changes within about 1 s.
 - [ ] Weapon reflections pick up the room's colours (environment probes).
+- [ ] The weapon reads as dark metal by day and by lamplight, facing a window and away from
+      it: its edges and rounded parts catch light. Neither a black cut-out nor grey plastic.
 
 ## Weapon feel
 - [ ] Idle sway follows phone rotation, max about 4°, settles when still.

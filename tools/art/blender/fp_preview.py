@@ -55,7 +55,7 @@ backdrop photo, and composites the result over the photo in linear light as the 
     lerp(1, 0.8, saturate(N.y)) and the main light x lerp(1, 0.8, saturate(L.y)), for the player's
     head and body behind the gun. Lit has no such term: --shader lit keeps the global lighting.
   * Reflection: the generated interior (Resources/Lighting/RoomfireInterior.hdr, mean luminance
-    0.53, its windows and lamps at a real room's strength, DECISIONS 152), GGX-prefiltered here into
+    0.46, its windows and lamps at a real room's strength, DECISIONS 152), GGX-prefiltered here into
     the mip chain Unity's specular convolution makes (mip = 6p(1.7 - 0.7p)), times the reflection
     intensity clamp(L, 0.1, 1) and T, as ArLightEstimator writes them. The player looks along +z,
     where a session starts out looking; --yaw D turns the player D degrees to the right in the room
