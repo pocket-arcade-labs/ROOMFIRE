@@ -28,11 +28,11 @@
 //      occlusion map, N.V and roughness; a horizon fade for reflections that a normal map tilts under
 //      the geometric surface; and the light estimate's colour on the generated fallback interior
 //      (_RoomfireReflectionTint, written by ArLightEstimator; white once AR probes of the room exist).
-//   6. Sky occlusion of the held weapon (DECISIONS 72): the player's head, arms and body hang over a
-//      first-person weapon and hide much of the upper hemisphere and the overhead light. The ambient
-//      probe is scaled by lerp(1, _SkyOcclusion, saturate(N.y)) and the main light by
-//      lerp(1, _OverheadOcclusion, saturate(L.y)), so up-facing parts are lit less from above while
-//      side and down faces keep the room's light. Additional lights (the muzzle flash) are left as they are.
+//   6. Sky occlusion of the held weapon (DECISIONS 72, 152): the player's head, arms and body stand
+//      behind a first-person weapon and hide part of the upper hemisphere and the overhead light: about
+//      a fifth of it, at arm's length. The ambient probe is scaled by lerp(1, _SkyOcclusion,
+//      saturate(N.y)) and the main light by lerp(1, _OverheadOcclusion, saturate(L.y)); side and down
+//      faces keep the room's light. Additional lights (the muzzle flash) are left as they are.
 //   7. Tiling detail normals on every quality tier (DECISIONS 119): one Texture2DArray sample
 //      (_DetailNormalArray: grain, stipple, grit, tools/art/texture/detail_normals.py) whose slice is
 //      the detail class, round(MetallicSmoothness.B * 3) on the v2 maps (_DetailMaskFromMap = 1;
@@ -80,8 +80,8 @@ Shader "Roomfire/Weapon"
         _RimPower("Rim Power (higher is thinner)", Range(1.0, 10.0)) = 8.0
         _GrainBright("Grain in a bright room", Range(0.0, 0.1)) = 0.008
         _GrainDark("Grain in a dark room", Range(0.0, 0.1)) = 0.035
-        _SkyOcclusion("Sky Occlusion (ambient facing up)", Range(0.0, 1.0)) = 0.4
-        _OverheadOcclusion("Overhead Occlusion (main light from above)", Range(0.0, 1.0)) = 0.25
+        _SkyOcclusion("Sky Occlusion (ambient facing up)", Range(0.0, 1.0)) = 0.8
+        _OverheadOcclusion("Overhead Occlusion (main light from above)", Range(0.0, 1.0)) = 0.8
 
         // Lit state the editor and the fallback expect; this shader is opaque only.
         [HideInInspector] _Surface("__surface", Float) = 0.0

@@ -35,32 +35,45 @@ namespace Roomfire.Core
 
         /// <summary>
         /// Main light intensity per unit of the reported main light's level (ARCore Environmental HDR:
-        /// averageMainLightBrightness / NominalBrightness), so it shares the level's one-stop range.
+        /// averageMainLightBrightness / NominalBrightness). It makes the intensity that brightness itself,
+        /// AR Foundation's own scale (its simulated camera reports a Unity light of intensity I as brightness
+        /// I), within the level's one-stop range.
         /// </summary>
-        public const float ReportedLightPerLevel = 1f;
+        public const float ReportedLightPerLevel = NominalBrightness;
 
-        /// <summary>Ambient irradiance at light level 1, neutral tint: facing the ceiling and facing the floor. Horizon is their mean.</summary>
-        public const float AmbientUp = 0.50f;
-        public const float AmbientDown = 0.20f;
+        /// <summary>
+        /// The room's light where the platform reports only its level, and before any report: a soft light over
+        /// the player's shoulder (Euler pitch and yaw, degrees) of this intensity per unit of level, and an
+        /// ambient irradiance facing the ceiling and facing the floor (the horizon is their mean), all at a
+        /// neutral tint. Together, per unit of level: 0.78 on a surface facing up, 0.24 facing down, 0.65 on
+        /// the lit side and 0.30 on the other. In 17 real rooms exposed as a phone would expose them the
+        /// medians are 0.56, 0.23, 0.86 and 0.24 (tools/lighting/measure_rooms.py, DECISIONS 152).
+        /// </summary>
+        public const float RoomLightPerLevel = 0.55f;
+        public const float RoomLightPitch = 50f;
+        public const float RoomLightYaw = -30f;
+        public const float AmbientUp = 0.36f;
+        public const float AmbientDown = 0.24f;
 
         /// <summary>
         /// Reflection intensity of the generated interior cubemap = clamp(level, these) (DECISIONS 67).
-        /// The cubemap is normalised to the camera frame of a room at level 1, so the level scales it
-        /// to the room; the ceiling of 1 keeps a bright room's reflection at the frame's brightness,
-        /// the floor keeps a little shape on metal in a very dark room.
+        /// The cubemap holds a room at level 1, its lights included, so the level scales it to the room;
+        /// the ceiling of 1 keeps a bright room's reflection at the frame's brightness, the floor keeps a
+        /// little shape on metal in a very dark room.
         /// </summary>
         public const float MinReflection = 0.1f;
         public const float MaxReflection = 1f;
 
-        /// <summary>Smallest luminance the reflection tint divides by, so a deep-red estimate cannot blow it up (at most 4x).</summary>
+        /// <summary>Smallest luminance the room tint divides by, so a deep-red estimate cannot blow it up (at most 4x).</summary>
         public const float MinTintLuminance = 0.25f;
 
         /// <summary>
-        /// How much of the light's colour the interior reflection keeps (DECISIONS 71): the tint is
-        /// lerp(white, T / luminance(T), this). The camera's white balance already pulls a warm room
-        /// towards neutral, and at 1 the dark weapon tops read as brown plastic.
+        /// How much of the reported light's colour the game's light keeps (DECISIONS 71, 152): the tint is
+        /// lerp(white, T / luminance(T), this). The camera's white balance pulls a warm room towards
+        /// neutral, so the full colour would leave the weapon browner than the picture round it. In the
+        /// measured rooms, with no white balance, the light held three quarters of the picture's own cast.
         /// </summary>
-        public const float ReflectionTintSaturation = 0.3f;
+        public const float TintSaturation = 0.5f;
 
         /// <summary>
         /// Memory from which the Auto shading tier picks high when the GPU is not one
@@ -127,7 +140,7 @@ namespace Roomfire.Core
 
         /// <summary>
         /// Main light intensity from the reported main light (ARCore Environmental HDR):
-        /// <see cref="ReportedLightPerLevel"/> x its level, so within one stop of 1.
+        /// <see cref="ReportedLightPerLevel"/> x its level, which is the reported brightness within one stop of a half.
         /// </summary>
         public static float ReportedLightIntensity(float mainLightBrightness) =>
             ReportedLightPerLevel * LevelFromBrightness(mainLightBrightness);
@@ -176,17 +189,18 @@ namespace Roomfire.Core
             level < MinReflection ? MinReflection : level > MaxReflection ? MaxReflection : level;
 
         /// <summary>
-        /// The light tint at unit luminance (Rec. 709 weights), desaturated towards white by
-        /// <see cref="ReflectionTintSaturation"/>, for the interior reflection: it carries part of the
-        /// room light's colour and the level its brightness (a 3600 K estimate gives 1.16, 0.97, 0.83;
-        /// at full saturation it would be 1.53, 0.90, 0.43). Luminance below
-        /// <see cref="MinTintLuminance"/> is taken as that.
+        /// The room light's tint from a reported colour of any brightness (linear), the same for the main
+        /// light, the ambient and the interior reflection: at unit luminance (Rec. 709 weights), so that the
+        /// level alone sets the brightness, and part of the way to white by <see cref="TintSaturation"/>.
+        /// A 3600 K estimate gives 1.26, 0.95, 0.72. Scaling the largest channel to 1 instead, as before
+        /// DECISIONS 152, took a third of the light away under a warm lamp. White if the colour is black.
         /// </summary>
-        public static void ReflectionTint(ref float r, ref float g, ref float b)
+        public static void RoomTint(ref float r, ref float g, ref float b)
         {
+            NormalizeTint(ref r, ref g, ref b);
             float y = 0.2126f * r + 0.7152f * g + 0.0722f * b;
             if (y < MinTintLuminance) y = MinTintLuminance;
-            const float s = ReflectionTintSaturation;
+            const float s = TintSaturation;
             r = 1f + s * (r / y - 1f); g = 1f + s * (g / y - 1f); b = 1f + s * (b / y - 1f);
         }
 

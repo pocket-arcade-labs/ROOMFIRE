@@ -119,7 +119,8 @@ PREVIEW_PROPERTIES = {"SMOOTHNESS_MAX": "_SmoothnessMax", "HIGHLIGHT_KNEE": "_Hi
                       "SKY_OCCLUSION": "_SkyOcclusion", "OVERHEAD_OCCLUSION": "_OverheadOcclusion"}
 PREVIEW_LIGHT_MATH = {"MIN_REFLECTION": "MinReflection", "MAX_REFLECTION": "MaxReflection",
                       "MIN_TINT_LUMINANCE": "MinTintLuminance", "AMBIENT_UP": "AmbientUp",
-                      "REFLECTION_TINT_SATURATION": "ReflectionTintSaturation",
+                      "TINT_SATURATION": "TintSaturation", "ROOM_LIGHT_PER_LEVEL": "RoomLightPerLevel",
+                      "ROOM_LIGHT_PITCH": "RoomLightPitch", "ROOM_LIGHT_YAW": "RoomLightYaw",
                       "AMBIENT_DOWN": "AmbientDown", "MIN_LEVEL": "MinLevel", "MAX_LEVEL": "MaxLevel",
                       "NOMINAL_LUMENS": "NominalLumens"}
 NUM = r"(-?[0-9]*\.?[0-9]+)"

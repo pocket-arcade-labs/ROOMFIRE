@@ -39,25 +39,27 @@ backdrop photo, and composites the result over the photo in linear light as the 
     ambient-intensity mode produces (DECISIONS 99). Brightness = mean sRGB-encoded luma of the
     visible camera frame (ARCore's pixel intensity), level L = clamp(brightness / 0.5, 0.5, 2)
     (LightMath.MinLevel / MaxLevel: one stop each way). Colour temperature = McCamy's estimate from
-    the frame's mean linear colour (grey world); tint T = the Planckian locus colour at that
-    temperature in linear sRGB, largest channel 1. --brightness and --cct override either.
+    the frame's mean linear colour (grey world); C = the Planckian locus colour at that temperature
+    in linear sRGB. The tint of everything below is T = lerp(1, C / luminance(C), 0.5): unit
+    luminance, half the colour (LightMath.RoomTint, DECISIONS 152). --brightness and --cct override
+    either.
     --estimate ios is the iPhone's path: ARKit reports the ambient intensity in lumens and the
     colour temperature, L = clamp(lumens / 1000, 0.5, 2); --lumens sets it (default: the photo's
     brightness x 2000, the lumens AR Foundation would derive from it, so the same level as photo).
     The grain darkness is 1 - L before the clamp, as the game sets it.
-    --estimate none is the state before any estimate: ArRig's light (Euler 50, -30, 0; 1.1;
-    colour (1, 0.97, 0.92) as sRGB, so T = its linear value), neutral ambient at level 1.
-  * Main light: from Euler(70, -30, 0) (down from above), shader colour = T x min(0.6 L, 1.2)
-    (Light.color is T.gamma, URP linearises it); soft shadow at strength 0.55.
-  * Ambient: SH(n) = T x L x (0.35 + 0.15 n.y) on the normal-mapped normal.
-  * Sky occlusion of the held weapon (DECISIONS 72, --shader weapon only): the ambient diffuse x
-    lerp(1, 0.4, saturate(N.y)) and the main light x lerp(1, 0.25, saturate(L.y)), for the player's
-    head and body over the gun. Lit has no such term: --shader lit keeps the global lighting.
+    --estimate none is the state before any estimate (ArRig): the same light at level 1, white.
+  * Main light: Euler(50, -30, 0), over the shoulder, shader colour = T x 0.55 L; soft shadow at
+    strength 0.55.
+  * Ambient: SH(n) = T x L x (0.30 + 0.06 n.y) on the normal-mapped normal.
+  * Sky occlusion of the held weapon (DECISIONS 72, 152, --shader weapon only): the ambient diffuse x
+    lerp(1, 0.8, saturate(N.y)) and the main light x lerp(1, 0.8, saturate(L.y)), for the player's
+    head and body behind the gun. Lit has no such term: --shader lit keeps the global lighting.
   * Reflection: the generated interior (Resources/Lighting/RoomfireInterior.hdr, mean luminance
-    0.113 with its upper hemisphere dimmed, DECISIONS 71), GGX-prefiltered here into the mip chain
-    Unity's specular convolution makes (mip = 6p(1.7 - 0.7p)), times the reflection intensity
-    clamp(L, 0.1, 1) and the reflection tint lerp(1, T / luminance(T), 0.3) (luminance at least
-    0.25; LightMath.ReflectionTint), as ArLightEstimator writes them.
+    0.53, its windows and lamps at a real room's strength, DECISIONS 152), GGX-prefiltered here into
+    the mip chain Unity's specular convolution makes (mip = 6p(1.7 - 0.7p)), times the reflection
+    intensity clamp(L, 0.1, 1) and T, as ArLightEstimator writes them. The player looks along +z,
+    where a session starts out looking; --yaw D turns the player D degrees to the right in the room
+    and its light (the photo behind stays the same).
     --reflection photo stands in for an AR environment probe of the real room (ARKit environment
     texturing; ArRig asks for automatic probes): the backdrop wrapped round the sphere through the
     camera's projection, edges extended, the back mirrored from the front, at its own linear values
@@ -184,11 +186,15 @@ NOMINAL_LUMENS = 1000.0                       # LightMath.NominalLumens: ARKit's
 MIN_REFLECTION = 0.1                          # LightMath.MinReflection
 MAX_REFLECTION = 1.0                          # LightMath.MaxReflection
 MIN_TINT_LUMINANCE = 0.25                     # LightMath.MinTintLuminance
-REFLECTION_TINT_SATURATION = 0.3              # LightMath.ReflectionTintSaturation
-AMBIENT_UP = 0.50                             # LightMath.AmbientUp: SH(n) = T L (up + down + (up - down) n.y) / 2
-AMBIENT_DOWN = 0.20                           # LightMath.AmbientDown
-SKY_OCCLUSION = 0.4                           # _SkyOcclusion: ambient x lerp(1, k, saturate(N.y)) (DECISIONS 72)
-OVERHEAD_OCCLUSION = 0.25                     # _OverheadOcclusion: main light x lerp(1, k, saturate(L.y))
+TINT_SATURATION = 0.5                         # LightMath.TintSaturation
+ROOM_LIGHT_PER_LEVEL = 0.55                   # LightMath.RoomLightPerLevel: the guessed main light
+ROOM_LIGHT_PITCH = 50.0                       # LightMath.RoomLightPitch
+ROOM_LIGHT_YAW = -30.0                        # LightMath.RoomLightYaw
+AMBIENT_UP = 0.36                             # LightMath.AmbientUp: SH(n) = T L (up + down + (up - down) n.y) / 2
+AMBIENT_DOWN = 0.24                           # LightMath.AmbientDown
+SKY_OCCLUSION = 0.8                           # _SkyOcclusion: ambient x lerp(1, k, saturate(N.y)) (DECISIONS 72, 152)
+OVERHEAD_OCCLUSION = 0.8                      # _OverheadOcclusion: main light x lerp(1, k, saturate(L.y))
+PLAYER_YAW = float(opt("--yaw", 0.0))         # where the player looks in the room, degrees right of +z
 # --model hdri
 LIGHT = opt("--light", "interior")
 LEVEL = float(opt("--level", 0.14))          # mean radiance of the room light after scaling
@@ -671,11 +677,12 @@ def sample_latlong(img, d):
             (img[y1, x0m] * (1 - fx) + img[y1, x1m] * fx) * fy)
 
 
-def reflection_tint(t):
-    """The estimate's tint at unit luminance, desaturated towards white (LightMath.ReflectionTint):
-    colour only, the level is separate."""
-    unit = np.asarray(t, dtype=np.float64) / max(float(np.asarray(t) @ LUMA), MIN_TINT_LUMINANCE)
-    return 1.0 + REFLECTION_TINT_SATURATION * (unit - 1.0)
+def room_tint(c):
+    """The room light's tint from a reported colour (LightMath.RoomTint): unit luminance, part of the
+    way to white; colour only, the level is separate."""
+    c = np.asarray(c, dtype=np.float64)
+    c = c / c.max()
+    return 1.0 + TINT_SATURATION * (c / max(float(c @ LUMA), MIN_TINT_LUMINANCE) - 1.0)
 
 
 def env_brdf_approx(f0, perceptual, nov):
@@ -766,20 +773,15 @@ def render_game():
             raw = brightness / 0.5
             source = "brightness %.3f" % brightness
         level = float(np.clip(raw, MIN_LEVEL, MAX_LEVEL))
-        tint = planck_tint(kelvin)
-        light_rot, light_color = (70.0, -30.0, 0.0), tint * min(0.6 * level, 1.2)
-        sh_tint, darkness = tint, float(np.clip(1.0 - raw, 0.0, 1.0))
+        tint = room_tint(planck_tint(kelvin))
+        darkness = float(np.clip(1.0 - raw, 0.0, 1.0))
         note = "%s level %.3f (raw %.3f), %d K tint %s" % (source, level, raw, kelvin, np.round(tint, 3))
     else:
-        level, darkness = 1.0, 0.0
-        light_rot = (50.0, -30.0, 0.0)
-        light_color = to_linear(np.array([1.0, 0.97, 0.92])) * 1.1
-        sh_tint = np.ones(3)
+        level, darkness, tint = 1.0, 0.0, np.ones(3)
         note = "no estimate yet: ArRig defaults"
-    if ESTIMATE in ("photo", "ios"):
-        refl_tint = reflection_tint(tint)
-    else:
-        refl_tint = reflection_tint(to_linear(np.array([1.0, 0.97, 0.92])))
+    light_rot = (ROOM_LIGHT_PITCH, ROOM_LIGHT_YAW - PLAYER_YAW, 0.0)       # into the view's axes
+    light_color = tint * ROOM_LIGHT_PER_LEVEL * level
+    sh_tint = refl_tint = tint
     reflection = float(np.clip(level, MIN_REFLECTION, MAX_REFLECTION))
     to_light = -(unity_euler(*light_rot) @ np.array([0.0, 0.0, 1.0]))   # Unity world, towards the light
 
@@ -894,6 +896,7 @@ def render_game():
     else:
         mips = prefilter(load_interior(INTERIOR))
     Rv = norm(2 * np.sum(N * V, -1, keepdims=True) * N - V)
+    into = Rv if REFLECTION == "photo" else Rv @ unity_euler(0.0, PLAYER_YAW, 0.0).T      # the room's axes
     mip = perceptual * (1.7 - 0.7 * perceptual) * 6
     lo = np.clip(np.floor(mip).astype(int), 0, 6)
     hi = np.clip(lo + 1, 0, 6)
@@ -903,7 +906,7 @@ def render_game():
         sel = (lo == m) | (hi == m)
         if not sel.any():
             continue
-        val = sample_latlong(mips[m], Rv[sel])
+        val = sample_latlong(mips[m], into[sel])
         wgt = np.where(lo[sel] == m, 1 - t[sel, 0], 0) + np.where(hi[sel] == m, t[sel, 0], 0)
         env[sel] += val * wgt[:, None]
     if REFLECTION == "interior":

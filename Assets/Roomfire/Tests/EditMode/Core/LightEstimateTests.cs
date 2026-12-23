@@ -50,9 +50,10 @@ namespace Roomfire.Tests
             // Environmental HDR reports no average brightness: before, the level never moved from 1.
             Assert.That(LightMath.PickLevel(ArCoreHdr(700f), out float level), Is.EqualTo(LevelSource.MainLight));
             Assert.That(level, Is.EqualTo(0.7f).Within(1e-5f));
-            Assert.That(LightMath.ReportedLightIntensity(0.35f), Is.EqualTo(0.7f).Within(1e-5f));
-            Assert.That(LightMath.ReportedLightIntensity(0.05f), Is.EqualTo(0.5f));    // one stop down at most
-            Assert.That(LightMath.ReportedLightIntensity(1f), Is.EqualTo(2f));         // one stop up at most
+            // The reported brightness is the light's intensity, within one stop of a half.
+            Assert.That(LightMath.ReportedLightIntensity(0.35f), Is.EqualTo(0.35f).Within(1e-5f));
+            Assert.That(LightMath.ReportedLightIntensity(0.05f), Is.EqualTo(0.25f));
+            Assert.That(LightMath.ReportedLightIntensity(1f), Is.EqualTo(1f));
         }
 
         [Test]
@@ -89,7 +90,7 @@ namespace Roomfire.Tests
         public void ReportedAmbientIsHeldWithinOneStopOfNeutral()
         {
             float neutral = LightMath.NeutralAmbient;
-            Assert.That(neutral, Is.EqualTo(0.35f).Within(1e-6f));
+            Assert.That(neutral, Is.EqualTo(0.30f).Within(1e-6f));
             Assert.That(LightMath.AmbientStopScale(neutral), Is.EqualTo(1f));
             Assert.That(LightMath.AmbientStopScale(0.6f), Is.EqualTo(1f));
             Assert.That(LightMath.AmbientStopScale(0.07f) * 0.07f, Is.EqualTo(neutral * 0.5f).Within(1e-6f));

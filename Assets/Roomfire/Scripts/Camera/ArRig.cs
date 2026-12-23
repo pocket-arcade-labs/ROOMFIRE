@@ -254,11 +254,12 @@ namespace Roomfire.CameraRig
         {
             var go = new GameObject("MainLight");
             go.transform.SetParent(parent, false);
-            go.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            // Until something is reported: the estimator's own guess for a normally lit room, white.
+            go.transform.rotation = ArLightEstimator.RoomLightRotation;
             var l = go.AddComponent<Light>();
             l.type = LightType.Directional;
-            l.intensity = 1.1f;
-            l.color = new Color(1f, 0.97f, 0.92f);
+            l.intensity = LightMath.RoomLightPerLevel;
+            l.color = Color.white;
             l.shadows = LightShadows.Soft;
             l.shadowStrength = 0.55f;
             RenderSettings.sun = l;
