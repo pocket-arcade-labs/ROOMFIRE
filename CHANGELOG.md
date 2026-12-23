@@ -287,6 +287,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - When the host's phone has to start afresh in the room, everyone hears that they have to
   scan the sync code again, and a host whose phone lay on the table is no longer stuck.
 - The kill that ends a match is in the recap.
+- A recap no longer shows the menu or a code that was open during the match.
 - A Warden near a wall no longer flies up to your face.
 - The weapon shoots in the other modes after you left a match while you were down.
 - If the host's phone changes to another network, its join code changes with it.

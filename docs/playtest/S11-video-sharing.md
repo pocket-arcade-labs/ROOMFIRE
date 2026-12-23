@@ -64,7 +64,5 @@ in a normally lit room. Record device, OS version and build number.
       from the app's cache after the app is restarted.
 
 ## Known issues
-- Pausing Defend the Room (MENU) freezes the game, but the match recording runs
-  on real time: the recap can include the frozen scene, and moment times count
-  the pause. Cam Mode also keeps recording while the pause sheet is open.
-  Check on device how it looks before deciding whether recording should pause.
+- The recording runs on while the menu or a code is open. The recap leaves that out (DECISIONS 158);
+  the full match, and a clip in Cam Mode, show it as the screen did.

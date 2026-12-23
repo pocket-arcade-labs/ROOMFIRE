@@ -42,6 +42,8 @@ namespace Roomfire.Multiplayer
         public bool IsActive => _state != State.Off;
         /// <summary>A match is on screen (not lobby, results or a mid-match re-anchor).</summary>
         public bool InMatch => _state == State.Match;
+        /// <summary>A code, the scan or another screen of its own is over the match.</summary>
+        public bool CoversMatch => IsActive && _hud.Current != MpHud.Screen.Match;
         /// <summary>This phone hosts the room: leaving closes it for everyone.</summary>
         public bool IsHost => _session.IsHost;
         /// <summary>This phone hosts a match that a friend can still come into: there is a seat, and the mode has respawns.</summary>

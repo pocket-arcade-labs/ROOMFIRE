@@ -114,10 +114,12 @@ namespace Roomfire.Core
                 }
             }
 
-            // No moments: the end of the match is the highlight.
+            // No moments: the end of the match is the highlight, the last of it that is long enough for a cut.
             if (windows.Count == 0)
             {
-                var last = footage[footage.Count - 1];
+                int l = footage.Count - 1;
+                while (l > 0 && footage[l].Length < minClip) l--;
+                var last = footage[l].Length < minClip ? footage[footage.Count - 1] : footage[l];
                 double len = Math.Min(MinMoments, last.Length);
                 windows.Add(new RecapClip { SourceStart = last.End - len, Duration = len, Weight = 0f });
             }
@@ -177,6 +179,16 @@ namespace Roomfire.Core
                 if (!grew) break;
             }
 
+            // Still too short, because the footage begins just before (the menu was open, a call came): what went before that, too.
+            for (int r = footage.Count - 1; r >= 0 && MinMoments - total >= minClip; r--)
+            {
+                var f = footage[r];
+                if (f.Length < minClip || chosen.Exists(c => c.SourceEnd > f.Start + Eps && c.SourceStart < f.End - Eps)) continue;
+                double len = Math.Min(MinMoments - total, f.Length);
+                chosen.Add(new RecapClip { SourceStart = f.End - len, Duration = len, Weight = 0f });
+                total += len;
+            }
+
             // 5. Beat-snap every clip (adjusting its start), then keep the total within the maximum.
             chosen.Sort((a, b) => a.SourceStart.CompareTo(b.SourceStart));
             total = 0;
@@ -218,6 +230,27 @@ namespace Roomfire.Core
             plan.Clips.AddRange(chosen);
             plan.MomentsSeconds = total;
             return plan;
+        }
+
+        /// <summary>
+        /// <paramref name="footage"/> without the spans in <paramref name="covered"/>, in which something else than
+        /// the game was on the screen. Both are in the order of time.
+        /// </summary>
+        public static List<TimeRange> Without(IReadOnlyList<TimeRange> footage, IReadOnlyList<TimeRange> covered)
+        {
+            var open = new List<TimeRange>();
+            foreach (var f in footage)
+            {
+                double from = f.Start;
+                foreach (var c in covered)
+                {
+                    if (c.End <= from || c.Start >= f.End) continue;
+                    if (c.Start > from) open.Add(new TimeRange(from, c.Start));
+                    from = c.End;
+                }
+                if (from < f.End) open.Add(new TimeRange(from, f.End));
+            }
+            return open;
         }
 
         private static int RangeContaining(IReadOnlyList<TimeRange> footage, double t)

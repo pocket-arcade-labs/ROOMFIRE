@@ -41,6 +41,8 @@ namespace Roomfire.Recording
         public string Directory;
         public readonly List<RecordedSegment> Segments = new List<RecordedSegment>();
         public readonly List<Moment> Moments = new List<Moment>();
+        /// <summary>When the menu or a code was over the game.</summary>
+        public readonly List<TimeRange> Covered = new List<TimeRange>();
         public string GameAudioPath;   // 16-bit PCM, interleaved, recording clock from 0
         public int SampleRate;
         public int Channels;
@@ -64,6 +66,14 @@ namespace Roomfire.Recording
             }
             return merged;
         }
+
+        /// <summary>The footage that shows the game: without what the menu or a code covered, unless nothing else is left.</summary>
+        public List<TimeRange> Shown()
+        {
+            var all = Footage();
+            var open = RecapPlanner.Without(all, Covered);
+            return open.Count > 0 ? open : all;
+        }
     }
 
     /// <summary>
@@ -82,6 +92,8 @@ namespace Roomfire.Recording
         public const double KeepMargin = 1.0;
         /// <summary>What an interruption leaves on the recording clock: enough that no highlight runs across it (s).</summary>
         private const double Gap = 1.0;
+        /// <summary>Seconds beside what the menu or a code covered that are left out with it: a picture may be a frame off.</summary>
+        private const double CoverMargin = 0.1;
 
         private ArRig _rig;
         private AudioTap _audio;
@@ -96,6 +108,8 @@ namespace Roomfire.Recording
         private double _startTime, _nextFrameTime;
         /// <summary>Where this session starts on the recording clock and in the list of files.</summary>
         private double _base;
+        /// <summary>Since when the menu or a code has been over the game; less than 0 while the game is seen.</summary>
+        private double _coveredFrom = -1;
         private int _firstSegment;
         private Coroutine _starting;
         private MatchRecording _rec;
@@ -264,6 +278,15 @@ namespace Roomfire.Recording
             if (IsRecording) _rec.Moments.Add(new Moment(Now, kind));
         }
 
+        /// <summary>The menu or a code is over the game, or no longer: the recap leaves out what they covered.</summary>
+        public void Covered(bool on)
+        {
+            if (!IsRecording || on == _coveredFrom >= 0) return;
+            if (on) { _coveredFrom = Math.Max(_base, Now - CoverMargin); return; }
+            _rec.Covered.Add(new TimeRange(_coveredFrom, Now + CoverMargin));
+            _coveredFrom = -1;
+        }
+
         /// <summary>Re-labels the latest kill as the match's final kill (called at match end).</summary>
         public void MarkLastKillFinal()
         {
@@ -390,6 +413,7 @@ namespace Roomfire.Recording
                 return;
             }
             _starting = null;
+            Covered(false);
             IsRecording = false;
             IsFinishing = true;
             ScreenOrientationPolicy.Release();

@@ -113,6 +113,37 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void WhatTheMenuCovered_IsLeftOut()
+        {
+            var covered = Footage(50, 58, 95, 99);
+            var open = RecapPlanner.Without(Footage(0, 60, 61, 120), covered);
+            Assert.That(open, Is.EqualTo(Footage(0, 50, 58, 60, 61, 95, 99, 120)));
+            // A kill just after RESUME: it starts there, and what went before the menu makes up the length.
+            var plan = RecapPlanner.Plan(new List<Moment> { new Moment(100, MomentKind.Kill) }, open, Bpm);
+            AssertWellFormed(plan, open);
+            Assert.That(plan.Clips.Exists(c => c.SourceStart >= 99 - Eps && c.SourceEnd >= 100), "the kill is shown");
+            Assert.That(plan.MomentsSeconds, Is.GreaterThanOrEqualTo(RecapPlanner.MinMoments - plan.BeatSeconds));
+        }
+
+        [Test]
+        public void WhatIsCoveredToTheEnd_OrFromTheStart_IsLeftOut()
+        {
+            Assert.That(RecapPlanner.Without(Footage(10, 20), Footage(5, 12, 11, 13, 18, 30)), Is.EqualTo(Footage(13, 18)));
+            Assert.That(RecapPlanner.Without(Footage(10, 20), Footage(9, 21)), Is.Empty);
+            Assert.That(RecapPlanner.Without(Footage(10, 20), new List<TimeRange>()), Is.EqualTo(Footage(10, 20)));
+        }
+
+        [Test]
+        public void NoMoments_AndTheMenuOpenAlmostToTheEnd_UsesWhatWasBefore()
+        {
+            var footage = Footage(0, 300, 320, 320.2);
+            var plan = RecapPlanner.Plan(new List<Moment>(), footage, Bpm);
+            AssertWellFormed(plan, footage);
+            Assert.That(plan.MomentsSeconds, Is.EqualTo(15).Within(Eps));
+            Assert.That(plan.Clips[plan.Clips.Count - 1].SourceEnd, Is.EqualTo(300).Within(Eps));
+        }
+
+        [Test]
         public void ShortFootage_UsesWhatExists()
         {
             var footage = Footage(0, 6);

@@ -4461,3 +4461,13 @@ Format: date — decision — why.
        the code that was given up because it reads as a real one.
      - The magazine has less wear than the table asks for (0.4 %, 2 to 6), on purpose: more of it
        looked like paint. The gate's checks of the baked detail still fail, as in 124.
+
+158. **2026-12-23 — A recap shows the game, not the menu.** The recording is of the screen, so MENU
+     and the codes in it were in the footage, and a recap that needed length reached back into
+     them: a kill just after RESUME began with a frozen game, one after a late friend joined with
+     the join code.
+     - The recorder notes when the menu, a code or the scan is over the game (`Covered`), and the
+       plan never sees that footage (`RecapPlanner.Without`). A kill of the turret's behind the menu
+       is not shown either: there is no picture of it.
+     - Where that leaves less than 15 s, the end of what went before is added.
+     - The full match as one video, and a clip in Cam Mode, still show what the screen showed.

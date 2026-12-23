@@ -123,7 +123,7 @@ namespace Roomfire.Recording
         {
             IsRendering = true;
             SetProgress(0f);
-            var plan = RecapPlanner.Plan(rec.Moments, rec.Footage(), music.Bpm);
+            var plan = RecapPlanner.Plan(rec.Moments, rec.Shown(), music.Bpm);
             BuildSections(plan);
             double total = plan.TotalSeconds;
 
