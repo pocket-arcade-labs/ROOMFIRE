@@ -27,6 +27,8 @@ namespace Roomfire.CameraRig
         public bool IsAr { get; private set; }
         /// <summary>The device telemetry log and overlay (DECISIONS 99); also on a desktop.</summary>
         public ArTelemetry Telemetry { get; private set; }
+        /// <summary>A smaller picture on a slow or hot phone (DECISIONS 164).</summary>
+        public PictureLoad Load { get; private set; }
         /// <summary>Camera configuration and frame-rate matching (DECISIONS 101); null without AR.</summary>
         public ArFrameRate FrameRate { get; private set; }
 
@@ -234,6 +236,8 @@ namespace Roomfire.CameraRig
             ViewModelCamera = CreateViewModelCamera(camGo.transform, worldData);
             Telemetry = gameObject.AddComponent<ArTelemetry>();
             Telemetry.Init(estimator, FrameRate, CameraManager);
+            Load = gameObject.AddComponent<PictureLoad>();
+            Load.Init(this);
             originGo.SetActive(true);
             // TrackablesParent exists once the origin has woken up.
             if (estimator != null) estimator.SetSessionSpace(Origin.TrackablesParent);

@@ -81,7 +81,7 @@ namespace Roomfire.Weapons
                 tris[t] = v; tris[t + 1] = v + 1; tris[t + 2] = v + 2;
                 tris[t + 3] = v; tris[t + 4] = v + 2; tris[t + 5] = v + 3;
             }
-            _mesh.vertices = _positions;
+            Upload(); // laid out from the start as it is drawn later (Rehearsal)
             _mesh.triangles = tris;
             _mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 200f);
             gameObject.AddComponent<MeshFilter>().sharedMesh = _mesh;
@@ -184,13 +184,18 @@ namespace Roomfire.Weapons
                 m.Hide = Mathf.MoveTowards(m.Hide, look ? m.Seen : 1f, dt * 8f);
                 Write(v, in m, at, turn, size, m.Hide * Mathf.Clamp01((Life - age) / FadeSeconds));
             }
+            Upload();
+            _renderer.enabled = _renderer.sharedMaterial != null;
+        }
+
+        private void Upload()
+        {
             _mesh.SetVertices(_positions);
             _mesh.SetNormals(_normals);
             _mesh.SetTangents(_tangents);
             _mesh.SetUVs(0, _places);
             _mesh.SetUVs(1, _under);
             _mesh.SetUVs(2, _around);
-            _renderer.enabled = _renderer.sharedMaterial != null;
         }
 
         private bool Covered(IBodyCheck people, Vector3 at)

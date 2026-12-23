@@ -4559,3 +4559,41 @@ Format: date — decision — why.
      `RfShell.Back` before the menus): it closes the share screen, leaves a code as DONE does, leaves the
      results of a run as MENU does, and during play opens the pause sheet. A swipe by accident does not get
      there: while the system's bars are hidden, Android takes the first one to show them.
+
+164. **2026-12-23 — The game eases off by itself on a slow or hot phone (amends 105).** It measured its speed
+     and the phone's heat every second and did nothing with either; 105 left that to a person with a log.
+     - `LoadGovernor` holds the rule, `PictureLoad` does what it says. The room, the weapon and the drones are
+       drawn at 85 %, then 70 % of the screen's width and height (72 and 49 % of its pixels) and scaled up.
+       Buttons, texts and the crosshair keep the screen's own size.
+     - Heat acts at once: moderate on Android is 85 %; severe, or serious on an iPhone, is 70 %; critical is
+       70 % and 30 pictures a second. "Fair" on an iPhone is where most games stand, so nothing happens there.
+     - Speed acts after four seconds in a row under 90 % of the pictures asked for, not in the first ten of a
+       mode, and only if the GPU is what is busy. Where the phone does not say, the smaller picture is
+       tried; if even the smallest is no faster, the full one comes back for good.
+     - After two calm minutes it goes back one step. If that was too early, the wait doubles.
+     - 30 pictures a second are for heat only. A phone that draws 45 is not held at 30: aiming at a friend
+       needs the pictures more than an even rhythm.
+     - The telemetry's export lists every change with its reason (`renderScaleChanges`), and so does the
+       phone's log. The numbers are chosen, not measured: the first soak on a real phone judges them.
+
+165. **2026-12-23 — Effects are drawn once, unseen, before play needs them (closes the open point of 108).** A
+     phone's graphics driver puts together what a kind of thing needs when it is drawn for the first time, and
+     the picture stands still meanwhile. That was the first shot, the first hit and the first drone after each
+     installation. `Rehearsal` now goes through everything the game holds ready, also what is switched off,
+     each time the play screen shows, and draws one of each new kind without any size: one kind a frame, the
+     weapon's effects first.
+     - A kind is the shader with its switches, how it blends, and how the mesh is laid out in memory, because
+       Vulkan and Metal tell those apart. Unity's own ways (`Shader.WarmupAllShaders`, a recorded
+       `GraphicsStateCollection`) would need a list made on each kind of phone and kept up to date by hand.
+     - The marks' mesh has its final layout from the start; before, the first mark gave it another one.
+     - Not included: the grey picture of a player who is out, which has to be switched on for the whole screen.
+     - `WholeGameTests` lists the shader versions that play draws and the rehearsal did not. The editor there
+       runs on OpenGL, which knows nothing of layouts, so how long the first shot takes is for a real phone:
+       `hitches` and `rehearsal` in the telemetry.
+
+166. **2026-12-23 — Two faults of the checks, one of the game.** The engine tests opened the share screen in a state
+     the game never shows, and its layout did not settle: the space for the video grew with the video in it, and
+     beside another part of the column the two chased each other. The space no longer depends on what is in it.
+     The virtual phone of build #95 never gave the game the screen, so the engine waited until the time was up, and
+     nothing told what was in front. The walk now switches off the "isn't responding" windows of the phone's own
+     apps, says and shows what is in front, and asks for the screen again.

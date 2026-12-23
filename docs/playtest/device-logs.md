@@ -123,8 +123,13 @@ the plates read over it) are checked again on that build too.
 6. **Frame rate**: 58 fps or better over 30 s of fire, and a logged 10-minute
    soak (a full Defend the Room wave or a match), then export. In the export,
    compare `cameraFps` with `cameraFpsMeasured` and look at `hitches`,
-   `lateFrames`, `frameMsSd`, `thermal` and `refreshHz` (DECISIONS 105 says
-   what to do when the soak fails). Late frames in most seconds, or a spread
+   `lateFrames`, `frameMsSd`, `thermal` and `refreshHz`. The header's
+   `renderScaleChanges` says when the game drew a smaller picture and why
+   (DECISIONS 164): none in 10 minutes is a pass at full size; a soak that
+   ends at 58 fps with changes passes too, but say which phone, and whether
+   the weapon looks soft. `rehearsal` says how long the effects took to be
+   made ready when a mode began, and its longest picture (DECISIONS 165): that
+   is what the first shot would have cost. Late frames in most seconds, or a spread
    over about 3 ms at a steady 60 fps, is judder. On the Pixel, `refreshHz`
    must read 60 or 120 in play: a 90 Hz panel cannot show 60 fps evenly.
    The game asks for a 60 Hz mode there: `displayModes` lists the panel's

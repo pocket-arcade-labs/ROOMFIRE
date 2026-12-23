@@ -59,6 +59,8 @@ namespace Roomfire.CameraRig
 
         /// <summary>The kept samples, oldest first.</summary>
         public PerfTelemetry Log => _log;
+        /// <summary>Another second is over; what was measured in it.</summary>
+        public event Action<TelemetrySample> SecondPassed;
 
         public void Init(ArLightEstimator estimator, ArFrameRate frameRate, ARCameraManager cameraManager)
         {
@@ -166,6 +168,7 @@ namespace Roomfire.CameraRig
             s.Battery = SystemInfo.batteryLevel >= 0f ? SystemInfo.batteryLevel : float.NaN;
             s.Thermal = DeviceThermal.Status();
             _log.Add(s);
+            SecondPassed?.Invoke(s);
 
             if (_visible)
             {
@@ -306,6 +309,8 @@ namespace Roomfire.CameraRig
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {
                 Add("renderScale", urp.renderScale.ToString("0.00", CultureInfo.InvariantCulture));
+                Add("renderScaleChanges", PictureLoad.Changes);
+                Add("rehearsal", Roomfire.Effects.Rehearsal.Report);
                 Add("msaa", urp.msaaSampleCount.ToString(CultureInfo.InvariantCulture));
             }
             Add("refreshHz", Screen.currentResolution.refreshRateRatio.value.ToString("0.##", CultureInfo.InvariantCulture));
@@ -495,6 +500,8 @@ namespace Roomfire.CameraRig
 
         public const string Scale = "android PowerManager 0 none, 1 light, 2 moderate, 3 severe, 4 critical, 5 emergency, 6 shutdown";
 
+        public static PhoneHeat Heat(float status) => LoadGovernor.OnAndroid(status);
+
         public static float Status()
         {
             if (_failed) return float.NaN;
@@ -520,6 +527,8 @@ namespace Roomfire.CameraRig
 
         public const string Scale = "ios NSProcessInfo 0 nominal, 1 fair, 2 serious, 3 critical";
 
+        public static PhoneHeat Heat(float status) => LoadGovernor.OnIphone(status);
+
         public static float Status()
         {
             int v = RoomfireDevice_ThermalState();
@@ -527,6 +536,8 @@ namespace Roomfire.CameraRig
         }
 #else
         public const string Scale = "none";
+
+        public static PhoneHeat Heat(float status) => PhoneHeat.Fine;
 
         public static float Status() => float.NaN;
 #endif

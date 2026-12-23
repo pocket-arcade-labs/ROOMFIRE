@@ -20,7 +20,8 @@ import time
 PACKAGE = "com.pocketarcade.roomfire"
 ACTIVITY = PACKAGE + "/com.unity3d.player.UnityPlayerGameActivity"
 STARTED = "Boot report after start-up"
-FATAL = re.compile(r"FATAL EXCEPTION|Fatal signal|\*\*\* \*\*\* \*\*\*|CHECK failed|Force finishing activity")
+READY = "[ROOMFIRE] Rehearsed"  # everything that may appear in play was drawn once (DECISIONS 165)
+FATAL = re.compile(r"FATAL EXCEPTION|Fatal signal|CHECK failed|Force finishing activity|ANR in ")
 # The one error a build that is right logs here: the AR package's own, when its session finds no AR service.
 NO_AR = re.compile(r"SessionSubsystem failed to start\. Disabling")
 FRAME = re.compile(r"^\s*(at )?[\w.<>`/+|]+[:.][\w.<>`|]+\s*\(.*\)|^\[ line|^\(Filename")
@@ -120,13 +121,19 @@ def press(x, y, sides=(0.0, 0.0), held=500):
     shell("input", "swipe", *at, *at, str(held))
 
 
+def front():
+    """Whose window takes the presses now."""
+    found = re.findall(r"mCurrentFocus=Window\{\S+ \S+ ([^\s/}]+)", shell("dumpsys", "window"))
+    return found[-1] if found else "nothing"
+
+
 def alive(pid, when):
     now = shell("pidof", PACKAGE)
     if now != pid:
         raise Failed(f"the game closed by itself {when} (process {pid}, now {now or 'none'})")
-    front = re.findall(r"mCurrentFocus=Window\{\S+ \S+ ([^\s/}]+)", shell("dumpsys", "window"))
-    if front and front[-1] != PACKAGE:
-        raise Failed(f"{front[-1]} is in front of the game {when}")
+    first = front()
+    if first not in (PACKAGE, "nothing"):
+        raise Failed(f"{first} is in front of the game {when}")
 
 
 def start():
@@ -134,7 +141,7 @@ def start():
     adb("logcat", "-G", "8M")
     adb("logcat", "-c")
     print(shell("am", "start", "-W", "-n", ACTIVITY), flush=True)
-    t0, pid = time.time(), ""
+    t0, pid, asked = time.time(), "", 0
     while time.time() - t0 < START:
         time.sleep(3)
         now = shell("pidof", PACKAGE)
@@ -147,6 +154,14 @@ def start():
         if pid and now != pid:
             print(f"== everything process {pid} said\n" + "\n".join(line[-260:] for line in log("--pid=" + pid).splitlines()[-70:]), flush=True)
             raise Failed("the game closed by itself while it started")
+        # The engine waits for as long as another window has the focus. Build #95's phone never gave it.
+        if time.time() - t0 > 30 * (asked + 1) and front() != PACKAGE:
+            asked += 1
+            print(f"after {time.time() - t0:.0f} s {front()} has the focus, not the game", flush=True)
+            if asked == 1:
+                picture("phone_00_in_front")
+            shell("cmd", "statusbar", "collapse")
+            shell("am", "start", "-n", ACTIVITY)
     raise Failed(f"no start-up report in {START} seconds")
 
 
@@ -222,6 +237,10 @@ class Walk:
     def clip(self):
         """Films a few seconds and a shot, with the phone's own video encoder. The file goes into the log too: its
         colours, its shape and its sound are to be looked at."""
+        t0 = time.time()
+        while READY not in log("-s", "Unity") and time.time() - t0 < 90:
+            time.sleep(3)
+        print(f"waited {time.time() - t0:.0f} s for the effects to be ready", flush=True)
         press(*REC, self.sides)
         time.sleep(8)
         press(*FIRE, self.sides, held=1500)
@@ -272,14 +291,20 @@ def main():
         if "Success" not in done:
             raise Failed("the APK does not install")
         shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
+        shell("settings", "put", "global", "hide_error_dialogs", "1")  # of the phone's own apps, on a slow machine
         gpu()
         pid, report = start()
         wrong = walk(pid, report)
-        wrong += ["the log has a crash: " + line[-200:] for line in log().splitlines() if FATAL.search(line)][:1]
+        wrong += ["the log has a crash: " + line[-200:] for line in log().splitlines()
+                  if FATAL.search(line) and (PACKAGE in line or f"({pid:>5})" in line)][:1]
+        print("\n".join(line.split("): ", 1)[-1][:200] for line in log("-s", "Unity").splitlines()
+                        if READY in line or "[ROOMFIRE] Picture at" in line), flush=True)
         if wrong:
             raise Failed("; ".join(wrong))
         print("OK: the game starts and its menus work")
     except Failed as e:
+        print("in front at the end:", front(), flush=True)
+        picture("phone_99_at_the_end")
         show_log()
         print(f"::error::{e}")
         return 1

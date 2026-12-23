@@ -13,6 +13,7 @@ using Roomfire.UI;
 using Roomfire.UI.V2;
 using Roomfire.Weapons;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
@@ -170,9 +171,17 @@ namespace Roomfire.Tests.Art
             yield return At(RfMenu.Settings);
             yield return Press(Menu.Shell.TopBand.Q<RfIconButton>(), "the way back from the settings");
             yield return At(RfMenu.Home);
+            var drawn = Trace();
             yield return Press(Labelled("home.cam"), "CAM MODE");
             yield return InPlay();
+            yield return Until(() => !_root.Rehearsal.Running, 30f, "the rehearsal does not end");
+            Assert.Greater(_root.Rehearsal.Kinds, 10, "the rehearsal showed next to nothing");
+            yield return null;
+            Assert.IsNull(Eye.Find("Rehearsal"), "the rehearsal left something behind");
+            Assert.IsNull(_root.Rig.ViewModelCamera.transform.Find("Rehearsal"), "the rehearsal left something behind");
             Assert.AreEqual(WeaponCatalog.CorvinRifle, Gun.Definition.Id);
+            drawn.EndTrace();
+            var play = Trace();
 
             // As long as the finger stays.
             int full = Gun.AmmoInMag;
@@ -191,6 +200,10 @@ namespace Roomfire.Tests.Art
             yield return Until(() => Gun.IsAiming, 3f, "AIM does nothing");
             yield return Wait(0.6f);
             Picture("game_aim.png");
+            _root.Rig.Load.Draw(0.7f, 30); // as on a phone close to overheating
+            Picture("game_aim_small.png");
+            _root.Rig.Load.Draw(1f, 0);
+            First("Cam Mode", drawn, play);
             yield return Press(Named("btn-aim"), "AIM");
             yield return Until(() => !Gun.IsAiming, 3f, "the sights stay up");
 
@@ -239,8 +252,12 @@ namespace Roomfire.Tests.Art
             yield return At(RfMenu.Home);
             Assert.AreEqual(WeaponCatalog.HaldenSmg, Menu.State.WeaponId);
 
+            var drawn = Trace();
             yield return Press(Labelled("home.pve"), "DEFEND THE ROOM");
             yield return InPlay();
+            yield return Until(() => !_root.Rehearsal.Running, 30f, "the rehearsal does not end");
+            drawn.EndTrace();
+            var play = Trace();
             Assert.AreEqual(WeaponCatalog.HaldenSmg, Gun.Definition.Id, "not the weapon that was picked");
             yield return Until(() => _root.Pve.IsPlaying, 10f, "the run does not start");
 
@@ -270,6 +287,7 @@ namespace Roomfire.Tests.Art
             }
             Hold(false);
             Assert.AreNotEqual("0", Text("pve-score"));
+            First("Defend the Room", drawn, play);
 
             // The run waits behind the menu.
             yield return Press(Named("btn-menu"), "MENU");
@@ -632,6 +650,36 @@ namespace Roomfire.Tests.Art
         }
 
         private static byte Byte(float linear) => (byte)Mathf.RoundToInt(Mathf.LinearToGammaSpace(Mathf.Clamp01(linear)) * 255f);
+
+        // ------------------------------------------------------------------ drawn for the first time
+
+        /// <summary>Notes which versions of which shaders are drawn from now on.</summary>
+        private static GraphicsStateCollection Trace()
+        {
+            var seen = new GraphicsStateCollection();
+            seen.BeginTrace();
+            return seen;
+        }
+
+        /// <summary>Lists what play drew for the first time, although the rehearsal is there to show it before (DECISIONS 165).</summary>
+        private static void First(string what, GraphicsStateCollection before, GraphicsStateCollection play)
+        {
+            play.EndTrace();
+            var drawn = new List<GraphicsStateCollection.ShaderVariant>();
+            play.GetVariants(drawn);
+            var say = new StringBuilder("[rehearsal] ").Append(what).Append(": ").Append(before.variantCount).Append(" versions drawn before play, ")
+                .Append(drawn.Count).Append(" in play\n");
+            foreach (var v in drawn)
+            {
+                if (before.ContainsVariant(v.shader, v.passId, v.keywords)) continue;
+                say.Append("[rehearsal] new: ").Append(v.shader.name).Append(", pass ").Append(v.passId.PassIndex);
+                foreach (var k in v.keywords) say.Append(' ').Append(k.name);
+                say.Append('\n');
+            }
+            Debug.Log(say.ToString());
+            Object.Destroy(before);
+            Object.Destroy(play);
+        }
 
         // ------------------------------------------------------------------ memory
 

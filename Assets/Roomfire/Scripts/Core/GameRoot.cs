@@ -38,6 +38,7 @@ namespace Roomfire
         public MpFlow Mp { get; private set; }
         public ImpactDecals Decals { get; private set; }
         public ImpactFx Effects { get; private set; }
+        public Rehearsal Rehearsal { get; private set; }
         public PlayerInputState Input { get; } = new PlayerInputState();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -210,6 +211,11 @@ namespace Roomfire
                 Pause = pause;
                 // The sheet belongs to the weapon HUD: anything that takes the HUD away (results, menu) closes it.
                 Hud.ScreenShown += s => { if (s != UiScreen.Hud && Pause != null) Pause.Close(); };
+            });
+            Stage("rehearsal", () =>
+            {
+                Rehearsal = Part<Rehearsal>("Rehearsal");
+                Hud.ScreenShown += s => { if (s == UiScreen.Hud) Rehearsal.Run(Rig); };
             });
             if (!_uiUp) BootDiagnostics.Stage("waiting for the UI to lay out");
         }

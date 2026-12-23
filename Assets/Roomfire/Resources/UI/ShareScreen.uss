@@ -21,8 +21,9 @@
 .rf-share__progress { height: 8px; background-color: var(--rf-track); border-radius: 0; overflow: hidden; }
 .rf-share__progress-fill { height: 100%; width: 0%; background-color: var(--rf-accent); }
 .rf-share__percent { -unity-font: var(--rf-font-medium); font-size: var(--rf-type-caption); color: var(--rf-ink-dim); -unity-text-align: middle-center; margin-top: var(--rf-space-2); }
-.rf-share__preview { flex-grow: 1; align-items: center; justify-content: center; }
-/* 16:9 or 9:16 preview: ShareScreen.cs fits its shape into the space the layout gives it. */
+/* 16:9 or 9:16 preview: ShareScreen.cs fits its shape into the space the layout gives it, so the space must not
+   grow with it (basis 0): beside another part of the column the two would chase each other. */
+.rf-share__preview { flex-grow: 1; flex-basis: 0; align-items: center; justify-content: center; }
 .rf-share__video { border-radius: var(--rf-radius); border-width: var(--rf-hairline-width); border-color: var(--rf-hairline); }
 /* The switches: 9:16 and blurred faces, each filled in ink while it is on. */
 .rf-share__options { flex-direction: row; margin-bottom: var(--rf-space-2); flex-shrink: 0; }

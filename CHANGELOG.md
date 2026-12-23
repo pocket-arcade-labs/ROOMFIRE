@@ -6,6 +6,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- A phone that is too slow for the game, or gets hot in a long match, draws the room and the weapon a little
+  smaller until it keeps up. Buttons and texts stay sharp.
 - SHOW JOIN CODE in the host's menu during a match, for a friend who comes late or whose
   game closed. DONE then leads to the sync code.
 - The rifle has worn edges and an engraved name; it was the plainest of the six.
@@ -290,6 +292,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - Google's AR service can be installed or updated from inside the game. The first camera mode
   offers it, and after a "no" the next one offers it again; before, only a restart did. The
   first screen no longer warns of it on top of the safety notices.
+- The effects are made ready while a mode starts, so that the first shot, the first hit and the first drone
+  do not hold the picture up.
 - A screen's title stays where it is. It jumped out of its frame for a moment whenever it changed, and on
   some screens whenever anything did.
 - Android's back button works during play too: it opens the pause sheet, and it closes the share screen and

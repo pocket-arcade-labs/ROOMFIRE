@@ -25,6 +25,7 @@ namespace Roomfire.CameraRig
         private ARSession _session;
         private ARCameraManager _camera;
         private int _targetFps = 60;
+        private int _cap;
         private int _frames;
         private int _phase; // 0 waiting, 1 switched and waiting for it to apply, 2 done
         private Action<ARCameraFrameEventArgs> _onFrame;
@@ -51,6 +52,14 @@ namespace Roomfire.CameraRig
             _session.matchFrameRateRequested = false;
             _onFrame = OnFrame;
             if (isActiveAndEnabled) _camera.frameReceived += _onFrame;
+        }
+
+        /// <summary>At most this many pictures a second, whatever the camera gives; 0 for no limit (<see cref="PictureLoad"/>).</summary>
+        public void Cap(int fps)
+        {
+            if (_cap == fps) return;
+            _cap = fps;
+            if (_phase == 2) Decide();
         }
 
         private void OnEnable()
@@ -150,18 +159,20 @@ namespace Roomfire.CameraRig
             if (fps <= 0 && _session.frameRate.HasValue) fps = _session.frameRate.Value;
             CameraFps = fps;
 
-            bool match = ArFrameRules.MatchCameraRate(fps, _targetFps);
+            int target = _cap > 0 && _cap < _targetFps ? _cap : _targetFps;
+            // Matched, the game runs as fast as the camera: too fast where fewer pictures were asked for.
+            bool match = ArFrameRules.MatchCameraRate(fps, target) && (target == _targetFps || fps == target);
             _session.matchFrameRateRequested = match;
             if (!match)
             {
-                Application.targetFrameRate = _targetFps;
+                Application.targetFrameRate = target;
                 QualitySettings.vSyncCount = 0;
             }
-            Debug.Log("[ROOMFIRE] Camera " + Configuration + ", camera " + fps + " fps, target " + _targetFps +
+            Debug.Log("[ROOMFIRE] Camera " + Configuration + ", camera " + fps + " fps, target " + target +
                       " fps, matching " + (match ? "on" : "off"));
             // Matching, the game runs at the camera's rate; otherwise at the target. Either must divide the
             // display's refresh rate or Unity rounds it down (60 on a 90 Hz panel ran at 45).
-            DisplayRefresh.Request(match ? fps : _targetFps);
+            DisplayRefresh.Request(match ? fps : target);
         }
     }
 }
