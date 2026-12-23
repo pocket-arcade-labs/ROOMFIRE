@@ -3,6 +3,7 @@ name: Virtual phone
 # Starts a device build's APK on an Android emulator and walks through its first screens, with a picture of
 # each in the log (tools/ci/virtual_phone.py, DECISIONS 161). build.yml calls it for its own APK; a push whose
 # head commit message has [phone-test] tries the newest APK there is, without building one.
+# Android 15 or newer only: the older images' translation from ARM stops at an instruction the engine uses.
 on:
   workflow_call:
     inputs:
@@ -19,16 +20,16 @@ permissions:
 
 jobs:
   start:
-    name: Starts on a virtual phone (${{ matrix.api }})
+    name: Starts on a virtual phone (${{ matrix.graphics }})
     if: inputs.run_id != '' || contains(github.event.head_commit.message, '[phone-test]')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        api: [31, 33, 35, 36]
+        graphics: [vulkan, gles30]
     env:
-      IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
+      IMAGE: system-images;android-36;google_apis;x86_64
     steps:
       - uses: actions/checkout@v4
       - name: The APK
@@ -68,7 +69,7 @@ jobs:
           adb shell wm size 1080x2340
           adb shell svc power stayon true
       - name: The game
-        run: python3 tools/ci/virtual_phone.py "$(find apk -name '*.apk' | head -1)"
+        run: python3 tools/ci/virtual_phone.py "$(find apk -name '*.apk' | head -1)" ${{ matrix.graphics }}
       - name: The emulator's own log
         if: failure()
         run: tail -80 emulator.log
