@@ -4456,7 +4456,8 @@ Format: date — decision — why.
      same bake; the model did not change.
      - Wear on the rail, the seam between the receivers, the front of the magazine well and the
        trigger guard: 0.79 %. Long pale scratches that read as strokes of paint are gone.
-     - An engraved CORVIN AR7 with a calibre and a serial number, all three made up, on the
-       magazine well. No maker's mark, as in 41.
+     - An engraved CORVIN LQ-37 with a calibre and a serial number, all three made up, on the
+       magazine well. No maker's mark, as in 41, and the name the game shows: it first said AR7,
+       the code that was given up because it reads as a real one.
      - The magazine has less wear than the table asks for (0.4 %, 2 to 6), on purpose: more of it
        looked like paint. The gate's checks of the baked detail still fail, as in 124.
