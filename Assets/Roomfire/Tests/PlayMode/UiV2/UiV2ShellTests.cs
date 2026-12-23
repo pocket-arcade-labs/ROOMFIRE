@@ -234,13 +234,15 @@ namespace Roomfire.Tests.UiV2
             Assert.IsFalse(_shell.IsBusy);
         }
 
-        internal static void Tap(VisualElement target)
+        /// <summary>A press as the system sends it: down and up in the middle of it.</summary>
+        public static void Tap(VisualElement target)
         {
             Send(target, EventType.MouseDown);
             Send(target, EventType.MouseUp);
         }
 
-        private static void Send(VisualElement target, EventType type)
+        /// <summary>Only the finger's coming down, or its going up.</summary>
+        public static void Send(VisualElement target, EventType type)
         {
             var pos = target.worldBound.center;
             var e = new Event { type = type, mousePosition = pos, button = 0, clickCount = 1 };
