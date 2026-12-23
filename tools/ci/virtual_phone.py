@@ -73,10 +73,24 @@ def size():
     return max(w, h), min(w, h)
 
 
-def press(x, y, held=250):
-    """A finger on a place of the screen, in parts of its width and height. Held as long as a real press: "input
-    tap" goes down and up within one frame of this slow GPU."""
+def hole():
+    """The strips the camera hole keeps free on the left and the right, in parts of the width."""
+    w, _ = size()
+    for left, top, right, _ in re.findall(r"insets=Rect\((\d+), (\d+) - (\d+), (\d+)\)", shell("dumpsys", "window", "displays")):
+        if top == "0" and (left != "0" or right != "0"):
+            return int(left) / w, int(right) / w
+    return 0.0, 0.0
+
+
+EDGE = 0.018  # the grid's own margin
+
+
+def press(x, y, sides=(0.0, 0.0), held=500):
+    """A finger on a place of the menu pictures, in parts of their width and height. Those have no camera hole; here
+    the strip beside it stays free and everything moves in. Held like a real press: "input tap" goes down and up
+    within one frame of this slow GPU."""
     w, h = size()
+    x = EDGE + sides[0] + (x - EDGE) * (1 - 2 * EDGE - sum(sides)) / (1 - 2 * EDGE)
     at = [str(int(x * w)), str(int(y * h))]
     shell("input", "swipe", *at, *at, str(held))
 
@@ -93,7 +107,7 @@ def start(graphics):
     adb("logcat", "-c")
     print(shell("am", "start", "-W", "-n", ACTIVITY, "-e", "unity", "-force-" + graphics), flush=True)
     t0, pid = time.time(), ""
-    while time.time() - t0 < 240:
+    while time.time() - t0 < 300:
         time.sleep(3)
         now = shell("pidof", PACKAGE)
         pid = pid or now
@@ -105,13 +119,12 @@ def start(graphics):
         if pid and now != pid:
             print(f"== everything process {pid} said\n" + "\n".join(line[-260:] for line in log("--pid=" + pid).splitlines()[-70:]), flush=True)
             raise Failed("the game closed by itself while it started")
-    raise Failed("no start-up report in 240 seconds")
+    raise Failed("no start-up report in 300 seconds")
 
 
 # What to press, where, and the picture it should lead to (none: part of the next step). The places are those of
 # the menu pictures of the engine tests, which are drawn in this phone's shape.
 WALK = [
-    ("DON'T RECORD", 0.905, 0.562, None),
     ("I UNDERSTAND", 0.870, 0.868, "home"),
     ("the settings button", 0.958, 0.088, "settings"),
     ("the way back", 0.042, 0.090, "home_again"),
@@ -134,12 +147,32 @@ def walk(pid, report):
     """Through the menus and into Cam Mode; returns what was wrong, so that every picture is taken all the same."""
     print("== the game's own start-up report")
     print("\n".join(line.split("): ", 1)[-1][:200] for line in report.splitlines()[:24]), flush=True)
+    for line in [line for line in log("-s", "Unity", "vulkan").splitlines() if "ulkan" in line][:6]:
+        print(line[-220:])
+    sides = hole()
+    print("the camera hole's strips:", sides, flush=True)
     wrong, last = [], picture("phone_01_first")
+
+    # The first screen asks whether to record before it lets anyone on. The answer lights the way on, so where a
+    # taller list has pushed the question down it is looked for, from the end of the list up.
+    shell("input", "swipe", "1000", "700", "1000", "250", "600")
+    time.sleep(2)
+    for y in (0.60, 0.56, 0.64, 0.52):
+        press(0.905, y, sides)
+        time.sleep(2)
+        now = picture(f"phone_01_answer_{y * 100:.0f}")
+        share, last = changed(last, now), now
+        print(f"DON'T RECORD at {y}: {share:.1%} of the screen changed", flush=True)
+        if share >= 0.02:
+            break
+    else:
+        wrong.append("DON'T RECORD is not where it should be")
+
     for n, (what, x, y, to) in enumerate(WALK, 2):
         if x is None:
             shell("input", "keyevent", "KEYCODE_BACK")
         else:
-            press(x, y)
+            press(x, y, sides)
         time.sleep(3 if to else 1.5)
         alive(pid, "after " + what)
         if not to:
