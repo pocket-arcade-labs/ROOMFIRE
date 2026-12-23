@@ -155,12 +155,18 @@ namespace Roomfire.Recording
             while (IsRecording)
             {
                 yield return _endOfFrame;
-                if (!IsRecording) break;
-                double now = Time.realtimeSinceStartupAsDouble;
-                if (!_view.Take(_compositor, (long)((now - _startTime) * 1_000_000.0))) continue;
-                _nextFrameTime = Math.Max(_nextFrameTime + 1.0 / Fps, now - 0.5 / Fps);
-                _view.Next(_nextFrameTime);
+                Capture();
             }
+        }
+
+        /// <summary>At the end of a frame: its picture goes into the clip, once the next one is due.</summary>
+        public void Capture()
+        {
+            if (!IsRecording) return;
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (!_view.Take(_compositor, (long)((now - _startTime) * 1_000_000.0))) return;
+            _nextFrameTime = Math.Max(_nextFrameTime + 1.0 / Fps, now - 0.5 / Fps);
+            _view.Next(_nextFrameTime);
         }
 
         private void OnFrame(NativeArray<byte> nv12, long pts)

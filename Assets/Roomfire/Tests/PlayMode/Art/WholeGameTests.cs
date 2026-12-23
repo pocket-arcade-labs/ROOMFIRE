@@ -217,10 +217,16 @@ namespace Roomfire.Tests.Art
             _root.Rig.WorldCamera.targetTexture = _large; // the screen, for a video that can be looked at
             yield return Press(Named("record"), "REC");
             yield return Until(() => _root.Recorder.IsRecording && Named("record").ClassListContains("rf-recording"), 5f, "REC does not start");
-            yield return Wait(1f);
+            for (int i = 0; i < 3; i++)
+            {
+                yield return Wait(0.3f);
+                // An editor without a window has no end of a frame, for which the recorder waits.
+                _root.Rig.WorldCamera.Render();
+                _root.Recorder.Capture();
+            }
+            Filmed("game_clip.png");
             yield return Press(Named("record"), "REC");
             yield return Until(() => !_root.Recorder.IsRecording && Text("toast-text").StartsWith("Clip"), 15f, "the clip does not end");
-            Filmed("game_clip.png");
             _root.Rig.WorldCamera.targetTexture = _small;
 
             yield return Press(Named("btn-menu"), "MENU");
