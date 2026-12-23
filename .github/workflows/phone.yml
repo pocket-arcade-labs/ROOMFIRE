@@ -19,12 +19,16 @@ permissions:
 
 jobs:
   start:
-    name: Starts on a virtual phone
+    name: Starts on a virtual phone (${{ matrix.api }})
     if: inputs.run_id != '' || contains(github.event.head_commit.message, '[phone-test]')
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31, 33, 35, 36]
     env:
-      IMAGE: system-images;android-34;google_apis;x86_64
+      IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
     steps:
       - uses: actions/checkout@v4
       - name: The APK

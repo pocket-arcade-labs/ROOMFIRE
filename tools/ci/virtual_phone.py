@@ -89,6 +89,7 @@ def start(*extra):
             time.sleep(4)
             return pid, log("-s", "Unity").split(STARTED, 1)[1]
         if pid and now != pid:
+            print(f"== everything process {pid} said\n" + "\n".join(line[-260:] for line in log("--pid=" + pid).splitlines()[-70:]), flush=True)
             raise Failed("the game closed by itself while it started")
     raise Failed("no start-up report in 240 seconds")
 
