@@ -63,7 +63,9 @@ each line (pass / fail + note). Attach clips to the milestone PR.
       game audio in sync (fire a burst and check the flashes against the sound).
 - [ ] Watermark is top-left, about 8% of the frame's height, inside the safe
       zone, readable on a white wall and on a dark floor.
-- [ ] Colours match the screen (no green/purple tint, no washed-out blacks).
+- [ ] Colours and brightness match the screen (no green/purple tint, no washed-out or crushed blacks): film a
+      lamp and a dark corner and hold the clip beside the screen.
+- [ ] The clip shows the room, the weapon and the crosshair, and none of the buttons.
 - [ ] Clip is upright (not mirrored or upside down).
 - [ ] Sharing to TikTok, Instagram and WhatsApp accepts the file.
 - [ ] Backgrounding the app while recording saves what was recorded.

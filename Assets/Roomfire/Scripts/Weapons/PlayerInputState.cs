@@ -34,16 +34,17 @@ namespace Roomfire.Weapons
         }
 
         /// <summary>Call once per frame before weapons read the state.</summary>
-        public void Poll(bool hudFireHeld)
+        /// <param name="covered">A sheet or the results are over the play screen: no key or mouse button reaches the weapon.</param>
+        public void Poll(bool hudFireHeld, bool covered)
         {
             bool fire = hudFireHeld;
 #if UNITY_EDITOR || UNITY_STANDALONE
             var mouse = Mouse.current;
-            if (mouse != null && mouse.leftButton.isPressed) fire = true;
+            if (mouse != null && !covered && mouse.leftButton.isPressed) fire = true;
 #endif
 #if UNITY_EDITOR || UNITY_STANDALONE || UNITY_WEBGL
             var kb = Keyboard.current;
-            if (kb != null)
+            if (kb != null && !covered)
             {
                 if (kb.spaceKey.isPressed) fire = true;
                 if (kb.rKey.wasPressedThisFrame) _reloadQueued = true;

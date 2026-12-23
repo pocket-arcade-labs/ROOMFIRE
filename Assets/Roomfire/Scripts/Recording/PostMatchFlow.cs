@@ -36,11 +36,11 @@ namespace Roomfire.Recording
 
         public MatchRecorder Recorder => _recorder;
 
-        public void Init(ArRig rig, ShareScreen share)
+        public void Init(ArRig rig, HudController hud, ShareScreen share)
         {
             _share = share;
             _recorder = gameObject.AddComponent<MatchRecorder>();
-            _recorder.Init(rig);
+            _recorder.Init(rig, hud);
             _renderer = RecapRenderer.Create(transform);
             _export = ClipExport.Create(transform);
             _recorder.Finished += OnRecordingFinished;

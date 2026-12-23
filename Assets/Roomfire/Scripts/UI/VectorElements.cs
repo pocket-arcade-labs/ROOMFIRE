@@ -117,6 +117,12 @@ namespace Roomfire.UI
             generateVisualContent += Draw;
         }
 
+        /// <summary>Gap from centre in pixels of the panel.</summary>
+        public float Gap => _gapPx;
+
+        /// <summary>What is left of the last hit's flash, 1 to 0.</summary>
+        public float HitFlash => _hitFlash;
+
         /// <summary>Gap from centre in pixels. Repaints only when it visibly changes.</summary>
         public void SetGap(float px)
         {

@@ -54,8 +54,8 @@ in a normally lit room. Record device, OS version and build number.
 - [ ] Android, Full HUD: a clip recorded on each landscape side comes out
       upright (Vulkan pre-transform is off, DECISIONS 89).
 - [ ] On a 19.5:9 or 20:9 phone the 16:9 file is a centre crop of the
-      screen: a little of each side is cut (expected), FIRE and RELOAD may be
-      partly out of a Full-HUD clip.
+      screen: a little of each side is cut (expected). Clips and recaps have no buttons in
+      them; in a full match with Full HUD, FIRE and RELOAD are partly cut (expected).
 - [ ] BLUR FACES on a clip and on a recap, 16:9 and 9:16, with two people
       moving, turning away and coming back: every face stays covered, sound
       and picture match, and nothing is sent before the preview was shown. How
@@ -65,4 +65,4 @@ in a normally lit room. Record device, OS version and build number.
 
 ## Known issues
 - The recording runs on while the menu or a code is open. The recap leaves that out (DECISIONS 158);
-  the full match, and a clip in Cam Mode, show it as the screen did.
+  the full match shows it as the screen did, and a clip in Cam Mode the room behind it.

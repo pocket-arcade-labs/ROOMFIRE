@@ -77,15 +77,6 @@ namespace Roomfire.Tests
                 Assert.That(r.X + r.W <= cropLeft || r.X >= cropRight, Is.True);
             }
         }
-
-        [Test]
-        public void CrosshairIsSizedFromTheShortSide()
-        {
-            RecordingFormat.Crosshair(1920, 1080, out int g1, out int l1, out int t1);
-            RecordingFormat.Crosshair(1080, 1920, out int g2, out int l2, out int t2);
-            Assert.That((g1, l1, t1), Is.EqualTo((g2, l2, t2)));
-            Assert.That((g1, l1, t1), Is.EqualTo((13, 24, 2)));
-        }
     }
 
     public class BodyMaskMapTests

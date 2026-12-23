@@ -74,15 +74,6 @@ namespace Roomfire.Core
             return new FrameRect(left ? sl : sr - w, top ? st : sb - h, w, h);
         }
 
-        /// <summary>The Clean-HUD crosshair in pixels: sized from the shorter side, like the HUD's.</summary>
-        public static void Crosshair(int width, int height, out int gap, out int length, out int thickness)
-        {
-            int s = width < height ? width : height;
-            gap = (int)System.Math.Round(s * 0.012);
-            length = (int)System.Math.Round(s * 0.022);
-            thickness = System.Math.Max(2, s / 400);
-        }
-
         /// <summary>
         /// The centre crop that turns a source of <paramref name="srcW"/> x <paramref name="srcH"/>
         /// into the output's aspect: the kept share of the source's width and height (one of them 1).

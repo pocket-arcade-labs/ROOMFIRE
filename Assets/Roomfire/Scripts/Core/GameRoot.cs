@@ -156,7 +156,7 @@ namespace Roomfire
             {
                 NeedPart(Share, "the share screen");
                 var postMatch = Part<PostMatchFlow>("PostMatch");
-                postMatch.Init(Rig, Share);
+                postMatch.Init(Rig, Hud, Share);
                 PostMatch = postMatch;
             });
             Stage("room scanner", () =>
@@ -598,10 +598,11 @@ namespace Roomfire
         {
             if (_filming) BodyCheckSetup.Tick(); // a match does its own
             if (Hud == null) return;
-            Input.Poll(Hud.FireHeld);
+            bool covered = (Pause != null && Pause.IsOpen) || (Mp != null && Mp.CoversMatch);
+            Input.Poll(Hud.FireHeld, covered || (Pve != null && Pve.IsActive && !Pve.IsPlaying) || (Share != null && Share.IsOpen));
             var recorder = PostMatch != null ? PostMatch.Recorder : null;
             Hud.SetMatchRecording(recorder != null && recorder.IsRecording);
-            if (recorder != null) recorder.Covered((Pause != null && Pause.IsOpen) || (Mp != null && Mp.CoversMatch));
+            if (recorder != null) recorder.Covered(covered);
             // A match has its own line for this, under the score.
             bool lost = (_filming || (Pve != null && Pve.IsPlaying)) && Rig.Sense.Found && Rig.Sense.Lost;
             if (lost && !_lost) Hud.ShowToast("Lost the room. Look around slowly.", 4f);

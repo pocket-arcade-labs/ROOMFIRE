@@ -7,8 +7,8 @@ using UnityEngine.Rendering.Universal;
 namespace Roomfire.Recording
 {
     /// <summary>
-    /// Clean-HUD capture for creator mode (spec §11.2): copies the camera stack's colour (camera feed,
-    /// world, weapon, hit effects; no UI) into a render texture the recorder owns. Added to the
+    /// The game without its HUD, for videos (spec §3, §11.2; <see cref="CleanView"/>): copies the camera stack's
+    /// colour (camera feed, world, weapon, hit effects; no UI) into a render texture the recorder owns. Added to the
     /// renderer by ROOMFIRE ▸ Setup Project; costs nothing while no recorder asks for frames.
     /// </summary>
     public sealed class CleanCaptureFeature : ScriptableRendererFeature
@@ -17,6 +17,8 @@ namespace Roomfire.Recording
         public static Camera Source;
         /// <summary>Destination owned by the recorder.</summary>
         public static RTHandle Target;
+        /// <summary>When its next picture is due (Time.realtimeSinceStartupAsDouble): what is drawn before is not copied.</summary>
+        public static double Due;
         /// <summary>Frame count of the last copy, so the recorder knows a fresh frame is ready.</summary>
         public static int LastCopiedFrame = -1;
 
@@ -30,6 +32,7 @@ namespace Roomfire.Recording
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
         {
             if (Source == null || Target == null || renderingData.cameraData.camera != Source) return;
+            if (Time.realtimeSinceStartupAsDouble + 0.002 < Due) return;
             _pass.requiresIntermediateTexture = true;
             renderer.EnqueuePass(_pass);
         }

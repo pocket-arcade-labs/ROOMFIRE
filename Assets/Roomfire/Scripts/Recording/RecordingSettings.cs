@@ -58,11 +58,14 @@ namespace Roomfire.Recording
         /// <summary>Requested layout; FrameCompositor resolves it against the Pro entitlement.</summary>
         public static WatermarkLayout Watermark => new WatermarkLayout { Corner = WatermarkCorner, Width = WatermarkWidth };
 
-        /// <summary>Options for the next match. Highlights-only unless creator mode is on.</summary>
+        /// <summary>
+        /// Options for the next match. Highlights-only unless creator mode is on; the recap made of them never has the
+        /// HUD in it, whose buttons a 16:9 picture of a phone's screen would cut through (DECISIONS 170).
+        /// </summary>
         public static MatchRecorderOptions MatchOptions => new MatchRecorderOptions
         {
             CreatorMode = CreatorMode,
-            Hud = CreatorMode ? Hud : HudCapture.Full,
+            Hud = CreatorMode ? Hud : HudCapture.Clean,
             Audio = CreatorMode ? Audio : CreatorAudio.Game,
         };
     }

@@ -11,8 +11,8 @@ using UnityEngine;
 namespace Roomfire.Recording
 {
     /// <summary>
-    /// Cam Mode clip recorder: the REC button starts a 16:9 recording of what the player sees
-    /// (max 60 s), stop opens the share sheet. Video is captured at end of frame at 30 fps,
+    /// Cam Mode clip recorder: the REC button starts a 16:9 recording of what the player sees, without the
+    /// buttons (max 60 s), stop opens the share sheet. Video is captured at end of frame at 30 fps,
     /// watermarked on the GPU and encoded natively; game audio comes from the AudioTap and is also
     /// kept beside the clip (<see cref="PcmSidecar"/>) for its other versions. The
     /// screen holds its landscape side while recording, so a clip never turns over.
@@ -26,6 +26,7 @@ namespace Roomfire.Recording
         private HudController _hud;
         private AudioTap _audio;
         private FrameCompositor _compositor;
+        private CleanView _view;
         private ClipExport _export;
         private PcmSidecar.Writer _sidecar;
         private float[] _audioChunk;
@@ -38,6 +39,8 @@ namespace Roomfire.Recording
 
         public bool IsRecording { get; private set; }
         public string LastClipPath { get; private set; }
+        /// <summary>The last frame that went into a clip, as it was drawn; null before the first.</summary>
+        public RenderTexture LastFrame => _compositor?.Composite;
         public event Action<string> ClipSaved;
         /// <summary>Optional: finished clips open the share screen instead of the bare system sheet.</summary>
         public ShareScreen ShareScreen { get; set; }
@@ -136,6 +139,7 @@ namespace Roomfire.Recording
             }
             try { _sidecar = new PcmSidecar.Writer(_path, _audio.SampleRate, _audio.Channels); }
             catch (IOException e) { Debug.LogWarning("[ROOMFIRE] No audio sidecar, so no other versions: " + e.Message); _sidecar = null; }
+            _view = new CleanView(_rig, _hud);
             _audio.Arm();
             ScreenOrientationPolicy.Hold();
             _startTime = Time.realtimeSinceStartupAsDouble;
@@ -153,9 +157,9 @@ namespace Roomfire.Recording
                 yield return _endOfFrame;
                 if (!IsRecording) break;
                 double now = Time.realtimeSinceStartupAsDouble;
-                if (now + 0.002 < _nextFrameTime) continue;
+                if (!_view.Take(_compositor, (long)((now - _startTime) * 1_000_000.0))) continue;
                 _nextFrameTime = Math.Max(_nextFrameTime + 1.0 / Fps, now - 0.5 / Fps);
-                _compositor.CaptureScreen((long)((now - _startTime) * 1_000_000.0));
+                _view.Next(_nextFrameTime);
             }
         }
 
@@ -188,6 +192,7 @@ namespace Roomfire.Recording
             _finishing = true;
             if (_loop != null) StopCoroutine(_loop);
             _compositor.Flush(); // deliver frames still in flight before closing the file
+            _view.Dispose();
             _audio.Disarm();
             DrainAudio();
             _sidecar?.Dispose();

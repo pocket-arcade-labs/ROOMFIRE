@@ -214,11 +214,14 @@ namespace Roomfire.Tests.Art
             yield return Press(Named("btn-reload"), "RELOAD");
             yield return Until(() => _root.Weapon.ViewAnim.Inspecting, 3f, "with a full magazine RELOAD shows the weapon");
 
+            _root.Rig.WorldCamera.targetTexture = _large; // the screen, for a video that can be looked at
             yield return Press(Named("record"), "REC");
             yield return Until(() => _root.Recorder.IsRecording && Named("record").ClassListContains("rf-recording"), 5f, "REC does not start");
             yield return Wait(1f);
             yield return Press(Named("record"), "REC");
             yield return Until(() => !_root.Recorder.IsRecording && Text("toast-text").StartsWith("Clip"), 15f, "the clip does not end");
+            Filmed("game_clip.png");
+            _root.Rig.WorldCamera.targetTexture = _small;
 
             yield return Press(Named("btn-menu"), "MENU");
             yield return At(RfMenu.Pause);
@@ -621,6 +624,35 @@ namespace Roomfire.Tests.Art
         }
 
         /// <summary>
+        /// The last frame of the clip: the room and the weapon as bright as on the screen, in a video's shape, with none
+        /// of the buttons in it (they are drawn into another picture here, and must not find their way in).
+        /// </summary>
+        private void Filmed(string file)
+        {
+            var frame = _root.Recorder.LastFrame;
+            Assert.IsNotNull(frame, "the clip has no picture");
+            var clip = Read(frame, TextureFormat.RGB24, false);
+            UiV2SnapshotTests.Print(file, clip.EncodeToPNG());
+            Assert.AreEqual(16f / 9f, (float)frame.width / frame.height, 0.01f);
+            var light = Read(_large, TextureFormat.RGBAHalf, true);
+            // Rows from the middle down, where nothing but the picture is; the clip is higher than the screen here.
+            float seen = 0f, filmed = 0f;
+            int n = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                float u = (i % 20 + 0.5f) / 20f, v = (i / 20 + 0.5f) / 20f * 0.8f;
+                float wide = Height * 16f / 9f;
+                seen += Byte(light.GetPixel((int)((Width - wide) / 2f + u * wide), (int)(v * Height)).g);
+                filmed += clip.GetPixel((int)(u * frame.width), (int)(v * frame.height)).g * 255f;
+                n++;
+            }
+            Object.Destroy(light);
+            Object.Destroy(clip);
+            Debug.Log("[clip] brightness " + (filmed / n).ToString("0") + " in the video, " + (seen / n).ToString("0") + " on the screen");
+            Assert.AreEqual(seen / n, filmed / n, 8f, "a video is not as bright as the screen");
+        }
+
+        /// <summary>
         /// The room and the weapon with the screens over them, blended in linear light as on a phone. The screens
         /// draw into a texture of their own, with their colours already multiplied by how much they cover.
         /// </summary>
@@ -652,10 +684,10 @@ namespace Roomfire.Tests.Art
 
         private static Texture2D Read(RenderTexture from, TextureFormat format, bool linear)
         {
-            var tex = new Texture2D(Width, Height, format, false, linear);
+            var tex = new Texture2D(from.width, from.height, format, false, linear);
             var was = RenderTexture.active;
             RenderTexture.active = from;
-            tex.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+            tex.ReadPixels(new Rect(0, 0, from.width, from.height), 0, 0);
             RenderTexture.active = was;
             return tex;
         }

@@ -396,6 +396,19 @@ namespace Roomfire.UI
             _crosshair.TickHitFlash(Time.deltaTime);
         }
 
+        /// <summary>
+        /// The crosshair as it stands, for recordings that leave the HUD out: from its middle to its ticks in the panel's
+        /// units (less than 0 while there is none), such a unit in heights of the screen, and how bright its hit mark is.
+        /// </summary>
+        public void ReadCrosshair(out float gap, out float unit, out float hit)
+        {
+            float high = _doc.rootVisualElement.layout.height;
+            bool shown = high > 0f && _shownCrosshair && !_hud.ClassListContains("rf-hidden") && !_hud.ClassListContains("rf-out");
+            gap = shown ? _crosshair.Gap : -1f;
+            unit = shown ? 1f / high : 0f;
+            hit = _crosshair.HitFlash;
+        }
+
         /// <summary>Low-ammo prompt under the crosshair, and RELOAD dimmed while it would do nothing.</summary>
         private void UpdateAmmoCues(int mag)
         {

@@ -1,9 +1,10 @@
 // ROOMFIRE clip compositor.
 // Pass 0: crop the source to the output's shape, blur the faces it is given (the player's choice before
-//         sharing), add the optional overlay (clean-HUD crosshair) and composite the watermark. Every
+//         sharing), draw the crosshair where the source has no HUD, and composite the watermark. Every
 //         exported frame goes through this pass, so the watermark cannot be skipped.
 // Pass 1: convert the RGBA composite to NV12 (BT.709, video range) laid out as one R8 texture of
 //         W x (H * 3/2): rows [0, H) are luma, rows [H, 1.5H) are interleaved CbCr. Row 0 = top of image.
+//         It reads the composite as linear light, and a video holds what a screen's bytes hold: encoded.
 // Pass 2: the crop alone, for copies of a frame.
 Shader "Hidden/Roomfire/ClipComposite"
 {
@@ -30,8 +31,8 @@ Shader "Hidden/Roomfire/ClipComposite"
         int _BlurCount;
         sampler2D _Soft;           // the cropped frame at a quarter of its size, with mips
         float4 _SoftSize;          // W, H, 1/W, 1/H of its largest level
-        sampler2D _Overlay;
-        float _OverlayOn;
+        float4 _Crosshair;         // from its middle to its ticks in units of the HUD (below 0: none), the source's width by
+                                   // its height, a unit of the HUD in heights of the source, how bright the hit mark is
 
         struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
         v2f vert(appdata_img v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.texcoord; return o; }
@@ -42,9 +43,32 @@ Shader "Hidden/Roomfire/ClipComposite"
             if (_SourceFlipY > 0.5) suv.y = 1.0 - suv.y;
             return tex2D(_MainTex, suv).rgb;
         }
+
+        // Four ticks along the axes of p, from and to so far from the middle, wide to each side; soft over a pixel.
+        float Ticks(float2 p, float pixel, float from, float to, float wide)
+        {
+            float along = max(abs(p.x), abs(p.y)), across = min(abs(p.x), abs(p.y));
+            float3 inside = saturate(float3(along - from, to - along, wide - across) / pixel + 0.5);
+            return inside.x * inside.y * inside.z;
+        }
+
+        // The HUD's crosshair and its hit mark, in its units and colours (Crosshair in UI/VectorElements.cs), the colours
+        // in linear light. The source is cropped round its middle, which is where the shot goes.
+        float3 WithCrosshair(float3 c, float2 uv)
+        {
+            const float3 ink = float3(0.888, 0.879, 0.838);
+            float2 p = (uv - 0.5) * _CropScaleOffset.xy * float2(_Crosshair.y, 1.0) / _Crosshair.z;
+            float2 q = float2(p.x + p.y, p.x - p.y) * 0.70711;
+            float pixel = _CropScaleOffset.y * _OutSize.w / _Crosshair.z;
+            float from = _Crosshair.x, to = from + 14.0, hit = _Crosshair.w;
+            c *= 1.0 - 0.83 * Ticks(p, pixel, from, to, 2.5);
+            c = lerp(c, ink, 0.95 * Ticks(p, pixel, from, to, 1.25));
+            c *= 1.0 - 0.83 * hit * Ticks(q, pixel, 8.0, 20.0, 3.0);
+            return lerp(c, 1.0, hit * Ticks(q, pixel, 8.0, 20.0, 1.5));
+        }
         ENDCG
 
-        Pass // 0: crop + watermark
+        Pass // 0: crop, faces, crosshair, watermark
         {
             CGPROGRAM
             #pragma vertex vert
@@ -77,11 +101,7 @@ Shader "Hidden/Roomfire/ClipComposite"
                     c = lerp(c, acc.rgb / acc.a, cover);
                 }
 
-                if (_OverlayOn > 0.5)
-                {
-                    float4 o = tex2D(_Overlay, i.uv);
-                    c = lerp(c, o.rgb, o.a);
-                }
+                if (_Crosshair.x >= 0.0) c = WithCrosshair(c, i.uv);
 
                 float2 w = (top - _WatermarkRect.xy) / _WatermarkRect.zw;
                 if (all(w >= 0.0) && all(w <= 1.0))
@@ -104,7 +124,11 @@ Shader "Hidden/Roomfire/ClipComposite"
             {
                 // pixel coords with origin at the top-left of the composite
                 float2 uv = float2(pixelTopLeft.x * _OutSize.z, 1.0 - pixelTopLeft.y * _OutSize.w);
-                return tex2D(_MainTex, uv).rgb;
+                float3 c = saturate(tex2D(_MainTex, uv).rgb);
+                #ifndef UNITY_COLORSPACE_GAMMA
+                c = float3(LinearToGammaSpaceExact(c.r), LinearToGammaSpaceExact(c.g), LinearToGammaSpaceExact(c.b));
+                #endif
+                return c;
             }
 
             float LumaVideo(float3 rgb) { return (16.0 + 219.0 * dot(rgb, float3(0.2126, 0.7152, 0.0722))) / 255.0; }
@@ -118,13 +142,12 @@ Shader "Hidden/Roomfire/ClipComposite"
                 float2 px = floor(float2(i.uv.x * W, i.uv.y * H * 1.5));
                 if (px.y < H)
                 {
-                    float3 rgb = SampleTop(px + 0.5);
-                    return LumaVideo(saturate(rgb));
+                    return LumaVideo(SampleTop(px + 0.5));
                 }
                 float r = px.y - H;              // chroma row: image rows 2r, 2r+1
                 float bx = floor(px.x * 0.5) * 2.0; // chroma block column
                 float2 centre = float2(bx + 1.0, r * 2.0 + 1.0); // shared corner of the 2x2 block
-                float3 rgb = saturate(SampleTop(centre));        // bilinear = 2x2 average
+                float3 rgb = SampleTop(centre);                  // bilinear = 2x2 average
                 return fmod(px.x, 2.0) < 1.0 ? CbVideo(rgb) : CrVideo(rgb);
             }
             ENDCG

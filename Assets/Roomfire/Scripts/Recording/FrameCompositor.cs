@@ -28,12 +28,12 @@ namespace Roomfire.Recording
         private static readonly int BlurCountId = Shader.PropertyToID("_BlurCount");
         private static readonly int SoftId = Shader.PropertyToID("_Soft");
         private static readonly int SoftSizeId = Shader.PropertyToID("_SoftSize");
-        private static readonly int OverlayId = Shader.PropertyToID("_Overlay");
-        private static readonly int OverlayOnId = Shader.PropertyToID("_OverlayOn");
+        private static readonly int CrosshairId = Shader.PropertyToID("_Crosshair");
         public const int MaxBlurRects = 8;
         private readonly Vector4[] _blur = new Vector4[MaxBlurRects];
         private int _blurs;
         private RenderTexture _soft;
+        private float _crosshairGap = -1f, _crosshairUnit, _crosshairHit;
 
         private readonly Material _material;
         private readonly RenderTexture _rgba;
@@ -75,9 +75,9 @@ namespace Roomfire.Recording
             for (int i = 0; i < MaxInFlight; i++)
                 _buffers[i] = new NativeArray<byte>(bytes, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
             _onReadback = OnReadback;
+            _material.SetVector(OutSizeId, new Vector4(Width, Height, 1f / Width, 1f / Height));
             SetWatermark(layout);
             SetBlurs(null, 0);
-            SetOverlay(null);
         }
 
         public void SetWatermark(WatermarkLayout layout)
@@ -124,14 +124,18 @@ namespace Roomfire.Recording
             _material.SetInt(BlurCountId, _blurs);
         }
 
-        /// <summary>Full-frame overlay drawn under the watermark (e.g. the crosshair for Clean HUD); null for none.</summary>
-        public void SetOverlay(Texture overlay)
+        /// <summary>Draws the HUD's crosshair on the frames that follow, for footage without the HUD.</summary>
+        /// <param name="gap">From its middle to its ticks, in the HUD's units; less than 0 for none.</param>
+        /// <param name="unit">How much of the screen's height such a unit is.</param>
+        /// <param name="hit">How bright its hit mark is, 0 to 1.</param>
+        public void SetCrosshair(float gap, float unit, float hit)
         {
-            _material.SetTexture(OverlayId, overlay);
-            _material.SetFloat(OverlayOnId, overlay != null ? 1f : 0f);
+            _crosshairGap = gap;
+            _crosshairUnit = unit;
+            _crosshairHit = hit;
         }
 
-        /// <summary>Captures the finished screen (Full HUD). Call at end of frame.</summary>
+        /// <summary>Captures the finished screen (Full HUD: buttons and all). Call at end of frame.</summary>
         public void CaptureScreen(long ptsMicros)
         {
             if (!CanSubmit)
@@ -150,7 +154,7 @@ namespace Roomfire.Recording
             Submit(_screen, SystemInfo.graphicsUVStartsAtTop, ptsMicros);
         }
 
-        /// <summary>Composites any source texture (clean camera output, decoded video, a card) and reads it back.</summary>
+        /// <summary>Composites any source texture (<see cref="CleanView"/>, decoded video, a card) and reads it back.</summary>
         public void Submit(Texture source, bool flipY, long ptsMicros)
         {
             if (!CanSubmit)
@@ -159,7 +163,6 @@ namespace Roomfire.Recording
                 return;
             }
             Compose(source, flipY);
-            _material.SetVector(OutSizeId, new Vector4(Width, Height, 1f / Width, 1f / Height));
             Graphics.Blit(_rgba, _nv12, _material, 1);
 
             int slot = _head;
@@ -170,7 +173,7 @@ namespace Roomfire.Recording
             AsyncGPUReadback.RequestIntoNativeArray(ref buffer, _nv12, 0, _onReadback);
         }
 
-        /// <summary>Draws the finished frame into <see cref="Composite"/>: cropped, faces blurred, overlay and watermark on it.</summary>
+        /// <summary>Draws the finished frame into <see cref="Composite"/>: cropped, faces blurred, crosshair and watermark on it.</summary>
         public void Compose(Texture source, bool flipY)
         {
             if (_blurs > 0)
@@ -207,6 +210,7 @@ namespace Roomfire.Recording
                 : new Vector4(1f, srcAspect / dstAspect, 0f, (1f - srcAspect / dstAspect) * 0.5f);
             _material.SetVector(CropId, crop);
             _material.SetFloat(FlipId, flipY ? 1f : 0f);
+            _material.SetVector(CrosshairId, new Vector4(_crosshairGap, srcAspect, _crosshairUnit, _crosshairHit));
         }
 
         /// <summary>The composited RGBA frame of the last submit (used for previews).</summary>

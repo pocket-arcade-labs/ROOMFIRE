@@ -18,7 +18,7 @@
 
         <ui:VisualElement class="rf-share__side">
             <ui:VisualElement class="rf-share__header">
-                <ui:Label text="MATCH RECAP" class="rf-share__title" />
+                <ui:Label name="share-title" text="MATCH RECAP" class="rf-share__title" />
                 <ui:Button name="share-close" text="DONE" class="rf-share__close" />
             </ui:VisualElement>
 

@@ -6,13 +6,13 @@ using System.IO;
 using System.Text;
 using Roomfire.CameraRig;
 using Roomfire.Core;
+using Roomfire.UI;
 using Unity.Collections;
 using UnityEngine;
-using UnityEngine.Experimental.Rendering;
-using UnityEngine.Rendering;
 
 namespace Roomfire.Recording
 {
+    /// <summary>The screen as it is, or without its buttons and numbers (<see cref="CleanView"/>).</summary>
     public enum HudCapture { Full, Clean }
     public enum CreatorAudio { Game, Mic, Both }
 
@@ -23,8 +23,6 @@ namespace Roomfire.Recording
         public bool CreatorMode;
         public HudCapture Hud;
         public CreatorAudio Audio;
-
-        public static MatchRecorderOptions Highlights => new MatchRecorderOptions { CreatorMode = false, Hud = HudCapture.Full, Audio = CreatorAudio.Game };
     }
 
     public sealed class RecordedSegment
@@ -96,11 +94,12 @@ namespace Roomfire.Recording
         private const double CoverMargin = 0.1;
 
         private ArRig _rig;
+        private HudController _hud;
         private AudioTap _audio;
         private MicTap _mic;
         private FrameCompositor _compositor;
-        private RTHandle _clean;
-        private Texture2D _crosshair;
+        /// <summary>Null while the screen is recorded as it is.</summary>
+        private CleanView _view;
         private float[] _chunk;
         private byte[] _pcmBytes;
         private FileStream _pcm;
@@ -124,9 +123,10 @@ namespace Roomfire.Recording
         /// <summary>Raised after every recording that began, also when an interruption ended it; null when nothing in it can be used.</summary>
         public event Action<MatchRecording> Finished;
 
-        public void Init(ArRig rig)
+        public void Init(ArRig rig, HudController hud)
         {
             _rig = rig;
+            _hud = hud;
             var go = rig.WorldCamera.gameObject;
             if (go.GetComponent<AudioListener>() == null) go.AddComponent<AudioListener>();
             _audio = go.GetComponent<AudioTap>();
@@ -236,14 +236,7 @@ namespace Roomfire.Recording
                 else { _mic.Dispose(); _mic = null; }
             }
 
-            if (options.Hud == HudCapture.Clean && options.CreatorMode)
-            {
-                _clean = RTHandles.Alloc(UnityEngine.Screen.width, UnityEngine.Screen.height, GraphicsFormat.R8G8B8A8_SRGB, name: "CleanCapture");
-                CleanCaptureFeature.Target = _clean;
-                CleanCaptureFeature.Source = _rig.ViewModelCamera;
-                _crosshair = CrosshairOverlay.Create(w, h);
-                _compositor.SetOverlay(_crosshair);
-            }
+            if (options.Hud == HudCapture.Clean) _view = new CleanView(_rig, _hud);
 
             var config = new EncoderConfig
             {
@@ -308,15 +301,15 @@ namespace Roomfire.Recording
                 yield return _endOfFrame;
                 if (!IsRecording) break;
                 double now = Time.realtimeSinceStartupAsDouble;
-                if (now + 0.002 < _nextFrameTime) continue;
-                _nextFrameTime = Math.Max(_nextFrameTime + 1.0 / Fps, now - 0.5 / Fps);
                 long pts = (long)((now - _startTime) * 1_000_000.0);
-                if (_clean != null)
+                if (_view == null)
                 {
-                    if (CleanCaptureFeature.LastCopiedFrame != Time.frameCount) continue;
-                    _compositor.Submit(_clean.rt, false, pts);
+                    if (now + 0.002 < _nextFrameTime) continue;
+                    _compositor.CaptureScreen(pts);
                 }
-                else _compositor.CaptureScreen(pts);
+                else if (!_view.Take(_compositor, pts)) continue;
+                _nextFrameTime = Math.Max(_nextFrameTime + 1.0 / Fps, now - 0.5 / Fps);
+                _view?.Next(_nextFrameTime);
             }
         }
 
@@ -513,10 +506,8 @@ namespace Roomfire.Recording
         {
             _mic?.Dispose();
             _mic = null;
-            CleanCaptureFeature.Source = null;
-            CleanCaptureFeature.Target = null;
-            if (_clean != null) { RTHandles.Release(_clean); _clean = null; }
-            if (_crosshair != null) { Destroy(_crosshair); _crosshair = null; }
+            _view?.Dispose();
+            _view = null;
             _compositor?.Dispose();
             _compositor = null;
             ClosePcm();

@@ -27,7 +27,7 @@ namespace Roomfire.UI
         private SafeArea _safe;
         private VisualElement _root, _rendering, _preview, _targets, _progressFill, _options;
         private Image _video;
-        private Label _status, _percent, _note;
+        private Label _title, _status, _percent, _note;
         private Button _raw, _vertical, _blur;
         private VideoPlayer _player;
         private RenderTexture _previewRt;
@@ -60,6 +60,7 @@ namespace Roomfire.UI
             _targets = root.Q("share-targets");
             _progressFill = root.Q("share-progress-fill");
             _video = root.Q<Image>("share-video");
+            _title = root.Q<Label>("share-title");
             _status = root.Q<Label>("share-status");
             _percent = root.Q<Label>("share-percent");
             _note = root.Q<Label>("share-note");
@@ -219,6 +220,7 @@ namespace Roomfire.UI
             _path = null;
             _shownPercent = -1;
             SetProgress(0f);
+            _title.text = "MATCH RECAP";
             _status.text = "BUILDING YOUR RECAP";
             _rendering.RemoveFromClassList("rf-hidden");
             _preview.AddToClassList("rf-hidden");
@@ -252,6 +254,7 @@ namespace Roomfire.UI
         /// <summary>Opens straight onto a finished video (a Cam Mode clip).</summary>
         public void ShowVideo(string path, string rawMatchPath = null, IClipVersions versions = null)
         {
+            _title.text = "YOUR CLIP";
             SetVideo(path, rawMatchPath, versions);
             Open();
         }
