@@ -3,7 +3,7 @@
 
     python3 tools/art/fx/decals.py [--out DIR] [--preview DIR --textures DIR]
 
-Rows, from the top: plaster (90 mm across), hard things such as wood, tiles and plastic (44 mm), armour
+Rows, from the top: plaster (90 mm across), hard things such as wood, tiles and plastic (76 mm), armour
 steel (36 mm), scorch (600 mm). Each mark is broken the way the material breaks: cells of a Voronoi pattern
 flake off round the hit, the crater under them is faceted, cracks walk out from its rim. The game knows
 nothing about the wall it draws on, so nothing here has a colour:
@@ -32,8 +32,8 @@ CELL = 256          # px of one mark in the atlas
 OVER = 3            # carved at this many times the size
 N = CELL * OVER
 # Mark size and deepest point per row, mm. ImpactDecals.cs has the same numbers (Rows).
-SIZE_MM = (90.0, 44.0, 36.0, 600.0)
-DEPTH_MM = (15.0, 9.0, 7.0, 1.0)
+SIZE_MM = (90.0, 76.0, 36.0, 600.0)
+DEPTH_MM = (15.0, 11.0, 7.0, 1.0)
 
 
 # ------------------------------------------------------------------------------------- tools
@@ -171,13 +171,13 @@ def plaster(rng):
 
 
 def hard(rng, kind):
-    """Wood, tile, plastic: a tight hole, a chipped ring, a few longer splinters."""
+    """Wood, tile, plastic: a tight hole, a wide chipped ring, long splinters or cracks out of it."""
     size = SIZE_MM[1]
     x, y = grid(size)
     r, th = np.hypot(x, y), np.arctan2(y, x)
     px = N / size
-    reach = rng.uniform(6.6, 8.6)
-    seeds = scatter(rng, 230, size * 0.5, 0.75)
+    reach = rng.uniform(11.0, 14.5)
+    seeds = scatter(rng, 300, size * 0.5, 0.75)
     # Splinters: the pattern is drawn out along a grain direction on half of the marks.
     draw = 2.3 if kind % 2 else 1.25
     g = rng.uniform(0, math.pi)
@@ -195,8 +195,8 @@ def hard(rng, kind):
     facets = level[f_idx] + tilt[f_idx, 0] * (u / draw - f_seeds[f_idx, 0]) + tilt[f_idx, 1] * (v - f_seeds[f_idx, 1])
     bowl = np.clip(1 - r / (reach * 1.05), 0, 1)
     fibre = noise(rng, 1.2 * px, 3) if draw < 2 else blur(noise(rng, 1.0 * px, 2), 0.3)
-    depth = 0.45 + 0.16 * fibre + facets * 0.7 + bowl * 2.4
-    hole_r = rng.uniform(3.2, 3.8) * (1 + 0.12 * around(rng, th, 7))
+    depth = 0.45 + 0.18 * fibre + facets * 0.8 + bowl * 3.4
+    hole_r = rng.uniform(3.6, 4.3) * (1 + 0.12 * around(rng, th, 7))
     hole = edge(hole_r - r, 0.7)
     depth = np.maximum(depth, 0.22) * (1 - hole) + hole * DEPTH_MM[1]
     depth *= chipped
@@ -204,9 +204,9 @@ def hard(rng, kind):
     heave = np.exp(-((r - reach * 1.12) / 2.0) ** 2) * 0.22 * (1 + 0.8 * around(rng, th, 6))
     depth -= heave * (1 - chipped)
     cracks = np.zeros_like(r)
-    for k in range(rng.integers(3, 6)):
+    for k in range(rng.integers(5, 8)):
         a = rng.uniform(0, 2 * math.pi) if draw < 2 else g + math.pi * rng.integers(0, 2) + rng.normal(0, 0.2)
-        cracks = np.maximum(cracks, crack(rng, x, y, (reach * 0.8 * math.cos(a), reach * 0.8 * math.sin(a)), a, rng.uniform(5, 10), rng.uniform(0.14, 0.22)))
+        cracks = np.maximum(cracks, crack(rng, x, y, (reach * 0.8 * math.cos(a), reach * 0.8 * math.sin(a)), a, rng.uniform(10, 21), rng.uniform(0.20, 0.34)))
     cracks *= 1 - chipped
     depth += cracks * 0.3
     dust = np.clip(np.exp(-(r / (reach * 1.5)) ** 2) * 0.22 * (0.8 + 0.9 * noise(rng, 3 * px, 5)), 0, 0.3)
@@ -416,7 +416,7 @@ def preview(mask, normal, folder, textures):
                 tint = np.array([1.0, 0.985, 0.955]) * 0.65 + est / grey * 0.35
                 under = tint * min(np.clip(0.62 * 0.95, grey * 1.4, grey * 2.2), 0.92)
             elif row == 1:
-                under = est * 1.05 + (grey * 0.45 + 0.03) * np.array([1.0, 0.95, 0.88])
+                under = est * 1.05 + (grey * 0.62 + 0.035) * np.array([1.0, 0.95, 0.88])  # ImpactFx.Under
             else:
                 under = np.array([0.40, 0.39, 0.37]) * 0.62
             rng = np.random.default_rng(int(px_per_mm * 10) + row)

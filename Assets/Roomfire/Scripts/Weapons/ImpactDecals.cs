@@ -24,8 +24,8 @@ namespace Roomfire.Weapons
         public const float FadeSeconds = 2f;
 
         /// <summary>Width of a mark and its deepest point per <see cref="MarkKind"/>, metres: SIZE_MM and DEPTH_MM of decals.py.</summary>
-        private static readonly float[] Sizes = { 0.090f, 0.044f, 0.036f, 0.600f };
-        private static readonly float[] Depths = { 0.015f, 0.009f, 0.007f, 0.001f };
+        private static readonly float[] Sizes = { 0.090f, 0.076f, 0.036f, 0.600f };
+        private static readonly float[] Depths = { 0.015f, 0.011f, 0.007f, 0.001f };
         private const int Columns = 4;
         private const float Cell = 0.25f;
         /// <summary>Off the surface, so it is not fought over by a surface that is drawn (drones, the editor's room).</summary>

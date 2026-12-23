@@ -7,6 +7,8 @@
      target Android ignores any other app's landscape lock on tablets and foldables.
   3. The app asks only for the permissions the store forms explain (docs/store/forms.md). A library that
      brings another one fails here, so the forms and the privacy policy never fall behind the build.
+  4. It does not require ARCore's depth: Google Play would hide the game from every phone without it, and
+     the game plays without it (DECISIONS 154).
 
 An AAB's manifest is in another format, so of an AAB only the libraries are checked; test builds are APKs.
 No tools and no packages needed. Usage: store_checks.py <build folder or file>. Exit code 1 on any failure.
@@ -30,6 +32,8 @@ PERMISSIONS = {
     "android.permission.ACCESS_NETWORK_STATE": "which network the room's phones are on; whether there is one, for the same two",
     "com.pocketarcade.roomfire.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": "AndroidX, inside the app only",
 }
+
+OPTIONAL = {"com.google.ar.core.depth"}
 
 
 def libraries(path):
@@ -119,6 +123,11 @@ def check(path):
                 bad.append("the app is debuggable")
             if a.get("appCategory") not in (0, "game"):
                 bad.append(f"appCategory is {a.get('appCategory')}, not game: Android 16 would turn it to portrait on large screens")
+        elif tag == "uses-feature" and a.get("name"):
+            needed = a.get("required", True) is True
+            print(f"  feature {a['name']}: {'required' if needed else 'optional'}")
+            if needed and a["name"] in OPTIONAL:
+                bad.append(f"requires {a['name']}: Google Play would hide the game from phones without it")
     for p in sorted({a.get("name", "?") for tag, a in parts if tag.startswith("uses-permission")}):
         print(f"  permission {p}: {PERMISSIONS.get(p, 'NOT EXPLAINED')}")
         if p not in PERMISSIONS:

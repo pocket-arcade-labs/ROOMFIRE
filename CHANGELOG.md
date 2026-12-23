@@ -279,6 +279,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- Hits on the floor and on furniture can be seen: a chipped crater with cracks, and as much
+  dust and as many splinters as on a wall.
 - The Play Store will offer the game to every ARCore phone, also to those that do not measure
   depth; the game works without it.
 - An Android phone reads the code of a friend's room, and both phones find the sync code

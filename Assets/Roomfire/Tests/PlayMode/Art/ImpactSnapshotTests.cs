@@ -75,8 +75,10 @@ namespace Roomfire.Tests.Art
             Aim(new Vector3(0f, 1.3f, 0.7f), new Vector3(0.05f, 0f, 1.9f));
             See();
             for (int i = 0; i < 4; i++) Fire(WeaponCatalog.CorvinRifle, new Vector3(-0.2f + 0.14f * i, 0f, 1.8f + 0.11f * (i % 2)), 1, 0f);
-            yield return Run(1f);
+            yield return Run(0.12f);
             Capture("impact_6_floor.png");
+            yield return Run(1.6f);
+            Capture("impact_6_floor_after.png");
             Assert.AreEqual(15, _marks.Count);
             _fx.Clear();
             Assert.AreEqual(0, _marks.Count);

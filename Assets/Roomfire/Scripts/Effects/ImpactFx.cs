@@ -242,9 +242,9 @@ namespace Roomfire.Effects
                 Vector3 way = i == 0 ? p.Normal * 0.9f + back * 0.25f : p.Normal * 0.45f + side * 0.75f + Vector3.up * 0.15f;
                 float size = (i == 0 ? Random.Range(0.36f, 0.46f) : Random.Range(0.24f, 0.34f)) * Mathf.Lerp(0.8f, scale, 0.7f);
                 Puff(p.Point + p.Normal * (size * 0.16f), way * Random.Range(0.8f, 1.15f), size,
-                     Random.Range(0.9f, 1.3f), dust, (plaster ? 0.55f : 0.45f) * (i == 0 ? 1f : 0.7f));
+                     Random.Range(0.9f, 1.3f), dust, 0.55f * (i == 0 ? 1f : 0.7f));
             }
-            int chips = Mathf.RoundToInt((plaster ? 8 : 5) * (share < 1f ? 0.45f : 1f));
+            int chips = Mathf.RoundToInt(8 * (share < 1f ? 0.45f : 1f));
             for (int i = 0; i < chips; i++)
             {
                 Vector3 way = (p.Normal + back * 0.3f + Random.insideUnitSphere * 0.85f).normalized * Random.Range(0.7f, 2.7f);
@@ -324,10 +324,10 @@ namespace Roomfire.Effects
             return tint * Mathf.Min(Mathf.Clamp(white * 0.95f, grey * 1.4f, grey * 2.2f), 0.92f);
         }
 
-        /// <summary>What shows under the surface of a thing: its own colour, paler (fresh wood, torn cloth, chipped board).</summary>
+        /// <summary>What shows under the surface of a thing: its own colour, paler (fresh wood, torn cloth, chipped tile).</summary>
         public static Vector3 Under(Vector3 wall)
         {
-            float pale = RoomColour.Luminance(wall) * 0.45f + 0.03f;
+            float pale = RoomColour.Luminance(wall) * 0.62f + 0.035f;
             return wall * 1.05f + new Vector3(pale, pale * 0.95f, pale * 0.88f);
         }
 

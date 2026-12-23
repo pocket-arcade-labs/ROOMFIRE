@@ -4404,3 +4404,14 @@ Format: date — decision — why.
      The game uses it only to find a sofa or a cupboard that a shot meets; without it the
      scanned planes answer (`SurfaceProbe`). `ProjectSetup.DepthIsOptional` says so. An APK
      installed by hand was never affected.
+     - `tools/ci/store_checks.py` lists what every Android build asks of a phone and fails if
+       depth is required again (2026-12-23).
+
+155. **2026-12-23 — A hit on the floor or on furniture shows.** Until now it left a hole half as
+     wide as one in plaster, and the only sign of it was the dust. The mark on hard surfaces is
+     76 mm wide (44 before): a chipped crater of 11 to 15 mm round a deep hole, with five to
+     seven cracks. What shows under the surface is paler (0.62 of the surface's own light, 0.45
+     before), and the dust and chips are as many as on plaster.
+     - The marks on plaster and steel, and the scorch, are unchanged.
+     - The engine's test takes the floor's picture while the dust stands and again after it;
+       before, it looked only when the dust had gone.
