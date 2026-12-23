@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Starts the game's APK on a virtual Android phone and walks through its first screens (phone.yml, DECISIONS 161).
+"""Starts the game's APK on a virtual Android phone and walks through its menus (phone.yml, DECISIONS 161 and 162).
 
 The Unity tests play the game inside the editor. This starts the very APK a player installs: the built code,
-the packed files, the Android side, and a GPU that offers no more than Vulkan promises. The phone has no AR, so
-the room itself can not be tested here. It fails when the app does not install or start, closes by itself, logs
-any error, or when a press leads to no new screen.
+the packed files, the Android side, a GPU that offers no more than it must, a screen with a camera hole. The phone
+has no AR service, so the room itself can not be tested here; what the game says then, can. It fails when the app
+does not install or start, closes by itself, logs an error, leaves for another app, or when a press leads nowhere.
 
 Every picture goes to the job's log, as the test pictures do; tools/ui/fetch_snapshots.py --job <id> gets them out.
-Usage: virtual_phone.py <apk> [vulkan|gles30], with adb on the path and one phone attached. No packages needed.
+Usage: virtual_phone.py <apk>, with adb on the path and one phone attached. No packages needed.
 """
 import base64
 import re
@@ -20,8 +20,12 @@ PACKAGE = "com.pocketarcade.roomfire"
 ACTIVITY = PACKAGE + "/com.unity3d.player.UnityPlayerGameActivity"
 STARTED = "Boot report after start-up"
 FATAL = re.compile(r"FATAL EXCEPTION|Fatal signal|\*\*\* \*\*\* \*\*\*|CHECK failed|Force finishing activity")
+# The one error a build that is right logs here: the AR package's own, when its session finds no AR service.
+NO_AR = re.compile(r"SessionSubsystem failed to start\. Disabling")
 FRAME = re.compile(r"^\s*(at )?[\w.<>`/+|]+[:.][\w.<>`|]+\s*\(.*\)|^\[ line|^\(Filename")
 CHUNK = 8000
+LEADS = 0.02  # a press that changes less of the screen leads nowhere
+START = 420  # seconds: it needs about 260 here, most of them for the shaders
 
 
 class Failed(Exception):
@@ -40,25 +44,41 @@ def log(*filters):
     return adb("logcat", "-d", "-v", "time", *filters).decode("utf-8", "replace")
 
 
+def look():
+    """The screen now: its size, and its brightness, one pixel in 16."""
+    raw = adb("exec-out", "screencap")
+    w, h = struct.unpack_from("<II", raw)
+    px = raw[len(raw) - w * h * 4:]
+    return w, h, [(px[i] * 2 + px[i + 1] * 5 + px[i + 2]) >> 3 for y in range(0, h, 4) for i in range(y * w * 4, (y + 1) * w * 4, 16)]
+
+
 def picture(name):
-    """The screen as a PNG, into the log in the test pictures' format; returns its brightness, one pixel in 16."""
+    """The screen as a PNG, into the log in the test pictures' format."""
     png = adb("exec-out", "screencap", "-p")
     text = base64.b64encode(png).decode()
     print(f"RFSNAP1 BEGIN {name}.png {len(text)} {len(png)}")
     for n, at in enumerate(range(0, len(text), CHUNK), 1):
         print(f"RFSNAP1 {n:04d} {text[at:at + CHUNK]}")
-    print(f"RFSNAP1 END {name}.png")
-    raw = adb("exec-out", "screencap")
-    w, h = struct.unpack_from("<II", raw)
-    px = raw[len(raw) - w * h * 4:]
-    lums = [(px[i] * 2 + px[i + 1] * 5 + px[i + 2]) >> 3 for y in range(0, h, 4) for i in range(y * w * 4, (y + 1) * w * 4, 16)]
-    print(f"{name}: {w}x{h}, light {sum(v > 140 for v in lums) / len(lums):.2%}, darkest {min(lums)}, lightest {max(lums)}", flush=True)
-    return lums
+    print(f"RFSNAP1 END {name}.png", flush=True)
 
 
 def changed(before, after):
-    """How much of the screen is not what it was."""
-    return sum(abs(a - b) > 16 for a, b in zip(before, after)) / len(after)
+    """How much of the screen is not what it was; all of it when it was turned."""
+    if before[:2] != after[:2]:
+        return 1.0
+    return sum(abs(a - b) > 16 for a, b in zip(before[2], after[2])) / len(after[2])
+
+
+def settled(last, most=20):
+    """The screen once it is another one than before and stands still, or as it is after so many seconds. This GPU
+    needs up to a second for a frame."""
+    t0, now = time.time(), look()
+    while time.time() - t0 < most:
+        time.sleep(1)
+        before, now = now, look()
+        if changed(last, now) >= LEADS and changed(before, now) < 0.002:
+            break
+    return now
 
 
 def gpu():
@@ -99,15 +119,18 @@ def alive(pid, when):
     now = shell("pidof", PACKAGE)
     if now != pid:
         raise Failed(f"the game closed by itself {when} (process {pid}, now {now or 'none'})")
+    front = re.findall(r"mCurrentFocus=Window\{\S+ \S+ ([^\s/}]+)", shell("dumpsys", "window"))
+    if front and front[-1] != PACKAGE:
+        raise Failed(f"{front[-1]} is in front of the game {when}")
 
 
-def start(graphics):
+def start():
     """Starts the game and waits for its own start-up report; returns the process and the report."""
     adb("logcat", "-G", "8M")
     adb("logcat", "-c")
-    print(shell("am", "start", "-W", "-n", ACTIVITY, "-e", "unity", "-force-" + graphics), flush=True)
+    print(shell("am", "start", "-W", "-n", ACTIVITY), flush=True)
     t0, pid = time.time(), ""
-    while time.time() - t0 < 300:
+    while time.time() - t0 < START:
         time.sleep(3)
         now = shell("pidof", PACKAGE)
         pid = pid or now
@@ -119,12 +142,13 @@ def start(graphics):
         if pid and now != pid:
             print(f"== everything process {pid} said\n" + "\n".join(line[-260:] for line in log("--pid=" + pid).splitlines()[-70:]), flush=True)
             raise Failed("the game closed by itself while it started")
-    raise Failed("no start-up report in 300 seconds")
+    raise Failed(f"no start-up report in {START} seconds")
 
 
 # What to press, where, and the picture it should lead to (none: part of the next step). The places are those of
 # the menu pictures of the engine tests, which are drawn in this phone's shape.
 WALK = [
+    ("DON'T RECORD", 0.905, 0.630, None),
     ("I UNDERSTAND", 0.870, 0.868, "home"),
     ("the settings button", 0.958, 0.088, "settings"),
     ("the way back", 0.042, 0.090, "home_again"),
@@ -139,7 +163,13 @@ WALK = [
     ("BACK", None, None, "leave"),
     ("LEAVE", 0.600, 0.590, None),
     ("BACK", None, None, "home_after"),
+    # There is no AR service: Google's own window offers it, the game says why no room is seen, and asks again.
     ("CAM MODE", 0.755, 0.823, "cam"),
+    ("BACK", None, None, "cam_without_ar"),
+    ("the pause button", 0.954, 0.099, "cam_menu"),
+    ("LEAVE", 0.230, 0.382, "cam_leave"),
+    ("LEAVE", 0.600, 0.590, "home_last"),
+    ("CAM MODE", 0.755, 0.823, "cam_again"),
 ]
 
 
@@ -147,42 +177,31 @@ def walk(pid, report):
     """Through the menus and into Cam Mode; returns what was wrong, so that every picture is taken all the same."""
     print("== the game's own start-up report")
     print("\n".join(line.split("): ", 1)[-1][:200] for line in report.splitlines()[:24]), flush=True)
-    for line in [line for line in log("-s", "Unity", "vulkan").splitlines() if "ulkan" in line][:6]:
-        print(line[-220:])
     sides = hole()
     print("the camera hole's strips:", sides, flush=True)
-    wrong, last = [], picture("phone_01_first")
-
-    # The first screen asks whether to record before it lets anyone on. The answer lights the way on, so where a
-    # taller list has pushed the question down it is looked for, from the end of the list up.
-    shell("input", "swipe", "1000", "700", "1000", "250", "600")
-    time.sleep(2)
-    for y in (0.60, 0.56, 0.64, 0.52):
-        press(0.905, y, sides)
-        time.sleep(2)
-        now = picture(f"phone_01_answer_{y * 100:.0f}")
-        share, last = changed(last, now), now
-        print(f"DON'T RECORD at {y}: {share:.1%} of the screen changed", flush=True)
-        if share >= 0.02:
-            break
-    else:
-        wrong.append("DON'T RECORD is not where it should be")
-
+    wrong, last = [], look()
+    picture("phone_01_first")
     for n, (what, x, y, to) in enumerate(WALK, 2):
-        if x is None:
-            shell("input", "keyevent", "KEYCODE_BACK")
-        else:
-            press(x, y, sides)
-        time.sleep(3 if to else 1.5)
+        # A second time if need be, and said so: at a frame a second a touch can get lost.
+        for time_no in (1, 2):
+            if x is None:
+                shell("input", "keyevent", "KEYCODE_BACK")
+            else:
+                press(x, y, sides)
+            if not to:
+                time.sleep(4)
+                break
+            now = settled(last)
+            share = changed(last, now)
+            print(f"{what}, press {time_no}: {share:.1%} of the screen changed", flush=True)
+            if share >= LEADS:
+                break
+        if to:
+            picture(f"phone_{n:02d}_{to}")
+            last = now
+            if share < LEADS:
+                wrong.append(f"{what} leads nowhere")
         alive(pid, "after " + what)
-        if not to:
-            continue
-        now = picture(f"phone_{n:02d}_{to}")
-        share = changed(last, now)
-        print(f"{what}: {share:.1%} of the screen changed", flush=True)
-        if share < 0.02:
-            wrong.append(f"{what} leads nowhere")
-        last = now
     return wrong + errors()
 
 
@@ -191,7 +210,7 @@ def errors():
     lines = [line.split("): ", 1)[-1] for line in log("Unity:E", "*:S").splitlines() if "): " in line]
     kinds = {}
     for line in lines:
-        if line.strip() and not FRAME.search(line):
+        if line.strip() and not FRAME.search(line) and not NO_AR.search(line):
             kinds[line] = kinds.get(line, 0) + 1
     for line, n in list(kinds.items())[:20]:
         print(f"error, {n} times: {line[:240]}")
@@ -207,12 +226,12 @@ def main():
             raise Failed("the APK does not install")
         shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
         gpu()
-        pid, report = start(sys.argv[2] if len(sys.argv) > 2 else "vulkan")
+        pid, report = start()
         wrong = walk(pid, report)
         wrong += ["the log has a crash: " + line[-200:] for line in log().splitlines() if FATAL.search(line)][:1]
         if wrong:
             raise Failed("; ".join(wrong))
-        print("OK: the game starts and its first screens work")
+        print("OK: the game starts and its menus work")
     except Failed as e:
         show_log()
         print(f"::error::{e}")

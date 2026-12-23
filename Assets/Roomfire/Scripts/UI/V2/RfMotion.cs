@@ -272,7 +272,10 @@ namespace Roomfire.UI.V2
             if (e == null || e.panel == null) { apply(); return; }
             foreach (var src in also == null ? new[] { e } : new[] { e, also })
             {
-                if (src.resolvedStyle.display == DisplayStyle.None || src.parent == null) continue;
+                // The element it really lies in: a control's own part has the control for a parent, and what is added to
+                // that lands in its content container (the old title stood outside the band, at its end).
+                var box = src.hierarchy.parent;
+                if (src.resolvedStyle.display == DisplayStyle.None || box == null) continue;
                 var live = Ghosts.GetOrCreateValue(src);
                 live.RemoveAll(x => x.parent == null);
                 // New words not yet seen (still waiting for the old to go): the ghost on screen is still right.
@@ -283,14 +286,14 @@ namespace Roomfire.UI.V2
                 g.style.position = Position.Absolute;
                 // From world space, so a pressed (scaled) or translated button still gets its ghost exactly
                 // over the old labels; absolute offsets start inside the parent's border.
-                var at = src.parent.WorldToLocal(src.worldBound.position);
-                g.style.left = at.x - src.parent.resolvedStyle.borderLeftWidth;
-                g.style.top = at.y - src.parent.resolvedStyle.borderTopWidth;
+                var at = box.WorldToLocal(src.worldBound.position);
+                g.style.left = at.x - box.resolvedStyle.borderLeftWidth;
+                g.style.top = at.y - box.resolvedStyle.borderTopWidth;
                 g.style.width = src.layout.width;
                 g.style.height = src.layout.height;
                 g.style.marginLeft = g.style.marginTop = g.style.marginRight = g.style.marginBottom = 0;
                 g.pickingMode = PickingMode.Ignore;
-                src.parent.Add(g);
+                box.hierarchy.Add(g);
                 live.Add(g);
                 var gg = g;
                 Hide(gg, RfMove.TextOut, () => gg.RemoveFromHierarchy());

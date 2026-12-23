@@ -1,9 +1,11 @@
 name: Virtual phone
 
-# Starts a device build's APK on an Android emulator and walks through its first screens, with a picture of
-# each in the log (tools/ci/virtual_phone.py, DECISIONS 161). build.yml calls it for its own APK; a push whose
+# Starts a device build's APK on an Android emulator and walks through its menus, with a picture of each in
+# the log (tools/ci/virtual_phone.py, DECISIONS 161 and 162). build.yml calls it for its own APK; a push whose
 # head commit message has [phone-test] tries the newest APK there is, without building one.
 # Android 15 or newer only: the older images' translation from ARM stops at an instruction the engine uses.
+# Not "-gpu swiftshader": it finds no letter's texture and draws grey boxes. The game takes OpenGL ES here,
+# whatever it is told; its Vulkan side is seen on real phones only.
 on:
   workflow_call:
     inputs:
@@ -20,15 +22,10 @@ permissions:
 
 jobs:
   start:
-    name: Starts on a virtual phone (${{ matrix.graphics }}, ${{ matrix.gpu }})
+    name: Starts on a virtual phone
     if: inputs.run_id != '' || contains(github.event.head_commit.message, '[phone-test]')
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        graphics: [vulkan, gles30]
-        gpu: [swangle, lavapipe]
     env:
       IMAGE: system-images;android-36;google_apis;x86_64
     steps:
@@ -58,7 +55,7 @@ jobs:
           printf 'hw.ramSize=6144\ndisk.dataPartition.size=6G\nhw.keyboard=yes\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -noaudio -no-boot-anim -no-snapshot \
-            -gpu ${{ matrix.gpu }} -camera-back emulated -qemu -cpu host > emulator.log 2>&1 &
+            -gpu swangle -camera-back emulated -qemu -cpu host > emulator.log 2>&1 &
       - name: Wait for it
         run: |
           for _ in $(seq 100); do
@@ -70,7 +67,7 @@ jobs:
           adb shell wm size 1080x2340
           adb shell svc power stayon true
       - name: The game
-        run: python3 tools/ci/virtual_phone.py "$(find apk -name '*.apk' | head -1)" ${{ matrix.graphics }}
+        run: python3 tools/ci/virtual_phone.py "$(find apk -name '*.apk' | head -1)"
       - name: The emulator's own log
         if: failure()
         run: tail -80 emulator.log

@@ -85,14 +85,19 @@ namespace Roomfire.UI.V2
             get => _eyebrowText;
             set
             {
-                _eyebrowText = UiText.Keep(UiText.Caps(value)) ?? "";
+                _eyebrowText = Line(value);
                 _eyebrow.text = _eyebrowText;
                 RfDom.Show(_eyebrow, !string.IsNullOrEmpty(value));
                 FitEyebrow();
             }
         }
         private string _eyebrowText = "";
-        [UxmlAttribute("title")] public string Title { get => _title.text; set => _title.text = UiText.Keep(UiText.Caps(value)); }
+        [UxmlAttribute("title")] public string Title { get => _title.text; set => _title.text = Line(value); }
+
+        private static string Line(string words) => UiText.Keep(UiText.Caps(words)) ?? "";
+
+        /// <summary>Whether it says this already, as it writes it: in capitals, and with words that stay together joined.</summary>
+        public bool Says(string eyebrow, string title) => _eyebrowText == Line(eyebrow) && _title.text == Line(title);
         [UxmlAttribute("nav")]
         public RfNav Nav
         {

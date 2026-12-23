@@ -4527,3 +4527,26 @@ Format: date — decision — why.
        an instruction the engine uses (12 and 14), or takes no ARM app at all (13).
      - One test run of today ended in a crash of the software graphics driver under the editor, while it drew
        a menu; the same code had passed an hour before. Noted, in case it comes back.
+
+162. **2026-12-23 — What the virtual phone showed next: letters, a camera hole, a title that jumped.**
+     - **Letters as grey boxes were the emulator's fault.** On its old software graphics (`swiftshader`)
+       every letter of the menus was a grey box: a letter finds its texture by a number, and there none
+       matched. The same APK draws every letter on the newer ones (`swangle`, `lavapipe`). `phone.yml` uses
+       `swangle`; the game takes about four minutes to start there instead of one.
+     - The emulator gives the game OpenGL ES whatever it is told, so one run does instead of two. The
+       game's Vulkan side is seen on real phones only.
+     - **The first screen fell into one column beside a camera hole.** Two columns of 50% come out wider than
+       their row at some widths, by a rounding, and the second wraps. The question about recording then lay
+       below the edge while the only button waited for its answer. The columns take 49.5%, the lobby's
+       players 49.9%. A press on a primary that waits lets its screen bring the reason into view
+       (`OnPrimaryRefused`). `RfShell.SafeArea` lets the tests keep a hole's strip free; they go through
+       every menu once more with it.
+     - **Google's AR service.** Phones without it, or with an old one, were told on the first screen, on top
+       of the safety notices, and a refused installation was final until a restart: the AR package switches
+       its session off when it can not start. Opening a camera mode has Google's window offer it, so
+       nothing is said before that; `ArRig.StartSession` starts a session that switched itself off anew.
+     - **A title jumped out of its band whenever it changed**, on every phone. The old words fade out in a copy
+       laid over the new ones, and that copy was added to the band's buttons, at its right end. Titles of
+       three words and more also faded on every refresh of their screen: the words that stay together were
+       not counted when old and new were compared. Pictures at rest never show this, so
+       `TheMenusInMotion` prints six moments of each kind of change.

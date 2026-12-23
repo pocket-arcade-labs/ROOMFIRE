@@ -187,6 +187,89 @@ namespace Roomfire.Tests.UiV2
         }
 
         [UnityTest]
+        public IEnumerator ATitleFadesOnlyWhenItsWordsChangeAndWhereItStands()
+        {
+            yield return Open(UiV2SnapshotTests.Sizes[0]);
+            _menu.Show(RfMenu.Safety);
+            yield return Settle();
+            var band = _menu.Shell.TopBand;
+            List<VisualElement> Titles() => band.Query(className: "rf-topband__titles").ToList();
+            _menu.Refresh();
+            Assert.AreEqual(1, Titles().Count, "the same words again: nothing fades");
+            _menu.Show(RfMenu.Friends);
+            var both = Titles();
+            Assert.AreEqual(2, both.Count, "the old title fades out");
+            Assert.AreSame(both[0].hierarchy.parent, both[1].hierarchy.parent, "over the new one, not among the buttons at the band's end");
+            Assert.AreEqual(both[0].layout.xMin, both[1].style.left.value.value, 4f); // less the band's border
+            yield return Settle();
+            Assert.AreEqual(1, Titles().Count);
+        }
+
+        /// <summary>
+        /// For the eye: six moments of the first third of a second after each kind of change. Pictures at rest never
+        /// show what happens between them (DECISIONS 162).
+        /// </summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TheMenusInMotion()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("nothing is drawn here");
+            var size = new Vector2Int(1170, 540);
+            yield return Open(size);
+            _menu.Show(RfMenu.Safety);
+            yield return Settle();
+            yield return Strip("answer", size, () => _menu.Shell.Current.Q<RfSegmented>().Select(1, true));
+            yield return Strip("to_home", size, () => _menu.Show(RfMenu.Home));
+            yield return Strip("to_armoury", size, () => _menu.Shell.Push(RfMenu.Armoury));
+            yield return Strip("back", size, () => _menu.Shell.Pop());
+            yield return Strip("to_lobby", size, () => _menu.Show(RfMenu.Lobby));
+            yield return Strip("a_player_leaves", size, () => { _menu.State.Players.RemoveAt(3); _menu.Refresh(); });
+            yield return Strip("to_modes", size, () => _menu.Shell.Push(RfMenu.Modes));
+            yield return Strip("a_line_over_it", size, () => _menu.Toast(RfStrings.Get("bases.too_close")));
+            _menu.Show(RfMenu.Pause);
+            yield return Settle();
+            yield return Strip("a_question", size, () => UiV2ShellTests.Tap(
+                _menu.Shell.Current.Query<RfButton>().Where(b => b.Text == RfStrings.Get("pause.leave")).First()));
+        }
+
+        private IEnumerator Strip(string id, Vector2Int size, System.Action change)
+        {
+            const int Across = 3, Down = 2;
+            const float Seconds = 0.36f;
+            var frames = new List<Color32[]>();
+            var tex = new Texture2D(size.x, size.y, TextureFormat.RGBA32, false);
+            float start = Time.realtimeSinceStartup;
+            change();
+            while (Time.realtimeSinceStartup - start < Seconds || frames.Count < 2)
+            {
+                yield return null;
+                var prev = RenderTexture.active;
+                RenderTexture.active = _rt;
+                tex.ReadPixels(new Rect(0, 0, size.x, size.y), 0, 0);
+                RenderTexture.active = prev;
+                frames.Add(tex.GetPixels32());
+            }
+            int w = size.x / 2, h = size.y / 2;
+            var sheet = new Color32[w * Across * h * Down];
+            for (int k = 0; k < Across * Down; k++)
+            {
+                var from = frames[k * (frames.Count - 1) / (Across * Down - 1)];
+                int left = k % Across * w, bottom = (Down - 1 - k / Across) * h;
+                for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    sheet[(bottom + y) * w * Across + left + x] = from[y * 2 * size.x + x * 2];
+            }
+            Object.Destroy(tex);
+            var strip = new Texture2D(w * Across, h * Down, TextureFormat.RGBA32, false);
+            strip.SetPixels32(sheet);
+            var stack = Application.GetStackTraceLogType(LogType.Log);
+            Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
+            UiV2SnapshotTests.Print("motion_" + id + ".png", strip.EncodeToPNG());
+            Application.SetStackTraceLogType(LogType.Log, stack);
+            Object.Destroy(strip);
+            yield return Settle();
+        }
+
+        [UnityTest]
         public IEnumerator RecordingIsAnsweredBeforeAnythingElse()
         {
             yield return Open(UiV2SnapshotTests.Sizes[0]);

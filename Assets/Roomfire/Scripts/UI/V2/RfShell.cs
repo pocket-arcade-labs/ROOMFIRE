@@ -473,8 +473,7 @@ namespace Roomfire.UI.V2
             if (band)
             {
                 TopBand.Nav = s.Nav;
-                bool same = TopBand.Eyebrow == UiText.Caps(s.Eyebrow ?? "") && TopBand.Title == UiText.Caps(s.Title);
-                if (!same) RfMotion.Crossfade(bandWasShown ? TopBand.Q(className: "rf-topband__titles") : null, () =>
+                if (!TopBand.Says(s.Eyebrow, s.Title)) RfMotion.Crossfade(bandWasShown ? TopBand.Q(className: "rf-topband__titles") : null, () =>
                 {
                     TopBand.Eyebrow = s.Eyebrow;
                     TopBand.Title = s.Title;
