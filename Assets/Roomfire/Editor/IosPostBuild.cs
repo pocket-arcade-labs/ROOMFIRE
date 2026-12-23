@@ -32,8 +32,12 @@ namespace Roomfire.EditorTools
             proj.AddFrameworkToProject(framework, "CoreMedia.framework", false);
             proj.AddFrameworkToProject(framework, "CoreVideo.framework", false);
             proj.AddFrameworkToProject(framework, "Vision.framework", false);
+            // Unity switches Objective-C exceptions off; the recorder catches those of the video writer.
+            proj.SetBuildProperty(framework, "GCC_ENABLE_OBJC_EXCEPTIONS", "YES");
             Signing(proj, framework);
             proj.WriteToFile(projPath);
+            // PlayerSettings says iPhone only; one of the project's targets still lists the iPad.
+            File.WriteAllText(projPath, File.ReadAllText(projPath).Replace("TARGETED_DEVICE_FAMILY = \"1,2\"", "TARGETED_DEVICE_FAMILY = 1"));
 
             string plistPath = Path.Combine(path, "Info.plist");
             var plist = new PlistDocument();
