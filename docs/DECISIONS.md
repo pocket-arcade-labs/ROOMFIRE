@@ -4730,3 +4730,4 @@ Format: date — decision — why.
        was there three times. It is there once now, and again only after the player has deleted it. If it cannot be copied (no
        storage left), the share screen says so; before, the button did nothing.
      - The walk on the virtual phone also saves a clip, opens the phone's share sheet and makes a copy with blurred faces.
+       `[phone-test clips]` in a commit message tries only that much, with the newest APK.
