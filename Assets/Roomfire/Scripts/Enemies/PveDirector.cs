@@ -53,7 +53,7 @@ namespace Roomfire.Enemies
 
             _poolRoot = new GameObject("PvE").transform;
             _poolRoot.SetParent(transform, false);
-            _ctx = new PveContext { PlayerCamera = rig.WorldCamera.transform, Fx = fx, Debris = fx.Debris };
+            _ctx = new PveContext { PlayerCamera = rig.WorldCamera.transform, Fx = fx, Debris = fx.Debris, Walls = scanner.Walls };
             _ctx.Projectiles = ProjectilePool.Create(_poolRoot, _ctx);
             _ctx.OnKilled = OnEnemyKilled;
             _ctx.OnPlayerDamaged = OnPlayerDamaged;

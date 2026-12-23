@@ -183,7 +183,7 @@ namespace Roomfire.Enemies
         {
             if (!IsAlive) return;
             Break(transform.position, Vector3.down, 0.9f);
-            Play("powerdown");
+            _ctx.Fx.Sounds.At("powerdown", transform.position); // the run's end takes the drone away in this same frame, and its own voice with it
         }
 
         /// <summary>Removes without scoring (run reset).</summary>
@@ -311,6 +311,7 @@ namespace Roomfire.Enemies
             if (!_winding) _orbitAngle += _orbitDir * (_stats.MoveSpeed / Definition.OrbitRadius) * dt;
 
             Vector3 goal = feet + new Vector3(Mathf.Sin(_orbitAngle), 0f, Mathf.Cos(_orbitAngle)) * Definition.OrbitRadius;
+            goal = _ctx.InRoom(feet, goal, Definition.Radius + 0.2f);
             goal.y = _ctx.FloorY + Definition.BodyHeight + Mathf.Sin(_stateTime * 1.7f) * 0.06f;
             Vector3 pos = Vector3.MoveTowards(transform.position, goal, _stats.MoveSpeed * 1.4f * dt);
             pos += _ctx.Separation(this) * dt;

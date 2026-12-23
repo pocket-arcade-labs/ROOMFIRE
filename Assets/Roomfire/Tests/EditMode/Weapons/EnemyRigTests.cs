@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using NUnit.Framework;
+using Roomfire.CameraRig;
 using Roomfire.Core;
 using Roomfire.Enemies;
 using UnityEditor;
@@ -174,6 +176,17 @@ namespace Roomfire.Tests
             Assert.AreEqual(1f, normal.magnitude, 1e-3f);
             Assert.That(point.z, Is.InRange(root.position.z - 0.1f, root.position.z + 0.5f));
             Assert.IsFalse(rig.Trace(new Ray(from + Vector3.up * 3f, Vector3.back), 5f, out _, out _, out _), "a shot over it hits");
+        }
+
+        [Test]
+        public void AWardenKeepsInFrontOfAWall()
+        {
+            var wall = new RoomWall { Center = new Vector3(0f, 1.2f, 2f), Normal = Vector3.back, Right = Vector3.left, HalfWidth = 1.5f, HalfHeight = 1.2f };
+            var ctx = new PveContext { Walls = new List<RoomWall> { wall } };
+            Assert.AreEqual(1.6f, ctx.InRoom(Vector3.zero, new Vector3(0f, 0f, 3f), 0.4f).z, 1e-3f, "it goes through the wall");
+            foreach (var free in new[] { new Vector3(0f, 0f, 1.5f), new Vector3(3f, 0f, 3f), new Vector3(0f, 0f, -3f) })
+                Assert.AreEqual(free, ctx.InRoom(Vector3.zero, free, 0.4f), "a wall that is not in the way");
+            Assert.AreEqual(3f, ctx.InRoom(new Vector3(0f, 0f, 2.5f), new Vector3(0f, 0f, 3f), 0.4f).z, 1e-3f, "the player stands behind the plane, so the plane is wrong");
         }
     }
 }
