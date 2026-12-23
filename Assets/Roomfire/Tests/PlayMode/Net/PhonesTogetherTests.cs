@@ -163,7 +163,7 @@ namespace Roomfire.Tests.Net
             host.Input.FireHeld = true;
             yield return Until(() => guest.Hurt > 0, 5f, "the host's shots do not reach the guest");
             host.Input.FireHeld = false;
-            Assert.Less(guest.Match.Local.Health + 0.5f, 100.5f);
+            yield return Until(() => guest.Match.Local.Health < 100f, 1f, "hit, and still at full health");
             guest.Input.FireHeld = true;
             yield return Until(() => guest.Kills.Count > 0 && host.Kills.Count > 0, 8f, "the guest's shots never count");
             guest.Input.FireHeld = false;

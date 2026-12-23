@@ -111,7 +111,7 @@ bases.text_second = Point at a clear spot on the floor, at least 2.5 m from the 
 bases.place = Put it here
 bases.no_floor = Point at the floor
 bases.too_far = Step closer
-bases.too_close = Too near the first
+bases.too_close = Too close
 
 modes.title = Mode
 modes.use = Use this mode

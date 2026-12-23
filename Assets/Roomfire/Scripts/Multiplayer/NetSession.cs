@@ -106,8 +106,8 @@ namespace Roomfire.Multiplayer
             if (_nm != null) return;
             // At the root of the scene: Netcode does not start a manager that hangs under another object.
             var go = new GameObject("NetworkManager");
+            _nm = go.AddComponent<NetworkManager>(); // before its transport: it goes first too, and says goodbye over it
             _transport = go.AddComponent<UnityTransport>();
-            _nm = go.AddComponent<NetworkManager>();
             _nm.NetworkConfig = new NetworkConfig
             {
                 NetworkTransport = _transport,
@@ -257,9 +257,10 @@ namespace Roomfire.Multiplayer
             if (_nm == null) return;
             if (!IsHost || clientId == _nm.LocalClientId)
             {
-                // Our own words, sent by the host, or Netcode's account of the connection in square brackets.
+                // Our own words, sent by the host, are in capitals; anything else is Netcode's account of the connection.
                 string reason = _nm.DisconnectReason;
-                EndSession(string.IsNullOrEmpty(reason) || reason[0] == '[' ? "HOST LEFT" : reason);
+                bool ours = !string.IsNullOrEmpty(reason) && reason == reason.ToUpperInvariant();
+                EndSession(ours ? reason : "HOST LEFT");
                 return;
             }
             _pendingHello.Remove(clientId);

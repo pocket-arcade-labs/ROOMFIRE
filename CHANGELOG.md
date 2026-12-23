@@ -286,6 +286,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   their phone closed the game. Before, they stood in the room and took no part.
 - When a team has nobody left, the match ends with the score as it stands. The
   feed says who came in and who left.
+- When the host closes the room, the others read HOST LEFT and not a line of
+  network text.
 - The sync code follows the host's hand. Whoever scanned it after the host had
   turned the phone stood somewhere else in the room than they really did.
 - Planting the charge shows how far it is, and between two rounds of Search and
