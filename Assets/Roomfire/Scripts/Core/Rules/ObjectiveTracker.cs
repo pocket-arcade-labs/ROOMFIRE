@@ -84,6 +84,7 @@ namespace Roomfire.Core
         public readonly Dictionary<int, V3> TagPos = new Dictionary<int, V3>(16);
 
         // S&D
+        /// <summary>The site where the bomb is being planted, or stands; it stays through the seconds after a round it stood in.</summary>
         public int PlantSite = -1;
         public float PlantProgress, DefuseProgress;
         private int _planter = -1, _defuser = -1;
@@ -283,12 +284,12 @@ namespace Roomfire.Core
                     for (int s = 0; s < Layout.BombSites.Length; s++)
                         if (Within(players[i].Feet, Layout.BombSites[s], Layout.SiteSize)) { site = s; planter = p.Id; break; }
                 }
+                PlantSite = site;
                 if (planter < 0) { _planter = -1; PlantProgress = 0f; return; }
                 if (planter != _planter) { _planter = planter; _holdStart = now; }
                 PlantProgress = (float)Math.Min(1.0, (now - _holdStart) / PlantSeconds);
                 if (PlantProgress >= 1f && _m.PlantBomb(planter, now))
                 {
-                    PlantSite = site;
                     PlantProgress = 0f;
                     _planter = -1;
                 }
@@ -313,10 +314,10 @@ namespace Roomfire.Core
             }
         }
 
-        /// <summary>New round in S&amp;D: clear bomb state.</summary>
+        /// <summary>A round of S&amp;D is over: nobody holds anything any more. A bomb that stands stays where it is until the next.</summary>
         public void ResetRound()
         {
-            PlantSite = -1;
+            if (!_m.BombPlanted) PlantSite = -1;
             PlantProgress = DefuseProgress = 0f;
             _planter = _defuser = -1;
         }

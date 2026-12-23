@@ -157,6 +157,11 @@ namespace Roomfire.Multiplayer
             _hud.ScanCancelRequested += () =>
             {
                 if (_reanchoring) ResumeMatch(); // keep the origin it had
+                else if (_state == State.ScanOrigin && SharedOrigin.Anchored)
+                {
+                    _marker.StopScan(); // it only scanned once more, and was in the room before
+                    ComeIn("Waiting for the host to start.");
+                }
                 else LeaveToHome("");
             };
             _hud.RescanRequested += () => { if (_state == State.ClientWait) BeginOriginScan(); };
@@ -194,7 +199,7 @@ namespace Roomfire.Multiplayer
             _state = State.Home;
             _hud.SetLevel("LEVEL " + Progression.LevelForXp(LoadXp()));
             _hud.SetWeapon(WeaponName(_weaponId), ClassName(_weaponId));
-            _hud.ShowHome(PlayerPrefs.GetString(NamePref, "PLAYER"));
+            _hud.ShowHome(PlayerPrefs.GetString(NamePref, NetSession.NoName));
             // the loadout the next match equips: its art loads now, in the background (DECISIONS 119)
             _weapon.Preload(_config.GetWeapon(_weaponId));
         }
@@ -253,7 +258,7 @@ namespace Roomfire.Multiplayer
         {
             Teardown();
             _state = State.Home;
-            _hud.ShowHome(PlayerPrefs.GetString(NamePref, "PLAYER"), note);
+            _hud.ShowHome(PlayerPrefs.GetString(NamePref, NetSession.NoName), note);
         }
 
         private bool _tearingDown;
@@ -286,7 +291,7 @@ namespace Roomfire.Multiplayer
         {
             var raw = (_hud.PlayerName ?? "").Trim().ToUpperInvariant();
             if (raw.Length > 16) raw = raw.Substring(0, 16);
-            if (raw.Length == 0) raw = "PLAYER";
+            if (raw.Length == 0) raw = NetSession.NoName;
             PlayerPrefs.SetString(NamePref, raw);
             return raw;
         }
@@ -339,6 +344,16 @@ namespace Roomfire.Multiplayer
             SendOrigin(-1);
             _hud.ShowMarker(OriginMarker.Texture, OriginMarker.ScreenWidthMeters);
             _state = State.HostMarker;
+        }
+
+        private float _nextMarker;
+
+        /// <summary>The sync code is up and the phone is in a hand: friends hear where the screen is as it turns to them.</summary>
+        private void TickMarker()
+        {
+            if (Time.unscaledTime < _nextMarker) return;
+            _nextMarker = Time.unscaledTime + 0.1f;
+            if (_marker.AnchorAsHostScreen(_rig.WorldCamera.transform, MpHud.MarkerCentreOffsetMeters())) SendOrigin(-1);
         }
 
         /// <summary>Host: tells clients where the marker is in shared space. <paramref name="to"/> &lt; 0 = everyone.</summary>
@@ -487,18 +502,26 @@ namespace Roomfire.Multiplayer
         {
             if (_state != State.Over) return;
             WeaponHudRequested?.Invoke(false, null);
+            _weapon.Preload(_config.GetWeapon(_weaponId)); // Gun Game leaves its last weapon in the hands
             if (_session.IsHost)
             {
                 _session.MatchLocked = false;
                 ShowLobby();
                 return;
             }
-            _state = State.ClientWait;
-            _hud.ShowWait("Waiting for the host to start the next match.");
-            RefreshRoster();
+            ComeIn("Waiting for the host to start the next match.");
         }
 
         // ------------------------------------------------------------------ client
+
+        /// <summary>A guest who is locked to the room: into the match that runs, or wait for the next.</summary>
+        private void ComeIn(string wait)
+        {
+            if (_match != null && (_match.Phase == MatchPhase.Running || _match.Phase == MatchPhase.RoundOver)) { EnterMatch(); return; }
+            _state = State.ClientWait;
+            _hud.ShowWait(wait);
+            RefreshRoster();
+        }
 
         private void OnJoin()
         {
@@ -540,13 +563,7 @@ namespace Roomfire.Multiplayer
                 return;
             }
             UiFeedback.Play(UiCues.Synced);
-            if (_match != null && _match.Phase == MatchPhase.Running) EnterMatch();
-            else
-            {
-                _state = State.ClientWait;
-                _hud.ShowWait("Locked to the room. Waiting for the host to start.");
-                RefreshRoster();
-            }
+            ComeIn("Locked to the room. Waiting for the host to start.");
         }
 
         private void OnSessionEnded(string reason)
@@ -558,8 +575,8 @@ namespace Roomfire.Multiplayer
         private void OnMessage(int from, NetMsg msg, ref ByteReader r)
         {
             if (msg != NetMsg.Origin || _session.IsHost) return;
-            _marker.MarkerSharedPosition = SharedOrigin.ToVector3(r.Vec());
-            _marker.MarkerSharedYaw = r.F32();
+            var at = SharedOrigin.ToVector3(r.Vec());
+            _marker.MarkerAt(at, r.F32());
         }
 
         // ------------------------------------------------------------------ roster
@@ -568,14 +585,20 @@ namespace Roomfire.Multiplayer
         {
             if (_session.IsHost && id != _session.LocalPlayerId && SharedOrigin.Anchored) SendOrigin(id);
             if (_session.IsHost && id != _session.LocalPlayerId) UiFeedback.Play(UiCues.LobbyJoin);
+            if (_state == State.Match) _hud.PushFeed(name + " JOINED", false);
             RefreshRoster();
         }
 
-        private void OnPlayerLeft(int id)
+        private void OnPlayerLeft(int id, string name)
         {
             if (_session.IsHost) UiFeedback.Play(UiCues.LobbyLeave);
+            if (_state == State.Match) _hud.PushFeed(name + " LEFT", false);
+            _lastToLeave = name;
             RefreshRoster();
         }
+
+        /// <summary>Who left the room last: when that empties a side, the match ends, and the results say why.</summary>
+        private string _lastToLeave;
 
         private void RefreshRoster()
         {
@@ -600,7 +623,7 @@ namespace Roomfire.Multiplayer
         /// <summary>The saved name, level and weapon, for the menus' Home.</summary>
         public static void FillProfile(Roomfire.UI.V2.RfMenuState s, int defaultWeapon)
         {
-            s.PlayerName = PlayerPrefs.GetString(NamePref, "PLAYER");
+            s.PlayerName = PlayerPrefs.GetString(NamePref, NetSession.NoName);
             s.WeaponId = SavedWeapon(defaultWeapon);
             s.Level = Progression.LevelForXp(LoadXp(), out long into);
             s.LevelProgress = s.Level >= Progression.MaxLevel ? 1f : (float)into / Progression.XpToAdvance(s.Level);
@@ -711,10 +734,19 @@ namespace Roomfire.Multiplayer
             // The things that stand in the room load now, under the countdown, not at their first moment.
             if (_match.IsObjectiveMode) _objectives.Prepare();
             if (_sentries[0] == null) _sentries[0] = SentryView.Create(transform, _fx);
+            PreloadNext(_match.Local.WeaponId);
             ShowMatchUi();
             if (_recording) _postMatch.Cancel();
             _postMatch.Begin(RecordingSettings.MatchOptions);
             _recording = true;
+        }
+
+        /// <summary>Gun Game hands over the next weapon in the middle of a fight, so it loads ahead of time, in the background.</summary>
+        private void PreloadNext(int weapon)
+        {
+            if (_match.Mode != GameModeKind.GunGame) return;
+            int next = System.Array.IndexOf(WeaponCatalog.GunGameLadder, weapon) + 1;
+            if (next < WeaponCatalog.GunGameLadder.Length) _weapon.Preload(_config.GetWeapon(WeaponCatalog.GunGameLadder[next]));
         }
 
         private void ShowMatchUi()
@@ -814,6 +846,8 @@ namespace Roomfire.Multiplayer
         {
             if (_match == null) return;
             if (_session.IsHost) _session.MatchLocked = false;
+            // Whoever comes into the room after a match hears that it is over, and has no part in its results.
+            if (_state != State.Match && !_reanchoring) return;
             if (_reanchoring)
             {
                 _reanchoring = false;
@@ -864,6 +898,14 @@ namespace Roomfire.Multiplayer
             BuildRoster(true);
             _hud.ShowOver(title, mvp, xpLine, levelProgress, _roster, recapComing);
             _state = State.Over;
+            if (NobodyAgainst(me.Team, rules)) _hud.Say(_lastToLeave + " left. The match ended with the score as it was.");
+        }
+
+        private bool NobodyAgainst(Team mine, MatchRules rules)
+        {
+            foreach (var kv in _match.Views)
+                if (kv.Key != _session.LocalPlayerId && (!rules.Teams || kv.Value.Team != mine)) return false;
+            return _lastToLeave != null;
         }
 
         // An exception here would repeat every frame: it switches this off once and is listed on the boot overlay.
@@ -883,6 +925,9 @@ namespace Roomfire.Multiplayer
                 case State.Connecting:
                     if (Time.unscaledTime - _connectStarted > ConnectTimeout)
                         LeaveToHome("Could not reach the room. Check that both phones are on the same Wi-Fi.");
+                    break;
+                case State.HostMarker:
+                    TickMarker();
                     break;
                 case State.HostBases:
                     TickBases();
@@ -967,7 +1012,11 @@ namespace Roomfire.Multiplayer
             _hud.SetStreaks(me.Life == LifeState.Alive ? me.StreakMask : 0, me.Overcharged);
             UpdateStreakMarks(me);
 
-            if (me.WeaponId > 0 && me.WeaponId != EquippedId) Equip(me.WeaponId);
+            if (me.WeaponId > 0 && me.WeaponId != EquippedId)
+            {
+                Equip(me.WeaponId);
+                PreloadNext(me.WeaponId);
+            }
             // Round 0 is "no round yet" (set at match start): the first round number to arrive is
             // adopted without a refill, so only a real round change refills, as on the host.
             int round = _match.Objectives.Round;
@@ -1134,7 +1183,8 @@ namespace Roomfire.Multiplayer
             if (_watched == Watching.Nobody)
             {
                 _out.Hide();
-                if (_saidWatched != _watched) _hud.SetDeadHint("YOUR TEAM IS OUT. THE ROUND IS NOT OVER YET");
+                _hud.SetDeadHint(_match.Phase == MatchPhase.RoundOver ? "THE ROUND IS OVER. THE NEXT ONE STARTS IN A MOMENT"
+                                                                     : "YOUR TEAM IS OUT. THE ROUND IS NOT OVER YET");
                 _saidWatched = _watched;
                 return;
             }
@@ -1215,6 +1265,7 @@ namespace Roomfire.Multiplayer
                                              : o.Tags.Count + (o.Tags.Count == 1 ? " TAG ON THE FLOOR" : " TAGS ON THE FLOOR");
                 case GameModeKind.SearchAndDestroy:
                 {
+                    if (_match.Phase == MatchPhase.RoundOver) return "ROUND " + Mathf.Max(1, o.Round) + " IS OVER";
                     string role = me.Team == o.Attacking ? "ATTACK: PLANT AT A OR B" : "DEFEND A AND B";
                     if (o.Planted) role = "BOMB PLANTED AT " + (o.PlantSite == 1 ? "B" : "A") + (me.Team == o.Attacking ? ": PROTECT IT" : ": DEFUSE IT");
                     return "ROUND " + Mathf.Max(1, o.Round) + "   " + role;

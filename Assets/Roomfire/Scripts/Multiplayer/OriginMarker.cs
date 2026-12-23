@@ -26,9 +26,9 @@ namespace Roomfire.Multiplayer
         public event Action Anchored;
         public event Action<string> Failed;
         public bool IsScanning { get; private set; }
-        /// <summary>Where the marker sits in shared space. Zero for the first showing; the host sends later ones.</summary>
-        public Vector3 MarkerSharedPosition { get; set; }
-        public float MarkerSharedYaw { get; set; }
+        /// <summary>Where the marker sits in shared space. Zero for the first showing; the host sends where it goes from there.</summary>
+        public Vector3 MarkerSharedPosition { get; private set; }
+        public float MarkerSharedYaw { get; private set; }
 
         private ArRig _rig;
         private ARTrackedImageManager _images;
@@ -64,31 +64,55 @@ namespace Roomfire.Multiplayer
 
         /// <summary>
         /// Host: the first showing makes this phone's screen (facing out toward the players) the origin.
-        /// Later showings keep the origin and record where the screen now is in shared space, so
-        /// late joiners line up with everyone else.
+        /// From then on the origin stays, and this records where the screen is in shared space: the phone is in
+        /// a hand and turns towards each friend who scans it. True when it moved, so they have to hear of it.
         /// </summary>
         /// <param name="markerOffsetMeters">Where the marker's centre is on the glass relative to the
         /// screen centre (x right, y up), from <c>MpHud.MarkerCentreOffsetMeters</c>. The marker is
         /// centred on the screen in landscape, so what is left uncorrected is the lens's own offset
         /// from the screen centre (about 1-6 cm, per model; decision 89).</param>
-        public void AnchorAsHostScreen(Transform camera, Vector2 markerOffsetMeters = default)
+        public bool AnchorAsHostScreen(Transform camera, Vector2 markerOffsetMeters = default)
         {
             var markerPosition = camera.position + camera.right * markerOffsetMeters.x + camera.up * markerOffsetMeters.y;
-            var outward = -camera.forward;
-            outward.y = 0f;
-            var rot = outward.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(outward.normalized) : Quaternion.identity;
+            var rot = Quaternion.LookRotation(Heading(camera.right, -camera.forward));
             if (!SharedOrigin.Anchored)
             {
                 SharedOrigin.Anchor(markerPosition, rot);
                 MarkerSharedPosition = Vector3.zero;
                 MarkerSharedYaw = 0f;
+                return true;
             }
-            else
-            {
-                MarkerSharedPosition = SharedOrigin.ToShared(markerPosition);
-                MarkerSharedYaw = SharedOrigin.SharedYaw(rot);
-            }
-            Anchored?.Invoke();
+            var at = SharedOrigin.ToShared(markerPosition);
+            float yaw = SharedOrigin.SharedYaw(rot);
+            if ((at - MarkerSharedPosition).sqrMagnitude < MovedMeters * MovedMeters
+                && Mathf.Abs(Mathf.DeltaAngle(yaw, MarkerSharedYaw)) < MovedDegrees) return false;
+            MarkerSharedPosition = at;
+            MarkerSharedYaw = yaw;
+            return true;
+        }
+
+        private const float MovedMeters = 0.01f, MovedDegrees = 0.5f;
+
+        /// <summary>Client: where the host's screen is in shared space. What was measured before it moved counts for nothing.</summary>
+        public void MarkerAt(Vector3 shared, float yaw)
+        {
+            MarkerSharedPosition = shared;
+            MarkerSharedYaw = yaw;
+            StartSamples();
+        }
+
+        private void StartSamples() { _samples = 0; _sumPos = Vector3.zero; _sumFwd = Vector3.zero; }
+
+        /// <summary>
+        /// The way the marker faces, level: a quarter turn from its right-hand edge. That edge is level however far
+        /// the phone leans back, down to flat on a table, where the way the glass faces is straight up and says
+        /// nothing. Host and client both use it, so they agree. A phone stood on its end has only the other way.
+        /// </summary>
+        public static Vector3 Heading(Vector3 right, Vector3 outward)
+        {
+            var f = Mathf.Abs(right.y) < 0.7f ? Vector3.Cross(Vector3.up, right) : outward;
+            f.y = 0f;
+            return f.sqrMagnitude > 1e-4f ? f.normalized : Vector3.forward;
         }
 
         /// <summary>Client: look for the marker until it is found and stable.</summary>
@@ -148,7 +172,7 @@ namespace Roomfire.Multiplayer
                 }
             }
             catch (OperationCanceledException) { return; }
-            _samples = 0; _sumPos = Vector3.zero; _sumFwd = Vector3.zero;
+            StartSamples();
             IsScanning = true;
             _images.enabled = true;
         }
@@ -163,17 +187,13 @@ namespace Roomfire.Multiplayer
         private void Consider(ARTrackedImage img)
         {
             if (img.trackingState != TrackingState.Tracking || img.referenceImage.name != ImageName) return;
-            var t = img.transform;
-            // Outward normal; a marker lying flat falls back to its top edge for heading.
-            var fwd = t.up;
-            if (Mathf.Abs(fwd.y) > 0.7f) fwd = t.forward;
-            fwd.y = 0f;
-            if (fwd.sqrMagnitude < 1e-4f) return;
+            var t = img.transform; // x its right-hand edge, y out of the picture, z its top
+            var fwd = Heading(t.right, t.up);
             _sumPos += t.position;
-            _sumFwd += fwd.normalized;
+            _sumFwd += fwd;
             if (++_samples < StableSamples) return;
             var pos = _sumPos / _samples;
-            var heading = _sumFwd.sqrMagnitude > 1e-4f ? _sumFwd.normalized : fwd.normalized;
+            var heading = _sumFwd.sqrMagnitude > 1e-4f ? _sumFwd.normalized : fwd;
             SharedOrigin.AnchorFromMarker(pos, Quaternion.LookRotation(heading), MarkerSharedPosition, MarkerSharedYaw);
             StopScan();
             Anchored?.Invoke();

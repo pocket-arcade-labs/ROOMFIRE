@@ -125,9 +125,37 @@ namespace Roomfire.Tests
             double now = Run(t, 0, 3, holding, P(defender, -5f));
             Assert.That(m.BombPlanted, Is.False);
             Assert.That(t.PlantProgress, Is.GreaterThan(0.6f));
-            Run(t, now, 1.2, holding, P(defender, -5f));
+            Assert.That(t.PlantSite, Is.EqualTo(0), "the bar, the arc and the charge are drawn at this site");
+            var state = new ObjectiveState();
+            state.Capture(m, t, now);
+            Assert.That(state.PlantSite, Is.EqualTo(0));
+            Assert.That(state.PlantProgress, Is.GreaterThan(0.6f));
+            now = Run(t, now, 0.2, new ObjectivePlayer { Id = attacker, Feet = site }, P(defender, -5f)); // lets go
+            Assert.That(t.PlantSite, Is.EqualTo(-1));
+            Assert.That(t.PlantProgress, Is.Zero);
+            Run(t, now, 4.2, holding, P(defender, -5f));
             Assert.That(m.BombPlanted, Is.True);
             Assert.That(t.PlantSite, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Snd_ABombThatStandsWhenTheRoundIsWon_KeepsItsSiteUntilTheNext()
+        {
+            var m = MatchTestUtil.NewMatch(GameModeKind.SearchAndDestroy, 2); // 1 attacks
+            var layout = ObjectiveLayout.FromBases(A, B);
+            var t = new ObjectiveTracker(m, layout);
+            m.RoundEnded += _ => t.ResetRound(); // as the host does
+            var holding = new ObjectivePlayer { Id = 1, Feet = layout.BombSites[1], Interact = true };
+            double now = Run(t, 0, 4.3, holding, P(2, -5f));
+            Assert.That(t.PlantSite, Is.EqualTo(1));
+            now = MatchTestUtil.Kill(m, 1, 2, now);
+            Assert.That(m.Phase, Is.EqualTo(MatchPhase.RoundOver));
+            Run(t, now, 1, P(1, 0f), P(2, -5f));
+            Assert.That(t.PlantSite, Is.EqualTo(1), "the screens still say where it stands");
+            now += Match.RoundIntermissionSeconds + 0.1;
+            m.Tick(now);
+            Run(t, now, 0.2, P(1, 0f), P(2, -5f));
+            Assert.That(t.PlantSite, Is.EqualTo(-1));
         }
     }
 }

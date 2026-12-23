@@ -211,6 +211,67 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void WhenALeaverEmptiesASideTheMatchEndsWithTheScoreAsItStands([Values(GameModeKind.TeamDeathmatch, GameModeKind.SearchAndDestroy)] GameModeKind mode)
+        {
+            var m = NewMatch(mode, 3); // 1 and 3 Alpha, 2 Bravo
+            MatchResult? end = null;
+            m.Ended += r => end = r;
+            Kill(m, 1, 2, AfterProtection);
+            Assert.IsTrue(m.RemovePlayer(3, 20));
+            Assert.AreNotEqual(MatchPhase.Ended, m.Phase, "one against one is still a match");
+            Assert.IsTrue(m.RemovePlayer(2, 21));
+            Assert.AreEqual(MatchPhase.Ended, m.Phase);
+            Assert.AreEqual(Team.Alpha, end.Value.WinningTeam);
+            Assert.IsFalse(m.RemovePlayer(2, 22), "gone already");
+        }
+
+        [Test]
+        public void AFreeForAllNeedsTwo()
+        {
+            var m = NewMatch(GameModeKind.FreeForAll, 3);
+            m.RemovePlayer(1, 5);
+            Assert.AreEqual(MatchPhase.Running, m.Phase);
+            m.RemovePlayer(2, 6);
+            Assert.AreEqual(MatchPhase.Ended, m.Phase);
+        }
+
+        [Test]
+        public void SndTheLastOneStandingWhoLeavesDecidesTheRound()
+        {
+            var m = NewMatch(GameModeKind.SearchAndDestroy, 4); // Alpha (1, 3) attacks
+            double t = Kill(m, 2, 1, AfterProtection);
+            Assert.AreEqual(MatchPhase.Running, m.Phase);
+            m.RemovePlayer(3, t);
+            Assert.AreEqual(MatchPhase.RoundOver, m.Phase, "nobody is left to attack");
+            Assert.AreEqual(1, m.TeamScore(Team.Bravo));
+
+            m = NewMatch(GameModeKind.SearchAndDestroy, 4);
+            m.PlantBomb(3, 5);
+            Kill(m, 2, 1, 6);
+            m.RemovePlayer(3, 9);
+            Assert.AreEqual(MatchPhase.Running, m.Phase, "the bomb they planted still has to be defused");
+        }
+
+        [Test]
+        public void ALateOneJoinsTheSmallerTeamAliveAndProtected()
+        {
+            var m = new Match(MatchRules.For(GameModeKind.TeamDeathmatch));
+            m.AddPlayer(0, Team.Alpha);
+            m.AddPlayer(1, Team.Bravo);
+            m.AddPlayer(2, Team.Alpha);
+            m.Start(10);
+            m.Tick(8);
+            var early = m.AddPlayer(3, Team.None); // while it counts down
+            Assert.AreEqual(Team.Bravo, early.Team);
+            Assert.AreEqual(10 + m.Rules.SpawnProtectionSeconds, early.ProtectedUntil, 1e-6);
+            m.Tick(60);
+            var late = m.AddPlayer(4, Team.None);
+            Assert.IsTrue(late.IsAlive);
+            Assert.IsTrue(late.IsProtected(61));
+            Assert.AreEqual(WeaponCatalog.Get(late.WeaponId).MagazineSize, late.AmmoInMag);
+        }
+
+        [Test]
         public void NoKillstreaksInGunGameOrSnd()
         {
             Assert.IsFalse(MatchRules.For(GameModeKind.GunGame).KillstreaksEnabled);

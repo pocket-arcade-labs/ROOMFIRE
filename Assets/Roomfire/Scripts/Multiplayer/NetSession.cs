@@ -26,15 +26,16 @@ namespace Roomfire.Multiplayer
     {
         public const int MaxPlayers = 8;
         public const ushort DefaultPort = 7777;
+        /// <summary>The name of whoever has not typed one: several in a room can have it.</summary>
+        public const string NoName = "PLAYER";
         private const string ReliableChannel = "rf.r";
         private const string UnreliableChannel = "rf.u";
         private const int MaxMessage = 1200; // stays under one MTU for the unreliable channel
 
-        public static NetSession Instance { get; private set; }
-
         public event NetMessageHandler Received;
         public event Action<int, string> PlayerJoined;
-        public event Action<int> PlayerLeft;
+        /// <summary>A player left the room: id and name (their entry is gone by then).</summary>
+        public event Action<int, string> PlayerLeft;
         /// <summary>The session ended for this device (host closed, kicked, network lost, rejected). Arg: reason for the UI.</summary>
         public event Action<string> Ended;
         /// <summary>Client only: the host accepted us and assigned <see cref="LocalPlayerId"/>.</summary>
@@ -77,6 +78,8 @@ namespace Roomfire.Multiplayer
 
         private NetworkManager _nm;
         private UnityTransport _transport;
+        // Between a start that worked and the leave: Netcode reports a leave of our own as a disconnect too, a few frames later.
+        private bool _open;
         private readonly byte[] _send = new byte[MaxMessage];
         private byte[] _recv = new byte[MaxMessage];
         // Host-to-itself messages are copied out of the send buffer first: a handler may Begin() a reply.
@@ -92,23 +95,17 @@ namespace Roomfire.Multiplayer
         private double _nextPing;
         private int _pingsSent;
 
-        private void Awake()
-        {
-            if (Instance != null && Instance != this) { Destroy(gameObject); return; }
-            Instance = this;
-        }
-
         private void OnDestroy()
         {
             Leave();
-            if (Instance == this) Instance = null;
+            if (_nm != null) Destroy(_nm.gameObject);
         }
 
         private void EnsureManager()
         {
             if (_nm != null) return;
+            // At the root of the scene: Netcode does not start a manager that hangs under another object.
             var go = new GameObject("NetworkManager");
-            go.transform.SetParent(transform, false);
             _transport = go.AddComponent<UnityTransport>();
             _nm = go.AddComponent<NetworkManager>();
             _nm.NetworkConfig = new NetworkConfig
@@ -143,6 +140,7 @@ namespace Roomfire.Multiplayer
             };
             IsHost = true;
             if (!_nm.StartHost()) { IsHost = false; return false; }
+            _open = true;
             RegisterHandlers();
             LocalPlayerId = 0;
             AddPlayer(0, _nm.LocalClientId, playerName, flags);
@@ -170,6 +168,7 @@ namespace Roomfire.Multiplayer
             _pingsSent = 0;
             _nextPing = 0;
             if (!_nm.StartClient()) return false;
+            _open = true;
             RegisterHandlers();
             return true;
         }
@@ -184,11 +183,13 @@ namespace Roomfire.Multiplayer
             _clientToPlayer.Clear(); _playerToClient.Clear(); _names.Clear(); _flags.Clear(); _pendingHello.Clear();
             LocalPlayerId = -1;
             IsHost = false;
+            MatchLocked = false;
+            _open = false;
         }
 
         private void EndSession(string reason)
         {
-            bool was = LocalPlayerId >= 0 || IsActive;
+            bool was = _open;
             Leave();
             if (was) Ended?.Invoke(reason);
         }
@@ -198,7 +199,8 @@ namespace Roomfire.Multiplayer
         private void Approve(NetworkManager.ConnectionApprovalRequest req, NetworkManager.ConnectionApprovalResponse res)
         {
             res.CreatePlayerObject = false;
-            res.Approved = false;
+            res.Approved = req.ClientNetworkId == NetworkManager.ServerClientId; // the host's own
+            if (res.Approved) return;
             if (req.Payload == null || req.Payload.Length == 0) { res.Reason = "BAD JOIN REQUEST"; return; }
             try
             {
@@ -230,7 +232,7 @@ namespace Roomfire.Multiplayer
             _pendingHello.Remove(clientId);
             int id = 1;
             while (_names.ContainsKey(id)) id++;
-            AddPlayer(id, clientId, hello.name, hello.flags);
+            Enrol(id, clientId, hello.name, hello.flags);
 
             // Welcome: your id, then the full roster so the newcomer can label everyone.
             var w = Begin(NetMsg.Welcome);
@@ -245,6 +247,9 @@ namespace Roomfire.Multiplayer
             j.U8(1);
             j.U8((byte)id); j.Str(hello.name, 32); j.U8((byte)hello.flags);
             SendToAll(j, true, except: id);
+
+            // Last: the newcomer hears the game (the sync code's place, a running match) only once it has read its Welcome.
+            PlayerJoined?.Invoke(id, hello.name);
         }
 
         private void OnClientDisconnected(ulong clientId)
@@ -252,17 +257,19 @@ namespace Roomfire.Multiplayer
             if (_nm == null) return;
             if (!IsHost || clientId == _nm.LocalClientId)
             {
-                string reason = string.IsNullOrEmpty(_nm.DisconnectReason) ? "HOST LEFT" : _nm.DisconnectReason;
-                EndSession(reason);
+                // Our own words, sent by the host, or Netcode's account of the connection in square brackets.
+                string reason = _nm.DisconnectReason;
+                EndSession(string.IsNullOrEmpty(reason) || reason[0] == '[' ? "HOST LEFT" : reason);
                 return;
             }
             _pendingHello.Remove(clientId);
             if (_clientToPlayer.TryGetValue(clientId, out int id))
             {
-                RemovePlayer(id);
+                string name = Strike(id);
                 var w = Begin(NetMsg.Left);
                 w.U8((byte)id);
                 SendToAll(w, true);
+                PlayerLeft?.Invoke(id, name); // last: it can end the match, and the others should know why
             }
         }
 
@@ -270,23 +277,29 @@ namespace Roomfire.Multiplayer
 
         private void AddPlayer(int id, ulong clientId, string name, PlayerFlags flags)
         {
+            Enrol(id, clientId, name, flags);
+            PlayerJoined?.Invoke(id, name);
+        }
+
+        private void Enrol(int id, ulong clientId, string name, PlayerFlags flags)
+        {
             _clientToPlayer[clientId] = id;
             _playerToClient[id] = clientId;
             _names[id] = name;
             _flags[id] = flags;
-            PlayerJoined?.Invoke(id, name);
         }
 
-        private void RemovePlayer(int id)
+        private string Strike(int id)
         {
+            string name = NameOf(id);
             if (_playerToClient.TryGetValue(id, out var c)) _clientToPlayer.Remove(c);
             _playerToClient.Remove(id);
             _names.Remove(id);
             _flags.Remove(id);
-            PlayerLeft?.Invoke(id);
+            return name;
         }
 
-        /// <summary>Host only: removes a player, e.g. one who failed validation repeatedly.</summary>
+        /// <summary>Host only: puts a player out of the room.</summary>
         public void Kick(int playerId, string reason)
         {
             if (IsHost && playerId != 0 && _playerToClient.TryGetValue(playerId, out var c)) _nm.DisconnectClient(c, reason);
@@ -410,8 +423,12 @@ namespace Roomfire.Multiplayer
                         ReadWelcome(ref r);
                         return;
                     case NetMsg.Left when !IsHost:
-                        RemovePlayer(r.U8());
+                    {
+                        int left = r.U8();
+                        string name = Strike(left);
+                        PlayerLeft?.Invoke(left, name);
                         return;
+                    }
                 }
                 Received?.Invoke(from, msg, ref r);
             }
@@ -467,7 +484,7 @@ namespace Roomfire.Multiplayer
         private static string Sanitize(string name)
         {
             name = (name ?? "").Trim();
-            if (name.Length == 0) return "PLAYER";
+            if (name.Length == 0) return NoName;
             var chars = name.ToCharArray();
             for (int i = 0; i < chars.Length; i++) if (char.IsControl(chars[i])) chars[i] = ' ';
             return new string(chars).ToUpperInvariant();

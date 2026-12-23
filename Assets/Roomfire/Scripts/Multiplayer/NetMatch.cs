@@ -143,13 +143,42 @@ namespace Roomfire.Multiplayer
             if (Session.IsHost && Phase != MatchPhase.Lobby) SendSetup(id);
         }
 
-        private void OnPlayerLeft(int id)
+        private void OnPlayerLeft(int id, string name)
         {
             if (_remotes.TryGetValue(id, out var rp)) { Destroy(rp.gameObject); _remotes.Remove(id); }
+            // The next one to come in gets this number: nothing of the one who left may stick to it.
             _hostHistories.Remove(id);
             _views.Remove(id);
-            HostMatch?.RemovePlayer(id);
+            _holds.Remove(id);
+            _interact.Remove(id);
+            _loadouts.Remove(id);
+            HostMatch?.RemovePlayer(id, Session.Now);
         }
+
+        /// <summary>
+        /// Host: a friend who came into the room while a match runs is in it from their first position on: before
+        /// that they have not scanned the sync code, and stand nowhere. They join the smaller team, or their own
+        /// old one when they come back after a crash: the host hears of a lost phone only after half a minute.
+        /// </summary>
+        private void LetIn(int id, double now)
+        {
+            if (HostMatch.Phase != MatchPhase.Running && HostMatch.Phase != MatchPhase.RoundOver) return;
+            int gone = -1;
+            string name = Session.NameOf(id);
+            for (int i = 0; i < HostMatch.Players.Count && gone < 0 && name != NetSession.NoName; i++)
+            {
+                int other = HostMatch.Players[i].Id;
+                if (other == Session.LocalPlayerId || Session.NameOf(other) != name) continue;
+                if (!_hostHistories.TryGetValue(other, out var h) || h.Count == 0 || now - h.Latest.Time > GoneSeconds) gone = other;
+            }
+            HostMatch.AddPlayer(id, gone >= 0 ? HostMatch.Get(gone).Team : Team.None, LoadoutOf(id));
+            if (gone >= 0) Session.Kick(gone, "YOU CAME BACK ON ANOTHER CONNECTION");
+        }
+
+        /// <summary>No position for this long, and the same name knocks again: it is them.</summary>
+        private const double GoneSeconds = 2;
+
+        private int LoadoutOf(int id) => _loadouts.TryGetValue(id, out var chosen) && WeaponCatalog.IsValid(chosen) ? chosen : WeaponCatalog.CorvinRifle;
 
         // ------------------------------------------------------------------ host: setup and start
 
@@ -191,10 +220,7 @@ namespace Roomfire.Multiplayer
             for (int i = 0; i < _scratchIds.Count; i++)
             {
                 var team = rules.Teams ? (i % 2 == 0 ? Team.Alpha : Team.Bravo) : Team.None;
-                int weapon = mode == GameModeKind.GunGame ? WeaponCatalog.GunGameLadder[0]
-                           : _loadouts.TryGetValue(_scratchIds[i], out var chosen) && WeaponCatalog.IsValid(chosen) ? chosen
-                           : WeaponCatalog.CorvinRifle;
-                HostMatch.AddPlayer(_scratchIds[i], team, weapon);
+                HostMatch.AddPlayer(_scratchIds[i], team, LoadoutOf(_scratchIds[i])); // Gun Game deals its own
             }
             Session.MatchLocked = !rules.RespawnEnabled;
             Layout = ObjectiveLayout.FromBases(SharedOrigin.ToV3(BaseAlpha), SharedOrigin.ToV3(BaseBravo));
@@ -234,9 +260,12 @@ namespace Roomfire.Multiplayer
             if (Session == null || !Session.IsActive || Session.LocalPlayerId < 0) return;
             double now = Session.Now;
 
-            if (now >= _nextPose)
+            // Paced on this phone's own clock: the host's is not known until it answers, and then this one's reading of it jumps.
+            // A phone that has not scanned the sync code does not know where in the room it is, and says nothing.
+            double here = Time.realtimeSinceStartupAsDouble;
+            if (here >= _nextPose && SharedOrigin.Anchored)
             {
-                _nextPose = now + 1.0 / PoseHz;
+                _nextPose = here + 1.0 / PoseHz;
                 SendOwnPose(now);
             }
 
@@ -636,6 +665,7 @@ namespace Roomfire.Multiplayer
                     double now = Session.Now;
                     t = Math.Min(now, Math.Max(now - 0.25, t));
                     RecordHostPose(id, t, SharedOrigin.ToVector3(p), q);
+                    if (HostMatch != null && HostMatch.Get(id) == null) LetIn(id, now);
                 }
                 else if (_remotes.TryGetValue(id, out var rp))
                 {

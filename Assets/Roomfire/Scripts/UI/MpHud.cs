@@ -706,6 +706,12 @@ namespace Roomfire.UI
             Show(Screen.Over);
         }
 
+        /// <summary>One line over the screen that shows, for a moment.</summary>
+        public void Say(string text)
+        {
+            if (_menu != null && _menu.Ready) _menu.Menu.Toast(text);
+        }
+
         /// <summary>One results row; <paramref name="side"/> is "ally", "enemy" or null (no team bar).</summary>
         private static VisualElement Row(string name, string k, string d, string score, bool me, string side)
         {

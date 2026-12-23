@@ -130,16 +130,33 @@ namespace Roomfire.Core
             if (Rules.Mode == GameModeKind.GunGame) weaponId = WeaponCatalog.GunGameLadder[0];
             EquipWeapon(p, weaponId);
             p.Health = Rules.MaxHealth;
-            p.Life = Phase == MatchPhase.Running && !Rules.RespawnEnabled ? LifeState.Spectating : LifeState.Alive;
+            p.Life = LifeState.Alive;
+            if (Phase == MatchPhase.Running && !Rules.RespawnEnabled) p.Life = LifeState.Spectating;
+            // a late one is protected like anybody who comes in: from the start on, while it still counts down
+            else if (Phase == MatchPhase.Running) SpawnPlayer(p, Math.Max(_lastTick, StartTime));
             return p;
         }
 
-        public bool RemovePlayer(int id)
+        /// <summary>
+        /// Takes out a player who left the room. Where that leaves nobody to play against, the match ends with the
+        /// score as it stands (an empty side would lose every round of Search &amp; Destroy on the clock);
+        /// otherwise it can still decide the round.
+        /// </summary>
+        public bool RemovePlayer(int id, double now)
         {
             var p = Get(id);
             if (p == null) return false;
             _players.Remove(p);
+            if (Phase == MatchPhase.Lobby || Phase == MatchPhase.Ended) return true;
+            if (Rules.Teams ? !AnyOn(Team.Alpha) || !AnyOn(Team.Bravo) : _players.Count < 2) EndMatch();
+            else if (Rules.Mode == GameModeKind.SearchAndDestroy) CheckSndElimination(now);
             return true;
+        }
+
+        private bool AnyOn(Team t)
+        {
+            for (int i = 0; i < _players.Count; i++) if (_players[i].Team == t) return true;
+            return false;
         }
 
         /// <summary>Change loadout weapon. Allowed in the lobby or while dead.</summary>
