@@ -359,6 +359,10 @@ class Walk:
         else:
             time.sleep(15)  # it comes up over the game, and then looks for a picture of the video
             self.show("share_sheet")
+            w, h = size()  # on a wide screen only its upper edge shows; the clip's name and picture are below
+            shell("input", "swipe", str(w // 2), str(int(h * 0.885)), str(w // 2), str(int(h * 0.3)), "1500")
+            time.sleep(10)
+            self.show("share_sheet_open")
             shell("input", "keyevent", "KEYCODE_BACK")
             t0 = time.time()
             while app(front()) != PACKAGE and time.time() - t0 < 60:

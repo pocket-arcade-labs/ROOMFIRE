@@ -4768,6 +4768,8 @@ Format: date — decision — why.
        the results and whatever else comes up over a match.
      - Where a menu goes and another comes in one frame, as with LEAVE and then the home screen, the one still follows the
        other. A second pause finds its menu standing there.
+     - The room that the bar and the button took is given back with them. The first version forgot that: after a match with a
+       pause the home screen stood lower, by the bar's height. The walk on the virtual phone pressed beside its buttons.
 
 181. **2026-12-23 — A full match with its buttons has the screen's own shape (amends 85, 89 and 170).** With EVERYTHING chosen for
      the full match, its 16:9 file left out what stands at the sides of a phone's wider screen: FIRE, half of RELOAD, the

@@ -298,6 +298,7 @@ namespace Roomfire.UI.V2
             RfMotion.Cut(TopBand);
             RfMotion.Cut(PrimaryButton);
             _bandOn = _primaryOn = false;
+            UpdateInsets(); // the next screen may have no bar either, and then nothing else says so
             SetScrim();
             Veil.style.transitionDuration = new StyleList<TimeValue>(StyleKeyword.Null);
         }

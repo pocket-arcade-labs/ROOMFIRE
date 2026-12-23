@@ -277,6 +277,22 @@ namespace Roomfire.Tests.UiV2
             yield return Settle();
             Whole(RfMenu.Home);
             Assert.IsNull(pause.panel);
+
+            // A match with a pause, played to its end: the home screen has no bar above, and is where it was before.
+            Rect Place() => shell.Current.Q(className: "rf-menu-body").worldBound;
+            var place = Place();
+            _menu.Hide();
+            yield return Settle();
+            _menu.Show(RfMenu.Pause);
+            yield return Settle();
+            Assert.Greater(Place().yMin, place.yMin + 20f, "the pause menu's bar takes no room");
+            _menu.Hide();
+            yield return Settle();
+            _menu.Show(RfMenu.Home);
+            yield return Settle();
+            Whole(RfMenu.Home);
+            Assert.AreEqual(place.yMin, Place().yMin, 0.5f, "it stands lower than before the match");
+            Assert.AreEqual(place.yMax, Place().yMax, 0.5f);
         }
 
         /// <summary>
