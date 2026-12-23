@@ -257,7 +257,7 @@ namespace Roomfire.Tests.UiV2
             Whole(RfMenu.Pause);
             Assert.AreEqual(1f, shell.TopBand.resolvedStyle.opacity, 0.01f);
             Assert.AreEqual(1f, primary.resolvedStyle.opacity, 0.01f);
-            Assert.AreEqual(RfStrings.Get("pause.title"), shell.TopBand.Title);
+            Assert.IsTrue(shell.TopBand.Says(_menu.State.PauseNote, RfStrings.Get("pause.title")), shell.TopBand.Title);
             Assert.AreEqual(RfStrings.Get("pause.resume"), primary.Text);
             Assert.AreEqual(UiLegibility.ScrimAlpha(UiScrim.Focus, 1f), shell.Veil.resolvedStyle.backgroundColor.a, 0.02f);
 
