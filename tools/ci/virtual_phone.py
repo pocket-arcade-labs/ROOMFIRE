@@ -319,7 +319,7 @@ class Walk:
         """The same clip as 9:16: the phone's decoder reads it and the encoder writes it anew, as for a recap."""
         press(*VERTICAL, self.sides)
         t0, made = time.time(), b""
-        while b"moov" not in made and time.time() - t0 < 300:  # written last
+        while b"moov" not in made and time.time() - t0 < 480:  # written last
             time.sleep(5)
             made = adb("exec-out", "cat", to)
         done = b"moov" in made

@@ -159,7 +159,7 @@ namespace Roomfire.Recording
         private PcmSidecar.Reader _pcm;
         private long _playerFrame, _frames, _pts, _pushed;
         private double _frameTime, _deliveredSeconds;
-        private bool _frameArrived, _have, _ended, _encoding;
+        private bool _frameArrived, _have, _ended, _encoding, _unreadable;
         private string _output;
         private float[] _audio;
 
@@ -259,10 +259,11 @@ namespace Roomfire.Recording
             _player.waitForFirstFrame = true;
             _player.sendFrameReadyEvents = true;
             _player.frameReady += (p, idx) => { _playerFrame = idx; _frameTime = p.time; _frameArrived = true; };
+            _unreadable = false;
+            _player.errorReceived += (p, message) => _unreadable = true;
             _player.url = source;
             _player.Prepare();
-            until = Time.realtimeSinceStartup + 5f;
-            while (!_player.isPrepared && Time.realtimeSinceStartup < until) yield return null;
+            for (float waited = 0f; !_player.isPrepared && !_unreadable && waited < RecordingFormat.OpenWait; waited += RecordingFormat.Waited(Time.unscaledDeltaTime)) yield return null;
             if (!_player.isPrepared) { Fail(failed, "The clip could not be opened"); yield break; }
             _player.Pause();
             _playerFrame = _pts = -1;
@@ -370,7 +371,7 @@ namespace Roomfire.Recording
                 _frameArrived = false;
                 if (_playerFrame < 0) _player.frame = 0; // sought, so that frame 0 is never skipped
                 else _player.StepForward();
-                for (float waited = 0f; !_frameArrived && waited < 2f; waited += Mathf.Min(Time.unscaledDeltaTime, 0.1f)) yield return null;
+                for (float waited = 0f; !_frameArrived && waited < RecordingFormat.PictureWait; waited += RecordingFormat.Waited(Time.unscaledDeltaTime)) yield return null;
                 _ended = !_frameArrived || (_frames > 0 && _playerFrame >= _frames - 1);
                 long pts = (long)(_frameTime * 1_000_000.0);
                 if (!_frameArrived || _player.texture == null || pts <= _pts) continue;

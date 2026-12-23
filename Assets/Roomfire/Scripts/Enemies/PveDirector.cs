@@ -45,6 +45,8 @@ namespace Roomfire.Enemies
         /// <summary>A run is going on: past the room scan, and not over yet.</summary>
         public bool IsPlaying => _active && !_over && _run.Phase != PvePhase.Idle;
         public event System.Action ExitRequested;
+        /// <summary>The player is down and the results are about to show.</summary>
+        public event System.Action RunOver;
 
         public void Init(GameConfig config, ArRig rig, WeaponRig weapon, PveHud hud, RoomScanner scanner, PostMatchFlow postMatch, ImpactFx fx)
         {
@@ -343,6 +345,7 @@ namespace Roomfire.Enemies
         private void OnGameOver()
         {
             _over = true;
+            RunOver?.Invoke();
             // Drones power down with the player and fall where they stand, so nothing keeps attacking the end screen.
             foreach (var e in _ctx.Active) if (e.IsAlive) e.Collapse();
             ClearField();

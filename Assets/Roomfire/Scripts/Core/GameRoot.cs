@@ -186,6 +186,7 @@ namespace Roomfire
                 var pve = Part<PveDirector>("DefendTheRoom");
                 pve.Init(Config, Rig, Weapon, pveHud, Scanner, PostMatch, Effects);
                 pve.ExitRequested += ShowMenu;
+                pve.RunOver += () => { if (Pause != null) Pause.Close(); }; // opened in the very frame of the last hit
                 pve.Faulted += () => ModeFaulted("Defend the Room");
                 Pve = pve; // only once it is whole: a mode that half-started is reported as missing
             });

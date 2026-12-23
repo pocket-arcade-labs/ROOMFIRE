@@ -4681,3 +4681,12 @@ Format: date — decision — why.
      - The browser alone: the weapon picked in the armoury was not the one in play (the friends' part keeps the choice,
        and a page has none), and shots in Cam Mode left no holes (they wait until people are recognised, and nobody
        stands in a photograph).
+
+174. **2026-12-23 — What the virtual phone says about videos, and slow phones.** The walk of build #102 has the proof for
+     170 to 172: the clip is as bright as the screen (57, 49, 45 there and 56, 48, 45 in the video, at the same spot of the
+     rifle), it has no buttons in it, its sound is at 48 kHz and ends with the picture (17.7 of 17.8 s).
+     - Its 9:16 version failed: "The clip could not be opened". The player had five seconds for it by the clock, and that
+       phone needs a second for one frame. A frame now counts for a tenth of a second at most while a video is waited for,
+       in the export and in the recap: slow is not stuck, and after a match a real phone is at its hottest.
+     - A part of a match that the player can not open is tried once, not once for each of its pictures.
+     - BACK in the very frame of the last hit left the pause menu lying over the results. The end of a run closes it.

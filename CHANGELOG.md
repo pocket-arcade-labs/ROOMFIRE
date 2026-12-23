@@ -290,6 +290,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- The 9:16 version of a clip and the recap no longer give up on a phone that is slow to open the video.
 - The preview of a clip shows a picture of it at once, instead of an empty frame or the end of the clip before.
 - Videos are as bright as the screen; clips and recaps came out nearly black. They also no longer show the
   game's buttons, cut off at the sides. The crosshair stays in them.

@@ -40,6 +40,8 @@ namespace Roomfire.Recording
         private RecapCards _cards;
         private VideoPlayer _player;
         private string _playerPath;
+        /// <summary>A part of the match that the player could not open: it is not tried again for each of its pictures.</summary>
+        private string _unreadable;
         private long _playerFrame = -1;
         private bool _frameArrived;
         private float[] _mix;
@@ -246,6 +248,8 @@ namespace Roomfire.Recording
             _player.waitForFirstFrame = true;
             _player.sendFrameReadyEvents = true;
             _player.frameReady += (p, idx) => { _playerFrame = idx; _frameArrived = true; };
+            _unreadable = null;
+            _player.errorReceived += (p, message) => _unreadable = _playerPath;
         }
 
         private IEnumerator ShowSourceFrame(MatchRecording rec, double sourceTime)
@@ -253,16 +257,15 @@ namespace Roomfire.Recording
             RecordedSegment seg = null;
             foreach (var s in rec.Segments)
                 if (!s.Deleted && sourceTime >= s.Start - 1e-3 && sourceTime <= s.End + 0.05) { seg = s; break; }
-            if (seg == null) yield break;
+            if (seg == null || seg.Path == _unreadable) yield break;
 
             if (_playerPath != seg.Path)
             {
                 _playerPath = seg.Path;
                 _player.url = seg.Path;
                 _player.Prepare();
-                float until = Time.realtimeSinceStartup + 5f;
-                while (!_player.isPrepared && Time.realtimeSinceStartup < until) yield return null;
-                if (!_player.isPrepared) { _playerPath = null; yield break; }
+                for (float waited = 0f; !_player.isPrepared && _unreadable != seg.Path && waited < RecordingFormat.OpenWait; waited += RecordingFormat.Waited(Time.unscaledDeltaTime)) yield return null;
+                if (!_player.isPrepared) { _unreadable = seg.Path; _playerPath = null; yield break; }
                 _player.Pause();
                 _playerFrame = -1;
             }
@@ -275,8 +278,7 @@ namespace Roomfire.Recording
             _frameArrived = false;
             if (_playerFrame >= 0 && target == _playerFrame + 1) _player.StepForward(); // a fresh player seeks, so frame 0 is not skipped
             else _player.frame = target;
-            float deadline = Time.realtimeSinceStartup + 2f;
-            while (!_frameArrived && Time.realtimeSinceStartup < deadline) yield return null;
+            for (float waited = 0f; !_frameArrived && waited < RecordingFormat.PictureWait; waited += RecordingFormat.Waited(Time.unscaledDeltaTime)) yield return null;
         }
 
         private void OnFrame(NativeArray<byte> nv12, long pts)

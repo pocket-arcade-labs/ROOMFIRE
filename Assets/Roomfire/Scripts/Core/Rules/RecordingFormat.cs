@@ -32,6 +32,15 @@ namespace Roomfire.Core
             height = aspect == ClipAspect.Landscape ? shortSide : longSide;
         }
 
+        /// <summary>How long a video player gets to open a file, and to bring one picture (s, as <see cref="Waited"/> counts).</summary>
+        public const float OpenWait = 8f, PictureWait = 2f;
+
+        /// <summary>
+        /// What a frame of the game counts for while a video player is waited for: a phone that stands still for whole
+        /// seconds is slow, not stuck, and its player gets as many frames as that of a quick phone.
+        /// </summary>
+        public static float Waited(float frameSeconds) => frameSeconds < 0.1f ? frameSeconds : 0.1f;
+
         /// <summary>H.264 bitrate by pixel count, so a frame's shape does not change its quality.</summary>
         public static int VideoBitrate(int width, int height) =>
             (long)width * height >= 1920L * 1080L ? 10_000_000 : 6_000_000;
