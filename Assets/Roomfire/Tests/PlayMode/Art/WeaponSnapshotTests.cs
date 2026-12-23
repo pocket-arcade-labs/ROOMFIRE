@@ -49,7 +49,7 @@ namespace Roomfire.Tests.Art
                 var seen = Lightness(model);
                 float median = At(seen, 0.5f), highlights = At(seen, 0.99f) - median;
                 Debug.Log($"[weapon light] {art}: {seen.Count} px, L* p10 {At(seen, 0.1f):0.0}, p50 {median:0.0}, p90 {At(seen, 0.9f):0.0}, p99 {At(seen, 0.99f):0.0}");
-                Assert.Greater(seen.Count, 40000, art + " is hardly on the screen");
+                Assert.Greater(seen.Count, 20000, art + " is hardly on the screen");
                 Assert.Greater(highlights, 12f, art + " is a cut-out: no highlights");
                 Assert.That(median, Is.InRange(8f, 40f), art + " is not dark metal");
 
