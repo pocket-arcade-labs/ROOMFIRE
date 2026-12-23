@@ -231,7 +231,10 @@ namespace Roomfire.Tests.Art
             yield return Back();
             yield return InPlay();
 
-            // On a phone where AR does not start: home again, which says so and opens the mode anew.
+            // On a phone where AR does not start: home again, which says so and opens the mode anew. It can take the
+            // phone a while to find out, and the player may be on the pause sheet by then.
+            yield return Press(Named("btn-menu"), "MENU");
+            yield return At(RfMenu.Pause);
             _root.NoRoom();
             yield return At(RfMenu.Home);
             Assert.AreEqual(RfMenu.NoAr, Menu.Shell.Stack.TopOverlay);

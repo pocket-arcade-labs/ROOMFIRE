@@ -192,10 +192,10 @@ MENUS = [
 # screen again, says so, and offers it once more.
 OFFERS = [
     ("PLAY WITH FRIENDS", 0.755, 0.290, "no_ar"),
-    ("INSTALL", 0.610, 0.585, "no_ar_again"),
+    ("INSTALL", 0.610, 0.610, "no_ar_again"),
 ]
 FRIENDS = [
-    ("NOT NOW", 0.365, 0.585, "home_without_ar"),
+    ("NOT NOW", 0.345, 0.610, "home_without_ar"),
     ("PLAY WITH FRIENDS", 0.755, 0.290, "friends"),
     ("HOST A ROOM", 0.255, 0.562, "lobby"),
     ("CHANGE MODE", 0.843, 0.375, "modes"),
