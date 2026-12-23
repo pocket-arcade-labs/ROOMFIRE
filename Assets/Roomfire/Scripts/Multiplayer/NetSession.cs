@@ -151,6 +151,7 @@ namespace Roomfire.Multiplayer
             };
             IsHost = true;
             if (!_nm.StartHost()) { IsHost = false; return false; }
+            AskForLocalNetwork(ip);
             _open = true;
             RegisterHandlers();
             LocalPlayerId = 0;
@@ -510,6 +511,28 @@ namespace Roomfire.Multiplayer
             return new string(chars).ToUpperInvariant();
         }
 
+        /// <summary>
+        /// An iPhone asks its owner about the local network when an app first turns to an address in it. For a host that
+        /// would be its answer to the first friend, who waits meanwhile, so it asks when the room opens: a UDP socket
+        /// that connects sends nothing, but counts (Apple TN3179). Whoever joins is asked by joining.
+        /// </summary>
+        private static void AskForLocalNetwork(string ownAddress)
+        {
+#if UNITY_IOS && !UNITY_EDITOR
+            try
+            {
+                var neighbour = IPAddress.Parse(ownAddress).GetAddressBytes();
+                neighbour[3] = (byte)(neighbour[3] == 1 ? 2 : 1);
+                using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+                socket.Connect(new IPEndPoint(new IPAddress(neighbour), 9)); // the port that throws everything away
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[ROOMFIRE] Could not ask for the local network: " + e.Message);
+            }
+#endif
+        }
+
         /// <summary>This device's private IPv4 on Wi-Fi or its own hotspot, or null.</summary>
         public static string LocalLanAddress()
         {
@@ -518,7 +541,8 @@ namespace Roomfire.Multiplayer
             {
                 foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
                 {
-                    if (ni.OperationalStatus != OperationalStatus.Up || ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    // Some phones do not let an app read the state, and then it is Unknown.
+                    if (ni.OperationalStatus == OperationalStatus.Down || ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
                     foreach (var ua in ni.GetIPProperties().UnicastAddresses)
                     {
                         if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
@@ -526,7 +550,7 @@ namespace Roomfire.Multiplayer
                         if (!JoinInfo.IsPrivateIPv4(s)) continue;
                         // Prefer Wi-Fi / hotspot interfaces over cellular or VPN tunnels.
                         var n = ni.Name.ToLowerInvariant();
-                        if (n.StartsWith("wlan") || n.StartsWith("en") || n.StartsWith("ap") || n.StartsWith("swlan") || n.Contains("bridge"))
+                        if (n.StartsWith("wlan") || n.StartsWith("en") || n.StartsWith("ap") || n.StartsWith("softap") || n.StartsWith("swlan") || n.Contains("bridge"))
                             return s;
                         fallback ??= s;
                     }

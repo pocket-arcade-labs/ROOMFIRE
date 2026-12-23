@@ -587,7 +587,8 @@ namespace Roomfire.Multiplayer
             _hud.Say(why);
         }
 
-        private const string NotReached = "Could not reach the room. Check that both phones are on the same Wi-Fi.";
+        private const string NotReached = "Could not reach the room. Use the same Wi-Fi, or one phone's hotspot. "
+            + "On an iPhone, allow ROOMFIRE in Settings > Privacy & Security > Local Network.";
 
         /// <summary>The session's few words for why, as a sentence that says what to do about it.</summary>
         private string Explain(string reason)
@@ -964,6 +965,8 @@ namespace Roomfire.Multiplayer
                     TickQr();
                     break;
                 case State.Connecting:
+                    // An iPhone asks about the local network now; the time to read that does not count.
+                    if (!Application.isFocused) _connectStarted += Time.unscaledDeltaTime;
                     if (Time.unscaledTime - _connectStarted > ConnectTimeout)
                         LeaveToHome(NotReached);
                     break;

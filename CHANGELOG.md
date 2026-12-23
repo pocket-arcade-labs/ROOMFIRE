@@ -290,6 +290,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   the camera covered) says so and what helps. Until it knows where it is again it
   neither shoots nor is hit. Before, the others saw it stand where it last was.
 - The room everyone shares stays put when a phone corrects its picture of the room.
+- An iPhone asks for the local network when it opens a room, not when the first friend is
+  already waiting. The message for a room that cannot be reached names the hotspot and
+  that setting.
 - When the host closes the room, or the connection to it breaks, the others keep the
   results and the recap; a match that was going on ends on their phones with the
   score as it stood. Before, they were sent to the first screen and lost both.

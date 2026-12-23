@@ -84,6 +84,8 @@ devices, OS, build, network, room size and lighting.
       seconds of looking around, on every phone. Meanwhile their own phone says LOST THE
       ROOM and does not shoot, and they have no arrow.
 - [ ] Cover the camera for 3 s: the same. Turn round fast: neither of it.
+- [ ] First room on a freshly installed iPhone: the question about the local network comes
+      with the sync code, before anyone scans. A friend can join after Allow.
 - [ ] A client that stays lost: MENU, SCAN SYNC CODE AGAIN brings it back, on an iPhone
       and on an Android phone.
 - [ ] After a 10-minute match with a lot of walking the arrows are still on the players.
