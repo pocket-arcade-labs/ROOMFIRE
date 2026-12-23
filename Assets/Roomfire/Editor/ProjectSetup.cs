@@ -68,7 +68,12 @@ namespace Roomfire.EditorTools
         /// What Tests/PlayMode/Art draws with: the render pipeline, the definitions and the drones' materials.
         /// The pipeline is left unset, so the other tests in the same run keep the project they had.
         /// </summary>
-        public static void ArtForTests()
+        public static void ArtForTests() => TestArt(false);
+
+        /// <summary>The same with the weapons and the hands (WeaponSnapshotTests).</summary>
+        public static void WeaponsForTests() => TestArt(true);
+
+        private static void TestArt(bool weapons)
         {
             var was = GraphicsSettings.defaultRenderPipeline;
             int level = QualitySettings.GetQualityLevel();
@@ -77,6 +82,7 @@ namespace Roomfire.EditorTools
             RenderPipeline();
             UiV2Assets();
             ConfigAssets();
+            if (weapons) WeaponArt();
             EnemyArt();
             EffectArt();
             MatchGear();

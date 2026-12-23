@@ -26,7 +26,10 @@ namespace Roomfire.Tests.Art
         protected const float Step = 1f / 30f;
         /// <summary>The front of the wall behind everything (m), and the floor at 0.</summary>
         protected const float WallZ = 3.15f;
-        private static readonly Vector2Int Size = new Vector2Int(1280, 720);
+        /// <summary>The pictures' size.</summary>
+        protected virtual Vector2Int Size => new Vector2Int(1280, 720);
+        /// <summary>The method of ProjectSetup that prepares what this fixture draws.</summary>
+        protected virtual string Builder => "ArtForTests";
 
         private readonly List<Object> _made = new List<Object>();
         private RenderPipelineAsset _was, _wasQuality;
@@ -38,8 +41,8 @@ namespace Roomfire.Tests.Art
         public void Setup()
         {
 #if UNITY_EDITOR
-            var build = Type.GetType("Roomfire.EditorTools.ProjectSetup, Roomfire.Editor")?.GetMethod("ArtForTests");
-            if (build == null) { Debug.LogError("ArtScene: ProjectSetup.ArtForTests not found"); return; }
+            var build = Type.GetType("Roomfire.EditorTools.ProjectSetup, Roomfire.Editor")?.GetMethod(Builder);
+            if (build == null) { Debug.LogError("ArtScene: ProjectSetup." + Builder + " not found"); return; }
             build.Invoke(null, null);
 #endif
         }
