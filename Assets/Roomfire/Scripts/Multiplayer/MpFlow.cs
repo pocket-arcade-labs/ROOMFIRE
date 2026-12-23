@@ -562,7 +562,7 @@ namespace Roomfire.Multiplayer
                 return;
             }
             _qr = new QrScanner(_rig.CameraManager);
-            _hud.ShowScan("SCAN THE HOST'S QR CODE", "On the host's phone: PLAY WITH FRIENDS, then HOST A ROOM.");
+            _hud.ShowScan("SCAN THE HOST'S QR CODE", "On the host's phone: PLAY WITH FRIENDS, HOST A ROOM, then ENLARGE.");
             _scanStarted = Time.unscaledTime;
             _state = State.ScanQr;
         }
@@ -1060,7 +1060,7 @@ namespace Roomfire.Multiplayer
             {
                 if (Time.unscaledTime - _scanStarted < ScanHelpSeconds) return;
                 _scanStarted = float.PositiveInfinity; // said once
-                _hud.SetScanText("Not read yet? Ask the host to tap ENLARGE, and hold your phone about 30 cm from it.");
+                _hud.SetScanText("Not read yet? Hold your phone about 30 cm from the large code, and the host's phone still.");
                 return;
             }
             if (JoinInfo.IsOlder(text)) { LeaveToHome(Explain(RoomEnd.OtherVersion)); return; }

@@ -236,6 +236,20 @@ namespace Roomfire.Core
                 || (b[0] == 192 && b[1] == 168)
                 || (b[0] == 169 && b[1] == 254); // link-local, some hotspots
         }
+
+        private static readonly string[] WifiOrHotspot = { "wlan", "en", "ap", "softap", "swlan", "wifi", "br" };
+        private static readonly string[] MobileOrVpn = { "rmnet", "ccmni", "seth", "sipa", "wwan", "pdp_ip", "ppp", "tun", "utun", "ipsec", "clat", "v4-", "lo", "dummy" };
+
+        /// <summary>
+        /// Whether friends' phones can be on a network interface of this name: 2 for Wi-Fi and this phone's hotspot, 1 for
+        /// one that is not known, 0 for the mobile network and VPNs. Those often give out private addresses too, and a
+        /// room opened there would be one that nobody reaches.
+        /// </summary>
+        public static int LanRank(string name)
+        {
+            if (Array.Exists(MobileOrVpn, p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase))) return 0;
+            return Array.Exists(WifiOrHotspot, p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase)) ? 2 : 1;
+        }
     }
 
     /// <summary>

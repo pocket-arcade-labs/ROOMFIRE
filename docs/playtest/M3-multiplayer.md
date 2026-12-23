@@ -6,7 +6,10 @@ devices, OS, build, network, room size and lighting.
 
 ## Join
 - [ ] PLAY WITH FRIENDS, HOST A ROOM shows a QR code and a 6-letter room code.
-- [ ] With no Wi-Fi or hotspot, HOST shows the network message instead of a dead room.
+- [ ] With no Wi-Fi or hotspot, HOST shows the network message instead of a dead room, also
+      with mobile data on.
+- [ ] On a Wi-Fi without internet (unplug the router's line, or a hotspot with data off) and with
+      mobile data on, an Android phone hosts and another joins.
 - [ ] JOIN WITH QR CODE reads the code in the host's lobby within 2 s at 10 to 20 cm.
 - [ ] ENLARGE in the lobby shows the code alone on white, 5.5 cm wide or as high as the
       screen, and it is read within 2 s at 20 to 40 cm. The screen is bright while it

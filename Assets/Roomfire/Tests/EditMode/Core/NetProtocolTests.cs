@@ -86,6 +86,23 @@ namespace Roomfire.Tests
             Assert.That(JoinInfo.IsOlder(text), Is.EqualTo(text != null && text.Contains("://join")));
         }
 
+        [TestCase("wlan0", 2)]
+        [TestCase("en0", 2)]
+        [TestCase("bridge100", 2)]     // an iPhone's hotspot
+        [TestCase("ap_br_wlan2", 2)]   // an Android phone's
+        [TestCase("swlan0", 2)]
+        [TestCase("eth0", 1)]
+        [TestCase("Wi-Fi", 1)]
+        [TestCase("rmnet_data0", 0)]
+        [TestCase("ccmni1", 0)]
+        [TestCase("pdp_ip0", 0)]
+        [TestCase("utun4", 0)]
+        [TestCase("tun0", 0)]
+        public void ARoomOpensOnWifiOrAHotspot_NeverOnTheMobileNetwork(string name, int rank)
+        {
+            Assert.AreEqual(rank, JoinInfo.LanRank(name));
+        }
+
         [Test]
         public void NewCode_UsesTheUnambiguousAlphabet()
         {

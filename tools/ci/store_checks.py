@@ -27,7 +27,7 @@ PERMISSIONS = {
     "android.permission.BLUETOOTH": "the engine, with the microphone: a voice through a wireless headset; granted without a question",
     "android.permission.VIBRATE": "shots, hits and reloads",
     "android.permission.INTERNET": "the phones in the room to each other; ARCore and ML Kit to Google",
-    "android.permission.ACCESS_NETWORK_STATE": "whether there is a network, for the same two",
+    "android.permission.ACCESS_NETWORK_STATE": "which network the room's phones are on; whether there is one, for the same two",
     "com.pocketarcade.roomfire.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": "AndroidX, inside the app only",
 }
 

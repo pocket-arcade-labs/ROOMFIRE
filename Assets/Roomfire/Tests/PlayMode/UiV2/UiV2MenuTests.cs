@@ -50,7 +50,7 @@ namespace Roomfire.Tests.UiV2
             s.RoomNote = "8 in the room. Everyone scans the sync code once.";
             s.JoinQr = Texture2D.grayTexture;
             s.ScanTitle = "SCAN THE HOST'S QR CODE";
-            s.ScanText = "On the host's phone: PLAY WITH FRIENDS, then HOST A ROOM.";
+            s.ScanText = "On the host's phone: PLAY WITH FRIENDS, HOST A ROOM, then ENLARGE.";
             s.BaseTitle = RfStrings.Get("bases.own");
             s.BaseText = RfStrings.Get("bases.text");
             s.ResultTitle = "VICTORY";

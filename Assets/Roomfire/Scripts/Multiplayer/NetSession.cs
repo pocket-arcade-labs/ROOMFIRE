@@ -142,6 +142,7 @@ namespace Roomfire.Multiplayer
             Leave();
             var ip = LocalLanAddress();
             if (ip == null) return false;
+            UseNetworkOf(ip);
             EnsureManager();
             _transport.SetConnectionData(ip, port, "0.0.0.0");
             HostInfo = new JoinInfo
@@ -164,6 +165,7 @@ namespace Roomfire.Multiplayer
         {
             Leave();
             if (info.Version != JoinInfo.ProtocolVersion) return false;
+            UseNetworkOf(info.Ip);
             EnsureManager();
             _localName = playerName;
             HostInfo = info;
@@ -201,6 +203,7 @@ namespace Roomfire.Multiplayer
         private void Close()
         {
             _open = false;
+            UseNetworkOf(null);
             if (_nm == null || (!_nm.IsListening && !_nm.ShutdownInProgress)) return;
             UnregisterHandlers();
             _nm.Shutdown();
@@ -533,37 +536,63 @@ namespace Roomfire.Multiplayer
 #endif
         }
 
+        /// <summary>
+        /// Before a room's sockets open: they are to use the network it is on, which on Android is not certain (see
+        /// RoomNetwork.java). Null after the room.
+        /// </summary>
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private void UseNetworkOf(string address)
+        {
+            if (address == null && !_tied) return;
+            _tied = false;
+            try
+            {
+                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+                using var network = new AndroidJavaClass("com.pocketarcade.roomfire.RoomNetwork");
+                if (address == null) { network.CallStatic("leave", activity); return; }
+                var to = network.CallStatic<string>("use", activity, address);
+                _tied = !string.IsNullOrEmpty(to);
+                if (_tied) Debug.Log("[ROOMFIRE] The room is not on Android's own choice of network; tied to " + to);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[ROOMFIRE] The network is left to Android: " + e.Message);
+            }
+        }
+
+        private bool _tied;
+#else
+        private void UseNetworkOf(string address) { }
+#endif
+
         /// <summary>This device's private IPv4 on Wi-Fi or its own hotspot, or null.</summary>
         public static string LocalLanAddress()
         {
-            string fallback = null;
+            string best = null;
+            int rank = 0;
             try
             {
                 foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
                 {
                     // Some phones do not let an app read the state, and then it is Unknown.
                     if (ni.OperationalStatus == OperationalStatus.Down || ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    int r = JoinInfo.LanRank(ni.Name);
+                    if (r <= rank) continue;
                     foreach (var ua in ni.GetIPProperties().UnicastAddresses)
                     {
-                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
-                        var s = ua.Address.ToString();
-                        if (!JoinInfo.IsPrivateIPv4(s)) continue;
-                        // Prefer Wi-Fi / hotspot interfaces over cellular or VPN tunnels.
-                        var n = ni.Name.ToLowerInvariant();
-                        if (n.StartsWith("wlan") || n.StartsWith("en") || n.StartsWith("ap") || n.StartsWith("softap") || n.StartsWith("swlan") || n.Contains("bridge"))
-                            return s;
-                        fallback ??= s;
+                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork || !JoinInfo.IsPrivateIPv4(ua.Address.ToString())) continue;
+                        best = ua.Address.ToString();
+                        rank = r;
+                        break;
                     }
                 }
-                if (fallback == null)
-                    foreach (var a in Dns.GetHostEntry(Dns.GetHostName()).AddressList)
-                        if (a.AddressFamily == AddressFamily.InterNetwork && JoinInfo.IsPrivateIPv4(a.ToString())) return a.ToString();
             }
             catch (Exception e)
             {
                 Debug.LogWarning("[ROOMFIRE] Could not read network interfaces: " + e.Message);
             }
-            return fallback;
+            return best;
         }
     }
 }
