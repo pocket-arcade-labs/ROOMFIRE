@@ -66,6 +66,9 @@
 .rc-stat--first { border-left-width: 0; }
 /* The wide card has room for the stats to breathe. */
 .rc-root--wide .rc-stat { width: 360px; }
+/* The tall one has 952 for three of them: a K/D of 12.00 or a score of five digits stays between its lines. */
+.rc-root--tall .rc-stat { width: 316px; }
+.rc-root--tall .rc-stat-value { font-size: 80px; }
 .rc-root--wide .rc-display { max-width: 1600px; }
 .rc-root--tall .rc-display { max-width: 952px; }
 

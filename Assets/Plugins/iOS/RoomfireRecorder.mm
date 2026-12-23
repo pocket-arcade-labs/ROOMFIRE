@@ -69,7 +69,8 @@ static RFSegment *OpenSegment(int index)
     RFSegment *s = [RFSegment new];
     s.writer = [[AVAssetWriter alloc] initWithURL:url fileType:AVFileTypeMPEG4 error:&err];
     if (!s.writer) { MarkFailed(@"writer", err); return nil; }
-    s.writer.shouldOptimizeForNetworkUse = YES;
+    // That writes the file a second time when it closes. A match's own stay on the phone, and have to be whole at once when a call comes.
+    s.writer.shouldOptimizeForNetworkUse = sSegmentSeconds <= 0;
 
     NSString *codec = (sHevc && RoomfireRec_HevcSupported()) ? AVVideoCodecTypeHEVC : AVVideoCodecTypeH264;
     NSMutableDictionary *compression = [@{

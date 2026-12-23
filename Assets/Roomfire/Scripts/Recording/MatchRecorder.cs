@@ -78,7 +78,7 @@ namespace Roomfire.Recording
     /// Records a match from the player's point of view (spec §11). The encoder writes ~10 s segment
     /// files; in highlight mode, segments with no marked moment nearby are deleted as soon as they
     /// close, so storage stays bounded (this is the "ring buffer of compressed frames": only footage
-    /// that can appear in the recap is kept). Creator mode keeps everything and adds a mic track,
+    /// that can appear in the recap is kept). Creator mode writes the match into one file and adds a mic track,
     /// clean-HUD capture and a markers sidecar. Game audio is also written as raw PCM for the recap mix.
     /// Frames are dropped, never queued, when the encoder is behind, so gameplay stays above 30 fps.
     /// An interruption (a call, the lock screen) ends a session; the next one goes on in the same recording.
@@ -87,6 +87,11 @@ namespace Roomfire.Recording
     {
         public const int Fps = 30;
         public const float SegmentSeconds = 10f;
+        /// <summary>
+        /// Creator mode writes on in one file (s). Its video is the whole match, and where two files are joined the picture
+        /// and the sound stand still for a moment: the sound of the one ends later than its pictures (DECISIONS 176).
+        /// </summary>
+        private const float WholeMatch = 6 * 3600f;
         public const double KeepMargin = 1.0;
         /// <summary>What an interruption leaves on the recording clock: enough that no highlight runs across it (s).</summary>
         private const double Gap = 1.0;
@@ -177,11 +182,12 @@ namespace Roomfire.Recording
             _base = 0;
             foreach (var seg in _rec.Segments) _base = Math.Max(_base, seg.End + Gap);
             _firstSegment = _rec.Segments.Count;
-            _prefix = Path.Combine(_rec.Directory, "seg" + _firstSegment.ToString(CultureInfo.InvariantCulture));
+            string session = _firstSegment.ToString(CultureInfo.InvariantCulture);
+            _prefix = Path.Combine(_rec.Directory, !options.CreatorMode ? "seg" + session : _firstSegment > 0 ? "ROOMFIRE_match" + session : "ROOMFIRE_match");
             try
             {
                 if (cut == null) PruneOldMatches(1);
-                else if (cut.CreatorVideoPath != null) File.Delete(cut.CreatorVideoPath); // joined again when the match is over
+                else if (cut.CreatorVideoPath != null && !cut.Segments.Exists(s => s.Path == cut.CreatorVideoPath)) File.Delete(cut.CreatorVideoPath); // joined again when the match is over
                 _rec.CreatorVideoPath = null;
                 Directory.CreateDirectory(_rec.Directory);
                 _rec.GameAudioPath = Path.Combine(_rec.Directory, "game.pcm");
@@ -249,7 +255,7 @@ namespace Roomfire.Recording
                 AudioChannels = _audio.Channels,
                 AudioBitrate = 128_000,
                 AudioTracks = tracks,
-                SegmentSeconds = SegmentSeconds,
+                SegmentSeconds = options.CreatorMode ? WholeMatch : SegmentSeconds,
                 Realtime = true,
             };
             if (!ClipEncoder.Begin(_prefix, config))
@@ -448,6 +454,12 @@ namespace Roomfire.Recording
             var paths = new List<string>();
             foreach (var s in _rec.Segments) if (!s.Deleted && File.Exists(s.Path)) paths.Add(s.Path);
             if (paths.Count == 0) yield break;
+            if (paths.Count == 1) // nothing interrupted the match
+            {
+                _rec.CreatorVideoPath = paths[0];
+                WriteChapters();
+                yield break;
+            }
             _rec.CreatorVideoPath = Path.Combine(_rec.Directory, "ROOMFIRE_match.mp4");
             ClipEncoder.Concat(paths.ToArray(), _rec.CreatorVideoPath);
             yield return null;

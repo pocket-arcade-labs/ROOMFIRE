@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Starts the game's APK on a virtual Android phone and walks through it (phone.yml, DECISIONS 161, 162, 167 and 175).
+"""Starts the game's APK on a virtual Android phone and walks through it (phone.yml, DECISIONS 161, 162, 167, 175 and 176).
 
 The Unity tests play the game inside the editor. This starts the very APK a player installs: the built code,
 the packed files, the Android side, a GPU that offers no more than it must, a screen with a camera hole, the phone's
@@ -225,7 +225,20 @@ AFTER = [
 ]
 END = [
     ("BACK", None, None, "run_over_again"),
-    ("MENU", 0.724, 0.686, "home_last"),
+    ("MENU", 0.724, 0.686, "home_after_run"),
+    ("the settings button", 0.958, 0.088, "settings_later"),
+]
+# The setting is at the end of the list. It brings two more, so the press shows.
+FULL = [
+    ("KEEP THE FULL MATCH", 0.962, 0.689, "settings_full"),
+    ("the way back", 0.042, 0.090, "home_full"),
+    ("DEFEND THE ROOM", 0.755, 0.557, "scan_full"),
+    ("START NOW", 0.500, 0.858, "defend_full"),
+]
+LEFT = [
+    ("BACK", None, None, "defend_full_menu"),
+    ("LEAVE", 0.230, 0.382, "defend_full_leave"),
+    ("LEAVE", 0.600, 0.590, "home_last"),
 ]
 REC, FIRE, VERTICAL, RECAP = (0.873, 0.099), (0.944, 0.872), (0.742, 0.473), (0.724, 0.512)
 
@@ -354,6 +367,27 @@ class Walk:
         self.made("recap", files[0], 2400, "phone_recap.mp4")
         self.go("WATCH RECAP", *RECAP, "recap")
 
+    def whole_match(self):
+        """With KEEP THE FULL MATCH a run is one video, also one that the player leaves."""
+        w, h = size()
+        for _ in range(2):  # down the list
+            shell("input", "swipe", str(w // 2), str(int(h * 0.85)), str(w // 2), str(int(h * 0.2)), "600")
+            time.sleep(6)
+        self.last = look()
+        for step in FULL:
+            self.go(*step)
+        press(*FIRE, self.sides, held=15000)
+        time.sleep(15)
+        self.last = look()
+        for step in LEFT:
+            self.go(*step)
+        files = videos("ROOMFIRE_match*.mp4")
+        print("the whole match:", files, flush=True)
+        if len(files) == 1:
+            self.made("whole match", files[0], 120, "phone_match.mp4")
+        else:
+            self.wrong.append("the whole match is not one video")
+
 
 def videos(name="ROOMFIRE_*.mp4"):
     """The game's own videos on the phone."""
@@ -379,6 +413,7 @@ def walk(pid, report):
     w.recap()
     for step in END:
         w.go(*step)
+    w.whole_match()
     return w.wrong + errors()
 
 

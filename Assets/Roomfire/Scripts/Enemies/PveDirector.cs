@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Roomfire.CameraRig;
 using Roomfire.Core;
 using Roomfire.Effects;
+using Roomfire.Multiplayer;
 using Roomfire.Recording;
 using Roomfire.UI;
 using Roomfire.Weapons;
@@ -358,11 +359,11 @@ namespace Roomfire.Enemies
             if (_recording)
             {
                 _recording = false;
-                int wave = _run.Wave, kills = _run.Kills;
+                int wave = _run.Wave, kills = _run.Kills, score = _run.Score;
                 float acc = _shots > 0 ? Mathf.Clamp01((float)_shotHits / _shots) : 0f;
                 recap = _postMatch.Finish(() => new RecapData
                 {
-                    PlayerName = "PLAYER",
+                    PlayerName = PlayerPrefs.GetString(MpFlow.NamePref, NetSession.NoName),
                     ModeName = "DEFEND THE ROOM",
                     Outcome = MatchOutcome.Defeat,
                     ResultText = "WAVE " + wave,
@@ -370,6 +371,8 @@ namespace Roomfire.Enemies
                     Deaths = 1,
                     Accuracy = acc,
                     IsMvp = newBest,
+                    BadgeText = "NEW BEST",
+                    Score = score,
                 }, true);
             }
             _hud.ShowOver(_run.Wave, best, _run.Kills, _run.Score, newBest, recap);

@@ -18,6 +18,10 @@ namespace Roomfire.Recording
         public bool IsMvp;
         /// <summary>Replaces VICTORY/DEFEAT/DRAW when set (PvE: "WAVE 7").</summary>
         public string ResultText;
+        /// <summary>Replaces MVP on the badge when set (PvE: "NEW BEST").</summary>
+        public string BadgeText;
+        /// <summary>Shown in place of K/D when set: every run of PvE ends with one death, which makes K/D the kills again.</summary>
+        public int? Score;
 
         public static RecapData From(PlayerState p, string playerName, GameModeKind mode, MatchOutcome outcome, bool mvp)
         {
@@ -65,8 +69,9 @@ namespace Roomfire.Recording
 
         private UIDocument _doc;
         private RenderTexture _target;
-        private VisualElement _intro, _stats, _outro, _mark, _mvp;
-        private Label _introName, _introMode, _introResult, _kills, _kd, _acc, _slogan, _cta;
+        private VisualElement _intro, _stats, _outro, _mark;
+        private Label _mvp;
+        private Label _introName, _introMode, _introResult, _kills, _kd, _kdLabel, _acc, _slogan, _cta;
         private Texture2D _logo;
         private Card _shown = Card.None;
 
@@ -111,12 +116,13 @@ namespace Roomfire.Recording
             _stats = root.Q("stats");
             _outro = root.Q("outro");
             _mark = root.Q("outro-mark");
-            _mvp = root.Q("stats-mvp");
+            _mvp = root.Q<Label>("stats-mvp");
             _introName = root.Q<Label>("intro-name");
             _introMode = root.Q<Label>("intro-mode");
             _introResult = root.Q<Label>("intro-result");
             _kills = root.Q<Label>("stat-kills");
             _kd = root.Q<Label>("stat-kd");
+            _kdLabel = root.Q<Label>("stat-kd-label");
             _acc = root.Q<Label>("stat-acc");
             _slogan = root.Q<Label>("outro-slogan");
             _cta = root.Q<Label>("outro-cta");
@@ -132,8 +138,10 @@ namespace Roomfire.Recording
             _introMode.text = d.ModeName;
             _introResult.text = !string.IsNullOrEmpty(d.ResultText) ? d.ResultText : d.Outcome == MatchOutcome.Victory ? "VICTORY" : d.Outcome == MatchOutcome.Defeat ? "DEFEAT" : "DRAW";
             _kills.text = d.Kills.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            _kd.text = Scoring.FormatKd(d.Kills, d.Deaths);
+            _kd.text = d.Score.HasValue ? d.Score.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : Scoring.FormatKd(d.Kills, d.Deaths);
+            _kdLabel.text = d.Score.HasValue ? "SCORE" : "K/D";
             _acc.text = Mathf.RoundToInt(d.Accuracy * 100f).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%";
+            _mvp.text = !string.IsNullOrEmpty(d.BadgeText) ? d.BadgeText : "MVP";
             _mvp.EnableInClassList("rc-visible", d.IsMvp);
         }
 

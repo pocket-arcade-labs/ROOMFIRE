@@ -4705,3 +4705,15 @@ Format: date — decision — why.
        the air, was hit.
      - The walk answers RECORD, opens the pause menu in play and goes on, lets the run end, waits for the recap and looks at
        it. Its job may take 90 minutes for that.
+
+176. **2026-12-23 — The whole match is one file (amends 18).** Creator mode kept the ten-second files of a match and joined them
+     at its end. Found by reading: a file's sound ends later than its pictures, because the sound reaches the encoder first,
+     and the next file was put after the later of the two.
+     - At every join, so every ten seconds, picture and sound would have stood still for about a tenth of a second. The
+       chapters and the marker file count without that, so late in a ten-minute match they would have been seconds off.
+     - It now writes one file from start to end. Only a call or the lock screen begins another, and those are joined as before.
+       It also needs half the storage.
+     - An iPhone writes a file a second time when it closes, for faster streaming, if asked to. A match's own files no longer
+       ask: they stay on the phone, and have to be whole at once when a call comes. The recap and the clips still ask.
+     - The cards of a recap of Defend the Room say the player's name, the score in place of K/D (each run has one death), and
+       NEW BEST in place of MVP. On the 9:16 card a K/D of 10 or more ran into the lines beside it.

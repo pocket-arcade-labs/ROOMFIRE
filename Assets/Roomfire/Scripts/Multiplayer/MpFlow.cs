@@ -24,7 +24,8 @@ namespace Roomfire.Multiplayer
     {
         private enum State { Off, Home, HostLobby, HostCode, HostMarker, HostBases, ScanQr, Connecting, ScanOrigin, ClientWait, Match, Over }
 
-        private const string NamePref = "rf.mp.name";
+        /// <summary>The name the player gave last, for the videos of Defend the Room, too.</summary>
+        internal const string NamePref = "rf.mp.name";
         private const string WeaponPref = "rf.mp.weapon";
         private const string XpPref = "rf.xp";
         private const int MaxSentries = 4;
