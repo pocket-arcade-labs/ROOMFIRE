@@ -375,8 +375,8 @@ namespace Roomfire.Multiplayer
         }
 
         private string MarkerText => _marker.MarkerLost
-            ? "This phone has lost the room. Hold it up: its camera has to see the room, not a table or a hand."
-            : "Hold it up, do not lay it down. Friends point their camera at this square, from about 30 cm, until it locks.";
+            ? "This phone has lost the room. Hold it in front of you: its camera has to see the room, not a table, a hand or you."
+            : "Hold it in front of you, as in a match. Friends come beside you and point their camera at this square, from about 30 cm, until it locks.";
 
         private float _nextMarker;
 
@@ -599,7 +599,7 @@ namespace Roomfire.Multiplayer
             _marker.BeginScan();
         }
 
-        private const string FindIt = "Ask the host to tap SHOW SYNC CODE. Hold your phone about 30 cm from it until it locks.";
+        private const string FindIt = "Ask the host to tap SHOW SYNC CODE. Stand beside the host, and hold your phone about 30 cm from it until it locks.";
         /// <summary>After so long without a code, the scan says what else to try.</summary>
         private const float ScanHelpSeconds = 8f;
         private float _scanStarted;
@@ -608,7 +608,7 @@ namespace Roomfire.Multiplayer
         private void TickOrigin()
         {
             if (!_marker.IsScanning) return; // it has said why
-            string say = _marker.MarkerLost ? "The host's phone has lost the room. It has to be held up, so that its camera sees the room."
+            string say = _marker.MarkerLost ? "The host's phone has lost the room. The host has to hold it so that its camera sees the room."
                 : _marker.InSight ? "There it is. Both phones still."
                 : Time.unscaledTime - _scanStarted < ScanHelpSeconds ? FindIt
                 : "Not found yet. Go closer, and tilt a phone if a lamp mirrors in the host's screen.";

@@ -35,8 +35,9 @@ lighting.
 - [ ] The same with the host's phone the other way up, and with the guest's.
 - [ ] It says "There it is" once the code is in sight, and what else to try after 8 s without.
 - [ ] The host lays the phone on a table while it shows the sync code: within 2 s both phones
-      say that it has lost the room and has to be held up, and nobody locks. Held up again,
-      the next one locks in the right place.
+      say that it has lost the room and how to hold it, and nobody locks. Held up again,
+      the next one locks in the right place. The same when the host turns the phone round to a
+      friend, so that its camera sees only the host.
 - [ ] After lock, stand side by side: the other player's capsule sits on their body (within 10 cm).
 - [ ] Host walks 3 m away and shows the marker again: a late joiner lines up with the others.
 - [ ] SCAN SYNC CODE AGAIN fixes a client that drifted.

@@ -56,7 +56,7 @@
             <ui:VisualElement class="rf-mp__marker-side">
                 <v2:RfIcon name="mp-marker-icon" icon="sync" size="64" class="rf-mp__marker-icon" />
                 <ui:Label name="mp-marker-title" text="HOLD THIS PHONE STILL" class="rf-mp__marker-title" />
-                <ui:Label name="mp-marker-text" text="Hold it up, do not lay it down. Friends point their camera at this square, from about 30 cm, until it locks." class="rf-mp__marker-text" />
+                <ui:Label name="mp-marker-text" text="Hold it in front of you, as in a match. Friends come beside you and point their camera at this square, from about 30 cm, until it locks." class="rf-mp__marker-text" />
             </ui:VisualElement>
             <ui:Button name="mp-marker-done" text="DONE" class="rf-cta rf-cta--paper rf-mp__marker-done" />
         </ui:VisualElement>
