@@ -292,6 +292,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- On Android, the game no longer closes when the phone changes its colours, its bold text or the screen's
+  colour mode while you play.
 - The 9:16 version of a clip and the recap no longer give up on a phone that is slow to open the video.
 - The recap is made faster on a phone that recorded unevenly, and says so when it could not read the match.
 - Nothing hurts the player while Defend the Room is paused.

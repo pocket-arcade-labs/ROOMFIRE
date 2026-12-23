@@ -4731,3 +4731,13 @@ Format: date — decision — why.
        storage left), the share screen says so; before, the button did nothing.
      - The walk on the virtual phone also saves a clip, opens the phone's share sheet and makes a copy with blurred faces.
        `[phone-test clips]` in a commit message tries only that much, with the newest APK.
+
+178. **2026-12-23 — A setting of the phone that changes does not end the game.** On the virtual phone the game closed before its
+     clips could be tried. It had not crashed: Android took its screen down and saved its state first, as it does to open the
+     screen anew after a setting has changed. A Unity game does not survive that, and its match would be over.
+     - An app says in its manifest which changes it takes itself. Unity names the old ones: turning, size, language, night mode.
+       Four that came later are added when the Android project is written (`AndroidSettingChanges`): the phone's own colours,
+       which follow the wallpaper, bold text, the screen's colour mode, the form of address. The game draws everything itself,
+       so there is nothing to do when they change. Android 16's own definitions know all four.
+     - The walk gives the phone other colours at its end, and the game has to be there still. When the game closes, the walk now
+       also shows what the phone's system did to its screen, and which programs of the phone went.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Starts the game's APK on a virtual Android phone and walks through it (phone.yml, DECISIONS 161, 162, 167, 175 and 176).
+"""Starts the game's APK on a virtual Android phone and walks through it (phone.yml, DECISIONS 161, 162, 167 and 175 to 178).
 
 The Unity tests play the game inside the editor. This starts the very APK a player installs: the built code,
 the packed files, the Android side, a GPU that offers no more than it must, a screen with a camera hole, the phone's
@@ -390,6 +390,19 @@ class Walk:
         if not done:
             self.wrong.append(f"no {what} was made")
 
+    def new_colours(self):
+        """The phone takes other colours, as it does with a new wallpaper. Android closes the screen of every app that
+        does not take that itself, and with it a game (DECISIONS 178)."""
+        shell("cmd", "overlay", "fabricate", "--target", "android", "--name", "walk", "android:color/system_accent1_500",
+              "0x1c", "0xff2266aa")
+        said = shell("cmd", "overlay", "enable", "com.android.shell:walk")
+        listed = [line.strip() for line in shell("cmd", "overlay", "list", "android").splitlines() if ":walk" in line]
+        print("the phone's new colours:", listed or "not taken", said, flush=True)
+        time.sleep(40)
+        alive(self.pid, "with the phone's new colours")
+        if not any("[x]" in line for line in listed):
+            self.wrong.append("the phone takes no new colours")
+
     def recap(self):
         """Nobody steps aside, so the run ends by itself. While its results show, the phone makes the recap: it decodes
         what it filmed of the run, draws the cards, mixes the sound with the music and encodes all of it."""
@@ -446,6 +459,7 @@ def walk(pid, report):
         w.go(*step)
     w.clip()
     if os.environ.get("ONLY_CLIPS") == "true":
+        w.new_colours()
         return w.wrong + errors()
     for step in AFTER:
         w.go(*step)
@@ -455,6 +469,7 @@ def walk(pid, report):
     for step in END:
         w.go(*step)
     w.whole_match()
+    w.new_colours()
     return w.wrong + errors()
 
 
@@ -497,7 +512,18 @@ def main():
     return 0
 
 
+def why():
+    """What the phone's system did to the game's screen and to its own programs, newest last: this tells a game that
+    closes from a phone that closes it."""
+    lines = adb("logcat", "-d", "-b", "events", "-v", "time").decode("utf-8", "replace").splitlines()
+    names = re.compile(r"/(wm_(relaunch|finish|destroy|restart|stop|on_destroy)\w*|am_(anr|crash|kill|proc_died|low_memory|wtf)|configuration_changed)\b")
+    kept = [line for line in lines if names.search(line)
+            and (PACKAGE in line or re.search(r"/(am_(anr|crash|low_memory)|configuration_changed)\b", line) or "systemui" in line)]
+    print("== what the phone's system did\n" + "\n".join(line[:300] for line in kept[-60:]))
+
+
 def show_log():
+    why()
     print("== crash log\n" + "\n".join(line[-240:] for line in adb("logcat", "-d", "-b", "crash").decode("utf-8", "replace").splitlines()[-60:]))
     print("== the engine's log\n" + "\n".join(line[-240:] for line in log("Unity:V", "*:S").splitlines()[-90:]))
     print("== everyone's errors\n" + "\n".join(line[-240:] for line in log("*:E").splitlines()[-60:]), flush=True)
