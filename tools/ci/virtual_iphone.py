@@ -173,9 +173,15 @@ class Walk(phone.Walk):
         iphone.mine()
         super().__init__(None)
 
-    def go(self, *step):
+    def go(self, what, x, y, to):
         self.iphone.mine()
-        super().go(*step)
+        if what == "START NOW":
+            # Looking at the screen takes up to 20 s while a recording begins. By then the drones have won, and what
+            # comes next needs the run. So the run's first picture is a later one.
+            phone.press(x, y, self.sides)
+            time.sleep(1)
+            return
+        super().go(what, x, y, to)
 
     def made(self, what, path, most, name):
         super().made(what, path, most, name.replace("phone", self.iphone.name, 1))
@@ -263,7 +269,7 @@ def walk(iphone):
     w.recap()
     for step in steps(phone.END):
         w.go(*step)
-    w.whole_match(steps(phone.FULL), steps(phone.LEFT))
+    w.whole_match(steps(phone.FULL), steps(phone.LEFT), shoot=3)
     return w.wrong + errors(iphone)
 
 

@@ -448,13 +448,13 @@ class Walk:
             self.wrong.append("the list does not move")
         self.last = now
 
-    def whole_match(self, full=FULL, left=LEFT):
+    def whole_match(self, full=FULL, left=LEFT, shoot=15):
         """With KEEP THE FULL MATCH a run is one video, also one that the player leaves."""
         self.down()
         for step in full:
             self.go(*step)
-        press(*FIRE, self.sides, held=15000)
-        time.sleep(15)
+        press(*FIRE, self.sides, held=shoot * 1000)
+        time.sleep(shoot)
         self.last = look()
         for step in left:
             self.go(*step)
