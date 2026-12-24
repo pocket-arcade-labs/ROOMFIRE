@@ -292,6 +292,11 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- Defend the Room takes your walls as they are. On some phones a wall's width and height could be swapped, and a hole
+  then opened beside it or in the air above it.
+- The big drone breaks through walls as tall as its hole, no longer through the side of a low cupboard.
+- Walls and floors that are found after the scan cost the phone nothing to draw any more. You never saw them, and it
+  drew them all the same, in every mode.
 - Defend the Room: while you scan the room only the guide is on the screen. The weapon and its buttons, which
   stuck out behind START NOW, come as the run begins, and the pause button works during the scan.
 - NEW BEST no longer stands under a run without a single drone shot down, and a match in which nobody scored has no MVP.

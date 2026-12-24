@@ -4883,3 +4883,23 @@ Format: date — decision — why.
      - A match in which nobody scored named an MVP, whoever had opened the room. Now it names none.
      - Without teams the plate beside your own kills shows the best of the others. It was called LEADER, also for the one who
        led; it is RIVAL now.
+
+189. **2026-12-24 — The game with AR is played in a simulated room, in the engine's tests.** Until now nothing between AR
+     and the game had run anywhere but on the owner's phone: the tests, the virtual phones and the browser go without AR.
+     - `SimulatedRoomTests` starts the whole game in the room that AR Foundation simulates for the editor: 5 x 4 x 2.6 m
+       with a table. A phone is held at the floor and turned round; the game has to find the floor (it did to the
+       millimetre) and the walls, open its holes on them and nowhere else, and hit a drone where the phone points. In a
+       second test a friend's phone reads the sync code from the host's screen, and both have to name every place in the
+       room alike (they did, to the millimetre).
+     - Found and fixed with it: a wall was measured by the rectangle the phone lays round it, which may stand on its end
+       or lie aslant (ARKit since iOS 16, ARCore), so its width and height could be swapped; now by its outline
+       (`RoomScanner.Measure`). The Breacher's hole, 1.9 m tall, could open in the side of a table and stand a metre into
+       the air above it; now a wall as tall comes first (`PveDirector.Place`). A copy of the plane template does not take
+       over `forceRenderingOff`, so every surface found after the scan, and all of them in Cam Mode and matches, went
+       through the transparent pass in clear.
+     - Low furniture stays a wall for the small drones: they break out of the side of a cupboard as well.
+     - `room_scan.png` and `room_breach.png` in the log of every test run show the scan's marks and a breach in that room.
+     - It says nothing of real sensors: how fast a phone finds a plain white wall, the camera's light, drift and heat
+       still need the two phones in one room (docs/playtest).
+     - For whoever changes it: the simulation puts its room on layer 30, which here is the weapon's, so the test gives it
+       another; the build machine has no window, so the test says itself where the phone is.

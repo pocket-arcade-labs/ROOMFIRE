@@ -39,31 +39,6 @@ namespace Roomfire.Tests.Art
         /// <summary>A table in it. Its top is no floor, however large; its sides are found as a cupboard's would be.</summary>
         private static readonly Bounds Table = new Bounds(new Vector3(-1.45f, 0.375f, 1.2f), new Vector3(1.3f, 0.75f, 0.7f));
         private const string CodeAsset = "Assets/SimulatedSyncCode.asset";
-        /// <summary>
-        /// The room behind the game, and nothing else. The package's own backdrop also writes how far the room is, and does it
-        /// for the other half of the graphics interfaces: on this one it would stand before everything the game draws.
-        /// </summary>
-        private const string Backdrop = @"Shader ""Hidden/SimulatedRoom""
-{
-    Properties { _TextureSingle (""Room"", 2D) = ""black"" {} }
-    SubShader
-    {
-        Tags { ""Queue"" = ""Background"" }
-        Pass
-        {
-            Cull Off ZTest Always ZWrite Off
-            CGPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-            #include ""UnityCG.cginc""
-            sampler2D _TextureSingle;
-            struct v2f { float4 at : SV_POSITION; float2 uv : TEXCOORD0; };
-            v2f vert(appdata_img v) { v2f o; o.at = UnityObjectToClipPos(v.vertex); o.uv = v.texcoord; return o; }
-            fixed4 frag(v2f i) : SV_Target { return tex2D(_TextureSingle, i.uv); }
-            ENDCG
-        }
-    }
-}";
         private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly Assembly Package = typeof(SimulationLoader).Assembly;
 
@@ -216,11 +191,6 @@ namespace Roomfire.Tests.Art
             Assert.IsNotNull(phone, "there is no simulated phone");
             _phone = phone.transform;
             _root.gameObject.AddComponent<BeforePictures>();
-            var shader = ShaderUtil.CreateShaderAsset(Backdrop);
-            var backdrop = new Material(shader);
-            _back.Add(() => { Object.Destroy(backdrop); Object.Destroy(shader); });
-            var behind = _root.Rig.WorldCamera.GetComponent<ARCameraBackground>();
-            behind.customMaterial = backdrop;
             // The engine passes on where a phone is only if the new input was on when it started. It was not on a build machine
             // that makes the project's settings on the spot, so there the phone says it itself (Carry).
             if (InputSystem.GetDevice<HandheldARInputDevice>() == null) _sense = InputSystem.AddDevice<HandheldARInputDevice>();
@@ -302,18 +272,6 @@ namespace Roomfire.Tests.Art
 
         private bool OnWall(BreachSize hole, Vector3 at, Vector3 faces) => OnWall("the breach " + hole + " at " + InRoom(at).ToString("0.00"), at, faces, WallBreach.Frame(hole), 0.3f);
 
-        // STUDY: once, whether the package's own backdrop lets the game's things stand before it.
-        private void Study(string name)
-        {
-            var behind = _root.Rig.WorldCamera.GetComponent<ARCameraBackground>();
-            behind.customMaterial.SetTexture("_TextureSingle", behind.material.GetTexture("_TextureSingle"));
-            behind.useCustomMaterial = true;
-            Picture(name + "_mine.png");
-            behind.useCustomMaterial = false;
-            var sun = _root.Rig.MainLight;
-            Debug.Log("[study] light " + sun.intensity.ToString("0.00") + " " + sun.color + ", probe " + RenderSettings.ambientProbe[0, 0].ToString("0.000") + ", layer " + _phone.GetComponent<Camera>().cullingMask.ToString("X8") + ", the game's " + _root.Rig.WorldCamera.cullingMask.ToString("X8"));
-        }
-
         // ------------------------------------------------------------------ the game
 
         [UnityTest, Timeout(600000)]
@@ -344,7 +302,6 @@ namespace Roomfire.Tests.Art
                 yield return null;
             }
             Picture("room_scan.png");
-            Study("room_scan");
             scan.enabled = true;
             while (scan.IsScanning)
             {
@@ -355,6 +312,25 @@ namespace Roomfire.Tests.Art
             Assert.GreaterOrEqual(scan.Walls.Count, RoomScanner.WallsWanted, "the scan ended without its walls");
             Assert.Greater(scan.ScanTimeLeft, 0f, "the scan only ended because its time was up");
             yield return Until(() => _root.Pve.IsPlaying, 10f, "the run does not start");
+            yield return InPlay();
+
+            // The first drone comes out of a wall that was found.
+            WallBreach opens = null;
+            for (double end = Time.realtimeSinceStartupAsDouble + 60.0; opens == null || opens.IsOpening; )
+            {
+                if (Time.realtimeSinceStartupAsDouble > end) Fail("no drone breaks through a wall");
+                foreach (var hole in _root.Pve.GetComponentsInChildren<WallBreach>()) if (opens == null && hole.IsOpening && hole.Size != BreachSize.Floor) opens = hole;
+                if (opens != null) LookAt(opens.transform.position);
+                HolesOnWalls();
+                yield return null;
+            }
+            for (float t = 0f; t < 0.9f; t += Time.deltaTime)
+            {
+                LookAt(opens.transform.position);
+                HolesOnWalls();
+                yield return null;
+            }
+            Picture("room_breach.png");
             while (_turned < 400f)
             {
                 Turn();
@@ -372,24 +348,6 @@ namespace Roomfire.Tests.Art
                 if (OnWall(Told(wall), wall.Center, wall.Normal, new Rect(-wall.HalfWidth, -wall.HalfHeight, wall.HalfWidth * 2f, wall.HalfHeight * 2f), 0.15f)) real++;
             Assert.GreaterOrEqual(real, 3, "walls that were looked at are missing");
 
-            // They come out of the walls that were found.
-            yield return InPlay();
-            WallBreach opens = null;
-            for (double end = Time.realtimeSinceStartupAsDouble + 60.0; opens == null; )
-            {
-                if (Time.realtimeSinceStartupAsDouble > end) Fail("no drone breaks through a wall");
-                foreach (var hole in _root.Pve.GetComponentsInChildren<WallBreach>()) if (!hole.IsIdle && hole.Size != BreachSize.Floor) opens = hole;
-                HolesOnWalls();
-                yield return null;
-            }
-            for (float t = 0f; t < 0.6f; t += Time.deltaTime)
-            {
-                LookAt(opens.transform.position);
-                HolesOnWalls();
-                yield return null;
-            }
-            Picture("room_breach.png");
-            Study("room_breach");
             // The big one's hole is taller than the table: it does not open there even while the player looks at it.
             for (float t = 0f; t < 0.4f; t += Time.deltaTime)
             {
@@ -401,7 +359,7 @@ namespace Roomfire.Tests.Art
                 if (_root.Pve.Place(_root.Pve.DefinitionFor(EnemyKind.Breacher), out var at, out var way) != BreachSize.Floor)
                     Assert.IsTrue(OnWall(BreachSize.Breacher, at, way * Vector3.forward), "the big hole is in the table");
 
-            // And they are hit where the phone points.
+            // And the drones are hit where the phone points.
             yield return Until(() => !_root.Rehearsal.Running, 30f, "the rehearsal does not end");
             Hold(true);
             Enemy target = null;
