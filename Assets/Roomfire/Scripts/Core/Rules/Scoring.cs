@@ -27,7 +27,7 @@ namespace Roomfire.Core
 
         /// <summary>
         /// MVP = highest score; ties: most kills, then fewest deaths, then earliest join.
-        /// Returns -1 for an empty list.
+        /// Returns -1 when nobody scored.
         /// </summary>
         public static int SelectMvp(IReadOnlyList<PlayerState> players)
         {
@@ -37,7 +37,7 @@ namespace Roomfire.Core
                 var p = players[i];
                 if (best == null || CompareForMvp(p, best) < 0) best = p;
             }
-            return best == null ? -1 : best.Id;
+            return best == null || best.Score <= 0 ? -1 : best.Id;
         }
 
         /// <summary>Negative when <paramref name="a"/> ranks above <paramref name="b"/>.</summary>

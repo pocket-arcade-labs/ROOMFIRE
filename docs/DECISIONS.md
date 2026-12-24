@@ -4838,6 +4838,9 @@ Format: date — decision — why.
        Android's encoders do not wait for each other.
      - The third time every video was made: the clip's 9:16 version and the one with blurred faces, a recap of 19 seconds with
        its two cards, and the whole match as one file, sound and picture together to the end.
+     - Then two of them played a whole match of Gun Game over the network: 11 kills with all six weapons, told alike by both,
+       and the same scoreboard on both at the end. Before that a match without a shot ran its ten minutes and was a draw on
+       both. Two games and two films of them are more than such a Mac can do, so nobody films there.
      - Its lobby is a little narrower than the Android phone's: the bottom button's second line and the host's own name were
        cut. The words are shorter, and your own seat says YOU without HOST: the room is called yours.
      - The first two phones in one room were both called PLAYER, as any two friends who never chose a name would be. The host
@@ -4855,6 +4858,8 @@ Format: date — decision — why.
        phone has nothing to wait for.
      - After a match the four-finger panel shows it, the export and the log carry it: how many, half of them within, all of
        them within. What the screen itself takes to show the marker, a frame or two, comes on top.
+     - Two virtual iPhones on one Mac: 17 hits, half of them within 33 ms, the longest 666, with 32 ms there and back. That Mac
+       was far beyond what it can do, so this is no measure of the slowest hits; two real phones on one Wi-Fi are.
 
 186. **2026-12-24 — A weapon's art is never loaded twice at the same time.** CI #132's editor closed in the middle of a weapon
      change: the model was copied into the hands while parts of it were missing.
@@ -4873,3 +4878,8 @@ Format: date — decision — why.
      - While the room is scanned the weapon is away and has no buttons, as for a player who is down (`HudController.SetOut`).
        It comes up into the hands as the run begins. The veil lets the pause button through.
      - A best wave needs a drone shot down: whoever fell to the first one was told NEW BEST with 0 kills.
+
+188. **2026-12-24 — What the results and the score plate claim is so.** Seen in the matches of two virtual iPhones.
+     - A match in which nobody scored named an MVP, whoever had opened the room. Now it names none.
+     - Without teams the plate beside your own kills shows the best of the others. It was called LEADER, also for the one who
+       led; it is RIVAL now.

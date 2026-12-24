@@ -628,7 +628,7 @@ namespace Roomfire.UI.V2
     /// <summary>The match is over: the board, the MVP and what it was worth.</summary>
     public sealed class RfResultsScreen : RfMenuScreen
     {
-        private readonly VisualElement _rows;
+        private readonly VisualElement _rows, _mvpPlate, _xpPlate;
         private readonly Label _title, _mvp, _xp;
         private readonly RfBar _bar;
         private readonly RfButton _recap, _leave;
@@ -647,14 +647,14 @@ namespace Roomfire.UI.V2
                 RfStrings.Get("results.deaths"), RfStrings.Get("results.score"), "rf-t-eyebrow");
             _rows = Scroller(board, "rf-menu-results__rows").contentContainer;
             var side = RfDom.El(cols, "rf-menu-results__side");
-            var mvp = RfDom.El(side, "rf-plate rf-menu-detail");
-            RfDom.Caps(mvp, RfStrings.Get("plate.mvp"), "rf-t-eyebrow");
-            _mvp = RfDom.Text(mvp, "", "rf-t-title");
-            var xp = RfDom.El(side, "rf-plate rf-menu-detail rf-menu-gap24");
-            _xp = RfDom.Text(xp, "", "rf-t-label rf-menu-results__xp");
+            _mvpPlate = RfDom.El(side, "rf-plate rf-menu-detail");
+            RfDom.Caps(_mvpPlate, RfStrings.Get("plate.mvp"), "rf-t-eyebrow");
+            _mvp = RfDom.Text(_mvpPlate, "", "rf-t-title");
+            _xpPlate = RfDom.El(side, "rf-plate rf-menu-detail");
+            _xp = RfDom.Text(_xpPlate, "", "rf-t-label rf-menu-results__xp");
             _bar = new RfBar();
             _bar.AddToClassList("rf-menu-gap24");
-            xp.Add(_bar);
+            _xpPlate.Add(_bar);
             _leave = Button(Bar, RfStrings.Get("results.leave"), "exit", () => Menu.AskLeaveRoom(), "rf-menu-bar__btn");
             _recap = Button(Bar, RfStrings.Get("results.recap"), "clips", () => Menu.Raise("recap"), "rf-menu-bar__btn");
             Button(Bar, RfStrings.Get("home.change_weapon"), "swap", () => Shell.Push(RfMenu.Armoury), "rf-menu-bar__btn");
@@ -672,6 +672,9 @@ namespace Roomfire.UI.V2
         {
             _title.text = UiText.Caps(State.ResultTitle);
             _mvp.text = State.ResultMvp;
+            bool any = !string.IsNullOrEmpty(State.ResultMvp); // nobody is when nobody scored
+            RfDom.Show(_mvpPlate, any);
+            RfDom.SetClass(_xpPlate, "rf-menu-gap24", any);
             _xp.text = State.ResultXp;
             _bar.Value = State.LevelProgress;
             RfDom.Show(_recap, State.HasRecap);

@@ -274,7 +274,7 @@ namespace Roomfire.Multiplayer
                 int c = v.Score != mvp.Score ? v.Score.CompareTo(mvp.Score) : v.Kills != mvp.Kills ? v.Kills.CompareTo(mvp.Kills) : mvp.Deaths.CompareTo(v.Deaths);
                 if (c > 0) mvp = v;
             }
-            var r = new MatchResult { WinningPlayerId = byte.MaxValue, MvpId = any ? mvp.Id : byte.MaxValue };
+            var r = new MatchResult { WinningPlayerId = byte.MaxValue, MvpId = any && mvp.Score > 0 ? mvp.Id : byte.MaxValue };
             if (!MatchRules.For(Mode).Teams)
             {
                 if (tie || !any) r.Draw = true;

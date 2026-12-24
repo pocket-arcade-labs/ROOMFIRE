@@ -77,6 +77,8 @@ namespace Roomfire.Tests
             a.Score = 600;
             Assert.AreEqual(1, Scoring.SelectMvp(new[] { a, b, c, d }), "highest score");
             Assert.AreEqual(-1, Scoring.SelectMvp(new PlayerState[0]));
+            a.Score = b.Score = 0;
+            Assert.AreEqual(-1, Scoring.SelectMvp(new[] { a, b }), "nobody scored");
         }
 
         [Test]

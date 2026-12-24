@@ -972,7 +972,7 @@ namespace Roomfire.Multiplayer
         {
             ColorScheme.Viewer = rules.Teams ? _match.Local.Team : Team.None;
             _linePreset = ColorScheme.Preset;
-            _hud.SetMatchHeader(ModeTag(_match.Mode), rules.Teams, ColorScheme.Viewer, rules.Teams ? "ALPHA" : "YOU", rules.Teams ? "BRAVO" : "LEADER");
+            _hud.SetMatchHeader(ModeTag(_match.Mode), rules.Teams, ColorScheme.Viewer, rules.Teams ? "ALPHA" : "YOU", rules.Teams ? "BRAVO" : "RIVAL");
             ColourRings(rules.Teams);
         }
 

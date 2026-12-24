@@ -578,7 +578,7 @@ namespace Roomfire.UI
 
         /// <summary>
         /// Per-frame values: <paramref name="scoreA"/> is Alpha's (or the viewer's own without teams),
-        /// <paramref name="scoreB"/> Bravo's (or the leader's); each lands on its team's plate.
+        /// <paramref name="scoreB"/> Bravo's (or the best rival's); each lands on its team's plate.
         /// <paramref name="clockSeconds"/> &lt; 0 hides the clock.
         /// </summary>
         public void SetMatch(int scoreA, int scoreB, int clockSeconds, float health, bool isProtected)
