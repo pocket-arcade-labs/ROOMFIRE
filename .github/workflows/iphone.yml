@@ -9,10 +9,6 @@ on:
   push:
     branches: ["claude/**"]
 
-concurrency:
-  group: iphone-${{ github.ref }}
-  cancel-in-progress: false
-
 permissions:
   contents: read
   actions: read
