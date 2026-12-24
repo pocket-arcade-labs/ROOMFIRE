@@ -35,6 +35,7 @@ FRAME = re.compile(r"^\s*(at )?[\w.<>`/+|]+[:.][\w.<>`|]+\s*\(|^\s*(at )?[\w.<>`
 CHUNK = 8000
 LEADS = 0.02  # a press that changes less of the screen leads nowhere
 START = 420  # seconds: it needs about 260 here, most of them for the shaders
+MOVING = 20  # seconds for the answer to a press in play, where nothing ever stands still
 TOLD = re.compile(r"\[ROOMFIRE\] (Rehearsed|Picture at|Video|Recap)")  # what the game says about its own work
 
 
@@ -88,10 +89,10 @@ def changed(before, after):
     return sum(abs(a - b) > 16 for a, b in zip(before[2], after[2])) / len(after[2])
 
 
-def settled(last, most=60, moving=20):
+def settled(last, most=60):
     """The screen once it is another one than before and stands still, or as it is after so many seconds. This GPU
     needs up to a second for a frame, and the answer to a press can take it more than twenty. In play nothing stands
-    still: that is not waited for longer than "moving"."""
+    still: that is not waited for longer than MOVING."""
     t0, other, now = time.time(), None, look()
     while time.time() - t0 < most:
         time.sleep(1)
@@ -100,7 +101,7 @@ def settled(last, most=60, moving=20):
             other = None
             continue
         other = other or time.time()
-        if changed(before, now) < 0.002 or time.time() - other > moving:
+        if changed(before, now) < 0.002 or time.time() - other > MOVING:
             break
     return now
 

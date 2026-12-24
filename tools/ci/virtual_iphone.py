@@ -30,6 +30,8 @@ FINGER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finger", "Fin
 # An iPhone 12 on its side keeps as much free on both sides, and a bar at the bottom: what stands there sits higher.
 SIDES = (47 / 844, 47 / 844)
 phone.FIRE = (0.944, 0.818)
+# It draws nearly thirty frames a second. The answer to a press is there at once, and drones make short work of a player who waits.
+phone.MOVING = 3
 LOWER = {"START NOW": 0.804}
 # It has no back button; where the walk uses it, one of the game's own leads on. The arrow, if none is named here.
 ARROW, PAUSE, DONE = (0.042, 0.090), (0.954, 0.099), (0.940, 0.287)
