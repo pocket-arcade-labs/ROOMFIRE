@@ -277,7 +277,8 @@ def walk(iphone):
     w.recap()
     for step in steps(phone.END):
         w.go(*step)
-    w.whole_match(steps(phone.FULL), steps(phone.LEFT), shoot=3)
+    # Leaving it early is the Android phone's part: here the drones are done with the player before a finger is there.
+    w.whole_match(steps(phone.FULL), [("MENU", 0.724, 0.686, "home_last")])
     return w.wrong + errors(iphone)
 
 
