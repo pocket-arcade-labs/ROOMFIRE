@@ -14,7 +14,7 @@ namespace Roomfire.UI
     /// </summary>
     public sealed class SafeArea : MonoBehaviour
     {
-        /// <summary>Dark veil behind menus and result screens.</summary>
+        /// <summary>Solid dark ground behind menus and result screens.</summary>
         public const string Backdrop = "rf-backdrop";
         /// <summary>Lighter veil that keeps the camera readable (room scan, pause sheet).</summary>
         public const string BackdropDim = "rf-backdrop--dim";

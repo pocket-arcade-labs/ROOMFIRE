@@ -77,6 +77,24 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void Domination_WhatWasBegunRunsBackInAZoneLeftAlone()
+        {
+            var m = MatchTestUtil.NewMatch(GameModeKind.Domination, 2);
+            var t = new ObjectiveTracker(m, ObjectiveLayout.FromBases(A, B));
+            double now = Run(t, 0, 5.2, P(1, 3f), P(2, 9f));
+            Assert.That(m.ZoneOwner(1), Is.EqualTo(Team.Alpha));
+            now = Run(t, now, 1, P(1, 9f), P(2, 3f)); // the other side crosses it
+            Assert.That(t.ZoneProgress[1], Is.EqualTo(0.2f).Within(0.01f));
+            Assert.That(t.ZoneClaimant[1], Is.EqualTo(Team.Bravo));
+            now = Run(t, now, 0.5, P(1, 9f), P(2, 9f));
+            Assert.That(t.ZoneProgress[1], Is.EqualTo(0.1f).Within(0.01f));
+            now = Run(t, now, 0.6, P(1, 9f), P(2, 9f));
+            Assert.That(t.ZoneProgress[1], Is.EqualTo(0f), "nobody is at it: no mark in the danger colour (Goals)");
+            Run(t, now, 1, P(1, 9f), P(2, 9f));
+            Assert.That(m.ZoneOwner(1), Is.EqualTo(Team.Alpha));
+        }
+
+        [Test]
         public void Ctf_CarryEnemyFlagHome_Scores_DroppedFlagCanBeReturned()
         {
             var m = MatchTestUtil.NewMatch(GameModeKind.CaptureTheFlag, 4);

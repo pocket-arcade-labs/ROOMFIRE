@@ -4,7 +4,7 @@
 //   single file   segmentSeconds == 0: `path` is the output file.
 //   segmented     segmentSeconds > 0: `path` is a prefix; files are <prefix>_00000.mp4, ... Each segment
 //                 starts on a new writer (so on a key frame) once the previous one is `segmentSeconds` long.
-//   offline       realtime == 0: inputs do not drop frames; callers poll RoomfireRec_CanAcceptVideo.
+//   offline       realtime == 0: no picture and no sound is dropped; callers poll RoomfireRec_CanAcceptVideo.
 // Timestamps are microseconds on the recording clock (0 = first frame). Audio PTS is derived from the
 // sample count per track, on the same clock. Every append runs on one serial queue; callers' buffers are
 // copied before returning.
@@ -34,6 +34,7 @@ static std::atomic<int> sState(kStateIdle);
 static std::atomic<int> sPendingFrames(0);
 static std::atomic<int> sOpenWriters(0);
 static std::atomic<bool> sAnyFailure(false);
+static bool sGaveUp; // on the queue only
 static NSString *sPath;
 static int sWidth, sHeight, sFps, sBitrate, sChannels, sSampleRate, sAudioBitrate, sTracks;
 static BOOL sHevc, sRealtime;
@@ -48,6 +49,20 @@ static void MarkFailed(NSString *why, NSError *err)
 {
     NSLog(@"[ROOMFIRE] recorder: %@ %@", why, err);
     sAnyFailure = true;
+}
+
+// An input takes more only while it is ready. In real time what comes meanwhile is dropped. Offline the queue waits, as on
+// Android, up to 2 s; after that in vain it waits again only once something was taken.
+static bool Takes(RFSegment *s, AVAssetWriterInput *input)
+{
+    for (int waits = 0; !sRealtime && !sGaveUp && !input.readyForMoreMediaData && s.writer.status == AVAssetWriterStatusWriting; waits++)
+    {
+        if (waits == 400) sGaveUp = true;
+        else [NSThread sleepForTimeInterval:0.005];
+    }
+    if (!input.readyForMoreMediaData) return false;
+    sGaveUp = false;
+    return true;
 }
 
 extern "C" int RoomfireRec_HevcSupported(void)
@@ -166,6 +181,7 @@ extern "C" int RoomfireRec_Begin(const char *path, int w, int h, int fps, int bi
     sSegmentSeconds = segmentSeconds;
     sRealtime = realtime != 0;
     sAnyFailure = false;
+    sGaveUp = false;
     sPendingFrames = 0;
     sLastVideoPts = -1;
     sSegmentCount = 0;
@@ -201,8 +217,9 @@ extern "C" int RoomfireRec_CanAcceptVideo(void)
     if (sState != kStateRecording) return 0;
     if (sPendingFrames.load() >= 3) return 0;
     RFSegment *s = sCurrent;
-    // One that has failed never gets ready again: the caller goes on to its end, and hears of it there.
-    return (s && (s.video.readyForMoreMediaData || s.writer.status == AVAssetWriterStatusFailed)) ? 1 : 0;
+    // The first picture starts the file, so it is not kept waiting for one that is ready. One that has failed never gets ready
+    // again: the caller goes on to its end, and hears of it there.
+    return (s && (!s.started || s.video.readyForMoreMediaData || s.writer.status == AVAssetWriterStatusFailed)) ? 1 : 0;
 }
 
 extern "C" void RoomfireRec_PushVideo(const uint8_t *nv12, int length, long long ptsMicros)
@@ -253,7 +270,7 @@ extern "C" void RoomfireRec_PushVideo(const uint8_t *nv12, int length, long long
                     s.started = YES;
                     sSegStart[sSegmentCount - 1] = ptsMicros;
                 }
-                if (s.video.readyForMoreMediaData)
+                if (Takes(s, s.video))
                 {
                     if ([s.adaptor appendPixelBuffer:buffer withPresentationTime:CMTimeMake(ptsMicros, 1000000)])
                         sLastVideoPts = ptsMicros;
@@ -285,7 +302,7 @@ extern "C" void RoomfireRec_PushAudio(int track, const float *samples, int sampl
     if (!sample) return;
     dispatch_async(sQueue, ^{
         RFSegment *s = sCurrent;
-        if (s && s.started && track < (int)s.audio.count && s.audio[track].readyForMoreMediaData)
+        if (s && s.started && track < (int)s.audio.count && Takes(s, s.audio[track]))
             [s.audio[track] appendSampleBuffer:sample];
         CFRelease(sample);
     });

@@ -4798,3 +4798,19 @@ Format: date — decision — why.
        `[phone-test store]` walks through the newest bundle without making one.
      - The first one was made on 24 December (run 117): 150 MB, signed with the trial's key, and right in all the store
        checks look at. The game starts from it, and also after NOT NOW no mode opens without the AR service.
+
+183. **2026-12-24 — One review of the newest code, and what it found.** Nobody else had read the code for videos, menus and marks
+     that came after 176, and most of it had run on the virtual phone only. Four readers took an area each, and a second one
+     tried to refute what they said. Two faults held; a doubt they could not settle is covered too.
+     - Android numbers the files of one name in the gallery up to 32 and refuses every further one. The recap and the full video
+       of a match had the same name every time, so a player with 32 of them could neither save nor send another. In the gallery
+       they have the time of their match in the name now, as a clip always had.
+     - In Domination what a player had begun in a zone stayed when they left it. Since 177 that marked a zone in the danger
+       colour that an enemy had only crossed, until somebody of its team stood in it. While nobody is in a zone, what was begun
+       runs back now, as fast as one player takes it. With both sides in it, it stands still as before.
+     - On an iPhone a file takes pictures and sound only while it is ready for them, and what came meanwhile was dropped. That is
+       right while a game is filmed. A recap or another version of a clip has the time: there they wait, for up to two seconds,
+       as on Android. The sound of what is written is handed over while the next picture waits, so neither waits for the other.
+     - Seen in the walk's pictures: the texts of the screen behind showed faintly through the share screen and the results. Both
+       stand on a solid colour now. The share buttons stand three in a row from the left; two or five of them left a gap in the
+       middle.

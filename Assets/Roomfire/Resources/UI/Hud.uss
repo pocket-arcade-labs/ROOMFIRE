@@ -162,7 +162,7 @@
     padding: var(--rf-space-8) var(--rf-space-6);
     justify-content: center;
 }
-.rf-backdrop { background-color: var(--rf-plate-strong); }
+.rf-backdrop { background-color: var(--rf-cover); }
 .rf-backdrop--dim { background-color: var(--rf-scrim); }
 .rf-backdrop--light { background-color: var(--rf-marker-paper); }
 .rf-overlay .rf-title { margin-bottom: var(--rf-space-3); }

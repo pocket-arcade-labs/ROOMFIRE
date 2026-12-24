@@ -165,7 +165,11 @@ namespace Roomfire.Core
                     _capturers.Add(p.Id);
                 }
                 if (alpha > 0 && bravo > 0) continue; // contested: frozen
-                if (alpha == 0 && bravo == 0) continue;
+                if (alpha == 0 && bravo == 0) // left alone: what was begun runs back
+                {
+                    ZoneProgress[z] = (float)Math.Max(0.0, ZoneProgress[z] - dt / CaptureSeconds);
+                    continue;
+                }
                 Team team = alpha > 0 ? Team.Alpha : Team.Bravo;
                 if (_m.ZoneOwner(z) == team) { ZoneProgress[z] = 0f; continue; }
                 if (ZoneClaimant[z] != team) { ZoneClaimant[z] = team; ZoneProgress[z] = 0f; }

@@ -190,11 +190,21 @@ public final class RoomfireShare {
         }
     }
 
+    /**
+     * The name in the gallery. A match's videos are called the same every time and lie in a folder with its time: that goes
+     * into the name, as the phone numbers files of one name only up to 32 and refuses every further one (DECISIONS 183).
+     */
+    static String nameOf(File file) {
+        String name = file.getName(), folder = file.getParentFile() == null ? "" : file.getParentFile().getName();
+        int dot = name.lastIndexOf('.');
+        return dot > 0 && folder.startsWith("match_") ? name.substring(0, dot) + folder.substring("match".length()) + name.substring(dot) : name;
+    }
+
     private static Uri publish(Activity activity, String path) {
         File file = new File(path);
         ContentResolver resolver = activity.getContentResolver();
         ContentValues values = new ContentValues();
-        values.put(MediaStore.Video.Media.DISPLAY_NAME, file.getName());
+        values.put(MediaStore.Video.Media.DISPLAY_NAME, nameOf(file));
         values.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
         values.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/ROOMFIRE");
         values.put(MediaStore.Video.Media.IS_PENDING, 1);

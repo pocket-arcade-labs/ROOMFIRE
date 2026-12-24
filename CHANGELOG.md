@@ -292,6 +292,13 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- On Android every recap and full match can be saved and sent. The phone refused them once 32 of the same name were
+  in the gallery; they carry the time of their match now.
+- Domination: a zone of yours that the other side only walked through does not stay marked in red. What they began
+  there runs back while nobody stands in it.
+- An iPhone that needs a moment while it makes a recap or a 9:16 version leaves out no picture and no sound.
+- The texts of the screen behind no longer show through the share screen and the results, and the share buttons
+  stand in even rows however many apps the phone has.
 - The pause menu and the results come up over the game at once. For a moment the home screen stood there first.
 - A full match kept with its buttons shows the whole screen, in the screen's own shape. FIRE, RELOAD and the
   ammunition were cut at the sides, in the recap too, and the logo lay over the name of the mode.

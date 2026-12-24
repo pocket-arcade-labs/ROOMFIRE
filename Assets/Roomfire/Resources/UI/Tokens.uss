@@ -28,6 +28,7 @@
     --rf-ink-dim: rgb(179, 179, 176); /* [.72] */
     --rf-plate: rgba(17, 18, 20, 0.973); /* [.86] */
     --rf-plate-strong: rgba(17, 18, 20, 0.99); /* [.93] */
+    --rf-cover: rgb(17, 18, 20); /* behind a screen that stands over another one: that one's texts must not show through */
     --rf-stroke-line: rgb(90, 90, 89); /* [.28] on a control over the room */
     --rf-track: rgb(53, 54, 55); /* [.16] */
     /* FIRE and AIM, which sit over the dark receiver at hip: denser than a plate, still see-through. */

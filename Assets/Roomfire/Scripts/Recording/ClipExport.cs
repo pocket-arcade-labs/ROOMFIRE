@@ -357,6 +357,7 @@ namespace Roomfire.Recording
             while (!_compositor.CanSubmit || !ClipEncoder.CanAcceptVideo)
             {
                 if (ClipEncoder.State == EncoderState.Failed) yield break;
+                PushAudioUpTo(_deliveredSeconds); // it may want the sound of what it has before it takes more
                 yield return null;
             }
             _compositor.Submit(frame, false, pts);
