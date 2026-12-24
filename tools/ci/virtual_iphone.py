@@ -109,11 +109,11 @@ class IPhone:
         time.sleep(5)
         return self.log().split(phone.STARTED, 1)[1]
 
-    def shot(self, kind):
+    def shot(self, kind, most=300):
         path = os.path.join(self.here, "screen." + kind)
         if os.path.exists(path):
             os.remove(path)
-        said = simctl("io", self.udid, "screenshot", "--type=" + kind, path)
+        said = simctl("io", self.udid, "screenshot", "--type=" + kind, path, timeout=most)
         if not os.path.exists(path):
             raise Failed("no picture of the screen: " + said)
         return path
@@ -125,13 +125,20 @@ class IPhone:
         return w, h, [(raw[i] + raw[i + 1] * 5 + raw[i + 2] * 2) >> 3
                       for y in range(0, h, 4) for i in range(start + y * row, start + y * row + w * step, 4 * step)]
 
-    def picture(self, name):
+    def picture(self, name, most=300):
         """The screen, into the log. The phone lies on its side, and its picture may with it."""
-        path = self.shot("png")
+        path = self.shot("png", most)
         w, h = struct.unpack(">II", self.read(path)[16:24])
         if h > w:
             subprocess.run(["sips", "--rotate", "270", path], stdout=subprocess.DEVNULL, check=False)
         phone.give(name.replace("phone", self.name, 1) + ".png", self.read(path))
+
+    def glance(self, name):
+        """A picture of a match, which does not wait for it: with two games in play the Mac may not get to one for minutes."""
+        try:
+            self.picture(name, 40)
+        except subprocess.TimeoutExpired:
+            print(f"no picture of {name} on the {self.name} in 40 s", flush=True)
 
     def press(self, x, y, sides=(0.0, 0.0), held=500):
         self.finger.do("press", round(phone.beside(x, sides), 4), y, held / 1000)
@@ -176,9 +183,9 @@ class Walk(phone.Walk):
 
     def go(self, what, x, y, to):
         self.iphone.mine()
-        if what == "START NOW":
-            # Looking at the screen takes up to 20 s while a recording begins. By then the drones have won, and what
-            # comes next needs the run. So the run's first picture is a later one.
+        if what in ("START NOW", "START MATCH"):
+            # Looking at the screen takes up to 20 s while a recording begins, and minutes with two games in play. By then
+            # the drones have won, or the match is over, and what comes next needs it. So its first picture is a later one.
             phone.press(x, y, self.sides)
             time.sleep(1)
             return
@@ -277,6 +284,8 @@ def walk(iphone):
 JOIN = re.compile(r"\[ROOMFIRE\] Join code (\w+)")
 DOWN = re.compile(r"\[ROOMFIRE\] Down: (.*)")
 WAITS = re.compile(r"Hits confirmed by the host: (.*)")
+# Two games in play and two films of them are too much for this Mac. The walk of one phone has every kind of video.
+UNFILMED = ("DON'T RECORD", 0.915, 0.630, None)
 # Gun Game is over after a few minutes, and has every weapon in both players' hands.
 GUN_GAME = [
     ("CHANGE MODE", 0.843, 0.375, "modes"),
@@ -284,8 +293,8 @@ GUN_GAME = [
     ("USE THIS MODE", 0.866, 0.868, "lobby_two"),
     ("SHOW SYNC CODE", 0.875, 0.868, "sync_code"),
     ("DONE", 0.892, 0.500, "lobby_ready"),
-    ("PLACE THE BASES", 0.866, 0.868, "lobby_bases"),
-    ("START MATCH", 0.866, 0.868, "match"),
+    ("PLACE THE BASES", 0.866, 0.868, None),
+    ("START MATCH", 0.866, 0.868, None),
 ]
 
 
@@ -301,7 +310,7 @@ def into(iphone, what, x, name, **given):
     """From the first start of the game into a room."""
     iphone.start(**given)
     w = Walk(iphone)
-    for step in phone.MENUS[:2]:
+    for step in (UNFILMED, phone.MENUS[1]):
         w.go(*step)
     w.camera()
     w.go(what, x, 0.562, name)
@@ -320,9 +329,7 @@ def match(host, guest):
     for step in GUN_GAME:
         a.go(*step)
     time.sleep(5)  # 3, 2, 1
-    for w in walks:
-        w.iphone.mine()
-        w.show("play")
+    print(subprocess.run("uptime; ps -Arco pcpu,rss,comm | head -12", shell=True, stdout=subprocess.PIPE).stdout.decode(), flush=True)
     fight(host, guest)
     said = until(lambda: WAITS.findall(guest.log()), 20)
     print("the guest's hits:", said or "the match is not over", flush=True)
@@ -335,11 +342,8 @@ def match(host, guest):
         w.iphone.mine()
         w.last = phone.look()
         w.show("results")
-        files = w.iphone.videos("ROOMFIRE_recap.mp4")
-        if files:
-            w.made("recap", files[0], 900, "phone_recap.mp4")
-        else:
-            w.wrong.append(f"the {w.iphone.name} makes no recap")
+        if w.iphone.videos("*.mp4"):
+            w.wrong.append("it filmed the match of a player who did not want that")
         w.go("BACK TO THE ROOM", 0.866, 0.868, "room_again")
     return [f"{w.iphone.name}: {what}" for w in walks for what in w.wrong + errors(w.iphone)]
 
@@ -360,7 +364,7 @@ def fight(host, guest, most=900):
         print(f"{time.time() - t0:.0f} s, down: {downs[-1]}", flush=True)
         if n in (1, 2):
             for iphone in (host, guest):
-                iphone.picture(f"phone_down_{n}")
+                iphone.glance(f"phone_down_{n}")
         shooter, other = other, shooter
 
 

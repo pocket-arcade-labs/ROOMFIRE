@@ -130,8 +130,10 @@ jobs:
           tar -xf "$(find app -name ROOMFIRE.tar | head -1)" -C app
           echo "APP=$(find "$PWD/app" -maxdepth 2 -name '*.app' | head -1)" >> "$GITHUB_ENV"
           xcrun simctl list runtimes
-          for NAME in phone host guest; do
-            echo "$NAME=$(xcrun simctl create "$NAME" "iPhone 12")" >> "$GITHUB_ENV"
+          echo "phone=$(xcrun simctl create phone "iPhone 12")" >> "$GITHUB_ENV"
+          # Two at once draw half as much each on this one, whose screen has the same shape.
+          for NAME in host guest; do
+            echo "$NAME=$(xcrun simctl create "$NAME" "iPhone 11")" >> "$GITHUB_ENV"
           done
       - name: The game
         if: ${{ !contains(github.event.head_commit.message, '[iphone-test match]') }}
