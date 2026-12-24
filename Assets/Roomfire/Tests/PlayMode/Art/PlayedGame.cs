@@ -41,7 +41,7 @@ namespace Roomfire.Tests.Art
         private IUiSound _sound;
         private IUiHaptics _haptics;
         private Func<double> _hostNow;
-        private int _faults;
+        private int _faults, _failed;
 
         protected RfMenu Menu => _root.Hud.MenuView.Menu;
         protected WeaponController Gun => _root.Weapon.Controller;
@@ -163,6 +163,7 @@ namespace Roomfire.Tests.Art
             int failed = BootDiagnostics.Report.FailedStages;
             _faults = BootDiagnostics.Report.FrameFaults;
             _wasteful.Clear();
+            _failed = 0;
             yield return Before();
             _root = new GameObject("ROOMFIRE").AddComponent<GameRoot>();
             Assert.AreSame(_root, GameRoot.Instance, "another game is still there");
@@ -331,7 +332,7 @@ namespace Roomfire.Tests.Art
                 say.Append(' ').Append(d.name).Append(' ').Append(d.rootVisualElement == null ? "none" : d.rootVisualElement.worldBound.ToString()).Append(';');
             Debug.Log(say.Append(Findings()).ToString());
             var seen = See();
-            UiV2SnapshotTests.Print("game_failed_" + TestContext.CurrentContext.Test.Name + ".png", seen.EncodeToPNG());
+            UiV2SnapshotTests.Print("game_failed_" + TestContext.CurrentContext.Test.Name + (++_failed > 1 ? "_" + _failed : "") + ".png", seen.EncodeToPNG());
             Object.Destroy(seen);
             Assert.Fail(why);
         }
