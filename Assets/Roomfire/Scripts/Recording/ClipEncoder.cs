@@ -24,7 +24,7 @@ namespace Roomfire.Recording
         public int AudioTracks;
         /// <summary>0 = one file at the given path; otherwise the path is a prefix and files rotate.</summary>
         public float SegmentSeconds;
-        /// <summary>Real time drops frames when the encoder is behind; offline callers poll CanAcceptVideo.</summary>
+        /// <summary>Real time drops frames when the encoder is behind; offline callers poll CanAcceptVideo and WantsAudio.</summary>
         public bool Realtime;
     }
 
@@ -53,9 +53,12 @@ namespace Roomfire.Recording
         private static EncoderState _nullState;
         private static EncoderState _nullConcat;
         private static long _nullFirst = -1, _nullLast = -1;
+        private static bool _nullSoundOver;
         /// <summary>Set by tests, which have no phone: are shown what the encoder would get, pictures and sound.</summary>
         public static Action<NativeArray<byte>, long> Stand;
         public static Action<int, float[], int> StandSound;
+        /// <summary>The same, for one that wants sound and pictures in turns: whether it takes a picture now, told if the sound is over.</summary>
+        public static Func<bool, bool> StandTakes;
 
         public static string SegmentPath(string prefix, int index) => $"{prefix}_{index:D5}.mp4";
 
@@ -70,6 +73,7 @@ namespace Roomfire.Recording
 #else
             _nullState = EncoderState.Recording;
             _nullFirst = _nullLast = -1;
+            _nullSoundOver = false;
             return true;
 #endif
         }
@@ -83,9 +87,38 @@ namespace Roomfire.Recording
 #elif UNITY_ANDROID && !UNITY_EDITOR
                 return Jni.CanAcceptVideo();
 #else
-                return _nullState == EncoderState.Recording;
+                return _nullState == EncoderState.Recording && (StandTakes == null || StandTakes(_nullSoundOver));
 #endif
             }
+        }
+
+        /// <summary>
+        /// Offline, where <see cref="CanAcceptVideo"/> says no: all the sound so far is taken, and before it takes another picture
+        /// the encoder may want what is heard after the last one. An iPhone's asks for sound and pictures in turns; without more
+        /// sound it would wait for ever. Android's takes both as they come.
+        /// </summary>
+        public static bool WantsAudio
+        {
+            get
+            {
+#if UNITY_IOS && !UNITY_EDITOR
+                return RoomfireRec_WantsAudio() != 0;
+#elif UNITY_ANDROID && !UNITY_EDITOR
+                return false;
+#else
+                return StandTakes != null && !_nullSoundOver;
+#endif
+            }
+        }
+
+        /// <summary>There is no more sound: the encoder does not wait for any before it takes the pictures that are left.</summary>
+        public static void EndAudio()
+        {
+#if UNITY_IOS && !UNITY_EDITOR
+            RoomfireRec_EndAudio();
+#elif !UNITY_ANDROID || UNITY_EDITOR
+            _nullSoundOver = true;
+#endif
         }
 
         public static unsafe void PushVideo(NativeArray<byte> nv12, long ptsMicros)
@@ -219,6 +252,8 @@ namespace Roomfire.Recording
         [DllImport("__Internal")] private static extern int RoomfireRec_Begin(string path, int w, int h, int fps, int bitrate, int hevc,
             int sampleRate, int channels, int audioBitrate, int audioTracks, float segmentSeconds, int realtime);
         [DllImport("__Internal")] private static extern int RoomfireRec_CanAcceptVideo();
+        [DllImport("__Internal")] private static extern int RoomfireRec_WantsAudio();
+        [DllImport("__Internal")] private static extern void RoomfireRec_EndAudio();
         [DllImport("__Internal")] private static extern void RoomfireRec_PushVideo(IntPtr nv12, int length, long ptsMicros);
         [DllImport("__Internal")] private static extern void RoomfireRec_PushAudio(int track, IntPtr samples, int sampleCount);
         [DllImport("__Internal")] private static extern void RoomfireRec_End();

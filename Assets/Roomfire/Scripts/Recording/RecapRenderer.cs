@@ -193,7 +193,8 @@ namespace Roomfire.Recording
                 while (!_compositor.CanSubmit || !ClipEncoder.CanAcceptVideo)
                 {
                     if (ClipEncoder.State == EncoderState.Failed) { Finish(false); yield break; }
-                    PushAudioUpTo(_framesDelivered / (double)Fps); // it may want the sound of what it has before it takes more
+                    PushAudioUpTo(_framesDelivered / (double)Fps);
+                    if (!ClipEncoder.CanAcceptVideo && ClipEncoder.WantsAudio) PushAudioUpTo(_audioPushed / (double)(_sampleRate * _channels) + 0.5);
                     yield return null;
                 }
                 _compositor.Submit(source, false, (long)(t * 1_000_000.0));
@@ -328,6 +329,7 @@ namespace Roomfire.Recording
                 _sidecar?.Write(_audioChunk, n);
                 _audioPushed += n;
             }
+            if (_audioPushed >= _mix.Length) ClipEncoder.EndAudio();
         }
 
         private void SetProgress(float p)

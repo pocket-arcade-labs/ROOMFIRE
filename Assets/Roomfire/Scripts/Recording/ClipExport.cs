@@ -357,7 +357,8 @@ namespace Roomfire.Recording
             while (!_compositor.CanSubmit || !ClipEncoder.CanAcceptVideo)
             {
                 if (ClipEncoder.State == EncoderState.Failed) yield break;
-                PushAudioUpTo(_deliveredSeconds); // it may want the sound of what it has before it takes more
+                PushAudioUpTo(_deliveredSeconds);
+                if (!ClipEncoder.CanAcceptVideo && ClipEncoder.WantsAudio) PushAudioUpTo(_pushed / (double)(_pcm.SampleRate * _pcm.Channels) + 0.5);
                 yield return null;
             }
             _compositor.Submit(frame, false, pts);
@@ -378,7 +379,7 @@ namespace Roomfire.Recording
             {
                 int want = (int)Math.Min(_audio.Length, target - _pushed);
                 int n = _pcm.Read(_audio, want);
-                if (n <= 0) return;
+                if (n <= 0) { ClipEncoder.EndAudio(); return; }
                 ClipEncoder.PushAudio(0, _audio, n);
                 _pushed += n;
             }

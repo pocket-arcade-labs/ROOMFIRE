@@ -296,7 +296,10 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   in the gallery; they carry the time of their match now.
 - Domination: a zone of yours that the other side only walked through does not stay marked in red. What they began
   there runs back while nobody stands in it.
-- An iPhone that needs a moment while it makes a recap or a 9:16 version leaves out no picture and no sound.
+- On an iPhone the recap of a match, the 9:16 version of a clip and its copy with blurred faces get made. They stood
+  still at the beginning: its encoder takes sound and pictures in turns, and was given only the pictures.
+- In the lobby your own name has the room it needs, and the second line of the bottom button is no longer cut on phones
+  with a notch.
 - The texts of the screen behind no longer show through the share screen and the results, and the share buttons
   stand in even rows however many apps the phone has.
 - The pause menu and the results come up over the game at once. For a moment the home screen stood there first.

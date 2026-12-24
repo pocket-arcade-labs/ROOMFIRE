@@ -28,6 +28,7 @@ namespace Roomfire.Tests.Art
             VideoReader.Stand = null;
             ClipEncoder.Stand = null;
             ClipEncoder.StandSound = null;
+            ClipEncoder.StandTakes = null;
         }
 
         [Test]
@@ -114,7 +115,7 @@ namespace Roomfire.Tests.Art
         }
 
         [UnityTest]
-        public IEnumerator AClipsUprightVersionHasEveryPictureAndItsSoundAtTheirTimes()
+        public IEnumerator AClipsUprightVersionHasEveryPictureAndItsSoundAtTheirTimes([Values(false, true)] bool inTurns)
         {
             NeedsGraphics();
             var times = new[] { 0.0, 0.033, 0.066, 1.5, 4.75, 4.8, 5.0, 8.25 };
@@ -140,6 +141,9 @@ namespace Roomfire.Tests.Art
                 byte grey = nv12[h / 2 * w + w / 2];
                 got.Add((PretendVideo.Number(grey), pts / 1e6));
             };
+            // An iPhone's encoder takes no picture before it has the sound of the second after the last one, or knows that there is
+            // no more: this clip's ends long before its pictures do.
+            if (inTurns) ClipEncoder.StandTakes = soundOver => soundOver || loud.Count / 2 / 48000.0 >= (got.Count > 0 ? got[got.Count - 1].Item2 : 0) + 1;
             string done = null, failed = null;
             var root = new GameObject("VersionTest");
             var export = ClipExport.Create(root.transform);

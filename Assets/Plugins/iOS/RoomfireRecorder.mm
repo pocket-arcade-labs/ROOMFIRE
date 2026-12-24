@@ -4,10 +4,14 @@
 //   single file   segmentSeconds == 0: `path` is the output file.
 //   segmented     segmentSeconds > 0: `path` is a prefix; files are <prefix>_00000.mp4, ... Each segment
 //                 starts on a new writer (so on a key frame) once the previous one is `segmentSeconds` long.
-//   offline       realtime == 0: no picture and no sound is dropped; callers poll RoomfireRec_CanAcceptVideo.
+//   offline       realtime == 0: no picture and no sound is dropped; callers poll RoomfireRec_CanAcceptVideo, and while it says
+//                 no they give more sound whenever RoomfireRec_WantsAudio asks for it.
 // Timestamps are microseconds on the recording clock (0 = first frame). Audio PTS is derived from the
 // sample count per track, on the same clock. Every append runs on one serial queue; callers' buffers are
 // copied before returning.
+//
+// A writer asks for sound and pictures in turns, about a second of each, and until it has the one it takes no more of the other.
+// So every input has a line of its own, and what waits in one never holds up the other.
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
@@ -23,18 +27,40 @@ static const int kMaxSegments = 1024;
 @property(nonatomic, strong) AVAssetWriterInput *video;
 @property(nonatomic, strong) AVAssetWriterInputPixelBufferAdaptor *adaptor;
 @property(nonatomic, strong) NSMutableArray<AVAssetWriterInput *> *audio;
+@property(nonatomic, strong) NSMutableArray<AVAssetWriterInput *> *open; // those that have not heard yet that they get no more
 @property(nonatomic) BOOL started;
 @end
 @implementation RFSegment
 @end
 
+// A picture, or a piece of a track's sound, that its input has not taken yet.
+@interface RFWaiting : NSObject
+{
+@public
+    CVPixelBufferRef picture;
+    CMSampleBufferRef sound;
+    int64_t pts;
+}
+@end
+@implementation RFWaiting
+- (void)dealloc
+{
+    if (picture) CVPixelBufferRelease(picture);
+    if (sound) CFRelease(sound);
+}
+@end
+
 static dispatch_queue_t sQueue;
+// The pictures' line, and one for each track's sound. They belong to the queue; what is on its way to them counts, too.
+static NSMutableArray<RFWaiting *> *sLines[1 + kMaxTracks];
+static std::atomic<int> sWaiting[1 + kMaxTracks];
+static std::atomic<bool> sSoundOver(false);
+static bool sEnding, sFeedingLater; // on the queue only
+static int sInVain; // on the queue only
 static RFSegment *sCurrent;
 static std::atomic<int> sState(kStateIdle);
-static std::atomic<int> sPendingFrames(0);
 static std::atomic<int> sOpenWriters(0);
 static std::atomic<bool> sAnyFailure(false);
-static bool sGaveUp; // on the queue only
 static NSString *sPath;
 static int sWidth, sHeight, sFps, sBitrate, sChannels, sSampleRate, sAudioBitrate, sTracks;
 static BOOL sHevc, sRealtime;
@@ -49,20 +75,6 @@ static void MarkFailed(NSString *why, NSError *err)
 {
     NSLog(@"[ROOMFIRE] recorder: %@ %@", why, err);
     sAnyFailure = true;
-}
-
-// An input takes more only while it is ready. In real time what comes meanwhile is dropped. Offline the queue waits, as on
-// Android, up to 2 s; after that in vain it waits again only once something was taken.
-static bool Takes(RFSegment *s, AVAssetWriterInput *input)
-{
-    for (int waits = 0; !sRealtime && !sGaveUp && !input.readyForMoreMediaData && s.writer.status == AVAssetWriterStatusWriting; waits++)
-    {
-        if (waits == 400) sGaveUp = true;
-        else [NSThread sleepForTimeInterval:0.005];
-    }
-    if (!input.readyForMoreMediaData) return false;
-    sGaveUp = false;
-    return true;
 }
 
 extern "C" int RoomfireRec_HevcSupported(void)
@@ -139,8 +151,24 @@ static RFSegment *OpenSegment(int index)
         }
     }
     if (![s.writer startWriting]) { MarkFailed(@"startWriting", s.writer.error); return nil; }
+    s.open = [NSMutableArray arrayWithObject:s.video];
+    [s.open addObjectsFromArray:s.audio];
     sOpenWriters++;
     return s;
+}
+
+static AVAssetWriterInput *InputOf(RFSegment *s, int line)
+{
+    if (line == 0) return s.video;
+    return line <= (int)s.audio.count ? s.audio[line - 1] : nil;
+}
+
+// An input gets no more. The writer has to hear of it, or it keeps the others waiting.
+static void EndInput(RFSegment *s, AVAssetWriterInput *input)
+{
+    if (!input || !s.started || s.writer.status != AVAssetWriterStatusWriting || ![s.open containsObject:input]) return;
+    [s.open removeObject:input];
+    [input markAsFinished];
 }
 
 // Only a file that closed well gets its end, so callers leave the others out.
@@ -152,8 +180,8 @@ static void CloseSegment(RFSegment *s, int index, int64_t endPts)
     {
         if (s.started && s.writer.status == AVAssetWriterStatusWriting)
         {
-            [s.video markAsFinished];
-            for (AVAssetWriterInput *a in s.audio) [a markAsFinished];
+            EndInput(s, s.video);
+            for (AVAssetWriterInput *a in s.audio) EndInput(s, a);
             [s.writer finishWritingWithCompletionHandler:^{
                 if (s.writer.status != AVAssetWriterStatusCompleted) MarkFailed(@"finish", s.writer.error);
                 else if (index >= 0 && index < kMaxSegments) sSegEnd[index] = endPts;
@@ -166,6 +194,117 @@ static void CloseSegment(RFSegment *s, int index, int64_t endPts)
     }
     @catch (NSException *e) { MarkFailed(e.reason, s.writer.error); }
     sOpenWriters--;
+}
+
+// ---- The lines, on the queue
+
+// Starts a new file at a picture once the one before is long enough.
+static void Rotate(int64_t pts)
+{
+    int idx = sSegmentCount - 1;
+    if (sSegmentSeconds <= 0 || !sCurrent.started || sSegStart[idx] < 0 || sSegmentCount >= kMaxSegments ||
+        pts - sSegStart[idx] < (int64_t)(sSegmentSeconds * 1e6)) return;
+    CloseSegment(sCurrent, idx, sLastVideoPts);
+    sCurrent = OpenSegment(sSegmentCount);
+    if (sCurrent) { sSegStart[sSegmentCount] = -1; sSegEnd[sSegmentCount] = -1; sSegmentCount++; }
+}
+
+// Gives an input the first thing in its line; false when it is not ready for it.
+static bool Give(int line, RFWaiting *w)
+{
+    if (line == 0)
+    {
+        if (w->pts <= sLastVideoPts) return true;
+        Rotate(w->pts);
+    }
+    RFSegment *s = sCurrent;
+    AVAssetWriterInput *input = InputOf(s, line);
+    if (!input || s.writer.status != AVAssetWriterStatusWriting) return true; // there is nothing to take it
+    if (!s.started)
+    {
+        if (line > 0) return false; // a file starts with its first picture
+        [s.writer startSessionAtSourceTime:CMTimeMake(w->pts, 1000000)];
+        s.started = YES;
+        sSegStart[sSegmentCount - 1] = w->pts;
+    }
+    if (!input.readyForMoreMediaData) return false;
+    if (line > 0) [input appendSampleBuffer:w->sound];
+    else if ([s.adaptor appendPixelBuffer:w->picture withPresentationTime:CMTimeMake(w->pts, 1000000)]) sLastVideoPts = w->pts;
+    else MarkFailed(@"append video", s.writer.error);
+    return true;
+}
+
+static void LeaveOut(int line)
+{
+    sWaiting[line] -= (int)sLines[line].count;
+    [sLines[line] removeAllObjects];
+}
+
+// Gives the inputs what they take, comes back for the rest, and closes the last file when all is in it.
+static void Feed(void)
+{
+    bool gave = false, left = false;
+    for (int line = 0; line <= sTracks; line++)
+    {
+        while (sLines[line].count > 0 && Give(line, sLines[line][0]))
+        {
+            [sLines[line] removeObjectAtIndex:0];
+            sWaiting[line]--;
+            gave = true;
+        }
+        if (sEnding && !sCurrent.started) LeaveOut(line); // no picture ever came
+        if (sLines[line].count > 0) left = true;
+        else if (sEnding || (line > 0 && sSoundOver && sWaiting[line] == 0)) EndInput(sCurrent, InputOf(sCurrent, line)); // none is on its way either
+    }
+
+    // A picture that waits, or the end, comes to its turn sooner or later. After 15 s in vain it is not going to.
+    sInVain = !gave && (sEnding || sLines[0].count > 0) ? sInVain + 1 : 0;
+    if (sInVain > 3000 && (sEnding || !sRealtime))
+    {
+        if (!sRealtime)
+        {
+            MarkFailed(@"the writer takes no more", sCurrent.writer.error);
+            sState = kStateFinishing;
+            sEnding = true;
+        }
+        for (int line = 0; line <= sTracks; line++) LeaveOut(line);
+        left = false;
+    }
+
+    if (left)
+    {
+        if (sFeedingLater) return;
+        sFeedingLater = true;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_MSEC), sQueue, ^{
+            sFeedingLater = false;
+            Feed();
+        });
+    }
+    else if (sEnding)
+    {
+        sEnding = false;
+        CloseSegment(sCurrent, sSegmentCount - 1, sLastVideoPts);
+        sCurrent = nil;
+        // Wait for every writer's completion handler off the queue.
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            while (sOpenWriters.load() > 0) [NSThread sleepForTimeInterval:0.02];
+            sState = (sAnyFailure.load() || sLastVideoPts < 0) ? kStateFailed : kStateDone;
+        });
+    }
+}
+
+// The line keeps the picture or the sound from here on, and lets go of it.
+static void Queue(int line, CVPixelBufferRef picture, CMSampleBufferRef sound, int64_t pts)
+{
+    RFWaiting *w = [RFWaiting new];
+    w->picture = picture;
+    w->sound = sound;
+    w->pts = pts;
+    sWaiting[line]++;
+    dispatch_async(sQueue, ^{
+        [sLines[line] addObject:w];
+        Feed();
+    });
 }
 
 extern "C" int RoomfireRec_Begin(const char *path, int w, int h, int fps, int bitrate, int hevc,
@@ -181,8 +320,7 @@ extern "C" int RoomfireRec_Begin(const char *path, int w, int h, int fps, int bi
     sSegmentSeconds = segmentSeconds;
     sRealtime = realtime != 0;
     sAnyFailure = false;
-    sGaveUp = false;
-    sPendingFrames = 0;
+    sSoundOver = false;
     sLastVideoPts = -1;
     sSegmentCount = 0;
     for (int t = 0; t < kMaxTracks; t++) sAudioFrames[t] = 0;
@@ -204,7 +342,16 @@ extern "C" int RoomfireRec_Begin(const char *path, int w, int h, int fps, int bi
         CMAudioFormatDescriptionCreate(kCFAllocatorDefault, &asbd, sizeof(layout), &layout, 0, NULL, NULL, &sAudioFormat);
     }
 
-    sCurrent = OpenSegment(0);
+    dispatch_sync(sQueue, ^{
+        for (int line = 0; line <= kMaxTracks; line++)
+        {
+            sLines[line] = [NSMutableArray array];
+            sWaiting[line] = 0;
+        }
+        sEnding = false;
+        sInVain = 0;
+        sCurrent = OpenSegment(0);
+    });
     if (!sCurrent) { sState = kStateFailed; return 0; }
     sSegStart[0] = -1; sSegEnd[0] = -1;
     sSegmentCount = 1;
@@ -214,18 +361,27 @@ extern "C" int RoomfireRec_Begin(const char *path, int w, int h, int fps, int bi
 
 extern "C" int RoomfireRec_CanAcceptVideo(void)
 {
-    if (sState != kStateRecording) return 0;
-    if (sPendingFrames.load() >= 3) return 0;
-    RFSegment *s = sCurrent;
-    // The first picture starts the file, so it is not kept waiting for one that is ready. One that has failed never gets ready
-    // again: the caller goes on to its end, and hears of it there.
-    return (s && (!s.started || s.video.readyForMoreMediaData || s.writer.status == AVAssetWriterStatusFailed)) ? 1 : 0;
+    return sState == kStateRecording && sWaiting[0] < 3 ? 1 : 0;
+}
+
+// All the sound so far is taken, and pictures may be waiting for more of it.
+extern "C" int RoomfireRec_WantsAudio(void)
+{
+    return sState == kStateRecording && !sRealtime && sTracks > 0 && !sSoundOver && sWaiting[1] == 0 ? 1 : 0;
+}
+
+// There is no more sound, however many pictures may still come.
+extern "C" void RoomfireRec_EndAudio(void)
+{
+    if (sState != kStateRecording || sSoundOver) return;
+    sSoundOver = true; // all of it is on its way to the queue by now
+    dispatch_async(sQueue, ^{ Feed(); });
 }
 
 extern "C" void RoomfireRec_PushVideo(const uint8_t *nv12, int length, long long ptsMicros)
 {
     if (sState != kStateRecording || length < sWidth * sHeight * 3 / 2) return;
-    if (sRealtime && sPendingFrames.load() >= 3) return; // encoder behind: drop, never stall the game
+    if (sRealtime && sWaiting[0] >= 3) return; // encoder behind: drop, never stall the game
     RFSegment *seg = sCurrent;
     CVPixelBufferPoolRef pool = seg.adaptor.pixelBufferPool;
     CVPixelBufferRef buffer = NULL;
@@ -248,40 +404,7 @@ extern "C" void RoomfireRec_PushVideo(const uint8_t *nv12, int length, long long
     for (int r = 0; r < sHeight / 2; r++) memcpy(uv + r * uvStride, srcUv + r * sWidth, sWidth);
     CVPixelBufferUnlockBaseAddress(buffer, 0);
 
-    sPendingFrames++;
-    dispatch_async(sQueue, ^{
-        if ((sState == kStateRecording || sState == kStateFinishing) && ptsMicros > sLastVideoPts)
-        {
-            // Segment rotation: start a new file once the current one is long enough.
-            int idx = sSegmentCount - 1;
-            if (sSegmentSeconds > 0 && sCurrent.started && sSegStart[idx] >= 0 &&
-                ptsMicros - sSegStart[idx] >= (int64_t)(sSegmentSeconds * 1e6) && sSegmentCount < kMaxSegments)
-            {
-                CloseSegment(sCurrent, idx, sLastVideoPts);
-                sCurrent = OpenSegment(sSegmentCount);
-                if (sCurrent) { sSegStart[sSegmentCount] = -1; sSegEnd[sSegmentCount] = -1; sSegmentCount++; }
-            }
-            RFSegment *s = sCurrent;
-            if (s && s.writer.status == AVAssetWriterStatusWriting)
-            {
-                if (!s.started)
-                {
-                    [s.writer startSessionAtSourceTime:CMTimeMake(ptsMicros, 1000000)];
-                    s.started = YES;
-                    sSegStart[sSegmentCount - 1] = ptsMicros;
-                }
-                if (Takes(s, s.video))
-                {
-                    if ([s.adaptor appendPixelBuffer:buffer withPresentationTime:CMTimeMake(ptsMicros, 1000000)])
-                        sLastVideoPts = ptsMicros;
-                    else
-                        MarkFailed(@"append video", s.writer.error);
-                }
-            }
-        }
-        CVPixelBufferRelease(buffer);
-        sPendingFrames--;
-    });
+    Queue(0, buffer, NULL, ptsMicros);
 }
 
 extern "C" void RoomfireRec_PushAudio(int track, const float *samples, int sampleCount)
@@ -295,17 +418,12 @@ extern "C" void RoomfireRec_PushAudio(int track, const float *samples, int sampl
     CMBlockBufferReplaceDataBytes(samples, block, 0, bytes);
     int64_t start = sAudioFrames[track];
     sAudioFrames[track] += frames;
+    if (sRealtime && sWaiting[1 + track] >= 300) { CFRelease(block); return; } // seconds of it wait: it is lost, and what follows keeps its time
     CMSampleBufferRef sample = NULL;
     CMAudioSampleBufferCreateWithPacketDescriptions(kCFAllocatorDefault, block, true, NULL, NULL, sAudioFormat, frames,
                                                CMTimeMake(start, sSampleRate), NULL, &sample);
     CFRelease(block);
-    if (!sample) return;
-    dispatch_async(sQueue, ^{
-        RFSegment *s = sCurrent;
-        if (s && s.started && track < (int)s.audio.count && Takes(s, s.audio[track]))
-            [s.audio[track] appendSampleBuffer:sample];
-        CFRelease(sample);
-    });
+    if (sample) Queue(1 + track, NULL, sample, 0);
 }
 
 extern "C" void RoomfireRec_End(void)
@@ -313,13 +431,8 @@ extern "C" void RoomfireRec_End(void)
     if (sState != kStateRecording) return;
     sState = kStateFinishing;
     dispatch_async(sQueue, ^{
-        CloseSegment(sCurrent, sSegmentCount - 1, sLastVideoPts);
-        sCurrent = nil;
-        // Wait for every writer's completion handler off the queue.
-        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-            while (sOpenWriters.load() > 0) [NSThread sleepForTimeInterval:0.02];
-            sState = (sAnyFailure.load() || sLastVideoPts < 0) ? kStateFailed : kStateDone;
-        });
+        sEnding = true;
+        Feed();
     });
 }
 

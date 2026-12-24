@@ -4829,6 +4829,14 @@ Format: date — decision — why.
        on asking for 2 on the screen's own buffer, as on some Android phones (161). The build for it asks for 4. Real iPhones
        have 2, but they too drew their first picture with the wrong count, and that buffer needs no samples at all: it gets 1
        on an iPhone now as on Android, which spares it memory traffic in every picture.
+     - The second time a clip was filmed, saved to Photos and handed to Apple's share sheet, but its 9:16 version stood still
+       at the beginning, for good, and so would every recap have. Apple's writer takes sound and pictures in turns, about a
+       second of each. Where nothing is filmed live, the game gave it the sound only as far as the last picture taken, so each
+       waited for the other; the wait of 183 did not help. Now every input has a line of its own, the game gives sound ahead
+       whenever the writer asks for it, and says when there is no more (`RoomfireRec_WantsAudio`, `RoomfireRec_EndAudio`).
+       Android's encoders do not wait for each other.
+     - Its lobby is a little narrower than the Android phone's: the bottom button's second line and the host's own name were
+       cut. The words are shorter, and your own seat says YOU without HOST: the room is called yours.
      - What it can not show: AR, the camera, the speed of a real iPhone, the video encoder of its chip.
      - Known since: Unity's compiler for fast code (Burst) makes none for iPhones on Linux, where our builds are made. The same
        code runs there as ordinary code. Ours has none of it, the engine's own drawing and network code has some. If a real iPhone
