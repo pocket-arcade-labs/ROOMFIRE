@@ -321,6 +321,7 @@ namespace Roomfire.CameraRig
             Add("lateMs", (1000f * FrameAccumulator.LateFactor / (Application.targetFrameRate > 0 ? Application.targetFrameRate : 60))
                 .ToString("0.0", CultureInfo.InvariantCulture));
             Add("thermalScale", DeviceThermal.Scale);
+            Add("hitsConfirmed", Roomfire.Multiplayer.NetMatch.Waits.ToString());
             Add("reduceFlashing", AccessibilitySettings.ReduceFlashing ? "on" : "off");
             if (_frameRate != null)
             {
@@ -355,6 +356,7 @@ namespace Roomfire.CameraRig
              .Append("   worst ").Append(PerfTelemetry.F(s.FrameMsMax, "0.0"))
              .Append(" ms   cpu ").Append(PerfTelemetry.F(s.CpuMs, "0.0")).Append(" (main ").Append(PerfTelemetry.F(s.CpuMainMs, "0.0"))
              .Append(", render ").Append(PerfTelemetry.F(s.CpuRenderMs, "0.0")).Append(")   gpu ").Append(PerfTelemetry.F(s.GpuMs, "0.0")).Append(" ms\n");
+            if (Roomfire.Multiplayer.NetMatch.Waits.Count > 0) t.Append("hits confirmed ").Append(Roomfire.Multiplayer.NetMatch.Waits.ToString()).Append('\n');
             t.Append("camera ").Append(_frameRate != null ? _frameRate.Configuration : "-").Append("  ").Append(PerfTelemetry.F(s.CameraFps, "0"))
              .Append(" fps, delivering ").Append(PerfTelemetry.F(s.CameraFpsMeasured, "0")).Append("   target ").Append(PerfTelemetry.F(s.TargetFps, "0"))
              .Append("   match ").Append(_frameRate != null && _frameRate.Matching ? "on" : "off").Append("   display ")

@@ -4830,3 +4830,11 @@ Format: date — decision — why.
      - Known since: Unity's compiler for fast code (Burst) makes none for iPhones on Linux, where our builds are made. The same
        code runs there as ordinary code. Ours has none of it, the engine's own drawing and network code has some. If a real iPhone
        falls short of its frame rate, the build belongs on a Mac.
+
+185. **2026-12-24 — Each phone times its own hits.** The spec wants less than 80 ms from the trigger to the hit marker; the
+     play-test measured that on a video at 240 pictures a second.
+     - The host's word of a hit, or of one that a spawn protection stopped, says when that shot was fired (protocol 6). The
+       phone that fired it takes the time from the frame of the shot to the frame of the marker (`HitWait`). The host's own
+       phone has nothing to wait for.
+     - After a match the four-finger panel shows it, the export and the log carry it: how many, half of them within, all of
+       them within. What the screen itself takes to show the marker, a frame or two, comes on top.

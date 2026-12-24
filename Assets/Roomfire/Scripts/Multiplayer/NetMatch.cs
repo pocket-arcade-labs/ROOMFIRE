@@ -42,12 +42,16 @@ namespace Roomfire.Multiplayer
         public const float BaseRadius = 1f;
         /// <summary>From the floor to a phone held up to play (m), where no floor has been found.</summary>
         public const float DeviceHeightGuess = 1.45f;
+        /// <summary>From one base to the other (m) where the host has placed none.</summary>
+        public const float BasesApart = 4f;
 
         public event Action<KillEvent> KillReported;
         /// <summary>Local player took damage: attacker id, health after.</summary>
         public event Action<int, float> LocalDamaged;
         /// <summary>The host confirmed a local shot (or turret) reached someone: victim id, what happened.</summary>
         public event Action<int, HitConfirmKind> HitConfirmed;
+        /// <summary>How long this phone's shots waited for that word in the last match, where it is not the host.</summary>
+        public static readonly HitWait Waits = new HitWait();
         public event Action<MatchPhase> PhaseChanged;
         public event Action<MatchResult> MatchEnded;
         /// <summary>A killstreak went off: player, kind, position in shared space.</summary>
@@ -189,7 +193,7 @@ namespace Roomfire.Multiplayer
 
         /// <summary>
         /// Host: the bases in shared space, on the floor the host pointed at; they stay for every match in this room.
-        /// Without them the first match puts one where the host stands and one 4 m ahead.
+        /// Without them the first match puts one where the host stands and one <see cref="BasesApart"/> ahead.
         /// </summary>
         public void SetBases(Vector3 alpha, Vector3 bravo) { BaseAlpha = alpha; BaseBravo = bravo; BasesPlaced = true; }
 
@@ -216,7 +220,7 @@ namespace Roomfire.Multiplayer
                 var fwd = SharedOrigin.DirToShared(_camera.transform.forward); fwd.y = 0f;
                 fwd = fwd.sqrMagnitude > 1e-4f ? fwd.normalized : Vector3.forward;
                 BaseAlpha = new Vector3(me.x, FloorY, me.z);
-                BaseBravo = BaseAlpha + fwd * 4f;
+                BaseBravo = BaseAlpha + fwd * BasesApart;
             }
 
             _scratchIds.Clear();
@@ -454,6 +458,7 @@ namespace Roomfire.Multiplayer
             double shotTime = r.F64();
             double now = Session.Now;
             if (HostMatch == null) return;
+            _answering = shotTime;
             // A claimed time from the future or from long ago is clamped; rewind stays ≤ 150 ms.
             shotTime = Math.Min(now, Math.Max(now - PoseHistory.MaxRewind, shotTime));
 
@@ -477,8 +482,20 @@ namespace Roomfire.Multiplayer
             {
                 var b = Session.Begin(NetMsg.Blocked);
                 b.U8((byte)claim.TargetId);
+                b.F64(_answering);
                 Session.SendTo(shooter, b, true);
             }
+            _answering = double.NaN;
+        }
+
+        /// <summary>Host: the shot it is deciding on, by the shooter's own time for it; NaN for a turret's.</summary>
+        private double _answering = double.NaN;
+
+        /// <summary>The host's word on one of this phone's shots is here.</summary>
+        private void Answered(int victim, HitConfirmKind kind, double shot)
+        {
+            if (!Session.IsHost && !double.IsNaN(shot)) Waits.Add(Session.Now - shot);
+            HitConfirmed?.Invoke(victim, kind);
         }
 
         // ------------------------------------------------------------------ host events
@@ -495,7 +512,7 @@ namespace Roomfire.Multiplayer
         private void OnHostDamage(DamageReport d, int attacker)
         {
             var w = Session.Begin(NetMsg.Damage);
-            w.U8((byte)attacker); w.U8((byte)d.VictimId); w.F32(d.HealthAfter); w.Bool(d.Killed);
+            w.U8((byte)attacker); w.U8((byte)d.VictimId); w.F32(d.HealthAfter); w.Bool(d.Killed); w.F64(_answering);
             Session.SendTo(d.VictimId, w, true);
             if (attacker >= 0 && attacker != d.VictimId) Session.SendTo(attacker, w, true);
         }
@@ -627,6 +644,7 @@ namespace Roomfire.Multiplayer
                     BaseBravo = SharedOrigin.ToVector3(r.Vec());
                     FloorY = r.F32();
                     StartsAt = r.F64();
+                    Waits.Clear();
                     Layout = ObjectiveLayout.FromBases(SharedOrigin.ToV3(BaseAlpha), SharedOrigin.ToV3(BaseBravo));
                     Objectives.Mode = Mode;
                     Objectives.Round = 0; // no round yet: the last match's count must not read as a round change
@@ -665,13 +683,14 @@ namespace Roomfire.Multiplayer
                     int attacker = r.U8(), victim = r.U8();
                     float hp = r.F32();
                     bool killed = r.Bool();
+                    double shot = r.F64();
                     if (victim == Session.LocalPlayerId) LocalDamaged?.Invoke(attacker, hp);
                     if (attacker == Session.LocalPlayerId && victim != attacker)
-                        HitConfirmed?.Invoke(victim, killed ? HitConfirmKind.Elimination : HitConfirmKind.Hit);
+                        Answered(victim, killed ? HitConfirmKind.Elimination : HitConfirmKind.Hit, shot);
                     break;
                 }
                 case NetMsg.Blocked when !Session.IsHost || from == Session.LocalPlayerId:
-                    HitConfirmed?.Invoke(r.U8(), HitConfirmKind.Blocked);
+                    Answered(r.U8(), HitConfirmKind.Blocked, r.F64());
                     break;
             }
         }

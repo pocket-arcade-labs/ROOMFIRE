@@ -37,7 +37,8 @@ reports, one sample a second for the last 15 minutes.
   refresh rate, the battery and the phone's heat (thermal) state, every light
   value the phone reported (lumens, brightness, colour temperature, main
   light), the level the game picked from them and what it applied to the
-  weapon.
+  weapon. After a match, on every phone but the host's, also how long its
+  shots waited for the host's word that they hit; the goal is under 80 ms.
 - **EXPORT** writes `roomfire-telemetry-<date>-<time>.json` and opens the
   share sheet: AirDrop, Mail or Files on an iPhone; on Android the file is
   also saved in `Download/ROOMFIRE`. **CLEAR** empties the log, **CLOSE**
@@ -53,7 +54,7 @@ fields (device, OS, GPU and graphics API, memory, screen and refresh rate,
 shading tier and what decided it, render scale and MSAA, the camera
 configuration before and after the game picked one, whether the frame rate
 follows the camera, the hitch threshold in ms, the thermal scale of this
-platform, reduce flashing, which light values the phone's AR reports, the AR
+platform, the wait of the last match's hits for the host's word, reduce flashing, which light values the phone's AR reports, the AR
 state, and the units); `columns`, the names of the values in each sample; and
 `samples`, one array a second, oldest first, with `null` where the phone
 reported nothing. Format 2 adds the columns `cameraFpsMeasured` (camera

@@ -171,7 +171,8 @@ namespace Roomfire.Multiplayer
             _ = SetupAndScanAsync();
         }
 
-        private const float FaceToFaceMeters = 3f;
+        /// <summary>As far as the first match puts the two bases from each other, so each of them stands in their own.</summary>
+        private const float FaceToFaceMeters = NetMatch.BasesApart;
 
         public void StopScan()
         {

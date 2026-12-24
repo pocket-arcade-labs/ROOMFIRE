@@ -1014,6 +1014,9 @@ namespace Roomfire.Multiplayer
             if (_session.IsHost) _session.MatchLocked = false;
             // Whoever comes into the room after a match hears that it is over, and has no part in its results.
             if (_state != State.Match && !_reanchoring) return;
+            if (!_session.IsHost)
+                Debug.Log("[ROOMFIRE] Hits confirmed by the host: " + NetMatch.Waits + "; the network takes "
+                    + (_session.Clock.RoundTrip * 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " ms there and back");
             if (_reanchoring)
             {
                 _reanchoring = false;

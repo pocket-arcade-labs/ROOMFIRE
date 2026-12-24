@@ -167,9 +167,9 @@ namespace Roomfire.Core
         /// <summary>
         /// 2: snapshots carry each player's shots fired and hit. 3: the setup carries the start time. 4: the origin
         /// says how the host's screen hangs, and whether the host's phone knows where it is. 5: and which origin it is,
-        /// so that a phone locked to an older one knows.
+        /// so that a phone locked to an older one knows. 6: the word of a hit says when that shot was fired.
         /// </summary>
-        public const int ProtocolVersion = 5;
+        public const int ProtocolVersion = 6;
         /// <summary>Join code alphabet: no 0/O/1/I/L so it can be read aloud and typed.</summary>
         public const string CodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
         public const int CodeLength = 6;

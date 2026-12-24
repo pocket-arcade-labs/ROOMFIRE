@@ -69,7 +69,8 @@ lighting.
 - [ ] Kill feed shows killer, weapon, victim; scores and timer match on every phone.
 - [ ] Gun Game: each kill moves you to the next weapon on your phone.
 - [ ] Held trigger on the Halden PDW-4 and the Morrow WX-29: every shot of a full magazine counts on the host (ammo on the HUD never jumps back, no missing hit markers), also with a busy Wi-Fi.
-- [ ] LAN hit latency under 80 ms (fire to hit marker, measured on video at 240 fps).
+- [ ] LAN hit latency under 80 ms, fire to hit marker. After a match, hold four fingers on the results for 1.5 s on a
+      phone that did not host: "hits confirmed 42, half within 31 ms, all within 58 ms" (the picture adds a frame or two).
 
 ## Objective modes
 - [ ] Domination: three flags with A, B and C, a ring round each, on the line between bases; the cloth takes the owner's colour; standing alone in one fills it in 5 s; both teams inside freezes it.

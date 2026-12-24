@@ -186,6 +186,9 @@ namespace Roomfire.Tests.Net
             Assert.That(host.Hurt, Is.GreaterThanOrEqualTo(2), "down with one bullet");
             CollectionAssert.Contains(guest.Confirmed, HitConfirmKind.Hit);
             CollectionAssert.Contains(guest.Confirmed, HitConfirmKind.Elimination);
+            Assert.AreEqual(guest.Confirmed.Count, NetMatch.Waits.Count, "not every hit was timed");
+            Debug.Log("[ROOMFIRE] Hits confirmed in this process: " + NetMatch.Waits);
+            Assert.Less(NetMatch.Waits.Within(0.5f), 250f, "the host's word comes late"); // a slow test machine, not a phone
             yield return Until(() => guest.Match.ScoreBravo == 1 && host.Match.ScoreBravo == 1, 3f, "the score differs");
             Assert.AreNotEqual(LifeState.Alive, host.Match.Local.Life);
             Assert.AreEqual(1, guest.Match.Local.Kills);
