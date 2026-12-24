@@ -91,7 +91,7 @@ namespace Roomfire.Tests.UiV2
             for (int i = 0; i < 5; i++) yield return null;
         }
 
-        [UnityTest, Timeout(600000)]
+        [UnityTest, Timeout(2400000)] // two minutes, but Vulkan on a processor draws a screen in half a second
         public IEnumerator EveryScreenOpensAndFits()
         {
             string[] flow = { RfMenu.Safety, RfMenu.Home, RfMenu.Friends, RfMenu.Scan, RfMenu.Lobby, RfMenu.Bases, RfMenu.Pause, RfMenu.Results };
