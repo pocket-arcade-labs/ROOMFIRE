@@ -44,6 +44,9 @@ namespace Roomfire.UI
         private ClipVersion _shown;
         private int _shownPercent = -1;
 
+        /// <summary>What a phone's owner calls the place their videos are in.</summary>
+        private static string Gallery => Application.platform == RuntimePlatform.IPhonePlayer ? "Photos" : "your gallery";
+
         public bool IsOpen { get; private set; }
         public event Action Closed;
 
@@ -84,7 +87,7 @@ namespace Roomfire.UI
             _raw.clicked += () =>
             {
                 if (string.IsNullOrEmpty(_rawPath)) return;
-                Save(_rawPath, _shown.BlurFaces ? "Full match saved to your gallery, faces not blurred" : "Full match saved to your gallery");
+                Save(_rawPath, "Full match saved to " + Gallery + (_shown.BlurFaces ? ", faces not blurred" : ""));
             };
 
             // Fit the preview's shape into whatever space the layout gives it.
@@ -116,7 +119,7 @@ namespace Roomfire.UI
                 bool tall = _versions != null && WantsVertical(target);
                 With(tall ? new ClipVersion(ClipAspect.Vertical, _shown.BlurFaces) : _shown, p =>
                 {
-                    if (target == ShareTarget.Save) Save(p, "Saved to your gallery");
+                    if (target == ShareTarget.Save) Save(p, "Saved to " + Gallery);
                     else
                     {
                         ShareService.Share(p, target);
