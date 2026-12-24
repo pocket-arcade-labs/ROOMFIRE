@@ -38,6 +38,8 @@ ARROW, PAUSE, DONE = (0.042, 0.090), (0.954, 0.099), (0.940, 0.287)
 BACK = {"cam_after_clip": DONE, "run_over_again": DONE, "defend_menu": PAUSE, "defend_full_menu": PAUSE}
 # Lines that tell of a fault: on an iPhone the engine's log does not say which ones are errors.
 BAD = re.compile(r"\w*Exception\b|\[ROOMFIRE\].*\b(failed|threw|could not|cannot)\b|\berror\b|render ?pass:", re.I)
+# Not faults: no room to scan here, the apps to share with are not installed, and a recap that could read every file.
+FINE = re.compile(r"ARKit-Meshing|-canOpenURL: failed|\b0 files could not be read")
 
 
 def simctl(*args, timeout=300):
@@ -91,7 +93,6 @@ class IPhone:
 
     def start(self, **given):
         """Starts the game and waits for its own start-up report."""
-        print(f"the {self.name}:", self.finger.do("hello", most=600), flush=True)
         print("install:", simctl("install", self.udid, self.app) or "done", flush=True)
         given = {"SIMCTL_CHILD_" + name: value for name, value in dict(given, ROOMFIRE_WITHOUT_AR="1").items()}
         self.game = subprocess.Popen(
@@ -366,7 +367,7 @@ def fight(host, guest, most=900):
 def errors(iphone):
     kinds = {}
     for line in iphone.log().splitlines():
-        if BAD.search(line):
+        if BAD.search(line) and not FINE.search(line):
             kinds[line.strip()] = kinds.get(line.strip(), 0) + 1
     for line, n in list(kinds.items())[:30]:
         print(f"error, {n} times: {line[:240]}")
@@ -390,6 +391,8 @@ def main():
     try:
         for udid, name in zip(udids, ("phone",) if len(udids) == 1 else ("host", "guest")):
             iphones.append(IPhone(app, udid, built, name))
+            # One after the other, and before a game runs: a finger takes this Mac minutes to wake as it is.
+            print(f"the {name}:", iphones[-1].finger.do("hello", most=1500), flush=True)
         wrong = walk(*iphones) if len(iphones) == 1 else match(*iphones)
         if wrong:
             raise Failed("; ".join(wrong))

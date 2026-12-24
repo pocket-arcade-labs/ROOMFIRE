@@ -145,5 +145,7 @@ jobs:
             xcrun simctl boot "$NAME"
             xcrun simctl bootstatus "$NAME" -b
           done
-          vm_stat | head -5; sysctl vm.swapusage
+          # A phone that has just been made is busy with itself for minutes.
+          for TRY in $(seq 30); do [ "$(sysctl -n vm.loadavg | awk '{print ($2 < 4)}')" = 1 ] && break; sleep 10; done
+          uptime; vm_stat | head -5; sysctl vm.swapusage
           python3 tools/ci/virtual_iphone.py "$APP" "$RUNNER_TEMP/finger" "$host" "$guest"
