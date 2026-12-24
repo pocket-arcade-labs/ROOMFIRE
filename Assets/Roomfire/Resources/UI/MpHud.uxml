@@ -139,7 +139,7 @@
                     <ui:VisualElement name="mp-interact-fill" class="rf-mp__interact-fill" picking-mode="Ignore" />
                 </ui:VisualElement>
             </ui:VisualElement>
-            <ui:VisualElement name="mp-streaks" class="rf-mp__streaks">
+            <ui:VisualElement name="mp-streaks" class="rf-mp__streaks" picking-mode="Ignore">
                 <ui:Button name="mp-streak-1" text="ROOM SCAN" class="rf-mp__streak rf-hidden" />
                 <ui:Button name="mp-streak-2" text="OVERCHARGE" class="rf-mp__streak rf-hidden" />
                 <ui:Button name="mp-streak-3" text="SENTRY" class="rf-mp__streak rf-hidden" />

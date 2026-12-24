@@ -1533,7 +1533,8 @@ namespace Roomfire.Multiplayer
             switch (o.Flag[t])
             {
                 case FlagState.Carried:
-                    return o.FlagCarrier[t] == _session.LocalPlayerId ? "WITH YOU: GET HOME" : "TAKEN BY " + _session.NameOf(o.FlagCarrier[t]);
+                    if (o.FlagCarrier[t] != _session.LocalPlayerId) return "TAKEN BY " + _session.NameOf(o.FlagCarrier[t]);
+                    return o.Flag[3 - t] == FlagState.AtBase ? "WITH YOU: GET HOME" : "WITH YOU"; // it counts only with their own flag there
                 case FlagState.Dropped: return "DROPPED";
                 default: return "HOME";
             }

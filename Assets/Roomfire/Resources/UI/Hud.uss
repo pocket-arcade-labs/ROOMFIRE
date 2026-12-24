@@ -207,7 +207,7 @@
 #brand { width: 600px; height: 420px; -unity-background-scale-mode: scale-to-fit; align-self: center; }
 /* Toast: top centre, under the top bar and the score plates; 800 wide at most, so it clears the
    kill feed (at most 480 wide from the right edge) on 16:9 and wider screens. */
-#toast { position: absolute; left: 50%; top: 232px; max-width: 800px; translate: -50% 0; }
+#toast { position: absolute; align-self: center; top: 232px; max-width: 800px; }
 #toast-text { -unity-text-align: middle-center; white-space: normal; -unity-text-generator: advanced; }
 /* In play (HudController.Show puts the class on with the HUD) a toast is one line, cut with an
    ellipsis at 800, so it stays a strip above the crosshair; the menu's longer notes still wrap. */

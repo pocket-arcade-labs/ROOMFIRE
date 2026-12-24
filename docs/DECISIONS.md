@@ -4981,3 +4981,14 @@ Format: date — decision — why.
      - Then 3, 2, 1, GO as at the start of a match, on the host's clock in every phone. Nothing is planted and no shot counts
        before it. Between two rounds the trigger is off, since no shot counts there either; aim and reload go on.
      - The rounds' start is new in the messages: phones with an older version are told so (protocol 7).
+
+194. **2026-12-24 — Every mode played once from the lobby to the results, and what its pictures showed.** `EveryModeTests` is an
+     evening in one room: a host and a friend play Free for All, Gun Game, Domination, Capture the Flag, Kill Confirmed and
+     Search and Destroy one after the other, each picked, started, played by its rules and ended by its own limit on the
+     game's screens. All six went through at the first try. The pictures showed a fault of layout.
+     - The line under the score stood to the right of the middle in the four modes that use it for more than their goal. The
+       engine works out `translate: -50%` from the size an element had when it came and not again when only its size changes
+       (read in its `VisualTreeLayoutUpdater`). The reward buttons at the left edge hung half their height too low for the
+       same reason, towards RELOAD, and the sync code stood 2.5 mm off when it came straight after the join code.
+     - What changes its size while it is shown is now centred by the layout: `align-self`, or a strip as high as the screen.
+     - With one's own flag away, the line no longer says to get home with the other one: it would not count.

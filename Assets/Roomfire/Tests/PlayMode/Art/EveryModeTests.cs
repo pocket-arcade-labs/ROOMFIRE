@@ -103,7 +103,34 @@ namespace Roomfire.Tests.Art
             Put(World(zones[2]));
             yield return Until(() => o.ZoneOwner[1] == Team.Alpha, 8f, "alone in it again, and it does not go on");
             Assert.Greater(_match.ScoreBravo, 0, "a zone that is held scores nothing");
+            Stand(World(zones[0]));
+            Face();
+            yield return Rewards();
             Rules.ScoreLimit = _match.HostMatch.TeamScore(Team.Alpha) + 5;
+        }
+
+        /// <summary>What three, five and seven in a row bring, here all at once: a button for each, and each does its work.</summary>
+        private IEnumerator Rewards()
+        {
+            _match.HostMatch.Get(_match.Session.LocalPlayerId).EarnedStreakMask =
+                1 << (int)Killstreak.RoomScan | 1 << (int)Killstreak.Overcharge | 1 << (int)Killstreak.SentryDrop;
+            VisualElement scan = Named("mp-streak-1"), over = Named("mp-streak-2"), turret = Named("mp-streak-3");
+            yield return Until(() => Shown(scan) && Shown(over) && Shown(turret), 3f, "what was earned has no button");
+            yield return Wait(0.3f);
+            Picture("mode_streaks.png");
+            Assert.AreEqual(scan.panel.visualTree.worldBound.center.y, (scan.worldBound.yMin + turret.worldBound.yMax) / 2f, 8f, "the rewards are not at the middle of the edge");
+            Assert.IsFalse(turret.worldBound.Overlaps(Named("btn-reload").worldBound), "a reward lies over RELOAD");
+            yield return Press(scan, "ROOM SCAN");
+            yield return Until(() => Text("mp-feed-0").Contains("CALLED ROOM SCAN") && !Shown(scan), 3f, "nobody hears of the scan");
+            yield return Press(over, "OVERCHARGE");
+            yield return Until(() => Shown(Named("mp-overcharge")) && !Shown(over), 3f, "nothing shows that shots count for more");
+            int before = _match.HostMatch.Get(Them).Deaths;
+            yield return Press(turret, "SENTRY");
+            yield return Until(() => Text("mp-feed-0").Contains("CALLED A SENTRY") && !Shown(turret), 3f, "nobody hears of the turret");
+            yield return Wait(1f);
+            Picture("mode_rewards.png");
+            yield return Until(() => _match.HostMatch.Get(Them).Deaths > before, 20f, "the turret leaves the friend alone");
+            yield return Until(() => Text("mp-feed-0").Contains("[SENTRY]"), 3f, "nothing says that it was the turret");
         }
 
         private IEnumerator CaptureTheFlag()
@@ -346,7 +373,15 @@ namespace Roomfire.Tests.Art
         private MatchRules Rules => _match.HostMatch.Rules;
         private int Them => _friend.Session.LocalPlayerId;
 
-        private bool Says(string part) => Shown(Named("mp-objective")) && Text("mp-objective").Contains(part);
+        /// <summary>The line under the score, which stands in the middle whatever it says.</summary>
+        private bool Says(string part)
+        {
+            var line = Named("mp-objective");
+            if (!Shown(line) || !Text("mp-objective").Contains(part)) return false;
+            Assert.AreEqual(line.panel.visualTree.worldBound.center.x, line.worldBound.center.x, 2f, "not in the middle: \"" + part + "\"");
+            return true;
+        }
+
         private bool Scores(string own, string other) => Text("mp-score-own-value") == own && Text("mp-score-other-value") == other;
         private bool FriendIsIn() => _match.Views[Them].Life == LifeState.Alive && !_match.Views[Them].Protected;
 

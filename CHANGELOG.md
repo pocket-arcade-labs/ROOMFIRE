@@ -297,6 +297,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- Search and Destroy: A and B are near whoever defends the round, also when the sides have changed.
+- In a match the line under the score stands in the middle whatever it says, and the rewards stay clear of RELOAD.
 - Defend the Room: drones no longer break out of a wall in the next room, or of one that a table or a cupboard hides.
 - A bed or a sofa is no longer taken for the floor while the phone has seen more of it than of the floor.
 - Joining on poor Wi-Fi: one lost packet could keep a friend waiting for ten seconds and then out of the room.

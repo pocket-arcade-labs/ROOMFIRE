@@ -2,7 +2,7 @@
 .rf-pve { flex-grow: 1; }
 .rf-pve__top {
     /* Landscape: top centre, between the mode plate and REC / MENU. */
-    position: absolute; top: var(--rf-space-3); left: 50%; translate: -50% 0;
+    position: absolute; top: var(--rf-space-3); align-self: center;
     flex-direction: row; align-items: stretch; padding: 0;
 }
 .rf-pve__health { width: 272px; padding: 4px var(--rf-space-2) 12px; }
