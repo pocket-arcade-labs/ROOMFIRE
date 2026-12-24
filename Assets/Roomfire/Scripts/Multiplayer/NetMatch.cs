@@ -65,10 +65,12 @@ namespace Roomfire.Multiplayer
         public float Elapsed { get; private set; }
         /// <summary>When the match starts (GO), on the host clock.</summary>
         public double StartsAt { get; private set; }
+        /// <summary>GO of the match, or of its latest round in Search and Destroy, on the host clock.</summary>
+        public double LiveFrom => Mode == GameModeKind.SearchAndDestroy ? Math.Max(StartsAt, Objectives.RoundStart) : StartsAt;
         /// <summary>This phone does not know where in the room it is: it says nothing about that, and does not shoot.</summary>
         public bool Lost;
-        /// <summary>The match is running and its countdown is over.</summary>
-        public bool IsLive => Phase == MatchPhase.Running && Session.Now >= StartsAt;
+        /// <summary>The match is running and its countdown, or its round's, is over.</summary>
+        public bool IsLive => Phase == MatchPhase.Running && Session.Now >= LiveFrom;
         public int ScoreAlpha { get; private set; }
         public int ScoreBravo { get; private set; }
         public Vector3 BaseAlpha { get; private set; }   // shared space
@@ -139,6 +141,7 @@ namespace Roomfire.Multiplayer
             _weapon.Fired -= OnLocalFired;
             _weapon.ReloadStarted -= OnLocalReload;
             _weapon.enabled = true; // it may have been off: down, in the countdown, or lost
+            _weapon.Safe = false;
         }
 
         // ------------------------------------------------------------------ roster
@@ -310,7 +313,11 @@ namespace Roomfire.Multiplayer
             }
 
             var local = Local;
-            if (_weapon != null) _weapon.enabled = Phase == MatchPhase.Running ? local.Life == LifeState.Alive && now >= StartsAt && !Lost : true;
+            if (_weapon != null)
+            {
+                _weapon.enabled = Phase != MatchPhase.Running || local.Life == LifeState.Alive && now >= LiveFrom && !Lost;
+                _weapon.Safe = Phase == MatchPhase.RoundOver;
+            }
 
             if (!Session.IsHost || HostMatch == null) return;
 

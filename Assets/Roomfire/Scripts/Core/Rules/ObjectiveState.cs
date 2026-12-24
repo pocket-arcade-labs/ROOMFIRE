@@ -36,8 +36,10 @@ namespace Roomfire.Core
         public bool Planted;
         public int PlantSite = -1;
         public float PlantProgress, DefuseProgress;
-        /// <summary>Seconds left in the round, or on the bomb fuse once planted.</summary>
+        /// <summary>Seconds left in the round, on the bomb fuse once planted, or until the next round comes at the latest.</summary>
         public float RoundSecondsLeft;
+        /// <summary>GO of the round on the host clock; still ahead while it counts down.</summary>
+        public double RoundStart;
 
         public static bool IsObjectiveMode(GameModeKind m) =>
             m == GameModeKind.Domination || m == GameModeKind.CaptureTheFlag ||
@@ -72,7 +74,9 @@ namespace Roomfire.Core
             PlantSite = tracker.PlantSite;
             PlantProgress = tracker.PlantProgress;
             DefuseProgress = tracker.DefuseProgress;
+            RoundStart = match.RoundStartTime;
             double left = Planted ? match.BombDetonateTime - now
+                : match.Phase == MatchPhase.RoundOver ? match.RoundEndTime + Match.RoundWaitSeconds - now
                 : match.Rules.RoundTimeSeconds - System.Math.Max(0.0, now - match.RoundStartTime); // a full clock through the countdown
             RoundSecondsLeft = (float)System.Math.Max(0.0, left);
         }
@@ -94,7 +98,7 @@ namespace Roomfire.Core
                     break;
                 case GameModeKind.SearchAndDestroy:
                     w.U8((byte)Round); w.U8((byte)Attacking); w.Bool(Planted); w.U8(Id(PlantSite));
-                    w.U8(Unit(PlantProgress)); w.U8(Unit(DefuseProgress)); w.F32(RoundSecondsLeft);
+                    w.U8(Unit(PlantProgress)); w.U8(Unit(DefuseProgress)); w.F32(RoundSecondsLeft); w.F64(RoundStart);
                     break;
             }
         }
@@ -121,7 +125,7 @@ namespace Roomfire.Core
                     break;
                 case GameModeKind.SearchAndDestroy:
                     Round = r.U8(); Attacking = (Team)r.U8(); Planted = r.Bool(); PlantSite = FromId(r.U8());
-                    PlantProgress = r.U8() / 255f; DefuseProgress = r.U8() / 255f; RoundSecondsLeft = r.F32();
+                    PlantProgress = r.U8() / 255f; DefuseProgress = r.U8() / 255f; RoundSecondsLeft = r.F32(); RoundStart = r.F64();
                     break;
             }
         }

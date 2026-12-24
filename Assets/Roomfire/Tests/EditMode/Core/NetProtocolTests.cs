@@ -60,7 +60,7 @@ namespace Roomfire.Tests
         public void JoinCode_RoundTripsInTheTwentyLettersOfTheSmallestQrCode()
         {
             var info = new JoinInfo { Ip = "192.168.1.20", Port = 7777, Code = "K7Q2MX", Version = JoinInfo.ProtocolVersion };
-            Assert.That(info.ToString(), Is.EqualTo("R6C0A801141E61K7Q2MX"));
+            Assert.That(info.ToString(), Is.EqualTo("R7C0A801141E61K7Q2MX"));
             Assert.That(JoinInfo.TryParse(info.ToString(), out var back), Is.True);
             Assert.That(back.Ip, Is.EqualTo("192.168.1.20"));
             Assert.That(back.Port, Is.EqualTo(7777));

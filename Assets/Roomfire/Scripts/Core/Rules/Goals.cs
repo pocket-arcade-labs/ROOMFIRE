@@ -80,13 +80,14 @@ namespace Roomfire.Core
                     return n;
 
                 case GameModeKind.SearchAndDestroy:
-                    for (int s = 0; s < l.BombSites.Length; s++)
+                    var sites = l.SitesFor(o.Attacking);
+                    for (int s = 0; s < sites.Length; s++)
                     {
                         bool here = s == o.PlantSite;
                         if (o.Planted && !here) continue;
                         bool attacks = team == o.Attacking;
                         bool urgent = here && (o.Planted ? !attacks || o.DefuseProgress > 0f : !attacks && o.PlantProgress > 0f);
-                        if (!Add(into, ref n, s, l.BombSites[s], l.SiteSize, urgent, feet)) return 0;
+                        if (!Add(into, ref n, s, sites[s], l.SiteSize, urgent, feet)) return 0;
                     }
                     return n;
             }

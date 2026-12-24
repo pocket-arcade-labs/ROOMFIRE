@@ -84,10 +84,14 @@ namespace Roomfire.Core
         public Team AttackingTeam { get; private set; } = Team.Alpha;
         public bool BombPlanted { get; private set; }
         public double BombDetonateTime { get; private set; }
+        /// <summary>GO of the round; still ahead while it counts down.</summary>
         public double RoundStartTime { get; private set; }
-        public double RoundOverUntil { get; private set; }
+        public double RoundEndTime { get; private set; }
         public Team LastRoundWinner { get; private set; }
-        public const double RoundIntermissionSeconds = 5;
+        /// <summary>Between two rounds everybody walks back to their own ring; the next one waits for that, but not for ever.</summary>
+        public const double RoundIntermissionSeconds = 5, RoundWaitSeconds = 15;
+        /// <summary>After a round: everybody stands in their own ring again (<see cref="ObjectiveTracker"/> knows).</summary>
+        public bool EverybodyBack;
 
         public event Action<KillEvent> Killed;
         public event Action<DamageReport, int> Damaged;
@@ -190,8 +194,8 @@ namespace Roomfire.Core
             if (Rules.Mode == GameModeKind.SearchAndDestroy) BeginRound(now, 1);
         }
 
-        /// <summary>The match is running and its countdown is over.</summary>
-        public bool IsLive(double now) => Phase == MatchPhase.Running && now >= StartTime;
+        /// <summary>The match is running and the countdown before it, or before the round, is over.</summary>
+        public bool IsLive(double now) => Phase == MatchPhase.Running && now >= StartTime && now >= RoundStartTime;
 
         // ------------------------------------------------------------------ combat
 
@@ -522,14 +526,14 @@ namespace Roomfire.Core
 
         private Team Defenders => AttackingTeam == Team.Alpha ? Team.Bravo : Team.Alpha;
 
-        private void BeginRound(double now, int round)
+        private void BeginRound(double start, int round)
         {
             Round = round;
             AttackingTeam = round % 2 == 1 ? Team.Alpha : Team.Bravo;
             BombPlanted = false;
-            RoundStartTime = now;
+            RoundStartTime = start;
             Phase = MatchPhase.Running;
-            for (int i = 0; i < _players.Count; i++) SpawnPlayer(_players[i], now);
+            for (int i = 0; i < _players.Count; i++) SpawnPlayer(_players[i], start);
         }
 
         private void CheckSndElimination(double now)
@@ -546,7 +550,8 @@ namespace Roomfire.Core
             _teamScore[(int)winner]++;
             LastRoundWinner = winner;
             Phase = MatchPhase.RoundOver;
-            RoundOverUntil = now + RoundIntermissionSeconds;
+            RoundEndTime = now;
+            EverybodyBack = false;
             RoundEnded?.Invoke(winner);
             CheckScoreLimit(now);
         }
@@ -569,7 +574,10 @@ namespace Roomfire.Core
 
             if (Phase == MatchPhase.RoundOver)
             {
-                if (now >= RoundOverUntil) BeginRound(now, Round + 1);
+                for (int i = 0; i < _players.Count; i++) AdvanceLife(_players[i], now);
+                double since = now - RoundEndTime;
+                if (since >= RoundWaitSeconds || since >= RoundIntermissionSeconds && EverybodyBack)
+                    BeginRound(now + MatchCountdown.Seconds, Round + 1);
                 return;
             }
             if (!IsLive(now)) return;

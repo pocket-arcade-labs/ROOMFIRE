@@ -173,10 +173,11 @@ namespace Roomfire.Multiplayer
                 case GameModeKind.SearchAndDestroy:
                     var danger = new Color(0.89f, 0.27f, 0.22f, 0.9f);
                     var plain = MpFlow.ColorOf(Team.None);
+                    var sites = layout.SitesFor(o.Attacking);
                     for (int s = 0; s < _sites.Length; s++)
                     {
-                        if (s >= layout.BombSites.Length) { _sites[s].enabled = _siteFill[s].enabled = false; continue; }
-                        var c = layout.BombSites[s];
+                        if (s >= sites.Length) { _sites[s].enabled = _siteFill[s].enabled = false; continue; }
+                        var c = sites[s];
                         bool planted = o.Planted && o.PlantSite == s;
                         Ring(_sites[s], c, layout.SiteSize, floor, planted ? danger : plain);
                         _sites[s].widthMultiplier = planted ? 0.05f : 0.03f;
@@ -184,11 +185,11 @@ namespace Roomfire.Multiplayer
                         if (p > 0.01f) Arc(_siteFill[s], c, layout.SiteSize * 0.85f, floor, p, planted ? plain : danger);
                         else _siteFill[s].enabled = false;
                         // The site's letter flies at the edge of its ring, away from the other site: the charge goes in the middle.
-                        V3 out_ = c - layout.BombSites[(s + 1) % layout.BombSites.Length];
+                        V3 out_ = c - sites[(s + 1) % sites.Length];
                         float l = Mathf.Max(0.01f, out_.Length);
                         PlantFlag(s, OnFloor(c + out_ * (layout.SiteSize / l), floor), facing, planted ? danger : plain, FlagMark.A + s);
                     }
-                    if (_props != null) Charge(o, layout, floor, facing);
+                    if (_props != null) Charge(o, sites, floor, facing);
                     break;
             }
         }
@@ -200,7 +201,7 @@ namespace Roomfire.Multiplayer
             _props.ShowFlag(i, foot, facing, colour, mark);
         }
 
-        private void Charge(ObjectiveState o, ObjectiveLayout layout, float floor, Quaternion facing)
+        private void Charge(ObjectiveState o, V3[] sites, float floor, Quaternion facing)
         {
             // The host's word on the fuse comes ten times a second; between two of them it burns on here.
             if (o.RoundSecondsLeft != _fuseHeard) { _fuseHeard = o.RoundSecondsLeft; _fuseAt = Time.time; }
@@ -212,8 +213,8 @@ namespace Roomfire.Multiplayer
                 else _props.HideCharge(); // the round was won another way and the next one begins
             }
             _wasPlanted = o.Planted;
-            bool here = o.PlantSite >= 0 && o.PlantSite < layout.BombSites.Length;
-            Vector3 at = here ? OnFloor(layout.BombSites[o.PlantSite], floor) : default;
+            bool here = o.PlantSite >= 0 && o.PlantSite < sites.Length;
+            Vector3 at = here ? OnFloor(sites[o.PlantSite], floor) : default;
             if (o.Planted && here)
             {
                 float left = _fuseHeard - (Time.time - _fuseAt);

@@ -6,6 +6,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Search and Destroy: every round starts with 3, 2, 1. After a round everybody walks back to their own ring, and the
+  next one waits for that, for 15 seconds at most.
 - An Android phone keeps its Wi-Fi awake while you play with friends, so that hits are answered without waiting for it.
 - A phone that does not find the room, or loses it, says why and what helps: more light, slower, or something with corners
   in the picture.

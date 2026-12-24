@@ -65,7 +65,7 @@ namespace Roomfire.Tests
             var s = new ObjectiveState
             {
                 Mode = GameModeKind.SearchAndDestroy, Round = 3, Attacking = Team.Bravo, Planted = true,
-                PlantSite = 1, DefuseProgress = 0.4f, RoundSecondsLeft = 31.5f,
+                PlantSite = 1, DefuseProgress = 0.4f, RoundSecondsLeft = 31.5f, RoundStart = 80412.125,
             };
             var o = RoundTrip(s);
             Assert.That(o.Round, Is.EqualTo(3));
@@ -74,6 +74,7 @@ namespace Roomfire.Tests
             Assert.That(o.PlantSite, Is.EqualTo(1));
             Assert.That(o.DefuseProgress, Is.EqualTo(0.4f).Within(0.01f));
             Assert.That(o.RoundSecondsLeft, Is.EqualTo(31.5f));
+            Assert.That(o.RoundStart, Is.EqualTo(80412.125));
         }
     }
 }

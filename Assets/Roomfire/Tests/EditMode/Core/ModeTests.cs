@@ -158,6 +158,7 @@ namespace Roomfire.Tests
             Assert.AreEqual(Team.Bravo, roundWinner);
             Assert.AreEqual(MatchPhase.RoundOver, m.Phase);
             Assert.AreEqual(1, m.TeamScore(Team.Bravo));
+            m.EverybodyBack = true;
             m.Tick(t + Match.RoundIntermissionSeconds + 0.1);
             Assert.AreEqual(MatchPhase.Running, m.Phase);
             Assert.AreEqual(2, m.Round);

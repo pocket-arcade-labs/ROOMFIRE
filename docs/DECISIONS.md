@@ -4968,3 +4968,16 @@ Format: date — decision — why.
      - One menu test failed and one picture came too early: they waited half a second, and there one frame can take that long.
        A frame now counts for 50 ms of a wait at most.
      - What this does not show: a phone's own driver, how fast it is, and the camera's picture, which ARCore draws itself (81).
+
+193. **2026-12-24 — Search and Destroy: rounds that begin apart, and sites that change ends.** Read while the test that plays
+     every mode was written. The two bomb sites always lay before Bravo's ring, also in the rounds in which Bravo attacks,
+     who then started beside them. And five seconds after a round the next one began where everybody happened to stand, face
+     to face, without a word.
+     - The sites lie a quarter of the way before the ring of whoever defends that round, A always on the attackers' left.
+     - After a round everybody walks back to their own ring: the line under the score, the mark at the edge of the picture
+       and the thicker ring say so, also to those who are out. The next round comes as soon as everybody is there, five
+       seconds after the last at the earliest and fifteen at the latest. A phone that is not heard or has lost the room
+       holds nobody up.
+     - Then 3, 2, 1, GO as at the start of a match, on the host's clock in every phone. Nothing is planted and no shot counts
+       before it. Between two rounds the trigger is off, since no shot counts there either; aim and reload go on.
+     - The rounds' start is new in the messages: phones with an older version are told so (protocol 7).

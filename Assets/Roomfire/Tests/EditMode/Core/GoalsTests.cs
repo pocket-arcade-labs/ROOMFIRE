@@ -89,7 +89,7 @@ namespace Roomfire.Tests
             Assert.That(For(o, Aside, team: Team.Bravo), Is.EqualTo(both.Split(' ')[1]));
             o.DefuseProgress = 0.5f;
             Assert.That(For(o, Aside, team: Team.Bravo), Is.EqualTo(both.Split(' ')[1] + "!"));
-            Assert.That(For(o, Room.BombSites[1]), Is.Empty);
+            Assert.That(For(o, Room.SitesFor(Team.Bravo)[1]), Is.Empty);
         }
 
         [Test]

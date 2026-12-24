@@ -27,8 +27,11 @@ namespace Roomfire.Tests
             var l = ObjectiveLayout.FromBases(A, B);
             Assert.That(l.Zones[1].X, Is.EqualTo(3f).Within(1e-4f));
             Assert.That(l.Zones[0].X, Is.EqualTo(1f).Within(1e-4f));
-            Assert.That(l.BombSites[0].X, Is.EqualTo(4.5f).Within(1e-4f));
-            Assert.That(l.BombSites[0].Z, Is.EqualTo(-l.BombSites[1].Z).Within(1e-4f));
+            V3[] first = l.SitesFor(Team.Alpha), second = l.SitesFor(Team.Bravo);
+            Assert.That(first[0].X, Is.EqualTo(4.5f).Within(1e-4f));
+            Assert.That(first[0].Z, Is.EqualTo(-first[1].Z).Within(1e-4f));
+            Assert.That(second[0].X, Is.EqualTo(1.5f).Within(1e-4f), "when the other side attacks, they are at the other end");
+            Assert.That(second[0].Z, Is.EqualTo(-first[0].Z).Within(1e-4f), "A is on the same hand for whoever comes to plant");
         }
 
         [Test]
@@ -36,7 +39,8 @@ namespace Roomfire.Tests
         {
             var l = ObjectiveLayout.FromBases(A, new V3(apart, 0f, 0f));
             Assert.That(l.Zones[1].X - l.Zones[0].X, Is.GreaterThan(l.ZoneSize), "the middle of one zone is outside the next");
-            Assert.That((l.BombSites[0] - l.BombSites[1]).Length, Is.GreaterThanOrEqualTo(l.SiteSize * 2f - 1e-4f), "the two sites touch at most");
+            foreach (var side in new[] { Team.Alpha, Team.Bravo })
+                Assert.That((l.SitesFor(side)[0] - l.SitesFor(side)[1]).Length, Is.GreaterThanOrEqualTo(l.SiteSize * 2f - 1e-4f), "the two sites touch at most");
             Assert.That(l.ZoneSize, Is.InRange(0.7f, ObjectiveLayout.ZoneRadius));
             Assert.That(l.SiteSize, Is.InRange(0.7f, ObjectiveLayout.SiteRadius));
             if (apart < 4f) return;
@@ -136,7 +140,7 @@ namespace Roomfire.Tests
             var m = MatchTestUtil.NewMatch(GameModeKind.SearchAndDestroy, 2);
             var layout = ObjectiveLayout.FromBases(A, B);
             var t = new ObjectiveTracker(m, layout);
-            var site = layout.BombSites[0];
+            var site = layout.SitesFor(m.AttackingTeam)[0];
             int attacker = m.AttackingTeam == Team.Alpha ? 1 : 2;
             int defender = attacker == 1 ? 2 : 1;
             var holding = new ObjectivePlayer { Id = attacker, Feet = site, Interact = true };
@@ -163,17 +167,51 @@ namespace Roomfire.Tests
             var layout = ObjectiveLayout.FromBases(A, B);
             var t = new ObjectiveTracker(m, layout);
             m.RoundEnded += _ => t.ResetRound(); // as the host does
-            var holding = new ObjectivePlayer { Id = 1, Feet = layout.BombSites[1], Interact = true };
+            var holding = new ObjectivePlayer { Id = 1, Feet = layout.SitesFor(Team.Alpha)[1], Interact = true };
             double now = Run(t, 0, 4.3, holding, P(2, -5f));
             Assert.That(t.PlantSite, Is.EqualTo(1));
             now = MatchTestUtil.Kill(m, 1, 2, now);
             Assert.That(m.Phase, Is.EqualTo(MatchPhase.RoundOver));
             Run(t, now, 1, P(1, 0f), P(2, -5f));
             Assert.That(t.PlantSite, Is.EqualTo(1), "the screens still say where it stands");
-            now += Match.RoundIntermissionSeconds + 0.1;
+            now += Match.RoundWaitSeconds + 0.1;
             m.Tick(now);
             Run(t, now, 0.2, P(1, 0f), P(2, -5f));
             Assert.That(t.PlantSite, Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void Snd_TheNextRoundWaitsUntilEverybodyIsBackInTheirRing_ButNotForEver()
+        {
+            var m = MatchTestUtil.NewMatch(GameModeKind.SearchAndDestroy, 2);
+            var t = new ObjectiveTracker(m, ObjectiveLayout.FromBases(A, B));
+            double Pass(double from, double seconds, params ObjectivePlayer[] ps)
+            {
+                for (double end = from + seconds; from < end; ) { from = Run(t, from, 0.1, ps); m.Tick(from); }
+                return from;
+            }
+
+            double over = MatchTestUtil.Kill(m, 1, 2, MatchTestUtil.AfterProtection);
+            double now = Pass(over, 2, P(1, 0f), P(2, 6f));
+            Assert.That(m.Phase, Is.EqualTo(MatchPhase.RoundOver), "a moment to see how it ended");
+            now = Pass(now, 4, P(1, 3f), P(2, 6f));
+            Assert.That(m.Phase, Is.EqualTo(MatchPhase.RoundOver), "one of them still stands where the last round ended");
+            now = Pass(now, 0.3, P(1, 0.5f), P(2, 6f));
+            Assert.That(m.Phase, Is.EqualTo(MatchPhase.Running));
+            Assert.That(m.Round, Is.EqualTo(2));
+            Assert.That(m.Get(2).IsAlive, Is.True);
+            Assert.That(m.IsLive(now), Is.False, "3, 2, 1");
+            Assert.That(m.RoundStartTime, Is.EqualTo(now + MatchCountdown.Seconds).Within(0.3));
+            now = Pass(now, MatchCountdown.Seconds - 1, P(1, 0f), new ObjectivePlayer { Id = 2, Feet = t.Layout.SitesFor(Team.Bravo)[0], Interact = true });
+            Assert.That(t.PlantProgress, Is.Zero, "planted before GO");
+            now = Pass(now, 1.3, P(1, 0f), P(2, 6f));
+            Assert.That(m.IsLive(now), Is.True);
+
+            over = MatchTestUtil.Kill(m, 1, 2, now + m.Rules.SpawnProtectionSeconds);
+            now = Pass(over, Match.RoundWaitSeconds - 1, P(1, 3f), P(2, 6f));
+            Assert.That(m.Phase, Is.EqualTo(MatchPhase.RoundOver));
+            Pass(now, 1.5, P(1, 3f), P(2, 6f));
+            Assert.That(m.Round, Is.EqualTo(3), "whoever does not go back holds nobody up");
         }
     }
 }

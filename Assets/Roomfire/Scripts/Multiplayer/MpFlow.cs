@@ -92,7 +92,8 @@ namespace Roomfire.Multiplayer
         private int _ammoDeaths, _ammoRound;
         // The countdown: the next number to sound (3, 2, 1, 0 for GO, then None), and what ends the match.
         private int _countCue;
-        private bool _counting;
+        private double _countTo; // the GO that is counted down to: a match has one, or one for each round
+        private bool _counting, _sayGoal;
         private string _countGoal;
 
         private Volume _greyscale;
@@ -905,7 +906,7 @@ namespace Roomfire.Multiplayer
             _weapon.Controller.Refill();
             _ammoDeaths = _match.Local.Deaths;
             _ammoRound = _match.Objectives.Round;
-            _countCue = MatchCountdown.From;
+            _countTo = 0.0;
             _countGoal = UiText.Caps(RfMenuModes.Goal(_match.Mode));
             // The things that stand in the room load now, under the countdown, not at their first moment.
             if (_match.IsObjectiveMode) _objectives.Prepare();
@@ -930,7 +931,7 @@ namespace Roomfire.Multiplayer
             var mode = _match.Mode;
             var rules = RulesFor(mode);
             _hud.Show(MpHud.Screen.Match);
-            _counting = false; // the goal line is written again if the countdown still runs
+            _counting = _sayGoal = false; // the goal line is written again if the countdown still runs
             _notice = null;
             ApplyViewer(rules);
             SetOut(false); // a player who is down is shown so again on the next frame
@@ -1234,20 +1235,25 @@ namespace Roomfire.Multiplayer
             }
             if (_match.IsObjectiveMode)
             {
-                if (_counting) _objectives.Draw(_match); // there to be seen while the line under the score still says the goal
+                if (_sayGoal) _objectives.Draw(_match); // there to be seen while the line under the score still says the goal
                 else UpdateObjectives(me);
             }
-            UpdateRings(me.Life == LifeState.WalkingBack ? me.Team : (Team)255);
+            UpdateRings(me.Life == LifeState.WalkingBack || _match.Phase == MatchPhase.RoundOver ? me.Team : (Team)255);
         }
 
         /// <summary>
         /// 3, 2, 1, GO on the host's clock: the numbers are drawn from the time left and their sounds handed to
         /// the audio clock ahead, so every phone in the room shows and plays them together. The line under the
-        /// score says what ends the match meanwhile.
+        /// score says what ends the match meanwhile; before a later round it already says who attacks.
         /// </summary>
         private void UpdateCountdown()
         {
-            double now = _session.Now, start = _match.StartsAt;
+            double now = _session.Now, start = _match.LiveFrom;
+            if (start != _countTo)
+            {
+                _countTo = start;
+                _countCue = MatchCountdown.From;
+            }
             int step = MatchCountdown.Step(now, start);
             _hud.SetCountdown(step, step == MatchCountdown.None ? 0f : (float)MatchCountdown.SinceStep(now, start, step));
             // A phone that comes in late sounds only what is still ahead.
@@ -1261,7 +1267,8 @@ namespace Roomfire.Multiplayer
             if (counting != _counting)
             {
                 _counting = counting;
-                _hud.SetObjective(counting ? _countGoal : null);
+                _sayGoal = counting && _match.Objectives.Round <= 1;
+                _hud.SetObjective(_sayGoal ? _countGoal : null);
                 _nextObjectiveText = 0f;
             }
         }
@@ -1272,17 +1279,19 @@ namespace Roomfire.Multiplayer
 
         /// <summary>
         /// Which way to turn for the places of the match that want this player (<see cref="Goals"/>) and are not in
-        /// the picture. None while the phone does not know where in the room it is.
+        /// the picture; between two rounds that is their own ring. None while the phone does not know where in the
+        /// room it is.
         /// </summary>
         private void MarkTheWay(in NetPlayerView me)
         {
             var ways = _hud.Ways;
             var camera = _rig.WorldCamera;
             ways.Begin(camera);
-            if (_match.Phase == MatchPhase.Running && _notice == null)
+            bool between = _match.Phase == MatchPhase.RoundOver;
+            if ((between || _match.Phase == MatchPhase.Running) && _notice == null)
             {
                 var feet = SharedOrigin.ToV3(SharedOrigin.ToShared(camera.transform.position));
-                int n = Goals.For(_match.Objectives, _match.Layout, _session.LocalPlayerId, me.Team, me.Life, feet, _goals);
+                int n = Goals.For(_match.Objectives, _match.Layout, _session.LocalPlayerId, me.Team, between ? LifeState.WalkingBack : me.Life, feet, _goals);
                 for (int i = 0; i < n; i++)
                     ways.Point(_goals[i].Key, SharedOrigin.ToWorld(new Vector3(_goals[i].Pos.X, _match.FloorY + Goals.Height, _goals[i].Pos.Z)),
                                _goals[i].Urgent ? 1f : CanWait);
@@ -1391,11 +1400,13 @@ namespace Roomfire.Multiplayer
         /// <summary>
         /// Out for the round: the teammate being watched is marked in the room, and the card says who it is, their
         /// health and weapon. No picture leaves a phone, so what is shared of their view is where they stand and aim.
+        /// Once the round is over there is nobody to watch, but a way back to go.
         /// </summary>
         private void UpdateWatch(in NetPlayerView me)
         {
+            bool over = _match.Phase == MatchPhase.RoundOver;
             _inPlay = 0;
-            for (int id = 0; id < NetSession.MaxPlayers; id++)
+            for (int id = 0; id < NetSession.MaxPlayers && !over; id++)
                 if (_match.Remotes.ContainsKey(id) && _match.Views.TryGetValue(id, out var v) && v.Team == me.Team && v.Life == LifeState.Alive)
                     _inPlay |= 1 << id;
             _watched = Watching.Keep(_inPlay, _watched);
@@ -1403,8 +1414,8 @@ namespace Roomfire.Multiplayer
             if (_watched == Watching.Nobody)
             {
                 _out.Hide();
-                _hud.SetDeadHint(_match.Phase == MatchPhase.RoundOver ? "THE ROUND IS OVER. THE NEXT ONE STARTS IN A MOMENT"
-                                                                     : "YOUR TEAM IS OUT. THE ROUND IS NOT OVER YET");
+                _hud.SetDeadHint(over ? "THE NEXT ROUND STARTS WHEN EVERYBODY IS BACK IN THEIR RING"
+                                      : "YOUR TEAM IS OUT. THE ROUND IS NOT OVER YET");
                 _saidWatched = _watched;
                 return;
             }
@@ -1427,15 +1438,13 @@ namespace Roomfire.Multiplayer
             bool show = false;
             string label = null;
             float progress = 0f;
-            if (_match.Mode == GameModeKind.SearchAndDestroy && me.Life == LifeState.Alive && _match.Phase == MatchPhase.Running)
+            if (_match.Mode == GameModeKind.SearchAndDestroy && me.Life == LifeState.Alive && _match.IsLive)
             {
-                var feet = SharedOrigin.ToShared(_rig.WorldCamera.transform.position);
-                var layout = _match.Layout;
+                var sites = _match.Layout.SitesFor(o.Attacking);
                 bool attacking = me.Team == o.Attacking;
-                for (int s = 0; s < layout.BombSites.Length; s++)
+                for (int s = 0; s < sites.Length; s++)
                 {
-                    float dx = feet.x - layout.BombSites[s].X, dz = feet.z - layout.BombSites[s].Z;
-                    if (dx * dx + dz * dz > layout.SiteSize * layout.SiteSize) continue;
+                    if (!StandsIn(sites[s], _match.Layout.SiteSize)) continue;
                     if (attacking && !o.Planted) { show = true; label = "HOLD TO PLANT"; progress = o.PlantSite == s ? o.PlantProgress : 0f; }
                     else if (!attacking && o.Planted && o.PlantSite == s) { show = true; label = "HOLD TO DEFUSE"; progress = o.DefuseProgress; }
                 }
@@ -1446,6 +1455,14 @@ namespace Roomfire.Multiplayer
             if (Time.unscaledTime < _nextObjectiveText) return;
             _nextObjectiveText = Time.unscaledTime + ObjectiveTextInterval;
             _hud.SetObjective(_notice ?? ObjectiveText(me));
+        }
+
+        /// <summary>This phone is within <paramref name="radius"/> of a place in shared space.</summary>
+        private bool StandsIn(V3 place, float radius)
+        {
+            var feet = SharedOrigin.ToShared(_rig.WorldCamera.transform.position);
+            float dx = feet.x - place.X, dz = feet.z - place.Z;
+            return dx * dx + dz * dz <= radius * radius;
         }
 
         // The host's word decides every hit, so say why nothing happens. After half a minute the transport ends the session.
@@ -1498,7 +1515,9 @@ namespace Roomfire.Multiplayer
                                              : o.Tags.Count + (o.Tags.Count == 1 ? " TAG ON THE FLOOR" : " TAGS ON THE FLOOR");
                 case GameModeKind.SearchAndDestroy:
                 {
-                    if (_match.Phase == MatchPhase.RoundOver) return "ROUND " + Mathf.Max(1, o.Round) + " IS OVER";
+                    if (_match.Phase == MatchPhase.RoundOver)
+                        return "ROUND " + Mathf.Max(1, o.Round) + (StandsIn(_match.Layout.BaseOf(me.Team), ObjectiveLayout.BaseRadius)
+                            ? " IS OVER. WAIT HERE FOR THE OTHERS" : " IS OVER. WALK BACK TO YOUR BASE RING");
                     string role = me.Team == o.Attacking ? "ATTACK: PLANT AT A OR B" : "DEFEND A AND B";
                     if (o.Planted) role = "BOMB PLANTED AT " + (o.PlantSite == 1 ? "B" : "A") + (me.Team == o.Attacking ? ": PROTECT IT" : ": DEFUSE IT");
                     return "ROUND " + Mathf.Max(1, o.Round) + "   " + role;

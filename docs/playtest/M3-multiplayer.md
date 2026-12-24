@@ -77,6 +77,9 @@ lighting.
 - [ ] CTF: walking into the enemy flag ring picks it up; carrying it home with yours at home scores; a dropped flag returns after 15 s or on touch by its team. The flag is seen on its carrier's back on every phone but theirs, and leaning where it was dropped.
 - [ ] Kill Confirmed: a pair of dog tags turns in the air where a player fell; the other team picking it up scores, your team denies it.
 - [ ] S&D: HOLD TO PLANT shows only for attackers inside A or B; 4 s plants; defenders defuse in 6 s; the clock switches to the fuse; dead players watch until the round ends. The charge is on the floor from the plant on, blinks and beeps faster, and blows up or goes dark when defused, on every phone at the same moment.
+- [ ] S&D, between rounds: everybody is told to walk back to their own ring, and the ring is thicker. The next round
+  counts 3, 2, 1 once all stand in theirs (after 15 s at the latest). A and B are now near the other ring, whose
+  team defends.
 - [ ] The status line under the scores matches what is on the floor on every phone.
 
 ## Death and respawn
