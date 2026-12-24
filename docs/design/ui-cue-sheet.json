@@ -660,6 +660,50 @@
       "reduce_motion": "numbers swap, no scale"
     },
     {
+      "id": "news.good",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "a zone, a flag, a tag, the charge or a round goes this player's way (MatchNews)",
+      "motion": null,
+      "sound": {
+        "name": "news_good",
+        "length_ms": 600,
+        "level_db": -12,
+        "description": "up a fifth, D to A, on steel; no pitch offset: the other side's phones sound news.bad with it"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 500,
+      "reduce_motion": "none"
+    },
+    {
+      "id": "news.bad",
+      "owner": "front-end",
+      "scope": "Personal",
+      "trigger": "the same goes the other side's way",
+      "motion": null,
+      "sound": {
+        "name": "news_bad",
+        "length_ms": 700,
+        "level_db": -12,
+        "description": "down a fifth, A to D, an octave lower"
+      },
+      "haptic": {
+        "tier": "None",
+        "ios": "none",
+        "android": "none",
+        "tier_c": "none",
+        "every": 1
+      },
+      "coalesce_ms": 500,
+      "reduce_motion": "none"
+    },
+    {
       "id": "result.banner",
       "owner": "front-end",
       "scope": "Room",

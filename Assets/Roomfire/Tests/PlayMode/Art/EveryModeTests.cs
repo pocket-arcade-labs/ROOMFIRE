@@ -23,6 +23,7 @@ namespace Roomfire.Tests.Art
     public sealed class EveryModeTests : PlayedGame
     {
         private readonly List<string> _wrong = new List<string>();
+        private readonly Ear _ear = new Ear();
         private NetMatch _match;
         private Transform _body;
 
@@ -32,6 +33,8 @@ namespace Roomfire.Tests.Art
             if (NetSession.LocalLanAddress() == null) Assert.Ignore("this machine has no address in a local network to open a room on");
             _wrong.Clear();
             yield return Accept(false);
+            _ear.Speaker = UiFeedback.Sound;
+            UiFeedback.Sound = _ear;
             yield return OpenARoom();
             yield return Play(GameModeKind.FreeForAll, FreeForAll, "NOAM WINS");
             yield return Play(GameModeKind.GunGame, GunGame, "VICTORY");
@@ -101,7 +104,9 @@ namespace Roomfire.Tests.Art
             yield return Wait(1f);
             Assert.AreEqual(stuck, o.ZoneProgress[1], 1e-3f, "with both sides in it a zone still changes hands");
             Put(World(zones[2]));
+            _ear.News = "";
             yield return Until(() => o.ZoneOwner[1] == Team.Alpha, 8f, "alone in it again, and it does not go on");
+            yield return Hears("+", "a zone of ours");
             Assert.Greater(_match.ScoreBravo, 0, "a zone that is held scores nothing");
             Stand(World(zones[0]) + Aside(0.5f)); // past the middle flag
             Put(World(zones[2]) + Aside(0.5f));
@@ -146,13 +151,16 @@ namespace Roomfire.Tests.Art
             // Theirs, and home with it.
             Meet(0.78f, 1.2f);
             yield return Until(() => Says("ENEMY FLAG WITH YOU: GET HOME"), 3f, "their flag is not taken");
+            yield return Hears("+", "their flag in our hands");
             Stand(Along(0.2f));
             yield return Until(() => Scores("1", "0"), 3f, "a flag that is brought home does not count");
+            yield return Hears("+", "their flag brought home");
 
             // They take ours. Theirs does not count until ours is back.
             Stand(Along(0.5f, -0.6f));
             Put(Along(0.15f, 0.4f));
             yield return Until(() => Says("YOUR FLAG TAKEN BY NOAM"), 3f, "nothing says that our flag is gone");
+            yield return Hears("-", "our flag in their hands");
             Put(Along(0.45f, 0.6f));
             Stand(Along(0.85f, -0.3f));
             yield return Until(() => Says("ENEMY FLAG WITH YOU"), 3f, "their flag is not taken a second time");
@@ -184,6 +192,7 @@ namespace Roomfire.Tests.Art
             Picture("mode_kc.png");
             Stand(Along(0.8f));
             yield return Until(() => Scores("1", "0"), 3f, "a tag that is picked up does not count");
+            yield return Hears("+", "a tag of theirs");
 
             // Ours, taken back before they get it.
             yield return Until(FriendIsIn, 10f, "the friend stands in their ring and does not come back in");
@@ -195,6 +204,7 @@ namespace Roomfire.Tests.Art
             Stand(Along(0.5f, -0.3f));
             yield return Until(() => Says("PICK UP TAGS"), 3f, "our own tag stays on the floor");
             Assert.AreEqual(0, _match.ScoreBravo, "a tag that was taken back counts for them");
+            yield return Hears("+", "our own tag");
             yield return TakeOut();
             Stand(Along(1.2f, 0.4f));
         }
@@ -212,6 +222,7 @@ namespace Roomfire.Tests.Art
             Assert.Less(Vector3.Distance(site, Along(1f)), Vector3.Distance(site, Along(0f)), "the sites are at the end of whoever attacks");
             yield return Plant(site);
             yield return Until(() => Says("BOMB PLANTED AT A: PROTECT IT"), 3f, "nothing says that it stands");
+            yield return Hears("+", "our bomb");
             Stand(Along(0.45f));
             Look(site + Vector3.up * 0.3f);
             yield return Wait(0.3f);
@@ -221,9 +232,10 @@ namespace Roomfire.Tests.Art
             yield return Until(() => _match.Phase == MatchPhase.RoundOver, 12f, "the friend cannot defuse it");
             _friend.Match.SetInteract(false);
             yield return Until(() => Scores("0", "1"), 3f, "a defused bomb does not win the round");
+            yield return Hears("-", "a round that is lost");
 
             // Everybody back to their ring first; then 3, 2, 1 again.
-            yield return Until(() => Says("ROUND 1 IS OVER. WALK BACK TO YOUR BASE RING"), 3f, "nothing says where to go between the rounds");
+            yield return Until(() => Says("ROUND 1 LOST. WALK BACK TO YOUR BASE RING"), 3f, "nothing says where to go between the rounds");
             Look(Along(1f));
             yield return Until(() => ((WayMarks)Named("mp-ways")).Shows, 3f, "nothing shows the way to their ring");
             yield return Wait(0.3f);
@@ -239,6 +251,8 @@ namespace Roomfire.Tests.Art
             Assert.Less(Vector3.Distance(ours, Along(0f)), Vector3.Distance(ours, Along(1f)), "the sites are at the end of whoever attacks");
             yield return TakeOut();
             yield return Until(() => _match.Phase == MatchPhase.RoundOver && Scores("1", "1"), 3f, "nobody is left to attack, and the round goes on");
+            yield return Hears("+", "a round that is won");
+            Assert.IsTrue(Says("ROUND 2 WON. "), "nothing says whose the round is");
 
             // The third: planted, and it goes off.
             yield return NextRound("ROUND 3   ATTACK: PLANT AT A OR B");
@@ -324,6 +338,7 @@ namespace Roomfire.Tests.Art
             if (mode != GameModeKind.GunGame)
                 yield return Until(() => Gun.Definition.Id == WeaponCatalog.CorvinRifle, 3f, "not the weapon of the loadout");
             yield return Until(() => _match.IsLive, 10f, "there is no GO");
+            _ear.News = "";
             Rules.KillCamSeconds = Rules.RespawnHoldSeconds = 0.6;
             Rules.SpawnProtectionSeconds = 0.3;
             Unprotect();
@@ -387,6 +402,32 @@ namespace Roomfire.Tests.Art
             if (!Shown(line) || !Text("mp-objective").Contains(part)) return false;
             Assert.AreEqual(line.panel.visualTree.worldBound.center.x, line.worldBound.center.x, 2f, "not in the middle: \"" + part + "\"");
             return true;
+        }
+
+        /// <summary>
+        /// The host's phone sounds it, + for good news and - for bad, and nothing else since this was asked before.
+        /// Two of a kind within half a second are one, so it takes that long.
+        /// </summary>
+        private IEnumerator Hears(string news, string what)
+        {
+            yield return Until(() => _ear.News.Length > 0, 2f, what + ", and nothing is heard");
+            yield return Wait(UiCues.NewsCoalesceMs / 1000f);
+            Assert.AreEqual(news, _ear.News, what + ", and this is heard");
+            _ear.News = "";
+        }
+
+        /// <summary>Between the game and its speaker.</summary>
+        private sealed class Ear : IUiSound
+        {
+            public IUiSound Speaker;
+            public string News = "";
+
+            public void Play(in UiCue cue, in UiCueContext context)
+            {
+                if (cue.Id == UiCues.NewsGood) News += "+";
+                else if (cue.Id == UiCues.NewsBad) News += "-";
+                Speaker.Play(cue, context);
+            }
         }
 
         private bool Scores(string own, string other) => Text("mp-score-own-value") == own && Text("mp-score-other-value") == other;

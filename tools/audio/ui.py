@@ -105,6 +105,9 @@ def cues():
         "lobby_synced": (air(motif(0.5, 0.09, 0.22, (D5, A5)), 0.25), -20),
         "match_countdown": (air(at(0.2, [(0, note(D5, 0.18, 0.045, 0.9), 1.0), (0, tick("count", 900, 5000, 0.03, 293.7, 0.8, 0.1), 0.6)]), 0.2, 0.3), -12),
         "match_countdown_go": (go(), -9),
+        # The news of a match: up a fifth for whom it is good, down a fifth and lower for the others. Both sound in one room at once.
+        "news_good": (air(at(0.7, [(0, note(D5, 0.3, 0.07, 0.6), 0.9), (0.09, note(A5, 0.5, 0.14, 0.5), 1.0), (0.09, note(D5, 0.5, 0.12, 0.3), 0.5)]), 0.3, 0.4), -12),
+        "news_bad": (air(at(0.8, [(0, note(A5 / 2, 0.3, 0.08, 0.6), 0.9), (0.12, note(D5 / 2, 0.6, 0.18, 0.6), 1.0), (0.12, sweep(150, 73.42, 0.3, 0.02, 0.09), 0.5)]), 0.3, 0.4), -12),
         "result_banner_win": (sting((D5 / 2, A5 / 2, D5, 739.99, A5), 73.42, 2.0, True), -10),
         "result_banner_lose": (sting((D5 / 2, 349.23, A5 / 2, D5), 55.0, 2.0), -10),
         "result_banner_draw": (sting((D5 / 2, 392.0, A5 / 2, D5), 73.42, 2.0), -10),

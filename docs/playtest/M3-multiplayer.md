@@ -67,6 +67,8 @@ lighting.
 - [ ] Hit confirm comes as marker, sound and (where due) haptic together: ink X and a tick on a hit, a growing red X with a bar under it and a falling two-note cue on an elimination, a hollow X and a dull knock when the target is under spawn protection. With an automatic held on a target, each hit pops the marker again (separate hits, not one steady X); the phone pulses on hits only with a semi-automatic or pump weapon and on every elimination.
 - [ ] With all phones in one room, the confirm cues stay quieter than the guns and players can tell their own cue from the next phone's.
 - [ ] Kill feed shows killer, weapon, victim; scores and timer match on every phone.
+- [ ] A flag, a zone, a tag, the bomb and the end of a round sound on every phone: rising for the side it is good for, falling and
+      lower for the other, and the two do not clash side by side.
 - [ ] Gun Game: each kill moves you to the next weapon on your phone.
 - [ ] Held trigger on the Halden PDW-4 and the Morrow WX-29: every shot of a full magazine counts on the host (ammo on the HUD never jumps back, no missing hit markers), also with a busy Wi-Fi.
 - [ ] LAN hit latency under 80 ms, fire to hit marker. After a match, hold four fingers on the results for 1.5 s on a

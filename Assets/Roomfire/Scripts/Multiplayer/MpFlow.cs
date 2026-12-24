@@ -932,6 +932,7 @@ namespace Roomfire.Multiplayer
             var rules = RulesFor(mode);
             _hud.Show(MpHud.Screen.Match);
             _counting = _sayGoal = false; // the goal line is written again if the countdown still runs
+            _news.Reset();
             _notice = null;
             ApplyViewer(rules);
             SetOut(false); // a player who is down is shown so again on the next frame
@@ -1434,10 +1435,18 @@ namespace Roomfire.Multiplayer
             _hud.SetDeadHint("WATCHING " + _session.NameOf(_watched) + " \u00B7 " + health + " HP \u00B7 " + WeaponName(mate.WeaponId));
         }
 
+        private readonly MatchNews _news = new MatchNews();
+
         private void UpdateObjectives(in NetPlayerView me)
         {
             _objectives.Draw(_match);
             var o = _match.Objectives;
+            if (_counting) _news.Reset();
+            else
+            {
+                int news = _news.Next(o, _match.ScoreAlpha, _match.ScoreBravo, me.Team, SharedOrigin.ToV3(SharedOrigin.ToShared(_rig.WorldCamera.transform.position)));
+                if (news != MatchNews.None) UiFeedback.Play(news > 0 ? UiCues.NewsGood : UiCues.NewsBad);
+            }
 
             // S&D hold button: attackers plant on a site, defenders defuse the planted one.
             bool show = false;
@@ -1521,8 +1530,8 @@ namespace Roomfire.Multiplayer
                 case GameModeKind.SearchAndDestroy:
                 {
                     if (_match.Phase == MatchPhase.RoundOver)
-                        return "ROUND " + Mathf.Max(1, o.Round) + (StandsIn(_match.Layout.BaseOf(me.Team), ObjectiveLayout.BaseRadius)
-                            ? " IS OVER. WAIT HERE FOR THE OTHERS" : " IS OVER. WALK BACK TO YOUR BASE RING");
+                        return "ROUND " + Mathf.Max(1, o.Round) + (_news.Point > 0 ? " WON. " : _news.Point < 0 ? " LOST. " : " IS OVER. ") +
+                            (StandsIn(_match.Layout.BaseOf(me.Team), ObjectiveLayout.BaseRadius) ? "WAIT HERE FOR THE OTHERS" : "WALK BACK TO YOUR BASE RING");
                     string role = me.Team == o.Attacking ? "ATTACK: PLANT AT A OR B" : "DEFEND A AND B";
                     if (o.Planted) role = "BOMB PLANTED AT " + (o.PlantSite == 1 ? "B" : "A") + (me.Team == o.Attacking ? ": PROTECT IT" : ": DEFUSE IT");
                     return "ROUND " + Mathf.Max(1, o.Round) + "   " + role;

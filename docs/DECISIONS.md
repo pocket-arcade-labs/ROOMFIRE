@@ -4994,3 +4994,13 @@ Format: date — decision — why.
      - With one's own flag away, the line no longer says to get home with the other one: it would not count.
      - Room Scan showed its posts only in the part of the room the phone looked at, and is over after six seconds. Whoever it
        finds outside the picture now has a mark at the edge, in the danger colour, on the side to turn to.
+
+195. **2026-12-24 — A match is heard.** A flag that was taken, a zone that changed hands, a tag, a planted bomb and the end of a
+     round stood only in the line under the score, which nobody reads while they run through a room.
+     - Two sounds in the key of the others: up a fifth for whom it is good, down a fifth and lower for the other side, 11 dB
+       under a shot. In one room both are heard at once, so they are one chord and take no pitch of their own.
+     - Every phone tells the news from the state it already draws (`MatchNews`, unit tested); nothing is sent for it. Points
+       that come by the second are none, and the last point of a match is left to the result's own sound.
+     - A tag of one's own side brings no point; whoever picks it up hears it.
+     - Between two rounds the line says ROUND 1 WON or LOST instead of IS OVER.
+     - `EveryModeTests` listens on the host's phone.

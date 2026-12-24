@@ -116,6 +116,8 @@ namespace Roomfire.Core
         public const string LobbyLeave = "lobby.leave";
         public const string LobbySynced = "lobby.synced";
         public const string Countdown = "match.countdown";
+        /// <summary>A flag, a zone, a tag, the charge or a round went this player's way, or the other side's (<see cref="MatchNews"/>).</summary>
+        public const string NewsGood = "news.good", NewsBad = "news.bad";
         public const string ResultBanner = "result.banner";
         public const string ResultBoard = "result.board";
         public const string XpCount = "xp.count";
@@ -130,6 +132,8 @@ namespace Roomfire.Core
         public const int HostCoalesceMs = 600;
         /// <summary>A blocked action warns once: repeated taps on it inside this window are silent.</summary>
         public const int RejectCoalesceMs = 1500;
+        /// <summary>One event reaches a phone in two messages, as a point and as a tag that is gone: one sound.</summary>
+        public const int NewsCoalesceMs = 500;
 
         private static readonly Dictionary<string, UiCue> Table = Build();
 
@@ -157,11 +161,12 @@ namespace Roomfire.Core
         public static IEnumerable<UiCue> All => Table.Values;
 
         /// <summary>
-        /// Cues with a pitched sound in the UI key (the select run, confirm, the SYNCED motif, level-up).
+        /// Cues with a pitched sound in the UI key (the select run, confirm, the SYNCED motif, level-up, the news
+        /// of a match, of which one room hears both at once).
         /// They never take the per-phone pitch offset (DECISIONS 53): a quarter-tone detune would put one
         /// phone's SYNCED motif out of key with the host's lobby.synced, a second apart.
         /// </summary>
-        public static bool IsTonal(string id) => id == Select || id == Confirm || id == Synced || id == LevelUp || id == LobbySynced;
+        public static bool IsTonal(string id) => id == Select || id == Confirm || id == Synced || id == LevelUp || id == LobbySynced || id == NewsGood || id == NewsBad;
 
         public static bool TryGet(string id, out UiCue cue)
         {
@@ -197,6 +202,9 @@ namespace Roomfire.Core
                 new UiCue(LobbyLeave, UiHaptic.None, UiCueScope.Host, HostCoalesceMs),
                 new UiCue(LobbySynced, UiHaptic.None, UiCueScope.Host, HostCoalesceMs),
                 new UiCue(Countdown, UiHaptic.None, UiCueScope.Room),
+                // No haptic: in a match a buzz is a shot or a hit.
+                new UiCue(NewsGood, UiHaptic.None, coalesceMs: NewsCoalesceMs),
+                new UiCue(NewsBad, UiHaptic.None, coalesceMs: NewsCoalesceMs),
                 new UiCue(ResultBanner, UiHaptic.None, UiCueScope.Room),
                 new UiCue(ResultBoard, UiHaptic.None, hasSound: false),
                 new UiCue(XpCount, UiHaptic.None),
