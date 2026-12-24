@@ -1,0 +1,84 @@
+// A finger for the virtual iPhone (tools/ci/virtual_iphone.py, DECISIONS 184). The tools around Apple's simulator start an
+// app and take its picture, but do not touch it; a UI test may. This one does what it is told, one file for each thing to
+// do and one for each answer, until it is told to end. A virtual iPhone reads and writes the Mac's own files.
+import UIKit
+import XCTest
+
+final class Finger: XCTestCase {
+    @MainActor
+    func testWalk() throws {
+        continueAfterFailure = true
+        let told = ProcessInfo.processInfo.environment
+        let folder = try XCTUnwrap(told["FINGER"])
+        let game = XCUIApplication(bundleIdentifier: try XCTUnwrap(told["GAME"]))
+        let waits = Finger.waitForNothing() ? "waits for nothing" : "waits until the game stands still"
+        XCUIDevice.shared.orientation = .landscapeLeft
+        for n in 0... {
+            let file = "\(folder)/\(n)"
+            while !FileManager.default.fileExists(atPath: file + ".do") { Thread.sleep(forTimeInterval: 0.05) }
+            let words = try String(contentsOfFile: file + ".do", encoding: .utf8).components(separatedBy: "\t")
+            if words[0] == "end" { return }
+            let said = words[0] == "hello" ? "iOS \(UIDevice.current.systemVersion), and the finger \(waits)" : act(words, game)
+            try said.write(toFile: file + ".done", atomically: true, encoding: .utf8)
+        }
+    }
+
+    @MainActor
+    private func act(_ words: [String], _ game: XCUIApplication) -> String {
+        func number(_ i: Int) -> Double { i < words.count ? Double(words[i]) ?? 0 : 0 }
+        func place(_ i: Int) -> XCUICoordinate {
+            game.coordinate(withNormalizedOffset: CGVector(dx: number(i), dy: number(i + 1)))
+        }
+        switch words[0] {
+        case "press": // x, y, seconds
+            place(1).press(forDuration: number(3))
+            return "pressed"
+        case "drag": // from x, y to x, y
+            place(1).press(forDuration: 0.1, thenDragTo: place(3), withVelocity: .slow, thenHoldForDuration: 0.1)
+            return "dragged"
+        case "answer": // the phone's own question: seconds to wait for it, and what may be answered, best first
+            let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+            guard question.waitForExistence(timeout: number(1)) else { return "no question" }
+            Thread.sleep(forTimeInterval: 1) // until it has come up
+            let text = question.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " / ")
+            for answer in words.dropFirst(2) where question.buttons[answer].exists {
+                question.buttons[answer].tap()
+                return "\(answer), to: \(text)"
+            }
+            let buttons = question.buttons.allElementsBoundByIndex.map(\.label).joined(separator: ", ")
+            return "no answer, to: \(text) (\(buttons))"
+        case "tap": // the first of these that is there, by name, among what the phone shows over the game
+            for name in words.dropFirst(1) {
+                let part = game.descendants(matching: .any)[name].firstMatch
+                if part.exists {
+                    part.tap()
+                    return name
+                }
+            }
+            return "none of them"
+        case "parts": // what the phone knows of what is on the screen
+            return game.debugDescription
+        case "state":
+            return String(game.state.rawValue)
+        default:
+            return "cannot do that"
+        }
+    }
+
+    /// A UI test waits before and after every touch until the app has nothing to do. A game always has.
+    private static func waitForNothing() -> Bool {
+        let app: AnyClass? = NSClassFromString("XCUIApplicationProcess")
+        let early: @convention(block) (AnyObject, Bool, Bool) -> Bool = { _, _, _ in true }
+        let late: @convention(block) (AnyObject, Bool) -> Bool = { _, _ in true }
+        var found = false
+        if let wait = class_getInstanceMethod(app, NSSelectorFromString("waitForQuiescenceIncludingAnimationsIdle:isPreEvent:")) {
+            method_setImplementation(wait, imp_implementationWithBlock(early))
+            found = true
+        }
+        if let wait = class_getInstanceMethod(app, NSSelectorFromString("waitForQuiescenceIncludingAnimationsIdle:")) {
+            method_setImplementation(wait, imp_implementationWithBlock(late))
+            found = true
+        }
+        return found
+    }
+}

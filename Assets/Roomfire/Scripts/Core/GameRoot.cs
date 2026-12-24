@@ -330,9 +330,9 @@ namespace Roomfire
         }
 
         /// <summary>
-        /// The cloud's virtual phone cannot have Google's service. In a test build started with this extra
-        /// (tools/ci/virtual_phone.py), NOT NOW means that modes open without a room, so that the rest of the game
-        /// can be walked through there. A store build does not know it.
+        /// The cloud's virtual phones cannot have AR. In a test build started with this extra, on an iPhone with this
+        /// variable (tools/ci/virtual_phone.py, virtual_iphone.py), NOT NOW means that modes open without a room, so that
+        /// the rest of the game can be walked through there. A store build does not know it.
         /// </summary>
         private static bool AskedToGoWithout()
         {
@@ -348,6 +348,8 @@ namespace Roomfire
             {
                 Debug.LogWarning("[ROOMFIRE] What the game was started with cannot be read: " + e.Message);
             }
+#elif UNITY_IOS && !UNITY_EDITOR && ROOMFIRE_BOOT_DIAGNOSTICS
+            if (System.Environment.GetEnvironmentVariable("ROOMFIRE_WITHOUT_AR") == "1") return true;
 #endif
             return false;
         }

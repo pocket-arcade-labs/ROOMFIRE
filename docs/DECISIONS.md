@@ -4813,3 +4813,18 @@ Format: date — decision — why.
        as on Android. The sound of what is written is handed over while the next picture waits, so neither waits for the other.
      - Seen in the walk's pictures: the texts of the screen behind showed faintly through the share screen and the results. Both
        stand on a solid colour now. The rows of share buttons fill their column; two or five of them left a gap in the middle.
+
+184. **2026-12-24 — The iPhone version runs on a virtual iPhone, before there is an Apple account.** It had been compiled after
+     every build and never started: a real iPhone takes no app without the owner's signature. Apple's simulator does, on a Mac
+     in the cloud, and the AR plug-in we use has a library for it.
+     - `[iphone-build]` in a commit message makes an app for the simulator and walks through it (`iphone.yml`), `[iphone-test]`
+       tries the newest one again. The app has the same code as a phone's, but is not the same file.
+     - The walk is the virtual Android phone's (161, 169), with an iPhone's ways: its questions about the camera and Photos, the
+       game's own buttons where Android has one for going back, Photos instead of the gallery, Apple's share sheet. Apple's
+       tools press nothing, so a UI test does (`tools/ci/finger`).
+     - There is no AR on it. A test build started with `ROOMFIRE_WITHOUT_AR=1` opens the modes without a room after NOT NOW, as
+       on Android; the switch is not in a store build.
+     - What it can not show: AR, the camera, the speed of a real iPhone, the video encoder of its chip.
+     - Known since: Unity's compiler for fast code (Burst) makes none for iPhones on Linux, where our builds are made. The same
+       code runs there as ordinary code. Ours has none of it, the engine's own drawing and network code has some. If a real iPhone
+       falls short of its frame rate, the build belongs on a Mac.

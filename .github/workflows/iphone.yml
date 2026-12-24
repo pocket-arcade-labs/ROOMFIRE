@@ -1,0 +1,140 @@
+name: Virtual iPhone
+
+# Starts the game on Apple's virtual iPhone, on a Mac in the cloud, and walks through it as phone.yml does on Android, with a
+# picture of each screen in the log (tools/ci/virtual_iphone.py, DECISIONS 184). Such a phone runs no app that was built for
+# a real one: a push whose head commit message has [iphone-build] builds one for it, with [iphone-test] the newest
+# such app is tried. It has no camera and no AR, and needs neither an Apple account nor a signature.
+on:
+  push:
+    branches: ["claude/**"]
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  UNITY_VERSION: 6000.3.30f1
+
+jobs:
+  project:
+    name: Xcode project for it
+    if: contains(github.event.head_commit.message, '[iphone-build]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-iOS-${{ hashFiles('Packages/manifest.json', 'Packages/packages-lock.json') }}
+          restore-keys: Library-iOS-
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Project setup pass (settings need an editor restart)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          targetPlatform: iOS
+          containerRegistryImageVersion: '4'
+          buildMethod: Roomfire.EditorTools.CiBuild.Setup
+          versioning: None
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          targetPlatform: iOS
+          # unityci/editor publishes 6000.3 images only in generation 4 (the action defaults to 3).
+          containerRegistryImageVersion: '4'
+          buildMethod: Roomfire.EditorTools.CiBuild.IOS
+          buildName: ROOMFIRE
+          versioning: Custom
+          version: 0.1.0
+          customParameters: -bootDiagnostics on -iosSimulator on -buildNumber ${{ github.run_number }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ROOMFIRE-iphone-xcode-${{ github.run_number }}
+          path: build/iOS
+          retention-days: 2
+
+  walk:
+    name: Starts on a virtual iPhone
+    needs: project
+    if: >-
+      !cancelled() && (needs.project.result == 'success' || contains(github.event.head_commit.message, '[iphone-test]'))
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      # First, as it takes a minute; when it fails the app is made and kept all the same.
+      - name: A finger
+        id: finger
+        continue-on-error: true
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen generate --spec tools/ci/finger/project.yml
+          xcodebuild build-for-testing -project tools/ci/finger/Finger.xcodeproj -scheme Finger \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/finger" -quiet
+      - uses: actions/download-artifact@v4
+        if: needs.project.result == 'success'
+        with:
+          name: ROOMFIRE-iphone-xcode-${{ github.run_number }}
+          path: xcode
+      - name: The app
+        if: needs.project.result == 'success'
+        run: |
+          set -euo pipefail
+          # Artifacts do not keep executable bits.
+          find xcode -type f \( -name "*.sh" -o -name "*.py" -o -name "*.pl" \) -exec chmod +x {} +
+          find xcode -type f ! -name "*.*" -print0 | xargs -0 file | grep -E "Mach-O|script text" | cut -d: -f1 | while IFS= read -r f; do chmod +x "$f"; done || true
+          PROJ=$(find xcode -name "Unity-iPhone.xcodeproj" -maxdepth 3 | head -1)
+          xcodebuild -project "$PROJ" -scheme Unity-iPhone -configuration Release \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | xcbeautify
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator" -maxdepth 1 -name "*.app" | head -1)
+          # A phone without ARKit takes no app that says it needs it.
+          plutil -remove UIRequiredDeviceCapabilities "$APP/Info.plist" || true
+          mkdir -p app
+          tar -cf app/ROOMFIRE.tar -C "$(dirname "$APP")" "$(basename "$APP")"
+          ls -l app
+      - uses: actions/upload-artifact@v4
+        if: needs.project.result == 'success'
+        with:
+          name: ROOMFIRE-iphone-simulator-${{ github.run_number }}
+          path: app
+          retention-days: 14
+      - name: The newest app
+        if: needs.project.result != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '[.artifacts[] | select((.name | startswith("ROOMFIRE-iphone-simulator-")) and (.expired | not))][0].workflow_run.id')
+          echo "The app of run $RUN"
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --pattern 'ROOMFIRE-iphone-simulator-*' --dir app
+      - name: The phone
+        run: |
+          [ "${{ steps.finger.outcome }}" = success ] || { echo "::error::the finger was not built"; exit 1; }
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          xcrun simctl list runtimes
+          PHONE=$(xcrun simctl create walk "iPhone 12" "iOS$SDK" || xcrun simctl create walk "iPhone 12")
+          echo "PHONE=$PHONE" >> "$GITHUB_ENV"
+          xcrun simctl boot "$PHONE"
+          xcrun simctl bootstatus "$PHONE" -b
+      - name: The game
+        run: |
+          tar -xf "$(find app -name ROOMFIRE.tar | head -1)" -C app
+          python3 tools/ci/virtual_iphone.py "$(find "$PWD/app" -maxdepth 2 -name '*.app' | head -1)" "$PHONE" "$RUNNER_TEMP/finger"

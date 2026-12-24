@@ -145,17 +145,17 @@ namespace Roomfire.EditorTools
             problems.AppendLine("This editor session was compiled without UNITY_IOS and " + ProjectSetup.ArKitLoaderDefine +
                                 ": ARKit's build processor is compiled out, so libUnityARKit.a would be left out of the Xcode project. Build in a new editor session after the setup pass (CI does this).");
 #endif
-            bool devicePlugin = false;
+            string plugIn = CiBuild.ForSimulator ? "/Simulator/arm64/libUnityARKit.a" : "/Device/arm64/libUnityARKit.a";
+            bool found = false;
             foreach (var plugin in PluginImporter.GetAllImporters())
             {
                 string path = plugin.assetPath.Replace('\\', '/');
-                if (plugin.isNativePlugin && path.EndsWith("/Device/arm64/libUnityARKit.a") &&
-                    plugin.GetCompatibleWithPlatform(BuildTarget.iOS))
-                    devicePlugin = true;
+                if (plugin.isNativePlugin && path.EndsWith(plugIn) && plugin.GetCompatibleWithPlatform(BuildTarget.iOS))
+                    found = true;
             }
-            if (!devicePlugin)
-                problems.AppendLine("No device libUnityARKit.a plug-in enabled for iOS in the ARKit package.");
-            if (PlayerSettings.iOS.sdkVersion != iOSSdkVersion.DeviceSDK)
+            if (!found)
+                problems.AppendLine("No " + plugIn + " enabled for iOS in the ARKit package.");
+            if (PlayerSettings.iOS.sdkVersion != iOSSdkVersion.DeviceSDK && !CiBuild.ForSimulator)
                 problems.AppendLine("The iOS target SDK is not the device SDK: the phone build would take the simulator ARKit plug-in.");
             // ARKit's own preprocessor throws on anything but ARM64 while ARKit is Required; say it here first.
             if (PlayerSettings.GetArchitecture(NamedBuildTarget.iOS) != ProjectSetup.IosArm64)

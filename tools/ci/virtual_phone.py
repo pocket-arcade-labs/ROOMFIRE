@@ -71,6 +71,11 @@ def give(name, data):
     print(f"RFSNAP1 END {name}", flush=True)
 
 
+def read(path):
+    """A file on the phone."""
+    return adb("exec-out", "cat", path)
+
+
 def picture(name):
     """The screen, into the log."""
     give(name + ".png", adb("exec-out", "screencap", "-p"))
@@ -124,13 +129,17 @@ def hole():
 EDGE = 0.018  # the grid's own margin
 
 
+def beside(x, sides):
+    """A place across the menu pictures, on this phone: those have no camera hole; here the strips beside it stay
+    free and everything moves in."""
+    return EDGE + sides[0] + (x - EDGE) * (1 - 2 * EDGE - sum(sides)) / (1 - 2 * EDGE)
+
+
 def press(x, y, sides=(0.0, 0.0), held=500):
-    """A finger on a place of the menu pictures, in parts of their width and height. Those have no camera hole; here
-    the strip beside it stays free and everything moves in. Held like a real press: "input tap" goes down and up
-    within one frame of this slow GPU."""
+    """A finger on a place of the menu pictures, in parts of their width and height. Held like a real press: "input
+    tap" goes down and up within one frame of this slow GPU."""
     w, h = size()
-    x = EDGE + sides[0] + (x - EDGE) * (1 - 2 * EDGE - sum(sides)) / (1 - 2 * EDGE)
-    at = [str(int(x * w)), str(int(y * h))]
+    at = [str(int(beside(x, sides) * w)), str(int(y * h))]
     shell("input", "swipe", *at, *at, str(held))
 
 
@@ -329,7 +338,7 @@ class Walk:
         if not files:
             self.wrong.append("no clip was written")
         for f in files[:1]:
-            give("phone_clip.mp4", adb("exec-out", "cat", f))
+            give("phone_clip.mp4", read(f))
             self.send()
             self.version("9:16 version of the clip", VERTICAL, f[:-4] + "_9x16.mp4", "upright")
             self.version("one with blurred faces", FACES, f[:-4] + "_9x16_faces.mp4", "faces")
@@ -383,7 +392,7 @@ class Walk:
         t0, data = time.time(), b""
         while b"moov" not in data and time.time() - t0 < most:
             time.sleep(5)
-            data = adb("exec-out", "cat", path)
+            data = read(path)
         done = b"moov" in data
         print(f"the {what}: {'made' if done else 'not made'} after {time.time() - t0:.0f} s, {len(data)} bytes", flush=True)
         if done and len(data) < 16e6:
@@ -435,15 +444,15 @@ class Walk:
             self.wrong.append("the list does not move")
         self.last = now
 
-    def whole_match(self):
+    def whole_match(self, full=FULL, left=LEFT):
         """With KEEP THE FULL MATCH a run is one video, also one that the player leaves."""
         self.down()
-        for step in FULL:
+        for step in full:
             self.go(*step)
         press(*FIRE, self.sides, held=15000)
         time.sleep(15)
         self.last = look()
-        for step in LEFT:
+        for step in left:
             self.go(*step)
         files = videos("ROOMFIRE_match*.mp4")
         print("the whole match:", files, flush=True)

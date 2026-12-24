@@ -13,7 +13,8 @@ namespace Roomfire.EditorTools
     /// -androidKeystoreName, -androidKeystorePass, -androidKeyaliasName, -androidKeyaliasPass,
     /// -customBuildPath); the keystore itself is decoded by unity-builder from a GitHub Secret.
     /// The Apple team id comes in as -iosTeamId; -bootDiagnostics (test runs) turns on the full boot
-    /// diagnostics panel. Nothing secret is stored in the repo.
+    /// diagnostics panel; -iosSimulator makes the Xcode project for Apple's virtual iPhone, which runs no app
+    /// built for a real one (iphone.yml, DECISIONS 184). Nothing secret is stored in the repo.
     /// </summary>
     public static class CiBuild
     {
@@ -31,6 +32,8 @@ namespace Roomfire.EditorTools
             Debug.Log("[ROOMFIRE] Setup pass done; settings written for the build pass.");
             if (Application.isBatchMode) EditorApplication.Exit(0);
         }
+
+        internal static bool ForSimulator => Arg("iosSimulator", "").Length > 0;
 
         public static void Android() => Build(BuildTarget.Android, "build/Android/ROOMFIRE.aab");
 
@@ -76,6 +79,11 @@ namespace Roomfire.EditorTools
                 PlayerSettings.iOS.buildNumber = buildNumber.ToString();
                 string team = Arg("iosTeamId", "");
                 if (team.Length > 0) PlayerSettings.iOS.appleDeveloperTeamID = team;
+                if (ForSimulator)
+                {
+                    PlayerSettings.iOS.sdkVersion = iOSSdkVersion.SimulatorSDK;
+                    PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64; // ARKit's plug-in has no other
+                }
             }
 
             var dir = Path.GetDirectoryName(output);

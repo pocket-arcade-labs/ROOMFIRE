@@ -1,0 +1,19 @@
+# Finger.swift as a project of its own, made by xcodegen where it is needed (iphone.yml).
+name: Finger
+targets:
+  Finger:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [Finger.swift]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.pocketarcade.roomfire.finger
+      GENERATE_INFOPLIST_FILE: YES
+      SWIFT_VERSION: "5.0"
+schemes:
+  Finger:
+    build:
+      targets:
+        Finger: [test]
+    test:
+      targets: [Finger]
