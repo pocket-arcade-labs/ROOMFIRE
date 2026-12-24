@@ -39,6 +39,31 @@ namespace Roomfire.Tests.Art
         /// <summary>A table in it. Its top is no floor, however large; its sides are found as a cupboard's would be.</summary>
         private static readonly Bounds Table = new Bounds(new Vector3(-1.45f, 0.375f, 1.2f), new Vector3(1.3f, 0.75f, 0.7f));
         private const string CodeAsset = "Assets/SimulatedSyncCode.asset";
+        /// <summary>
+        /// The room behind the game, and nothing else. The package's own backdrop also writes how far the room is, and does it
+        /// for the other half of the graphics interfaces: on this one it would stand before everything the game draws.
+        /// </summary>
+        private const string Backdrop = @"Shader ""Hidden/SimulatedRoom""
+{
+    Properties { _TextureSingle (""Room"", 2D) = ""black"" {} }
+    SubShader
+    {
+        Tags { ""Queue"" = ""Background"" }
+        Pass
+        {
+            Cull Off ZTest Always ZWrite Off
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include ""UnityCG.cginc""
+            sampler2D _TextureSingle;
+            struct v2f { float4 at : SV_POSITION; float2 uv : TEXCOORD0; };
+            v2f vert(appdata_img v) { v2f o; o.at = UnityObjectToClipPos(v.vertex); o.uv = v.texcoord; return o; }
+            fixed4 frag(v2f i) : SV_Target { return tex2D(_TextureSingle, i.uv); }
+            ENDCG
+        }
+    }
+}";
         private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly Assembly Package = typeof(SimulationLoader).Assembly;
 
@@ -187,6 +212,12 @@ namespace Roomfire.Tests.Art
             Assert.IsNotNull(phone, "there is no simulated phone");
             _phone = phone.transform;
             _root.gameObject.AddComponent<BeforePictures>();
+            var shader = ShaderUtil.CreateShaderAsset(Backdrop);
+            var backdrop = new Material(shader);
+            _back.Add(() => { Object.Destroy(backdrop); Object.Destroy(shader); });
+            var behind = _root.Rig.WorldCamera.GetComponent<ARCameraBackground>();
+            behind.customMaterial = backdrop;
+            behind.useCustomMaterial = true;
             // The engine passes on where a phone is only if the new input was on when it started. It was not on a build machine
             // that makes the project's settings on the spot, so there the phone says it itself (Carry).
             if (InputSystem.GetDevice<HandheldARInputDevice>() == null) _sense = InputSystem.AddDevice<HandheldARInputDevice>();
@@ -268,6 +299,58 @@ namespace Roomfire.Tests.Art
 
         private bool OnWall(BreachSize hole, Vector3 at, Vector3 faces) => OnWall("the breach " + hole + " at " + InRoom(at).ToString("0.00"), at, faces, WallBreach.Frame(hole), 0.3f);
 
+        // STUDY: once, to see why neither the found surfaces nor the holes are in the pictures.
+        private void Study(string name, Transform hole)
+        {
+            var eye = _root.Rig.WorldCamera;
+            var sim = _phone.GetComponent<Camera>();
+            var behind = eye.GetComponent<ARCameraBackground>();
+            var say = new StringBuilder("[study] ").Append(name).Append(" on ").Append(SystemInfo.graphicsDeviceType).Append(", reversed depth ").Append(SystemInfo.usesReversedZBuffer)
+                .Append(", backdrop ").Append(behind.material == null ? "none" : behind.material.shader.name + " supported " + behind.material.shader.isSupported).Append(", drawn ").Append(behind.backgroundRenderingEnabled).Append(' ').Append(behind.currentRenderingMode)
+                .Append(", picture size ").Append(_root.Rig.Load != null ? ScalableBufferManager.widthScaleFactor : 0f);
+            foreach (var c in new[] { eye, sim })
+            {
+                Matrix4x4 at = c.cameraToWorldMatrix, lens = c.projectionMatrix;
+                say.Append("\n[study] ").Append(c.name).Append(" at ").Append(c.transform.position.ToString("0.000")).Append(' ').Append(c.transform.eulerAngles.ToString("0.0"))
+                   .Append(", draws from ").Append(((Vector3)at.GetColumn(3)).ToString("0.000")).Append(" towards ").Append((-(Vector3)at.GetColumn(2)).ToString("0.000"))
+                   .Append(", lens ").Append(c.fieldOfView.ToString("0.00")).Append(" / ").Append(lens.m00.ToString("0.000")).Append(' ').Append(lens.m11.ToString("0.000")).Append(' ').Append(lens.m02.ToString("0.000")).Append(' ').Append(lens.m12.ToString("0.000"))
+                   .Append(", ").Append(c.targetTexture == null ? "no picture" : c.targetTexture.width + " x " + c.targetTexture.height).Append(", clears ").Append(c.clearFlags).Append(", sees ").Append(c.cullingMask.ToString("X8"));
+            }
+            var space = _root.Rig.Origin.TrackablesParent;
+            say.Append("\n[study] found things stand at ").Append(space.position.ToString("0.000")).Append(' ').Append(space.eulerAngles.ToString("0.0"));
+            foreach (var plane in space.GetComponentsInChildren<ARPlane>(true))
+            {
+                var r = plane.GetComponent<MeshRenderer>();
+                var mesh = plane.GetComponent<MeshFilter>().sharedMesh;
+                say.Append("\n[study] surface ").Append(plane.alignment).Append(' ').Append(plane.trackingState).Append(" at ").Append(plane.transform.localPosition.ToString("0.00")).Append(" up ").Append(plane.transform.up.ToString("0.0"))
+                   .Append(", in the picture at ").Append(eye.WorldToViewportPoint(plane.transform.position).ToString("0.00")).Append(", ").Append(mesh == null ? -1 : mesh.vertexCount).Append(" points, layer ").Append(plane.gameObject.layer)
+                   .Append(", on ").Append(r.enabled).Append(", off by force ").Append(r.forceRenderingOff).Append(", seen ").Append(r.isVisible).Append(", bounds ").Append(r.bounds.size.ToString("0.00"))
+                   .Append(", ").Append(r.sharedMaterial.shader.name).Append(' ').Append(r.sharedMaterial.color).Append(' ').Append(r.sharedMaterial.renderQueue);
+            }
+            if (hole != null)
+            {
+                say.Append("\n[study] the hole at ").Append(InRoom(hole.position).ToString("0.000")).Append(", in the game's picture at ").Append(eye.WorldToViewportPoint(hole.position).ToString("0.000"))
+                   .Append(", in the room's at ").Append(sim.WorldToViewportPoint(InRoom(hole.position)).ToString("0.000"));
+                foreach (var r in hole.GetComponentsInChildren<MeshRenderer>(true))
+                    say.Append("\n[study] ").Append(r.name).Append(" there ").Append(r.gameObject.activeInHierarchy).Append(" on ").Append(r.enabled).Append(" seen ").Append(r.isVisible).Append(' ').Append(r.sharedMaterial == null ? "nothing" : r.sharedMaterial.shader.name + " " + r.sharedMaterial.renderQueue).Append(' ').Append(r.bounds.size.ToString("0.00"));
+                foreach (var e in _root.Pve.GetComponentsInChildren<Enemy>()) say.Append("\n[study] drone ").Append(InRoom(e.transform.position).ToString("0.00")).Append(" alive ").Append(e.IsAlive).Append(", in the picture at ").Append(eye.WorldToViewportPoint(e.transform.position).ToString("0.00"));
+            }
+            var sun = _root.Rig.MainLight;
+            say.Append("\n[study] light ").Append(sun.intensity.ToString("0.00")).Append(' ').Append(sun.color).Append(" towards ").Append(sun.transform.forward.ToString("0.00")).Append(", round about ").Append(RenderSettings.ambientMode).Append(' ')
+               .Append(RenderSettings.ambientSkyColor).Append(' ').Append(RenderSettings.ambientEquatorColor).Append(' ').Append(RenderSettings.ambientGroundColor).Append(' ').Append(RenderSettings.ambientIntensity.ToString("0.00"))
+               .Append(", probe ").Append(RenderSettings.ambientProbe[0, 0].ToString("0.000")).Append(", mirrors ").Append(RenderSettings.reflectionIntensity.ToString("0.00"));
+            Debug.Log(say.ToString());
+            Picture(name + ".png");
+            var room = Read(sim.targetTexture, TextureFormat.RGBA32, false);
+            Roomfire.Tests.UiV2.UiV2SnapshotTests.Print(name + "_room.png", room.EncodeToPNG());
+            Object.Destroy(room);
+            behind.enabled = false;
+            var alone = See();
+            Roomfire.Tests.UiV2.UiV2SnapshotTests.Print(name + "_game.png", alone.EncodeToPNG());
+            Object.Destroy(alone);
+            behind.enabled = true;
+        }
+
         // ------------------------------------------------------------------ the game
 
         [UnityTest, Timeout(600000)]
@@ -294,7 +377,7 @@ namespace Roomfire.Tests.Art
                 Point(Quaternion.Euler(14f, 4f * Mathf.Sin(4f * t), 0f));
                 yield return null;
             }
-            if (scan.IsScanning) Picture("room_scan.png");
+            if (scan.IsScanning) Study("room_scan", null);
             while (scan.IsScanning)
             {
                 Turn();
@@ -331,11 +414,13 @@ namespace Roomfire.Tests.Art
             }
             for (float t = 0f; t < 0.6f; t += Time.deltaTime)
             {
+                Debug.Log("[study] looking at " + InRoom(opens.transform.position).ToString("0.000") + " from " + _phone.position.ToString("0.000") + " " + _phone.eulerAngles.ToString("0.0")
+                    + ", the camera " + InRoom(Eye.position).ToString("0.000") + " " + Eye.eulerAngles.ToString("0.0") + ", a frame of " + Time.deltaTime.ToString("0.000") + " s");
                 LookAt(opens.transform.position);
                 HolesOnWalls();
                 yield return null;
             }
-            Picture("room_breach.png");
+            Study("room_breach", opens.transform);
             // The big one's hole is taller than the table: it does not open there even while the player looks at it.
             for (float t = 0f; t < 0.4f; t += Time.deltaTime)
             {
