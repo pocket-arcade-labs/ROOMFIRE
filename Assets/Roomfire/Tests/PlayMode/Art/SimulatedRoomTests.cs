@@ -15,6 +15,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Layouts;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.TestTools;
 using UnityEngine.XR.ARFoundation;
@@ -43,6 +44,7 @@ namespace Roomfire.Tests.Art
         private readonly HashSet<Vector3> _holes = new HashSet<Vector3>();
         private GameObject _model;
         private Transform _phone;
+        private HandheldARInputDevice _sense;
         private XRGeneralSettings _xr, _wasXr;
         private float _turned;
 
@@ -87,6 +89,8 @@ namespace Roomfire.Tests.Art
 
         protected override IEnumerator After()
         {
+            if (_sense != null) InputSystem.RemoveDevice(_sense);
+            _sense = null;
             if (_xr != null)
             {
                 if (_xr.Manager.activeLoader != null) _xr.Manager.DeinitializeLoader();
@@ -108,6 +112,7 @@ namespace Roomfire.Tests.Art
             var say = new StringBuilder("\n[room] AR ").Append(ARSession.state).Append(", the phone at ").Append(_phone == null ? "none" : _phone.position + " " + _phone.eulerAngles)
                 .Append(", the camera at ").Append(Eye.position).Append(' ').Append(Eye.eulerAngles).Append(", devices");
             foreach (var d in InputSystem.devices) say.Append(' ').Append(d.layout);
+            if (_sense != null) say.Append(", its last word ").Append(_sense.devicePosition.ReadValue()).Append(" at ").Append(_sense.lastUpdateTime.ToString("0.0")).Append(" of ").Append(Time.realtimeSinceStartup.ToString("0.0")).Append(" s");
             var scan = _root.Scanner;
             say.Append("; floor ").Append(scan.HasFloor ? InRoom(new Vector3(0f, scan.FloorY, 0f)).y.ToString("0.000") : "none").Append(", walls ").Append(scan.Walls.Count);
             foreach (var w in scan.Walls) say.Append("; ").Append(Told(w));
@@ -178,6 +183,20 @@ namespace Roomfire.Tests.Art
             var phone = Object.FindAnyObjectByType<SimulationCameraPoseProvider>();
             Assert.IsNotNull(phone, "there is no simulated phone");
             _phone = phone.transform;
+            _root.gameObject.AddComponent<BeforePictures>();
+            // The engine passes on where a phone is only if the new input was on when it started. It was not on a build machine
+            // that makes the project's settings on the spot, so there the phone says it itself (Carry).
+            if (InputSystem.GetDevice<HandheldARInputDevice>() == null) _sense = InputSystem.AddDevice<HandheldARInputDevice>();
+        }
+
+        /// <summary>
+        /// Before each picture the engine tells the parts that must stand right in it, and AR's planes are put where the camera's
+        /// room is. Without a window there are no pictures but the test's own, and nobody is told.
+        /// </summary>
+        private sealed class BeforePictures : MonoBehaviour
+        {
+            private static readonly MethodInfo Tell = typeof(Application).GetMethod("InvokeOnBeforeRender", BindingFlags.Static | BindingFlags.NonPublic);
+            private void LateUpdate() => Tell.Invoke(null, null);
         }
 
         /// <summary>A place of the game as seen in the room.</summary>
@@ -192,9 +211,21 @@ namespace Roomfire.Tests.Art
             Point(Quaternion.Euler(10f, _turned, 0f));
         }
 
-        private void Point(Quaternion way) => _phone.SetPositionAndRotation(new Vector3(0f, Eyes, 0f) + way * new Vector3(0f, 0f, 0.3f), way);
+        private void Point(Quaternion way) => Carry(new Vector3(0f, Eyes, 0f) + way * new Vector3(0f, 0f, 0.3f), way);
 
-        private void LookAt(Vector3 world) => _phone.rotation = Quaternion.LookRotation(world - Eye.position);
+        private void LookAt(Vector3 world) => Carry(_phone.position, Quaternion.LookRotation(world - Eye.position));
+
+        private void Carry(Vector3 at, Quaternion way)
+        {
+            _phone.SetPositionAndRotation(at, way);
+            if (_sense == null) return;
+            using (StateEvent.From(_sense, out var says))
+            {
+                _sense.devicePosition.WriteValueIntoEvent(at, says);
+                _sense.deviceRotation.WriteValueIntoEvent(way, says);
+                InputSystem.QueueEvent(says);
+            }
+        }
 
         // ------------------------------------------------------------------ what has to be right
 
@@ -245,7 +276,7 @@ namespace Roomfire.Tests.Art
                 Point(Quaternion.Euler(14f, 12f * Mathf.Sin(4f * t), 0f));
                 yield return null;
             }
-            Assert.Less(Vector3.Distance(InRoom(Eye.position), _phone.position), 0.1f, "the game's camera is not where the phone is");
+            Assert.Less(Vector3.Distance(InRoom(Eye.position), _phone.position), 0.1f, "the game's camera is not where the phone is" + Findings());
             if (scan.IsScanning) Picture("room_scan.png");
             while (scan.IsScanning)
             {
@@ -360,7 +391,7 @@ namespace Roomfire.Tests.Art
             {
                 // Half a metre off and a little to the side, in a hand that is not quite still.
                 var from = middle + Quaternion.Euler(0f, 14f + 2f * Mathf.Sin(3f * Time.time), 0f) * outward * 0.5f;
-                _phone.SetPositionAndRotation(from, Quaternion.LookRotation(middle - from));
+                Carry(from, Quaternion.LookRotation(middle - from));
                 return found;
             }, 30f, "the code is not read");
             code.Anchored -= find;
