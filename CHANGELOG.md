@@ -292,6 +292,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- The game could close by itself, rarely, as it started or while a weapon was changed: the weapon was taken into the
+  hands before all of it was loaded.
 - On Android every recap and full match can be saved and sent. The phone refused them once 32 of the same name were
   in the gallery; they carry the time of their match now.
 - Domination: a zone of yours that the other side only walked through does not stay marked in red. What they began

@@ -277,6 +277,7 @@ GUN_GAME = [
     ("USE THIS MODE", 0.866, 0.868, "lobby_two"),
     ("SHOW SYNC CODE", 0.875, 0.868, "sync_code"),
     ("DONE", 0.892, 0.500, "lobby_ready"),
+    ("PLACE THE BASES", 0.866, 0.868, "lobby_bases"),
     ("START MATCH", 0.866, 0.868, "match"),
 ]
 
@@ -344,6 +345,8 @@ def fight(host, guest, most=900):
         for iphone in (host, guest):
             iphone.alive(None, "in the match")
         downs = DOWN.findall(host.log())
+        if not downs and time.time() - t0 > 300:
+            raise Failed("nobody is hit: is there a match?")
         if len(downs) == n:
             continue
         n = len(downs)

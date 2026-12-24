@@ -4824,7 +4824,8 @@ Format: date — decision — why.
        tools press nothing, so a UI test does (`tools/ci/finger`).
      - There is no AR on it. A test build started with `ROOMFIRE_WITHOUT_AR=1` opens the modes without a room. One started with
        `ROOMFIRE_JOIN` and a join code joins that room, as if its camera had read the code, and stands before the host's phone,
-       face to face: two virtual phones can play a match over a real network. Neither switch is in a store build (`StartedWith`).
+       face to face: two virtual phones can play a match over a real network. The host has no floor to point at there, so the
+       match puts the bases at both phones' feet. Neither switch is in a store build (`StartedWith`).
      - The first time it opened and ran, on an empty screen: the simulator's GPU has 1 and 4 samples a pixel, and the engine went
        on asking for 2 on the screen's own buffer, as on some Android phones (161). The build for it asks for 4. Real iPhones
        have 2, but they too drew their first picture with the wrong count, and that buffer needs no samples at all: it gets 1
@@ -4852,3 +4853,14 @@ Format: date — decision — why.
        phone has nothing to wait for.
      - After a match the four-finger panel shows it, the export and the log carry it: how many, half of them within, all of
        them within. What the screen itself takes to show the marker, a frame or two, comes on top.
+
+186. **2026-12-24 — A weapon's art is never loaded twice at the same time.** CI #132's editor closed in the middle of a weapon
+     change: the model was copied into the hands while parts of it were missing.
+     - An equip that nothing had loaded ahead asked for the art in the background and took it from that request a line later
+       (119). `ResourceRequest.asset` does not wait: it loads the same art a second time, directly, beside the first. A trial
+       in the engine closed after some 400 such loads. 3256 direct ones in a row did not close it, nor did 3000 weapon changes
+       with the fix, 840 of them while the art was still on its way.
+     - Every start of the game did the same with its first weapon, so it may have closed the game on a phone now and then.
+     - Art that nothing asked for is now loaded directly. Art on its way is waited for: the weapon comes into the hands some
+       pictures later (`ViewModelArt.TryAcquire`, `WeaponRig`). A test changes weapons 150 times.
+     - `[tests <name>]` in a commit message runs that one engine test alone (`ci.yml`).

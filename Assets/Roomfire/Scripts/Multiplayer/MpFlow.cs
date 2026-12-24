@@ -493,6 +493,8 @@ namespace Roomfire.Multiplayer
         private void OnPlaceBases()
         {
             if (_state != State.HostLobby || _match == null || !SharedOrigin.Anchored) return;
+            // a test build on a virtual phone has no floor to point at: the match puts them itself, at both phones' feet
+            if (_rig.GoesWithout) { _hud.SetBasesPlaced(true); return; }
             _state = State.HostBases;
             _haveBase = false;
             bool teams = RulesFor(Modes[_modeIndex]).Teams;
