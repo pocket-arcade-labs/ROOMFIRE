@@ -2,7 +2,8 @@ name: Device builds
 
 # Builds signed device binaries and ships them to Play Internal Testing and TestFlight.
 # Runs on demand, on milestone tags (m1, m2, ...), and on a branch push whose head commit message
-# contains [device-build] (build only, no store upload; DECISIONS 73). Every credential comes from
+# contains [device-build] (build only, no store upload; DECISIONS 73). With [store-build] it makes the very
+# file that goes to Google Play, and uploads nothing (DECISIONS 182). Every credential comes from
 # GitHub Secrets; jobs skip with a notice when a secret is missing instead of failing.
 on:
   workflow_dispatch:
@@ -34,9 +35,13 @@ env:
 
 jobs:
   secrets-check:
-    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[device-build]')
+    if: >-
+      github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+      || contains(github.event.head_commit.message, '[device-build]') || contains(github.event.head_commit.message, '[store-build]')
     runs-on: ubuntu-latest
     outputs:
+      # A store run makes what players get: a bundle for Google Play, without what only test builds have.
+      store: ${{ startsWith(github.ref, 'refs/tags/') || inputs.upload || contains(github.event.head_commit.message, '[store-build]') }}
       unity: ${{ steps.s.outputs.unity }}
       android_sign: ${{ steps.s.outputs.android_sign }}
       play: ${{ steps.s.outputs.play }}
@@ -122,6 +127,20 @@ jobs:
           containerRegistryImageVersion: '4'
           buildMethod: Roomfire.EditorTools.CiBuild.Setup
           versioning: None
+      # Until the owner's key exists, a store run signs with one made here, which goes with this machine: so the way
+      # of the real one is known to work. Nothing signed like that is uploaded; the upload below wants the real key.
+      - name: A key for a trial
+        id: trial
+        if: needs.secrets-check.outputs.store == 'true' && needs.secrets-check.outputs.android_sign != 'true'
+        run: |
+          PASS=$(openssl rand -hex 16)
+          echo "::add-mask::$PASS"
+          "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$RUNNER_TEMP/trial.keystore" -storetype PKCS12 -storepass "$PASS" \
+            -alias trial -keyalg RSA -keysize 4096 -validity 30 -dname "CN=ROOMFIRE trial"
+          KEY=$(base64 -w0 "$RUNNER_TEMP/trial.keystore")
+          echo "::add-mask::$KEY"
+          printf 'key=%s\npass=%s\nalias=trial\n' "$KEY" "$PASS" >> "$GITHUB_OUTPUT"
+          rm "$RUNNER_TEMP/trial.keystore"
       - uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -137,15 +156,15 @@ jobs:
           versioning: Custom
           version: ${{ env.APP_VERSION }}
           androidVersionCode: ${{ github.run_number }}
-          # Store runs (tags, manual run with upload) build an AAB; test runs build an APK.
-          androidExportType: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.upload) && 'androidAppBundle' || 'androidPackage' }}
+          # Store runs (tags, manual run with upload, [store-build]) build an AAB; test runs build an APK.
+          androidExportType: ${{ needs.secrets-check.outputs.store == 'true' && 'androidAppBundle' || 'androidPackage' }}
           androidKeystoreName: upload.keystore
-          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
-          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
-          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 || steps.trial.outputs.key }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS || steps.trial.outputs.pass }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME || steps.trial.outputs.alias }}
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS || steps.trial.outputs.pass }}
           # Test runs (not store runs) get the full boot diagnostics panel (DECISIONS 81).
-          customParameters: ${{ !(startsWith(github.ref, 'refs/tags/') || inputs.upload) && '-bootDiagnostics on' || '' }} -metaAppId ${{ secrets.META_APP_ID }} -tiktokClientKey ${{ secrets.TIKTOK_CLIENT_KEY }}
+          customParameters: ${{ needs.secrets-check.outputs.store != 'true' && '-bootDiagnostics on' || '' }} -metaAppId ${{ secrets.META_APP_ID }} -tiktokClientKey ${{ secrets.TIKTOK_CLIENT_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: generated-project-settings-${{ github.run_number }}
@@ -156,7 +175,8 @@ jobs:
         run: rm -f upload.keystore
       - uses: actions/upload-artifact@v4
         with:
-          name: ROOMFIRE-android-${{ github.run_number }}
+          # Two names: the first is a file for a phone, the second one for Google Play, which no phone opens.
+          name: ${{ needs.secrets-check.outputs.store == 'true' && 'ROOMFIRE-google-play' || 'ROOMFIRE-android' }}-${{ github.run_number }}
           path: build/Android
           retention-days: 14
       # After the upload above, so a build the store would refuse can still be tried on a phone.
@@ -166,6 +186,12 @@ jobs:
           find Library/Bee/Android -name "manifest-merger-*-report.txt" -path "*launcher*" 2>/dev/null | head -1 \
             | xargs -r grep -A1 "^uses-permission#" | grep -v "^--" | sed "s#$PWD/##g" | cut -c1-220 || true
           python3 tools/ci/store_checks.py build/Android
+          for f in build/Android/*.aab; do
+            [ -f "$f" ] || continue
+            who=$("$JAVA_HOME/bin/keytool" -printcert -jarfile "$f" | grep -m1 "Owner:" || true)
+            echo "$f is signed by ${who:-nobody}"
+            case "$who" in ""|*"Android Debug"*) echo "::error::Google Play takes no file without a signature, and none signed with a debug key"; exit 1 ;; esac
+          done
       - name: Upload to Play Internal Testing
         if: needs.secrets-check.outputs.play == 'true' && needs.secrets-check.outputs.android_sign == 'true' && (startsWith(github.ref, 'refs/tags/') || inputs.upload)
         uses: r0adkll/upload-google-play@v1
@@ -176,11 +202,10 @@ jobs:
           track: internal
           status: ${{ inputs.play_release || 'draft' }}
 
-  # The APK above, opened on a virtual phone (DECISIONS 161). Store runs build a bundle, which no phone opens.
+  # What was built above, opened on a virtual phone (DECISIONS 161 and 182).
   phone:
     name: Virtual phone
     needs: android
-    if: ${{ !(startsWith(github.ref, 'refs/tags/') || inputs.upload) }}
     permissions:
       contents: read
       actions: read
@@ -191,7 +216,7 @@ jobs:
   ios-xcode:
     name: iOS (Xcode project)
     needs: [secrets-check, unity-tests]
-    if: needs.secrets-check.outputs.unity == 'true'
+    if: needs.secrets-check.outputs.unity == 'true' && !contains(github.event.head_commit.message, '[store-build]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

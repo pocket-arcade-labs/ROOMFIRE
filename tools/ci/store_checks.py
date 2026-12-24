@@ -10,7 +10,8 @@
   4. It does not require ARCore's depth: Google Play would hide the game from every phone without it, and
      the game plays without it (DECISIONS 154).
 
-An AAB's manifest is in another format, so of an AAB only the libraries are checked; test builds are APKs.
+An AAB's manifest is in another format, so of an AAB only the libraries are checked here. phone.yml makes an APK out of
+it, as Google does, and checks that one whole.
 No tools and no packages needed. Usage: store_checks.py <build folder or file>. Exit code 1 on any failure.
 """
 import glob
@@ -108,7 +109,7 @@ def check(path):
         if not ok:
             bad.append(f"{name} does not work on phones with 16 KB pages")
     if path.endswith(".aab"):
-        print("  the manifest of an AAB is not read here: see the last test build's APK")
+        print("  the manifest of an AAB is not read here, but in the APK that phone.yml makes out of it")
         return bad
     with zipfile.ZipFile(path) as z:
         parts = list(elements(z.read("AndroidManifest.xml")))

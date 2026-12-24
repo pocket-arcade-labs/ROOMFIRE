@@ -60,9 +60,11 @@ jobs:
   unity-tests:
     name: Unity EditMode + PlayMode
     needs: [license-check, rules-tests]
-    # A [device-build] head runs these tests in build.yml instead, where the device builds wait
+    # A [device-build] or [store-build] head runs these tests in build.yml instead, where the device builds wait
     # for them and a later push cannot cancel them (DECISIONS 115). Keep the steps in step.
-    if: needs.license-check.outputs.has_license == 'true' && !contains(github.event.head_commit.message, '[device-build]')
+    if: >-
+      needs.license-check.outputs.has_license == 'true' && !contains(github.event.head_commit.message, '[device-build]')
+      && !contains(github.event.head_commit.message, '[store-build]')
     runs-on: ubuntu-latest
     permissions:
       contents: read

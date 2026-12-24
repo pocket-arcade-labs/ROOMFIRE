@@ -32,8 +32,8 @@ Settings > Secrets and variables > Actions, in this repository:
 ## 4. The first upload
 - [ ] GitHub > Actions > Device builds > Run workflow, with *Upload to Play Internal and TestFlight* on.
 - [ ] iPhone: the build appears in TestFlight. Internal testers can install it once Apple has processed it.
-- [ ] Android: Google does not know the app before its first file. Download `ROOMFIRE-android-…` from the run,
-      upload the `.aab` by hand under Testing > Internal testing, and start the release there. Later runs upload
+- [ ] Android: Google does not know the app before its first file. Download `ROOMFIRE-google-play-…` from the run,
+      upload the `.aab` in it by hand under Testing > Internal testing, and start the release there. Later runs upload
       by themselves. While the app has never been published, Google takes them only as drafts, so *Play release*
       stays on `draft` and the last press on *Start rollout* is yours. After that choose `completed`.
 

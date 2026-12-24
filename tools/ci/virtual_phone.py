@@ -7,6 +7,7 @@ own video encoder. There is no AR service, so the room itself can not be tested 
 After that the modes open without a room, which only a test build started with WITHOUT_AR does.
 It fails when the app does not install or start, closes by itself, logs an error, leaves for another app, writes no
 clip or no recap, or when a press leads nowhere.
+With STORE=true in the environment the APK is what players get, and no mode may open without Google's AR service.
 
 Every picture goes to the job's log, as the test pictures do; tools/ui/fetch_snapshots.py --job <id> gets them out.
 Usage: virtual_phone.py <apk>, with adb on the path and one phone attached. No packages needed.
@@ -22,6 +23,7 @@ import time
 PACKAGE = "com.pocketarcade.roomfire"
 ACTIVITY = PACKAGE + "/com.unity3d.player.UnityPlayerGameActivity"
 WITHOUT_AR = ("--ez", "roomfire.without_ar", "true")  # GameRoot.AskedToGoWithout
+STORE = os.environ.get("STORE") == "true"
 SHEET = "com.android.intentresolver"
 STARTED = "Boot report after start-up"
 READY = "[ROOMFIRE] Rehearsed"  # everything that may appear in play was drawn once (DECISIONS 165)
@@ -466,6 +468,12 @@ def walk(pid, report):
         w.go(*step)
     for step in OFFERS:
         w.offer(*step)
+    if STORE:
+        # What players get does not know the switch it was started with: also after NOT NOW the offer comes first.
+        w.go(*FRIENDS[0])
+        w.offer(*OFFERS[0])
+        w.new_colours()
+        return w.wrong + errors()
     for step in FRIENDS + CAM:
         w.go(*step)
     w.clip()
@@ -517,7 +525,8 @@ def main():
         print("\n".join(line[:240] for line in log("-s", "ROOMFIRE").splitlines()[-60:]), flush=True)  # its Java classes
         if wrong:
             raise Failed("; ".join(wrong))
-        print("OK: the game starts, its menus work, and it can be played")
+        print("OK: what players get starts, its menus work, and no mode opens without the AR service" if STORE else
+              "OK: the game starts, its menus work, and it can be played")
     except Failed as e:
         print("in front at the end:", front(), flush=True)
         picture("phone_99_at_the_end")

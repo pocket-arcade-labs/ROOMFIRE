@@ -4784,3 +4784,14 @@ Format: date — decision — why.
      - A clip's other versions have its sound from its first picture on. They had it from the press of the button, which on the
        virtual phone was 1.4 s earlier. The clip itself was right.
      - The share screen's preview waits for the player's second picture. The first is announced while it is still black.
+
+182. **2026-12-24 — The file for Google Play is tried before there is an account for it.** Every build so far was a test
+     build: an APK with what only tests have. A store run makes another file, a bundle, without that and signed with the
+     owner's key, and none had ever been made.
+     - `[store-build]` in a commit message makes that very file and uploads nothing. Until the owner's key exists the run
+       signs with one that it makes and throws away, on the way the real one will go.
+     - No phone opens a bundle. Google's own tool makes an APK out of it, as Google Play does for each phone: the store checks
+       read that one whole, and the virtual phone walks through it as far as a phone without the AR service gets. The switch
+       that opens the modes there in a test build has to do nothing.
+     - A bundle without a signature, or signed with a debug key, fails the run: Google would refuse it.
+     - In the cloud the bundle is called `ROOMFIRE-google-play-…`, the file for a phone `ROOMFIRE-android-…`.

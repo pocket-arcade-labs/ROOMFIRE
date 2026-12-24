@@ -4,6 +4,7 @@ name: Virtual phone
 # the log (tools/ci/virtual_phone.py, DECISIONS 161 and 162). build.yml calls it for its own APK; a push whose
 # head commit message has [phone-test] tries the newest APK there is, without building one; with [phone-test clips]
 # it goes only as far as the clips of Cam Mode and what can be done with them.
+# Of a store run it opens what Google Play makes of the bundle, and walks as far as a phone without the AR service gets.
 # Android 15 or newer only: the older images' translation from ARM stops at an instruction the engine uses.
 # Not "-gpu swiftshader": it finds no letter's texture and draws grey boxes. The game takes OpenGL ES here,
 # whatever it is told; its Vulkan side is seen on real phones only.
@@ -39,8 +40,27 @@ jobs:
           [ -n "$RUN" ] || RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
             --jq '[.artifacts[] | select((.name | startswith("ROOMFIRE-android-")) and (.expired | not))][0].workflow_run.id')
           echo "APK of run $RUN"
-          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --pattern 'ROOMFIRE-android-*' --dir apk
-          find apk -name "*.apk" -exec ls -l {} \;
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --pattern 'ROOMFIRE-android-*' --pattern 'ROOMFIRE-google-play-*' --dir apk
+          find apk -name "*.a[pa][kb]" -exec ls -l {} \;
+      # No phone opens a bundle: Google makes each phone its own files out of it. Google's own tool for that makes one
+      # here that any phone takes, signed with a key that goes with this machine. The store checks can read that one whole.
+      - name: An APK out of a bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TOOL: 1.18.3
+        run: |
+          AAB=$(find apk -name "*.aab" | head -1)
+          [ -n "$AAB" ] || exit 0
+          gh release download "$TOOL" --repo google/bundletool --pattern "bundletool-all-$TOOL.jar" --output bundletool.jar
+          sha256sum bundletool.jar
+          PASS=$(openssl rand -hex 16)
+          "$JAVA_HOME/bin/keytool" -genkeypair -keystore phone.keystore -storetype PKCS12 -storepass "$PASS" -alias phone \
+            -keyalg RSA -keysize 2048 -validity 30 -dname "CN=virtual phone"
+          "$JAVA_HOME/bin/java" -jar bundletool.jar build-apks --mode=universal --bundle="$AAB" --output=all.apks \
+            --ks=phone.keystore --ks-pass="pass:$PASS" --ks-key-alias=phone
+          unzip -q -o all.apks universal.apk -d apk
+          python3 tools/ci/store_checks.py apk/universal.apk
+          echo "STORE=true" >> "$GITHUB_ENV"
       - name: The phone
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
