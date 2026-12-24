@@ -4837,6 +4837,9 @@ Format: date — decision — why.
        Android's encoders do not wait for each other.
      - Its lobby is a little narrower than the Android phone's: the bottom button's second line and the host's own name were
        cut. The words are shorter, and your own seat says YOU without HOST: the room is called yours.
+     - The first two phones in one room were both called PLAYER, as any two friends who never chose a name would be. The host
+       puts a number behind such a name that is taken. A name somebody chose stays as it is: whoever comes back after a crash
+       is known by it.
      - What it can not show: AR, the camera, the speed of a real iPhone, the video encoder of its chip.
      - Known since: Unity's compiler for fast code (Burst) makes none for iPhones on Linux, where our builds are made. The same
        code runs there as ordinary code. Ours has none of it, the engine's own drawing and network code has some. If a real iPhone

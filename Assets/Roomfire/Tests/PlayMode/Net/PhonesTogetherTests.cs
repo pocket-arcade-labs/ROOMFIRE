@@ -268,10 +268,13 @@ namespace Roomfire.Tests.Net
             guest.Leave();
             Assert.AreEqual(-1, guest.Session.LocalPlayerId);
             for (int i = 0; i < 5; i++) yield return null;
-            Assert.IsTrue(host.Session.Host("DANA", PlayerFlags.None, _port), "no second room");
+            Assert.IsTrue(host.Session.Host(NetSession.NoName, PlayerFlags.None, _port), "no second room");
             host.Enter();
-            Join(guest, host, "NOAM");
+            // Neither of them has chosen a name this time.
+            Join(guest, host, NetSession.NoName);
             yield return Until(() => guest.Match != null, 10f, "nobody gets into the second room: " + guest.Ended);
+            foreach (var p in new[] { host, guest })
+                CollectionAssert.AreEqual(new[] { "PLAYER", "PLAYER 2" }, new[] { p.Session.NameOf(0), p.Session.NameOf(1) });
             Assert.IsNull(host.Ended);
         }
 

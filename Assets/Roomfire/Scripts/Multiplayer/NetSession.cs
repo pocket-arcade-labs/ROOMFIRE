@@ -272,7 +272,10 @@ namespace Roomfire.Multiplayer
             _pendingHello.Remove(clientId);
             int id = 1;
             while (_names.ContainsKey(id)) id++;
-            Enrol(id, clientId, hello.name, hello.flags);
+            // Friends who never chose a name would all be PLAYER, in the lobby and in every line about who hit whom.
+            string name = hello.name;
+            for (int n = 2; hello.name == NoName && _names.ContainsValue(name); n++) name = NoName + " " + n;
+            Enrol(id, clientId, name, hello.flags);
 
             // Welcome: your id, then the full roster so the newcomer can label everyone.
             var w = Begin(NetMsg.Welcome);
@@ -285,11 +288,11 @@ namespace Roomfire.Multiplayer
             var j = Begin(NetMsg.Welcome);
             j.U8(255);
             j.U8(1);
-            j.U8((byte)id); j.Str(hello.name, 32); j.U8((byte)hello.flags);
+            j.U8((byte)id); j.Str(name, 32); j.U8((byte)hello.flags);
             SendToAll(j, true, except: id);
 
             // Last: the newcomer hears the game (the sync code's place, a running match) only once it has read its Welcome.
-            PlayerJoined?.Invoke(id, hello.name);
+            PlayerJoined?.Invoke(id, name);
         }
 
         private void OnClientDisconnected(ulong clientId)
