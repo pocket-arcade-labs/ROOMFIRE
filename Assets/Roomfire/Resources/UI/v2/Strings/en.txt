@@ -94,12 +94,12 @@ lobby.you = You
 lobby.change_mode = Change mode
 lobby.change_weapon = Change weapon
 lobby.show_sync = Show sync code
-lobby.show_sync_sub = Everyone scans it once
+lobby.show_sync_sub = Everyone scans once
 lobby.sync_again = Sync code
 lobby.start = Start match
 lobby.rescan = Scan sync code again
 lobby.place_bases = Place the bases
-lobby.place_bases_sub = Two spots on the floor
+lobby.place_bases_sub = Pick two spots
 lobby.move_bases = Move bases
 
 bases.own = Your team's base

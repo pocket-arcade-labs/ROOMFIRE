@@ -70,12 +70,12 @@
 .rf-menu-player--you { border-color: var(--rf-ink); }
 .rf-menu-player__name { flex-grow: 1; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rf-menu-player .rf-tag { margin-left: 12px; }
+.rf-menu-player--you .rf-menu-player__host { display: none; } /* the room is called yours: the space is your name's */
 /* LARGE and LARGEST: a card keeps what it is and its button. The goal is on the modes' own screen, the
-   picture in the armoury; your own seat needs no HOST, its room is called yours. */
+   picture in the armoury. */
 .rf-text--l .rf-menu-lobby__goal, .rf-text--xl .rf-menu-lobby__goal,
 .rf-text--l .rf-menu-lobby__thumb, .rf-text--xl .rf-menu-lobby__thumb,
 .rf-text--l .rf-menu-lobby__how, .rf-text--xl .rf-menu-lobby__how,
-.rf-text--l .rf-menu-player--you .rf-menu-player__host, .rf-text--xl .rf-menu-player--you .rf-menu-player__host,
 .rf-text--xl .rf-menu-bar__btn .rf-btn__icon, .rf-text--xl .rf-menu-bar .rf-notice__icon { display: none; }
 .rf-text--xl .rf-menu-bar .rf-notice__col { margin-left: 0; padding: 0; } /* two lines take all of the bar's height */
 
