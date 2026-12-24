@@ -48,6 +48,8 @@ namespace Roomfire.Enemies
         public event System.Action ExitRequested;
         /// <summary>The player is down and the results are about to show.</summary>
         public event System.Action RunOver;
+        /// <summary>The room scan began (true) or is over: the weapon and its buttons come with the run.</summary>
+        public event System.Action<bool> ScanChanged;
 
         public void Init(GameConfig config, ArRig rig, WeaponRig weapon, PveHud hud, RoomScanner scanner, PostMatchFlow postMatch, ImpactFx fx)
         {
@@ -106,7 +108,14 @@ namespace Roomfire.Enemies
             _weapon.Controller.Fired -= CountShot;
             _weapon.Controller.Fired += CountShot;
             _hud.ShowScan();
+            SetScanning(true);
             _scanner.BeginScan();
+        }
+
+        private void SetScanning(bool on)
+        {
+            _weapon.Motion.Stowed = on;
+            ScanChanged?.Invoke(on);
         }
 
         public void Exit()
@@ -116,6 +125,7 @@ namespace Roomfire.Enemies
             ClearField();
             _ctx.Fx.Clear();
             _scanner.Stop();
+            SetScanning(false);
             _hud.Hide();
             _weapon.Controller.Fired -= CountShot;
             _poolRoot.gameObject.SetActive(false);
@@ -140,6 +150,7 @@ namespace Roomfire.Enemies
 
         private void BeginRun()
         {
+            SetScanning(false);
             _shots = _shotHits = 0;
             _lastWall = -1;
             _weapon.Controller.Refill();
@@ -351,7 +362,7 @@ namespace Roomfire.Enemies
             foreach (var e in _ctx.Active) if (e.IsAlive) e.Collapse();
             ClearField();
             int best = PlayerPrefs.GetInt(BestWaveKey, 0);
-            bool newBest = _run.Wave > best;
+            bool newBest = _run.Kills > 0 && _run.Wave > best; // whoever fell to the first drone has not set one
             if (newBest) { best = _run.Wave; PlayerPrefs.SetInt(BestWaveKey, best); PlayerPrefs.Save(); }
             Haptics.Pulse(1f, 0.1f);
 

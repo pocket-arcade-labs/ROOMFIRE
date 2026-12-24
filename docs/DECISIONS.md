@@ -4864,3 +4864,10 @@ Format: date — decision — why.
      - Art that nothing asked for is now loaded directly. Art on its way is waited for: the weapon comes into the hands some
        pictures later (`ViewModelArt.TryAcquire`, `WeaponRig`). A test changes weapons 150 times.
      - `[tests <name>]` in a commit message runs that one engine test alone (`ci.yml`).
+
+187. **2026-12-24 — The weapon comes with the run.** On the virtual iPhone AIM stuck out behind START NOW: while Defend the
+     Room scans, the weapon, its buttons and the plate with health and score lay under the guide's veil. Nothing there could
+     be pressed, the pause button neither, and an iPhone has no other way back during those 20 seconds.
+     - While the room is scanned the weapon is away and has no buttons, as for a player who is down (`HudController.SetOut`).
+       It comes up into the hands as the run begins. The veil lets the pause button through.
+     - A best wave needs a drone shot down: whoever fell to the first one was told NEW BEST with 0 kills.

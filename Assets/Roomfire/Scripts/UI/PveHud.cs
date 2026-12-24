@@ -115,12 +115,13 @@ namespace Roomfire.UI
 
         public void ShowScan()
         {
-            SetStatus(PveHealth.Max, 1, 0, 0, 0f); // behind the guide stands what a run starts with, not what the last one left
+            SetStatus(PveHealth.Max, 1, 0, 0, 0f); // the run's first picture has what it starts with, not what the last one left
             _left.text = "";
             _root.RemoveFromClassList("rf-hidden");
             _over.AddToClassList("rf-hidden");
             _scan.RemoveFromClassList("rf-hidden");
-            _safe.SetBackdrop(SafeArea.BackdropDim);
+            _safe.SetBackdrop(SafeArea.BackdropDim, through: true); // the pause button lies there
+            _root.AddToClassList("rf-pve--scan");
             _shownWalls = -1;
             _shownFloor = true;
             SetScan(false, 0, 0f);
@@ -147,6 +148,7 @@ namespace Roomfire.UI
         public void ShowPlaying()
         {
             _root.RemoveFromClassList("rf-hidden");
+            _root.RemoveFromClassList("rf-pve--scan");
             _scan.AddToClassList("rf-hidden");
             _over.AddToClassList("rf-hidden");
             _safe.SetBackdrop(null);

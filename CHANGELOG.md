@@ -292,6 +292,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- Defend the Room: while you scan the room only the guide is on the screen. The weapon and its buttons, which
+  stuck out behind START NOW, come as the run begins, and the pause button works during the scan.
+- NEW BEST no longer stands under a run without a single drone shot down.
 - The game could close by itself, rarely, as it started or while a weapon was changed: the weapon was taken into the
   hands before all of it was loaded.
 - On Android every recap and full match can be saved and sent. The phone refused them once 32 of the same name were

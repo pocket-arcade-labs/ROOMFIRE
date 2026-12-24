@@ -251,7 +251,7 @@ namespace Roomfire.UI
 
         public void SetModeLabel(string text) => _modeLabel.text = text;
 
-        /// <summary>The player is down: no crosshair, no weapon and none of its buttons (spec §5.5).</summary>
+        /// <summary>The player is down (spec §5.5) or still scans the room: no crosshair, no weapon and none of its buttons.</summary>
         public void SetOut(bool on)
         {
             _hud.EnableInClassList("rf-out", on);

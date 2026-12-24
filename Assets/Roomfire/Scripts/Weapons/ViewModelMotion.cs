@@ -44,7 +44,7 @@ namespace Roomfire.Weapons
 
         public float AimBlend => _aimBlend;
 
-        /// <summary>The weapon is let down out of view: the player is down (spec §5.5).</summary>
+        /// <summary>The weapon is let down out of view: the player is down (spec §5.5) or still scans the room.</summary>
         public bool Stowed { get; set; }
 
         /// <summary>

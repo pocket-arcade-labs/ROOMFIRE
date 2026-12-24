@@ -26,6 +26,8 @@
 }
 .rf-pve__banner--out { opacity: 0; translate: 0 -24px; }
 
+/* While the room is scanned nothing counts yet. */
+.rf-pve--scan .rf-pve__top { display: none; }
 .rf-pve__scan { justify-content: flex-end; padding-bottom: var(--rf-space-8); }
 .rf-pve__scan > .rf-measure { max-width: 1280px; }
 .rf-pve__checks { flex-direction: row; margin-bottom: var(--rf-space-2); }

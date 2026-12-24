@@ -28,8 +28,8 @@
 
         <ui:Label name="pve-banner" text="" class="rf-pve__banner rf-glyph rf-hidden" picking-mode="Ignore" />
 
-        <ui:VisualElement name="pve-scan" class="rf-overlay rf-pve__scan rf-hidden">
-            <ui:VisualElement class="rf-measure">
+        <ui:VisualElement name="pve-scan" class="rf-overlay rf-pve__scan rf-hidden" picking-mode="Ignore">
+            <ui:VisualElement class="rf-measure" picking-mode="Ignore">
                 <ui:Label text="SCAN THE ROOM" class="rf-title" />
                 <ui:Label text="Point the camera at the floor, then slowly at two walls. Keep walking space clear." class="rf-label" />
                 <ui:VisualElement class="rf-pve__checks">

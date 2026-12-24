@@ -66,7 +66,7 @@
 #record-time { margin-left: var(--rf-space-1); -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-body); }
 .rf-recording #record-time { color: var(--rf-danger); }
 
-/* The player is down (spec 5.5): no crosshair, and the weapon that sinks away takes its buttons with it. */
+/* The player is down (spec 5.5), or still scans the room: no crosshair, and the weapon that is away has no buttons. */
 .rf-out #crosshair, .rf-out #btn-reload, .rf-out #right-cluster { display: none; }
 #crosshair { position: absolute; left: 50%; top: 50%; width: 160px; height: 160px; translate: -80px -80px; }
 /* Under the crosshair, clear of its widest spread (gap 120 + 14 tick from the centre). */

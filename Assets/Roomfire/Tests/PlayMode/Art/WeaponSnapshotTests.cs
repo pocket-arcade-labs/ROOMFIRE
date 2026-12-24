@@ -64,23 +64,26 @@ namespace Roomfire.Tests.Art
         /// <summary>
         /// CI #132's editor closed while a weapon was copied into the hands: parts of it were missing. Its art had been asked
         /// for in the background and, at once, directly. 400 such loads in a row closed it again, 3256 direct ones did not
-        /// (DECISIONS 186). Here weapons change as in the game: not loaded ahead, or loaded ahead by up to three pictures.
+        /// (DECISIONS 186). Here weapons change as in the game: not loaded ahead, loaded ahead by up to three pictures, or
+        /// loaded at once while another one is on its way.
         /// </summary>
         [UnityTest, Timeout(1200000)]
         public IEnumerator WeaponsChangeWhileTheirArtIsOnItsWay()
         {
-            const int Changes = 150; // 3000 went well once
+            const int Changes = 3000;
             int[] ids = { WeaponCatalog.WaspSidearm, WeaponCatalog.HaldenSmg, WeaponCatalog.BastionShotgun, WeaponCatalog.TallowMarksman, WeaponCatalog.MorrowLmg };
-            var whole = new int[ids.Length]; // how many parts each has when it is loaded directly, the first round
+            var whole = new int[ids.Length]; // how many parts each has, from the first round
             int waited = 0;
             for (int n = 0; n < Changes; n++)
             {
                 var def = GameConfig.Instance.GetWeapon(ids[n % ids.Length]);
-                int ahead = n / ids.Length % 5 - 1;
+                int ahead = n / ids.Length % 6 - 2;
+                bool beside = ahead == -2 && n % ids.Length == 0;
+                if (beside) _rig.Preload(GameConfig.Instance.GetWeapon(ids[ids.Length - 2]));
                 if (ahead >= 0) _rig.Preload(def);
                 for (int i = 0; i < ahead; i++) yield return null;
                 _rig.Equip(def);
-                if (ahead < 0) Assert.IsTrue(_rig.Drawn, def.name + ", which nothing loaded ahead, is not there at once");
+                if (ahead == -1 || beside) Assert.IsTrue(_rig.Drawn, def.name + ", which nothing loaded ahead, is not there at once");
                 if (!_rig.Drawn) waited++;
                 for (int i = 0; !_rig.Drawn; i++)
                 {
