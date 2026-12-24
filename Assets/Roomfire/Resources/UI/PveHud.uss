@@ -34,7 +34,7 @@
 .rf-pve__scan-words { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin-right: var(--rf-space-4); }
 .rf-overlay .rf-pve__scan-title { margin-bottom: 0; margin-right: var(--rf-space-3); }
 /* Two lines high also with one, so the bar stands still while its words change. */
-.rf-overlay .rf-pve__scan-text { min-height: 84px; margin-bottom: 0; color: var(--rf-ink); }
+.rf-overlay .rf-pve__scan-text { min-height: 92px; margin-bottom: 0; color: var(--rf-ink); }
 .rf-pve__scan--trouble .rf-pve__scan-text { color: var(--rf-accent); }
 .rf-pve__scan-start { width: 340px; margin-top: 0; }
 .rf-pve__checks { flex-direction: row; align-items: center; margin-bottom: 12px; }
