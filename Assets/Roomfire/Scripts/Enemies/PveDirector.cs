@@ -228,16 +228,24 @@ namespace Roomfire.Enemies
 
         private void PointAt(WayMarks ways, int key, Vector3 at) => ways.Point(key, at, WayMark.Nearness(Flat(at - _ctx.PlayerFeet).magnitude));
 
-        /// <summary>A drone of this kind is on its way: the wall cracks, or it uses a hole that is there.</summary>
+        /// <summary>
+        /// A drone of this kind is on its way: the wall cracks, or it uses a hole that is there. One that the player cannot
+        /// see from where they are now, as after they went into another room, is used only when there is no other way.
+        /// </summary>
         private void OpenBreach(EnemyKind kind)
         {
             WallBreach free = null, idle = null;
+            bool seen = false;
             foreach (var b in _breaches)
             {
                 if (b.IsIdle) idle = b;
-                else if (b.IsFree && (b.Size == (BreachSize)kind || b.Size == BreachSize.Floor)) free = b;
+                else if (!seen && b.IsFree && (b.Size == (BreachSize)kind || b.Size == BreachSize.Floor))
+                {
+                    free = b;
+                    seen = !Hidden(_rig.WorldCamera.transform.position, b.transform.position);
+                }
             }
-            if (free != null && (idle == null || Random.value < ReuseShare)) free.Again(WaveRules.PortalTelegraphSeconds, (int)kind, _onBreach);
+            if (free != null && (idle == null || seen && Random.value < ReuseShare)) free.Again(WaveRules.PortalTelegraphSeconds, (int)kind, _onBreach);
             else if (idle == null) _run.EnemyDespawned();
             else
             {
