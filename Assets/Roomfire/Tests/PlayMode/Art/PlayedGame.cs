@@ -31,6 +31,7 @@ namespace Roomfire.Tests.Art
         protected GameRoot _root;
         protected RenderTexture _large, _small;
         protected readonly List<string> _wasteful = new List<string>(); // told at the end, so the rest is still played
+        protected Friend _friend;
         private PanelSettings _panel;
         private RenderTexture _ui, _panelTarget;
         private bool _panelClears;
@@ -56,6 +57,62 @@ namespace Roomfire.Tests.Art
         protected virtual IEnumerator After() { yield break; }
         /// <summary>What else there is to say when something does not come.</summary>
         protected virtual string Findings() => "";
+
+        // ------------------------------------------------------------------ a friend
+
+        /// <summary>A second phone: no screens, only what plays (as in PhonesTogetherTests).</summary>
+        protected sealed class Friend
+        {
+            public GameObject Root;
+            public Camera Eye;
+            public WeaponController Weapon;
+            public NetSession Session;
+            public NetMatch Match;
+            public string Ended;
+            public readonly PlayerInputState Input = new PlayerInputState();
+
+            public static Friend At(Vector3 place, Vector3 towards)
+            {
+                var f = new Friend { Root = new GameObject("Friend"), Eye = new GameObject("Eye").AddComponent<Camera>() };
+                f.Eye.enabled = false;
+                f.Eye.transform.SetParent(f.Root.transform, false);
+                f.Eye.transform.SetPositionAndRotation(place, Quaternion.LookRotation(towards - place));
+                f.Weapon = f.Root.AddComponent<WeaponController>();
+                f.Weapon.Init(f.Eye, f.Input, WeaponDefinition.CreateRuntimeDefault(WeaponCatalog.CorvinRifle));
+                f.Weapon.InfiniteReserve = false;
+                f.Weapon.CatalogStats = true;
+                f.Session = f.Root.AddComponent<NetSession>();
+                f.Session.Ended += why => f.Ended = why;
+                return f;
+            }
+
+            /// <summary>Into the match of the room this phone has opened or joined.</summary>
+            public void Enter() => Match = NetMatch.Create(Root.transform, Session, Eye, Weapon);
+
+            public void Leave()
+            {
+                if (Match != null) Object.Destroy(Match.gameObject);
+                Match = null;
+                Session.Leave();
+            }
+        }
+
+        protected static Vector3 Chest(Vector3 eyes) => eyes + new Vector3(0f, -0.35f, 0f);
+
+        /// <summary>Someone to see, who stands at <paramref name="feet"/>.</summary>
+        protected static void Figure(Transform parent, Vector3 feet)
+        {
+            var look = RuntimeMaterials.Lit("Friend", new Color(0.42f, 0.44f, 0.47f), 0f, 0.2f);
+            for (int i = 0; i < 2; i++)
+            {
+                var go = GameObject.CreatePrimitive(i == 0 ? PrimitiveType.Capsule : PrimitiveType.Sphere);
+                Object.DestroyImmediate(go.GetComponent<Collider>());
+                go.transform.SetParent(parent, false);
+                go.transform.position = new Vector3(feet.x, i == 0 ? 0.72f : 1.58f, feet.z);
+                go.transform.localScale = i == 0 ? new Vector3(0.46f, 0.72f, 0.3f) : new Vector3(0.2f, 0.25f, 0.22f);
+                go.GetComponent<MeshRenderer>().sharedMaterial = look;
+            }
+        }
 
         // ------------------------------------------------------------------ start and end
 
@@ -115,6 +172,8 @@ namespace Roomfire.Tests.Art
             Time.captureDeltaTime = 0f;
             Time.timeScale = 1f;
             Ending();
+            if (_friend != null) Object.Destroy(_friend.Root);
+            _friend = null;
             if (_root != null) Object.Destroy(_root.gameObject);
             _root = null;
             SharedOrigin.Reset();

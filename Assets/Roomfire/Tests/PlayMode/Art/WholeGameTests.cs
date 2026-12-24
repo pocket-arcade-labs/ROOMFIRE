@@ -39,31 +39,6 @@ namespace Roomfire.Tests.Art
         private const float Crumbs = 64f;
         private static readonly Vector3 There = new Vector3(0f, Eyes, 2f);
 
-        /// <summary>The second phone: no screens, only what plays (as in PhonesTogetherTests).</summary>
-        private sealed class Friend
-        {
-            public GameObject Root;
-            public NetSession Session;
-            public NetMatch Match;
-            public string Ended;
-            public readonly PlayerInputState Input = new PlayerInputState();
-
-            public void Leave()
-            {
-                if (Match != null) Object.Destroy(Match.gameObject);
-                Match = null;
-                Session.Leave();
-            }
-        }
-
-        private Friend _friend;
-
-        protected override void Ending()
-        {
-            if (_friend != null) Object.Destroy(_friend.Root);
-            _friend = null;
-        }
-
         // ------------------------------------------------------------------ the game
 
         [UnityTest, Timeout(600000)]
@@ -361,39 +336,16 @@ namespace Roomfire.Tests.Art
 
         private void Look(Vector3 at) => Eye.rotation = Quaternion.LookRotation(at - Eye.position);
 
-        private static Vector3 Chest(Vector3 eyes) => eyes + new Vector3(0f, -0.35f, 0f);
-
         /// <summary>A friend's phone on the same network, held at <see cref="There"/>; someone to see stands behind it.</summary>
         private static Friend Join(NetSession host, string name)
         {
-            var f = new Friend { Root = new GameObject("Friend") };
-            var eye = new GameObject("Eye").AddComponent<Camera>();
-            eye.enabled = false;
-            eye.transform.SetParent(f.Root.transform, false);
-            eye.transform.SetPositionAndRotation(There, Quaternion.LookRotation(new Vector3(0f, -0.35f, -2f)));
-            var weapon = f.Root.AddComponent<WeaponController>();
-            weapon.Init(eye, f.Input, WeaponDefinition.CreateRuntimeDefault(WeaponCatalog.CorvinRifle));
-            weapon.InfiniteReserve = false;
-            weapon.CatalogStats = true;
-            Figure(f.Root.transform, PrimitiveType.Capsule, new Vector3(0f, 0.72f, 2.3f), new Vector3(0.46f, 0.72f, 0.3f));
-            Figure(f.Root.transform, PrimitiveType.Sphere, new Vector3(0f, 1.58f, 2.3f), new Vector3(0.2f, 0.25f, 0.22f));
-            f.Session = f.Root.AddComponent<NetSession>();
-            f.Session.Joined += () => f.Match = NetMatch.Create(f.Root.transform, f.Session, eye, weapon);
-            f.Session.Ended += why => f.Ended = why;
+            var f = Friend.At(There, Chest(new Vector3(0f, Eyes, 0f)));
+            Figure(f.Root.transform, There + new Vector3(0f, 0f, 0.3f));
+            f.Session.Joined += f.Enter;
             var info = host.HostInfo;
             info.Ip = "127.0.0.1";
             Assert.IsTrue(f.Session.Connect(info, name, PlayerFlags.None), "no attempt was made to join");
             return f;
-        }
-
-        private static void Figure(Transform parent, PrimitiveType shape, Vector3 at, Vector3 size)
-        {
-            var go = GameObject.CreatePrimitive(shape);
-            Object.Destroy(go.GetComponent<Collider>());
-            go.transform.SetParent(parent, false);
-            go.transform.position = at;
-            go.transform.localScale = size;
-            go.GetComponent<MeshRenderer>().sharedMaterial = RuntimeMaterials.Lit("Friend", new Color(0.42f, 0.44f, 0.47f), 0f, 0.2f);
         }
 
         // ------------------------------------------------------------------ the player's eyes

@@ -223,6 +223,13 @@ namespace Roomfire.Tests.Art
 
         private void LookAt(Vector3 world) => Carry(_phone.position, Quaternion.LookRotation(world - Eye.position));
 
+        /// <summary>One frame of somebody who holds the phone before a friend's screen, a little to the side and not quite still.</summary>
+        private void Scan(Pose glass, float away)
+        {
+            var from = glass.position + Quaternion.Euler(0f, 14f + 2f * Mathf.Sin(3f * Time.time), 0f) * -glass.forward * away;
+            Carry(from, Quaternion.LookRotation(glass.position - from));
+        }
+
         private void Carry(Vector3 at, Quaternion way)
         {
             _phone.SetPositionAndRotation(at, way);
@@ -233,6 +240,42 @@ namespace Roomfire.Tests.Art
                 _sense.deviceRotation.WriteValueIntoEvent(way, says);
                 InputSystem.QueueEvent(says);
             }
+        }
+
+        // ------------------------------------------------------------------ a friend's phone in the room
+
+        /// <summary>The middle of its screen, x to the right, y out of the glass, z up. <paramref name="glass"/> is turned as the phone is, away from who holds it.</summary>
+        private GameObject Glass(string name, Pose glass)
+        {
+            var screen = new GameObject(name);
+            screen.transform.SetParent(_model.transform, false);
+            screen.transform.SetPositionAndRotation(glass.position, Quaternion.LookRotation(glass.up, -glass.forward));
+            return screen;
+        }
+
+        private void ShowSyncCode(Pose glass)
+        {
+            AssetDatabase.CreateAsset(OriginMarker.Texture, CodeAsset);
+            var picture = Glass("SyncCode", glass).AddComponent<SimulatedTrackedImage>();
+            Set(picture, "m_Image", OriginMarker.Texture);
+            Set(picture, "m_ImagePhysicalSizeMeters", Vector2.one * OriginMarker.ScreenWidthMeters);
+            Set(picture, "m_QuadMesh", null);
+        }
+
+        /// <summary>The large join code, on the white page the game shows it on.</summary>
+        private void ShowJoinCode(Pose glass, JoinInfo room)
+        {
+            const int page = 4, modules = 21;
+            const float side = 0.055f;
+            var code = QrCodec.Encode(room.ToString(), page);
+            Assert.AreEqual(modules + 2 * page, code.width / 12, "the join code has grown");
+            var look = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { mainTexture = code };
+            _back.Add(() => { Object.Destroy(look); Object.Destroy(code); });
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad); // seen from behind its z
+            quad.transform.SetParent(Glass("JoinCode", glass).transform, false);
+            quad.transform.localRotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+            quad.transform.localScale = Vector3.one * (side * (modules + 2 * page) / modules);
+            quad.GetComponent<MeshRenderer>().sharedMaterial = look;
         }
 
         // ------------------------------------------------------------------ what has to be right
@@ -447,16 +490,9 @@ namespace Roomfire.Tests.Art
             float yaw = code.MarkerSharedYaw;
             var hostSays = Array.ConvertAll(places, SharedOrigin.ToShared);
 
-            // The screen with the code on it, in the friend's room: x to the right, y out of the glass, z up.
-            AssetDatabase.CreateAsset(OriginMarker.Texture, CodeAsset);
-            var screen = new GameObject("HostScreen");
-            screen.transform.SetParent(_model.transform, false);
-            Vector3 middle = host.position + host.right * fromLens.x + host.up * fromLens.y, outward = -host.forward;
-            screen.transform.SetPositionAndRotation(middle, Quaternion.LookRotation(host.up, outward));
-            var picture = screen.AddComponent<SimulatedTrackedImage>();
-            Set(picture, "m_Image", OriginMarker.Texture);
-            Set(picture, "m_ImagePhysicalSizeMeters", Vector2.one * OriginMarker.ScreenWidthMeters);
-            Set(picture, "m_QuadMesh", null);
+            // The screen with the code on it, in the friend's room.
+            var glass = new Pose(host.position + host.right * fromLens.x + host.up * fromLens.y, host.rotation);
+            ShowSyncCode(glass);
             Object.Destroy(host.gameObject);
 
             SharedOrigin.Reset();
@@ -472,9 +508,7 @@ namespace Roomfire.Tests.Art
             float began = Time.realtimeSinceStartup;
             yield return Until(() =>
             {
-                // Half a metre off and a little to the side, in a hand that is not quite still.
-                var from = middle + Quaternion.Euler(0f, 14f + 2f * Mathf.Sin(3f * Time.time), 0f) * outward * 0.5f;
-                Carry(from, Quaternion.LookRotation(middle - from));
+                Scan(glass, 0.5f);
                 return found;
             }, 30f, "the code is not read");
             code.Anchored -= find;
@@ -484,6 +518,92 @@ namespace Roomfire.Tests.Art
             for (int i = 0; i < places.Length; i++) off = Mathf.Max(off, Vector3.Distance(hostSays[i], SharedOrigin.ToShared(places[i])));
             Debug.Log("[room] the code was read in " + (Time.realtimeSinceStartup - began).ToString("0.0") + " s; the two phones are " + (off * 100f).ToString("0.0") + " cm apart at the walls");
             Assert.Less(off, 0.02f, "the two phones do not share one origin");
+            NoFaults();
+        }
+
+        /// <summary>
+        /// A guest's whole way into a match, with nothing but the camera: the join code on a friend's phone, the connection it
+        /// tells of, the sync code, and then the friend is seen and hit where they stand.
+        /// </summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator IntoAFriendsRoom()
+        {
+            if (NetSession.LocalLanAddress() == null) Assert.Ignore("this machine has no address in a local network to open a room on");
+            yield return Accept(false);
+            _root.Rig.Origin.CameraYOffset = 0f; // as in TheSyncCode
+            var stands = new Vector3(1.6f, Eyes, 1.2f);
+            _friend = Friend.At(stands, new Vector3(-0.4f, 1.1f, -0.6f));
+            Assert.IsTrue(_friend.Session.Host("NOAM", PlayerFlags.None), "the room does not open");
+            _friend.Enter();
+            Figure(_model.transform, stands + new Vector3(0.24f, 0f, 0.18f));
+
+            // A phone shows the one code after the other. Here both are in the room, side by side.
+            Pose join = new Pose(new Vector3(-0.5f, 1.2f, 0.7f), Quaternion.Euler(20f, -25f, 3f)), sync = new Pose(new Vector3(0.6f, 1.15f, 0.8f), Quaternion.Euler(26f, 25f, -4f));
+            ShowJoinCode(join, _friend.Session.HostInfo);
+            ShowSyncCode(sync);
+            _friend.Session.PlayerJoined += (id, _) =>
+            {
+                if (id == _friend.Session.LocalPlayerId) return;
+                var w = _friend.Session.Begin(NetMsg.Origin); // MpFlow.SendOrigin: the screen is the origin, this is how it leans
+                w.Vec(default);
+                w.F32(0f);
+                w.Vec(SharedOrigin.ToV3(new Vector3(sync.right.y, sync.up.y, -sync.forward.y)));
+                w.U8(0);
+                w.U8(1);
+                _friend.Session.SendTo(id, w, true);
+            };
+
+            _model.SetActive(true);
+            yield return Press(Labelled("home.friends"), "PLAY WITH FRIENDS");
+            yield return Taken();
+            yield return At(RfMenu.Friends);
+            yield return Press(Labelled("friends.join"), "JOIN");
+            yield return At(RfMenu.Scan);
+            for (int i = 0; i < 3; i++)
+            {
+                Scan(join, 0.3f);
+                yield return null;
+            }
+            Picture("room_join.png");
+            var room = _root.Mp.GetComponentInChildren<NetSession>();
+            float began = Time.realtimeSinceStartup;
+            yield return Until(() => { Scan(join, 0.3f); return room.IsActive; }, 30f, "the join code is not read");
+            float read = Time.realtimeSinceStartup - began;
+            yield return Until(() => { Scan(join, 0.3f); return room.LocalPlayerId > 0; }, 15f, "the room is not reached");
+            Assert.IsFalse(SharedOrigin.Anchored, "the room is shared before the sync code was seen");
+            began = Time.realtimeSinceStartup;
+            yield return Until(() => { Scan(sync, 0.35f); return SharedOrigin.Anchored; }, 30f, "the sync code is not read");
+            Debug.Log("[room] the join code was read in " + read.ToString("0.0") + " s, the sync code in " + (Time.realtimeSinceStartup - began).ToString("0.0") + " s");
+            Assert.Less(Vector3.Distance(SharedOrigin.ToWorld(Vector3.zero), sync.position), 0.02f, "the origin is not on the friend's screen");
+            Assert.Less(Vector3.Angle(SharedOrigin.ToWorld(Quaternion.identity) * Vector3.forward, OriginMarker.Heading(sync.right, -sync.forward)), 1.5f, "the origin faces another way than the friend's screen");
+            yield return At(RfMenu.Lobby);
+            Assert.AreEqual(2, Menu.State.Players.Count);
+
+            // The friend starts, and the guest walks back into the room.
+            int host = _friend.Session.LocalPlayerId;
+            var match = _root.Mp.GetComponentInChildren<NetMatch>();
+            _friend.Match.HostStart(GameModeKind.TeamDeathmatch);
+            Vector3 there = _phone.position, back = new Vector3(-0.7f, Eyes, -0.8f);
+            for (float t = 0f; t < 1.5f; t += Time.deltaTime)
+            {
+                var at = Vector3.Lerp(there, back, t / 1.5f);
+                Carry(at, Quaternion.LookRotation(Chest(stands) - at));
+                yield return null;
+            }
+            yield return InPlay();
+            RemotePlayer friend = null;
+            yield return Until(() => match.IsLive && match.Remotes.TryGetValue(host, out friend) && friend.Tracked && !match.Views[host].Protected, 20f, "the friend is nowhere to be seen");
+            Assert.Less(Vector3.Distance(friend.DevicePosition, stands), 0.05f, "the friend is not seen where they stand");
+            Hold(true);
+            yield return Until(() => { LookAt(Chest(stands)); return match.Views[host].Health < 100f; }, 15f, "the shots do nothing to the friend");
+            Picture("room_match.png");
+            yield return Until(() => { LookAt(Chest(stands)); return match.Views[host].Deaths == 1; }, 20f, "the friend does not go down");
+            Hold(false);
+            Assert.AreNotEqual(LifeState.Alive, _friend.Match.Local.Life, "the friend's own phone knows nothing of it");
+            Assert.IsNull(_friend.Ended, "the friend's room has closed");
+
+            _friend.Leave();
+            yield return At(RfMenu.Results);
             NoFaults();
         }
     }
