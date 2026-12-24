@@ -22,6 +22,9 @@ namespace Roomfire.Multiplayer
             public bool BodyAt(Vector2 viewportPoint) => false;
         }
 
-        public static IBodyCheck Current { get; set; } = new None();
+        /// <summary>For a phone that cannot tell, which leaves a hit to the capsule.</summary>
+        public static readonly IBodyCheck Nothing = new None();
+
+        public static IBodyCheck Current { get; set; } = Nothing;
     }
 }

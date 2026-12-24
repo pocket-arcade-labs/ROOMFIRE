@@ -4822,10 +4822,9 @@ Format: date — decision — why.
      - The walk is the virtual Android phone's (161, 169), with an iPhone's ways: its questions about the camera and Photos, the
        game's own buttons where Android has one for going back, Photos instead of the gallery, Apple's share sheet. Apple's
        tools press nothing, so a UI test does (`tools/ci/finger`).
-     - There is no AR on it. A test build started with `ROOMFIRE_WITHOUT_AR=1` opens the modes without a room after NOT NOW, as
-       on Android. One started with `ROOMFIRE_JOIN` and a join code joins that room, as if its camera had read the code, and
-       stands before the host's phone, face to face: two virtual phones can play a match over a real network. Neither switch
-       is in a store build (`StartedWith`).
+     - There is no AR on it. A test build started with `ROOMFIRE_WITHOUT_AR=1` opens the modes without a room. One started with
+       `ROOMFIRE_JOIN` and a join code joins that room, as if its camera had read the code, and stands before the host's phone,
+       face to face: two virtual phones can play a match over a real network. Neither switch is in a store build (`StartedWith`).
      - The first time it opened and ran, on an empty screen: the simulator's GPU has 1 and 4 samples a pixel, and the engine went
        on asking for 2 on the screen's own buffer, as on some Android phones (161). The build for it asks for 4. Real iPhones
        have 2, but they too drew their first picture with the wrong count, and that buffer needs no samples at all: it gets 1

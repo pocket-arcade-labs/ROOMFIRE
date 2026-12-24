@@ -323,9 +323,16 @@ namespace Roomfire
             bool install = ARSession.state is ARSessionState.NeedsInstall or ARSessionState.Installing;
             ShowMenu();
             if (Hud.MenuView != null && Hud.MenuView.Showing)
-                Hud.MenuView.Menu.SayNoAr(install, _mode ?? EnterCamMode, () => { if (StartedWith.WithoutAr) Rig.GoWithout(); });
+                Hud.MenuView.Menu.SayNoAr(install, _mode ?? EnterCamMode, () => { if (StartedWith.WithoutAr) GoWithout(); });
             else
                 Hud.ShowToast(RfStrings.Get(install ? "menu.ar.install_body" : "menu.ar.failed_body"), 6f);
+        }
+
+        /// <summary>A test build on a virtual phone: no room, and no camera to see people with.</summary>
+        private void GoWithout()
+        {
+            Rig.GoWithout();
+            BodyCheckSetup.Remove();
         }
 
         private void EnterCamMode()
@@ -352,7 +359,10 @@ namespace Roomfire
         {
             _cameraDenied = !granted;
             BootDiagnostics.CameraAnswered(granted);
-            if (granted && Rig != null && !Rig.GoesWithout) Rig.StartSession();
+            if (!granted || Rig == null) return;
+            // Every real iPhone has AR, so a session there never says that it did not start: on Apple's simulator it throws in every frame.
+            if (StartedWith.WithoutAr && Application.platform == RuntimePlatform.IPhonePlayer) GoWithout();
+            if (!Rig.GoesWithout) Rig.StartSession();
         }
 
         /// <summary>A mode did not start in this boot (its stage failed); the boot overlay has the reason.</summary>

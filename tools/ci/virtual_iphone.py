@@ -186,13 +186,13 @@ class Walk(phone.Walk):
             self.wrong.append(f"{what}: the phone does not ask")
 
     def camera(self):
-        """The first mode asks for the camera. There is no AR here, and the game says so on its home screen."""
+        """The first mode asks for the camera, and opens."""
         phone.press(0.755, 0.290, self.sides)
         time.sleep(5)
         phone.picture("phone_question")
         self.answer("PLAY WITH FRIENDS")
         self.last = settled(self.last)
-        self.show("no_ar")
+        self.show("friends")
 
     def send(self):
         """SAVE puts the clip into Photos, once, and MORE has the phone ask where to send it."""
@@ -251,7 +251,7 @@ def walk(iphone):
     for step in phone.MENUS:
         w.go(*step)
     w.camera()
-    for step in steps(phone.FRIENDS) + phone.CAM:
+    for step in steps(phone.FRIENDS)[2:] + phone.CAM:  # the first two are Android's, whose game says that it has no AR
         w.go(*step)
     w.clip()
     for step in steps(phone.AFTER):
@@ -294,8 +294,7 @@ def into(iphone, what, x, name, **given):
     for step in phone.MENUS[:2]:
         w.go(*step)
     w.camera()
-    for step in phone.FRIENDS[:2] + [(what, x, 0.562, name)]:
-        w.go(*step)
+    w.go(what, x, 0.562, name)
     print("the local network:", iphone.finger.do("answer", 8, "Allow", "OK"), flush=True)
     return w
 

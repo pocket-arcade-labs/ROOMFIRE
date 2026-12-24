@@ -215,6 +215,14 @@ namespace Roomfire.Multiplayer
 #endif
         }
 
+        /// <summary>This phone goes on without a camera (<see cref="ArRig.GoesWithout"/>), and has no word on people.</summary>
+        public static void Remove()
+        {
+            SetActive(false);
+            _occlusion = null;
+            BodyCheck.Current = BodyCheck.Nothing;
+        }
+
         /// <summary>Per-frame hook for providers that sample the camera on their own schedule.</summary>
         public static void Tick()
         {

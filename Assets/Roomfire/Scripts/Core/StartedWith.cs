@@ -10,7 +10,7 @@ namespace Roomfire
     public static class StartedWith
     {
 #if ROOMFIRE_BOOT_DIAGNOSTICS && UNITY_ANDROID && !UNITY_EDITOR
-        /// <summary>After NOT NOW modes open without a room (<see cref="CameraRig.ArRig.GoWithout"/>).</summary>
+        /// <summary>Modes open without a room (<see cref="CameraRig.ArRig.GoWithout"/>), on Android once NOT NOW has been tapped.</summary>
         public static bool WithoutAr => Intent(intent => intent.Call<bool>("getBooleanExtra", "roomfire.without_ar", false));
 
         /// <summary>The join code that a camera would read off the host's screen, or null.</summary>
