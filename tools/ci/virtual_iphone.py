@@ -180,8 +180,8 @@ class Walk(phone.Walk):
     def made(self, what, path, most, name):
         super().made(what, path, most, name.replace("phone", self.iphone.name, 1))
 
-    def answer(self, what, seconds=30):
-        """The phone asks before the game may have something."""
+    def answer(self, what, seconds=150):
+        """The phone asks before the game may have something: at once, unless a second phone keeps the Mac busy."""
         said = self.iphone.finger.do("answer", seconds, "Allow", "OK", most=seconds + 120)
         print(f"{what}: {said}", flush=True)
         if not said.startswith(("Allow", "OK")):
