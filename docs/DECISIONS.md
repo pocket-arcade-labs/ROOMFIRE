@@ -4823,7 +4823,9 @@ Format: date — decision — why.
        game's own buttons where Android has one for going back, Photos instead of the gallery, Apple's share sheet. Apple's
        tools press nothing, so a UI test does (`tools/ci/finger`).
      - There is no AR on it. A test build started with `ROOMFIRE_WITHOUT_AR=1` opens the modes without a room after NOT NOW, as
-       on Android; the switch is not in a store build.
+       on Android. One started with `ROOMFIRE_JOIN` and a join code joins that room, as if its camera had read the code, and
+       stands before the host's phone, face to face: two virtual phones can play a match over a real network. Neither switch
+       is in a store build (`StartedWith`).
      - What it can not show: AR, the camera, the speed of a real iPhone, the video encoder of its chip.
      - Known since: Unity's compiler for fast code (Burst) makes none for iPhones on Linux, where our builds are made. The same
        code runs there as ordinary code. Ours has none of it, the engine's own drawing and network code has some. If a real iPhone

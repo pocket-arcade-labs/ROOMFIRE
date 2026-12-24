@@ -368,6 +368,9 @@ namespace Roomfire.Multiplayer
             string link = _session.HostInfo.ToString();
             _joinCode = QrCodec.Encode(link);
             _joinCodeLarge = QrCodec.Encode(link, 0);
+#if ROOMFIRE_BOOT_DIAGNOSTICS
+            Debug.Log("[ROOMFIRE] Join code " + link); // for the phone that has no camera to read it with
+#endif
         }
 
         /// <summary>
@@ -1144,7 +1147,7 @@ namespace Roomfire.Multiplayer
 
         private void TickQr()
         {
-            var text = _qr?.Tick();
+            var text = _qr?.Tick() ?? (_rig.GoesWithout ? StartedWith.JoinCode : null);
             if (text == null)
             {
                 if (Time.unscaledTime - _scanStarted < ScanHelpSeconds) return;

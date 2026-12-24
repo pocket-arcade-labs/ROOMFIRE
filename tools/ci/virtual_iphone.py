@@ -4,7 +4,7 @@
 The walk is virtual_phone.py's; here is an iPhone's way to look at the screen, to press, to save and to send. Apple's
 simulator runs the game's own code for iPhones: the engine on Metal, the recorder, the reader of videos, the face
 finder, Photos and the share sheet. It has no AR and no camera, so the modes open without a room
-(GameRoot.AskedToGoWithout), and it takes no presses from outside: a UI test gives them, told through files
+(StartedWith.WithoutAr), and it takes no presses from outside: a UI test gives them, told through files
 (finger/Finger.swift).
 
 Usage: virtual_iphone.py <ROOMFIRE.app> <the phone's id> <the build folder of the finger>, on a Mac. No packages needed.

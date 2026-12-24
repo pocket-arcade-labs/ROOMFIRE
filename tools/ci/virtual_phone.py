@@ -22,7 +22,7 @@ import time
 
 PACKAGE = "com.pocketarcade.roomfire"
 ACTIVITY = PACKAGE + "/com.unity3d.player.UnityPlayerGameActivity"
-WITHOUT_AR = ("--ez", "roomfire.without_ar", "true")  # GameRoot.AskedToGoWithout
+WITHOUT_AR = ("--ez", "roomfire.without_ar", "true")  # StartedWith.WithoutAr
 STORE = os.environ.get("STORE") == "true"
 SHEET = "com.android.intentresolver"
 STARTED = "Boot report after start-up"

@@ -159,8 +159,19 @@ namespace Roomfire.Multiplayer
                 Anchored?.Invoke();
                 return;
             }
+            if (_rig.GoesWithout)
+            {
+                // A virtual phone sees no code. It stands before the host's, and the two look at each other.
+                var eye = _rig.WorldCamera.transform;
+                SharedOrigin.Anchor(eye.position + eye.forward * FaceToFaceMeters, eye.rotation);
+                _lockedOrigin = _hostOrigin;
+                Anchored?.Invoke();
+                return;
+            }
             _ = SetupAndScanAsync();
         }
+
+        private const float FaceToFaceMeters = 3f;
 
         public void StopScan()
         {

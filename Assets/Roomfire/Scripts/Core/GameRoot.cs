@@ -311,7 +311,6 @@ namespace Roomfire
 
         private bool _cameraDenied;
         private System.Action _mode; // opens the mode the player chose last
-        private bool _withoutAr;
 
         /// <summary>
         /// The AR session did not start, and no mode can do without the room: back to the home screen, which says so
@@ -324,34 +323,9 @@ namespace Roomfire
             bool install = ARSession.state is ARSessionState.NeedsInstall or ARSessionState.Installing;
             ShowMenu();
             if (Hud.MenuView != null && Hud.MenuView.Showing)
-                Hud.MenuView.Menu.SayNoAr(install, _mode ?? EnterCamMode, () => _withoutAr = AskedToGoWithout());
+                Hud.MenuView.Menu.SayNoAr(install, _mode ?? EnterCamMode, () => { if (StartedWith.WithoutAr) Rig.GoWithout(); });
             else
                 Hud.ShowToast(RfStrings.Get(install ? "menu.ar.install_body" : "menu.ar.failed_body"), 6f);
-        }
-
-        /// <summary>
-        /// The cloud's virtual phones cannot have AR. In a test build started with this extra, on an iPhone with this
-        /// variable (tools/ci/virtual_phone.py, virtual_iphone.py), NOT NOW means that modes open without a room, so that
-        /// the rest of the game can be walked through there. A store build does not know it.
-        /// </summary>
-        private static bool AskedToGoWithout()
-        {
-#if UNITY_ANDROID && !UNITY_EDITOR && ROOMFIRE_BOOT_DIAGNOSTICS
-            try
-            {
-                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
-                using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
-                using var intent = activity.Call<AndroidJavaObject>("getIntent");
-                return intent.Call<bool>("getBooleanExtra", "roomfire.without_ar", false);
-            }
-            catch (System.Exception e)
-            {
-                Debug.LogWarning("[ROOMFIRE] What the game was started with cannot be read: " + e.Message);
-            }
-#elif UNITY_IOS && !UNITY_EDITOR && ROOMFIRE_BOOT_DIAGNOSTICS
-            if (System.Environment.GetEnvironmentVariable("ROOMFIRE_WITHOUT_AR") == "1") return true;
-#endif
-            return false;
         }
 
         private void EnterCamMode()
@@ -378,7 +352,7 @@ namespace Roomfire
         {
             _cameraDenied = !granted;
             BootDiagnostics.CameraAnswered(granted);
-            if (granted && Rig != null && !_withoutAr) Rig.StartSession();
+            if (granted && Rig != null && !Rig.GoesWithout) Rig.StartSession();
         }
 
         /// <summary>A mode did not start in this boot (its stage failed); the boot overlay has the reason.</summary>

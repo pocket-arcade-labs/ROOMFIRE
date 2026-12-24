@@ -123,6 +123,16 @@ namespace Roomfire.CameraRig
             _sessionGo.SetActive(false);
         }
 
+        /// <summary>A test build on a virtual phone, which cannot have AR, goes on without it (<see cref="StartedWith"/>).</summary>
+        public bool GoesWithout { get; private set; }
+
+        /// <summary>From here on such a phone stands still, and knows where.</summary>
+        public void GoWithout()
+        {
+            GoesWithout = true;
+            Sense.Tick(true, false, Time.realtimeSinceStartupAsDouble);
+        }
+
         /// <summary>
         /// Starts the AR session; call after camera access is granted. Idempotent while it runs. Where Google's AR
         /// service is missing or too old, Google's own window offers it first; refused, <see cref="NoSession"/> says so.
