@@ -4938,9 +4938,9 @@ Format: date — decision — why.
        host: packets take 5 to 25 ms one way, overtake each other, and three in a hundred never arrive. Seven friends join in
        the same moment, a ninth hears that the room is full, nothing gets through for a second and a half, then all move and
        shoot at once.
-     - All were in after 0.3 s, nobody was thrown out by the silence, everybody was shown within 0.6 cm of where they were (95
-       of 100 times, 3 cm at most), half the hits had the host's word within 36 ms, nine in ten within 51, all within 98, and
-       the table was the same on all eight. The host sends about 60 kB a second.
+     - Eight times in a row: all were in after 0.4 s at most, nobody was thrown out by the silence, everybody was shown within
+       0.6 cm of where they were (95 of 100 times, 6 cm at most), half the hits had the host's word within 40 ms, nine in ten
+       within 54, all within 116, and the table was the same on all eight. The host sends about 60 kB a second.
      - Found by playing it again and again: Netcode closes a connection in the moment it sends the reason, so the ninth heard
        CONNECTION LOST, for which the game advises on Wi-Fi settings. Whoever is turned away (full room, old code, Search and
        Destroy) is now let in as far as to hear why (`NetMsg.Reject`), and goes by themselves; after 3 s the host closes.
