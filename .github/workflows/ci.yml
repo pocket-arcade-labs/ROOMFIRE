@@ -78,6 +78,16 @@ jobs:
           path: Library
           key: Library-tests-${{ hashFiles('Packages/packages-lock.json', 'Packages/manifest.json') }}
           restore-keys: Library-tests-
+      - id: only
+        name: All of them, or one, named as [tests <its name>] in the commit message
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          NAME=$(sed -n 's/.*\[tests \([A-Za-z0-9_.]*\)\].*/\1/p' <<< "$MESSAGE" | head -1)
+          if [ -n "$NAME" ]; then
+            echo "mode=playmode" >> "$GITHUB_OUTPUT"
+            echo "filter=-testFilter $NAME" >> "$GITHUB_OUTPUT"
+          fi
       - uses: game-ci/unity-test-runner@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -85,7 +95,8 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: 6000.3.30f1
-          testMode: all
+          testMode: ${{ steps.only.outputs.mode || 'all' }}
+          customParameters: ${{ steps.only.outputs.filter }}
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: Unity test results
       - uses: actions/upload-artifact@v4

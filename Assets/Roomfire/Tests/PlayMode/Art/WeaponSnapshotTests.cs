@@ -61,6 +61,38 @@ namespace Roomfire.Tests.Art
             }
         }
 
+        /// <summary>
+        /// CI #132's editor closed while a weapon's art, loaded a moment before, was copied into the hands: a part of it was
+        /// missing. The game asks for art in the background and, when it needs it at once, again directly.
+        /// </summary>
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator ArtIsLoadedManyTimes([Values("directly", "at once", "on its way")] string how)
+        {
+            int[] ids = { WeaponCatalog.WaspSidearm, WeaponCatalog.HaldenSmg, WeaponCatalog.BastionShotgun, WeaponCatalog.TallowMarksman, WeaponCatalog.MorrowLmg };
+            double start = Time.realtimeSinceStartupAsDouble;
+            int n = 0;
+            for (; Time.realtimeSinceStartupAsDouble < start + 200.0; n++)
+            {
+                string path = GameConfig.Instance.GetWeapon(ids[n % ids.Length]).ViewArtResource;
+                WeaponViewArt art;
+                if (how == "directly") art = Resources.Load<WeaponViewArt>(path);
+                else
+                {
+                    var request = Resources.LoadAsync<WeaponViewArt>(path);
+                    if (how == "on its way") yield return null;
+                    art = request.asset as WeaponViewArt;
+                }
+                var model = Object.Instantiate(art.Prefab, _rig.transform, false);
+                yield return null;
+                Object.Destroy(model);
+                art = null;
+                yield return null;
+                yield return Resources.UnloadUnusedAssets();
+                if (n % 50 == 0) Debug.Log($"[weapon loads] {how}: {n} after {Time.realtimeSinceStartupAsDouble - start:0} s");
+            }
+            Debug.Log($"[weapon loads] {how}: {n}, all whole");
+        }
+
         /// <summary>The definition with its hip pose where a phone's wide screen puts it, whatever shape the test's window has.</summary>
         private WeaponDefinition Framed(WeaponDefinition def)
         {
