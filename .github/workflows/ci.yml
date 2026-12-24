@@ -79,15 +79,25 @@ jobs:
           key: Library-tests-${{ hashFiles('Packages/packages-lock.json', 'Packages/manifest.json') }}
           restore-keys: Library-tests-
       - id: only
-        name: All of them, or one, named as [tests <its name>] in the commit message; [tests <its name> x8] runs it eight times
+        name: All of them, or one, named as [tests <its name>] in the commit message, eight times with x8 behind the name, on Vulkan with vulkan at the end
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          read -r NAME TIMES <<< "$(sed -nE 's/.*\[tests ([A-Za-z0-9_.]+)( x([0-9]+))?\].*/\1 \3/p' <<< "$MESSAGE" | head -1)"
+          read -r NAME TIMES VULKAN <<< "$(sed -nE 's/.*\[tests ([A-Za-z0-9_.]+)( x([0-9]+))?( vulkan)?\].*/\1 0\3 \4/p' <<< "$MESSAGE" | head -1)"
           if [ -n "$NAME" ]; then
             echo "mode=playmode" >> "$GITHUB_OUTPUT"
-            echo "filter=-testFilter $NAME -repeat $(( ${TIMES:-1} - 1 ))" >> "$GITHUB_OUTPUT"
+            echo "filter=-testFilter $NAME -repeat $(( 10#$TIMES > 1 ? 10#$TIMES - 1 : 0 )) ${VULKAN:+-force-vulkan}" >> "$GITHUB_OUTPUT"
+            echo "vulkan=$VULKAN" >> "$GITHUB_OUTPUT"
           fi
+      # Most Android phones draw with Vulkan, these tests with OpenGL. Here a processor does what the phone's GPU would.
+      - name: An engine that can draw with Vulkan
+        if: steps.only.outputs.vulkan
+        run: |
+          docker build -t unity-vulkan - <<'EOF'
+          FROM unityci/editor:ubuntu-6000.3.30f1-linux-il2cpp-4
+          RUN apt-get update && apt-get install -y --no-install-recommends mesa-vulkan-drivers vulkan-tools
+          EOF
+          docker run --rm unity-vulkan vulkaninfo --summary
       - uses: game-ci/unity-test-runner@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -97,6 +107,7 @@ jobs:
           unityVersion: 6000.3.30f1
           testMode: ${{ steps.only.outputs.mode || 'all' }}
           customParameters: ${{ steps.only.outputs.filter }}
+          customImage: ${{ steps.only.outputs.vulkan && 'unity-vulkan' || '' }}
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: Unity test results
       - uses: actions/upload-artifact@v4
