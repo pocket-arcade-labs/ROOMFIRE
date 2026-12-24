@@ -445,6 +445,21 @@ namespace Roomfire.Tests.Art
             Debug.Log("[room] " + _holes.Count + " breaches, all of them on the walls");
             yield return LeaveByMenu();
             yield return At(RfMenu.Home);
+
+            // Once more in the same room, which the phone still knows; and then with friends.
+            yield return Press(Labelled("home.pve"), "DEFEND THE ROOM, once more");
+            float began = Time.realtimeSinceStartup;
+            yield return Until(() => { Turn(); return _root.Pve.IsPlaying; }, 30f, "the second run does not start");
+            Debug.Log("[room] the second scan took " + (Time.realtimeSinceStartup - began).ToString("0.0") + " s, " + scan.Walls.Count + " walls");
+            Assert.AreEqual(0f, InRoom(new Vector3(0f, scan.FloorY, 0f)).y, 0.03f, "the floor is not where it was");
+            yield return InPlay();
+            _holes.Clear();
+            yield return Until(() => { Turn(); HolesOnWalls(); return _holes.Count > 0; }, 60f, "no drone breaks through a wall in the second run");
+            yield return LeaveByMenu();
+            yield return At(RfMenu.Home);
+            yield return Press(Labelled("home.friends"), "PLAY WITH FRIENDS");
+            yield return At(RfMenu.Friends);
+            yield return Until(() => { Turn(); return scan.HasFloor && scan.Walls.Count >= RoomScanner.WallsWanted; }, 30f, "the room is not found again with friends");
             NoFaults();
         }
 
