@@ -89,7 +89,7 @@ namespace Roomfire.Enemies
             _poolRoot.gameObject.SetActive(false);
         }
 
-        private EnemyDefinition DefinitionFor(EnemyKind kind)
+        internal EnemyDefinition DefinitionFor(EnemyKind kind)
         {
             if (_defs != null)
                 foreach (var d in _defs)
@@ -261,7 +261,7 @@ namespace Roomfire.Enemies
         /// player so that they see it, and clear of the holes that are there. The first one of a run is where the
         /// player looks. With no room for it on a wall, or no wall found, it is in the floor (spec §4 fallback).
         /// </summary>
-        private BreachSize Place(EnemyDefinition def, out Vector3 centre, out Quaternion intoRoom)
+        internal BreachSize Place(EnemyDefinition def, out Vector3 centre, out Quaternion intoRoom)
         {
             var cam = _rig.WorldCamera.transform;
             float floor = _scanner.FloorY;
@@ -279,8 +279,9 @@ namespace Roomfire.Enemies
                     if (walls[i].StaysWhole) continue;
                     Vector3 to = Flat(walls[i].Center - cam.position);
                     float score = Vector3.Dot(look, to.normalized) + (first ? 0f : Random.value * 1.2f) - (i == _lastWall ? 1.5f : 0f);
-                    // The side of a cupboard is a wall too; a big hole wants one that is as tall.
-                    if (walls[i].Center.y + walls[i].HalfHeight > floor + def.BreachBottom + frame.height * 0.75f) score += 0.8f;
+                    // The side of a cupboard is a wall too. A hole up on the wall can come down to fit it; one that stands
+                    // on the floor and is taller would gape in the air above it, so there any wall as tall comes first.
+                    if (walls[i].Center.y + walls[i].HalfHeight > floor + def.BreachBottom + frame.height * 0.75f) score += def.BreachBottom > 0f ? 0.8f : 5f;
                     if (score > bestScore) { bestScore = score; best = i; }
                 }
                 if (best < 0) break;

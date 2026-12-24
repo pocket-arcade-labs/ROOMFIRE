@@ -36,6 +36,8 @@ namespace Roomfire.Tests.Art
     {
         /// <summary>The room inside its walls, which stand along the axes; the floor's middle is the zero point.</summary>
         private static readonly Vector3 Size = new Vector3(5f, 2.6f, 4f);
+        /// <summary>A table in it. Its top is no floor, however large; its sides are found as a cupboard's would be.</summary>
+        private static readonly Bounds Table = new Bounds(new Vector3(-1.45f, 0.375f, 1.2f), new Vector3(1.3f, 0.75f, 0.7f));
         private const string CodeAsset = "Assets/SimulatedSyncCode.asset";
         private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly Assembly Package = typeof(SimulationLoader).Assembly;
@@ -134,8 +136,8 @@ namespace Roomfire.Tests.Art
         }
 
         /// <summary>
-        /// A room with a table, which is no floor however large its top is. It is switched off, and stands in the game's own space
-        /// until the AR session starts and copies it into one of its own (<see cref="Taken"/>).
+        /// The room is switched off, and stands in the game's own space until the AR session starts and copies it into one of its
+        /// own (<see cref="Taken"/>).
         /// </summary>
         private GameObject Room()
         {
@@ -153,10 +155,11 @@ namespace Roomfire.Tests.Art
             Box(room, plaster, new Vector3(0f, half.y, -half.z - thick * 0.5f), new Vector3(Size.x + 2f * thick, Size.y, thick));
             Box(room, blue, new Vector3(half.x + thick * 0.5f, half.y, 0f), new Vector3(thick, Size.y, Size.z));
             Box(room, blue, new Vector3(-half.x - thick * 0.5f, half.y, 0f), new Vector3(thick, Size.y, Size.z));
-            var table = new Vector3(-1.45f, 0.73f, 1.2f);
-            Box(room, oak, table, new Vector3(1.3f, 0.04f, 0.7f));
+            const float top = 0.04f, leg = 0.05f;
+            Vector3 table = Table.center, to = Table.extents - new Vector3(leg, 0f, leg) * 0.5f;
+            Box(room, oak, new Vector3(table.x, Table.max.y - top * 0.5f, table.z), new Vector3(Table.size.x, top, Table.size.z));
             for (int i = 0; i < 4; i++)
-                Box(room, oak, new Vector3(table.x + ((i & 1) == 0 ? -0.6f : 0.6f), 0.355f, table.z + ((i & 2) == 0 ? -0.3f : 0.3f)), new Vector3(0.05f, 0.71f, 0.05f));
+                Box(room, oak, table + new Vector3((i & 1) == 0 ? -to.x : to.x, -top * 0.5f, (i & 2) == 0 ? -to.z : to.z), new Vector3(leg, Table.size.y - top, leg));
             var lamp = new GameObject("Lamp").AddComponent<Light>();
             lamp.transform.SetParent(room.transform, false);
             lamp.transform.localPosition = new Vector3(0f, 2.2f, 0f);
@@ -235,26 +238,35 @@ namespace Roomfire.Tests.Art
             return "a wall at " + at.ToString("0.00") + " facing " + w.Normal.ToString("0.00") + ", " + (w.HalfWidth * 2f).ToString("0.00") + " x " + (w.HalfHeight * 2f).ToString("0.00") + " m";
         }
 
-        /// <summary>It lies on one of the four walls: neither before nor behind it, and nowhere further than it reaches.</summary>
-        private void OnWall(string what, Vector3 at, Vector3 faces, Rect round, float over)
+        /// <summary>
+        /// It lies on one of the four walls, or on a side of the table: neither before nor behind it, and nowhere further than it
+        /// reaches. True for a wall.
+        /// </summary>
+        private bool OnWall(string what, Vector3 at, Vector3 faces, Rect round, float over)
         {
             at = InRoom(at);
             int axis = Mathf.Abs(faces.x) > Mathf.Abs(faces.z) ? 0 : 2, along = 2 - axis;
+            float way = Mathf.Sign(faces[axis]);
             var inward = Vector3.zero;
-            inward[axis] = Mathf.Sign(faces[axis]);
+            inward[axis] = way;
             Assert.Less(Vector3.Angle(faces, inward), 3f, what + " is aslant");
-            Assert.AreEqual(-Size[axis] * 0.5f, at[axis] * inward[axis], 0.06f, what + " is not on the wall");
-            Assert.LessOrEqual(Mathf.Abs(at[along]) + round.width * 0.5f, Size[along] * 0.5f + over, what + " is wider than the wall");
+            var walls = new Bounds(new Vector3(0f, Size.y * 0.5f, 0f), Size);
+            bool wall = Mathf.Abs(at[axis] - (walls.center[axis] - way * walls.extents[axis])) < 0.06f;
+            if (!wall) Assert.AreEqual(Table.center[axis] + way * Table.extents[axis], at[axis], 0.06f, what + " is neither on a wall nor on the table");
+            var on = wall ? walls : Table;
+            Assert.LessOrEqual(Mathf.Abs(at[along] - on.center[along]) + round.width * 0.5f, on.extents[along] + over, what + " is wider than what it is on");
             Assert.GreaterOrEqual(at.y + round.yMin, -over, what + " goes through the floor");
-            Assert.LessOrEqual(at.y + round.yMax, Size.y + over, what + " is higher than the wall");
+            Assert.LessOrEqual(at.y + round.yMax, on.max.y + over, what + " is higher than what it is on");
+            return wall;
         }
 
         private void HolesOnWalls()
         {
             foreach (var hole in _root.Pve.GetComponentsInChildren<WallBreach>())
-                if (!hole.IsIdle && hole.Size != BreachSize.Floor && _holes.Add(hole.transform.position))
-                    OnWall("the breach at " + InRoom(hole.transform.position).ToString("0.00"), hole.transform.position, hole.transform.forward, WallBreach.Frame(hole.Size), 0.3f);
+                if (!hole.IsIdle && hole.Size != BreachSize.Floor && _holes.Add(hole.transform.position)) OnWall(hole.Size, hole.transform.position, hole.transform.forward);
         }
+
+        private bool OnWall(BreachSize hole, Vector3 at, Vector3 faces) => OnWall("the breach " + hole + " at " + InRoom(at).ToString("0.00"), at, faces, WallBreach.Frame(hole), 0.3f);
 
         // ------------------------------------------------------------------ the game
 
@@ -277,6 +289,11 @@ namespace Roomfire.Tests.Art
                 yield return null;
             }
             Assert.Less(Vector3.Distance(InRoom(Eye.position), _phone.position), 0.1f, "the game's camera is not where the phone is" + Findings());
+            for (float t = 0f; t < 0.8f; t += Time.deltaTime) // what is found is drawn a moment later
+            {
+                Point(Quaternion.Euler(14f, 4f * Mathf.Sin(4f * t), 0f));
+                yield return null;
+            }
             if (scan.IsScanning) Picture("room_scan.png");
             while (scan.IsScanning)
             {
@@ -297,9 +314,10 @@ namespace Roomfire.Tests.Art
 
             Debug.Log(Findings());
             Assert.AreEqual(0f, InRoom(new Vector3(0f, scan.FloorY, 0f)).y, 0.03f, "the floor is not where it is");
-            Assert.GreaterOrEqual(scan.Walls.Count, 3, "walls that were looked at are missing");
+            int real = 0;
             foreach (var wall in scan.Walls)
-                OnWall(Told(wall), wall.Center, wall.Normal, new Rect(-wall.HalfWidth, -wall.HalfHeight, wall.HalfWidth * 2f, wall.HalfHeight * 2f), 0.15f);
+                if (OnWall(Told(wall), wall.Center, wall.Normal, new Rect(-wall.HalfWidth, -wall.HalfHeight, wall.HalfWidth * 2f, wall.HalfHeight * 2f), 0.15f)) real++;
+            Assert.GreaterOrEqual(real, 3, "walls that were looked at are missing");
 
             // They come out of the walls that were found.
             yield return InPlay();
@@ -318,6 +336,16 @@ namespace Roomfire.Tests.Art
                 yield return null;
             }
             Picture("room_breach.png");
+            // The big one's hole is taller than the table: it does not open there even while the player looks at it.
+            for (float t = 0f; t < 0.4f; t += Time.deltaTime)
+            {
+                LookAt(_root.Rig.Origin.TrackablesParent.TransformPoint(Table.center));
+                HolesOnWalls();
+                yield return null;
+            }
+            for (int i = 0; i < 40; i++)
+                if (_root.Pve.Place(_root.Pve.DefinitionFor(EnemyKind.Breacher), out var at, out var way) != BreachSize.Floor)
+                    Assert.IsTrue(OnWall(BreachSize.Breacher, at, way * Vector3.forward), "the big hole is in the table");
 
             // And they are hit where the phone points.
             yield return Until(() => !_root.Rehearsal.Running, 30f, "the rehearsal does not end");
