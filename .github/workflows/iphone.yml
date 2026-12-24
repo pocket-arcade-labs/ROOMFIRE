@@ -70,7 +70,8 @@ jobs:
     needs: project
     if: >-
       !cancelled() && (needs.project.result == 'success' || contains(github.event.head_commit.message, '[iphone-test'))
-    runs-on: macos-26
+    # GitHub often has none of the newest Macs free for hours; one of the kind before does as well.
+    runs-on: ${{ contains(github.event.head_commit.message, '[mac15]') && 'macos-15' || 'macos-26' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -79,6 +80,7 @@ jobs:
         id: finger
         continue-on-error: true
         run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
           xcodebuild -version
           brew install xcodegen
           xcodegen generate --spec tools/ci/finger/project.yml
