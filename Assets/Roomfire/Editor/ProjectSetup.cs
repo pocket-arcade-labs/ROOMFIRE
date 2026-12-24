@@ -296,7 +296,7 @@ namespace Roomfire.EditorTools
             // (for the AR shadow catcher of C1; until then the world camera renders no shadows,
             // DECISIONS 105), no opaque/depth copies.
             asset.supportsHDR = false;
-            asset.msaaSampleCount = 2;
+            asset.msaaSampleCount = CiBuild.ForSimulator ? 4 : 2; // Apple's simulator has 1 and 4 only
             asset.renderScale = 1f;
             asset.shadowDistance = 8f;
             asset.supportsCameraOpaqueTexture = false;
@@ -316,6 +316,8 @@ namespace Roomfire.EditorTools
             {
                 QualitySettings.SetQualityLevel(i, false);
                 QualitySettings.renderPipeline = asset;
+                // The first picture on an iPhone is drawn before a change of this shows (EdgeSmoothing).
+                if (EditorUserBuildSettings.activeBuildTarget == BuildTarget.iOS) QualitySettings.antiAliasing = asset.msaaSampleCount;
             }
             return asset;
         }

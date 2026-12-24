@@ -4826,6 +4826,10 @@ Format: date — decision — why.
        on Android. One started with `ROOMFIRE_JOIN` and a join code joins that room, as if its camera had read the code, and
        stands before the host's phone, face to face: two virtual phones can play a match over a real network. Neither switch
        is in a store build (`StartedWith`).
+     - The first time it opened and ran, on an empty screen: the simulator's GPU has 1 and 4 samples a pixel, and the engine went
+       on asking for 2 on the screen's own buffer, as on some Android phones (161). The build for it asks for 4. Real iPhones
+       have 2, but they too drew their first picture with the wrong count, and that buffer needs no samples at all: it gets 1
+       on an iPhone now as on Android, which spares it memory traffic in every picture.
      - What it can not show: AR, the camera, the speed of a real iPhone, the video encoder of its chip.
      - Known since: Unity's compiler for fast code (Burst) makes none for iPhones on Linux, where our builds are made. The same
        code runs there as ordinary code. Ours has none of it, the engine's own drawing and network code has some. If a real iPhone

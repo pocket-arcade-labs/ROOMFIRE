@@ -13,9 +13,9 @@ namespace Roomfire.CameraRig
     /// fails: a black picture, menus included.
     ///
     /// The room, the weapon and the drones are drawn into a texture first, and only that needs the samples. So on
-    /// Android the screen's buffer gets 1, as URP does by itself where a single camera draws, and the
-    /// texture gets 4 where there is no 2. Every iPhone has both, and there a change shows a frame late, so
-    /// nothing is touched.
+    /// a phone the screen's buffer gets 1, as URP does by itself where a single camera draws, and the
+    /// texture gets 4 where there is no 2. Every iPhone has both. There a change of the screen's buffer shows a frame
+    /// late, and URP counts on that; ProjectSetup lets an iPhone's buffer start with what URP asks for.
     /// </summary>
     public static class EdgeSmoothing
     {
@@ -26,7 +26,8 @@ namespace Roomfire.CameraRig
         {
             _chosen = false;
             RenderPipelineManager.beginContextRendering -= BeforeFrame;
-            if (Application.platform == RuntimePlatform.Android) RenderPipelineManager.beginContextRendering += BeforeFrame;
+            if (Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer)
+                RenderPipelineManager.beginContextRendering += BeforeFrame;
         }
 
         private static void BeforeFrame(ScriptableRenderContext context, List<Camera> cameras)

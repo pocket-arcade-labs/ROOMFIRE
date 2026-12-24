@@ -10,7 +10,7 @@ final class Finger: XCTestCase {
         continueAfterFailure = true
         let told = ProcessInfo.processInfo.environment
         let folder = try XCTUnwrap(told["FINGER"])
-        let game = XCUIApplication(bundleIdentifier: try XCTUnwrap(told["GAME"]))
+        let game = try XCTUnwrap(told["GAME"])
         let waits = Finger.waitForNothing() ? "waits for nothing" : "waits until the game stands still"
         XCUIDevice.shared.orientation = .landscapeLeft
         for n in 0... {
@@ -18,7 +18,8 @@ final class Finger: XCTestCase {
             while !FileManager.default.fileExists(atPath: file + ".do") { Thread.sleep(forTimeInterval: 0.05) }
             let words = try String(contentsOfFile: file + ".do", encoding: .utf8).components(separatedBy: "\t")
             if words[0] == "end" { return }
-            let said = words[0] == "hello" ? "iOS \(UIDevice.current.systemVersion), and the finger \(waits)" : act(words, game)
+            let said = words[0] == "hello" ? "iOS \(UIDevice.current.systemVersion), and the finger \(waits)"
+                                           : act(words, XCUIApplication(bundleIdentifier: game))
             try said.write(toFile: file + ".done", atomically: true, encoding: .utf8)
         }
     }
@@ -26,6 +27,8 @@ final class Finger: XCTestCase {
     @MainActor
     private func act(_ words: [String], _ game: XCUIApplication) -> String {
         func number(_ i: Int) -> Double { i < words.count ? Double(words[i]) ?? 0 : 0 }
+        // Somebody else has started the game. A test touches only what it holds, and takes hold of it like this.
+        if ["press", "drag", "tap", "parts"].contains(words[0]), game.state != .runningForeground { game.activate() }
         func place(_ i: Int) -> XCUICoordinate {
             game.coordinate(withNormalizedOffset: CGVector(dx: number(i), dy: number(i + 1)))
         }

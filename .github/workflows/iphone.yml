@@ -1,9 +1,10 @@
 name: Virtual iPhone
 
 # Starts the game on Apple's virtual iPhone, on a Mac in the cloud, and walks through it as phone.yml does on Android, with a
-# picture of each screen in the log (tools/ci/virtual_iphone.py, DECISIONS 184). Such a phone runs no app that was built for
-# a real one: a push whose head commit message has [iphone-build] builds one for it, with [iphone-test] the newest
-# such app is tried. It has no camera and no AR, and needs neither an Apple account nor a signature.
+# picture of each screen in the log (tools/ci/virtual_iphone.py, DECISIONS 184). After that two of them play a match against
+# each other. Such a phone runs no app that was built for a real one: a push whose head commit message has [iphone-build]
+# builds one for it, with [iphone-test] the newest such app is tried, with [iphone-test match] only in the match.
+# It has no camera and no AR, and needs neither an Apple account nor a signature.
 on:
   push:
     branches: ["claude/**"]
@@ -72,7 +73,7 @@ jobs:
     name: Starts on a virtual iPhone
     needs: project
     if: >-
-      !cancelled() && (needs.project.result == 'success' || contains(github.event.head_commit.message, '[iphone-test]'))
+      !cancelled() && (needs.project.result == 'success' || contains(github.event.head_commit.message, '[iphone-test'))
     runs-on: macos-26
     timeout-minutes: 120
     steps:
@@ -125,16 +126,28 @@ jobs:
             --jq '[.artifacts[] | select((.name | startswith("ROOMFIRE-iphone-simulator-")) and (.expired | not))][0].workflow_run.id')
           echo "The app of run $RUN"
           gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --pattern 'ROOMFIRE-iphone-simulator-*' --dir app
-      - name: The phone
+      - name: The phones
         run: |
           [ "${{ steps.finger.outcome }}" = success ] || { echo "::error::the finger was not built"; exit 1; }
-          SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
-          xcrun simctl list runtimes
-          PHONE=$(xcrun simctl create walk "iPhone 12" "iOS$SDK" || xcrun simctl create walk "iPhone 12")
-          echo "PHONE=$PHONE" >> "$GITHUB_ENV"
-          xcrun simctl boot "$PHONE"
-          xcrun simctl bootstatus "$PHONE" -b
-      - name: The game
-        run: |
           tar -xf "$(find app -name ROOMFIRE.tar | head -1)" -C app
-          python3 tools/ci/virtual_iphone.py "$(find "$PWD/app" -maxdepth 2 -name '*.app' | head -1)" "$PHONE" "$RUNNER_TEMP/finger"
+          echo "APP=$(find "$PWD/app" -maxdepth 2 -name '*.app' | head -1)" >> "$GITHUB_ENV"
+          xcrun simctl list runtimes
+          for NAME in phone host guest; do
+            echo "$NAME=$(xcrun simctl create "$NAME" "iPhone 12")" >> "$GITHUB_ENV"
+          done
+      - name: The game
+        if: ${{ !contains(github.event.head_commit.message, '[iphone-test match]') }}
+        run: |
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b
+          python3 tools/ci/virtual_iphone.py "$APP" "$RUNNER_TEMP/finger" "$phone"
+      - name: A match of two
+        if: ${{ !cancelled() && steps.finger.outcome == 'success' }}
+        run: |
+          xcrun simctl shutdown "$phone" || true
+          for NAME in "$host" "$guest"; do
+            xcrun simctl boot "$NAME"
+            xcrun simctl bootstatus "$NAME" -b
+          done
+          vm_stat | head -5; sysctl vm.swapusage
+          python3 tools/ci/virtual_iphone.py "$APP" "$RUNNER_TEMP/finger" "$host" "$guest"

@@ -988,6 +988,9 @@ namespace Roomfire.Multiplayer
 
         private void OnKill(KillEvent k)
         {
+#if ROOMFIRE_BOOT_DIAGNOSTICS
+            Debug.Log("[ROOMFIRE] Down: " + k.VictimId + " by " + k.KillerId + ", " + KillerWeapon(k)); // the same on every phone
+#endif
             if (_state != State.Match) return;
             string killer = k.KillerId == k.VictimId || k.KillerId >= NetSession.MaxPlayers ? "" : _session.NameOf(k.KillerId);
             bool mine = k.KillerId == _session.LocalPlayerId || k.VictimId == _session.LocalPlayerId;

@@ -7,12 +7,17 @@ finder, Photos and the share sheet. It has no AR and no camera, so the modes ope
 (StartedWith.WithoutAr), and it takes no presses from outside: a UI test gives them, told through files
 (finger/Finger.swift).
 
-Usage: virtual_iphone.py <ROOMFIRE.app> <the phone's id> <the build folder of the finger>, on a Mac. No packages needed.
+With two phones they play a match against each other, each with its own game, over the Mac's network: the guest is given the
+join code that its camera would read, and stands before the host (StartedWith.JoinCode).
+
+Usage: virtual_iphone.py <ROOMFIRE.app> <the build folder of the finger> <the phone's id> [<another's>], on a Mac. No packages
+needed.
 """
 import glob
 import os
 import re
 import struct
+import shutil
 import subprocess
 import sys
 import time
@@ -22,8 +27,6 @@ import virtual_phone as phone
 from virtual_phone import Failed
 
 FINGER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finger", "Finger.xcodeproj")
-HERE = os.path.abspath("iphone")
-LOG = os.path.join(HERE, "game.log")
 # An iPhone 12 on its side keeps as much free on both sides, and a bar at the bottom: what stands there sits higher.
 SIDES = (47 / 844, 47 / 844)
 phone.FIRE = (0.944, 0.818)
@@ -32,7 +35,7 @@ LOWER = {"START NOW": 0.804}
 ARROW, PAUSE, DONE = (0.042, 0.090), (0.954, 0.099), (0.940, 0.287)
 BACK = {"cam_after_clip": DONE, "run_over_again": DONE, "defend_menu": PAUSE, "defend_full_menu": PAUSE}
 # Lines that tell of a fault: on an iPhone the engine's log does not say which ones are errors.
-BAD = re.compile(r"\w*Exception\b|\[ROOMFIRE\].*\b(failed|threw|could not|cannot)\b|\berror\b", re.I)
+BAD = re.compile(r"\w*Exception\b|\[ROOMFIRE\].*\b(failed|threw|could not|cannot)\b|\berror\b|render ?pass:", re.I)
 
 
 def simctl(*args, timeout=300):
@@ -41,18 +44,20 @@ def simctl(*args, timeout=300):
 
 
 class Finger:
-    def __init__(self, udid, built):
-        self.n = 0
-        self.log = os.path.join(HERE, "finger.log")
+    def __init__(self, udid, built, here):
+        self.n, self.here = 0, here
+        self.log = os.path.join(here, "finger.log")
+        # Two of them at work in one folder would lock each other out.
+        built = shutil.copytree(built, os.path.join(here, "finger"), symlinks=True)
         self.test = subprocess.Popen(
             ["xcodebuild", "test-without-building", "-project", FINGER, "-scheme", "Finger", "-destination", "id=" + udid,
              "-derivedDataPath", built, "-parallel-testing-enabled", "NO"],
             stdout=open(self.log, "wb"), stderr=subprocess.STDOUT,
-            env=dict(os.environ, TEST_RUNNER_FINGER=HERE, TEST_RUNNER_GAME=phone.PACKAGE))
+            env=dict(os.environ, TEST_RUNNER_FINGER=here, TEST_RUNNER_GAME=phone.PACKAGE))
 
     def do(self, *words, most=150):
         """One thing to do, and what came of it."""
-        file = os.path.join(HERE, str(self.n))
+        file = os.path.join(self.here, str(self.n))
         self.n += 1
         with open(file + ".new", "w") as f:
             f.write("\t".join(str(word) for word in words))
@@ -69,19 +74,27 @@ class Finger:
 class IPhone:
     """What virtual_phone.py asks a phone for, asked of an iPhone."""
 
-    def __init__(self, app, udid, built):
+    def __init__(self, app, udid, built, name="phone"):
+        self.name, self.here = name, os.path.abspath(os.path.join("iphone", name))
+        os.makedirs(self.here)
+        self.said = os.path.join(self.here, "game.log")
         self.udid, self.app, self.game = udid, app, None
-        self.finger = Finger(udid, built)
+        self.finger = Finger(udid, built, self.here)
+        self.mine()
+
+    def mine(self):
+        """From here on virtual_phone.py means this phone."""
         for name in ("look", "picture", "press", "hole", "alive", "log", "root", "read", "videos"):
             setattr(phone, name, getattr(self, name))
 
-    def start(self):
+    def start(self, **given):
         """Starts the game and waits for its own start-up report."""
-        print("the phone:", self.finger.do("hello", most=600), flush=True)
+        print(f"the {self.name}:", self.finger.do("hello", most=600), flush=True)
         print("install:", simctl("install", self.udid, self.app) or "done", flush=True)
+        given = {"SIMCTL_CHILD_" + name: value for name, value in dict(given, ROOMFIRE_WITHOUT_AR="1").items()}
         self.game = subprocess.Popen(
             ["xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process", self.udid, phone.PACKAGE],
-            stdin=subprocess.PIPE, stdout=open(LOG, "wb"), stderr=subprocess.STDOUT, env=dict(os.environ, SIMCTL_CHILD_ROOMFIRE_WITHOUT_AR="1"))
+            stdin=subprocess.PIPE, stdout=open(self.said, "wb"), stderr=subprocess.STDOUT, env=dict(os.environ, **given))
         t0 = time.time()
         while phone.STARTED not in self.log():
             time.sleep(2)
@@ -94,7 +107,7 @@ class IPhone:
         return self.log().split(phone.STARTED, 1)[1]
 
     def shot(self, kind):
-        path = os.path.join(HERE, "screen." + kind)
+        path = os.path.join(self.here, "screen." + kind)
         if os.path.exists(path):
             os.remove(path)
         said = simctl("io", self.udid, "screenshot", "--type=" + kind, path)
@@ -115,7 +128,7 @@ class IPhone:
         w, h = struct.unpack(">II", self.read(path)[16:24])
         if h > w:
             subprocess.run(["sips", "--rotate", "270", path], stdout=subprocess.DEVNULL, check=False)
-        phone.give(name + ".png", self.read(path))
+        phone.give(name.replace("phone", self.name, 1) + ".png", self.read(path))
 
     def press(self, x, y, sides=(0.0, 0.0), held=500):
         self.finger.do("press", round(phone.beside(x, sides), 4), y, held / 1000)
@@ -131,7 +144,7 @@ class IPhone:
             raise Failed(f"the game is not in front {when} (state {state})")
 
     def log(self, *_):
-        return self.read(LOG).decode("utf-8", "replace").replace("\r", "")
+        return self.read(self.said).decode("utf-8", "replace").replace("\r", "")
 
     def root(self):
         """An app's own folder is open to the Mac."""
@@ -155,7 +168,15 @@ class IPhone:
 class Walk(phone.Walk):
     def __init__(self, iphone):
         self.iphone = iphone
+        iphone.mine()
         super().__init__(None)
+
+    def go(self, *step):
+        self.iphone.mine()
+        super().go(*step)
+
+    def made(self, what, path, most, name):
+        super().made(what, path, most, name.replace("phone", self.iphone.name, 1))
 
     def answer(self, what, seconds=30):
         """The phone asks before the game may have something."""
@@ -222,7 +243,8 @@ def steps(these):
     return [(what, x, LOWER.get(what, y), to) if x is not None else ("the way back", *BACK.get(to, ARROW), to) for what, x, y, to in these]
 
 
-def walk(iphone, report):
+def walk(iphone):
+    report = iphone.start()
     print("== the game's own start-up report")
     print("\n".join(line[:200] for line in report.splitlines()[:24]), flush=True)
     w = Walk(iphone)
@@ -243,6 +265,94 @@ def walk(iphone, report):
     return w.wrong + errors(iphone)
 
 
+JOIN = re.compile(r"\[ROOMFIRE\] Join code (\w+)")
+DOWN = re.compile(r"\[ROOMFIRE\] Down: (.*)")
+WAITS = re.compile(r"Hits confirmed by the host: (.*)")
+# Gun Game is over after a few minutes, and has every weapon in both players' hands.
+GUN_GAME = [
+    ("CHANGE MODE", 0.843, 0.375, "modes"),
+    ("GUN GAME", 0.375, 0.610, None),
+    ("USE THIS MODE", 0.866, 0.868, "lobby_two"),
+    ("SHOW SYNC CODE", 0.875, 0.868, "sync_code"),
+    ("DONE", 0.892, 0.500, "lobby_ready"),
+    ("START MATCH", 0.866, 0.868, "match"),
+]
+
+
+def until(found, seconds):
+    """What there is to find, as soon as there is something, or nothing after so many seconds."""
+    t0 = time.time()
+    while not found() and time.time() - t0 < seconds:
+        time.sleep(1)
+    return found()
+
+
+def into(iphone, what, x, name, **given):
+    """From the first start of the game into a room."""
+    iphone.start(**given)
+    w = Walk(iphone)
+    for step in phone.MENUS[:2]:
+        w.go(*step)
+    w.camera()
+    for step in phone.FRIENDS[:2] + [(what, x, 0.562, name)]:
+        w.go(*step)
+    print("the local network:", iphone.finger.do("answer", 8, "Allow", "OK"), flush=True)
+    return w
+
+
+def match(host, guest):
+    """Two phones in one room, until one of them has won."""
+    a = into(host, "HOST A ROOM", 0.255, "lobby")
+    code = until(lambda: JOIN.findall(host.log()), 60)
+    if not code:
+        raise Failed("the host's room has no join code")
+    b = into(guest, "JOIN A ROOM", 0.745, "joined", ROOMFIRE_JOIN=code[-1])
+    walks = a, b
+    for step in GUN_GAME:
+        a.go(*step)
+    time.sleep(5)  # 3, 2, 1
+    for w in walks:
+        w.iphone.mine()
+        w.show("play")
+    fight(host, guest)
+    said = until(lambda: WAITS.findall(guest.log()), 20)
+    print("the guest's hits:", said or "the match is not over", flush=True)
+    if not said:
+        b.wrong.append("the match does not end")
+    if not until(lambda: DOWN.findall(host.log()) == DOWN.findall(guest.log()), 20):
+        b.wrong.append("the two phones tell of different matches")
+    time.sleep(10)
+    for w in walks:
+        w.iphone.mine()
+        w.last = phone.look()
+        w.show("results")
+        files = w.iphone.videos("ROOMFIRE_recap.mp4")
+        if files:
+            w.made("recap", files[0], 900, "phone_recap.mp4")
+        else:
+            w.wrong.append(f"the {w.iphone.name} makes no recap")
+        w.go("BACK TO THE ROOM", 0.866, 0.868, "room_again")
+    return [f"{w.iphone.name}: {what}" for w in walks for what in w.wrong + errors(w.iphone)]
+
+
+def fight(host, guest, most=900):
+    """Whoever was hit last shoots back, once they are in play again, and the match goes on until its end."""
+    t0, shooter, other, n = time.time(), host, guest, 0
+    while not WAITS.search(guest.log()) and time.time() - t0 < most:
+        shooter.press(*phone.FIRE, SIDES, held=1000)
+        for iphone in (host, guest):
+            iphone.alive(None, "in the match")
+        downs = DOWN.findall(host.log())
+        if len(downs) == n:
+            continue
+        n = len(downs)
+        print(f"{time.time() - t0:.0f} s, down: {downs[-1]}", flush=True)
+        if n in (1, 2):
+            for iphone in (host, guest):
+                iphone.picture(f"phone_down_{n}")
+        shooter, other = other, shooter
+
+
 def errors(iphone):
     kinds = {}
     for line in iphone.log().splitlines():
@@ -258,33 +368,40 @@ def show_log(iphone):
         time.sleep(20)  # until the Mac has written its report on it
     for report in sorted(glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/ROOMFIRE*")))[-1:]:
         print("== crash report\n" + iphone.read(report).decode("utf-8", "replace")[:20000])
-    for what, path, most in (("game", LOG, 300), ("finger", iphone.finger.log, 60)):
+    for what, path, most in (("game", iphone.said, 300), ("finger", iphone.finger.log, 60)):
         lines = iphone.read(path).decode("utf-8", "replace").replace("\r", "").splitlines()
-        print(f"== the {what}'s log, {len(lines)} lines\n" + "\n".join(line[:240] for line in lines[-most:]), flush=True)
+        print(f"== the {iphone.name}: the {what}'s log, {len(lines)} lines\n" + "\n".join(line[:240] for line in lines[-most:]), flush=True)
 
 
 def main():
-    os.makedirs(HERE, exist_ok=True)
-    iphone = IPhone(*sys.argv[1:4])
+    shutil.rmtree("iphone", ignore_errors=True)
+    app, built, *udids = sys.argv[1:]
+    iphones = []
     try:
-        wrong = walk(iphone, iphone.start())
+        for udid, name in zip(udids, ("phone",) if len(udids) == 1 else ("host", "guest")):
+            iphones.append(IPhone(app, udid, built, name))
+        wrong = walk(*iphones) if len(iphones) == 1 else match(*iphones)
         if wrong:
             raise Failed("; ".join(wrong))
-        print("\n".join(line[:200] for line in iphone.log().splitlines() if phone.TOLD.search(line)), flush=True)
-        print("OK: the game starts on an iPhone, its menus work, and it can be played")
+        for iphone in iphones:
+            print("\n".join(line[:200] for line in iphone.log().splitlines() if phone.TOLD.search(line)), flush=True)
+        print("OK: the game starts on an iPhone, its menus work, and it can be played" if len(iphones) == 1
+              else "OK: two iPhones play a match against each other")
         return 0
     except Exception as e:  # also a fault of this script: the log is what a run is for
         if not isinstance(e, Failed):
             traceback.print_exc(file=sys.stdout)
-        try:
-            iphone.picture("phone_99_at_the_end")
-        except Exception as none:
-            print("no last picture:", none)
-        show_log(iphone)
+        for iphone in iphones:
+            try:
+                iphone.picture("phone_99_at_the_end")
+            except Exception as none:
+                print("no last picture:", none)
+            show_log(iphone)
         print(f"::error::{e}")
         return 1
     finally:
-        iphone.finger.test.terminate()
+        for iphone in iphones:
+            iphone.finger.test.terminate()
 
 
 if __name__ == "__main__":
