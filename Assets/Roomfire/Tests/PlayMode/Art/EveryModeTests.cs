@@ -103,7 +103,8 @@ namespace Roomfire.Tests.Art
             Put(World(zones[2]));
             yield return Until(() => o.ZoneOwner[1] == Team.Alpha, 8f, "alone in it again, and it does not go on");
             Assert.Greater(_match.ScoreBravo, 0, "a zone that is held scores nothing");
-            Stand(World(zones[0]));
+            Stand(World(zones[0]) + Aside(0.5f)); // past the middle flag
+            Put(World(zones[2]) + Aside(0.5f));
             Face();
             yield return Rewards();
             Rules.ScoreLimit = _match.HostMatch.TeamScore(Team.Alpha) + 5;
@@ -122,11 +123,17 @@ namespace Roomfire.Tests.Art
             Assert.IsFalse(turret.worldBound.Overlaps(Named("btn-reload").worldBound), "a reward lies over RELOAD");
             yield return Press(scan, "ROOM SCAN");
             yield return Until(() => Text("mp-feed-0").Contains("CALLED ROOM SCAN") && !Shown(scan), 3f, "nobody hears of the scan");
+            Picture("mode_scan.png");
+            Look(Along(-1f, 0.5f) + Vector3.up * Eyes);
+            yield return Wait(0.5f);
+            Picture("mode_scan_behind.png");
+            Face();
             yield return Press(over, "OVERCHARGE");
             yield return Until(() => Shown(Named("mp-overcharge")) && !Shown(over), 3f, "nothing shows that shots count for more");
             int before = _match.HostMatch.Get(Them).Deaths;
             yield return Press(turret, "SENTRY");
             yield return Until(() => Text("mp-feed-0").Contains("CALLED A SENTRY") && !Shown(turret), 3f, "nobody hears of the turret");
+            Look(Along(0.45f, 0.5f));
             yield return Wait(1f);
             Picture("mode_rewards.png");
             yield return Until(() => _match.HostMatch.Get(Them).Deaths > before, 20f, "the turret leaves the friend alone");

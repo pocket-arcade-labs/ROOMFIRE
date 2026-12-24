@@ -297,6 +297,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- Room Scan also points at the enemies who are not in the picture: an arrow for each on the side to turn to.
 - Search and Destroy: A and B are near whoever defends the round, also when the sides have changed.
 - In a match the line under the score stands in the middle whatever it says, and the rewards stay clear of RELOAD.
 - Defend the Room: drones no longer break out of a wall in the next room, or of one that a table or a cupboard hides.

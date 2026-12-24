@@ -4992,3 +4992,5 @@ Format: date — decision — why.
        same reason, towards RELOAD, and the sync code stood 2.5 mm off when it came straight after the join code.
      - What changes its size while it is shown is now centred by the layout: `align-self`, or a strip as high as the screen.
      - With one's own flag away, the line no longer says to get home with the other one: it would not count.
+     - Room Scan showed its posts only in the part of the room the phone looked at, and is over after six seconds. Whoever it
+       finds outside the picture now has a mark at the edge, in the danger colour, on the side to turn to.

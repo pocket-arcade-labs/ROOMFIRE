@@ -1276,11 +1276,13 @@ namespace Roomfire.Multiplayer
         /// <summary>How big and strong the mark of a place is that can wait, 0 to 1; what cannot has the biggest, in the danger colour.</summary>
         private const float CanWait = 0.35f;
         private readonly Goal[] _goals = new Goal[Goals.Most];
+        /// <summary>Keys of the marks for whom a Room Scan finds, clear of those of <see cref="Goals"/>.</summary>
+        private const int ScanKey = 1 << 17;
 
         /// <summary>
         /// Which way to turn for the places of the match that want this player (<see cref="Goals"/>) and are not in
-        /// the picture; between two rounds that is their own ring. None while the phone does not know where in the
-        /// room it is.
+        /// the picture; between two rounds that is their own ring. A Room Scan points at everybody it finds: it is over
+        /// before they have looked all round the room. None while the phone does not know where in the room it is.
         /// </summary>
         private void MarkTheWay(in NetPlayerView me)
         {
@@ -1295,6 +1297,9 @@ namespace Roomfire.Multiplayer
                 for (int i = 0; i < n; i++)
                     ways.Point(_goals[i].Key, SharedOrigin.ToWorld(new Vector3(_goals[i].Pos.X, _match.FloorY + Goals.Height, _goals[i].Pos.Z)),
                                _goals[i].Urgent ? 1f : CanWait);
+                if (me.Life == LifeState.Alive && ScanIsFor(me))
+                    for (int id = 0; id < NetSession.MaxPlayers; id++)
+                        if (ScanFinds(id, out var rp)) ways.Point(ScanKey + id, rp.DevicePosition, 1f);
             }
             ways.End(Time.deltaTime);
         }
@@ -1612,19 +1617,24 @@ namespace Roomfire.Multiplayer
             s.Look(found, at, atMe);
         }
 
+        /// <summary>A Room Scan is on, and it is this player's own or one of their side's.</summary>
+        private bool ScanIsFor(in NetPlayerView me) => Time.unscaledTime < _scanUntil &&
+            (_scanOwner == _session.LocalPlayerId || (RulesFor(_match.Mode).Teams && _scanTeam == me.Team && me.Team != Team.None));
+
+        /// <summary>Whether it finds the player with this id: in play, and against whoever called it.</summary>
+        private bool ScanFinds(int id, out RemotePlayer rp) =>
+            _match.Remotes.TryGetValue(id, out rp) && _match.Views.TryGetValue(id, out var v) && v.Life == LifeState.Alive &&
+            id != _scanOwner && !(RulesFor(_match.Mode).Teams && v.Team == _scanTeam);
+
         private void UpdateStreakMarks(in NetPlayerView me)
         {
-            float t = Time.unscaledTime;
             // Room Scan: the activator's side sees every enemy as a post in the enemy colour for a few seconds.
-            bool scanForMe = t < _scanUntil &&
-                (_scanOwner == _session.LocalPlayerId || (RulesFor(_match.Mode).Teams && _scanTeam == me.Team && me.Team != Team.None));
             int n = 0;
-            if (scanForMe)
+            if (ScanIsFor(me))
             {
                 for (int id = 0; id < NetSession.MaxPlayers && n < _scanLines.Length; id++)
                 {
-                    if (!_match.Remotes.TryGetValue(id, out var rp) || !_match.Views.TryGetValue(id, out var v) || v.Life != LifeState.Alive) continue;
-                    if (id == _scanOwner || (RulesFor(_match.Mode).Teams && v.Team == _scanTeam)) continue;
+                    if (!ScanFinds(id, out var rp)) continue;
                     var p = rp.DevicePosition;
                     var floor = SharedOrigin.ToWorld(new Vector3(0f, _match.FloorY, 0f)).y;
                     _lineScratch[0] = new Vector3(p.x, floor, p.z);
