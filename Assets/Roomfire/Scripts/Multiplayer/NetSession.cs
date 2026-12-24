@@ -102,6 +102,8 @@ namespace Roomfire.Multiplayer
         private readonly Dictionary<int, string> _names = new Dictionary<int, string>();
         private readonly Dictionary<int, PlayerFlags> _flags = new Dictionary<int, PlayerFlags>();
         private readonly Dictionary<ulong, (string name, PlayerFlags flags)> _pendingHello = new Dictionary<ulong, (string, PlayerFlags)>();
+        private readonly Dictionary<ulong, (string why, double until)> _turnedAway = new Dictionary<ulong, (string, double)>();
+        private const double GoodbyeSeconds = 3;
         private string _localName;
         private double _nextPing;
         private int _pingsSent;
@@ -211,7 +213,7 @@ namespace Roomfire.Multiplayer
                 foreach (var kv in _playerToClient)
                     if (kv.Key != 0) _nm.DisconnectClient(kv.Value, RoomEnd.HostLeft);
             Close();
-            _clientToPlayer.Clear(); _playerToClient.Clear(); _names.Clear(); _flags.Clear(); _pendingHello.Clear();
+            _clientToPlayer.Clear(); _playerToClient.Clear(); _names.Clear(); _flags.Clear(); _pendingHello.Clear(); _turnedAway.Clear();
             LocalPlayerId = -1;
             IsHost = false;
             MatchLocked = false;
@@ -236,6 +238,11 @@ namespace Roomfire.Multiplayer
 
         // ------------------------------------------------------------------ host: approval and roster
 
+        /// <summary>
+        /// Netcode closes a connection in the moment it sends the reason, which on a poor Wi-Fi is then lost or late, and the
+        /// friend reads that the room cannot be reached. So whoever is turned away is let in as far as to hear why
+        /// (<see cref="NetMsg.Reject"/>), and goes by themselves. Another version may not know that word and is told the old way.
+        /// </summary>
         private void Approve(NetworkManager.ConnectionApprovalRequest req, NetworkManager.ConnectionApprovalResponse res)
         {
             res.CreatePlayerObject = false;
@@ -250,10 +257,11 @@ namespace Roomfire.Multiplayer
                 string name = Sanitize(r.Str());
                 var flags = (PlayerFlags)r.U8();
                 if (version != JoinInfo.ProtocolVersion) { res.Reason = RoomEnd.OtherVersion; return; }
-                if (code != HostInfo.Code) { res.Reason = RoomEnd.WrongCode; return; }
-                if (_names.Count + _pendingHello.Count >= MaxPlayers) { res.Reason = RoomEnd.Full; return; }
-                if (MatchLocked) { res.Reason = RoomEnd.InMatch; return; }
-                _pendingHello[req.ClientNetworkId] = (name, flags);
+                string why = code != HostInfo.Code ? RoomEnd.WrongCode
+                    : _names.Count + _pendingHello.Count >= MaxPlayers ? RoomEnd.Full
+                    : MatchLocked ? RoomEnd.InMatch : null;
+                if (why == null) _pendingHello[req.ClientNetworkId] = (name, flags);
+                else _turnedAway[req.ClientNetworkId] = (why, double.MaxValue);
                 res.Approved = true;
             }
             catch (FormatException)
@@ -268,6 +276,14 @@ namespace Roomfire.Multiplayer
         private void OnClientConnected(ulong clientId)
         {
             if (!IsHost || clientId == _nm.LocalClientId) return;
+            if (_turnedAway.TryGetValue(clientId, out var no))
+            {
+                var r = Begin(NetMsg.Reject);
+                r.Str(no.why, 64);
+                Transmit(clientId, r, true);
+                _turnedAway[clientId] = (no.why, LocalTime + GoodbyeSeconds);
+                return;
+            }
             if (!_pendingHello.TryGetValue(clientId, out var hello)) { _nm.DisconnectClient(clientId, RoomEnd.BadRequest); return; }
             _pendingHello.Remove(clientId);
             int id = 1;
@@ -307,6 +323,7 @@ namespace Roomfire.Multiplayer
                 return;
             }
             _pendingHello.Remove(clientId);
+            _turnedAway.Remove(clientId);
             if (_clientToPlayer.TryGetValue(clientId, out int id))
             {
                 string name = Strike(id);
@@ -314,6 +331,18 @@ namespace Roomfire.Multiplayer
                 w.U8((byte)id);
                 SendToAll(w, true);
                 PlayerLeft?.Invoke(id, name); // last: it can end the match, and the others should know why
+            }
+        }
+
+        /// <summary>Host: whoever heard why they cannot come in, and has not gone.</summary>
+        private void PutOut()
+        {
+            foreach (var kv in _turnedAway)
+            {
+                if (LocalTime < kv.Value.until) continue;
+                _turnedAway.Remove(kv.Key);
+                _nm.DisconnectClient(kv.Key, kv.Value.why);
+                return; // the next one in the next frame
             }
         }
 
@@ -466,6 +495,9 @@ namespace Roomfire.Multiplayer
                     case NetMsg.Welcome when !IsHost:
                         ReadWelcome(ref r);
                         return;
+                    case NetMsg.Reject when !IsHost:
+                        EndSession(r.Str());
+                        return;
                     case NetMsg.Left when !IsHost:
                     {
                         int left = r.U8();
@@ -512,6 +544,7 @@ namespace Roomfire.Multiplayer
                 _pingsSent++;
                 _nextPing = LocalTime + (_pingsSent < 6 ? 0.15 : 1.0);
             }
+            if (_turnedAway.Count > 0) PutOut();
         }
 
         /// <summary>Back from another app or a locked screen: nothing was received there and the clock may have stood still.</summary>

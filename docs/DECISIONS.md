@@ -4872,7 +4872,7 @@ Format: date — decision — why.
      - Every start of the game did the same with its first weapon, so it may have closed the game on a phone now and then.
      - Art that nothing asked for is now loaded directly. Art on its way is waited for: the weapon comes into the hands some
        pictures later (`ViewModelArt.TryAcquire`, `WeaponRig`). A test changes weapons 180 times.
-     - `[tests <name>]` in a commit message runs that one engine test alone (`ci.yml`).
+     - `[tests <name>]` in a commit message runs that one engine test alone (`ci.yml`); `[tests <name> x8]` eight times in a row.
 
 187. **2026-12-24 — The weapon comes with the run.** On the virtual iPhone AIM stuck out behind START NOW: while Defend the
      Room scans, the weapon, its buttons and the plate with health and score lay under the guide's veil. Nothing there could
@@ -4938,9 +4938,12 @@ Format: date — decision — why.
        host: packets take 5 to 25 ms one way, overtake each other, and three in a hundred never arrive. Seven friends join in
        the same moment, a ninth hears that the room is full, nothing gets through for a second and a half, then all move and
        shoot at once.
-     - It passed at the first try. All were in after 0.3 s, nobody was thrown out by the silence, everybody was shown within
-       0.6 cm of where they were (95 of 100 times, 3 cm at most), half the hits had the host's word within 36 ms, nine in ten
-       within 51, all within 98, and the table was the same on all eight. The host sends about 60 kB a second.
+     - All were in after 0.3 s, nobody was thrown out by the silence, everybody was shown within 0.6 cm of where they were (95
+       of 100 times, 3 cm at most), half the hits had the host's word within 36 ms, nine in ten within 51, all within 98, and
+       the table was the same on all eight. The host sends about 60 kB a second.
+     - Found with it, at its second run: Netcode closes a connection in the moment it sends the reason, so the ninth heard
+       CONNECTION LOST, for which the game advises on Wi-Fi settings. Whoever is turned away (full room, old code, Search and
+       Destroy) is now let in as far as to hear why (`NetMsg.Reject`), and goes by themselves; after 3 s the host closes.
      - That Wi-Fi does not sleep; a phone's may, between two packets, and what comes meanwhile waits. While a room is open the
        game now asks Android for its low-latency mode, which is there for games (`RoomNetwork.java`; a permission that Android
        grants without a question, WAKE_LOCK). Android ends it by itself when the screen is off or another app in front. For

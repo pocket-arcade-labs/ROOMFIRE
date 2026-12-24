@@ -79,14 +79,14 @@ jobs:
           key: Library-tests-${{ hashFiles('Packages/packages-lock.json', 'Packages/manifest.json') }}
           restore-keys: Library-tests-
       - id: only
-        name: All of them, or one, named as [tests <its name>] in the commit message
+        name: All of them, or one, named as [tests <its name>] in the commit message; [tests <its name> x8] runs it eight times
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          NAME=$(sed -n 's/.*\[tests \([A-Za-z0-9_.]*\)\].*/\1/p' <<< "$MESSAGE" | head -1)
+          read -r NAME TIMES <<< "$(sed -nE 's/.*\[tests ([A-Za-z0-9_.]+)( x([0-9]+))?\].*/\1 \3/p' <<< "$MESSAGE" | head -1)"
           if [ -n "$NAME" ]; then
             echo "mode=playmode" >> "$GITHUB_OUTPUT"
-            echo "filter=-testFilter $NAME" >> "$GITHUB_OUTPUT"
+            echo "filter=-testFilter $NAME -repeat $(( ${TIMES:-1} - 1 ))" >> "$GITHUB_OUTPUT"
           fi
       - uses: game-ci/unity-test-runner@v4
         env:

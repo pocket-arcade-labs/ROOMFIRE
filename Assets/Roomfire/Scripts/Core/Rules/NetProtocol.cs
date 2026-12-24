@@ -9,7 +9,7 @@ namespace Roomfire.Core
     {
         Hello = 1,      // client -> host
         Welcome = 2,    // host -> client
-        Reject = 3,     // host -> client
+        Reject = 3,     // host -> client: why you cannot come in, in the words of RoomEnd
         Pose = 4,       // client -> host (own), host -> clients (relay, several per message)
         Shot = 5,       // client -> host
         Snapshot = 6,   // host -> clients, match state
@@ -36,15 +36,6 @@ namespace Roomfire.Core
         None = 0,
         /// <summary>The phone can confirm hits with on-device body detection.</summary>
         BodyCheck = 1,
-    }
-
-    public enum RejectReason : byte
-    {
-        None = 0,
-        WrongCode = 1,
-        WrongVersion = 2,
-        Full = 3,
-        MatchRunning = 4,
     }
 
     /// <summary>
