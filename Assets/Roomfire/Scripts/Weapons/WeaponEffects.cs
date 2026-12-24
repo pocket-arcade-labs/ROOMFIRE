@@ -182,7 +182,8 @@ namespace Roomfire.Weapons
         {
             _tracerPending = false;
             if (_tracers != null)
-                for (int i = 0; i < _tracers.Length; i++) _tracers[i].enabled = false;
+                for (int i = 0; i < _tracers.Length; i++)
+                    if (_tracers[i] != null) _tracers[i].enabled = false; // when the app closes they may go first
         }
 
         private void BuildFlash(float scale)

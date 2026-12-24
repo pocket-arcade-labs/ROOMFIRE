@@ -22,6 +22,7 @@ import time
 PACKAGE = "com.pocketarcade.roomfire"
 ACTIVITY = PACKAGE + "/com.unity3d.player.UnityPlayerGameActivity"
 WITHOUT_AR = ("--ez", "roomfire.without_ar", "true")  # GameRoot.AskedToGoWithout
+SHEET = "com.android.intentresolver"
 STARTED = "Boot report after start-up"
 READY = "[ROOMFIRE] Rehearsed"  # everything that may appear in play was drawn once (DECISIONS 165)
 FATAL = re.compile(r"FATAL EXCEPTION|Fatal signal|CHECK failed|Force finishing activity|ANR in ")
@@ -359,10 +360,6 @@ class Walk:
         else:
             time.sleep(15)  # it comes up over the game, and then looks for a picture of the video
             self.show("share_sheet")
-            w, h = size()  # on a wide screen only its upper edge shows; the clip's name and picture are below
-            shell("input", "swipe", str(w // 2), str(int(h * 0.885)), str(w // 2), str(int(h * 0.3)), "1500")
-            time.sleep(10)
-            self.show("share_sheet_open")
             shell("input", "keyevent", "KEYCODE_BACK")
             t0 = time.time()
             while app(front()) != PACKAGE and time.time() - t0 < 60:
@@ -508,6 +505,9 @@ def main():
             raise Failed("the APK does not install")
         shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
         shell("settings", "put", "global", "hide_error_dialogs", "1")  # of the phone's own apps, on a slow machine
+        # The share sheet is one of them. Too slow to answer, it is closed by the phone, and the app under it with it: the
+        # game was gone. The phone does not hurry an app that is set to be debugged.
+        print("share sheet:", shell("am", "set-debug-app", "--persistent", SHEET), shell("settings", "get", "global", "debug_app"), flush=True)
         gpu()
         pid, report = start()
         wrong = walk(pid, report)
