@@ -98,13 +98,13 @@ namespace Roomfire.Tests.UiV2
 
         /// <summary>
         /// Waits past the longest transition (240 ms push) and its fallback, then two more frames: the
-        /// panel's scheduler runs a timer on the first update after it is due, and a cold first frame in CI
-        /// can use up the whole wait (the first test once saw the 160 ms nav lock still shut).
+        /// panel's scheduler runs a timer on the first update after it is due. A cold first frame in CI must
+        /// not use up the whole wait (the first test once saw the 160 ms nav lock still shut), so none counts
+        /// for more than 50 ms.
         /// </summary>
         private static IEnumerator Settle()
         {
-            float until = Time.realtimeSinceStartup + 0.5f;
-            while (Time.realtimeSinceStartup < until) yield return null;
+            for (float left = 0.5f; left > 0f; left -= Mathf.Min(Time.unscaledDeltaTime, 0.05f)) yield return null;
             yield return null;
             yield return null;
         }

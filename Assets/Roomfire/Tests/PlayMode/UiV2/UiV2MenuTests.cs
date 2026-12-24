@@ -86,9 +86,8 @@ namespace Roomfire.Tests.UiV2
 
         private static IEnumerator Settle()
         {
-            // past the screen change (motion and input lock), then a few drawn frames
-            float until = Time.realtimeSinceStartup + 0.7f;
-            while (Time.realtimeSinceStartup < until) yield return null;
+            // past the screen change (motion and input lock), then a few drawn frames; one slow frame is not the whole wait
+            for (float left = 0.7f; left > 0f; left -= Mathf.Min(Time.unscaledDeltaTime, 0.05f)) yield return null;
             for (int i = 0; i < 5; i++) yield return null;
         }
 

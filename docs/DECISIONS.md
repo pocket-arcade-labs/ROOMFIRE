@@ -4534,7 +4534,7 @@ Format: date — decision — why.
        matched. The same APK draws every letter on the newer ones (`swangle`, `lavapipe`). `phone.yml` uses
        `swangle`; the game takes about four minutes to start there instead of one.
      - The emulator gives the game OpenGL ES whatever it is told, so one run does instead of two. The
-       game's Vulkan side is seen on real phones only.
+       game's Vulkan side is seen in the engine tests (192) and on real phones.
      - **The first screen fell into one column beside a camera hole.** Two columns of 50% come out wider than
        their row at some widths, by a rounding, and the second wraps. The question about recording then lay
        below the edge while the only button waited for its answer. The columns take 49.5%, the lobby's
@@ -4872,7 +4872,8 @@ Format: date — decision — why.
      - Every start of the game did the same with its first weapon, so it may have closed the game on a phone now and then.
      - Art that nothing asked for is now loaded directly. Art on its way is waited for: the weapon comes into the hands some
        pictures later (`ViewModelArt.TryAcquire`, `WeaponRig`). A test changes weapons 180 times.
-     - `[tests <name>]` in a commit message runs that one engine test alone (`ci.yml`); `[tests <name> x8]` eight times in a row.
+     - `[tests <name>]` in a commit message runs that one engine test alone (`ci.yml`); `[tests <name> x8]` eight times in a row;
+       with ` vulkan` at the end it draws with Vulkan (192).
 
 187. **2026-12-24 — The weapon comes with the run.** On the virtual iPhone AIM stuck out behind START NOW: while Defend the
      Room scans, the weapon, its buttons and the plate with health and score lay under the guide's veil. Nothing there could
@@ -4954,3 +4955,16 @@ Format: date — decision — why.
        grants without a question, WAKE_LOCK). Android ends it by itself when the screen is off or another app in front. For
        iPhones we know of nothing of the kind.
      - How much of the 80 ms real Wi-Fi takes is for the two phones to tell (docs/playtest/M3-multiplayer.md).
+
+192. **2026-12-24 — The game drawn with Vulkan before a phone does it.** Most Android phones draw with Vulkan. So far nothing
+     here did: the engine tests draw with OpenGL, the virtual Android phone with OpenGL ES, the virtual iPhone with Metal.
+     - `[tests Roomfire vulkan]` in a commit message runs every play test on Mesa's Vulkan driver for processors. The engine
+       passes over a Vulkan device that is a processor and goes back to OpenGL without an error, so a small layer calls it a
+       GPU (`tools/ci/vulkan/`), and `GraphicsTests` fails when Vulkan was asked for and something else draws.
+     - 451 pictures, each held against the one OpenGL drew in the same test: 354 are less than a hundredth of a step in 255
+       apart, and what differs in the others is what moves (dust, sparks, a screen on its way in). Weapons, effects, menus,
+       letters, the match and the frame for the video need nothing for Vulkan. That driver has 1 and 4 samples a pixel and
+       no 2, as some phones do, so the way for those (161) was drawn as well.
+     - One menu test failed and one picture came too early: they waited half a second, and there one frame can take that long.
+       A frame now counts for 50 ms of a wait at most.
+     - What this does not show: a phone's own driver, how fast it is, and the camera's picture, which ARCore draws itself (81).

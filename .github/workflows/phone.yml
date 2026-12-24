@@ -8,7 +8,7 @@ name: Virtual phone
 # Of a store run it opens what Google Play makes of the bundle, and walks as far as a phone without the AR service gets.
 # Android 15 or newer only: the older images' translation from ARM stops at an instruction the engine uses.
 # Not "-gpu swiftshader": it finds no letter's texture and draws grey boxes. The game takes OpenGL ES here,
-# whatever it is told; its Vulkan side is seen on real phones only.
+# whatever it is told; its Vulkan side is seen in the engine tests ([tests Roomfire vulkan], ci.yml).
 on:
   workflow_call:
     inputs:
