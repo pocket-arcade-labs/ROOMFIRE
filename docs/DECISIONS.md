@@ -4891,6 +4891,11 @@ Format: date — decision — why.
        millimetre) and the walls, leave its shots on the wall in the colour the camera sees there, open its holes on
        walls and nowhere else, and hit a drone where the phone points. In a second test a friend's phone reads the sync
        code from the host's screen, and both have to name every place in the room alike (they did, to the millimetre).
+     - Two more tests play the way into a match from both sides, with the screens a player sees. The guest has nothing but
+       the camera: it reads the join code off a friend's phone, connects, reads the sync code, and then sees and hits the
+       friend where they stand. The host puts both bases on the floor that was found (the game refuses the table and a spot
+       too near the first), and who goes down walks through the room to their base and is back in. Both passed at the first
+       try.
      - Found and fixed with it: a wall was measured by the rectangle the phone lays round it, which may stand on its end
        or lie aslant (ARKit since iOS 16, ARCore), so its width and height could be swapped; now by its outline
        (`RoomScanner.Measure`). The Breacher's hole, 1.9 m tall, could open in the side of a table and stand a metre into
@@ -4898,8 +4903,8 @@ Format: date — decision — why.
        over `forceRenderingOff`, so every surface found after the scan, and all of them in Cam Mode and matches, went
        through the transparent pass in clear.
      - Low furniture stays a wall for the small drones: they break out of the side of a cupboard as well.
-     - `room_scan.png`, `room_marks.png` and `room_breach.png` in the log of every test run show the scan's marks, bullet
-       holes and a breach in that room.
+     - The log of every test run holds pictures of it: `room_scan.png`, `room_marks.png` (bullet holes), `room_breach.png`,
+       `room_join.png`, `room_bases.png`, `room_match.png` and `room_back.png`.
      - It says nothing of real sensors: how fast a phone finds a plain white wall, the camera's light, drift and heat
        still need the two phones in one room (docs/playtest).
      - For whoever changes it: the simulation puts its room on layer 30, which here is the weapon's, so the test gives it
