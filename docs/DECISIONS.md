@@ -4812,5 +4812,4 @@ Format: date — decision — why.
        right while a game is filmed. A recap or another version of a clip has the time: there they wait, for up to two seconds,
        as on Android. The sound of what is written is handed over while the next picture waits, so neither waits for the other.
      - Seen in the walk's pictures: the texts of the screen behind showed faintly through the share screen and the results. Both
-       stand on a solid colour now. The share buttons stand three in a row from the left; two or five of them left a gap in the
-       middle.
+       stand on a solid colour now. The rows of share buttons fill their column; two or five of them left a gap in the middle.

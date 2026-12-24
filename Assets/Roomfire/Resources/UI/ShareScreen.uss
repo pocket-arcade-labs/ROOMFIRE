@@ -34,13 +34,16 @@
 }
 .rf-share__option--second { margin-left: var(--rf-space-2); }
 .rf-share__option--on { background-color: var(--rf-ink); border-color: var(--rf-ink); color: var(--rf-on-accent); }
-/* Three in a row, from the left: how many there are depends on the apps on the phone. */
+/* How many there are depends on the apps on the phone: rows of three, four of them in pairs, and each row fills the
+   column. The basis leaves room, as every edge moves to a whole pixel. */
 .rf-share__targets { flex-direction: row; flex-wrap: wrap; margin-right: -16px; flex-shrink: 0; }
+.rf-share__targets > .rf-share__target { flex-grow: 1; flex-basis: 28%; margin-right: var(--rf-space-2); }
+.rf-share__targets--pairs > .rf-share__target { flex-basis: 40%; }
 .rf-share__target {
-    flex-shrink: 0; width: 202.6px; min-height: var(--rf-touch-min); margin: 0 var(--rf-space-2) var(--rf-space-2) 0;
+    flex-shrink: 0; min-height: var(--rf-touch-min); margin: 0 0 var(--rf-space-2) 0;
     -unity-font: var(--rf-font-semibold); font-size: var(--rf-type-caption); color: var(--rf-ink); letter-spacing: 1px;
     background-color: var(--rf-plate); border-width: 2px; border-color: var(--rf-stroke-line); border-radius: var(--rf-radius);
 }
 .rf-share__target--primary { background-color: var(--rf-accent); border-color: var(--rf-accent); color: var(--rf-on-accent); }
-.rf-share__target--wide { width: 100%; margin-right: 0; }
+.rf-share__target--wide { width: 100%; }
 .rf-share__note { -unity-font: var(--rf-font-medium); font-size: var(--rf-type-caption); color: var(--rf-ink-dim); -unity-text-align: middle-center; min-height: 32px; }

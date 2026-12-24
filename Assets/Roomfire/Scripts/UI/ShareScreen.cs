@@ -310,9 +310,15 @@ namespace Roomfire.UI
             _targets.RemoveFromClassList("rf-hidden");
             _raw.EnableInClassList("rf-hidden", string.IsNullOrEmpty(rawMatchPath));
 
+            int shown = 0;
             foreach (var child in _targets.Children())
                 if (child.userData is ShareTarget t)
-                    child.EnableInClassList("rf-hidden", !ShareService.IsAvailable(t));
+                {
+                    bool there = ShareService.IsAvailable(t);
+                    child.EnableInClassList("rf-hidden", !there);
+                    if (there) shown++;
+                }
+            _targets.EnableInClassList("rf-share__targets--pairs", shown == 4);
 
             _options.EnableInClassList("rf-hidden", versions == null);
             _blur.EnableInClassList("rf-hidden", !FaceFinder.Available);

@@ -197,6 +197,12 @@ namespace Roomfire.Tests.UiV2
                     Find("share-blur").AddToClassList("rf-share__option--on");
                     Text("share-note", "Check the preview: a face can be missed");
                     break;
+                case "sharefive": // as most phones have it: one app less, and no full match kept
+                    Layer("UI/ShareScreen", veil);
+                    Find("share-rendering").style.display = DisplayStyle.None;
+                    Find("share-tiktok").style.display = DisplayStyle.None;
+                    Find("share-raw").style.display = DisplayStyle.None;
+                    break;
             }
         }
 
@@ -229,7 +235,7 @@ namespace Roomfire.Tests.UiV2
                 foreach (var size in UiV2SnapshotTests.Sizes)
                 {
                     yield return Open(size);
-                    foreach (var id in new[] { "match", "count", "objective", "dead", "out", "marker", "code", "cam", "pve", "pvescan", "pveover", "share" })
+                    foreach (var id in new[] { "match", "count", "objective", "dead", "out", "marker", "code", "cam", "pve", "pvescan", "pveover", "share", "sharefive" })
                     {
                         _root.Clear();
                         Build(id);
@@ -268,6 +274,12 @@ namespace Roomfire.Tests.UiV2
             {
                 float wide = title.MeasureTextSize(title.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
                 if (wide > title.contentRect.width + 1f) defects.Add(file + ": the card's title is " + wide.ToString("0") + " wide in " + title.contentRect.width.ToString("0"));
+            }
+            var more = _root.Q("share-more");
+            if (more != null)
+            {
+                float off = Mathf.Abs(more.worldBound.xMax - _root.Q("share-options").worldBound.xMax);
+                if (off > 1.5f) defects.Add(file + ": the last row of share buttons ends " + off.ToString("0") + " beside the column's edge");
             }
             var panel = _root.worldBound;
             for (int i = 0; i < boxes.Count; i++)
