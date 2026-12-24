@@ -10,6 +10,7 @@ using Roomfire.Core;
 using Roomfire.Enemies;
 using Roomfire.Multiplayer;
 using Roomfire.UI.V2;
+using Roomfire.Weapons;
 using Unity.XR.CoreUtils;
 using UnityEditor;
 using UnityEngine;
@@ -313,8 +314,10 @@ namespace Roomfire.Tests.Art
             Assert.Greater(scan.ScanTimeLeft, 0f, "the scan only ended because its time was up");
             yield return Until(() => _root.Pve.IsPlaying, 10f, "the run does not start");
             yield return InPlay();
+            yield return Until(() => !_root.Rehearsal.Running, 30f, "the rehearsal does not end");
+            yield return ShotsAtTheBlueWall();
 
-            // The first drone comes out of a wall that was found.
+            // A drone comes out of a wall that was found.
             WallBreach opens = null;
             for (double end = Time.realtimeSinceStartupAsDouble + 60.0; opens == null || opens.IsOpening; )
             {
@@ -360,7 +363,6 @@ namespace Roomfire.Tests.Art
                     Assert.IsTrue(OnWall(BreachSize.Breacher, at, way * Vector3.forward), "the big hole is in the table");
 
             // And the drones are hit where the phone points.
-            yield return Until(() => !_root.Rehearsal.Running, 30f, "the rehearsal does not end");
             Hold(true);
             Enemy target = null;
             for (double end = Time.realtimeSinceStartupAsDouble + 60.0; target == null || target.IsAlive; )
@@ -376,6 +378,47 @@ namespace Roomfire.Tests.Art
             yield return LeaveByMenu();
             yield return At(RfMenu.Home);
             NoFaults();
+        }
+
+        /// <summary>Shots stay where the phone points, on the wall that was found, in the colour that its camera sees there.</summary>
+        private IEnumerator ShotsAtTheBlueWall()
+        {
+            var scan = _root.Scanner;
+            int blue = -1;
+            for (double end = Time.realtimeSinceStartupAsDouble + 20.0; blue < 0; blue = scan.Walls.FindIndex(w => w.Normal.x < -0.9f))
+            {
+                if (Time.realtimeSinceStartupAsDouble > end) Fail("the wall on the right is not found");
+                Point(Quaternion.Euler(10f, 80f + 10f * Mathf.Sin(4f * Time.time), 0f));
+                yield return null;
+            }
+            Vector3 at = scan.Walls[blue].Center;
+            for (float t = 0f; t < 0.3f; t += Time.deltaTime)
+            {
+                LookAt(at);
+                yield return null;
+            }
+            var met = new List<RaycastHit>();
+            Action<RaycastHit, Vector3> meets = (hit, way) => { if (hit.collider.gameObject.layer == Layers.Room) met.Add(hit); };
+            Gun.Impact += meets;
+            Hold(true);
+            for (double end = Time.realtimeSinceStartupAsDouble + 20.0; met.Count < 4; )
+            {
+                if (Time.realtimeSinceStartupAsDouble > end) Fail("the shots do not meet the wall");
+                LookAt(at);
+                yield return null;
+            }
+            Hold(false);
+            Gun.Impact -= meets;
+            foreach (var hit in met)
+            {
+                Assert.IsTrue(OnWall("the shot at " + InRoom(hit.point).ToString("0.00"), hit.point, hit.normal, new Rect(), 0.02f), "the shot is in the table");
+                Assert.Less(Vector3.Distance(hit.point, at), 0.4f, "the shot is not where the phone points");
+            }
+            Assert.GreaterOrEqual(ImpactDecals.Instance.Count, met.Count, "the shots leave no marks");
+            Vector3 seen = _root.Effects.Colour.Centre;
+            Debug.Log("[room] the blue wall is " + seen.ToString("0.000") + " to the game, white is " + _root.Effects.Colour.White.ToString("0.000"));
+            Assert.Greater(seen.z, seen.x * 1.3f, "the marks do not have the colour of the wall they are on");
+            Picture("room_marks.png");
         }
 
         /// <summary>

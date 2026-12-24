@@ -8,8 +8,11 @@ two clear walls. Note device, OS, build, room size and lighting.
 - [ ] START NOW works with only a floor; drones then climb out of the floor 2–3 m
       ahead, never behind a real wall.
 - [ ] Scan grid disappears when the run starts; shots still leave marks on walls.
+- [ ] Drones come out of the walls as they stand: no hole beside a wall, above it or in the air.
 
 ## Enemies and breaches
+- [ ] The big drone (wave 4 on) breaks through a wall as tall as its hole once such a wall was found, not through
+      the side of a low cupboard; small ones may.
 - [ ] The wall cracks for 0.75 s, then a hole opens at a believable height and the
       drone comes out of it. The hole stays on its wall while you walk round it.
 - [ ] No black patch, seam or flicker round the hole; its light and plaster fit the

@@ -12,8 +12,8 @@ over local Wi-Fi.
 | Milestone | Scope | State |
 |---|---|---|
 | 1 Cam Mode | camera, FP weapon, recoil/flash/shells, haptics, audio, HUD, 16:9 clips with a 9:16 export | in code, an early build tried on a phone |
-| 2 Defend the Room | planes, drones breaking through the walls, 3 enemies, waves, decals | in code, not yet played on a phone |
-| 3 Same-room multiplayer | QR join, image-tracked origin, 8 players, 7 modes | in code, played together in the engine, waits for a two-phone test |
+| 2 Defend the Room | planes, drones breaking through the walls, 3 enemies, waves, decals | in code, played in a simulated room in the engine, waits for a phone |
+| 3 Same-room multiplayer | QR join, image-tracked origin, 8 players, 7 modes | in code, a whole match played by two virtual iPhones, waits for a two-phone test |
 | 4 Progression | 6 weapon classes, XP, scoring, killstreaks, scoreboard | in code, all six weapons rebuilt after the real types |
 
 Spec: [docs/ROOMFIRE-spec.md](docs/ROOMFIRE-spec.md) ·
