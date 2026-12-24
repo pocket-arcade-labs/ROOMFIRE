@@ -89,15 +89,10 @@ jobs:
             echo "filter=-testFilter $NAME -repeat $(( 10#$TIMES > 1 ? 10#$TIMES - 1 : 0 )) ${VULKAN:+-force-vulkan}" >> "$GITHUB_OUTPUT"
             echo "vulkan=$VULKAN" >> "$GITHUB_OUTPUT"
           fi
-      # Most Android phones draw with Vulkan, these tests with OpenGL. Here a processor does what the phone's GPU would.
-      - name: An engine that can draw with Vulkan
+      # Most Android phones draw with Vulkan, these tests with OpenGL (DECISIONS 192).
+      - name: An engine that can draw with Vulkan on a processor
         if: steps.only.outputs.vulkan
-        run: |
-          docker build -t unity-vulkan - <<'EOF'
-          FROM unityci/editor:ubuntu-6000.3.30f1-linux-il2cpp-4
-          RUN apt-get update && apt-get install -y --no-install-recommends mesa-vulkan-drivers vulkan-tools
-          EOF
-          docker run --rm unity-vulkan vulkaninfo --summary
+        run: docker build -t unity-vulkan --build-arg ENGINE=unityci/editor:ubuntu-6000.3.30f1-linux-il2cpp-4 tools/ci/vulkan
       - uses: game-ci/unity-test-runner@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}

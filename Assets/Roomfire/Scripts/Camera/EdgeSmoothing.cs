@@ -26,7 +26,7 @@ namespace Roomfire.CameraRig
         {
             _chosen = false;
             RenderPipelineManager.beginContextRendering -= BeforeFrame;
-            if (Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer)
+            if (Application.isMobilePlatform || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Vulkan) // the latter in tests
                 RenderPipelineManager.beginContextRendering += BeforeFrame;
         }
 
