@@ -94,6 +94,28 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void ATagThatTheOthersTakeBackIsNoGoodNewsForWhoeverIsNear()
+        {
+            _o.Mode = GameModeKind.KillConfirmed;
+            var here = new V3(1f, 0f, 1f);
+            _o.Tags.Add(new TagView { Id = 1, VictimTeam = Team.Bravo, Pos = here });
+            _alpha.Next(_o, 0, 0, Team.Alpha, here);
+            _bravo.Next(_o, 0, 0, Team.Bravo, null);
+            _o.Tags.Clear();
+            Assert.That(_alpha.Next(_o, 0, 0, Team.Alpha, here), Is.EqualTo(MatchNews.None), "beside it, but a moment late");
+            Assert.That(_bravo.Next(_o, 0, 0, Team.Bravo, null), Is.EqualTo(MatchNews.None), "who lies there picks up nothing");
+        }
+
+        [Test]
+        public void WhoeverComesInLateHearsNothingOfThePointsBefore()
+        {
+            _o.Mode = GameModeKind.CaptureTheFlag;
+            Assert.That(_bravo.Next(_o, 2, 1, Team.None, Far), Is.EqualTo(MatchNews.None), "no side yet");
+            Assert.That(_bravo.Next(_o, 2, 1, Team.Bravo, Far), Is.EqualTo(MatchNews.None), "and now there is one");
+            Assert.That(_bravo.Next(_o, 2, 2, Team.Bravo, Far), Is.EqualTo(MatchNews.Good), "the first point after that");
+        }
+
+        [Test]
         public void TheChargeAndTheRoundAndWhoWonIt()
         {
             _o.Mode = GameModeKind.SearchAndDestroy;

@@ -30,8 +30,11 @@ namespace Roomfire.Core
             Point = None;
         }
 
-        /// <summary>Good or bad news for <paramref name="mine"/> since the last call, or none; <paramref name="feet"/> is where the player stands (shared space).</summary>
-        public int Next(ObjectiveState o, int alpha, int bravo, Team mine, V3 feet)
+        /// <summary>
+        /// Good or bad news for <paramref name="mine"/> since the last call, or none; <paramref name="feet"/> is where the
+        /// player stands (shared space), null while they are out and can pick up nothing.
+        /// </summary>
+        public int Next(ObjectiveState o, int alpha, int bravo, Team mine, V3? feet)
         {
             int ours = mine == Team.Bravo ? bravo : alpha, theirs = mine == Team.Bravo ? alpha : bravo;
             bool good = false, bad = false;
@@ -65,9 +68,9 @@ namespace Roomfire.Core
                         }
                         break;
                     case GameModeKind.KillConfirmed:
-                        // Whoever picks one up hears it, also their own side's, which gives no point.
-                        for (int i = 0; i < _tags.Count && !good; i++)
-                            good = Gone(o, _tags[i].Id) && Near(_tags[i].Pos, feet);
+                        // One of the others' is a point for whoever's side it was. One of their own side's is none: whoever picks it up hears it.
+                        for (int i = 0; feet.HasValue && i < _tags.Count && !good; i++)
+                            good = _tags[i].VictimTeam == mine && Gone(o, _tags[i].Id) && Near(_tags[i].Pos, feet.Value);
                         break;
                     case GameModeKind.SearchAndDestroy:
                         if (!o.Planted || _planted) break;
@@ -76,7 +79,7 @@ namespace Roomfire.Core
                         break;
                 }
             }
-            _known = true;
+            _known = mine != Team.None; // whoever comes in late has no side yet, and the scores are not told apart
             _ours = ours;
             _theirs = theirs;
             _planted = o.Planted;

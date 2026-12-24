@@ -1444,7 +1444,9 @@ namespace Roomfire.Multiplayer
             if (_counting) _news.Reset();
             else
             {
-                int news = _news.Next(o, _match.ScoreAlpha, _match.ScoreBravo, me.Team, SharedOrigin.ToV3(SharedOrigin.ToShared(_rig.WorldCamera.transform.position)));
+                V3? feet = null;
+                if (me.Life == LifeState.Alive) feet = SharedOrigin.ToV3(SharedOrigin.ToShared(_rig.WorldCamera.transform.position));
+                int news = _news.Next(o, _match.ScoreAlpha, _match.ScoreBravo, me.Team, feet);
                 if (news != MatchNews.None) UiFeedback.Play(news > 0 ? UiCues.NewsGood : UiCues.NewsBad);
             }
 
@@ -1630,9 +1632,9 @@ namespace Roomfire.Multiplayer
         private bool ScanIsFor(in NetPlayerView me) => Time.unscaledTime < _scanUntil &&
             (_scanOwner == _session.LocalPlayerId || (RulesFor(_match.Mode).Teams && _scanTeam == me.Team && me.Team != Team.None));
 
-        /// <summary>Whether it finds the player with this id: in play, and against whoever called it.</summary>
+        /// <summary>Whether it finds the player with this id: in play, somewhere this phone knows, and against whoever called it.</summary>
         private bool ScanFinds(int id, out RemotePlayer rp) =>
-            _match.Remotes.TryGetValue(id, out rp) && _match.Views.TryGetValue(id, out var v) && v.Life == LifeState.Alive &&
+            _match.Remotes.TryGetValue(id, out rp) && rp.Tracked && _match.Views.TryGetValue(id, out var v) && v.Life == LifeState.Alive &&
             id != _scanOwner && !(RulesFor(_match.Mode).Teams && v.Team == _scanTeam);
 
         private void UpdateStreakMarks(in NetPlayerView me)
