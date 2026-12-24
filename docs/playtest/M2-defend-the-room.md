@@ -4,7 +4,12 @@ Two real devices (iPhone 12 class, Pixel 6 class), indoor room with at least
 two clear walls. Note device, OS, build, room size and lighting.
 
 ## Scan
-- [ ] Floor and two walls are found within 20 s in a normal room; checks turn on.
+- [ ] Floor and two walls are found within 20 s in a normal room; checks turn on. Write down how long each took, and
+      whether a wall was plain white.
+- [ ] The room is seen clearly above the bar, and the found surfaces with their grid.
+- [ ] In the dark, or with a hand over the camera: the bar says what is wrong within a second or two, START NOW is off and no run
+      starts. With light again the scan goes on by itself. (An iPhone cannot tell the dark from an empty wall and names both.)
+- [ ] Light off in the middle of a run, and in Cam Mode: a note says why the room is lost, and again every ten seconds.
 - [ ] START NOW works with only a floor; drones then climb out of the floor 2–3 m
       ahead, never behind a real wall.
 - [ ] Scan grid disappears when the run starts; shots still leave marks on walls.

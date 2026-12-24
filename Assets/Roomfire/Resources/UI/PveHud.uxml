@@ -28,16 +28,21 @@
 
         <ui:Label name="pve-banner" text="" class="rf-pve__banner rf-glyph rf-hidden" picking-mode="Ignore" />
 
+        <!-- One low bar: the rest of the picture is the room that the player points the phone at. -->
         <ui:VisualElement name="pve-scan" class="rf-overlay rf-pve__scan rf-hidden" picking-mode="Ignore">
-            <ui:VisualElement class="rf-measure" picking-mode="Ignore">
-                <ui:Label text="SCAN THE ROOM" class="rf-title" />
-                <ui:Label text="Point the camera at the floor, then slowly at two walls. Keep walking space clear." class="rf-label" />
-                <ui:VisualElement class="rf-pve__checks">
-                    <ui:Label name="pve-scan-floor" text="FLOOR 0 / 1" class="rf-pve__check" />
-                    <ui:Label name="pve-scan-walls" text="WALLS 0 / 2" class="rf-pve__check" />
+            <ui:VisualElement name="pve-scan-bar" class="rf-plate rf-pve__scan-bar" picking-mode="Ignore">
+                <ui:VisualElement class="rf-pve__scan-row" picking-mode="Ignore">
+                    <ui:VisualElement name="pve-scan-words" class="rf-pve__scan-words" picking-mode="Ignore">
+                        <ui:VisualElement class="rf-pve__checks" picking-mode="Ignore">
+                            <ui:Label text="SCAN THE ROOM" class="rf-title rf-pve__scan-title" picking-mode="Ignore" />
+                            <ui:Label name="pve-scan-floor" text="FLOOR 0 / 1" class="rf-pve__check" picking-mode="Ignore" />
+                            <ui:Label name="pve-scan-walls" text="WALLS 0 / 2" class="rf-pve__check" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label name="pve-scan-text" text="" class="rf-label rf-pve__scan-text" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Button name="pve-scan-start" text="START NOW" class="rf-cta rf-cta--secondary rf-pve__scan-start" />
                 </ui:VisualElement>
-                <ui:VisualElement class="rf-pve__progress"><ui:VisualElement name="pve-scan-fill" class="rf-pve__progress-fill" /></ui:VisualElement>
-                <ui:Button name="pve-scan-start" text="START NOW" class="rf-cta rf-cta--secondary" />
+                <ui:VisualElement class="rf-pve__progress" picking-mode="Ignore"><ui:VisualElement name="pve-scan-fill" class="rf-pve__progress-fill" picking-mode="Ignore" /></ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 

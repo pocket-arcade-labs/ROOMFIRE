@@ -58,6 +58,25 @@ namespace Roomfire.CameraRig
         public RoomSense Sense { get; } = new RoomSense();
         /// <summary>It knows this moment, not from a guess (<see cref="RoomSense.GraceSeconds"/>).</summary>
         public bool SeesRoom => !SessionStarted || ARSession.state == ARSessionState.SessionTracking;
+        /// <summary>It has found the room and not lost it again: the ground a mode can start on.</summary>
+        public bool KnowsRoom => !SessionStarted || (Sense.Found && !Sense.Lost);
+
+        /// <summary>What keeps this phone from knowing where in the room it is, as far as it says.</summary>
+        public RoomTrouble Trouble
+        {
+            get
+            {
+                if (SeesRoom) return RoomTrouble.None;
+                switch (Why)
+                {
+                    case NotTrackingReason.InsufficientLight: return RoomTrouble.Dark;
+                    case NotTrackingReason.ExcessiveMotion: return RoomTrouble.Fast;
+                    case NotTrackingReason.InsufficientFeatures: return RoomTrouble.Plain;
+                    case NotTrackingReason.CameraUnavailable: return RoomTrouble.NoCamera;
+                    default: return RoomTrouble.Unknown;
+                }
+            }
+        }
 
         /// <summary>
         /// The session that was asked for did not start: Google's AR service is missing and was not installed, or this phone

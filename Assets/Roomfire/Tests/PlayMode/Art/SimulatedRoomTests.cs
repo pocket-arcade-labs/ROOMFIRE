@@ -9,6 +9,7 @@ using Roomfire.CameraRig;
 using Roomfire.Core;
 using Roomfire.Enemies;
 using Roomfire.Multiplayer;
+using Roomfire.UI;
 using Roomfire.UI.V2;
 using Roomfire.Weapons;
 using Unity.XR.CoreUtils;
@@ -353,6 +354,7 @@ namespace Roomfire.Tests.Art
             yield return Taken();
             var scan = _root.Scanner;
             Assert.IsTrue(scan.IsScanning, "the room is not scanned");
+            Assert.AreEqual(RoomWords.Of(ScanStep.Floor), Text("pve-scan-text"), "what the screen asks for first");
 
             // The phone is held as the screen asks: at the floor until that is found, at two walls, and then it is turned.
             for (float t = 0f; scan.IsScanning && !scan.HasFloor; t += Time.deltaTime)
@@ -370,6 +372,8 @@ namespace Roomfire.Tests.Art
                 Point(Quaternion.Euler(25f, 35f + 4f * Mathf.Sin(4f * t), 0f));
                 yield return null;
             }
+            Assert.AreEqual(RoomWords.Of(ScanStep.Walls), Text("pve-scan-text"), "what the screen asks for once there is a floor");
+            Assert.IsTrue(Named("pve-scan-start").enabledSelf, "START NOW is off on a phone that knows where it is");
             Picture("room_scan.png");
             scan.enabled = true;
             while (scan.IsScanning)
@@ -378,7 +382,7 @@ namespace Roomfire.Tests.Art
                 yield return null;
             }
             Assert.IsTrue(scan.HasFloor, "the scan ended without a floor");
-            Assert.GreaterOrEqual(scan.Walls.Count, RoomScanner.WallsWanted, "the scan ended without its walls");
+            Assert.GreaterOrEqual(scan.Walls.Count, RoomScan.WallsWanted, "the scan ended without its walls");
             Assert.Greater(scan.ScanTimeLeft, 0f, "the scan only ended because its time was up");
             yield return Until(() => _root.Pve.IsPlaying, 10f, "the run does not start");
             yield return InPlay();
@@ -478,7 +482,7 @@ namespace Roomfire.Tests.Art
             yield return At(RfMenu.Home);
             yield return Press(Labelled("home.friends"), "PLAY WITH FRIENDS");
             yield return At(RfMenu.Friends);
-            yield return Until(() => { Turn(); return scan.HasFloor && scan.Walls.Count >= RoomScanner.WallsWanted; }, 30f, "the room is not found again with friends");
+            yield return Until(() => { Turn(); return scan.HasFloor && scan.Walls.Count >= RoomScan.WallsWanted; }, 30f, "the room is not found again with friends");
             NoFaults();
         }
 

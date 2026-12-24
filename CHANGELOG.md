@@ -6,6 +6,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- A phone that does not find the room, or loses it, says why and what helps: more light, slower, or something with corners
+  in the picture.
 - A match with friends shows which way to turn for what is out of sight: the zone, flag, tags or site that
   counts for you now, and your ring when you have to walk back to it. Red means the other side is at it.
 - Defend the Room shows which way to turn for a drone that is out of sight: a small mark at the edge of the
@@ -435,6 +437,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - A Breacher standing still could lose a leg for a frame.
 
 ### Changed
+- While Defend the Room scans, you see your room clearly above one low bar. It asks for the floor first and then for
+  walls, and no run starts on a phone that does not know yet where it is.
 - Weapons look like metal in the hand, no longer like black cut-outs: the game lights them
   as real rooms do, with windows and lamps that show in the steel. Drones, the turret and
   everything else in the room share that light.

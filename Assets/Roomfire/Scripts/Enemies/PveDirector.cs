@@ -194,7 +194,7 @@ namespace Roomfire.Enemies
 
             if (_run.Phase == PvePhase.Idle)
             {
-                _hud.SetScan(_scanner.HasFloor, _scanner.Walls.Count, _scanner.ScanProgress);
+                _hud.SetScan(_scanner.ScanStep, _rig.KnowsRoom, _scanner.HasFloor, _scanner.Walls.Count, _scanner.ScanProgress);
                 if (_scanner.IsReady) BeginRun();
                 return;
             }

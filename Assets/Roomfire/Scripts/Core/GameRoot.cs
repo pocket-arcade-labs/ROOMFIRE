@@ -592,15 +592,19 @@ namespace Roomfire
             var recorder = PostMatch != null ? PostMatch.Recorder : null;
             Hud.SetMatchRecording(recorder != null && recorder.IsRecording);
             if (recorder != null) recorder.Covered(covered);
-            // A match has its own line for this, under the score.
-            bool lost = (_filming || (Pve != null && Pve.IsPlaying)) && Rig.Sense.Found && Rig.Sense.Lost;
-            if (lost && !_lost) Hud.ShowToast("Lost the room. Look around slowly.", 4f);
-            _lost = lost;
+            // A match has its own line for this, under the score. A phone that has yet to find the room gets some time for it.
+            bool lost = (_filming || (Pve != null && Pve.IsPlaying)) && (Rig.Sense.Found ? Rig.Sense.Lost : Rig.Sense.ForLong);
+            if (!lost) _nextLost = 0f;
+            else if (Time.unscaledTime >= _nextLost)
+            {
+                Hud.ShowToast(RoomWords.Lost(Rig.Trouble), 4f);
+                _nextLost = Time.unscaledTime + 10f; // and again for as long as it lasts
+            }
             // Nobody shares a place with this phone, so after looking for the old room in vain it starts in a new one.
             if (Rig != null && Rig.Sense.ForLong && !SharedOrigin.Anchored && Rig.GiveUpOldRoom() && Effects != null) Effects.Clear();
         }
 
-        private bool _lost;
+        private float _nextLost;
 
         private void OnDestroy()
         {

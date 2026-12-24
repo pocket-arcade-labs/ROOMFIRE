@@ -4914,3 +4914,18 @@ Format: date — decision — why.
        still need the two phones in one room (docs/playtest).
      - For whoever changes it: the simulation puts its room on layer 30, which here is the weapon's, so the test gives it
        another; the build machine has no window, so the test says itself where the phone is.
+
+190. **2026-12-24 — The scan shows the room, and says what keeps it.** Seen in the pictures of the simulated room: while
+     Defend the Room asked the player to look at the floor and at walls, a veil halved the light of the camera's picture and
+     the guide lay over the lower half, where the floor is.
+     - No veil any more. One bar at the bottom holds the words, the count and START NOW; the found surfaces with their grid
+       are seen above it (`PveHud.uxml`).
+     - It asks for one thing at a time: the floor, with the phone moved from side to side (a phone measures depth from its own
+       movement, not from being turned), then two walls, with what is found fastest.
+     - A phone that does not find the room says why, where its system does (`ArRig.Trouble`): too dark, too fast, too little to
+       see, camera taken. Nothing told the player before. Apple's does not tell the dark from an empty wall, so the words for
+       the wall name the light as well.
+     - The 20 seconds after which a run starts by itself count only while the phone knows where it is, and START NOW is off
+       until then (`RoomScan`, with tests). Before, a run began in the dark as well, with drones that stick to the screen.
+     - The note in Cam Mode and during a run names the dark too, comes also when the room was never found, and comes again every
+       ten seconds for as long as it lasts. A match says it in its own line, and so do both screens of the sync code.

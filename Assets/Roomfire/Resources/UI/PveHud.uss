@@ -28,16 +28,23 @@
 
 /* While the room is scanned nothing counts yet. */
 .rf-pve--scan .rf-pve__top { display: none; }
-.rf-pve__scan { justify-content: flex-end; padding-bottom: var(--rf-space-8); }
-.rf-pve__scan > .rf-measure { max-width: 1280px; }
-.rf-pve__checks { flex-direction: row; margin-bottom: var(--rf-space-2); }
+.rf-pve__scan { justify-content: flex-end; padding: var(--rf-space-3); }
+.rf-pve__scan-bar { width: 100%; max-width: 1480px; align-self: center; padding: var(--rf-space-3); }
+.rf-pve__scan-row { flex-direction: row; align-items: center; }
+.rf-pve__scan-words { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin-right: var(--rf-space-4); }
+.rf-overlay .rf-pve__scan-title { margin-bottom: 0; margin-right: var(--rf-space-3); }
+/* Two lines high also with one, so the bar stands still while its words change. */
+.rf-overlay .rf-pve__scan-text { min-height: 84px; margin-bottom: 0; color: var(--rf-ink); }
+.rf-pve__scan--trouble .rf-pve__scan-text { color: var(--rf-accent); }
+.rf-pve__scan-start { width: 340px; margin-top: 0; }
+.rf-pve__checks { flex-direction: row; align-items: center; margin-bottom: 12px; }
 .rf-pve__check {
     font-size: var(--rf-type-caption); -unity-font: var(--rf-font-semibold); color: var(--rf-ink-dim);
     border-width: 1px; border-color: var(--rf-hairline); border-radius: var(--rf-radius);
     padding: 8px 16px; margin-right: var(--rf-space-1); letter-spacing: 1px;
 }
 .rf-pve__check--done { color: var(--rf-ink); border-color: var(--rf-ok); }
-.rf-pve__progress { height: 6px; background-color: var(--rf-track); margin-bottom: var(--rf-space-3); }
+.rf-pve__progress { height: 6px; background-color: var(--rf-track); margin-top: var(--rf-space-2); }
 .rf-pve__progress-fill { height: 6px; width: 0; background-color: var(--rf-ink); }
 
 .rf-pve__stats { flex-direction: row; justify-content: flex-start; margin-bottom: var(--rf-space-3); }

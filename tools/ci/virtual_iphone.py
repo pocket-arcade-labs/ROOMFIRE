@@ -32,7 +32,7 @@ SIDES = (47 / 844, 47 / 844)
 phone.FIRE = (0.944, 0.818)
 # It draws nearly thirty frames a second. The answer to a press is there at once, and drones make short work of a player who waits.
 phone.MOVING = 3
-LOWER = {"START NOW": 0.804}
+LOWER = {"START NOW": 0.796}
 # It has no back button; where the walk uses it, one of the game's own leads on. The arrow, if none is named here.
 ARROW, PAUSE, DONE = (0.042, 0.090), (0.954, 0.099), (0.940, 0.287)
 BACK = {"cam_after_clip": DONE, "run_over_again": DONE, "defend_menu": PAUSE, "defend_full_menu": PAUSE}

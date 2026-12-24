@@ -431,7 +431,8 @@ namespace Roomfire.Multiplayer
         private string _markerText;
 
         private string MarkerText =>
-            _marker.MarkerLost ? "This phone has lost the room. Hold it in front of you: its camera has to see the room, not a table, a hand or you."
+            _marker.MarkerLost ? _rig.Trouble == RoomTrouble.Dark ? RoomWords.TooDark
+                : "This phone has lost the room. Hold it in front of you: its camera has to see the room, not a table, a hand or you."
             : _afresh ? _reanchoring
                 ? "Everyone has to scan again: MENU, SCAN SYNC CODE AGAIN, then the camera at this square from about 30 cm, until it locks."
                 : "Everyone scans once more, also who was locked: beside you, camera at this square from about 30 cm, until it locks."
@@ -682,7 +683,8 @@ namespace Roomfire.Multiplayer
         {
             if (!_marker.IsScanning) return; // it has said why
             _rig.GiveUpOldRoom(); // after a call in the middle of it
-            string say = _marker.MarkerLost ? "The host's phone has lost the room. The host has to hold it so that its camera sees the room."
+            string say = _rig.Trouble == RoomTrouble.Dark ? RoomWords.TooDark
+                : _marker.MarkerLost ? "The host's phone has lost the room. The host has to hold it so that its camera sees the room."
                 : _marker.InSight ? "There it is. Both phones still."
                 : Time.unscaledTime - _scanStarted < ScanHelpSeconds ? FindIt
                 : "Not found yet. Go closer, and tilt a phone if a lamp mirrors in the host's screen.";
@@ -1450,7 +1452,7 @@ namespace Roomfire.Multiplayer
         private const double HostSilentSeconds = 1.5;
         private const string NoHost = "NO CONNECTION TO THE HOST", NoRoom = "LOST THE ROOM. LOOK AROUND SLOWLY",
             NoRoomHost = "STILL LOST. TAP MENU, SHOW SYNC CODE", NoRoomGuest = "STILL LOST. TAP MENU, SCAN SYNC CODE AGAIN",
-            OldOrigin = "SYNC LOST. TAP MENU, SCAN SYNC CODE AGAIN";
+            OldOrigin = "SYNC LOST. TAP MENU, SCAN SYNC CODE AGAIN", NoLight = "TOO DARK FOR THE CAMERA. TURN ON A LIGHT";
         private string _notice;
 
         /// <summary>Why nothing the player does counts right now, in place of the objective; null when it does.</summary>
@@ -1460,6 +1462,7 @@ namespace Roomfire.Multiplayer
             if (_session.HostSilence > HostSilentSeconds) return NoHost;
             if (_marker.Outdated) return OldOrigin;
             if (!_hold.Lost) return null;
+            if (_rig.Trouble == RoomTrouble.Dark) return NoLight; // no other phone or code helps with that
             return !_hold.LostForLong ? NoRoom : _session.IsHost ? NoRoomHost : NoRoomGuest;
         }
 

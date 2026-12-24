@@ -232,7 +232,7 @@ AFTER = [
     ("LEAVE", 0.230, 0.382, "cam_leave"),
     ("LEAVE", 0.600, 0.590, "home_after_cam"),
     ("DEFEND THE ROOM", 0.755, 0.557, "scan"),
-    ("START NOW", 0.500, 0.858, "defend"),
+    ("START NOW", 0.757, 0.849, "defend"),
     # Back opens the menu in play, too, and nothing happens to the player meanwhile.
     ("BACK", None, None, "defend_menu"),
     ("RESUME", 0.870, 0.868, "defend_again"),
@@ -250,7 +250,7 @@ FULL = [
     # The scan can be left as well: an iPhone has no other way back than this button.
     ("the pause button", 0.954, 0.099, "scan_full_menu"),
     ("RESUME", 0.870, 0.868, "scan_full_again"),
-    ("START NOW", 0.500, 0.858, "defend_full"),
+    ("START NOW", 0.757, 0.849, "defend_full"),
 ]
 LEFT = [
     ("BACK", None, None, "defend_full_menu"),

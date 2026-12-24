@@ -81,6 +81,28 @@ namespace Roomfire.Tests.UiV2
             Find("mp").AddToClassList("rf-mp--out");
         }
 
+        /// <summary>The scan of the room as PveHud puts it, over the buttons that stay.</summary>
+        private void Scan(ScanStep step)
+        {
+            bool trouble = step > ScanStep.Walls;
+            Layer("UI/Hud");
+            Layer("UI/PveHud");
+            Set("hud");
+            Set("record", false);
+            Find("hud").AddToClassList("rf-out");
+            Text("mode-label", "DEFEND THE ROOM");
+            Set("pve-top", false);
+            Set("pve-scan");
+            Text("pve-scan-text", RoomWords.Of(step));
+            Find("pve-scan").EnableInClassList("rf-pve__scan--trouble", trouble);
+            Find("pve-scan-start").SetEnabled(!trouble);
+            if (trouble) return;
+            Text("pve-scan-floor", "FLOOR 1 / 1");
+            Find("pve-scan-floor").AddToClassList("rf-pve__check--done");
+            Text("pve-scan-walls", "WALLS 1 / 2");
+            Fill("pve-scan-fill", 67f);
+        }
+
         private void Match()
         {
             Layer("UI/Hud");
@@ -183,7 +205,8 @@ namespace Roomfire.Tests.UiV2
                     // Four drones: behind on the right, at the left, at the feet, and one in the picture that has no mark.
                     Ways("pve-ways", null, new Vector3(1.2f, 0.1f, -1.8f), new Vector3(-1.5f, 0.1f, 0.4f), new Vector3(0.1f, 0.1f, 0.7f), new Vector3(0f, 1.2f, 3f));
                     break;
-                case "pvescan": Layer("UI/PveHud", veil); Set("pve-top", false); Set("pve-scan"); break;
+                case "pvescan": Scan(ScanStep.Walls); break;
+                case "pvescandark": Scan(ScanStep.Dark); break;
                 case "pveover":
                     Layer("UI/PveHud", veil);
                     Set("pve-top", false);
@@ -235,7 +258,7 @@ namespace Roomfire.Tests.UiV2
                 foreach (var size in UiV2SnapshotTests.Sizes)
                 {
                     yield return Open(size);
-                    foreach (var id in new[] { "match", "count", "objective", "dead", "out", "marker", "code", "cam", "pve", "pvescan", "pveover", "share", "sharefive" })
+                    foreach (var id in new[] { "match", "count", "objective", "dead", "out", "marker", "code", "cam", "pve", "pvescan", "pvescandark", "pveover", "share", "sharefive" })
                     {
                         _root.Clear();
                         Build(id);
@@ -259,7 +282,7 @@ namespace Roomfire.Tests.UiV2
         private static readonly string[] Parts =
         {
             "status", "record", "btn-menu", "btn-reload", "weapon-name", "ammo", "btn-aim", "btn-fire", "mp-score-own", "mp-score-other", "mp-feed",
-            "mp-count", "mp-objective", "mp-interact", "mp-streaks", "share-close", "share-options", "share-targets", "share-raw", "share-note", "mp-marker-image", "mp-marker-done", "pve-top", "pve-again", "pve-recap", "pve-menu",
+            "mp-count", "mp-objective", "mp-interact", "mp-streaks", "share-close", "share-options", "share-targets", "share-raw", "share-note", "mp-marker-image", "mp-marker-done", "pve-top", "pve-scan-words", "pve-scan-start", "pve-again", "pve-recap", "pve-menu",
         };
 
         private void Audit(string file, List<string> defects)

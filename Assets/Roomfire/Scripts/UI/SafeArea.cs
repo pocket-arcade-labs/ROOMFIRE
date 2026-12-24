@@ -55,12 +55,11 @@ namespace Roomfire.UI
 
         /// <summary>
         /// Paints a screen-wide backdrop on the root (one of the constants above), or none with null.
-        /// A root with a backdrop takes touches, so nothing underneath reacts through the veil, unless
-        /// <paramref name="through"/> says that what lies there can still be pressed.
+        /// A root with a backdrop takes touches, so nothing underneath reacts through the veil.
         /// </summary>
-        public void SetBackdrop(string backdrop, bool through = false)
+        public void SetBackdrop(string backdrop)
         {
-            _root.pickingMode = backdrop != null && !through ? PickingMode.Position : PickingMode.Ignore;
+            _root.pickingMode = backdrop != null ? PickingMode.Position : PickingMode.Ignore;
             if (backdrop == _backdrop) return;
             if (_backdrop != null) _root.RemoveFromClassList(_backdrop);
             _backdrop = backdrop;

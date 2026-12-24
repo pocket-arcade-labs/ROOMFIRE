@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Unity.Collections;
+using Roomfire.Core;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
@@ -20,7 +21,7 @@ namespace Roomfire.CameraRig
 
     /// <summary>
     /// Finds the floor and walls (spec §4): AR plane detection (horizontal + vertical) until one floor
-    /// and two walls are found or 20 s pass. Planes are kept on the Room layer with colliders so shots
+    /// and two walls are found or 20 s pass (<see cref="RoomScan"/>). Planes are kept on the Room layer with colliders so shots
     /// hit them (impact decals) but are not drawn once scanning ends: their renderers are switched off
     /// with forceRenderingOff, which ARPlaneMeshVisualizer leaves alone (it sets Renderer.enabled every
     /// frame). In the editor, without AR, a 5 x 5 m virtual room stands in so PvE can be played with the
@@ -28,8 +29,6 @@ namespace Roomfire.CameraRig
     /// </summary>
     public sealed class RoomScanner : MonoBehaviour
     {
-        public const float ScanTimeout = 20f;
-        public const int WallsWanted = 2;
         public const float MinWallWidth = 0.6f;
         public const float MinWallHeight = 0.5f;
         public const float MinFloorArea = 0.5f;
@@ -40,7 +39,8 @@ namespace Roomfire.CameraRig
         private ARPlaneManager _planes;
         private Material _scanMaterial;
         private GameObject _virtualRoom;
-        private float _scanTime, _nextPoll;
+        private readonly RoomScan _scan = new RoomScan();
+        private float _nextPoll;
         private bool _scanning;
 
         public readonly List<RoomWall> Walls = new List<RoomWall>(16);
@@ -48,8 +48,10 @@ namespace Roomfire.CameraRig
         public bool HasFloor { get; private set; }
         public bool IsScanning => _scanning;
         public bool IsReady { get; private set; }
-        public float ScanProgress => Mathf.Clamp01(((HasFloor ? 1f : 0f) + Mathf.Min(Walls.Count, WallsWanted)) / (1f + WallsWanted));
-        public float ScanTimeLeft => Mathf.Max(0f, ScanTimeout - _scanTime);
+        public float ScanProgress => Mathf.Clamp01(((HasFloor ? 1f : 0f) + Mathf.Min(Walls.Count, RoomScan.WallsWanted)) / (1f + RoomScan.WallsWanted));
+        public float ScanTimeLeft => (float)_scan.TimeLeft;
+        /// <summary>What the scan asks the player for now.</summary>
+        public ScanStep ScanStep => _scan.Step;
 
         public void Init(ArRig rig)
         {
@@ -88,7 +90,7 @@ namespace Roomfire.CameraRig
             Walls.Clear();
             HasFloor = false;
             IsReady = false;
-            _scanTime = 0f;
+            _scan.Begin();
             _nextPoll = 0f;
             _scanning = true;
             if (_planes != null)
@@ -154,11 +156,12 @@ namespace Roomfire.CameraRig
         private void UpdateFrame()
         {
             if (_planes == null || !_planes.enabled) return;
-            if (_scanning) _scanTime += Time.deltaTime;
-            if (Time.unscaledTime < _nextPoll) return;
-            _nextPoll = Time.unscaledTime + 0.25f;
-            Collect();
-            if (_scanning && ((HasFloor && Walls.Count >= WallsWanted) || _scanTime >= ScanTimeout)) EndScan();
+            if (Time.unscaledTime >= _nextPoll)
+            {
+                _nextPoll = Time.unscaledTime + 0.25f;
+                Collect();
+            }
+            if (_scanning && _scan.Tick(_rig.KnowsRoom, _rig.Trouble, HasFloor, Walls.Count, Time.deltaTime)) EndScan();
         }
 
         private void Collect()

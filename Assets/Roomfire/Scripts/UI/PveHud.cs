@@ -33,15 +33,16 @@ namespace Roomfire.UI
 
         private UIDocument _doc;
         private SafeArea _safe;
-        private Button _recap;
+        private Button _recap, _scanStart;
         private VisualElement _root, _scan, _over, _healthFill, _scanFill, _record;
         private DamageArcs _damage;
         private WayMarks _ways;
         private Transform _view;
-        private Label _health, _wave, _left, _score, _banner, _scanFloor, _scanWalls, _overWave, _overBest, _overKills, _overScore;
+        private Label _health, _wave, _left, _score, _banner, _scanText, _scanFloor, _scanWalls, _overWave, _overBest, _overKills, _overScore;
         private float _bannerUntil;
         private int _shownHealth = -1, _shownWave = -1, _shownLeft = -1, _shownScore = -1, _shownBreak = -1, _shownWalls = -1;
         private bool _shownFloor, _shownBreakMode;
+        private ScanStep _shownStep;
         private string[] _waveText = new string[0];
 
         public event Action StartNowRequested;
@@ -78,6 +79,7 @@ namespace Roomfire.UI
             _left = root.Q<Label>("pve-left");
             _score = root.Q<Label>("pve-score");
             _banner = root.Q<Label>("pve-banner");
+            _scanText = root.Q<Label>("pve-scan-text");
             _scanFloor = root.Q<Label>("pve-scan-floor");
             _scanWalls = root.Q<Label>("pve-scan-walls");
             _overWave = root.Q<Label>("pve-over-wave");
@@ -85,7 +87,8 @@ namespace Roomfire.UI
             _overKills = root.Q<Label>("pve-over-kills");
             _overScore = root.Q<Label>("pve-over-score");
 
-            root.Q<Button>("pve-scan-start").clicked += () => StartNowRequested?.Invoke();
+            _scanStart = root.Q<Button>("pve-scan-start");
+            _scanStart.clicked += () => StartNowRequested?.Invoke();
             root.Q<Button>("pve-again").clicked += () => PlayAgainRequested?.Invoke();
             root.Q<Button>("pve-menu").clicked += () => MenuRequested?.Invoke();
             _recap = root.Q<Button>("pve-recap");
@@ -120,15 +123,19 @@ namespace Roomfire.UI
             _root.RemoveFromClassList("rf-hidden");
             _over.AddToClassList("rf-hidden");
             _scan.RemoveFromClassList("rf-hidden");
-            _safe.SetBackdrop(SafeArea.BackdropDim, through: true); // the pause button lies there
+            _safe.SetBackdrop(null); // the player has to see the room they scan
             _root.AddToClassList("rf-pve--scan");
             _shownWalls = -1;
             _shownFloor = true;
-            SetScan(false, 0, 0f);
+            Say(ScanStep.Floor);
+            SetScan(ScanStep.Floor, true, false, 0, 0f);
         }
 
-        public void SetScan(bool floor, int walls, float progress)
+        /// <param name="knows">The phone knows where in the room it is, so a run could start.</param>
+        public void SetScan(ScanStep step, bool knows, bool floor, int walls, float progress)
         {
+            if (step != _shownStep) Say(step);
+            if (_scanStart.enabledSelf != knows) _scanStart.SetEnabled(knows);
             if (floor != _shownFloor)
             {
                 _shownFloor = floor;
@@ -143,6 +150,13 @@ namespace Roomfire.UI
                 _scanWalls.EnableInClassList("rf-pve__check--done", walls >= 2);
             }
             _scanFill.style.width = Length.Percent(Mathf.Clamp01(progress) * 100f);
+        }
+
+        private void Say(ScanStep step)
+        {
+            _shownStep = step;
+            _scanText.text = RoomWords.Of(step);
+            _scan.EnableInClassList("rf-pve__scan--trouble", step > ScanStep.Walls);
         }
 
         public void ShowPlaying()
