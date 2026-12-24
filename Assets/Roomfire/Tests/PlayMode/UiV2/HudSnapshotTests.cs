@@ -282,7 +282,7 @@ namespace Roomfire.Tests.UiV2
         private static readonly string[] Parts =
         {
             "status", "record", "btn-menu", "btn-reload", "weapon-name", "ammo", "btn-aim", "btn-fire", "mp-score-own", "mp-score-other", "mp-feed",
-            "mp-count", "mp-objective", "mp-interact", "mp-streaks", "share-close", "share-options", "share-targets", "share-raw", "share-note", "mp-marker-image", "mp-marker-done", "pve-top", "pve-scan-words", "pve-scan-start", "pve-again", "pve-recap", "pve-menu",
+            "mp-count", "mp-objective", "mp-interact", "share-close", "share-options", "share-targets", "share-raw", "share-note", "mp-marker-image", "mp-marker-done", "pve-top", "pve-scan-words", "pve-scan-start", "pve-again", "pve-recap", "pve-menu",
         };
 
         private void Audit(string file, List<string> defects)
@@ -291,7 +291,8 @@ namespace Roomfire.Tests.UiV2
             foreach (var n in Parts) Take(n, _root.Q(n), boxes);
             Take("health", _root.Q(className: "rf-mp__health"), boxes);
             Take("dead card", _root.Q(className: "rf-mp__dead-card"), boxes);
-            Take("marker text", _root.Q(className: "rf-mp__marker-side"), boxes);
+            TakeIn("marker text", _root.Q(className: "rf-mp__marker-side"), boxes);
+            TakeIn("rewards", _root.Q("mp-streaks"), boxes);
             var title = _root.Q<Label>("mp-dead-title");
             if (title != null && title.worldBound.width >= 1f)
             {
@@ -325,6 +326,19 @@ namespace Roomfire.Tests.UiV2
             for (var p = e; p != null; p = p.parent)
                 if (p.resolvedStyle.display == DisplayStyle.None) return;
             boxes.Add((name, e.worldBound));
+        }
+
+        /// <summary>One box round what shows in a strip as high as the screen, which itself takes no place.</summary>
+        private static void TakeIn(string name, VisualElement strip, List<(string, Rect)> boxes)
+        {
+            if (strip == null) return;
+            var parts = new List<(string, Rect Box)>();
+            foreach (var e in strip.Children()) Take(name, e, parts);
+            if (parts.Count == 0) return;
+            var all = parts[0].Box;
+            foreach (var (_, box) in parts)
+                all = Rect.MinMaxRect(Mathf.Min(all.xMin, box.xMin), Mathf.Min(all.yMin, box.yMin), Mathf.Max(all.xMax, box.xMax), Mathf.Max(all.yMax, box.yMax));
+            boxes.Add((name, all));
         }
 
         private void Print(string file, Vector2Int size)
