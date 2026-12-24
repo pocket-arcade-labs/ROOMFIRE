@@ -62,35 +62,43 @@ namespace Roomfire.Tests.Art
         }
 
         /// <summary>
-        /// CI #132's editor closed while a weapon's art, loaded a moment before, was copied into the hands: a part of it was
-        /// missing. The game asks for art in the background and, when it needs it at once, again directly.
+        /// CI #132's editor closed while a weapon was copied into the hands: parts of it were missing. Its art had been asked
+        /// for in the background and, at once, directly. 400 such loads in a row closed it again, 3256 direct ones did not
+        /// (DECISIONS 186). Here weapons change as in the game: not loaded ahead, or loaded ahead by up to three pictures.
         /// </summary>
         [UnityTest, Timeout(1200000)]
-        public IEnumerator ArtIsLoadedManyTimes([Values("directly", "at once", "on its way")] string how)
+        public IEnumerator WeaponsChangeWhileTheirArtIsOnItsWay()
         {
+            const int Changes = 3000;
             int[] ids = { WeaponCatalog.WaspSidearm, WeaponCatalog.HaldenSmg, WeaponCatalog.BastionShotgun, WeaponCatalog.TallowMarksman, WeaponCatalog.MorrowLmg };
+            var whole = new int[ids.Length]; // how many parts each has when it is loaded directly, the first round
+            int waited = 0;
             double start = Time.realtimeSinceStartupAsDouble;
-            int n = 0;
-            for (; Time.realtimeSinceStartupAsDouble < start + 200.0; n++)
+            for (int n = 0; n < Changes; n++)
             {
-                string path = GameConfig.Instance.GetWeapon(ids[n % ids.Length]).ViewArtResource;
-                WeaponViewArt art;
-                if (how == "directly") art = Resources.Load<WeaponViewArt>(path);
-                else
+                var def = GameConfig.Instance.GetWeapon(ids[n % ids.Length]);
+                int ahead = n / ids.Length % 5 - 1;
+                if (ahead >= 0) _rig.Preload(def);
+                for (int i = 0; i < ahead; i++) yield return null;
+                _rig.Equip(def);
+                if (ahead < 0) Assert.IsTrue(_rig.Drawn, def.name + ", which nothing loaded ahead, is not there at once");
+                if (!_rig.Drawn) waited++;
+                for (int i = 0; !_rig.Drawn; i++)
                 {
-                    var request = Resources.LoadAsync<WeaponViewArt>(path);
-                    if (how == "on its way") yield return null;
-                    art = request.asset as WeaponViewArt;
+                    Assert.Less(i, 2000, def.name + " never came into the hands");
+                    yield return null;
                 }
-                var model = Object.Instantiate(art.Prefab, _rig.transform, false);
+                var model = _rig.transform.Find(System.IO.Path.GetFileName(def.ViewArtResource) + "(Clone)");
+                Assert.IsNotNull(model, def.name + " is drawn as a placeholder");
+                int parts = model.GetComponentsInChildren<Transform>(true).Length;
+                if (n < ids.Length) whole[n] = parts;
+                Assert.AreEqual(whole[n % ids.Length], parts, "parts of " + def.name);
                 yield return null;
-                Object.Destroy(model);
-                art = null;
-                yield return null;
-                yield return Resources.UnloadUnusedAssets();
-                if (n % 50 == 0) Debug.Log($"[weapon loads] {how}: {n} after {Time.realtimeSinceStartupAsDouble - start:0} s");
+                Assert.LessOrEqual(ViewModelArt.ResidentCount, ViewArtResidency.MaxResident, ViewModelArt.ResidentIds());
+                if (n % 100 == 0) Debug.Log($"[weapon changes] {n} after {Time.realtimeSinceStartupAsDouble - start:0} s");
             }
-            Debug.Log($"[weapon loads] {how}: {n}, all whole");
+            Debug.Log($"[weapon changes] {Changes}, {waited} of them while the art was on its way");
+            Assert.Greater(waited, 0, "no change came while the art was on its way");
         }
 
         /// <summary>The definition with its hip pose where a phone's wide screen puts it, whatever shape the test's window has.</summary>

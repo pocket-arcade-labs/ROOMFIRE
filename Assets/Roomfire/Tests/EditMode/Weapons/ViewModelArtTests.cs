@@ -59,6 +59,13 @@ namespace Roomfire.Tests
             return def;
         }
 
+        /// <summary>What an equip gets that nothing preloaded: it never has to wait.</summary>
+        private static GameObject Acquired(WeaponDefinition def)
+        {
+            Assert.That(ViewModelArt.TryAcquire(def, out var prefab), Is.True, def.name + " is not loading in the background");
+            return prefab;
+        }
+
         [Test]
         public void TheConfigNoLongerDependsOnAnyWeaponArt()
         {
@@ -86,20 +93,18 @@ namespace Roomfire.Tests
             ViewModelArt.Init(WeaponCatalog.CorvinRifle);
 
             Assert.That(ViewModelArt.HasArt(wasp), Is.True);
-            Assert.That(ViewModelArt.Acquire(corvin), Is.SameAs(AssetDatabase.LoadAssetAtPath<GameObject>(Fbx("CorvinAR7"))), "default");
+            Assert.That(Acquired(corvin), Is.SameAs(AssetDatabase.LoadAssetAtPath<GameObject>(Fbx("CorvinAR7"))), "default");
             Assert.That(ViewModelArt.ResidentCount, Is.EqualTo(1));
 
-            ViewModelArt.Preload(wasp);
-            Assert.That(ViewModelArt.ResidentCount, Is.EqualTo(2), "default + preload: " + ViewModelArt.ResidentIds());
-            Assert.That(ViewModelArt.Acquire(wasp), Is.SameAs(AssetDatabase.LoadAssetAtPath<GameObject>(Fbx("WaspVK9"))), "the preload");
+            Assert.That(Acquired(wasp), Is.SameAs(AssetDatabase.LoadAssetAtPath<GameObject>(Fbx("WaspVK9"))), "not preloaded");
             Assert.That(ViewModelArt.ResidentCount, Is.EqualTo(2), "default + equipped: " + ViewModelArt.ResidentIds());
 
-            Assert.That(ViewModelArt.Acquire(halden), Is.SameAs(AssetDatabase.LoadAssetAtPath<GameObject>(Fbx("HaldenPDW4"))), "not preloaded");
+            Assert.That(Acquired(halden), Is.SameAs(AssetDatabase.LoadAssetAtPath<GameObject>(Fbx("HaldenPDW4"))), "the next one");
             Assert.That(ViewModelArt.ResidentIds().Split(',').OrderBy(s => s).ToArray(),
                         Is.EqualTo(new[] { WeaponCatalog.HaldenSmg.ToString(), WeaponCatalog.CorvinRifle.ToString() }.OrderBy(s => s).ToArray()),
                         "the wasp is let go, the default stays");
 
-            Assert.That(ViewModelArt.Acquire(corvin), Is.Not.Null);
+            Assert.That(Acquired(corvin), Is.Not.Null);
             Assert.That(ViewModelArt.ResidentIds(), Is.EqualTo(WeaponCatalog.CorvinRifle.ToString()), "back home: the default alone");
         }
 
@@ -109,13 +114,13 @@ namespace Roomfire.Tests
             var own = ScriptableObject.CreateInstance<WeaponDefinition>();
             own.Stats = WeaponCatalog.Get(WeaponCatalog.WaspSidearm);
             own.ViewModelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Fbx("WaspVK9"));
-            Assert.That(ViewModelArt.Acquire(own), Is.SameAs(own.ViewModelPrefab));
+            Assert.That(Acquired(own), Is.SameAs(own.ViewModelPrefab));
             Assert.That(ViewModelArt.ResidentCount, Is.EqualTo(0));
 
             var none = ScriptableObject.CreateInstance<WeaponDefinition>();
             none.Stats = WeaponCatalog.Get(WeaponCatalog.HaldenSmg);
             Assert.That(ViewModelArt.HasArt(none), Is.False);
-            Assert.That(ViewModelArt.Acquire(none), Is.Null, "placeholder");
+            Assert.That(Acquired(none), Is.Null, "placeholder");
             Object.DestroyImmediate(own);
             Object.DestroyImmediate(none);
         }

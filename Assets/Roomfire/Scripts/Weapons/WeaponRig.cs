@@ -17,8 +17,11 @@ namespace Roomfire.Weapons
 
         private Transform _modelRoot;
         private GameObject _model;
-        private bool _modelIsArt;
+        private WeaponDefinition _awaited; // equipped, but its art is still on its way
         private PlayerInputState _input;
+
+        /// <summary>The model is in the hands.</summary>
+        internal bool Drawn => _model != null;
 
         public static WeaponRig Create(Camera worldCamera, PlayerInputState input, WeaponDefinition def, GameConfig config)
         {
@@ -37,13 +40,12 @@ namespace Roomfire.Weapons
             ViewModelArt.Init(config.DefaultWeaponId);
             Controller = gameObject.AddComponent<WeaponController>();
             Controller.Init(worldCamera, input, def);
-            _model = SpawnModel(def);
 
             ViewAnim = gameObject.AddComponent<WeaponAnimator>();
             ViewAnim.Init(Controller);
             Hands = gameObject.AddComponent<ViewModelHands>();
             Hands.Init(_modelRoot);
-            Bind(def);
+            TakeUp(def);
 
             Motion = gameObject.AddComponent<ViewModelMotion>();
             Motion.Init(worldCamera.transform, Controller);
@@ -67,14 +69,14 @@ namespace Roomfire.Weapons
 
         /// <summary>
         /// Swaps to <paramref name="def"/>: its art is loaded now unless <see cref="Preload"/> already did
-        /// (DECISIONS 119), and the art no longer kept is let go a frame later.
+        /// (DECISIONS 119), and the art no longer kept is let go a frame later. While a preload is still
+        /// running nothing is in the hands, for a few pictures at most.
         /// </summary>
         public void Equip(WeaponDefinition def)
         {
             if (_model != null) Destroy(_model);
             Controller.Equip(def);
-            _model = SpawnModel(def);
-            Bind(def);
+            TakeUp(def);
             Effects.Rebind(def);
             Audio.Bind(def);
         }
@@ -92,19 +94,21 @@ namespace Roomfire.Weapons
         {
             if (_input != null && _input.ConsumeInspect()) Inspect();
             ViewModelArt.Tick();
+            if (_awaited != null && ViewModelArt.TryAcquire(_awaited, out _)) TakeUp(_awaited);
         }
 
-        private void Bind(WeaponDefinition def)
+        private void TakeUp(WeaponDefinition def)
         {
-            ViewAnim.Bind(def, _model, _modelIsArt);
-            Hands.Bind(def, _model, _modelIsArt);
+            bool here = ViewModelArt.TryAcquire(def, out var prefab);
+            _awaited = here ? null : def;
+            _model = here ? SpawnModel(def, prefab) : null;
+            ViewAnim.Bind(def, _model, prefab != null);
+            Hands.Bind(def, _model, prefab != null);
         }
 
-        private GameObject SpawnModel(WeaponDefinition def)
+        private GameObject SpawnModel(WeaponDefinition def, GameObject prefab)
         {
             GameObject m;
-            var prefab = ViewModelArt.Acquire(def);
-            _modelIsArt = prefab != null;
             if (prefab != null)
             {
                 m = Instantiate(prefab, _modelRoot, false);
