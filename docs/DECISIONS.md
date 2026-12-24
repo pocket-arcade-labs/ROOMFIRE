@@ -4836,6 +4836,8 @@ Format: date — decision — why.
        waited for the other; the wait of 183 did not help. Now every input has a line of its own, the game gives sound ahead
        whenever the writer asks for it, and says when there is no more (`RoomfireRec_WantsAudio`, `RoomfireRec_EndAudio`).
        Android's encoders do not wait for each other.
+     - The third time every video was made: the clip's 9:16 version and the one with blurred faces, a recap of 19 seconds with
+       its two cards, and the whole match as one file, sound and picture together to the end.
      - Its lobby is a little narrower than the Android phone's: the bottom button's second line and the host's own name were
        cut. The words are shorter, and your own seat says YOU without HOST: the room is called yours.
      - The first two phones in one room were both called PLAYER, as any two friends who never chose a name would be. The host
