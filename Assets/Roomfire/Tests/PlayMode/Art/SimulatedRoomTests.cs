@@ -430,6 +430,25 @@ namespace Roomfire.Tests.Art
                 if (_root.Pve.Place(_root.Pve.DefinitionFor(EnemyKind.Breacher), out var at, out var way) != BreachSize.Floor)
                     Assert.IsTrue(OnWall(BreachSize.Breacher, at, way * Vector3.forward), "the big hole is in the table");
 
+            // Nor does any open in the next room, whose walls the phone may know as well.
+            var beyond = _root.Rig.Origin.TrackablesParent.TransformPoint(new Vector3(Size.x * 0.5f + 1.5f, 1.3f, 0f));
+            for (float t = 0f; t < 0.4f; t += Time.deltaTime)
+            {
+                LookAt(beyond);
+                HolesOnWalls();
+                yield return null;
+            }
+            scan.Walls.Add(new RoomWall { Center = beyond, Normal = Vector3.left, Right = Vector3.Cross(Vector3.up, Vector3.left), HalfWidth = 2f, HalfHeight = 1.3f });
+            int inWalls = 0;
+            for (int i = 0; i < 60; i++)
+            {
+                var hole = _root.Pve.Place(_root.Pve.DefinitionFor((EnemyKind)(i % 3)), out var at, out var way);
+                if (hole == BreachSize.Floor) continue;
+                OnWall(hole, at, way * Vector3.forward);
+                inWalls++;
+            }
+            Assert.Greater(inWalls, 40, "hardly any hole finds a place in a wall");
+
             // And the drones are hit where the phone points.
             Hold(true);
             Enemy target = null;

@@ -259,7 +259,9 @@ namespace Roomfire.Enemies
         /// <summary>
         /// Where the next hole goes: in a scanned wall, not the one just used, preferring walls in front of the
         /// player so that they see it, and clear of the holes that are there. The first one of a run is where the
-        /// player looks. With no room for it on a wall, or no wall found, it is in the floor (spec §4 fallback).
+        /// player looks. A phone that was in more than one room knows the walls of all of them: a hole opens only where
+        /// nothing that was found stands before it. With no room for it on a wall, or no wall found, it is in the floor
+        /// (spec §4 fallback).
         /// </summary>
         internal BreachSize Place(EnemyDefinition def, out Vector3 centre, out Quaternion intoRoom)
         {
@@ -270,13 +272,14 @@ namespace Roomfire.Enemies
             var walls = _scanner.Walls;
             Vector3 look = Flat(cam.forward).normalized;
             bool first = _lastWall < 0;
-            for (int tries = 0; tries < PlaceTries && walls.Count > 0; tries++, first = false)
+            long hidden = 0; // a bit for each wall
+            for (int tries = 0; tries < PlaceTries && walls.Count > 0; tries++)
             {
                 int best = -1;
                 float bestScore = float.MinValue;
                 for (int i = 0; i < walls.Count; i++)
                 {
-                    if (walls[i].StaysWhole) continue;
+                    if (walls[i].StaysWhole || (hidden & 1L << i) != 0) continue;
                     Vector3 to = Flat(walls[i].Center - cam.position);
                     float score = Vector3.Dot(look, to.normalized) + (first ? 0f : Random.value * 1.2f) - (i == _lastWall ? 1.5f : 0f);
                     // The side of a cupboard is a wall too. A hole up on the wall can come down to fit it; one that stands
@@ -292,7 +295,17 @@ namespace Roomfire.Enemies
                 if (def.BreachBottom > 0f) y = Mathf.Min(y, Mathf.Max(wall.Center.y + wall.HalfHeight - frame.yMax, floor - frame.yMin));
                 centre = wall.Center + wall.Right * x + wall.Normal * 0.005f;
                 centre.y = y;
-                if (Crowded(centre, frame)) continue;
+                if (Hidden(cam.position, centre))
+                {
+                    hidden |= 1L << best;
+                    tries--;
+                    continue;
+                }
+                if (Crowded(centre, frame))
+                {
+                    first = false;
+                    continue;
+                }
                 _lastWall = best;
                 intoRoom = Quaternion.LookRotation(Flat(wall.Normal), Vector3.up);
                 return size;
@@ -323,6 +336,14 @@ namespace Roomfire.Enemies
         {
             float to = Vector3.Dot(wall.Center - at, wall.Normal), along = Vector3.Dot(look, wall.Normal);
             return along > -0.1f || to > 0f ? 0f : Vector3.Dot(at + look * (to / along) - wall.Center, wall.Right);
+        }
+
+        /// <summary>A surface that was found stands between the eye and that place.</summary>
+        private static bool Hidden(Vector3 eye, Vector3 place)
+        {
+            Vector3 way = place - eye;
+            float far = way.magnitude - 0.1f;
+            return far > 0f && Physics.Raycast(eye, way, far, 1 << Layers.Room, QueryTriggerInteraction.Ignore);
         }
 
         private bool Crowded(Vector3 centre, Rect frame)

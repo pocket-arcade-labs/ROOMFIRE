@@ -165,7 +165,7 @@ namespace Roomfire.CameraRig
         {
             Walls.Clear();
             float camY = _rig.WorldCamera.transform.position.y;
-            float bestFloorArea = 0f, floorY = FloorY;
+            float bestFloor = 0f, floorY = FloorY;
             foreach (var plane in _planes.trackables)
             {
                 Show(plane, _scanning); // one found since the last look is drawn: a copy does not take that over from its template
@@ -173,11 +173,10 @@ namespace Roomfire.CameraRig
                 var size = plane.size;
                 if (plane.alignment == PlaneAlignment.HorizontalUp)
                 {
-                    float area = size.x * size.y;
-                    // The floor is the biggest upward plane well below the eyes (not a table top).
-                    if (plane.center.y < camY - 0.9f && area > bestFloorArea && area >= MinFloorArea)
+                    float score = FloorScore(camY - plane.center.y, size.x * size.y);
+                    if (score > bestFloor)
                     {
-                        bestFloorArea = area;
+                        bestFloor = score;
                         floorY = plane.center.y;
                     }
                 }
@@ -188,7 +187,18 @@ namespace Roomfire.CameraRig
                     if (wall.HalfWidth * 2f >= MinWallWidth && wall.HalfHeight * 2f >= MinWallHeight) Walls.Add(wall);
                 }
             }
-            if (bestFloorArea > 0f) { FloorY = floorY; HasFloor = true; }
+            if (bestFloor > 0f) { FloorY = floorY; HasFloor = true; }
+        }
+
+        /// <summary>
+        /// How much speaks for a surface being the floor: the larger and the lower it is. Half a metre higher, as a bed or a
+        /// sofa, it has to be three times as large. Nothing speaks for a table, which is too near to the eye, or for a scrap.
+        /// </summary>
+        internal static float FloorScore(float belowEye, float area)
+        {
+            if (belowEye <= 0.9f || area < MinFloorArea) return 0f;
+            float score = area * Mathf.Exp(2.2f * Mathf.Min(belowEye, 1.5f));
+            return belowEye < 2.3f ? score : score * 0.02f; // nobody holds a phone so high: it is downstairs, or a picture in a shiny floor
         }
 
         /// <summary>

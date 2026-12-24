@@ -4902,6 +4902,11 @@ Format: date — decision — why.
        the air above it; now a wall as tall comes first (`PveDirector.Place`). A copy of the plane template does not take
        over `forceRenderingOff`, so every surface found after the scan, and all of them in Cam Mode and matches, went
        through the transparent pass in clear.
+     - Two more came up while reading what the second run of the test does. A phone that was in two rooms knows the walls of
+       both, so a drone could break out of a wall behind the real one; a hole now opens only where nothing that was found
+       stands before it (`PveDirector.Hidden`), and else in the floor. And the floor was the largest surface well below the
+       eye, which in a bedroom is the bed until enough of the floor was seen; now a lower one wins unless the other is
+       about three times as large (`RoomScanner.FloorScore`).
      - Low furniture stays a wall for the small drones: they break out of the side of a cupboard as well.
      - The log of every test run holds pictures of it: `room_scan.png`, `room_marks.png` (bullet holes), `room_breach.png`,
        `room_join.png`, `room_bases.png`, `room_match.png` and `room_back.png`.
