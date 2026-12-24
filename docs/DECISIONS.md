@@ -4931,3 +4931,18 @@ Format: date — decision — why.
        until then (`RoomScan`, with tests). Before, a run began in the dark as well, with drones that stick to the screen.
      - The note in Cam Mode and during a run names the dark too, comes also when the room was never found, and comes again every
        ten seconds for as long as it lasts. A match says it in its own line, and so do both screens of the sync code.
+
+191. **2026-12-24 — A full room, and poor Wi-Fi.** The game is for up to eight, and no test had had more than four phones, nor
+     anything but a perfect connection.
+     - `AFullRoomPlaysOverPoorWifi` has eight phones in the engine, with a stand-in for the Wi-Fi between the guests and the
+       host: packets take 5 to 25 ms one way, overtake each other, and three in a hundred never arrive. Seven friends join in
+       the same moment, a ninth hears that the room is full, nothing gets through for a second and a half, then all move and
+       shoot at once.
+     - It passed at the first try. All were in after 0.3 s, nobody was thrown out by the silence, everybody was shown within
+       0.6 cm of where they were (95 of 100 times, 3 cm at most), half the hits had the host's word within 36 ms, nine in ten
+       within 51, all within 98, and the table was the same on all eight. The host sends about 60 kB a second.
+     - That Wi-Fi does not sleep; a phone's may, between two packets, and what comes meanwhile waits. While a room is open the
+       game now asks Android for its low-latency mode, which is there for games (`RoomNetwork.java`; a permission that Android
+       grants without a question, WAKE_LOCK). Android ends it by itself when the screen is off or another app in front. For
+       iPhones we know of nothing of the kind.
+     - How much of the 80 ms real Wi-Fi takes is for the two phones to tell (docs/playtest/M3-multiplayer.md).

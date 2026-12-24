@@ -91,6 +91,7 @@ signing in; playing together needs a second phone. Advertising ID: not used. New
 | `MODIFY_AUDIO_SETTINGS`, `BLUETOOTH` | the engine adds them with the microphone, for a voice through a wireless headset. The phone grants them without a question; our own code uses neither and looks for no device |
 | `VIBRATE` | shots, hits and reloads |
 | `INTERNET`, `ACCESS_NETWORK_STATE` | the phones in the room to each other, and which network they are on; ARCore and ML Kit to Google |
+| `WAKE_LOCK` | the Wi-Fi does not sleep while a room is open, so that hits are answered at once. The phone grants it without a question |
 | `…DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX adds it, inside the app only |
 
 The app can see whether TikTok, Instagram and WhatsApp are installed (`queries` in the manifest), to show their

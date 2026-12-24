@@ -557,22 +557,21 @@ namespace Roomfire.Multiplayer
         }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
-        private bool _tied;
+        private bool _using;
 
         /// <summary>
-        /// Before a room's sockets open: they are to use the network it is on, which on Android is not certain (see
-        /// RoomNetwork.java). Null after the room.
+        /// Before a room's sockets open: they are to use the network it is on, which on Android is not certain, and the
+        /// Wi-Fi is to stay awake (see RoomNetwork.java). Null after the room.
         /// </summary>
         private void UseNetworkOf(string address)
         {
-            if (address == null && !_tied) return;
-            _tied = false;
+            if (address == null && !_using) return;
+            _using = address != null;
             AskAndroid(address == null ? "leave" : "use", (network, activity) =>
             {
                 if (address == null) { network.CallStatic("leave", activity); return; }
                 var to = network.CallStatic<string>("use", activity, address);
-                _tied = !string.IsNullOrEmpty(to);
-                if (_tied) Debug.Log("[ROOMFIRE] The room is not on Android's own choice of network; tied to " + to);
+                if (!string.IsNullOrEmpty(to)) Debug.Log("[ROOMFIRE] The room is not on Android's own choice of network; tied to " + to);
             });
         }
 

@@ -31,6 +31,7 @@ PERMISSIONS = {
     "android.permission.VIBRATE": "shots, hits and reloads",
     "android.permission.INTERNET": "the phones in the room to each other; ARCore and ML Kit to Google",
     "android.permission.ACCESS_NETWORK_STATE": "which network the room's phones are on; whether there is one, for the same two",
+    "android.permission.WAKE_LOCK": "the Wi-Fi does not sleep while a room is open; granted without a question",
     "com.pocketarcade.roomfire.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": "AndroidX, inside the app only",
 }
 

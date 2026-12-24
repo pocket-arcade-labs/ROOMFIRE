@@ -6,6 +6,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- An Android phone keeps its Wi-Fi awake while you play with friends, so that hits are answered without waiting for it.
 - A phone that does not find the room, or loses it, says why and what helps: more light, slower, or something with corners
   in the picture.
 - A match with friends shows which way to turn for what is out of sight: the zone, flag, tags or site that

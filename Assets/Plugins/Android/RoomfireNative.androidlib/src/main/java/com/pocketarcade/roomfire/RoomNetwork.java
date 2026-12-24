@@ -8,6 +8,8 @@ import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.RouteInfo;
+import android.net.wifi.WifiManager;
+import android.util.Log;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 
@@ -18,6 +20,8 @@ import java.net.InetAddress;
  * Android's own choice, as usual, nothing is done. Called from C# (NetSession).
  */
 public final class RoomNetwork {
+    private static WifiManager.WifiLock awake;
+
     private RoomNetwork() {}
 
     /** This phone's address on its Wi-Fi or cable, or an empty text, also when the phone is a hotspot itself. */
@@ -38,6 +42,7 @@ public final class RoomNetwork {
 
     /** Before the game's sockets open. Returns which network the game was tied to, or an empty text. */
     public static String use(Activity activity, String address) throws Exception {
+        stayAwake(activity, true);
         ConnectivityManager networks = networks(activity);
         InetAddress room = InetAddress.getByName(address); // digits: nothing is looked up
         if (has(networks, networks.getActiveNetwork(), room)) return "";
@@ -50,7 +55,26 @@ public final class RoomNetwork {
 
     /** After the room: Android chooses again. */
     public static void leave(Activity activity) {
+        stayAwake(activity, false);
         networks(activity).bindProcessToNetwork(null);
+    }
+
+    /**
+     * A phone's Wi-Fi may sleep between two packets, and what comes meanwhile waits: the word that a shot hit, which is to
+     * be there within 80 ms. Android keeps it awake for a game that asks, with the screen on and the game in front.
+     */
+    private static void stayAwake(Activity activity, boolean on) {
+        try {
+            if (awake == null) {
+                WifiManager wifi = (WifiManager) activity.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                awake = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "ROOMFIRE");
+                awake.setReferenceCounted(false);
+            }
+            if (on) awake.acquire();
+            else awake.release();
+        } catch (RuntimeException e) {
+            Log.w("ROOMFIRE", "The Wi-Fi sleeps when it likes: " + e);
+        }
     }
 
     private static ConnectivityManager networks(Activity activity) {

@@ -297,6 +297,13 @@ class Walk:
                 self.wrong.append(f"{what} leads nowhere")
         alive(self.pid, "after " + what)
 
+    def wifi(self, awake):
+        """The game asks Android to keep the Wi-Fi awake while a room is open, and no longer (RoomNetwork.java)."""
+        held = [line.strip() for line in shell("dumpsys", "wifi").splitlines() if "WifiLock{ROOMFIRE" in line]
+        print("the Wi-Fi is asked to stay awake:", held or "no", flush=True)
+        if awake != any("type=4" in line for line in held):
+            self.wrong.append("the Wi-Fi may sleep in an open room" if awake else "the Wi-Fi stays awake after the room")
+
     def offer(self, what, x, y, to):
         """A press that has Google offer its AR service, which the phone's back button turns down."""
         for time_no in (1, 2):
@@ -495,6 +502,8 @@ def walk(pid, report):
         return w.wrong + errors()
     for step in FRIENDS + CAM:
         w.go(*step)
+        if step[-1] in ("lobby", "home_after"):
+            w.wifi(step[-1] == "lobby")
     w.clip()
     if os.environ.get("ONLY_CLIPS") == "true":
         w.new_colours()
