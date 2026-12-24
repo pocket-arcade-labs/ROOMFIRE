@@ -121,6 +121,11 @@ namespace Roomfire.Multiplayer
             var go = new GameObject("NetworkManager");
             _nm = go.AddComponent<NetworkManager>(); // before its transport: it goes first too, and says goodbye over it
             _transport = go.AddComponent<UnityTransport>();
+            // Who joins asks until the host answers. If the answer is lost, Unity Transport 2.7.5 takes the host's next word for
+            // it and then never says that it is connected: ten seconds of waiting, and "could not reach the room". That word
+            // comes after 500 ms of silence, so the phone asks several times before, not once a second.
+            _transport.ConnectTimeoutMS = 100;
+            _transport.MaxConnectAttempts = 600;
             _nm.NetworkConfig = new NetworkConfig
             {
                 NetworkTransport = _transport,

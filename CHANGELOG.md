@@ -297,6 +297,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ### Fixed
 - Defend the Room: drones no longer break out of a wall in the next room, or of one that a table or a cupboard hides.
 - A bed or a sofa is no longer taken for the floor while the phone has seen more of it than of the floor.
+- Joining on poor Wi-Fi: one lost packet could keep a friend waiting for ten seconds and then out of the room.
 - A friend who cannot come in, because the room is full or the code is an old one, is always told so. On poor Wi-Fi the
   game could say instead that it did not reach the room.
 - Defend the Room takes your walls as they are. On some phones a wall's width and height could be swapped, and a hole

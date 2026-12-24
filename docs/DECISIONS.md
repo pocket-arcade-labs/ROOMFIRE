@@ -4941,9 +4941,14 @@ Format: date — decision — why.
      - All were in after 0.3 s, nobody was thrown out by the silence, everybody was shown within 0.6 cm of where they were (95
        of 100 times, 3 cm at most), half the hits had the host's word within 36 ms, nine in ten within 51, all within 98, and
        the table was the same on all eight. The host sends about 60 kB a second.
-     - Found with it, at its second run: Netcode closes a connection in the moment it sends the reason, so the ninth heard
+     - Found by playing it again and again: Netcode closes a connection in the moment it sends the reason, so the ninth heard
        CONNECTION LOST, for which the game advises on Wi-Fi settings. Whoever is turned away (full room, old code, Search and
        Destroy) is now let in as far as to hear why (`NetMsg.Reject`), and goes by themselves; after 3 s the host closes.
+     - And: a single lost packet could keep a friend out. If the host's first answer is lost, Unity Transport 2.7.5 takes the
+       host's next word for it, a heartbeat after 500 ms, but files the connection as one that came in from outside
+       (`IsLocal` in its `SimpleConnectionLayer`) and never reports it. The friend waited 10 s and read that the room could
+       not be reached. The joining phone now asks every 100 ms, not once a second, so the answer is there long before. The
+       test loses the first answer to everybody.
      - That Wi-Fi does not sleep; a phone's may, between two packets, and what comes meanwhile waits. While a room is open the
        game now asks Android for its low-latency mode, which is there for games (`RoomNetwork.java`; a permission that Android
        grants without a question, WAKE_LOCK). Android ends it by itself when the screen is off or another app in front. For

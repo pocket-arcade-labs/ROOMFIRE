@@ -68,10 +68,13 @@ namespace Roomfire.Tests.Net
 
             /// <summary>Nothing gets through any more, either way.</summary>
             public volatile bool Silent;
+            /// <summary>The first thing the host says to anybody never arrives.</summary>
+            public volatile bool LosesFirstAnswer;
             public long HostSent;
 
             private readonly Socket _air = Udp();
             private readonly Dictionary<EndPoint, Socket> _lines = new Dictionary<EndPoint, Socket>(); // the host tells guests apart by where they send from
+            private readonly HashSet<Socket> _answered = new HashSet<Socket>();
             private readonly List<Packet> _underWay = new List<Packet>();
             private readonly System.Random _random = new System.Random(8);
             private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
@@ -114,6 +117,7 @@ namespace Roomfire.Tests.Net
                             {
                                 int n = line.Value.Receive(data);
                                 HostSent += n;
+                                if (_answered.Add(line.Value) && LosesFirstAnswer) continue;
                                 Pass(_air, line.Key, data, n);
                             }
                         for (int i = _underWay.Count - 1; i >= 0; i--)
@@ -429,7 +433,7 @@ namespace Roomfire.Tests.Net
         public IEnumerator AFullRoomPlaysOverPoorWifi()
         {
             var host = Open("DANA");
-            _wifi = new PoorWifi(_port);
+            _wifi = new PoorWifi(_port) { LosesFirstAnswer = true };
             var room = new List<Phone> { host };
 
             // Seven friends scan the code in the same moment.
