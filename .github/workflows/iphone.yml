@@ -1,9 +1,9 @@
 name: Virtual iPhone
 
 # Starts the game on Apple's virtual iPhone, on a Mac in the cloud, and walks through it as phone.yml does on Android, with a
-# picture of each screen in the log (tools/ci/virtual_iphone.py, DECISIONS 184). After that two of them play a match against
-# each other. Such a phone runs no app that was built for a real one: a push whose head commit message has [iphone-build]
-# builds one for it, with [iphone-test] the newest such app is tried, with [iphone-test match] only in the match.
+# picture of each screen in the log (tools/ci/virtual_iphone.py, DECISIONS 184). On a second Mac two of them play a match
+# against each other. Such a phone runs no app that was built for a real one: a push whose head commit message has
+# [iphone-build] builds one for it, with [iphone-test] the newest such app is tried, with [iphone-test match] only in the match.
 # It has no camera and no AR, and needs neither an Apple account nor a signature.
 on:
   push:
@@ -65,36 +65,22 @@ jobs:
           path: build/iOS
           retention-days: 2
 
-  walk:
-    name: Starts on a virtual iPhone
+  app:
+    name: App for it
     needs: project
-    if: >-
-      !cancelled() && (needs.project.result == 'success' || contains(github.event.head_commit.message, '[iphone-test'))
     # GitHub often has none of the newest Macs free for hours; one of the kind before does as well.
     runs-on: ${{ contains(github.event.head_commit.message, '[mac15]') && 'macos-15' || 'macos-26' }}
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      # First, as it takes a minute; when it fails the app is made and kept all the same.
-      - name: A finger
-        id: finger
-        continue-on-error: true
-        run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
-          xcodebuild -version
-          brew install xcodegen
-          xcodegen generate --spec tools/ci/finger/project.yml
-          xcodebuild build-for-testing -project tools/ci/finger/Finger.xcodeproj -scheme Finger \
-            -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/finger" -quiet
       - uses: actions/download-artifact@v4
-        if: needs.project.result == 'success'
         with:
           name: ROOMFIRE-iphone-xcode-${{ github.run_number }}
           path: xcode
       - name: The app
-        if: needs.project.result == 'success'
         run: |
           set -euo pipefail
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
           # Artifacts do not keep executable bits.
           find xcode -type f \( -name "*.sh" -o -name "*.py" -o -name "*.pl" \) -exec chmod +x {} +
           find xcode -type f ! -name "*.*" -print0 | xargs -0 file | grep -E "Mach-O|script text" | cut -d: -f1 | while IFS= read -r f; do chmod +x "$f"; done || true
@@ -110,13 +96,40 @@ jobs:
           tar -cf app/ROOMFIRE.tar -C "$(dirname "$APP")" "$(basename "$APP")"
           ls -l app
       - uses: actions/upload-artifact@v4
-        if: needs.project.result == 'success'
         with:
           name: ROOMFIRE-iphone-simulator-${{ github.run_number }}
           path: app
           retention-days: 14
+
+  # Each on a Mac of its own: two phones on one that has just been through the walk come to nothing (DECISIONS 185).
+  phones:
+    name: On a virtual iPhone
+    needs: [project, app]
+    if: >-
+      !cancelled() && (needs.app.result == 'success' || contains(github.event.head_commit.message, '[iphone-test'))
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(contains(github.event.head_commit.message, '[iphone-test match]') && '["match"]' || '["walk", "match"]') }}
+    runs-on: ${{ contains(github.event.head_commit.message, '[mac15]') && 'macos-15' || 'macos-26' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: A finger
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen generate --spec tools/ci/finger/project.yml
+          xcodebuild build-for-testing -project tools/ci/finger/Finger.xcodeproj -scheme Finger \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/finger" -quiet
+      - uses: actions/download-artifact@v4
+        if: needs.app.result == 'success'
+        with:
+          name: ROOMFIRE-iphone-simulator-${{ github.run_number }}
+          path: app
       - name: The newest app
-        if: needs.project.result != 'success'
+        if: needs.app.result != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -124,27 +137,24 @@ jobs:
             --jq '[.artifacts[] | select((.name | startswith("ROOMFIRE-iphone-simulator-")) and (.expired | not))][0].workflow_run.id')
           echo "The app of run $RUN"
           gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --pattern 'ROOMFIRE-iphone-simulator-*' --dir app
-      - name: The phones
+      - name: Unpack it
         run: |
-          [ "${{ steps.finger.outcome }}" = success ] || { echo "::error::the finger was not built"; exit 1; }
           tar -xf "$(find app -name ROOMFIRE.tar | head -1)" -C app
           echo "APP=$(find "$PWD/app" -maxdepth 2 -name '*.app' | head -1)" >> "$GITHUB_ENV"
           xcrun simctl list runtimes
-          echo "phone=$(xcrun simctl create phone "iPhone 12")" >> "$GITHUB_ENV"
-          # Two at once draw half as much each on this one, whose screen has the same shape.
-          for NAME in host guest; do
-            echo "$NAME=$(xcrun simctl create "$NAME" "iPhone 11")" >> "$GITHUB_ENV"
-          done
       - name: The game
-        if: ${{ !contains(github.event.head_commit.message, '[iphone-test match]') }}
+        if: matrix.part == 'walk'
         run: |
+          phone=$(xcrun simctl create phone "iPhone 12")
           xcrun simctl boot "$phone"
           xcrun simctl bootstatus "$phone" -b
           python3 tools/ci/virtual_iphone.py "$APP" "$RUNNER_TEMP/finger" "$phone"
       - name: A match of two
-        if: ${{ !cancelled() && steps.finger.outcome == 'success' }}
+        if: matrix.part == 'match'
         run: |
-          xcrun simctl shutdown "$phone" || true
+          # Two at once draw half as much each on this one, whose screen has the same shape.
+          host=$(xcrun simctl create host "iPhone 11")
+          guest=$(xcrun simctl create guest "iPhone 11")
           for NAME in "$host" "$guest"; do
             xcrun simctl boot "$NAME"
             xcrun simctl bootstatus "$NAME" -b

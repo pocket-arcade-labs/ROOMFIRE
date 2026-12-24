@@ -4860,6 +4860,8 @@ Format: date — decision — why.
        them within. What the screen itself takes to show the marker, a frame or two, comes on top.
      - Two virtual iPhones on one Mac: 17 hits, half of them within 33 ms, the longest 666, with 32 ms there and back. That Mac
        was far beyond what it can do, so this is no measure of the slowest hits; two real phones on one Wi-Fi are.
+     - The match has a Mac of its own (`iphone.yml`). On the one that had just done the walk the second phone did not get as far
+       as asking for the camera in five minutes.
 
 186. **2026-12-24 — A weapon's art is never loaded twice at the same time.** CI #132's editor closed in the middle of a weapon
      change: the model was copied into the hands while parts of it were missing.
