@@ -269,7 +269,7 @@ class Walk:
             else:
                 press(x, y, self.sides)
             if not to:
-                time.sleep(4)
+                self.last = settled(self.last, 12)
                 break
             t0 = time.time()
             now = settled(self.last)
@@ -279,7 +279,7 @@ class Walk:
                 break
         if to:
             self.show(to)
-            self.last = now
+            self.last = look()  # not "now": a slow phone may show the press before last only then
             if share < LEADS:
                 self.wrong.append(f"{what} leads nowhere")
         alive(self.pid, "after " + what)
