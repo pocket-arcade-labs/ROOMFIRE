@@ -247,6 +247,9 @@ FULL = [
     ("KEEP THE FULL MATCH", 0.962, 0.689, "settings_full"),
     ("the way back", 0.042, 0.090, "home_full"),
     ("DEFEND THE ROOM", 0.755, 0.557, "scan_full"),
+    # The scan can be left as well: an iPhone has no other way back than this button.
+    ("the pause button", 0.954, 0.099, "scan_full_menu"),
+    ("RESUME", 0.870, 0.868, "scan_full_again"),
     ("START NOW", 0.500, 0.858, "defend_full"),
 ]
 LEFT = [
