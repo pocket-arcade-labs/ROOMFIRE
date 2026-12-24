@@ -1,6 +1,10 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
 using NUnit.Framework;
 using Roomfire.Core;
 using Roomfire.Multiplayer;
@@ -28,7 +32,9 @@ namespace Roomfire.Tests.Net
             public readonly List<string> Came = new List<string>(), Left = new List<string>();
             public readonly List<HitConfirmKind> Confirmed = new List<HitConfirmKind>();
             public readonly List<KillEvent> Kills = new List<KillEvent>();
-            public int Hurt;
+            public int Hurt, Seen;
+            /// <summary>See <see cref="HitsWhatItShows"/>.</summary>
+            public bool OnItsOwn;
             public MatchResult? Result;
             public string Ended;
 
@@ -50,8 +56,101 @@ namespace Roomfire.Tests.Net
             }
         }
 
+        /// <summary>
+        /// The Wi-Fi of a full living room, between the guests and the host: every packet takes its time, so that one
+        /// can overtake another, and some never arrive.
+        /// </summary>
+        private sealed class PoorWifi : IDisposable
+        {
+            private const double Soonest = 0.005, Latest = 0.025, Lost = 0.03; // seconds one way; share of the packets
+
+            private struct Packet { public double At; public Socket By; public EndPoint To; public byte[] Data; }
+
+            /// <summary>Nothing gets through any more, either way.</summary>
+            public volatile bool Silent;
+            public long HostSent;
+
+            private readonly Socket _air = Udp();
+            private readonly Dictionary<EndPoint, Socket> _lines = new Dictionary<EndPoint, Socket>(); // the host tells guests apart by where they send from
+            private readonly List<Packet> _underWay = new List<Packet>();
+            private readonly System.Random _random = new System.Random(8);
+            private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+            private readonly IPEndPoint _host;
+            private readonly Thread _thread;
+            private volatile bool _over;
+
+            public ushort Port => (ushort)((IPEndPoint)_air.LocalEndPoint).Port;
+
+            private static Socket Udp() => new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+
+            public PoorWifi(ushort host)
+            {
+                _host = new IPEndPoint(IPAddress.Loopback, host);
+                _air.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+                _thread = new Thread(Run) { IsBackground = true, Name = "PoorWifi" };
+                _thread.Start();
+            }
+
+            private void Run()
+            {
+                var data = new byte[4096];
+                while (!_over)
+                {
+                    try
+                    {
+                        while (_air.Available > 0)
+                        {
+                            EndPoint guest = new IPEndPoint(IPAddress.Any, 0);
+                            int n = _air.ReceiveFrom(data, ref guest);
+                            if (!_lines.TryGetValue(guest, out var line))
+                            {
+                                _lines[guest] = line = Udp();
+                                line.Connect(_host);
+                            }
+                            Pass(line, null, data, n);
+                        }
+                        foreach (var line in _lines)
+                            while (line.Value.Available > 0)
+                            {
+                                int n = line.Value.Receive(data);
+                                HostSent += n;
+                                Pass(_air, line.Key, data, n);
+                            }
+                        for (int i = _underWay.Count - 1; i >= 0; i--)
+                        {
+                            var p = _underWay[i];
+                            if (p.At > _clock.Elapsed.TotalSeconds) continue;
+                            _underWay.RemoveAt(i);
+                            if (p.To == null) p.By.Send(p.Data);
+                            else p.By.SendTo(p.Data, p.To);
+                        }
+                    }
+                    catch (SocketException) { } // whoever it was for has gone
+                    Thread.Sleep(1);
+                }
+            }
+
+            private void Pass(Socket by, EndPoint to, byte[] data, int length)
+            {
+                if (Silent || _random.NextDouble() < Lost) return;
+                var copy = new byte[length];
+                Buffer.BlockCopy(data, 0, copy, 0, length);
+                double at = _clock.Elapsed.TotalSeconds + Soonest + _random.NextDouble() * (Latest - Soonest);
+                _underWay.Add(new Packet { At = at, By = by, To = to, Data = copy });
+            }
+
+            public void Dispose()
+            {
+                _over = true;
+                _thread.Join();
+                _air.Dispose();
+                foreach (var line in _lines.Values) line.Dispose();
+            }
+        }
+
         private static ushort _port = 7810;
         private readonly List<Phone> _phones = new List<Phone>();
+        private PoorWifi _wifi;
 
         [SetUp]
         public void SetUp()
@@ -68,6 +167,8 @@ namespace Roomfire.Tests.Net
             _phones.Clear();
             SharedOrigin.Reset();
             for (int i = 0; i < 5; i++) yield return null; // Netcode closes at the end of a frame
+            _wifi?.Dispose();
+            _wifi = null;
         }
 
         /// <summary>A phone held at <paramref name="at"/>, chest high and looking a little down, as one aims at a person.</summary>
@@ -81,6 +182,7 @@ namespace Roomfire.Tests.Net
             p.Eye.transform.SetPositionAndRotation(at, Quaternion.LookRotation(towards - at));
             p.Weapon = p.Root.AddComponent<WeaponController>();
             p.Weapon.Init(p.Eye, p.Input, WeaponDefinition.CreateRuntimeDefault(WeaponCatalog.CorvinRifle));
+            p.Weapon.Fired += shot => { if (p.OnItsOwn) HitsWhatItShows(p, shot); }; // before the match hears of it
             p.Weapon.InfiniteReserve = false;
             p.Weapon.CatalogStats = true;
             p.Session = p.Root.AddComponent<NetSession>();
@@ -101,11 +203,12 @@ namespace Roomfire.Tests.Net
             return p;
         }
 
-        private static void Join(Phone p, Phone host, string name, string code = null)
+        private static void Join(Phone p, Phone host, string name, string code = null, PoorWifi over = null)
         {
             var info = host.Session.HostInfo;
             info.Ip = "127.0.0.1";
             if (code != null) info.Code = code;
+            if (over != null) info.Port = over.Port;
             Assert.IsTrue(p.Session.Connect(info, name, PlayerFlags.None), "no attempt was made to join");
         }
 
@@ -276,6 +379,140 @@ namespace Roomfire.Tests.Net
             foreach (var p in new[] { host, guest })
                 CollectionAssert.AreEqual(new[] { "PLAYER", "PLAYER 2" }, new[] { p.Session.NameOf(0), p.Session.NameOf(1) });
             Assert.IsNull(host.Ended);
+        }
+
+        /// <summary>Two rows of four, three metres apart, everyone stepping from side to side as people do who are shot at.</summary>
+        private static Vector3 StandsAt(int id, double time) =>
+            new Vector3((id / 2 - 1.5f) * 1.2f + 0.35f * (float)Math.Sin(time * 2.5 + id), 1.45f, id % 2 * 3f);
+
+        /// <summary>As <see cref="Until"/>, while everybody moves, and aims at whom they have before them where their own phone shows them.</summary>
+        private static IEnumerator Play(List<Phone> room, Func<bool> done, float seconds, string otherwise, List<float> off = null)
+        {
+            yield return Until(() =>
+            {
+                double now = Time.realtimeSinceStartupAsDouble;
+                foreach (var p in room)
+                {
+                    int id = p.Session.LocalPlayerId;
+                    var at = StandsAt(id, now);
+                    var foe = p.Match.Remotes[id ^ 1];
+                    var chest = (foe.Tracked ? foe.DevicePosition : StandsAt(id ^ 1, now)) + new Vector3(0f, -0.35f, 0f);
+                    p.Eye.transform.SetPositionAndRotation(at, Quaternion.LookRotation(chest - at));
+                    if (off == null) continue;
+                    foreach (var other in p.Match.Remotes.Values)
+                        off.Add(Vector3.Distance(other.DevicePosition, StandsAt(other.Id, now - RemotePlayer.InterpolationDelay)));
+                }
+                return done();
+            }, seconds, otherwise);
+        }
+
+        /// <summary>
+        /// All phones of a test are in one scene, and each has a capsule for everybody else: a ray would end at whichever is
+        /// in front. So the weapon's own reaches nothing, and the shot is tried on what the phone that fired it shows.
+        /// </summary>
+        private static void HitsWhatItShows(Phone p, ShotEvent shot)
+        {
+            int who = -1;
+            float nearest = float.MaxValue;
+            foreach (var other in p.Match.Remotes.Values)
+                if (other.Alive && other.Tracked && other.GetComponent<CapsuleCollider>().Raycast(new Ray(shot.Origin, shot.Direction), out var hit, 30f) && hit.distance < nearest)
+                {
+                    who = other.Id;
+                    nearest = hit.distance;
+                }
+            if (who < 0) return;
+            p.Seen++;
+            p.Match.OnLocalHit(who, default);
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AFullRoomPlaysOverPoorWifi()
+        {
+            var host = Open("DANA");
+            _wifi = new PoorWifi(_port);
+            var room = new List<Phone> { host };
+
+            // Seven friends scan the code in the same moment.
+            double asked = Time.realtimeSinceStartupAsDouble;
+            foreach (var name in new[] { "NOAM", "MAYA", "ADAM", "LIOR", "TAMAR", "OMER", "YAEL" })
+            {
+                var p = Take(GuestStands, HostStands);
+                room.Add(p);
+                Join(p, host, name, over: _wifi);
+            }
+            yield return Until(() => room.All(p => p.Match != null && p.Session.Players.Count == 8), 20f,
+                "not everybody gets in: " + string.Join(", ", room.Select(p => p.Session.LocalPlayerId + " " + p.Ended)));
+            double took = Time.realtimeSinceStartupAsDouble - asked;
+            room.Sort((a, b) => a.Session.LocalPlayerId.CompareTo(b.Session.LocalPlayerId));
+            for (int id = 0; id < 8; id++)
+            {
+                Assert.AreEqual(id, room[id].Session.LocalPlayerId, "two with one number");
+                foreach (var p in room) Assert.AreEqual(host.Session.NameOf(id), p.Session.NameOf(id), "not the same names on every phone");
+            }
+            var ninth = Take(GuestStands, HostStands);
+            Join(ninth, host, "GUY", over: _wifi);
+            yield return Until(() => ninth.Ended != null, 10f, "a ninth is left waiting");
+            Assert.AreEqual(RoomEnd.Full, ninth.Ended);
+
+            host.Match.HostStart(GameModeKind.TeamDeathmatch);
+            host.Match.HostMatch.Rules.ScoreLimit = 2; // four duels: one side wins two of them
+            foreach (var p in room)
+            {
+                p.OnItsOwn = true;
+                p.Weapon.SetRayMask(0);
+            }
+            yield return Play(room, () => room.All(p => p.Match.IsLive && p.Match.Views.Count == 8 && p.Match.Views.Values.All(v => !v.Protected)
+                && p.Match.Remotes.Values.All(other => other.Tracked)), 15f, "the match never gets going");
+            foreach (var p in room)
+            {
+                Assert.AreEqual(7, p.Match.Remotes.Count);
+                Assert.AreEqual(host.Session.Now, p.Session.Now, 0.05, "a clock is off");
+                foreach (var v in p.Match.Views.Values) Assert.AreEqual(v.Id % 2 == 0 ? Team.Alpha : Team.Bravo, v.Team);
+            }
+
+            // For a second and a half nothing gets through; then it goes on as if nothing had been.
+            _wifi.Silent = true;
+            yield return Play(room, () => room.All(p => p.Match.Remotes.Values.All(other => !other.Tracked)), 3f, "somebody is shown where nobody knows them to be");
+            double back = Time.realtimeSinceStartupAsDouble + 1.0;
+            yield return Play(room, () => Time.realtimeSinceStartupAsDouble > back, 3f, "");
+            _wifi.Silent = false;
+            yield return Play(room, () => room.All(p => p.Match.Remotes.Values.All(other => other.Tracked)), 3f, "not everybody is back");
+            CollectionAssert.IsEmpty(host.Left);
+
+            // How far from the truth everybody is shown to everybody.
+            var off = new List<float>();
+            double start = Time.realtimeSinceStartupAsDouble + 0.5, sent = 0;
+            yield return Play(room, () => Time.realtimeSinceStartupAsDouble > start, 3f, "");
+            sent = _wifi.HostSent;
+            yield return Play(room, () => Time.realtimeSinceStartupAsDouble > start + 3.0, 6f, "", off);
+            sent = (_wifi.HostSent - sent) / 3.0 / 1024.0;
+            off.Sort();
+            float most = off[off.Count * 95 / 100];
+
+            // Everybody shoots at once.
+            foreach (var p in room) p.Input.FireHeld = true;
+            yield return Play(room, () => room.All(p => p.Result.HasValue), 20f, "the match is not over on every phone");
+            int seen = room.Sum(p => p.Seen), confirmed = room.Sum(p => p.Confirmed.Count);
+            Debug.Log($"[ROOMFIRE] A full room over poor Wi-Fi: all in after {took:0.0} s; the others shown within {most * 100f:0.0} cm of where they are "
+                + $"(95 of 100 times, at most {off[off.Count - 1] * 100f:0.0}); {seen} hits seen, {confirmed} confirmed, of the guests' {NetMatch.Waits}, "
+                + $"nine of ten {NetMatch.Waits.Within(0.9f):0} ms; the host sends {sent:0} kB a second");
+            Assert.Less(most, 0.1f, "people are shown beside where they are");
+            Assert.Greater(confirmed, seen / 2, "hits that do not count");
+            Assert.Less(NetMatch.Waits.Within(0.5f), 150f, "the host's word comes late");
+            var result = host.Result.Value;
+            foreach (var p in room)
+            {
+                Assert.IsNull(p.Ended);
+                Assert.AreEqual(result.WinningTeam, p.Result.Value.WinningTeam);
+                Assert.AreEqual(result.MvpId, p.Result.Value.MvpId);
+                CollectionAssert.AreEqual(host.Kills.Select(k => k.KillerId + " " + k.VictimId), p.Kills.Select(k => k.KillerId + " " + k.VictimId));
+                for (int id = 0; id < 8; id++)
+                {
+                    NetPlayerView a = host.Match.Views[id], b = p.Match.Views[id];
+                    Assert.AreEqual((a.Kills, a.Deaths, a.Score), (b.Kills, b.Deaths, b.Score), "the table differs");
+                }
+            }
+            Assert.AreEqual(host.Kills.Count, host.Match.ScoreAlpha + host.Match.ScoreBravo);
         }
 
         [Test]
