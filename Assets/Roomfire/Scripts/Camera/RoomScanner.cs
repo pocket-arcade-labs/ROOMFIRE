@@ -23,9 +23,8 @@ namespace Roomfire.CameraRig
     /// and two walls are found or 20 s pass. Planes are kept on the Room layer with colliders so shots
     /// hit them (impact decals) but are not drawn once scanning ends: their renderers are switched off
     /// with forceRenderingOff, which ARPlaneMeshVisualizer leaves alone (it sets Renderer.enabled every
-    /// frame), and planes found later copy the switched-off template. In the editor, without AR, a
-    /// 5 x 5 m virtual room stands in so PvE can be played with the mouse; in a browser it is a photographed
-    /// one (<see cref="PhotoRoom"/>).
+    /// frame). In the editor, without AR, a 5 x 5 m virtual room stands in so PvE can be played with the
+    /// mouse; in a browser it is a photographed one (<see cref="PhotoRoom"/>).
     /// </summary>
     public sealed class RoomScanner : MonoBehaviour
     {
@@ -40,7 +39,6 @@ namespace Roomfire.CameraRig
         private ArRig _rig;
         private ARPlaneManager _planes;
         private Material _scanMaterial;
-        private MeshRenderer _templateRenderer;
         private GameObject _virtualRoom;
         private float _scanTime, _nextPoll;
         private bool _scanning;
@@ -69,7 +67,6 @@ namespace Roomfire.CameraRig
             template.AddComponent<ARPlane>();
             template.AddComponent<MeshFilter>();
             var mr = template.AddComponent<MeshRenderer>();
-            _templateRenderer = mr;
             mr.sharedMaterial = _scanMaterial;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             template.AddComponent<MeshCollider>();
@@ -171,6 +168,7 @@ namespace Roomfire.CameraRig
             float bestFloorArea = 0f, floorY = FloorY;
             foreach (var plane in _planes.trackables)
             {
+                Show(plane, _scanning); // one found since the last look is drawn: a copy does not take that over from its template
                 if (plane.subsumedBy != null) continue;
                 var size = plane.size;
                 if (plane.alignment == PlaneAlignment.HorizontalUp)
@@ -227,10 +225,12 @@ namespace Roomfire.CameraRig
         {
             if (_planes == null) return;
             _scanMaterial.color = visible ? new Color(0.95f, 0.95f, 0.92f, 0.35f) : Color.clear;
-            // Planes found from now on are copies of the template: they start as it is.
-            if (_templateRenderer != null) _templateRenderer.forceRenderingOff = !visible;
-            foreach (var plane in _planes.trackables)
-                if (plane.TryGetComponent(out MeshRenderer r)) r.forceRenderingOff = !visible;
+            foreach (var plane in _planes.trackables) Show(plane, visible);
+        }
+
+        private static void Show(ARPlane plane, bool visible)
+        {
+            if (plane.TryGetComponent(out MeshRenderer r)) r.forceRenderingOff = !visible;
         }
 
         private void BuildVirtualRoom()
