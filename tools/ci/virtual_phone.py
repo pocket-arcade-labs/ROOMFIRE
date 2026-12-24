@@ -323,9 +323,7 @@ class Walk:
         time.sleep(3)
         self.show("filming")
         self.go("REC once more", *REC, "share")
-        adb("root")  # the app's own folder is closed to others
-        time.sleep(4)
-        adb("wait-for-device")
+        root()
         files = videos()
         print("clips:", files, flush=True)
         if not files:
@@ -396,6 +394,7 @@ class Walk:
     def new_colours(self):
         """The phone takes other colours, as it does with a new wallpaper. Android closes the screen of every app that
         does not take that itself, and with it a game (DECISIONS 178)."""
+        root()
         shell("cmd", "overlay", "fabricate", "--target", "android", "--name", "walk", "android:color/system_accent1_500",
               "0x1c", "0xff2266aa")
         said = shell("cmd", "overlay", "enable", "com.android.shell:walk")
@@ -452,6 +451,13 @@ class Walk:
             self.made("whole match", files[0], 120, "phone_match.mp4")
         else:
             self.wrong.append("the whole match is not one video")
+
+
+def root():
+    """The app's own folder is closed to others, and so are the phone's colours."""
+    adb("root")
+    time.sleep(4)
+    adb("wait-for-device")
 
 
 def videos(name="ROOMFIRE_*.mp4"):

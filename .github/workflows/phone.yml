@@ -3,7 +3,8 @@ name: Virtual phone
 # Starts a device build's APK on an Android emulator and walks through its menus, with a picture of each in
 # the log (tools/ci/virtual_phone.py, DECISIONS 161 and 162). build.yml calls it for its own APK; a push whose
 # head commit message has [phone-test] tries the newest APK there is, without building one; with [phone-test clips]
-# it goes only as far as the clips of Cam Mode and what can be done with them.
+# it goes only as far as the clips of Cam Mode and what can be done with them, with [phone-test store] it tries the
+# newest bundle for Google Play instead.
 # Of a store run it opens what Google Play makes of the bundle, and walks as far as a phone without the AR service gets.
 # Android 15 or newer only: the older images' translation from ARM stops at an instruction the engine uses.
 # Not "-gpu swiftshader": it finds no letter's texture and draws grey boxes. The game takes OpenGL ES here,
@@ -36,10 +37,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ inputs.run_id }}
+          FILE: ROOMFIRE-${{ contains(github.event.head_commit.message, '[phone-test store]') && 'google-play' || 'android' }}-
         run: |
           [ -n "$RUN" ] || RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
-            --jq '[.artifacts[] | select((.name | startswith("ROOMFIRE-android-")) and (.expired | not))][0].workflow_run.id')
-          echo "APK of run $RUN"
+            --jq "[.artifacts[] | select((.name | startswith(\"$FILE\")) and (.expired | not))][0].workflow_run.id")
+          echo "The file of run $RUN"
           gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --pattern 'ROOMFIRE-android-*' --pattern 'ROOMFIRE-google-play-*' --dir apk
           find apk -name "*.a[pa][kb]" -exec ls -l {} \;
       # No phone opens a bundle: Google makes each phone its own files out of it. Google's own tool for that makes one
@@ -52,7 +54,7 @@ jobs:
           AAB=$(find apk -name "*.aab" | head -1)
           [ -n "$AAB" ] || exit 0
           gh release download "$TOOL" --repo google/bundletool --pattern "bundletool-all-$TOOL.jar" --output bundletool.jar
-          sha256sum bundletool.jar
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  bundletool.jar" | sha256sum -c
           PASS=$(openssl rand -hex 16)
           "$JAVA_HOME/bin/keytool" -genkeypair -keystore phone.keystore -storetype PKCS12 -storepass "$PASS" -alias phone \
             -keyalg RSA -keysize 2048 -validity 30 -dname "CN=virtual phone"

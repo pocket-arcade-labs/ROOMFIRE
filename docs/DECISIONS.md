@@ -4795,3 +4795,6 @@ Format: date — decision — why.
        that opens the modes there in a test build has to do nothing.
      - A bundle without a signature, or signed with a debug key, fails the run: Google would refuse it.
      - In the cloud the bundle is called `ROOMFIRE-google-play-…`, the file for a phone `ROOMFIRE-android-…`.
+       `[phone-test store]` walks through the newest bundle without making one.
+     - The first one was made on 24 December (run 117): 150 MB, signed with the trial's key, and right in all the store
+       checks look at. The game starts from it, and also after NOT NOW no mode opens without the AR service.
