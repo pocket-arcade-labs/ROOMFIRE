@@ -341,10 +341,7 @@ namespace Roomfire.Tests.Art
         {
             var f = Friend.At(There, Chest(new Vector3(0f, Eyes, 0f)));
             Figure(f.Root.transform, There + new Vector3(0f, 0f, 0.3f));
-            f.Session.Joined += f.Enter;
-            var info = host.HostInfo;
-            info.Ip = "127.0.0.1";
-            Assert.IsTrue(f.Session.Connect(info, name, PlayerFlags.None), "no attempt was made to join");
+            f.Join(host, name);
             return f;
         }
 

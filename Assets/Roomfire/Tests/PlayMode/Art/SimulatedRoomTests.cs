@@ -223,6 +223,31 @@ namespace Roomfire.Tests.Art
 
         private void LookAt(Vector3 world) => Carry(_phone.position, Quaternion.LookRotation(world - Eye.position));
 
+        private IEnumerator Walk(Vector3 to, Vector3 towards)
+        {
+            Vector3 from = _phone.position;
+            float seconds = Vector3.Distance(from, to) / 1.2f;
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                var at = Vector3.Lerp(from, to, t / seconds);
+                Carry(at, Quaternion.LookRotation(towards - at));
+                yield return null;
+            }
+            Carry(to, Quaternion.LookRotation(towards - to));
+        }
+
+        /// <summary>The camera stays on a spot until the screen has nothing against a base there, or says <paramref name="blocked"/>.</summary>
+        private IEnumerator Aim(Vector3 spot, string blocked, string otherwise)
+        {
+            string says = blocked == null ? null : RfStrings.Get(blocked);
+            for (float t = 0f; t < 0.4f; t += Time.deltaTime)
+            {
+                LookAt(spot);
+                yield return null;
+            }
+            yield return Until(() => { LookAt(spot); return Menu.State.BaseBlocked == says; }, 20f, otherwise);
+        }
+
         /// <summary>One frame of somebody who holds the phone before a friend's screen, a little to the side and not quite still.</summary>
         private void Scan(Pose glass, float away)
         {
@@ -583,13 +608,7 @@ namespace Roomfire.Tests.Art
             int host = _friend.Session.LocalPlayerId;
             var match = _root.Mp.GetComponentInChildren<NetMatch>();
             _friend.Match.HostStart(GameModeKind.TeamDeathmatch);
-            Vector3 there = _phone.position, back = new Vector3(-0.7f, Eyes, -0.8f);
-            for (float t = 0f; t < 1.5f; t += Time.deltaTime)
-            {
-                var at = Vector3.Lerp(there, back, t / 1.5f);
-                Carry(at, Quaternion.LookRotation(Chest(stands) - at));
-                yield return null;
-            }
+            yield return Walk(new Vector3(-0.7f, Eyes, -0.8f), Chest(stands));
             yield return InPlay();
             RemotePlayer friend = null;
             yield return Until(() => match.IsLive && match.Remotes.TryGetValue(host, out friend) && friend.Tracked && !match.Views[host].Protected, 20f, "the friend is nowhere to be seen");
@@ -601,6 +620,73 @@ namespace Roomfire.Tests.Art
             Hold(false);
             Assert.AreNotEqual(LifeState.Alive, _friend.Match.Local.Life, "the friend's own phone knows nothing of it");
             Assert.IsNull(_friend.Ended, "the friend's room has closed");
+
+            _friend.Leave();
+            yield return At(RfMenu.Results);
+            NoFaults();
+        }
+
+        /// <summary>
+        /// The other side of it, the one who opens the room: both bases are put on the floor this phone has found, and not on a
+        /// table; the friend stands on it too; and who goes down walks through the room to their base.
+        /// </summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator ARoomForAFriend()
+        {
+            if (NetSession.LocalLanAddress() == null) Assert.Ignore("this machine has no address in a local network to open a room on");
+            yield return Accept(false);
+            _root.Rig.Origin.CameraYOffset = 0f; // the friend's phone knows nothing of it either
+            var stands = new Vector3(1.6f, Eyes, 1.2f);
+            Figure(_model.transform, stands + new Vector3(0.24f, 0f, 0.18f));
+            _model.SetActive(true);
+            yield return Press(Labelled("home.friends"), "PLAY WITH FRIENDS");
+            yield return Taken();
+            yield return At(RfMenu.Friends);
+            yield return Press(Labelled("friends.host"), "HOST");
+            yield return At(RfMenu.Lobby);
+            var match = _root.Mp.GetComponentInChildren<NetMatch>();
+            _friend = Friend.At(stands, new Vector3(-0.4f, 1.1f, -0.6f));
+            _friend.Join(_root.Mp.GetComponentInChildren<NetSession>(), "NOAM");
+            yield return Until(() => { Turn(); return Menu.State.Players.Count == 2; }, 15f, "the friend is not in the lobby");
+            yield return Press(Menu.Shell.PrimaryButton, "SHOW SYNC CODE");
+            yield return Until(() => Shown(Named("mp-marker-done")), 5f, "the sync code does not show");
+            yield return Press(Named("mp-marker-done"), "DONE");
+            yield return At(RfMenu.Lobby);
+
+            yield return Press(Menu.Shell.PrimaryButton, "PLACE THE BASES");
+            yield return At(RfMenu.Bases);
+            yield return Until(() => { Turn(); return _root.Scanner.HasFloor; }, 30f, "the floor is not found");
+            Vector3 own = new Vector3(-1.2f, 0f, -0.9f), other = new Vector3(1.4f, 0f, 0.9f);
+            yield return Walk(new Vector3(0.2f, Eyes, 0f), own);
+            yield return Aim(new Vector3(Table.center.x, Table.max.y, Table.center.z), "bases.no_floor", "a base can be put on the table");
+            yield return Aim(own, null, "there is no place for a base on the free floor");
+            yield return Press(Menu.Shell.PrimaryButton, "PLACE, for the first base");
+            yield return Aim(own + new Vector3(1.6f, 0f, 0.5f), "bases.too_close", "the second base can be put on the first");
+            yield return Aim(other, null, "there is no place for the second base");
+            Picture("room_bases.png");
+            yield return Press(Menu.Shell.PrimaryButton, "PLACE, for the second base");
+            yield return At(RfMenu.Lobby);
+            Assert.Less(Vector3.Distance(InRoom(SharedOrigin.ToWorld(match.BaseAlpha)), own), 0.05f, "the first base is not where the camera pointed");
+            Assert.Less(Vector3.Distance(InRoom(SharedOrigin.ToWorld(match.BaseBravo)), other), 0.05f, "the second base is not where the camera pointed");
+            yield return Press(Menu.Shell.PrimaryButton, "START");
+            yield return InPlay();
+
+            int id = _friend.Session.LocalPlayerId;
+            RemotePlayer friend = null;
+            yield return Until(() => { LookAt(Chest(stands)); return match.IsLive && match.Remotes.TryGetValue(id, out friend) && friend.Tracked && !match.Local.Protected; }, 20f, "the friend is nowhere to be seen");
+            Assert.Less(Vector3.Distance(friend.DevicePosition, stands), 0.05f, "the friend is not seen where they stand");
+            Assert.AreEqual(0f, InRoom(friend.BodyBottom).y, 0.03f, "the friend does not stand on the floor");
+            _friend.Eye.transform.rotation = Quaternion.LookRotation(Chest(_phone.position) - stands);
+            _friend.Input.FireHeld = true;
+            yield return Until(() => match.Local.Life != LifeState.Alive, 20f, "the friend's shots do nothing");
+            _friend.Input.FireHeld = false;
+            yield return Until(() => match.Local.Life == LifeState.WalkingBack, 15f, "the kill-cam does not end");
+            LookAt(own);
+            yield return Wait(0.5f);
+            Picture("room_back.png");
+            yield return Walk(new Vector3(own.x, Eyes, own.z), Chest(stands));
+            yield return Until(() => match.Local.Life == LifeState.Alive, 20f, "at their own base and not back in");
+            yield return InPlay();
 
             _friend.Leave();
             yield return At(RfMenu.Results);

@@ -89,6 +89,15 @@ namespace Roomfire.Tests.Art
             /// <summary>Into the match of the room this phone has opened or joined.</summary>
             public void Enter() => Match = NetMatch.Create(Root.transform, Session, Eye, Weapon);
 
+            /// <summary>Joins a room that was opened on this machine.</summary>
+            public void Join(NetSession host, string name)
+            {
+                Session.Joined += Enter;
+                var info = host.HostInfo;
+                info.Ip = "127.0.0.1";
+                Assert.IsTrue(Session.Connect(info, name, PlayerFlags.None), "no attempt was made to join");
+            }
+
             public void Leave()
             {
                 if (Match != null) Object.Destroy(Match.gameObject);
