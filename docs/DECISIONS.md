@@ -4859,10 +4859,10 @@ Format: date — decision — why.
      - An equip that nothing had loaded ahead asked for the art in the background and took it from that request a line later
        (119). `ResourceRequest.asset` does not wait: it loads the same art a second time, directly, beside the first. A trial
        in the engine closed after some 400 such loads. 3256 direct ones in a row did not close it, nor did 3000 weapon changes
-       with the fix, 840 of them while the art was still on its way.
+       with the fix, 840 of them while the art was still on its way, nor 3000 more, some with another weapon on its way.
      - Every start of the game did the same with its first weapon, so it may have closed the game on a phone now and then.
      - Art that nothing asked for is now loaded directly. Art on its way is waited for: the weapon comes into the hands some
-       pictures later (`ViewModelArt.TryAcquire`, `WeaponRig`). A test changes weapons 150 times.
+       pictures later (`ViewModelArt.TryAcquire`, `WeaponRig`). A test changes weapons 180 times.
      - `[tests <name>]` in a commit message runs that one engine test alone (`ci.yml`).
 
 187. **2026-12-24 — The weapon comes with the run.** On the virtual iPhone AIM stuck out behind START NOW: while Defend the

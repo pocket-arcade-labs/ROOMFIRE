@@ -70,7 +70,7 @@ namespace Roomfire.Tests.Art
         [UnityTest, Timeout(1200000)]
         public IEnumerator WeaponsChangeWhileTheirArtIsOnItsWay()
         {
-            const int Changes = 3000;
+            const int Changes = 180; // 3000 went well twice
             int[] ids = { WeaponCatalog.WaspSidearm, WeaponCatalog.HaldenSmg, WeaponCatalog.BastionShotgun, WeaponCatalog.TallowMarksman, WeaponCatalog.MorrowLmg };
             var whole = new int[ids.Length]; // how many parts each has, from the first round
             int waited = 0;
