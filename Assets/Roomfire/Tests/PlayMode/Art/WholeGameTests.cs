@@ -33,10 +33,8 @@ namespace Roomfire.Tests.Art
     /// the game's scripts take memory while it is played.
     /// </summary>
     [PrebuildSetup(typeof(WeaponSnapshotTests))]
-    public sealed class WholeGameTests
+    public sealed class WholeGameTests : PlayedGame
     {
-        private const int Width = 1560, Height = 720; // the shape of a 2340 x 1080 phone
-        private const float Eyes = RoomScanner.AssumedEyeHeight;
         /// <summary>What a script may take on average, in bytes a frame: the network package makes a 48 byte array for each message sent.</summary>
         private const float Crumbs = 64f;
         private static readonly Vector3 There = new Vector3(0f, Eyes, 2f);
@@ -58,107 +56,12 @@ namespace Roomfire.Tests.Art
             }
         }
 
-        private GameRoot _root;
         private Friend _friend;
-        private PanelSettings _panel;
-        private RenderTexture _large, _small, _ui, _panelTarget;
-        private bool _panelClears;
-        private Color _panelColour;
-        private float[] _hips;
-        private RenderPipelineAsset _was, _wasQuality;
-        private IUiSound _sound;
-        private IUiHaptics _haptics;
-        private Func<double> _hostNow;
-        private int _faults;
-        private readonly List<string> _wasteful = new List<string>(); // told at the end, so the rest is still played
 
-        private RfMenu Menu => _root.Hud.MenuView.Menu;
-        private WeaponController Gun => _root.Weapon.Controller;
-        private Transform Eye => _root.Rig.WorldCamera.transform;
-
-        // ------------------------------------------------------------------ start and end
-
-        [UnitySetUp]
-        public IEnumerator Boot()
+        protected override void Ending()
         {
-            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Inconclusive("no graphics device");
-#if UNITY_EDITOR
-            UnityEditor.ShaderUtil.allowAsyncCompilation = false; // or the first pictures are cyan
-            _was = GraphicsSettings.defaultRenderPipeline;
-            _wasQuality = QualitySettings.renderPipeline;
-            var pipeline = UnityEditor.AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>("Assets/Roomfire/Settings/RoomfireURP.asset");
-            Assert.IsNotNull(pipeline, "the project setup made no render pipeline");
-            GraphicsSettings.defaultRenderPipeline = pipeline;
-            QualitySettings.renderPipeline = pipeline;
-#endif
-            PlayerPrefs.DeleteAll(); // a phone that never had the game
-            _sound = UiFeedback.Sound;
-            _haptics = UiFeedback.Haptics;
-            _hostNow = UiFeedback.HostNow;
-            yield return null;
-
-            _large = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear) { antiAliasing = 4 };
-            _small = new RenderTexture(Width / 20, Height / 20, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
-            _ui = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            var config = GameConfig.Instance;
-            _panel = config.PanelSettings;
-            _panelTarget = _panel.targetTexture;
-            _panelClears = _panel.clearColor;
-            _panelColour = _panel.colorClearValue;
-            _panel.targetTexture = _ui;
-            _panel.clearColor = true;
-            _panel.colorClearValue = Color.clear;
-            // The hip pose follows the window's shape, and only a phone's window has the shape of its screen.
-            float share = ViewModelMotion.HipForAspect(Vector3.one, (float)Screen.width / Screen.height).x;
-            _hips = Array.ConvertAll(config.Weapons, w => w.HipPosition.x);
-            foreach (var w in config.Weapons) w.HipPosition.x /= share;
-
-            int failed = BootDiagnostics.Report.FailedStages;
-            _faults = BootDiagnostics.Report.FrameFaults;
-            _wasteful.Clear();
-            _root = new GameObject("ROOMFIRE").AddComponent<GameRoot>();
-            Assert.AreSame(_root, GameRoot.Instance, "another game is still there");
-            Assert.AreEqual(failed, BootDiagnostics.Report.FailedStages, "a part of the game did not start: " + BootDiagnostics.Report.FirstError);
-            foreach (var look in Eye.GetComponents<EditorLookCamera>()) look.enabled = false;
-            Eye.SetPositionAndRotation(new Vector3(0f, Eyes, 0f), Quaternion.identity);
-            _root.Rig.WorldCamera.fieldOfView = 46f;
-            _root.Rig.WorldCamera.targetTexture = _small;
-            _root.Rig.ViewModelCamera.aspect = (float)Width / Height;
-            yield return At(RfMenu.Safety);
-        }
-
-        [UnityTearDown]
-        public IEnumerator Close()
-        {
-            Time.captureDeltaTime = 0f;
-            Time.timeScale = 1f;
             if (_friend != null) Object.Destroy(_friend.Root);
             _friend = null;
-            if (_root != null) Object.Destroy(_root.gameObject);
-            _root = null;
-            SharedOrigin.Reset();
-            ColorScheme.Viewer = Team.None;
-            if (_sound != null) UiFeedback.Sound = _sound;
-            if (_haptics != null) UiFeedback.Haptics = _haptics;
-            if (_hostNow != null) UiFeedback.HostNow = _hostNow;
-            for (int i = 0; i < 5; i++) yield return null; // Netcode closes at the end of a frame
-            Application.targetFrameRate = -1;
-            PlayerPrefs.DeleteAll();
-            if (_panel != null)
-            {
-                _panel.targetTexture = _panelTarget;
-                _panel.clearColor = _panelClears;
-                _panel.colorClearValue = _panelColour;
-                _panel = null;
-            }
-            var weapons = GameConfig.Instance.Weapons;
-            for (int i = 0; _hips != null && i < _hips.Length; i++) weapons[i].HipPosition.x = _hips[i];
-            _hips = null;
-            foreach (var rt in new[] { _large, _small, _ui }) if (rt != null) Object.Destroy(rt);
-#if UNITY_EDITOR
-            GraphicsSettings.defaultRenderPipeline = _was;
-            QualitySettings.renderPipeline = _wasQuality;
-#endif
         }
 
         // ------------------------------------------------------------------ the game
@@ -456,66 +359,9 @@ namespace Roomfire.Tests.Art
 
         // ------------------------------------------------------------------ the player's hands
 
-        /// <summary>The notice, which asks whether matches are recorded and does not go before it is told.</summary>
-        private IEnumerator Accept(bool record)
-        {
-            yield return Press(Menu.Shell.Current.Query(className: "rf-seg__item").AtIndex(record ? 0 : 1), "the answer about recording");
-            yield return Press(Menu.Shell.PrimaryButton, "the notice's button");
-            yield return At(RfMenu.Home);
-        }
-
-        private IEnumerator LeaveByMenu()
-        {
-            yield return Press(Named("btn-menu"), "MENU");
-            yield return At(RfMenu.Pause);
-            yield return Press(Labelled("pause.leave"), "LEAVE");
-            yield return Confirm();
-        }
-
-        /// <summary>Yes to the question whether to leave.</summary>
-        private IEnumerator Confirm()
-        {
-            yield return Until(() => Menu.Shell.Overlays.Q<RfDialog>() != null, 5f, "it goes without asking");
-            yield return Press(Menu.Shell.Overlays.Query<RfButton>().Last(), "yes, leave");
-        }
-
-        /// <summary>A finger on its middle: it has to be on the screen and under nothing else.</summary>
-        private IEnumerator Press(VisualElement e, string what)
-        {
-            if (e == null) Fail(what + " is not there");
-            var list = e.GetFirstAncestorOfType<ScrollView>();
-            if (list != null) list.ScrollTo(e);
-            yield return Wait(0.7f); // the screens take no press while they change
-            if (!Shown(e) || !e.panel.visualTree.worldBound.Contains(e.worldBound.center))
-                Fail(what + " is not on the screen: " + e.worldBound + " of " + e.panel.visualTree.worldBound);
-            var under = e.panel.Pick(e.worldBound.center);
-            if (under == null || under != e && !e.Contains(under))
-                Fail(what + " cannot be pressed, over it is " + (under == null ? "nothing" : under.name + " ." + string.Join(".", under.GetClasses())));
-            UiV2ShellTests.Tap(e);
-            yield return null;
-        }
-
-        /// <summary>The phone's back button or gesture. The menus take none while they change.</summary>
-        private IEnumerator Back()
-        {
-            yield return Wait(0.7f);
-            Menu.Shell.Back();
-            yield return null;
-        }
-
-        private void Hold(bool fire) => UiV2ShellTests.Send(Named("btn-fire"), fire ? EventType.MouseDown : EventType.MouseUp);
-
         private void Look(Vector3 at) => Eye.rotation = Quaternion.LookRotation(at - Eye.position);
 
         private static Vector3 Chest(Vector3 eyes) => eyes + new Vector3(0f, -0.35f, 0f);
-
-        private Enemy Nearest()
-        {
-            Enemy best = null;
-            foreach (var e in _root.Pve.GetComponentsInChildren<Enemy>())
-                if (e.IsAlive && (best == null || (e.transform.position - Eye.position).sqrMagnitude < (best.transform.position - Eye.position).sqrMagnitude)) best = e;
-            return best;
-        }
 
         /// <summary>A friend's phone on the same network, held at <see cref="There"/>; someone to see stands behind it.</summary>
         private static Friend Join(NetSession host, string name)
@@ -552,88 +398,6 @@ namespace Roomfire.Tests.Art
 
         // ------------------------------------------------------------------ the player's eyes
 
-        private VisualElement Named(string name)
-        {
-            var e = _root.Hud.Root.panel.visualTree.Q(name);
-            Assert.IsNotNull(e, "the screens have no " + name);
-            return e;
-        }
-
-        private string Text(string label) => ((Label)Named(label)).text ?? "";
-
-        private RfButton Labelled(string key)
-        {
-            string text = RfStrings.Get(key);
-            return Menu.Shell.Current.Query<RfButton>().Where(b => b.Text == text).First();
-        }
-
-        private static bool Shown(VisualElement e)
-        {
-            if (e == null || e.panel == null || e.worldBound.width < 1f || e.worldBound.height < 1f) return false;
-            for (var v = e; v != null; v = v.hierarchy.parent)
-                if (v.resolvedStyle.display == DisplayStyle.None || v.resolvedStyle.visibility == Visibility.Hidden) return false;
-            return true;
-        }
-
-        private IEnumerator At(string screen)
-        {
-            for (double end = Time.realtimeSinceStartupAsDouble + 15.0; Menu.Current != screen || Menu.Shell.IsBusy; )
-            {
-                if (Time.realtimeSinceStartupAsDouble > end) Fail("the screen \"" + screen + "\" does not come; there is \"" + Menu.Current + "\"");
-                yield return null;
-            }
-        }
-
-        /// <summary>No menu, the weapon in the hands and its buttons there.</summary>
-        private IEnumerator InPlay() =>
-            Until(() => Menu.Current == null && _root.Weapon.gameObject.activeInHierarchy && Shown(Named("btn-fire")), 15f, "the weapon and its buttons do not come");
-
-        private IEnumerator Until(Func<bool> done, float seconds, string otherwise)
-        {
-            for (double end = Time.realtimeSinceStartupAsDouble + seconds; !done(); )
-            {
-                if (Time.realtimeSinceStartupAsDouble > end) Fail(otherwise);
-                yield return null;
-            }
-        }
-
-        private static IEnumerator Wait(float seconds)
-        {
-            double end = Time.realtimeSinceStartupAsDouble + seconds;
-            for (int frames = 0; frames < 5 || Time.realtimeSinceStartupAsDouble < end; frames++) yield return null;
-        }
-
-        /// <summary>Says what is wrong, with a picture of it and where the screens lie.</summary>
-        private void Fail(string why)
-        {
-            var say = new StringBuilder("[screens]");
-            foreach (var d in _root.GetComponentsInChildren<UIDocument>(true))
-                say.Append(' ').Append(d.name).Append(' ').Append(d.rootVisualElement == null ? "none" : d.rootVisualElement.worldBound.ToString()).Append(';');
-            Debug.Log(say.ToString());
-            var seen = See();
-            UiV2SnapshotTests.Print("game_failed_" + TestContext.CurrentContext.Test.Name + ".png", seen.EncodeToPNG());
-            Object.Destroy(seen);
-            Assert.Fail(why);
-        }
-
-        /// <summary>What does not stop a player and is still wrong.</summary>
-        private void NoFaults()
-        {
-            Assert.AreEqual(_faults, BootDiagnostics.Report.FrameFaults, "a script was switched off: " + BootDiagnostics.Report.FirstError);
-            Assert.IsEmpty(_wasteful, "these take memory frame after frame");
-        }
-
-        private void Picture(string file)
-        {
-            var seen = See();
-            var px = seen.GetPixels32();
-            bool blank = true;
-            for (int i = 0; i < px.Length && blank; i += 131) blank = Mathf.Abs(px[i].r - px[0].r) < 3 && Mathf.Abs(px[i].g - px[0].g) < 3;
-            UiV2SnapshotTests.Print(file, seen.EncodeToPNG());
-            Object.Destroy(seen);
-            Assert.IsFalse(blank, file + " is one flat colour");
-        }
-
         /// <summary>
         /// The last frame of the clip: the room and the weapon as bright as on the screen, in a video's shape, with none
         /// of the buttons in it (they are drawn into another picture here, and must not find their way in).
@@ -662,48 +426,6 @@ namespace Roomfire.Tests.Art
             Debug.Log("[clip] brightness " + (filmed / n).ToString("0") + " in the video, " + (seen / n).ToString("0") + " on the screen");
             Assert.AreEqual(seen / n, filmed / n, 8f, "a video is not as bright as the screen");
         }
-
-        /// <summary>
-        /// The room and the weapon with the screens over them, blended in linear light as on a phone. The screens
-        /// draw into a texture of their own, with their colours already multiplied by how much they cover.
-        /// </summary>
-        private Texture2D See()
-        {
-            var eye = _root.Rig.WorldCamera;
-            eye.targetTexture = _large;
-            eye.Render();
-            eye.targetTexture = _small;
-            var light = Read(_large, TextureFormat.RGBAHalf, true);
-            var room = light.GetPixels();
-            Object.Destroy(light);
-            var screens = Read(_ui, TextureFormat.RGBA32, false);
-            var ui = screens.GetPixels32();
-            Object.Destroy(screens);
-            var linear = new float[256];
-            for (int i = 0; i < 256; i++) linear[i] = Mathf.GammaToLinearSpace(i / 255f);
-            for (int i = 0; i < ui.Length; i++)
-            {
-                float through = 1f - ui[i].a / 255f;
-                ui[i] = new Color32(Byte(linear[ui[i].r] + through * Mathf.Clamp01(room[i].r)), Byte(linear[ui[i].g] + through * Mathf.Clamp01(room[i].g)),
-                                    Byte(linear[ui[i].b] + through * Mathf.Clamp01(room[i].b)), 255);
-            }
-            var tex = new Texture2D(Width, Height, TextureFormat.RGB24, false);
-            tex.SetPixels32(ui);
-            tex.Apply();
-            return tex;
-        }
-
-        private static Texture2D Read(RenderTexture from, TextureFormat format, bool linear)
-        {
-            var tex = new Texture2D(from.width, from.height, format, false, linear);
-            var was = RenderTexture.active;
-            RenderTexture.active = from;
-            tex.ReadPixels(new Rect(0, 0, from.width, from.height), 0, 0);
-            RenderTexture.active = was;
-            return tex;
-        }
-
-        private static byte Byte(float linear) => (byte)Mathf.RoundToInt(Mathf.LinearToGammaSpace(Mathf.Clamp01(linear)) * 255f);
 
         // ------------------------------------------------------------------ drawn for the first time
 

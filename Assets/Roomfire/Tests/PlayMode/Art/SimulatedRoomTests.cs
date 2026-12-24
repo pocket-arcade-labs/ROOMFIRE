@@ -1,0 +1,377 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Text;
+using NUnit.Framework;
+using Roomfire.CameraRig;
+using Roomfire.Core;
+using Roomfire.Enemies;
+using Roomfire.Multiplayer;
+using Roomfire.UI.V2;
+using Unity.XR.CoreUtils;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Layouts;
+using UnityEngine.InputSystem.XR;
+using UnityEngine.TestTools;
+using UnityEngine.XR.ARFoundation;
+using UnityEngine.XR.ARSubsystems;
+using UnityEngine.XR.Management;
+using UnityEngine.XR.Simulation;
+using Object = UnityEngine.Object;
+
+namespace Roomfire.Tests.Art
+{
+    /// <summary>
+    /// The game with AR, in the room that AR Foundation simulates for the editor: a phone is moved about in it, its walls and
+    /// floor are found bit by bit as on a phone, its camera shows the room behind the weapon, and it sees the sync code on a
+    /// friend's screen. How well a real phone's sensors do that is not tested here; what the game makes of it is.
+    /// </summary>
+    [PrebuildSetup(typeof(WeaponSnapshotTests))]
+    public sealed class SimulatedRoomTests : PlayedGame
+    {
+        /// <summary>The room inside its walls, which stand along the axes; the floor's middle is the zero point.</summary>
+        private static readonly Vector3 Size = new Vector3(5f, 2.6f, 4f);
+        private const string CodeAsset = "Assets/SimulatedSyncCode.asset";
+        private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        private static readonly Assembly Package = typeof(SimulationLoader).Assembly;
+
+        private readonly List<Action> _back = new List<Action>();
+        private readonly HashSet<Vector3> _holes = new HashSet<Vector3>();
+        private GameObject _model;
+        private Transform _phone;
+        private XRGeneralSettings _xr, _wasXr;
+        private float _turned;
+
+        // The simulated camera takes its size from the game's camera, and the room is to be seen in the pictures.
+        protected override int Coarse => 2;
+
+        // ------------------------------------------------------------------ the simulated phone and room
+
+        protected override IEnumerator Before()
+        {
+            _model = Room();
+            _phone = null;
+            _turned = 0f;
+            _holes.Clear();
+            Set(Settings("XRSimulationPreferences"), "m_EnvironmentPrefab", _model);
+            // A phone finds a wall in seconds, a slow machine here with a hundredth of the pictures: each look finds more.
+            object look = Activator.CreateInstance(Inner("EnvironmentScanParams"));
+            Set(look, "m_RaysPerCast", 1000);
+            Set(look, "m_MinimumRescanTime", 0.02f);
+            Set(Settings("XRSimulationRuntimeSettings"), "m_EnvironmentScanParams", look);
+
+            // The package does this itself only in a project that has its loader switched on for the editor.
+            InputSystem.RegisterLayout<HandheldARInputDevice>(matches: new InputDeviceMatcher()
+                .WithInterface(XRUtilities.InterfaceMatchAnyVersion).WithProduct("(XR Simulation)"));
+            _wasXr = XRGeneralSettings.Instance;
+            _xr = ScriptableObject.CreateInstance<XRGeneralSettings>();
+            _xr.Manager = ScriptableObject.CreateInstance<XRManagerSettings>();
+#pragma warning disable CS0618
+            _xr.Manager.loaders = new List<XRLoader> { ScriptableObject.CreateInstance<SimulationLoader>() };
+#pragma warning restore CS0618
+            XRGeneralSettings.Instance = _xr;
+            _xr.Manager.InitializeLoaderSync();
+            Assert.IsNotNull(_xr.Manager.activeLoader, "the simulation does not start");
+            yield return null;
+        }
+
+        protected override void Ending()
+        {
+            // Before the game lets go of its list of pictures, which would destroy the code in it.
+            if (!string.IsNullOrEmpty(AssetDatabase.AssetPathToGUID(CodeAsset, AssetPathToGUIDOptions.OnlyExistingAssets))) AssetDatabase.DeleteAsset(CodeAsset);
+        }
+
+        protected override IEnumerator After()
+        {
+            if (_xr != null)
+            {
+                if (_xr.Manager.activeLoader != null) _xr.Manager.DeinitializeLoader();
+                XRGeneralSettings.Instance = _wasXr;
+                foreach (var loader in _xr.Manager.activeLoaders) Object.Destroy(loader);
+                Object.Destroy(_xr.Manager);
+                Object.Destroy(_xr);
+                _xr = null;
+            }
+            for (int i = _back.Count - 1; i >= 0; i--) _back[i]();
+            _back.Clear();
+            if (_model != null) Object.Destroy(_model);
+            _model = null;
+            for (int i = 0; i < 3; i++) yield return null; // the room's scene closes
+        }
+
+        protected override string Findings()
+        {
+            var say = new StringBuilder("\n[room] AR ").Append(ARSession.state).Append(", the phone at ").Append(_phone == null ? "none" : _phone.position + " " + _phone.eulerAngles)
+                .Append(", the camera at ").Append(Eye.position).Append(' ').Append(Eye.eulerAngles).Append(", devices");
+            foreach (var d in InputSystem.devices) say.Append(' ').Append(d.layout);
+            var scan = _root.Scanner;
+            say.Append("; floor ").Append(scan.HasFloor ? InRoom(new Vector3(0f, scan.FloorY, 0f)).y.ToString("0.000") : "none").Append(", walls ").Append(scan.Walls.Count);
+            foreach (var w in scan.Walls) say.Append("; ").Append(Told(w));
+            return say.ToString();
+        }
+
+        private static Type Inner(string name) => Package.GetType("UnityEngine.XR.Simulation." + name, true);
+
+        private static object Settings(string name) => ScriptableSettingsBase.GetInstanceByType(Inner(name));
+
+        /// <summary>Sets what the package keeps to itself, until the test is over.</summary>
+        private void Set(object of, string name, object value)
+        {
+            var field = of.GetType().GetField(name, Any);
+            Assert.IsNotNull(field, of.GetType().Name + " has no " + name + " any more");
+            object was = field.GetValue(of);
+            _back.Add(() => field.SetValue(of, was));
+            field.SetValue(of, value);
+        }
+
+        /// <summary>
+        /// A room with a table, which is no floor however large its top is. It is switched off, and stands in the game's own space
+        /// until the AR session starts and copies it into one of its own (<see cref="Taken"/>).
+        /// </summary>
+        private GameObject Room()
+        {
+            var room = new GameObject("SimulatedRoom");
+            room.SetActive(false);
+            var rules = room.AddComponent(Inner("SimulationEnvironment"));
+            Set(rules, "m_CameraStartingPose", new Pose(new Vector3(0f, Eyes, 0f), Quaternion.identity));
+            Set(rules, "m_CameraMovementBounds", new Bounds(new Vector3(0f, 1.3f, 0f), new Vector3(Size.x - 0.3f, 2.4f, Size.z - 0.3f)));
+            Material boards = RuntimeMaterials.Lit("Boards", new Color(0.42f, 0.31f, 0.22f), 0f, 0.35f), plaster = RuntimeMaterials.Lit("Plaster", new Color(0.72f, 0.71f, 0.67f), 0f, 0.1f),
+                     blue = RuntimeMaterials.Lit("Blue", new Color(0.36f, 0.45f, 0.52f), 0f, 0.1f), oak = RuntimeMaterials.Lit("Oak", new Color(0.3f, 0.2f, 0.13f), 0f, 0.4f);
+            const float thick = 0.1f;
+            Vector3 half = Size * 0.5f;
+            Box(room, boards, new Vector3(0f, -thick * 0.5f, 0f), new Vector3(Size.x + 2f * thick, thick, Size.z + 2f * thick));
+            Box(room, plaster, new Vector3(0f, half.y, half.z + thick * 0.5f), new Vector3(Size.x + 2f * thick, Size.y, thick));
+            Box(room, plaster, new Vector3(0f, half.y, -half.z - thick * 0.5f), new Vector3(Size.x + 2f * thick, Size.y, thick));
+            Box(room, blue, new Vector3(half.x + thick * 0.5f, half.y, 0f), new Vector3(thick, Size.y, Size.z));
+            Box(room, blue, new Vector3(-half.x - thick * 0.5f, half.y, 0f), new Vector3(thick, Size.y, Size.z));
+            var table = new Vector3(-1.45f, 0.73f, 1.2f);
+            Box(room, oak, table, new Vector3(1.3f, 0.04f, 0.7f));
+            for (int i = 0; i < 4; i++)
+                Box(room, oak, new Vector3(table.x + ((i & 1) == 0 ? -0.6f : 0.6f), 0.355f, table.z + ((i & 2) == 0 ? -0.3f : 0.3f)), new Vector3(0.05f, 0.71f, 0.05f));
+            var lamp = new GameObject("Lamp").AddComponent<Light>();
+            lamp.transform.SetParent(room.transform, false);
+            lamp.transform.localPosition = new Vector3(0f, 2.2f, 0f);
+            lamp.type = LightType.Point;
+            lamp.range = 9f;
+            lamp.intensity = 3f;
+            return room;
+        }
+
+        private static void Box(GameObject room, Material look, Vector3 at, Vector3 size)
+        {
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.transform.SetParent(room.transform, false);
+            box.transform.localPosition = at;
+            box.transform.localScale = size;
+            box.GetComponent<MeshRenderer>().sharedMaterial = look;
+        }
+
+        /// <summary>The AR session has started and taken the room.</summary>
+        private IEnumerator Taken()
+        {
+            yield return Until(() => ARSession.state == ARSessionState.SessionTracking, 20f, "the AR session does not start");
+            Object.Destroy(_model);
+            var phone = Object.FindAnyObjectByType<SimulationCameraPoseProvider>();
+            Assert.IsNotNull(phone, "there is no simulated phone");
+            _phone = phone.transform;
+        }
+
+        /// <summary>A place of the game as seen in the room.</summary>
+        private Vector3 InRoom(Vector3 world) => _root.Rig.Origin.TrackablesParent.InverseTransformPoint(world);
+
+        // ------------------------------------------------------------------ who holds the phone
+
+        /// <summary>One frame of somebody who turns round where they stand, as the scan asks for.</summary>
+        private void Turn()
+        {
+            _turned += Mathf.Min(120f * Time.deltaTime, 6f);
+            Point(Quaternion.Euler(10f, _turned, 0f));
+        }
+
+        private void Point(Quaternion way) => _phone.SetPositionAndRotation(new Vector3(0f, Eyes, 0f) + way * new Vector3(0f, 0f, 0.3f), way);
+
+        private void LookAt(Vector3 world) => _phone.rotation = Quaternion.LookRotation(world - Eye.position);
+
+        // ------------------------------------------------------------------ what has to be right
+
+        private string Told(RoomWall w)
+        {
+            Vector3 at = InRoom(w.Center);
+            return "a wall at " + at.ToString("0.00") + " facing " + w.Normal.ToString("0.00") + ", " + (w.HalfWidth * 2f).ToString("0.00") + " x " + (w.HalfHeight * 2f).ToString("0.00") + " m";
+        }
+
+        /// <summary>It lies on one of the four walls: neither before nor behind it, and nowhere further than it reaches.</summary>
+        private void OnWall(string what, Vector3 at, Vector3 faces, Rect round, float over)
+        {
+            at = InRoom(at);
+            int axis = Mathf.Abs(faces.x) > Mathf.Abs(faces.z) ? 0 : 2, along = 2 - axis;
+            var inward = Vector3.zero;
+            inward[axis] = Mathf.Sign(faces[axis]);
+            Assert.Less(Vector3.Angle(faces, inward), 3f, what + " is aslant");
+            Assert.AreEqual(-Size[axis] * 0.5f, at[axis] * inward[axis], 0.06f, what + " is not on the wall");
+            Assert.LessOrEqual(Mathf.Abs(at[along]) + round.width * 0.5f, Size[along] * 0.5f + over, what + " is wider than the wall");
+            Assert.GreaterOrEqual(at.y + round.yMin, -over, what + " goes through the floor");
+            Assert.LessOrEqual(at.y + round.yMax, Size.y + over, what + " is higher than the wall");
+        }
+
+        private void HolesOnWalls()
+        {
+            foreach (var hole in _root.Pve.GetComponentsInChildren<WallBreach>())
+                if (!hole.IsIdle && hole.Size != BreachSize.Floor && _holes.Add(hole.transform.position))
+                    OnWall("the breach at " + InRoom(hole.transform.position).ToString("0.00"), hole.transform.position, hole.transform.forward, WallBreach.Frame(hole.Size), 0.3f);
+        }
+
+        // ------------------------------------------------------------------ the game
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator DefendTheRoom()
+        {
+            yield return Accept(false);
+            Assert.IsTrue(_root.Rig.IsAr, "the game has not seen that there is AR");
+            _model.SetActive(true);
+            yield return Press(Labelled("home.pve"), "DEFEND THE ROOM");
+            yield return Taken();
+            var scan = _root.Scanner;
+            Assert.IsTrue(scan.IsScanning, "the room is not scanned");
+
+            // The phone is held at the wall ahead until there is a floor, then turned.
+            for (float t = 0f; scan.IsScanning && !scan.HasFloor; t += Time.deltaTime)
+            {
+                if (t > 12f) Fail("no floor is found");
+                Point(Quaternion.Euler(14f, 12f * Mathf.Sin(4f * t), 0f));
+                yield return null;
+            }
+            Assert.Less(Vector3.Distance(InRoom(Eye.position), _phone.position), 0.1f, "the game's camera is not where the phone is");
+            if (scan.IsScanning) Picture("room_scan.png");
+            while (scan.IsScanning)
+            {
+                Turn();
+                yield return null;
+            }
+            Assert.IsTrue(scan.HasFloor, "the scan ended without a floor");
+            Assert.GreaterOrEqual(scan.Walls.Count, RoomScanner.WallsWanted, "the scan ended without its walls");
+            Assert.Greater(scan.ScanTimeLeft, 0f, "the scan only ended because its time was up");
+            yield return Until(() => _root.Pve.IsPlaying, 10f, "the run does not start");
+            while (_turned < 400f)
+            {
+                Turn();
+                HolesOnWalls();
+                yield return null;
+            }
+            yield return Wait(0.5f); // the game looks at what was found four times a second
+
+            Debug.Log(Findings());
+            Assert.AreEqual(0f, InRoom(new Vector3(0f, scan.FloorY, 0f)).y, 0.03f, "the floor is not where it is");
+            Assert.GreaterOrEqual(scan.Walls.Count, 3, "walls that were looked at are missing");
+            foreach (var wall in scan.Walls)
+                OnWall(Told(wall), wall.Center, wall.Normal, new Rect(-wall.HalfWidth, -wall.HalfHeight, wall.HalfWidth * 2f, wall.HalfHeight * 2f), 0.15f);
+
+            // They come out of the walls that were found.
+            yield return InPlay();
+            WallBreach opens = null;
+            for (double end = Time.realtimeSinceStartupAsDouble + 60.0; opens == null; )
+            {
+                if (Time.realtimeSinceStartupAsDouble > end) Fail("no drone breaks through a wall");
+                foreach (var hole in _root.Pve.GetComponentsInChildren<WallBreach>()) if (!hole.IsIdle && hole.Size != BreachSize.Floor) opens = hole;
+                HolesOnWalls();
+                yield return null;
+            }
+            for (float t = 0f; t < 0.6f; t += Time.deltaTime)
+            {
+                LookAt(opens.transform.position);
+                HolesOnWalls();
+                yield return null;
+            }
+            Picture("room_breach.png");
+
+            // And they are hit where the phone points.
+            yield return Until(() => !_root.Rehearsal.Running, 30f, "the rehearsal does not end");
+            Hold(true);
+            Enemy target = null;
+            for (double end = Time.realtimeSinceStartupAsDouble + 60.0; target == null || target.IsAlive; )
+            {
+                if (Time.realtimeSinceStartupAsDouble > end) Fail("no drone falls");
+                if (target == null) target = Nearest();
+                if (target != null) LookAt(target.transform.position);
+                HolesOnWalls();
+                yield return null;
+            }
+            Hold(false);
+            Debug.Log("[room] " + _holes.Count + " breaches, all of them on the walls");
+            yield return LeaveByMenu();
+            yield return At(RfMenu.Home);
+            NoFaults();
+        }
+
+        /// <summary>
+        /// The host's phone makes its screen the shared origin and is then turned towards a friend, whose phone reads the code
+        /// on it. Both have to say the same of every place in the room.
+        /// </summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheSyncCode()
+        {
+            yield return Accept(false);
+            var rig = _root.Rig;
+            rig.Origin.CameraYOffset = 0f; // the simulation tells what is in sight by the game's camera, and does not know of this
+            var code = _root.GetComponentInChildren<OriginMarker>(true);
+            Assert.IsNotNull(code, "nothing in the game reads the code");
+            var places = new[] { new Vector3(-2f, 0f, 1.5f), new Vector3(2f, 1.2f, -1.5f), new Vector3(0f, 2f, 0f) };
+
+            var host = new GameObject("HostPhone").transform;
+            var fromLens = new Vector2(-0.065f, -0.02f);
+            SharedOrigin.Reset();
+            code.Forget();
+            host.SetPositionAndRotation(new Vector3(0.9f, 1.3f, 0.7f), Quaternion.Euler(24f, 205f, 3f));
+            Assert.IsTrue(code.AnchorAsHostScreen(host, fromLens));
+            host.SetPositionAndRotation(new Vector3(0.6f, 1.15f, 0.8f), Quaternion.Euler(26f, 25f, -4f));
+            Assert.IsTrue(code.AnchorAsHostScreen(host, fromLens), "a phone that is turned round does not say so");
+            Vector3 at = code.MarkerSharedPosition, lean = code.MarkerLean;
+            float yaw = code.MarkerSharedYaw;
+            var hostSays = Array.ConvertAll(places, SharedOrigin.ToShared);
+
+            // The screen with the code on it, in the friend's room: x to the right, y out of the glass, z up.
+            AssetDatabase.CreateAsset(OriginMarker.Texture, CodeAsset);
+            var screen = new GameObject("HostScreen");
+            screen.transform.SetParent(_model.transform, false);
+            Vector3 middle = host.position + host.right * fromLens.x + host.up * fromLens.y, outward = -host.forward;
+            screen.transform.SetPositionAndRotation(middle, Quaternion.LookRotation(host.up, outward));
+            var picture = screen.AddComponent<SimulatedTrackedImage>();
+            Set(picture, "m_Image", OriginMarker.Texture);
+            Set(picture, "m_ImagePhysicalSizeMeters", Vector2.one * OriginMarker.ScreenWidthMeters);
+            Set(picture, "m_QuadMesh", null);
+            Object.Destroy(host.gameObject);
+
+            SharedOrigin.Reset();
+            code.Forget();
+            _model.SetActive(true);
+            rig.StartSession();
+            yield return Taken();
+            bool found = false;
+            Action find = () => found = true;
+            code.Anchored += find;
+            code.MarkerAt(at, yaw, lean, false, 1);
+            code.BeginScan();
+            float began = Time.realtimeSinceStartup;
+            yield return Until(() =>
+            {
+                // Half a metre off and a little to the side, in a hand that is not quite still.
+                var from = middle + Quaternion.Euler(0f, 14f + 2f * Mathf.Sin(3f * Time.time), 0f) * outward * 0.5f;
+                _phone.SetPositionAndRotation(from, Quaternion.LookRotation(middle - from));
+                return found;
+            }, 30f, "the code is not read");
+            code.Anchored -= find;
+            Assert.IsFalse(code.IsScanning, "the scan goes on after the code was read");
+            Assert.IsFalse(code.Outdated);
+            float off = 0f;
+            for (int i = 0; i < places.Length; i++) off = Mathf.Max(off, Vector3.Distance(hostSays[i], SharedOrigin.ToShared(places[i])));
+            Debug.Log("[room] the code was read in " + (Time.realtimeSinceStartup - began).ToString("0.0") + " s; the two phones are " + (off * 100f).ToString("0.0") + " cm apart at the walls");
+            Assert.Less(off, 0.02f, "the two phones do not share one origin");
+            NoFaults();
+        }
+    }
+}
+#endif

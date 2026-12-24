@@ -6,6 +6,12 @@
         "Roomfire.Runtime",
         "Roomfire.UI.V2",
         "Roomfire.Tests.UiV2",
+        "Unity.InputSystem",
+        "Unity.XR.ARFoundation",
+        "Unity.XR.ARSubsystems",
+        "Unity.XR.CoreUtils",
+        "Unity.XR.Management",
+        "Unity.XR.Simulation",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Collections;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
@@ -182,23 +183,39 @@ namespace Roomfire.CameraRig
                         floorY = plane.center.y;
                     }
                 }
-                else if (plane.alignment == PlaneAlignment.Vertical && size.x >= MinWallWidth && size.y >= MinWallHeight)
+                else if (plane.alignment == PlaneAlignment.Vertical)
                 {
                     var t = plane.transform;
-                    Vector3 n = plane.normal;
-                    // Normal must face the player's side of the wall.
-                    if (Vector3.Dot(n, _rig.WorldCamera.transform.position - plane.center) < 0f) n = -n;
-                    Walls.Add(new RoomWall
-                    {
-                        Center = plane.center,
-                        Normal = n,
-                        Right = Vector3.Cross(Vector3.up, n).normalized,
-                        HalfWidth = size.x * 0.5f,
-                        HalfHeight = size.y * 0.5f,
-                    });
+                    var wall = Measure(t.position, t.rotation, _rig.WorldCamera.transform.position, plane.boundary, plane.centerInPlaneSpace, size);
+                    if (wall.HalfWidth * 2f >= MinWallWidth && wall.HalfHeight * 2f >= MinWallHeight) Walls.Add(wall);
                 }
             }
             if (bestFloorArea > 0f) { FloorY = floorY; HasFloor = true; }
+        }
+
+        /// <summary>
+        /// A found surface as a wall: how far it reaches sideways and up, seen from the side the player is on. The
+        /// phone gives a surface's size along the sides of the smallest rectangle round it, and that rectangle may
+        /// stand on its end or lie aslant (ARKit since iOS 16, ARCore), so the outline itself is measured.
+        /// </summary>
+        internal static RoomWall Measure(Vector3 at, Quaternion turn, Vector3 viewer, NativeArray<Vector2> outline, Vector2 middle, Vector2 size)
+        {
+            Vector3 along = turn * Vector3.right, across = turn * Vector3.forward, n = turn * Vector3.up;
+            if (Vector3.Dot(n, viewer - at) < 0f) n = -n;
+            Vector3 right = Vector3.Cross(Vector3.up, n).normalized, up = Vector3.Cross(n, right);
+            Vector2 sideways = new Vector2(Vector3.Dot(along, right), Vector3.Dot(across, right));
+            Vector2 upwards = new Vector2(Vector3.Dot(along, up), Vector3.Dot(across, up));
+            Vector2 low = Vector2.positiveInfinity, high = Vector2.negativeInfinity;
+            bool drawn = outline.IsCreated && outline.Length >= 3;
+            for (int i = 0; i < (drawn ? outline.Length : 4); i++)
+            {
+                Vector2 p = drawn ? outline[i] : middle + new Vector2((i & 1) == 0 ? -size.x : size.x, (i & 2) == 0 ? -size.y : size.y) * 0.5f;
+                var q = new Vector2(Vector2.Dot(p, sideways), Vector2.Dot(p, upwards));
+                low = Vector2.Min(low, q);
+                high = Vector2.Max(high, q);
+            }
+            Vector2 mid = (low + high) * 0.5f, half = (high - low) * 0.5f;
+            return new RoomWall { Center = at + right * mid.x + up * mid.y, Normal = n, Right = right, HalfWidth = half.x, HalfHeight = half.y };
         }
 
         /// <summary>
