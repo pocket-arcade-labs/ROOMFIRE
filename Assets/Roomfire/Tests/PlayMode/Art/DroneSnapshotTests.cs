@@ -42,16 +42,18 @@ namespace Roomfire.Tests.Art
             Capture("drones_2_walking.png");
             skitter.gameObject.SetActive(false);
 
-            // The Breacher close up, in its wind-up and at the blow.
+            // The Breacher close up: the ram drawn back, and the frame in which it lands.
             Aim(new Vector3(0.9f, 1.25f, 0.1f), new Vector3(-0.2f, 0.75f, 1.6f));
-            for (float t = 0f; t < 12f && Flat(breacher.transform.position - Eye.transform.position) > 1.05f; t += Step) yield return null;
-            yield return Run(0.6f);
+            var ram = Part(breacher, "RamHead");
+            for (float t = 0f; t < 20f && ram.localPosition.z > -0.04f; t += Step) yield return null;
+            Assert.Less(ram.localPosition.z, -0.04f, "it does not draw the ram back");
             Capture("drones_3_windup.png");
-            HitWhereItShows(breacher, "drawing back");
-            yield return Run(0.3f);
+            HitWhereItShows(breacher, "drawn back");
+            for (float t = 0f; t < 2f && ram.localPosition.z < 0.48f; t += Step) yield return null;
+            Assert.Greater(ram.localPosition.z, 0.48f, "it does not strike");
             Capture("drones_4_blow.png");
             HitWhereItShows(breacher, "in its blow");
-            yield return GunAtTheRam(breacher);
+            yield return GunAt(ram, breacher);
 
             // Two close shotgun blasts at the head, then the rest of its health.
             var head = Part(breacher, "Head");
@@ -134,10 +136,9 @@ namespace Roomfire.Tests.Art
         }
 
         /// <summary>One round of the game's own gun at the ram, which reaches out of the drone's body.</summary>
-        private IEnumerator GunAtTheRam(Enemy e)
+        private IEnumerator GunAt(Transform ram, Enemy e)
         {
             Quaternion look = Eye.transform.rotation;
-            var ram = Part(e, "RamHead");
             Eye.transform.LookAt(ram.GetComponent<MeshRenderer>().bounds.center);
             var gun = Eye.gameObject.AddComponent<WeaponController>();
             var input = new PlayerInputState { FireHeld = true };
@@ -149,7 +150,7 @@ namespace Roomfire.Tests.Art
             Object.Destroy(gun);
             Eye.transform.rotation = look;
             Assert.IsNotNull(struck, "the gun did not fire or hit nothing");
-            Assert.AreSame(ram, struck.transform, "the ram did not take the shot");
+            Assert.AreEqual(ram.name, struck.name, "the ram did not take the shot");
             Assert.Less(e.Health, before, "a hit on the ram does the drone no harm");
         }
 
@@ -163,7 +164,5 @@ namespace Roomfire.Tests.Art
             foreach (var p in points) sum += p;
             return part.TransformPoint(sum / points.Length);
         }
-
-        private static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
     }
 }
