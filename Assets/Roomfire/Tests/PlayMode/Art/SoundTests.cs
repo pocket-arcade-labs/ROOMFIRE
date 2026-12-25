@@ -76,33 +76,42 @@ namespace Roomfire.Tests.Art
         [UnityTest, Timeout(60000)]
         public IEnumerator HitsAreHeardAfterTheOutputChanged()
         {
-            var ear = new GameObject("Ear", typeof(AudioListener));
-            var tap = ear.AddComponent<AudioTap>();
-            var hits = HitConfirmAudio.Create(ear.transform);
-            yield return Heard(hits, tap, "at first");
+            var there = new GameObject("Ear", typeof(AudioListener));
+            var ear = there.AddComponent<Ear>();
+            var hits = HitConfirmAudio.Create(there.transform);
+            yield return Heard(hits, ear, "at first");
             Debug.Log("[sound] started anew: " + AudioSettings.Reset(AudioSettings.GetConfiguration()));
             yield return null;
-            yield return Heard(hits, tap, "after the output changed");
-            UnityEngine.Object.Destroy(ear);
+            yield return Heard(hits, ear, "after the output changed");
+            UnityEngine.Object.Destroy(there);
         }
 
-        private static IEnumerator Heard(HitConfirmAudio hits, AudioTap tap, string when)
+        private static IEnumerator Heard(HitConfirmAudio hits, Ear ear, string when)
         {
-            var some = new float[4096];
             foreach (HitConfirmKind kind in Enum.GetValues(typeof(HitConfirmKind)))
             {
-                float peak = 0f;
-                tap.Arm();
+                ear.Peak = 0f;
+                ear.Buffers = 0;
                 hits.Play(kind);
-                for (float until = Time.realtimeSinceStartup + 0.6f; Time.realtimeSinceStartup < until;)
-                {
-                    yield return null;
-                    for (int due = tap.Due(), n; due > 0 && (n = tap.Drain(some, due)) > 0; due -= n)
-                        for (int i = 0; i < n; i++) peak = Mathf.Max(peak, Mathf.Abs(some[i]));
-                }
-                tap.Disarm();
-                Debug.Log($"[sound] {kind} {when}: peak {peak:0.000}");
-                Assert.Greater(peak, 0.05f, $"{kind} is not heard {when}");
+                for (float until = Time.realtimeSinceStartup + 1f; Time.realtimeSinceStartup < until && ear.Peak < 0.05f;) yield return null;
+                Debug.Log($"[sound] {kind} {when}: peak {ear.Peak:0.000} in {ear.Buffers} buffers");
+                Assert.Greater(ear.Peak, 0.05f, $"{kind} is not heard {when}");
+                yield return new WaitForSecondsRealtime(0.4f); // until it is over
+            }
+        }
+
+        /// <summary>Hears all that is mixed, as the recorder does, also on a machine without a sound card, which mixes faster than it is played.</summary>
+        private sealed class Ear : MonoBehaviour
+        {
+            public volatile float Peak;
+            public volatile int Buffers;
+
+            private void OnAudioFilterRead(float[] data, int channels)
+            {
+                float peak = Peak;
+                foreach (float v in data) peak = Mathf.Max(peak, Mathf.Abs(v));
+                Peak = peak;
+                Buffers++;
             }
         }
 
