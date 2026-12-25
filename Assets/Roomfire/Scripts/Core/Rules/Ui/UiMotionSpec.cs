@@ -63,6 +63,12 @@ namespace Roomfire.Core
         /// not the whole travel; the arriving screen takes taps while it settles.
         /// </summary>
         public const int NavInputLock = 160;
+        /// <summary>
+        /// Results come on their own, over a game in which a finger fires or turns the player: they take no press this long,
+        /// nor while a finger is on the glass, though not longer than <see cref="UnaskedMost"/>.
+        /// </summary>
+        public const int UnaskedLock = 1000;
+        public const int UnaskedMost = 3000;
         /// <summary>The top band and the primary fade in and out over this long when a screen adds or drops them.</summary>
         public const int ChromeFade = 120;
         public const int SheetIn = 220;

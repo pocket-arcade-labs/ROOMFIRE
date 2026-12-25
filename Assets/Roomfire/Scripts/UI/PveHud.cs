@@ -235,6 +235,9 @@ namespace Roomfire.UI
             _overKills.text = NumberText.Get(kills);
             _overScore.text = NumberText.Get(score);
             _record.EnableInClassList("rf-hidden", !newBest);
+            // The finger that turned the player, or fired, as the run ended does not mean PLAY AGAIN or MENU.
+            Roomfire.UI.V2.RfMotion.SetInert(_over, true);
+            Roomfire.UI.V2.RfMotion.OnceTheGlassIsClear(_over, () => Roomfire.UI.V2.RfMotion.SetInert(_over, false));
         }
 
         // An exception here would repeat every frame: it switches this off once and is listed on the boot overlay.

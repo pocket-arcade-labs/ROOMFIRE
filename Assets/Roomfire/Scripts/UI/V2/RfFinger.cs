@@ -28,6 +28,18 @@ namespace Roomfire.UI.V2
         /// </summary>
         public static bool IsGone(int pointer) => On(pointer)?.isInProgress == false;
 
+        /// <summary>A finger is on the glass, whatever it is on.</summary>
+        public static bool AnyOn
+        {
+            get
+            {
+                var glass = Touchscreen.current;
+                for (int i = 0; glass != null && i < glass.touches.Count; i++)
+                    if (glass.touches[i].isInProgress) return true;
+                return false;
+            }
+        }
+
         private static TouchControl On(int pointer)
         {
             var glass = Touchscreen.current;

@@ -644,6 +644,7 @@ namespace Roomfire.UI.V2
         private readonly RfButton _recap, _leave;
 
         public override string Id => RfMenu.Results;
+        public override bool Unasked => true;
         public override RfNav Nav => RfNav.None;
         public override UiBackPolicy Back => UiBackPolicy.Ask;
         public override RfPrimary Primary => new RfPrimary { Text = RfStrings.Get(State.RoomGone ? "results.done" : "results.again") };

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using Roomfire.CameraRig;
+using Roomfire.UI;
 using Roomfire.UI.V2;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -266,6 +267,53 @@ namespace Roomfire.Tests.Art
 
             yield return Touch(Named("btn-menu"), "MENU", ALittle);
             yield return At(RfMenu.Pause);
+            NoFaults();
+        }
+
+        /// <summary>
+        /// A match ends while a finger fires. FIRE is gone then, and where it was the results have their main button, which
+        /// hears of that finger as of a new one when it moves.
+        /// </summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheFingerThatFiresAsAMatchEndsPressesNothingOnTheResults()
+        {
+            yield return Accept(false);
+            yield return Press(Labelled("home.cam"), "CAM MODE");
+            yield return InPlay();
+            yield return Until(() => !_root.Rehearsal.Running, 30f, "the rehearsal does not end");
+            yield return Wait(0.7f);
+            int left = 0, heard = 0;
+            Menu.AgainRequested += () => left++;
+            var fire = Named("btn-fire");
+            var at = fire.worldBound.center;
+            var panel = fire.panel;
+            int finger = ++_fingers;
+            Say(finger, TouchPhase.Began, at, panel);
+            yield return Frame();
+            Assert.IsTrue(_root.Input.FireHeld, "a finger on FIRE does not fire");
+            _root.Hud.Show(UiScreen.None); // as a match does when it is over
+            Menu.Show(RfMenu.Results);
+            for (int i = 0; i < 3; i++) yield return Frame();
+            var main = Menu.Shell.PrimaryButton;
+            bool under = main.worldBound.Contains(at);
+            if (!under) at = main.worldBound.center; // on this screen's shape the two lie apart
+            EventCallback<PointerDownEvent> count = e => { if (e.target is VisualElement on && (on == main || main.Contains(on))) heard++; };
+            panel.visualTree.RegisterCallback(count, TrickleDown.TrickleDown);
+            for (int i = 1; i <= 4; i++)
+            {
+                Say(finger, TouchPhase.Moved, at + i * ALittle, panel);
+                yield return Frame();
+            }
+            for (double end = Time.realtimeSinceStartupAsDouble + 1.2; Time.realtimeSinceStartupAsDouble < end; ) yield return Frame();
+            Say(finger, TouchPhase.Ended, at + 4 * ALittle, panel);
+            for (int i = 0; i < 4; i++) yield return Frame();
+            panel.visualTree.UnregisterCallback(count, TrickleDown.TrickleDown);
+            Debug.Log($"[finger] the results' main button hears of the finger that fired {heard} times; FIRE lay on it: {under}");
+            Assert.AreEqual(0, left, "the finger that fired leaves the results");
+            Assert.AreEqual(RfMenu.Results, Menu.Current);
+            yield return Until(() => !Menu.Shell.IsBusy, 10f, "the results take no press");
+            yield return Touch(main, "BACK TO THE ROOM", ALittle);
+            Assert.AreEqual(1, left, "the results can not be left");
             NoFaults();
         }
 

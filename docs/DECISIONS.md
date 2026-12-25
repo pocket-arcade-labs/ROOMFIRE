@@ -5153,3 +5153,15 @@ Format: date — decision — why.
      - Nothing of the kind was seen on the virtual iPhone, and nothing is changed there.
      - An engine test counts the presses that ask. The walk on the virtual Android phone presses the field once more while the
        keyboard is there, and reads in the phone's own list that it was asked for and that the keyboard stayed.
+
+208. **2026-12-25 — The results take no press for a second, and none from the finger that still fires.** BACK TO THE ROOM lies
+     where FIRE was. In a match of the two virtual iPhones the last shot of the host ended the match, and the same finger
+     then left the results: they were never seen, and the next press began a new match. A player who goes on tapping FIRE
+     as a match ends does the same to themselves, and to everybody in the room when it is the host.
+     - The engine tells of a finger that comes down once more when it first moves. By then FIRE is gone and has let go of it,
+       so that second time is heard by whatever lies there now. The menus were closed to presses for 160 ms only.
+     - A screen that comes on its own over the game (`RfScreen.Unasked`: the results) takes no press for a second, nor while
+       a finger is on the glass, for three seconds at most. The results of a run in Defend the Room do the same
+       (`RfMotion.OnceTheGlassIsClear`). The phone's back button waits with them.
+     - Screens that a press opened are as quick as before.
+     - An engine test holds a finger on FIRE while the results come, moves it and lifts it.

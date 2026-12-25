@@ -62,6 +62,8 @@ namespace Roomfire.UI.V2
         /// immersive screen is on top (HIG); menus leave both to the system.
         /// </summary>
         public virtual bool Immersive => false;
+        /// <summary>It comes on its own, over the game: no press counts at first (UiMotionSpec.UnaskedLock).</summary>
+        public virtual bool Unasked => false;
 
         public RfShell Shell { get; internal set; }
 
@@ -118,7 +120,8 @@ namespace Roomfire.UI.V2
     /// in a UiNavQueue and run as soon as it returns. Each says what it did (UiNavResult).</item>
     /// <item>Input lock: for UiMotionSpec.NavInputLock (160 ms) after a change starts, rf-chrome and the
     /// screens are inert and system back is consumed, so a double tap can't fire twice. The lock sits on
-    /// those ancestors, above every control's own press handling.</item>
+    /// those ancestors, above every control's own press handling. It lasts a second, and until the glass is clear, when
+    /// results come over a game in which a finger may still fire (RfScreen.Unasked).</item>
     /// <item>The top band and the primary fade over 120 ms when a screen adds or drops them.</item>
     /// <item>ui.back plays once, from here, when back actually moved something.</item>
     /// <item>The chrome follows the safe area and panel size (polled every 100 ms: rotation and notch
@@ -605,7 +608,9 @@ namespace Roomfire.UI.V2
             // superseded change whose timer still runs cannot unlock early or leave it stuck.
             int nav = ++_nav;
             Lock(true);
-            Root.schedule.Execute(() => { if (nav == _nav) Lock(false); }).ExecuteLater(UiMotionSpec.NavInputLock);
+            Action open = () => { if (nav == _nav) Lock(false); };
+            if (to.Unasked && !back) RfMotion.OnceTheGlassIsClear(Root, open);
+            else Root.schedule.Execute(open).ExecuteLater(UiMotionSpec.NavInputLock);
             if (from != null && from != to)
             {
                 from.OnExit();

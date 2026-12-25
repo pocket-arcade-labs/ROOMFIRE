@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Roomfire.Core;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Roomfire.UI.V2
@@ -135,6 +136,22 @@ namespace Roomfire.UI.V2
                 e.UnregisterCallback(BlockClick, TrickleDown.TrickleDown);
                 e.UnregisterCallback(BlockSubmit, TrickleDown.TrickleDown);
             }
+        }
+
+        /// <summary>
+        /// Runs <paramref name="done"/> when results may take presses: a second after they came, and once no finger is on the
+        /// glass. Whoever fired as the match ended does not mean the button that lies where FIRE was (DECISIONS 208).
+        /// </summary>
+        public static void OnceTheGlassIsClear(VisualElement e, Action done)
+        {
+            double most = Time.realtimeSinceStartupAsDouble + UiMotionSpec.UnaskedMost / 1000.0;
+            IVisualElementScheduledItem look = null;
+            look = e.schedule.Execute(() =>
+            {
+                if (RfFinger.AnyOn && Time.realtimeSinceStartupAsDouble < most) return;
+                look.Pause();
+                done();
+            }).StartingIn(UiMotionSpec.UnaskedLock).Every(50);
         }
 
         /// <summary>

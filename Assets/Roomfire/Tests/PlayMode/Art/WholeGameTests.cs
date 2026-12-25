@@ -201,10 +201,14 @@ namespace Roomfire.Tests.Art
             // Whoever stands there and does nothing goes down.
             yield return Until(() => Shown(Named("pve-over")), 150f, "the run does not end");
             Assert.IsFalse(_root.Pve.IsPlaying);
+            UiV2ShellTests.Tap(Named("pve-again")); // a finger that was still turning the player
+            yield return null;
+            Assert.IsTrue(Shown(Named("pve-over")) && !_root.Pve.IsPlaying, "a press in the first moment begins the next run");
             Assert.IsFalse(Shown(Named("pve-recap")), "a recap of a run that was not recorded");
             int best = int.Parse(Text("pve-over-best"));
             yield return Wait(0.5f);
             Picture("game_over.png");
+            yield return Until(() => !RfMotion.IsInert(Named("pve-over")), 10f, "the results of a run take no press");
             yield return Press(Named("pve-again"), "PLAY AGAIN");
             yield return Until(() => _root.Pve.IsPlaying && !Shown(Named("pve-over")), 10f, "there is no second run");
             yield return InPlay();

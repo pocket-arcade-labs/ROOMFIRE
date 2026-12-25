@@ -511,6 +511,31 @@ namespace Roomfire.Tests.UiV2
             CollectionAssert.AreEqual(new[] { "code", "bases", "here", "start" }, asked);
         }
 
+        /// <summary>Whoever fires as the match ends has the finger where the results have BACK TO THE ROOM.</summary>
+        [UnityTest]
+        public IEnumerator TheResultsAreNotPressedAwayByWhoeverStillFires()
+        {
+            yield return Open(UiV2SnapshotTests.Sizes[0]);
+            int on = 0;
+            _menu.AgainRequested += () => on++;
+            _menu.Show(RfMenu.Results);
+            for (double end = Time.realtimeSinceStartupAsDouble + 0.7; Time.realtimeSinceStartupAsDouble < end; )
+            {
+                UiV2ShellTests.Tap(_menu.Shell.PrimaryButton);
+                yield return null;
+            }
+            Assert.AreEqual(0, on, "a press in the first moment leaves the results");
+            for (double end = Time.realtimeSinceStartupAsDouble + 10.0; _menu.Shell.IsBusy && Time.realtimeSinceStartupAsDouble < end; ) yield return null;
+            UiV2ShellTests.Tap(_menu.Shell.PrimaryButton);
+            Assert.AreEqual(1, on, "the results can not be left");
+            // Back from the armoury they were asked for.
+            _menu.Shell.Push(RfMenu.Armoury);
+            yield return Settle();
+            _menu.Shell.Pop();
+            yield return Settle();
+            Assert.IsFalse(_menu.Shell.IsBusy);
+        }
+
         [UnityTest]
         public IEnumerator TheResultsStayWhenTheRoomCloses()
         {

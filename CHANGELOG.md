@@ -304,6 +304,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- The results of a match or a run are not pressed away by the finger that still fires as it ends: their buttons wait a
+  second, and until the finger is off the screen.
 - On an Android phone that was slow with its keyboard, the field of your name stayed marked and could not be typed in. A
   second press brings the keyboard now.
 - A match filmed with your voice: after a call your voice is back in the film also when the phone still holds the microphone
