@@ -123,8 +123,12 @@ class IPhone:
         raw = self.read(self.shot("bmp"))
         (start,), (w, h), (bits,) = struct.unpack_from("<I", raw, 10), struct.unpack_from("<ii", raw, 18), struct.unpack_from("<H", raw, 28)
         step, row, h = bits // 8, (w * bits // 8 + 3) // 4 * 4, abs(h)
-        return w, h, [(raw[i] + raw[i + 1] * 5 + raw[i + 2] * 2) >> 3
-                      for y in range(0, h, 4) for i in range(start + y * row, start + y * row + w * step, 4 * step)]
+
+        def line(first, by, n):
+            return [(raw[i] + raw[i + 1] * 5 + raw[i + 2] * 2) >> 3 for i in range(first, first + by * n, 4 * by)]
+        if h > w:  # it lies on its side, as in picture()
+            return h, w, [v for x in range(w - 1, -1, -4) for v in line(start + x * step, row, h)]
+        return w, h, [v for y in range(0, h, 4) for v in line(start + y * row, step, w)]
 
     def picture(self, name, most=300):
         """The screen, into the log. The phone lies on its side, and its picture may with it."""
@@ -166,7 +170,7 @@ class IPhone:
         return True
 
     def typed(self, text, _):
-        return self.finger.do("type", text)
+        return self.finger.do("type", text, most=300)
 
     def alive(self, _, when):
         if self.game.poll() is not None:

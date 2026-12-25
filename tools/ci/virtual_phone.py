@@ -83,10 +83,20 @@ def picture(name):
     give(name + ".png", adb("exec-out", "screencap", "-p"))
 
 
-def keyboard(wanted, most=60):
+def keys():
+    """Where the phone's own keyboard stands, in pixels: left, top, right, bottom. None while there is none: a low bar is what
+    the phone shows for a keyboard that is plugged in."""
+    if "mInputShown=true" not in shell("dumpsys", "input_method"):
+        return None
+    at = re.search(r"touchable region=SkRegion\(\((\d+),(\d+),(\d+),(\d+)\)", shell("dumpsys", "window", "InputMethod"))
+    area = tuple(map(int, at.groups())) if at else (0, 0, 0, 0)
+    return area if area[3] - area[1] > size()[1] * 0.4 else None
+
+
+def keyboard(wanted, most=90):
     """Whether the phone's own keyboard comes, or goes, within so many seconds."""
     t0 = time.time()
-    while ("mInputShown=true" in shell("dumpsys", "input_method")) != wanted:
+    while (keys() is not None) != wanted:
         if time.time() - t0 > most:
             return False
         time.sleep(2)
@@ -114,37 +124,32 @@ def sounds(video):
 
 
 def typed(text, close):
-    """Types on the keys the keyboard shows, as a finger does, in place of what stands in the field, and closes it with its
-    own key or with the phone's Back. Says how it went. Keys that come from anywhere else are those of a keyboard that is
-    plugged in: at the first of them the phone puts its own away, and the field is left with nothing typed."""
-    print("asked for the keys:", shell("uiautomator", "dump", "--windows", "/data/local/tmp/keys.xml")[-300:])
-    print("the keyboard's window:\n" + "\n".join(line.strip()[:200] for line in shell("dumpsys", "window", "InputMethod").splitlines()
-                                                if re.search(r"rame=|egion|nsets|isible", line))[:2500])
-    keys = {}
-    for node in re.findall(r"<node [^>]*>", read("/data/local/tmp/keys.xml").decode("utf-8", "replace")):
-        name = re.search(r'content-desc="([^"]+)"', node) or re.search(r' text="([^"]+)"', node)
-        at = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-        if name and at:
-            x0, y0, x1, y1 = map(int, at.groups())
-            keys[name.group(1).lower()] = str((x0 + x1) // 2), str((y0 + y1) // 2)
-    print("the keyboard's keys:", ", ".join(keys)[:600] or "not told", flush=True)
-    delete, done = (next((keys[k] for k in names if k in keys), None) for names in (("delete", "backspace"), ("done", "enter", "return")))
-    if delete and all(c in keys for c in text.lower()):
-        for at in [delete] * 12 + [keys[c] for c in text.lower()]:
-            shell("input", "tap", *at)
-        way = "on its keys"
-    else:
-        for _ in range(12):
-            shell("input", "keyevent", "KEYCODE_DEL")
-        shell("input", "text", text)
-        way = "as from keys plugged into the phone"
+    """Types on the keyboard's own keys, as a finger does, in place of what stands in the field, and closes it with its own
+    key or with the phone's Back. Says how that went. Keys that come from anywhere else are those of a keyboard that is
+    plugged in, and at the first of them the phone puts its own away. It names its keys to nobody: where they are goes by
+    their picture (phone_*_friends_keyboard)."""
+    area = keys()
+    if area is None:
+        return "nowhere: there are no keys"
+    x0, y0, x1, y1 = area
+
+    def tap(across, down):  # in keys from the left, and in rows from the top
+        x, y = x0 + (x1 - x0) * across / 10, y0 + (y1 - y0) * (0.153 + 0.166 * (down + 0.5))
+        return f"input tap {x:.0f} {y:.0f}"
+
+    delete, done = tap(9.25, 2), tap(9.25, 3)
+    rows = ((0.5, "qwertyuiop"), (1.0, "asdfghjkl"), (2.0, "zxcvbnm"))
+    letters = [tap(left + row.index(c), down) for c in text.lower() for down, (left, row) in enumerate(rows) if c in row]
+    shell("; ".join([delete] * 12 + letters))
     time.sleep(8)  # until the game has drawn it
-    picture("phone_name_typed")
+    picture("phone_name_" + text.lower())
+    if keys() is None:
+        return "on its keys, and they went away by themselves"
     if close == "back":
         shell("input", "keyevent", "KEYCODE_BACK")
     else:
-        shell(*(("input", "tap", *done) if done else ("input", "keyevent", "KEYCODE_ENTER")))
-    return way
+        shell(done)
+    return "on its keys"
 
 
 def part(seen, x0, y0, x1, y1):
@@ -376,9 +381,15 @@ class Walk:
             press(*NAME, self.sides)
             if not keyboard(True):
                 self.wrong.append("the phone's keyboard does not come")
-            time.sleep(5)
+            low, t0 = (0.1, 0.7, 0.9, 1), time.time()
+            while changed(part(before, *low), part(look(), *low)) < 0.5 and time.time() - t0 < 60:
+                time.sleep(1)  # it is there long before this phone has drawn it
+            time.sleep(3)
             self.show("friends_keyboard")
-            print(f"{name} is typed", typed(name, close), flush=True)
+            said = typed(name, close)
+            print(f"{name} is typed {said}", flush=True)
+            if said != "on its keys":
+                self.wrong.append(f"{name} is typed {said}")
             if not keyboard(False):
                 self.wrong.append(f"the phone's keyboard does not go with {close}")
             self.last = settled(look(), 20)

@@ -61,12 +61,20 @@ final class Finger: XCTestCase {
             return "none of them"
         case "parts": // what the phone knows of what is on the screen
             return game.debugDescription
-        case "keyboard":
+        case "keyboard": // the first time it comes up, an iPhone explains it on top of it
+            let read = game.buttons["Continue"].firstMatch
+            if read.exists {
+                read.tap()
+                Finger.wait(1)
+            }
             return game.keyboards.firstMatch.exists ? "up" : "none"
-        case "type": // in place of what stands in the field
-            game.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + words[1])
-            Finger.wait(2)
-            game.typeText("\n")
+        case "type": // in place of what stands in the field, key by key: typeText looks for a field, and a game shows it none
+            let keys = game.keyboards.firstMatch
+            for name in Array(repeating: "delete", count: 12) + words[1].map({ String($0) }) + ["return"] {
+                let key = keys.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", name)).firstMatch
+                guard key.exists else { return "as far as \(name), a key it does not have" }
+                key.tap()
+            }
             return "on its keys"
         case "home":
             XCUIDevice.shared.press(.home)
