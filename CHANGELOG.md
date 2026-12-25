@@ -299,6 +299,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- A shot is heard sooner after you press FIRE: the sound no longer waits 85 thousandths of a second in the engine, but 43.
 - The phone asks for its microphone when you choose your voice for the full match. The question came over the first seconds
   of the next match, and stopped that phone's game until it was answered.
 - One press counts once. On a phone a finger that moved the least bit was taken for two presses: AIM went on and off again,

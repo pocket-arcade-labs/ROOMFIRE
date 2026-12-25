@@ -129,6 +129,8 @@ namespace Roomfire.Core
         public string Xr { get; private set; }
         /// <summary>The graphics interface, the GPU and how the picture is smoothed, or null before the first frame.</summary>
         public string Graphics { get; private set; }
+        /// <summary>The sound's rate and how long a shot waits behind what is already mixed, or null before the first frame.</summary>
+        public string Sound { get; private set; }
         /// <summary>Errors whose message was new after <see cref="MaxDistinctErrors"/> distinct ones were counted.</summary>
         public int OtherErrors { get; private set; }
         /// <summary>Per-frame updates stopped after they threw (see <see cref="RecordFrameFault"/>).</summary>
@@ -168,6 +170,11 @@ namespace Roomfire.Core
         public void SetXr(string xr) { if (xr != Xr) { Xr = xr; Version++; } }
 
         public void SetGraphics(string graphics) { if (graphics != Graphics) { Graphics = graphics; Version++; } }
+        public void SetSound(int rate, int blocks, int length)
+        {
+            Sound = rate + " Hz, " + blocks + " blocks of " + length + " (" + (rate > 0 ? 1000L * blocks * length / rate : 0) + " ms)";
+            Version++;
+        }
 
         public void BeginStage(string name)
         {
@@ -427,6 +434,7 @@ namespace Roomfire.Core
                 _sb.Append("UI: ").Append(UiReady ? "up" : _laidOut ? "laid out, not drawn yet" : "not up yet").Append('\n');
                 if (Xr != null) _sb.Append("XR: ").Append(Xr).Append('\n');
                 if (Graphics != null) _sb.Append("Graphics: ").Append(Graphics).Append('\n');
+                if (Sound != null) _sb.Append("Sound: ").Append(Sound).Append('\n');
                 if (Verbose) _sb.Append("Build: development or playtest (all errors shown)\n");
                 if (FailedStages > 0) AppendFailedStages();
                 if (_frameFaultCount > 0)

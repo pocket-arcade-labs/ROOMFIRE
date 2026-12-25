@@ -195,7 +195,12 @@ namespace Roomfire
             int frame = Time.frameCount;
             if (frame == _lastCountedFrame) return;
             _lastCountedFrame = frame;
-            if (Pending.Graphics == null) Pending.SetGraphics(EdgeSmoothing.Summary());
+            if (Pending.Graphics == null)
+            {
+                Pending.SetGraphics(EdgeSmoothing.Summary());
+                AudioSettings.GetDSPBufferSize(out int length, out int blocks);
+                Pending.SetSound(AudioSettings.outputSampleRate, blocks, length);
+            }
             Pending.FrameRendered();
             if (Pending.Settled)
             {

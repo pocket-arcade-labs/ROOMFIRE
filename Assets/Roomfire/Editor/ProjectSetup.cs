@@ -207,7 +207,7 @@ namespace Roomfire.EditorTools
             // While the microphone records, an iPhone plays the game through the ear speaker unless told otherwise.
             Switch(player, "Force IOS Speakers When Recording", true);
             SendsNothingToUnity(player);
-            SoundRate();
+            Sound();
         }
 
         /// <summary>
@@ -230,13 +230,20 @@ namespace Roomfire.EditorTools
         /// The sound files are 48 kHz, and so is what phones play. Left at 0 the engine mixes at 24 on Android, which
         /// leaves nothing above 12 kHz of a shot, in play and in the videos (DECISIONS 171).
         /// </summary>
-        private static void SoundRate()
+        private static void Sound()
         {
             var found = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/AudioManager.asset");
             var audio = found.Length > 0 ? new SerializedObject(found[0]) : null;
             var rate = audio?.FindProperty("m_SampleRate");
             if (rate == null) { Debug.LogWarning("[ROOMFIRE] No setting for the sound's rate: Android plays at 24 kHz."); return; }
             rate.intValue = 48000;
+            // "Good latency": a shot waits behind the blocks that are already mixed, and those are half as long (DECISIONS 199).
+            foreach (string block in new[] { "m_RequestedDSPBufferSize", "m_DSPBufferSize" })
+            {
+                var size = audio.FindProperty(block);
+                if (size == null) Debug.LogWarning("[ROOMFIRE] No setting " + block + ": shots are heard later than they could be.");
+                else size.intValue = 512;
+            }
             audio.ApplyModifiedPropertiesWithoutUndo();
         }
 

@@ -394,6 +394,8 @@ namespace Roomfire.Tests
             StringAssert.DoesNotContain("Graphics:", r.Text);
             r.SetGraphics("Vulkan, Mali-G78, 4 samples a pixel, the screen's buffer 1");
             StringAssert.Contains("Graphics: Vulkan, Mali-G78", r.Text);
+            r.SetSound(48000, 4, 512);
+            StringAssert.Contains("Sound: 48000 Hz, 4 blocks of 512 (42 ms)", r.Text);
         }
 
         [Test]

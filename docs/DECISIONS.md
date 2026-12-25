@@ -5051,3 +5051,9 @@ Format: date — decision — why.
      - Both walks choose BOTH before the run with two calls and answer the phone. The Android one wants two sounds beside
        the picture in the joined video: no phone's own encoder had made such a file before. The iPhone one says how many
        there are, since a Mac in the cloud may have no microphone to listen with.
+
+199. **2026-12-25 — A shot is heard sooner.** The engine mixes sound in blocks and keeps four of them ahead of the phone. Left
+     alone they are 1024 long, which at 48 kHz is 85 ms between the press on FIRE and the shot, and the phone's own way to
+     its loudspeaker comes on top. `ProjectSetup` asks for 512 ("Good latency"), 43 ms. 256 would halve that again, but
+     leaves a warm phone that also tracks the room and films only 21 ms before the sound breaks up; to be tried by ear on
+     real phones. The start-up report says what the phone really took ("Sound: 48000 Hz, 4 blocks of 512").
