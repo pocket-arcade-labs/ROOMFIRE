@@ -147,10 +147,11 @@ class IPhone:
         return SIDES
 
     def leave(self):
-        print("the home button:", self.finger.do("home"), flush=True)
-        time.sleep(3)
-        if self.finger.do("state") == "4":
+        said = self.finger.do("home")
+        print("the home button:", said, flush=True)
+        if said != "pressed":
             raise Failed("the game can not be left")
+        time.sleep(3)
 
     def back(self):
         print("the game's icon:", self.finger.do("back"), flush=True)

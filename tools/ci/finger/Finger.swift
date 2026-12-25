@@ -15,7 +15,7 @@ final class Finger: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         for n in 0... {
             let file = "\(folder)/\(n)"
-            while !FileManager.default.fileExists(atPath: file + ".do") { Thread.sleep(forTimeInterval: 0.05) }
+            while !FileManager.default.fileExists(atPath: file + ".do") { Finger.wait(0.05) }
             let words = try String(contentsOfFile: file + ".do", encoding: .utf8).components(separatedBy: "\t")
             if words[0] == "end" { return }
             let said = words[0] == "hello" ? "iOS \(UIDevice.current.systemVersion), and the finger \(waits)"
@@ -63,7 +63,8 @@ final class Finger: XCTestCase {
             return game.debugDescription
         case "home":
             XCUIDevice.shared.press(.home)
-            return "pressed"
+            for _ in 0..<200 where game.state == .runningForeground { Finger.wait(0.1) }
+            return game.state == .runningForeground ? "pressed, and the game is still in front" : "pressed"
         case "back": // to the game, which runs on: as a tap on its icon
             game.activate()
             return "in front"
@@ -72,6 +73,13 @@ final class Finger: XCTestCase {
         default:
             return "cannot do that"
         }
+    }
+
+    /// Waits as a test does: what the phone has to say, such as that an app has left the screen, comes in meanwhile.
+    private static func wait(_ seconds: Double) {
+        let until = Date(timeIntervalSinceNow: seconds)
+        RunLoop.current.run(until: until)
+        Thread.sleep(until: until)
     }
 
     /// A UI test waits before and after every touch until the app has nothing to do. A game always has.
