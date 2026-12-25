@@ -558,12 +558,12 @@ namespace Roomfire.Tests.Art
             yield return Press(Labelled("home.pve"), "DEFEND THE ROOM, in the virtual room");
             yield return Until(() => _root.Pve.IsPlaying, 10f, "the run does not start");
             yield return InPlay();
+            rig.WorldCamera.cullingMask &= ~(1 << RoomLayer); // the simulation shows its room to the game's own camera when it stops
             Assert.AreEqual("Left thumb walks, right thumb turns", Text("toast-text"), "nobody says how to move");
             Picture("room_virtual_first.png");
             yield return Until(() => !_root.Rehearsal.Running, 30f, "the rehearsal does not end");
             Assert.IsFalse(rig.SessionStarted, "the camera is still on");
             Assert.IsNotNull(rig.Look, "nobody can turn");
-            rig.WorldCamera.cullingMask &= ~(1 << RoomLayer); // the simulation shows its room to the game's own camera when it stops
             Assert.AreEqual(PhotoRoom.LensHeight, Eye.position.y - scan.FloorY, 0.01f, "the player does not stand on the floor");
             foreach (var found in rig.Origin.TrackablesParent.GetComponentsInChildren<ARPlane>(true))
                 Assert.IsFalse(found.gameObject.activeInHierarchy, "a wall of the real room is still there");
@@ -622,6 +622,8 @@ namespace Roomfire.Tests.Art
             Assert.GreaterOrEqual(scan.Walls.Count, RoomScan.WallsWanted, "the walls are not found again");
             foreach (var wall in scan.Walls)
                 OnWall(Told(wall), wall.Center, wall.Normal, new Rect(-wall.HalfWidth, -wall.HalfHeight, wall.HalfWidth * 2f, wall.HalfHeight * 2f), 0.15f);
+            Assert.IsFalse(_root.Weapon.Motion.Stowed, "the weapon stays away after the scan");
+            yield return Wait(1f); // it comes up
             Picture("room_again.png");
             yield return LeaveByMenu();
             yield return At(RfMenu.Home);
