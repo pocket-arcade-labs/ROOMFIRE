@@ -15,6 +15,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
+#import <UIKit/UIKit.h>
 #import <VideoToolbox/VideoToolbox.h>
 #include <atomic>
 
@@ -157,6 +158,17 @@ static RFSegment *OpenSegment(int index)
     return s;
 }
 
+// A game that has left the screen, for a call or another app, is put to sleep within seconds, and a file that is not closed by
+// then may be lost with all that is in it. So iOS is told that one is being closed, and waits for it. Main thread only.
+static UIBackgroundTaskIdentifier sClosing = UIBackgroundTaskInvalid;
+
+static void Closed(void)
+{
+    if (sClosing == UIBackgroundTaskInvalid) return;
+    [[UIApplication sharedApplication] endBackgroundTask:sClosing];
+    sClosing = UIBackgroundTaskInvalid;
+}
+
 static AVAssetWriterInput *InputOf(RFSegment *s, int line)
 {
     if (line == 0) return s.video;
@@ -289,6 +301,7 @@ static void Feed(void)
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
             while (sOpenWriters.load() > 0) [NSThread sleepForTimeInterval:0.02];
             sState = (sAnyFailure.load() || sLastVideoPts < 0) ? kStateFailed : kStateDone;
+            dispatch_async(dispatch_get_main_queue(), ^{ Closed(); });
         });
     }
 }
@@ -430,6 +443,8 @@ extern "C" void RoomfireRec_End(void)
 {
     if (sState != kStateRecording) return;
     sState = kStateFinishing;
+    Closed();
+    sClosing = [[UIApplication sharedApplication] beginBackgroundTaskWithName:@"recording" expirationHandler:^{ Closed(); }];
     dispatch_async(sQueue, ^{
         sEnding = true;
         Feed();
