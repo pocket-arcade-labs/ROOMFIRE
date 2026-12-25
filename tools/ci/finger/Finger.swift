@@ -61,14 +61,15 @@ final class Finger: XCTestCase {
             return "none of them"
         case "parts": // what the phone knows of what is on the screen
             return game.debugDescription
-        case "keyboard": // the first time it comes up, an iPhone explains it on top of it
+        case "keyboard":
+            return game.keyboards.firstMatch.exists ? "up" : "none"
+        case "type": // in place of what stands in the field, key by key: typeText looks for a field, and a game shows it none
+            // The first time it comes up, an iPhone explains it on top of it, a moment after the keys are there.
             let read = game.buttons["Continue"].firstMatch
-            if read.exists {
+            if read.waitForExistence(timeout: 5) {
                 read.tap()
                 Finger.wait(1)
             }
-            return game.keyboards.firstMatch.exists ? "up" : "none"
-        case "type": // in place of what stands in the field, key by key: typeText looks for a field, and a game shows it none
             let keys = game.keyboards.firstMatch
             for name in Array(repeating: "delete", count: 12) + words[1].map({ String($0) }) + ["return"] {
                 let key = keys.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", name)).firstMatch

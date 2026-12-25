@@ -217,13 +217,17 @@ class Walk(phone.Walk):
 
     def go(self, what, x, y, to):
         self.iphone.mine()
-        if what in ("START NOW", "START MATCH"):
+        if what in ("START NOW", "START MATCH") or what == "RESUME" and not to:
             # Looking at the screen takes up to 20 s while a recording begins, and minutes with two games in play. By then
             # the drones have won, or the match is over, and what comes next needs it. So its first picture is a later one.
             phone.press(x, y, self.sides)
             time.sleep(1)
             return
         super().go(what, x, y, to)
+
+    def show(self, name):
+        if name != "defend_full_on":  # between the calls: the drones win in less than a minute
+            super().show(name)
 
     def made(self, what, path, most, name):
         return super().made(what, path, most, name and name.replace("phone", self.iphone.name, 1))
@@ -429,7 +433,8 @@ def show_log(iphone):
         print("== crash report\n" + iphone.read(report).decode("utf-8", "replace")[:20000])
     for what, path, most in (("game", iphone.said, 300), ("finger", iphone.finger.log, 60)):
         lines = iphone.read(path).decode("utf-8", "replace").replace("\r", "").splitlines()
-        print(f"== the {iphone.name}: the {what}'s log, {len(lines)} lines\n" + "\n".join(line[:240] for line in lines[-most:]), flush=True)
+        faults = [line for line in lines[:-most] if what == "finger" and "error:" in line]
+        print(f"== the {iphone.name}: the {what}'s log, {len(lines)} lines\n" + "\n".join(line[:240] for line in faults + lines[-most:]), flush=True)
 
 
 def main():
