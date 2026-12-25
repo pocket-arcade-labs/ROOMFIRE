@@ -537,7 +537,7 @@ namespace Roomfire.UI.V2
             Row(list, "settings.motion", RfStrings.Get("settings.motion_text"), _motion, false);
             _turn = new RfSegmented { Options = RfStrings.Get("settings.turn_options") };
             _turn.changed += i => { State.TurnSpeed = i; Menu.ChangeSettings(); };
-            Row(list, "settings.turn", RfStrings.Get("settings.turn_text"), _turn, true);
+            Row(list, "settings.turn", RfStrings.Get("settings.turn_text"), _turn, true).AddToClassList("rf-menu-settings__some");
             _help = new RfToggle();
             _help.changed += on => { State.AimHelp = on; Menu.ChangeSettings(); };
             Row(list, "settings.help", RfStrings.Get("settings.help_text"), _help, false);

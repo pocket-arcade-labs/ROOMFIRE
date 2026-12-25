@@ -642,7 +642,8 @@ namespace Roomfire.Tests.Art
 
         /// <summary>
         /// What a thumb that aims gets (DECISIONS 209): on a drone the view turns slower and goes along, but only with a
-        /// finger on the glass; over the sights it is closer. All with a drone that stays where the test puts it.
+        /// finger on the glass; over the sights it is closer. All with a drone that stays where the test puts it. The finger is
+        /// the first one, which the glass knows of: the game lets go of one that is not on it.
         /// </summary>
         private IEnumerator HelpsTheThumb(Vector2 right)
         {
@@ -661,31 +662,35 @@ namespace Roomfire.Tests.Art
             Enemy target = null;
             yield return Until(() => (target = Nearest()) != null, 60f, "no drone comes");
             var still = new List<Enemy>();
-            try
+            // All drones that are there by now stand behind the player, but for this one if it is wanted ahead.
+            void Stand(bool ahead)
             {
                 foreach (var e in _root.Pve.GetComponentsInChildren<Enemy>())
                 {
-                    if (!e.enabled) continue;
+                    if (e.enabled) still.Add(e);
                     e.enabled = false;
-                    still.Add(e);
-                    if (e != target) e.transform.position = Eye.position - Eye.forward * 1.5f;
+                    e.transform.position = Eye.position + Eye.forward * (ahead && e == target ? 1.8f : -1.5f);
                 }
+            }
+            try
+            {
                 look.Home();
+                for (int i = 0; i < 3; i++) yield return null;
+                Stand(false);
                 for (int i = 0; i < 3; i++) yield return null;
                 yield return Turned();
                 Assert.AreEqual(plain, turned, 0.01f, "with no drone near, a finger turns the player as ever");
-                target.transform.position = Eye.position + Eye.forward * 1.8f;
-                Physics.SyncTransforms();
+                Stand(true);
                 for (int i = 0; i < 3; i++) yield return null;
-                Assert.AreSame(target.name, _root.Pve.AimedAt() != null ? _root.Pve.AimedAt().name : null, "the drone in the crosshair is not found");
+                Assert.IsTrue(_root.Pve.AimedAt() == target, "the drone in the crosshair is not found");
                 yield return Turned();
                 Assert.AreEqual(plain * AimHelp.Slow, turned, 0.01f, "the view does not turn slower on a drone");
 
                 // It goes by: with no finger on the glass the view stands, with one it goes along.
                 foreach (bool finger in new[] { false, true })
                 {
-                    target.transform.position = Eye.position + Eye.forward * 1.8f;
-                    if (finger) Finger(1, TouchPhase.Began, right);
+                    Stand(true);
+                    if (finger) Finger(0, TouchPhase.Began, right);
                     for (int i = 0; i < 3; i++) yield return null;
                     yaw = Eye.eulerAngles.y;
                     for (int i = 0; i < 16; i++)
@@ -696,11 +701,11 @@ namespace Roomfire.Tests.Art
                     yield return null;
                     Assert.AreEqual(finger ? 4f * AimHelp.Along : 0f, Mathf.DeltaAngle(yaw, Eye.eulerAngles.y), 0.1f, finger ? "the view does not go along with the drone" : "the view goes after the drone by itself");
                 }
-                Finger(1, TouchPhase.Ended, right);
+                Finger(0, TouchPhase.Ended, right);
 
                 // Switched off in the settings; and the turning speed that is chosen there.
                 Menu.State.AimHelp = false;
-                target.transform.position = Eye.position + Eye.forward * 1.8f;
+                Stand(true);
                 for (int i = 0; i < 3; i++) yield return null;
                 yield return Turned();
                 Assert.AreEqual(plain, turned, 0.01f, "the help goes on after it was switched off");
@@ -749,6 +754,7 @@ namespace Roomfire.Tests.Art
             settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
             var glass = InputSystem.AddDevice<Touchscreen>();
+            _back.Add(() => { if (glass.added) InputSystem.RemoveDevice(glass); }); // a finger left on it keeps the results of later tests shut
             InputSystem.QueueStateEvent(glass, new TouchState { touchId = 1, phase = UnityEngine.InputSystem.TouchPhase.Began, position = Vector2.one, pressure = 1f });
             return glass;
         }

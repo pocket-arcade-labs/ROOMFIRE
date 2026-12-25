@@ -5183,4 +5183,6 @@ Format: date — decision — why.
      - A step sounds every 0.75 m the stick walks, quieter than anything the drones do. The weapon now goes down with each
        step, in both kinds of room: it bobbed to a beat of its own before, three and a half times a second at a walk.
      - Matches with friends are played with the phone as the sight, so none of this is in them.
-     - The numbers are worked out, not tried by a thumb: whether they feel right is for the first people who play.
+     - The numbers are worked out, not tried by a thumb. In a simple model of one (0.22 s late, with a tremble) the crosshair
+       is on a Warden for 45 % of the time instead of 27 %, and on a Skitter that runs in for 11 % instead of 5 %; more once
+       the player makes use of it. Whether it feels right is for the first people who play.

@@ -159,7 +159,7 @@ namespace Roomfire.Tests.UiV2
                             var list = _menu.Shell.Current.Q<ScrollView>();
                             list.ScrollTo(SettingsRow("settings.record"));
                             yield return Settle();
-                            Look("settings_middle" + at, size, draws, defects);
+                            Look("settings_middle" + at, size, draws, defects, null, false);
                             list.scrollOffset = new Vector2(0f, 100000f);
                             yield return Settle();
                             Look("settings_end" + at, size, draws, defects);
@@ -180,11 +180,13 @@ namespace Roomfire.Tests.UiV2
             Assert.IsEmpty(defects, "menu screens with defects:\n" + string.Join("\n", defects));
         }
 
-        private void Look(string id, Vector2Int size, bool draws, List<string> defects, VisualElement over = null)
+        /// <summary>A list that is on its way (not at rest, not at its end) may show a part of a row at its edge.</summary>
+        private void Look(string id, Vector2Int size, bool draws, List<string> defects, VisualElement over = null, bool rests = true)
         {
             string file = "menu_" + id + "_" + size.x + "x" + size.y + ".png";
             var screen = over ?? _menu.Shell.Current;
-            foreach (var d in UiV2SnapshotTests.CutItems(screen)) defects.Add(file + ": " + d);
+            if (rests)
+                foreach (var d in UiV2SnapshotTests.CutItems(screen)) defects.Add(file + ": " + d);
             foreach (var d in UiV2SnapshotTests.OverlappingControls(screen)) defects.Add(file + ": " + d);
             foreach (var d in UiV2SnapshotTests.SpilledTexts(screen)) defects.Add(file + ": " + d);
             if (!draws) return;
