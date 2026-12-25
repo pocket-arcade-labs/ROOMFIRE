@@ -25,7 +25,7 @@ PACKAGE = "com.pocketarcade.roomfire"
 ACTIVITY = PACKAGE + "/com.unity3d.player.UnityPlayerGameActivity"
 WITHOUT_AR = ("--ez", "roomfire.without_ar", "true")  # StartedWith.WithoutAr
 STORE = os.environ.get("STORE") == "true"
-ONLY = os.environ.get("ONLY", "")  # a part of the walk: "clips" or "away"
+ONLY = os.environ.get("ONLY", "")  # a part of the walk: "clips", "away" or "name"
 SHEET = "com.android.intentresolver"
 STARTED = "Boot report after start-up"
 READY = "[ROOMFIRE] Rehearsed"  # everything that may appear in play was drawn once (DECISIONS 165)
@@ -42,6 +42,9 @@ START = 420  # seconds: it needs about 260 here, most of them for the shaders
 MOVING = 20  # seconds for the answer to a press in play, where nothing ever stands still
 WALKS = 6  # seconds of a thumb on the move stick: a few steps, at a frame in one or two seconds
 WALKED = 0.15  # some steps change more than half of the screen, the weapon of somebody who stands there a few hundredths
+# Who asked for the phone's keyboard, who put it away, and what became of the keyboard's own app.
+KEYS = re.compile(r"/(imf_\w+|ImeTracker|\w*InputMethod\w*|\w*SoftInput\w*|GameTextInput|InsetsController|Unity) *\(|"
+                  r"inputmethod\.latin|am_low_memory|am_anr|lowmemorykiller")
 # What the game says about its own work, and the engine about the microphone.
 TOLD = re.compile(r"\[ROOMFIRE\] (Rehearsed|Picture at|Video|Recap|The microphone)|Starting microphone failed")
 
@@ -107,6 +110,19 @@ def keyboard(wanted, most=90):
             return False
         time.sleep(2)
     return True
+
+
+def clock():
+    """The phone's own, as its log writes it."""
+    return shell("date", "'+%m-%d %H:%M:%S.000'")
+
+
+def why_no_keys(since):
+    lines = adb("logcat", "-d", "-v", "time", "-b", "events,main,system", "-T", since).decode("utf-8", "replace").splitlines()
+    print(f"== what the phone's log has of its keyboard since {since}\n" + "\n".join(line[:230] for line in lines if KEYS.search(line))[-24000:])
+    told = [line.rstrip()[:230] for line in shell("dumpsys", "input_method").splitlines()]
+    print("== who asked for it, and who put it away\n" + "\n".join(
+        [line for line in told if re.search(r"reason=|PHASE_|WindowName=|startTime=|mInputShown=|#\d+.*(SHOW|HIDE)", line)][-100:]), flush=True)
 
 
 def allowed(most=60):
@@ -408,16 +424,28 @@ class Walk:
 
     CLOSES = ("back", "done")  # what closes the keyboard; the name stays in both cases
 
+    def keys_come(self, before):
+        """The phone's keyboard comes for the name's field and is seen. A second time if need be, and said so."""
+        low = (0.1, 0.7, 0.9, 1)
+        for time_no in (1, 2):
+            since = clock()
+            press(*NAME, self.sides)
+            there, t0 = keyboard(True), time.time()
+            while there and time.time() - t0 < 60:  # it is there long before this phone has drawn it
+                if changed(part(before, *low), part(look(), *low)) >= 0.5:
+                    return True
+                there = keyboard(True, 0)
+            print(f"the name's field, press {time_no}: the phone's keyboard", "is there and is not drawn" if there else
+                  "does not come, or goes before it is drawn", flush=True)
+            why_no_keys(since)
+        return False
+
     def named(self):
         """Whoever plays with friends types a name first, on the phone's own keyboard."""
         for name, close in zip(("NOA", "DANA"), self.CLOSES):
             before = look()
-            press(*NAME, self.sides)
-            if not keyboard(True):
+            if not self.keys_come(before):
                 self.wrong.append("the phone's keyboard does not come")
-            low, t0 = (0.1, 0.7, 0.9, 1), time.time()
-            while changed(part(before, *low), part(look(), *low)) < 0.5 and time.time() - t0 < 60:
-                time.sleep(1)  # it is there long before this phone has drawn it
             time.sleep(3)
             self.show("friends_keyboard")
             said = typed(name, close)
@@ -735,6 +763,18 @@ def walk(pid, report):
         w.go(*FRIENDS[-1])
         w.go(*END[-1])
         w.whole_match()
+        return w.wrong + errors()
+    if ONLY == "name":  # typed before the virtual room was opened, and after it
+        for step in MENUS[:2]:
+            w.go(*step)
+        w.offer(*OFFERS[0])
+        for step in FRIENDS[:2]:
+            w.go(*step)
+        w.named()
+        w.go(*FRIENDS[-1])
+        w.virtual_room()
+        w.go(*FRIENDS[1])
+        w.named()
         return w.wrong + errors()
     for step in MENUS:
         w.go(*step)

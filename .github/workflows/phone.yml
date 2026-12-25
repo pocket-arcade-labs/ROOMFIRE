@@ -4,7 +4,8 @@ name: Virtual phone
 # the log (tools/ci/virtual_phone.py, DECISIONS 161 and 162). build.yml calls it for its own APK; a push whose
 # head commit message has [phone-test] tries the newest APK there is, without building one; with [phone-test clips]
 # it goes only as far as the clips of Cam Mode and what can be done with them, with [phone-test away] it only leaves a
-# filmed run for another app and comes back, with [phone-test store] it tries the newest bundle for Google Play instead.
+# filmed run for another app and comes back, with [phone-test name] it types a name before and after the virtual room, with
+# [phone-test store] it tries the newest bundle for Google Play instead. The walk after a build is always the whole one.
 # Of a store run it opens what Google Play makes of the bundle, and walks as far as a phone without the AR service gets.
 # Android 15 or newer only: the older images' translation from ARM stops at an instruction the engine uses.
 # Not "-gpu swiftshader": it finds no letter's texture and draws grey boxes. The game takes OpenGL ES here,
@@ -91,7 +92,7 @@ jobs:
           adb shell svc power stayon true
       - name: The game
         env:
-          ONLY: ${{ contains(github.event.head_commit.message, '[phone-test clips]') && 'clips' || contains(github.event.head_commit.message, '[phone-test away]') && 'away' || '' }}
+          ONLY: ${{ inputs.run_id == '' && (contains(github.event.head_commit.message, '[phone-test clips]') && 'clips' || contains(github.event.head_commit.message, '[phone-test away]') && 'away' || contains(github.event.head_commit.message, '[phone-test name]') && 'name') || '' }}
         run: python3 tools/ci/virtual_phone.py "$(find apk -name '*.apk' | head -1)"
       - name: The emulator's own log
         if: failure()

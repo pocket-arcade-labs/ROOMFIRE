@@ -89,8 +89,8 @@ class IPhone:
 
     def mine(self):
         """From here on virtual_phone.py means this phone."""
-        for name in ("look", "picture", "press", "thumb", "hole", "alive", "log", "root", "read", "videos", "leave", "back", "keyboard",
-                     "typed", "allowed"):
+        for name in ("look", "picture", "press", "thumb", "hole", "alive", "log", "root", "read", "videos", "leave", "back", "clock",
+                     "keyboard", "why_no_keys", "typed", "allowed"):
             setattr(phone, name, getattr(self, name))
 
     def start(self, **given):
@@ -165,6 +165,12 @@ class IPhone:
 
     def back(self):
         print("the game's icon:", self.finger.do("back"), flush=True)
+
+    def clock(self):
+        return ""
+
+    def why_no_keys(self, _):
+        print("what is on the screen:\n" + self.finger.do("parts")[:3000], flush=True)
 
     def keyboard(self, wanted, most=60):
         t0 = time.time()
