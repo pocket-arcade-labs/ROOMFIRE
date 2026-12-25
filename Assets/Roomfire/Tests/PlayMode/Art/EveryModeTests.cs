@@ -131,6 +131,8 @@ namespace Roomfire.Tests.Art
         private IEnumerator EverybodyGoes()
         {
             _friend.Leave();
+            UnityEngine.Object.Destroy(_friend.Weapon.Definition);
+            UnityEngine.Object.Destroy(_body.GetComponentInChildren<Renderer>().sharedMaterial);
             UnityEngine.Object.Destroy(_friend.Root);
             _friend = null;
             yield return Until(() => Menu.State.Players.Count == 1, 10f, "the friend is still in the lobby");

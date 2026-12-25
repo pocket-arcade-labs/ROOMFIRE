@@ -146,7 +146,7 @@ namespace Roomfire.Recording
             int sw = UnityEngine.Screen.width, sh = UnityEngine.Screen.height;
             if (_screen == null || _screen.width != sw || _screen.height != sh)
             {
-                if (_screen != null) _screen.Release();
+                Drop(_screen);
                 _screen = new RenderTexture(sw, sh, 0, RenderTextureFormat.ARGB32) { name = "ClipScreen" };
                 _screen.Create();
             }
@@ -240,12 +240,20 @@ namespace Roomfire.Recording
             AsyncGPUReadback.WaitAllRequests();
             for (int i = 0; i < MaxInFlight; i++)
                 if (_buffers[i].IsCreated) _buffers[i].Dispose();
-            if (_screen != null) _screen.Release();
-            if (_soft != null) _soft.Release();
-            _rgba.Release();
-            _nv12.Release();
+            Drop(_screen);
+            Drop(_soft);
+            Drop(_rgba);
+            Drop(_nv12);
             UnityEngine.Object.Destroy(_material);
             if (_watermark != null) UnityEngine.Object.Destroy(_watermark);
+        }
+
+        /// <summary>Its memory at once, and then the texture itself: one that is only released stays there for good.</summary>
+        private static void Drop(RenderTexture texture)
+        {
+            if (texture == null) return;
+            texture.Release();
+            UnityEngine.Object.Destroy(texture);
         }
     }
 }

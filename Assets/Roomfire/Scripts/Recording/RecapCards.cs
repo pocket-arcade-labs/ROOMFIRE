@@ -190,7 +190,7 @@ namespace Roomfire.Recording
         private void OnDestroy()
         {
             if (_doc != null && _doc.panelSettings != null) Destroy(_doc.panelSettings);
-            if (_target != null) _target.Release();
+            if (_target != null) { _target.Release(); Destroy(_target); }
             if (_logo != null) Destroy(_logo);
         }
     }

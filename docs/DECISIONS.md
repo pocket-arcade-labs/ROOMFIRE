@@ -5083,3 +5083,9 @@ Format: date — decision — why.
        wants (`NSURLVolumeAvailableCapacityForImportantUsageKey`), which takes it a moment, so it counts beside the game.
        Apple wants a reason for that question; Unity's own list for the App Store names the same one (E174.1).
      - The start-up report says how much is free ("Storage: 3214 MB free").
+
+202. **2026-12-25 — What an evening leaves in memory.** A test plays the same evening three times, a run, a room, a match in it
+     and home again, both filmed, and counts after each what the engine holds, by kind and name. What there is more of after the
+     second and again after the third would add up until a phone closes the game. Of about 2,500 things two did: the two
+     pictures a film is put together in were emptied after every film but never thrown away. They took next to nothing, and
+     are gone now. The engine's own memory stood still from the second evening on (527 MB in the editor).
