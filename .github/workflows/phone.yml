@@ -75,7 +75,7 @@ jobs:
           yes | "$TOOLS/sdkmanager" --licenses > /dev/null || true
           "$TOOLS/sdkmanager" emulator platform-tools "$IMAGE" | grep -v "%" || true
           echo no | "$TOOLS/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6 --force
-          printf 'hw.ramSize=6144\ndisk.dataPartition.size=6G\nhw.keyboard=yes\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          printf 'hw.ramSize=6144\ndisk.dataPartition.size=6G\nhw.keyboard=no\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -noaudio -no-boot-anim -no-snapshot \
             -gpu swangle -camera-back emulated -qemu -cpu host > emulator.log 2>&1 &

@@ -115,8 +115,11 @@ def sounds(video):
 
 def typed(text, close):
     """Types on the keys the keyboard shows, as a finger does, in place of what stands in the field, and closes it with its
-    own key or with the phone's Back. Says how it went."""
-    shell("uiautomator", "dump", "--windows", "/data/local/tmp/keys.xml")
+    own key or with the phone's Back. Says how it went. Keys that come from anywhere else are those of a keyboard that is
+    plugged in: at the first of them the phone puts its own away, and the field is left with nothing typed."""
+    print("asked for the keys:", shell("uiautomator", "dump", "--windows", "/data/local/tmp/keys.xml")[-300:])
+    print("the keyboard's window:\n" + "\n".join(line.strip()[:200] for line in shell("dumpsys", "window", "InputMethod").splitlines()
+                                                if re.search(r"rame=|egion|nsets|isible", line))[:2500])
     keys = {}
     for node in re.findall(r"<node [^>]*>", read("/data/local/tmp/keys.xml").decode("utf-8", "replace")):
         name = re.search(r'content-desc="([^"]+)"', node) or re.search(r' text="([^"]+)"', node)
@@ -712,7 +715,7 @@ def main():
         if "Success" not in done:
             raise Failed("the APK does not install")
         shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
-        shell("settings", "put", "secure", "show_ime_with_hard_keyboard", "1")  # the emulator is a phone with keys plugged in
+        shell("settings", "put", "secure", "show_ime_with_hard_keyboard", "1")  # whatever Android takes for keys here
         shell("settings", "put", "global", "hide_error_dialogs", "1")  # of the phone's own apps, on a slow machine
         # The share sheet is one of them. Too slow to answer, it is closed by the phone, and the app under it with it: the
         # game was gone. The phone does not hurry an app that is set to be debugged.
