@@ -168,6 +168,20 @@ namespace Roomfire.CameraRig
             if (_cameraManager != null) _cameraManager.frameReceived -= OnFrame;
         }
 
+        /// <summary>The camera has stopped, and its light with it: back to the neutral room that stands before the first estimate.</summary>
+        public void Rest()
+        {
+            _light.transform.rotation = _targetRotation = RoomLightRotation;
+            _intensity = _targetIntensity = LightMath.RoomLightPerLevel;
+            _colorLinear = _targetColor = Color.white;
+            _level = _targetLevel = _targetLevelRaw = 1f;
+            _darkness = _targetDarkness = _probeShare = 0f;
+            _sh = _targetSh = InteriorAmbient(Color.white, 1f);
+            _hasSh = true;
+            Update(); // writes it all
+            enabled = false;
+        }
+
         /// <summary>Light level from AR Foundation's averageBrightness: 1 at <see cref="NominalBrightness"/>.</summary>
         public static float LevelFromBrightness(float brightness) => Roomfire.Core.LightMath.LevelFromBrightness(brightness);
 

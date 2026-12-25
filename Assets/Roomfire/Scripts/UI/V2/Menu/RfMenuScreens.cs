@@ -82,6 +82,8 @@ namespace Roomfire.UI.V2
         private readonly RfBar _xp;
         private readonly Label _name, _weaponName, _class;
         private readonly RfButton _pve;
+        private readonly VisualElement _room;
+        private readonly RfSegmented _where;
 
         public override string Id => RfMenu.Home;
         public override RfNav Nav => RfNav.None;
@@ -115,6 +117,12 @@ namespace Roomfire.UI.V2
             var ways = RfDom.El(main, "rf-menu-home__ways");
             var friends = Button(ways, RfStrings.Get("home.friends"), "friends", () => Menu.Raise("friends"), "rf-menu-way", RfButtonVariant.Primary);
             friends.Sub = RfStrings.Get("home.friends_sub");
+            // Over the two modes that it is for.
+            _room = RfDom.El(ways, "rf-menu-home__room");
+            RfDom.Caps(_room, RfStrings.Get("home.solo_in"), "rf-t-eyebrow rf-menu-home__in");
+            _where = new RfSegmented { Options = RfStrings.Get("home.solo_rooms") };
+            _where.changed += i => { State.VirtualRoom = i == 1; Menu.ChangeSettings(); };
+            _room.Add(_where);
             _pve = Button(ways, RfStrings.Get("home.pve"), "defend", () => Menu.Raise("pve"), "rf-menu-way");
             var cam = Button(ways, RfStrings.Get("home.cam"), "camera", () => Menu.Raise("cam"), "rf-menu-way rf-menu-last");
             cam.Sub = RfStrings.Get("home.cam_sub");
@@ -130,6 +138,8 @@ namespace Roomfire.UI.V2
             _weaponName.text = UiText.Caps(WeaponName(State.WeaponId));
             _weapon.style.backgroundImage = WeaponImage(State.WeaponId);
             _pve.Sub = State.BestWave > 0 ? RfStrings.Format("home.pve_best", State.BestWave) : RfStrings.Get("home.pve_sub");
+            _where.Selected = State.VirtualRoom ? 1 : 0;
+            RfDom.Show(_room, !State.NoRoomChoice);
         }
     }
 

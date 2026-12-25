@@ -13,8 +13,9 @@ namespace Roomfire.CameraRig
 {
     /// <summary>
     /// Builds the AR session, XR Origin and back-camera rig in code (no prefab needed), plus the
-    /// overlay camera that draws the first-person view model. In the editor without an XR loader, and in
-    /// the browser version, it falls back to a look camera for mouse, keyboard and finger.
+    /// overlay camera that draws the first-person view model. In the editor without an XR loader, in the
+    /// browser version, and in the app's virtual room (<see cref="UseVirtualRoom"/>) a look camera for
+    /// mouse, keyboard and finger moves the view instead.
     /// </summary>
     public sealed class ArRig : MonoBehaviour
     {
@@ -25,8 +26,13 @@ namespace Roomfire.CameraRig
         public XROrigin Origin { get; private set; }
         public Light MainLight { get; private set; }
         public bool IsAr { get; private set; }
-        /// <summary>Turns the view where there is no AR; null with AR.</summary>
-        public EditorLookCamera Look { get; private set; }
+        /// <summary>Turns and walks the view where no camera does: without AR, and in the virtual room. Null while the phone's camera has it.</summary>
+        public EditorLookCamera Look => !IsAr || _virtual ? _look : null;
+        /// <summary>
+        /// The player is in the photographed room (<see cref="PhotoRoom"/>) and not in their own: in the app by choice, in a
+        /// browser always. With AR this does not ask for the picture, which would load it into memory for nothing.
+        /// </summary>
+        public bool InVirtualRoom => IsAr ? _virtual : PhotoRoom.Picture != null;
         /// <summary>The device telemetry log and overlay (DECISIONS 99); also on a desktop.</summary>
         public ArTelemetry Telemetry { get; private set; }
         /// <summary>A smaller picture on a slow or hot phone (DECISIONS 164).</summary>
@@ -42,6 +48,15 @@ namespace Roomfire.CameraRig
         /// (repo_checks.py keeps the two equal).
         /// </summary>
         public const float ViewModelFov = 30f;
+        /// <summary>The photographed room's: nearer to a phone's lens held sideways (33 to 40) than Unity's 60, and still enough of the room.</summary>
+        private const float PhotoFov = 45f;
+
+        private EditorLookCamera _look;
+        private TrackedPoseDriver _pose;
+        private ArLightEstimator _estimator;
+        private bool _virtual;
+        // The next session begins anew: the phone may be in another place by the time the camera runs again.
+        private bool _afresh;
 
         private GameObject _sessionGo;
         // AR components that need a running session; built disabled and enabled by StartSession, so
@@ -93,6 +108,11 @@ namespace Roomfire.CameraRig
                 Roomfire.BootDiagnostics.SessionDropped();
                 NoSession?.Invoke();
                 return;
+            }
+            if (_afresh && Session.subsystem != null && Session.subsystem.running)
+            {
+                _afresh = false;
+                Session.Reset();
             }
             var why = Why;
             Sense.Tick(ARSession.state == ARSessionState.SessionTracking,
@@ -153,6 +173,38 @@ namespace Roomfire.CameraRig
         }
 
         /// <summary>
+        /// The app's virtual room (DECISIONS 206): the photographed one, for playing alone where there is no space, no light
+        /// or no AR. The camera stops, the view is the look control's, and what stood in the real room is put away. Off:
+        /// everything is the camera's again, which <see cref="StartSession"/> starts.
+        /// </summary>
+        public void UseVirtualRoom(bool on)
+        {
+            if (!IsAr || on == _virtual) return;
+            _virtual = on;
+            if (on && SessionStarted)
+            {
+                StopSession();
+                Roomfire.BootDiagnostics.SessionDropped();
+                _afresh = true;
+            }
+            _pose.enabled = !on;
+            _look.enabled = on;
+            Origin.TrackablesParent.gameObject.SetActive(!on); // the found planes stop shots
+            WorldCamera.fieldOfView = on ? PhotoFov : 60f; // the camera has its lens's own from the first picture on
+            if (on)
+            {
+                _look.Home(); // now: its Start comes a frame later, and the scanner measures the room from here
+                _estimator.Rest();
+                FrameRate.CameraStopped();
+                Sense.Tick(true, false, Time.realtimeSinceStartupAsDouble);
+                return;
+            }
+            WorldCamera.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            _estimator.enabled = true;
+            if (!GoesWithout) Sense.Forget();
+        }
+
+        /// <summary>
         /// Starts the AR session; call after camera access is granted. Idempotent while it runs. Where Google's AR
         /// service is missing or too old, Google's own window offers it first; refused, <see cref="NoSession"/> says so.
         /// </summary>
@@ -205,7 +257,6 @@ namespace Roomfire.CameraRig
             var offset = new GameObject("CameraOffset");
             offset.transform.SetParent(originGo.transform, false);
 
-            ArLightEstimator estimator = null;
             var camGo = new GameObject("WorldCamera");
             camGo.tag = "MainCamera";
             camGo.transform.SetParent(offset.transform, false);
@@ -242,9 +293,9 @@ namespace Roomfire.CameraRig
                 CameraManager.enabled = false;
                 background.enabled = false;
                 _sessionParts = new Behaviour[] { CameraManager, background, null, null };
-                AddTrackedPoseDriver(camGo);
-                estimator = camGo.AddComponent<ArLightEstimator>();
-                estimator.Init(CameraManager, MainLight);
+                _pose = AddTrackedPoseDriver(camGo);
+                _estimator = camGo.AddComponent<ArLightEstimator>();
+                _estimator.Init(CameraManager, MainLight);
                 // Matching off before the session starts; ArFrameRate decides once the camera reports its configurations.
                 FrameRate = camGo.AddComponent<ArFrameRate>();
                 FrameRate.Init(Session, CameraManager, Application.targetFrameRate > 0 ? Application.targetFrameRate : 60);
@@ -255,12 +306,9 @@ namespace Roomfire.CameraRig
                 _depth.enabled = false;
 #endif
             }
-            else
-            {
-                Look = camGo.AddComponent<EditorLookCamera>();
-                // Nearer to a phone's lens held sideways (33 to 40) than Unity's 60, and still enough of the room.
-                if (PhotoRoom.Picture != null) WorldCamera.fieldOfView = 45f;
-            }
+            _look = camGo.AddComponent<EditorLookCamera>();
+            _look.enabled = !IsAr;
+            if (InVirtualRoom) WorldCamera.fieldOfView = PhotoFov;
 
             Origin = originGo.AddComponent<XROrigin>();
             Origin.Camera = WorldCamera;
@@ -275,7 +323,7 @@ namespace Roomfire.CameraRig
                 probes.environmentTextureHDRRequested = true;
                 probes.enabled = false;
                 _sessionParts[2] = probes;
-                if (estimator != null) estimator.SetEnvironmentProbes(probes);
+                _estimator.SetEnvironmentProbes(probes);
                 Raycasts = originGo.AddComponent<ARRaycastManager>();
                 Raycasts.enabled = false;
                 Anchors = originGo.AddComponent<ARAnchorManager>();
@@ -285,15 +333,15 @@ namespace Roomfire.CameraRig
 
             ViewModelCamera = CreateViewModelCamera(camGo.transform, worldData);
             Telemetry = gameObject.AddComponent<ArTelemetry>();
-            Telemetry.Init(estimator, FrameRate, CameraManager);
+            Telemetry.Init(_estimator, FrameRate, CameraManager);
             Load = gameObject.AddComponent<PictureLoad>();
             Load.Init(this);
             originGo.SetActive(true);
             // TrackablesParent exists once the origin has woken up.
-            if (estimator != null) estimator.SetSessionSpace(Origin.TrackablesParent);
+            if (_estimator != null) _estimator.SetSessionSpace(Origin.TrackablesParent);
         }
 
-        private static void AddTrackedPoseDriver(GameObject camGo)
+        private static TrackedPoseDriver AddTrackedPoseDriver(GameObject camGo)
         {
             var tpd = camGo.AddComponent<TrackedPoseDriver>();
             var position = new InputAction("Position", binding: "<XRHMD>/centerEyePosition", expectedControlType: "Vector3");
@@ -304,6 +352,7 @@ namespace Roomfire.CameraRig
             tpd.rotationInput = new InputActionProperty(rotation);
             tpd.trackingType = TrackedPoseDriver.TrackingType.RotationAndPosition;
             tpd.updateType = TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
+            return tpd;
         }
 
         private static Camera CreateViewModelCamera(Transform worldCam, UniversalAdditionalCameraData baseData)

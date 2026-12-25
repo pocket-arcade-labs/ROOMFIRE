@@ -45,6 +45,7 @@ Tracking: **No**.
 ROOMFIRE is an augmented reality shooter for friends in one real room. Please review it in a lit room with a free floor.
 
 Alone, on one phone: Home > Defend the room (drones break through the walls) and Home > Cam mode (film your own shots).
+At a desk, without moving: choose Virtual room under Solo in, on Home. Both open in a photographed room then, without the camera; the left thumb walks, another finger turns.
 Together: two phones on the same Wi-Fi. Home > Play with friends: one hosts, the other scans the code. A video of a match is in the review attachment.
 
 Players aim at each other through the camera. No blood, no injuries: a hit shows sparks and chips of virtual armour. The safety notice at every start asks to play only with people who agreed.
@@ -86,7 +87,7 @@ signing in; playing together needs a second phone. Advertising ID: not used. New
 
 | Permission | Why |
 |---|---|
-| `CAMERA` | the room and the players in it, through ARCore. Asked for at the first start; without it there is no game |
+| `CAMERA` | the room and the players in it, through ARCore. Asked for when a mode in the real room is opened; without it only the virtual room can be played, alone |
 | `RECORD_AUDIO` | the player's voice in a full-match video, only if chosen in Settings. Asked for as soon as it is chosen |
 | `MODIFY_AUDIO_SETTINGS`, `BLUETOOTH` | the engine adds them with the microphone, for a voice through a wireless headset. The phone grants them without a question; our own code uses neither and looks for no device |
 | `VIBRATE` | shots, hits and reloads |

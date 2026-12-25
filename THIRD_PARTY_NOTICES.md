@@ -10,7 +10,7 @@ components under their own licenses:
 | Rubik typeface (Hebrew subset, 500/700/800) | google/fonts `Rubik[wght].ttf`, Version 2.300 | SIL Open Font License 1.1 | `Assets/Roomfire/Fonts/Rubik/` (`OFL.txt` alongside) |
 | ZXing.Net | 0.16.10 | Apache License 2.0 | `Assets/Plugins/ZXing/` (notice alongside) |
 | Weapon detail normals, derived from three Poly Haven scans: `plastered_wall_03` (Rob Tuytel), `white_stucco` (Amal Kumar), `rubberized_track` (Charlotte Baglioni) | `polyhaven.com/a/<id>`, files hashed in the recipe's report | CC0 1.0 (public domain dedication) | `Assets/Roomfire/Art/Shared/RoomfireDetail_Normals.png` (built by `tools/art/texture/detail_normals.py` from `detail_normals.json`) |
-| The room of the browser version: "Lebombo" (Greg Zaal), Poly Haven | `polyhaven.com/a/lebombo`, the 8K JPG | CC0 1.0 (public domain dedication) | `tools/web/room.jpg`; in the browser build only |
+| The virtual room: "Lebombo" (Greg Zaal), Poly Haven | `polyhaven.com/a/lebombo`, the 8K JPG | CC0 1.0 (public domain dedication) | `tools/web/room.jpg`, in the app and in the browser version |
 
 Unity packages are used under the Unity Companion License / Unity terms.
 

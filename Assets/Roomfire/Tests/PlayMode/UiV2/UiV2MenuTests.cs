@@ -453,6 +453,27 @@ namespace Roomfire.Tests.UiV2
         }
 
         [UnityTest]
+        public IEnumerator TheRoomForPlayingAloneIsChosenAtHome()
+        {
+            yield return Open(UiV2SnapshotTests.Sizes[0]);
+            int kept = 0;
+            _menu.SettingsChanged += () => kept++;
+            _menu.Show(RfMenu.Home);
+            yield return Settle();
+            var rooms = _menu.Shell.Current.Q<RfSegmented>();
+            Assert.AreEqual(0, rooms.Selected, "it is the player's own room as long as nobody chose");
+            UiV2ShellTests.Tap(rooms.Query(className: "rf-seg__item").AtIndex(1));
+            Assert.IsTrue(_menu.State.VirtualRoom);
+            Assert.AreEqual(1, kept, "the choice is not kept");
+            UiV2ShellTests.Tap(rooms.Query(className: "rf-seg__item").AtIndex(0));
+            Assert.IsFalse(_menu.State.VirtualRoom);
+            _menu.State.NoRoomChoice = true; // a browser
+            _menu.Refresh();
+            yield return Settle();
+            Assert.AreEqual(DisplayStyle.None, rooms.parent.resolvedStyle.display, "a choice between one room");
+        }
+
+        [UnityTest]
         public IEnumerator TheHostsButtonLeadsFromTheCodeToTheBasesToTheMatch()
         {
             yield return Open(UiV2SnapshotTests.Sizes[0]);

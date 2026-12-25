@@ -86,6 +86,7 @@ namespace Roomfire.EditorTools
                 }
             }
 
+            Room();
             var dir = Path.GetDirectoryName(output);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -110,10 +111,10 @@ namespace Roomfire.EditorTools
         }
 
         /// <summary>
-        /// The browser version's settings, and the photographed room it is played in (PhotoRoom.cs), which only this
-        /// build carries. Nothing is packed here: tools/web/pack.py does that for the kinds of files a page may hold.
+        /// The photographed room (PhotoRoom.cs): a browser's only one, and the app's virtual room. It is in the builds and
+        /// not in the project, where the engine tests play in the scanner's plain one.
         /// </summary>
-        private static void ForBrowsers()
+        private static void Room()
         {
             const string room = "Assets/Roomfire/Resources/Generated/PhotoRoom.jpg";
             Directory.CreateDirectory(Path.GetDirectoryName(room));
@@ -124,13 +125,23 @@ namespace Roomfire.EditorTools
             picture.wrapModeU = TextureWrapMode.Repeat;
             picture.wrapModeV = TextureWrapMode.Clamp;
             picture.maxTextureSize = 8192;
-            var web = picture.GetPlatformTextureSettings("WebGL");
-            web.overridden = true;
-            web.maxTextureSize = 8192;
-            web.format = TextureImporterFormat.ASTC_8x8;
-            picture.SetPlatformTextureSettings(web);
+            foreach (string platform in new[] { "WebGL", "Android", "iPhone" })
+            {
+                var on = picture.GetPlatformTextureSettings(platform);
+                on.overridden = true;
+                on.maxTextureSize = 8192;
+                on.format = TextureImporterFormat.ASTC_8x8; // 8 MB
+                picture.SetPlatformTextureSettings(on);
+            }
             picture.SaveAndReimport();
+        }
 
+        /// <summary>
+        /// The browser version's settings. Nothing is packed here: tools/web/pack.py does that for the kinds of files a page
+        /// may hold.
+        /// </summary>
+        private static void ForBrowsers()
+        {
             EditorUserBuildSettings.webGLBuildSubtarget = WebGLTextureSubtarget.ASTC;
             PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Low);
             PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.WebGL, Il2CppCodeGeneration.OptimizeSize);

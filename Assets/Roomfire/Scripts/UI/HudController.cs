@@ -46,9 +46,9 @@ namespace Roomfire.UI
         private float _toastUntil;
         private int _firePointer = -1;
         private bool _fireTapped;
-        // Only without AR (MoveByFinger).
+        // Only in a virtual room (MoveByFinger).
         private MoveStick _stick;
-        private bool _shownStick;
+        private bool _walks, _shownStick;
         private int _turnPointer = -1;
         private Vector2 _turnAt, _fireAt;
 
@@ -189,18 +189,19 @@ namespace Roomfire.UI
         }
 
         /// <summary>
-        /// Without AR the fingers do what the phone's own way through the room does elsewhere. One that comes down at the
+        /// In a virtual room the fingers do what the phone's own way through the room does elsewhere. One that comes down at the
         /// left walks (<see cref="TakeWalk"/>). Any other one turns the player when it is drawn over the screen, over an
         /// empty part of it or while it holds FIRE; <paramref name="turn"/> gets how far it went, in panel units. Both at
-        /// once is how it is played. A mouse only turns: there are keys to walk with.
+        /// once is how it is played. A mouse only turns: there are keys to walk with. <see cref="Walks"/> switches all of it.
         /// </summary>
         public void MoveByFinger(Action<Vector2> turn)
         {
             _stick = new MoveStick(_hud.Q("stick"), _hud.Q("stick-knob"));
+            _walks = true;
             _hud.RegisterCallback<PointerDownEvent>(e =>
             {
                 int id = e.pointerId;
-                if (id == _stick.Thumb || id == _turnPointer || OnControl(e.target as VisualElement)) return;
+                if (!_walks || id == _stick.Thumb || id == _turnPointer || OnControl(e.target as VisualElement)) return;
                 if (_stick.Thumb < 0 && id != PointerId.mousePointerId && ForTheLeftThumb(e.position)) _stick.Down(id, e.position);
                 else if (_turnPointer < 0)
                 {
@@ -225,11 +226,23 @@ namespace Roomfire.UI
             _btnFire.RegisterCallback<PointerDownEvent>(e => { if (!finger.IsSame(e.pointerId)) _fireAt = e.position; });
             _btnFire.RegisterCallback<PointerMoveEvent>(e =>
             {
-                if (e.pointerId != _firePointer) return;
+                if (!_walks || e.pointerId != _firePointer) return;
                 turn((Vector2)e.position - _fireAt);
                 _fireAt = e.position;
                 e.StopPropagation();
             });
+        }
+
+        /// <summary>The fingers move the player now, and the stick is there. Off in the player's own room, where the phone's way does.</summary>
+        public bool Walks
+        {
+            get => _walks;
+            set
+            {
+                if (_stick == null || value == _walks) return;
+                LetGo();
+                _walks = value;
+            }
         }
 
         /// <summary>As far over the screen as a left thumb goes, below the plates at the top.</summary>
@@ -415,10 +428,11 @@ namespace Roomfire.UI
                 _toastUntil = 0f;
                 Set(_toast, false);
             }
-            if (_stick != null && !_shownStick && MoveStick.Wanted)
+            bool stick = _walks && (_shownStick || MoveStick.Wanted);
+            if (stick != _shownStick)
             {
-                _shownStick = true;
-                _hud.AddToClassList("rf-walks");
+                _shownStick = stick;
+                _hud.EnableInClassList("rf-walks", stick);
             }
             if (_weapon == null || !Playing) return;
 

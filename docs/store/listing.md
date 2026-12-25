@@ -42,6 +42,7 @@ PLAY TOGETHER, IN ONE ROOM
 DEFEND THE ROOM
 - Alone against waves of drones that crack your wall, break through and walk across your floor.
 - Shoot off their armour, legs and shields.
+- No space, or no light? Play it sitting down, in a virtual room, without the camera.
 
 WEAPONS WITH WEIGHT
 - Pistol, submachine gun, assault rifle, shotgun, marksman rifle and machine gun, each with its own recoil, sound and reload.

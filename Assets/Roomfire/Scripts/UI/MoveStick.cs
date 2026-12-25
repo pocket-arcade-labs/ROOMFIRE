@@ -5,8 +5,8 @@ using UnityEngine.UIElements;
 namespace Roomfire.UI
 {
     /// <summary>
-    /// The move stick, for where there is no camera and so no real room to walk through (the browser version, DECISIONS
-    /// 204). Its ring rests in the left thumb's corner, comes under the thumb wherever that lands, and is drawn along
+    /// The move stick, for the virtual room, which nobody can really walk through (in a browser and, by choice, in the app;
+    /// DECISIONS 204, 206). Its ring rests in the left thumb's corner, comes under the thumb wherever that lands, and is drawn along
     /// when the thumb goes further than it reaches, so turning back works at once. The knob stays under the thumb: how far
     /// it stands from the ring's middle, and which way, is the walk.
     /// </summary>

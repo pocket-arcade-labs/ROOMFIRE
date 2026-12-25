@@ -28,7 +28,8 @@ namespace Roomfire.CameraRig
 
         private void OnSecond(TelemetrySample s)
         {
-            bool playing = (_rig.SessionStarted || BrowserPage.Is) && Roomfire.BootDiagnostics.GameHudIsShowing;
+            // The app's virtual room is played without a session as well. (In the editor, without AR, nothing is made smaller.)
+            bool playing = (_rig.SessionStarted || BrowserPage.Is || (_rig.IsAr && _rig.InVirtualRoom)) && Roomfire.BootDiagnostics.GameHudIsShowing;
             // A browser draws as often as its screen does and is asked for no number: 60 is what the game wants.
             float asked = s.TargetFps > 0f ? s.TargetFps : 60f;
             if (!_governor.Second(DeviceThermal.Heat(s.Thermal), playing, s.Fps, s.GpuMs, asked)) return;

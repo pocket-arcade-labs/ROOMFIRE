@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
 using System.Text;
 using NUnit.Framework;
 using Roomfire.CameraRig;
@@ -41,6 +43,7 @@ namespace Roomfire.Tests.Art
         private IUiSound _sound;
         private IUiHaptics _haptics;
         private Func<double> _hostNow;
+        private Texture2D _photo;
         private int _faults, _failed;
 
         protected RfMenu Menu => _root.Hud.MenuView.Menu;
@@ -193,6 +196,7 @@ namespace Roomfire.Tests.Art
             if (_hostNow != null) UiFeedback.HostNow = _hostNow;
             for (int i = 0; i < 5; i++) yield return null; // Netcode closes at the end of a frame
             yield return After();
+            Photograph(null);
             Application.targetFrameRate = -1;
             PlayerPrefs.DeleteAll();
             if (_panel != null)
@@ -210,6 +214,23 @@ namespace Roomfire.Tests.Art
             GraphicsSettings.defaultRenderPipeline = _was;
             QualitySettings.renderPipeline = _wasQuality;
 #endif
+        }
+
+        /// <summary>From here on there is the photographed room, which the builds carry and the project does not (CiBuild.Room).</summary>
+        protected void Photographed()
+        {
+            var picture = new Texture2D(2, 2, TextureFormat.RGB24, false);
+            Assert.IsTrue(picture.LoadImage(File.ReadAllBytes(Path.Combine(Application.dataPath, "../tools/web/room.jpg")), true), "the room's picture is not there");
+            Photograph(picture);
+        }
+
+        private void Photograph(Texture2D picture)
+        {
+            const BindingFlags kept = BindingFlags.Static | BindingFlags.NonPublic;
+            typeof(PhotoRoom).GetField("_picture", kept).SetValue(null, picture);
+            typeof(PhotoRoom).GetField("_asked", kept).SetValue(null, picture != null);
+            if (_photo != null) Object.Destroy(_photo);
+            _photo = picture;
         }
 
         // ------------------------------------------------------------------ the player's hands

@@ -5123,3 +5123,16 @@ Format: date — decision — why.
      - It is asked for again after 3 seconds, then 6, 12, 24 and every 30 (`Patience`), as every start can hold the game up
        for a moment. It was every 3 seconds before, for as long as nothing came.
      - The walk no longer counts the engine's line about it as a fault of the game, and prints it with the game's own.
+
+206. **2026-12-25 — The virtual room in the app (owner).** Playing alone needed a free, lit room, and a phone with AR. The
+     photographed room of the browser version (168, 204) is in the app now, with its move stick.
+     - The home screen asks SOLO IN: YOUR ROOM or VIRTUAL ROOM, above the two modes it is for, and keeps the answer. It is
+       the player's own room until somebody chooses. Friends always meet in a real room. A browser is not asked.
+     - In the virtual room the camera is off and is not asked for: the AR session stops, what was found in the real room is
+       put away, the light is the neutral one, and `EditorLookCamera` moves the view (`ArRig.UseVirtualRoom`). Coming back,
+       the session starts afresh, as the phone may be somewhere else by then, and the room is scanned anew.
+     - The finger turns the player, not the motion of the phone: it is for playing in a chair.
+     - Clips and recaps work there as elsewhere. People are not looked for in the picture: there are none.
+     - All builds carry the room's picture, 8 MB (`CiBuild.Room`). The engine tests load it themselves.
+     - Phones without AR, and people who refuse the camera, can play now, and are told so. Google Play still lists the app
+       for phones with AR only; whether to open it to the others can wait until the game is in the store.

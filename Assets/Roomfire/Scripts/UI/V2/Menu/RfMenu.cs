@@ -63,6 +63,10 @@ namespace Roomfire.UI.V2
         public bool FullMatch;
         /// <summary>What that video shows and sounds like: HudCapture and CreatorAudio by number.</summary>
         public int FullMatchScreen, FullMatchSound;
+        /// <summary>The solo modes are played in the photographed room, without the camera (DECISIONS 206). Chosen on the home screen.</summary>
+        public bool VirtualRoom;
+        /// <summary>There is no camera to choose instead (a browser), so nothing is asked.</summary>
+        public bool NoRoomChoice;
 
         /// <summary>The team this phone's player is on, so colours read as ally and enemy.</summary>
         public Team Viewer

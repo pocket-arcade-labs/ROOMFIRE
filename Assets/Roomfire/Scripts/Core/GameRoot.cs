@@ -97,7 +97,11 @@ namespace Roomfire
                 Hud.MpRequested += EnterMp;
                 Hud.ScreenShown += s => BootDiagnostics.GameHudShowing(s == UiScreen.Hud);
                 Hud.Init(Config, Input, Rig != null ? Rig.WorldCamera : null);
-                if (BrowserPage.Is && Rig != null) Hud.MoveByFinger(Rig.Look.Turn);
+                if (Rig != null && (Rig.IsAr || BrowserPage.Is))
+                {
+                    Hud.MoveByFinger(by => { if (Rig.Look != null) Rig.Look.Turn(by); });
+                    Hud.Walks = BrowserPage.Is; // in the app once the virtual room is chosen (ReadyMadeRoom)
+                }
             });
             // Before the notice, which shows on it; without it the HUD document's own notice and menu show.
             if (Hud != null)
@@ -105,6 +109,7 @@ namespace Roomfire
                 {
                     var menu = View<MenuView>("Menus");
                     menu.Init(Config);
+                    menu.Menu.State.NoRoomChoice = Rig == null || !Rig.IsAr; // without a camera there is only the virtual one
                     menu.Profile = s =>
                     {
                         MpFlow.FillProfile(s, Config.DefaultWeaponId);
@@ -336,9 +341,27 @@ namespace Roomfire
             BodyCheckSetup.Remove();
         }
 
+        /// <summary>
+        /// A solo mode opens in the room that is chosen on the home screen (DECISIONS 206), and a match always in the real
+        /// one. True for the virtual room, which needs neither the camera nor AR.
+        /// </summary>
+        private bool ReadyMadeRoom(bool alone = true)
+        {
+            if (Rig == null || !Rig.IsAr) return false;
+            bool made = alone && Hud.MenuView != null && Hud.MenuView.Ready && Hud.MenuView.Menu.State.VirtualRoom;
+            Rig.UseVirtualRoom(made);
+            Hud.Walks = made;
+            return made;
+        }
+
         private void EnterCamMode()
         {
             _mode = EnterCamMode;
+            if (ReadyMadeRoom())
+            {
+                ShowCamMode();
+                return;
+            }
             if (_cameraDenied && !CameraPermission.Granted)
             {
                 CameraPermission.OpenSettings();
@@ -348,7 +371,7 @@ namespace Roomfire
             {
                 OnCameraAnswer(granted);
                 if (granted) ShowCamMode();
-                else Hud.ShowToast("Camera access is off. Tap CAM MODE again to open Settings.", 5f);
+                else Hud.ShowToast("Camera access is off. Tap CAM MODE again to open Settings, or play in the virtual room.", 5f);
             }));
         }
 
@@ -388,14 +411,16 @@ namespace Roomfire
         /// <summary>
         /// A camera mode opens: the phone looks for the real walls, floor and things shots will mark, and for
         /// people, who never get a mark. Defend the Room scans by itself, and only recognises people where
-        /// the AR session does it anyway: ML Kit on Android would cost frames the drones need.
+        /// the AR session does it anyway: ML Kit on Android would cost frames the drones need. Nobody is in the
+        /// virtual room.
         /// </summary>
         private void LookAtRoom(FxSetting setting)
         {
             bool alone = setting == FxSetting.Alone;
             Rig.GiveUpOldRoom(); // nothing stands in it yet
             if (Effects != null) Effects.Setting = setting;
-            BodyCheckSetup.SetActive(!alone || Application.platform == RuntimePlatform.IPhonePlayer);
+            BodyCheckSetup.SetActive(!Rig.InVirtualRoom && (!alone || Application.platform == RuntimePlatform.IPhonePlayer));
+            if (Rig.InVirtualRoom && Effects != null) Effects.Colour.Set(new Color(0.38f, 0.37f, 0.35f), 0.62f); // not what the camera saw last
             Rig.SetSurfaces(BodyCheckSetup.Running);
             if (!alone && Scanner != null) Scanner.BeginQuiet();
             _filming = setting == FxSetting.Filming;
@@ -422,22 +447,25 @@ namespace Roomfire
         private void EnterPve()
         {
             _mode = EnterPve;
-            if (_cameraDenied && !CameraPermission.Granted)
+            if (!ReadyMadeRoom())
             {
-                CameraPermission.OpenSettings();
-                return;
-            }
-            if (!CameraPermission.Granted)
-            {
-                StartCoroutine(CameraPermission.Request(granted =>
+                if (_cameraDenied && !CameraPermission.Granted)
                 {
-                    OnCameraAnswer(granted);
-                    if (granted) EnterPve();
-                    else Hud.ShowToast("Defend the Room needs the camera to see your room. Tap again to open Settings.", 5f);
-                }));
-                return;
+                    CameraPermission.OpenSettings();
+                    return;
+                }
+                if (!CameraPermission.Granted)
+                {
+                    StartCoroutine(CameraPermission.Request(granted =>
+                    {
+                        OnCameraAnswer(granted);
+                        if (granted) EnterPve();
+                        else Hud.ShowToast("Camera access is off. Tap DEFEND THE ROOM again to open Settings, or play in the virtual room.", 5f);
+                    }));
+                    return;
+                }
+                OnCameraAnswer(true);
             }
-            OnCameraAnswer(true);
             if (Missing(Pve, "Defend the Room")) return;
             EquipLoadout();
             LookAtRoom(FxSetting.Alone);
@@ -456,6 +484,7 @@ namespace Roomfire
                 return;
             }
             _mode = EnterMp;
+            ReadyMadeRoom(alone: false);
             if (_cameraDenied && !CameraPermission.Granted)
             {
                 CameraPermission.OpenSettings();

@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -35,7 +34,6 @@ namespace Roomfire.Tests.Art
         private InputSettings.EditorInputBehaviorInPlayMode _editor;
 #endif
         private int _fingers, _downs;
-        private Texture2D _photo;
 
         /// <summary>
         /// In the built game the screens hear of fingers from the input package. In the editor that waits for a window in
@@ -67,7 +65,6 @@ namespace Roomfire.Tests.Art
 
         protected override IEnumerator After()
         {
-            Photographed(null);
             if (_lent) _source.GetMethod("ClearMockProvider", Any).Invoke(null, null);
             _lent = false;
             if (_glass != null) InputSystem.RemoveDevice(_glass);
@@ -132,15 +129,6 @@ namespace Roomfire.Tests.Art
             for (int i = 0; i < 3; i++) yield return null;
             InputSystem.QueueStateEvent(_keys, new KeyboardState());
             for (int i = 0; i < 3; i++) yield return null;
-        }
-
-        /// <summary>The photographed room of the browser version. Only that build carries its picture.</summary>
-        private void Photographed(Texture2D picture)
-        {
-            typeof(PhotoRoom).GetField("_picture", Any).SetValue(null, picture);
-            typeof(PhotoRoom).GetField("_asked", Any).SetValue(null, picture != null);
-            if (_photo != null) UnityEngine.Object.Destroy(_photo);
-            _photo = picture;
         }
 
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
@@ -325,15 +313,13 @@ namespace Roomfire.Tests.Art
         }
 
         /// <summary>
-        /// Where there is no camera, in the photographed room of the browser version, the left thumb walks while the right
+        /// Where there is no camera, in the photographed room, the left thumb walks while the right
         /// one turns the player and fires. The walls stop the player, and so does whatever opens over the play screen.
         /// </summary>
         [UnityTest, Timeout(600000)]
         public IEnumerator TheLeftThumbWalksWhileTheRightOneTurnsAndFires()
         {
-            var picture = new Texture2D(2, 2, TextureFormat.RGB24, false);
-            Assert.IsTrue(picture.LoadImage(File.ReadAllBytes(Path.Combine(Application.dataPath, "../tools/web/room.jpg")), true), "the room's picture is not there");
-            Photographed(picture);
+            Photographed();
             Assert.AreEqual(new Vector3(0f, PhotoRoom.LensHeight, 0f), PhotoRoom.Within(new Vector3(0f, PhotoRoom.LensHeight, 0f)), "nobody can stand where the lens stood");
             yield return Accept(false);
             var look = _root.Rig.Look;

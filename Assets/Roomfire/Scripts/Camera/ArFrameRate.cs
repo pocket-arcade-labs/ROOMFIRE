@@ -60,6 +60,19 @@ namespace Roomfire.CameraRig
             if (_cap == fps) return;
             _cap = fps;
             if (_phase == 2) Decide();
+            else Pace(0);
+        }
+
+        /// <summary>
+        /// The session has stopped, and the game goes on at its own pace. The next one is asked anew: ARCore begins it with
+        /// its default configuration.
+        /// </summary>
+        public void CameraStopped()
+        {
+            if (_phase == 2 && isActiveAndEnabled) _camera.frameReceived += _onFrame;
+            _phase = _frames = 0;
+            Configuration = "off";
+            Pace(0);
         }
 
         private void OnEnable()
@@ -157,8 +170,13 @@ namespace Roomfire.CameraRig
             }
             catch (Exception) { /* not readable: fall back to the session's rate */ }
             if (fps <= 0 && _session.frameRate.HasValue) fps = _session.frameRate.Value;
-            CameraFps = fps;
+            Pace(fps);
+        }
 
+        /// <param name="fps">The camera's pictures a second, or 0 where there is none.</param>
+        private void Pace(int fps)
+        {
+            CameraFps = fps;
             int target = _cap > 0 && _cap < _targetFps ? _cap : _targetFps;
             // Matched, the game runs as fast as the camera: too fast where fewer pictures were asked for.
             bool match = ArFrameRules.MatchCameraRate(fps, target) && (target == _targetFps || fps == target);

@@ -5,10 +5,10 @@ using UnityEngine.InputSystem;
 namespace Roomfire.CameraRig
 {
     /// <summary>
-    /// Stands in for AR tracking on a desktop and in the browser version (DECISIONS 168, 204): hold right mouse to look,
-    /// WASD or the arrows to walk, Q/E to crouch/stand. In the browser a finger turns the view (<see cref="Turn"/>), and
-    /// so does the phone itself where the page may read its motion (<see cref="Hold"/>); a thumb on the move stick walks
-    /// (<see cref="Walk"/>).
+    /// Stands in for AR tracking on a desktop, in the browser version and in the app's virtual room (DECISIONS 168, 204,
+    /// 206): hold right mouse to look, WASD or the arrows to walk, Q/E to crouch/stand. On a phone a finger turns the view
+    /// (<see cref="Turn"/>) and a thumb on the move stick walks (<see cref="Walk"/>); in a browser the phone itself turns it
+    /// as well, where the page may read its motion (<see cref="Hold"/>).
     /// </summary>
     public sealed class EditorLookCamera : MonoBehaviour
     {
@@ -18,7 +18,7 @@ namespace Roomfire.CameraRig
         /// <summary>A step is taken up and ended within about a tenth of a second.</summary>
         private const float Nimble = 14f;
         private const float StandingEyes = 1.6f;
-        /// <summary>In the browser the view starts tilted down as people hold a phone: most drones come over the floor (degrees).</summary>
+        /// <summary>In the photographed room the view starts tilted down as people hold a phone: most drones come over the floor (degrees).</summary>
         private const float HeldTilt = 15f;
         /// <summary>Degrees for a panel unit under the finger: half the screen turns the player by about 110.</summary>
         private const float FingerDegrees = 0.11f;

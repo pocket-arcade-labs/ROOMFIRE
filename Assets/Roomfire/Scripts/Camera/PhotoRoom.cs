@@ -4,15 +4,15 @@ using UnityEngine;
 namespace Roomfire.CameraRig
 {
     /// <summary>
-    /// The room of the browser version (DECISIONS 168): a photographed one, in place of the camera's picture. One
-    /// panorama (tools/web/room.jpg) lies on the inside of a box of the room's own measures, each point in the colour
-    /// the lens saw in its direction. From where the lens stood that is the photograph itself, and a step to the side
-    /// moves the walls as walls move.
+    /// The virtual room (DECISIONS 168, 206): a photographed one, in place of the camera's picture. A browser has no
+    /// other, and in the app a player who is alone can choose it. One panorama (tools/web/room.jpg) lies on the inside of
+    /// a box of the room's own measures, each point in the colour the lens saw in its direction. From where the lens stood
+    /// that is the photograph itself, and a step to the side moves the walls as walls move.
     ///
     /// The measures are read off the panorama: how far below the horizon a wall meets the floor gives its distance in
     /// lens heights, and the front door (2.03 m) gives the lens height. Directions are the panorama's columns in
-    /// degrees, to the right. Only the build for browsers carries the picture (CiBuild.Web), so everywhere else
-    /// <see cref="Picture"/> is null and the plain virtual room stands in.
+    /// degrees, to the right. The builds carry the picture (CiBuild.Room); in the editor <see cref="Picture"/> is null
+    /// and the scanner's plain room stands in.
     /// </summary>
     internal static class PhotoRoom
     {
@@ -76,18 +76,16 @@ namespace Roomfire.CameraRig
             return Turned * p;
         }
 
-        /// <summary>The room standing on the height <paramref name="floor"/>, round the place where the player starts.</summary>
-        public static GameObject Build(Transform parent, float floor)
+        /// <summary>The room; <see cref="Stand"/> puts it in its place.</summary>
+        public static GameObject Build(Transform parent)
         {
             var room = new GameObject("PhotoRoom");
             room.transform.SetParent(parent, false);
-            room.transform.SetPositionAndRotation(new Vector3(0f, floor, 0f), Turned);
 
             var low = new Vector3(-Hall, 0f, -Kitchen);
             var high = new Vector3(Empty, Height, Window);
             var material = new Material(Resources.Load<Shader>("Shaders/PhotoRoom")) { name = "PhotoRoom" };
             material.SetTexture("_Panorama", Picture);
-            material.SetVector("_Lens", new Vector4(0f, floor + LensHeight, 0f, 0f));
             material.SetFloat("_Ahead", Ahead / 360f);
             room.AddComponent<MeshFilter>().sharedMesh = Inside(low, high);
             var renderer = room.AddComponent<MeshRenderer>();
@@ -112,6 +110,13 @@ namespace Roomfire.CameraRig
                 Solid(room.transform, (from + to) * 0.5f - along * Vector3.right * (thick * 0.5f), new Vector3(thick, Height, Vector3.Distance(from, to)), along);
             }
             return room;
+        }
+
+        /// <summary>Puts the room on the height <paramref name="floor"/>, round the place where the player starts.</summary>
+        public static void Stand(GameObject room, float floor)
+        {
+            room.transform.SetPositionAndRotation(new Vector3(0f, floor, 0f), Turned);
+            room.GetComponent<MeshRenderer>().sharedMaterial.SetVector("_Lens", new Vector4(0f, floor + LensHeight, 0f, 0f));
         }
 
         /// <summary>

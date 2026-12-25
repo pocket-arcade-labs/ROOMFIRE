@@ -35,5 +35,12 @@ namespace Roomfire.Core
             Lost |= atOnce || now - _since >= GraceSeconds;
             ForLong = Lost && now - _since >= LongSeconds;
         }
+
+        /// <summary>The phone looks for a room from the beginning: what it knew of the last one is gone.</summary>
+        public void Forget()
+        {
+            Found = Lost = ForLong = false;
+            _since = double.NaN;
+        }
     }
 }

@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using NUnit.Framework;
@@ -20,11 +21,13 @@ using UnityEngine.InputSystem.Layouts;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
 using UnityEngine.XR.Management;
 using UnityEngine.XR.Simulation;
 using Object = UnityEngine.Object;
+using TouchPhase = UnityEngine.TouchPhase;
 
 namespace Roomfire.Tests.Art
 {
@@ -525,6 +528,147 @@ namespace Roomfire.Tests.Art
             Debug.Log("[room] the blue wall is " + seen.ToString("0.000") + " to the game, white is " + _root.Effects.Colour.White.ToString("0.000"));
             Assert.Greater(seen.z, seen.x * 1.3f, "the marks do not have the colour of the wall they are on");
             Picture("room_marks.png");
+        }
+
+        /// <summary>
+        /// Alone, a player can take the photographed room in place of their own (DECISIONS 206): the camera goes off, the
+        /// fingers walk and turn, and nothing that was found in the real room is in the way. The own room is looked for anew
+        /// after that, and friends always meet in it.
+        /// </summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheVirtualRoomAndBack()
+        {
+            Photographed();
+            yield return Accept(false);
+            var rig = _root.Rig;
+            var scan = _root.Scanner;
+            _model.SetActive(true);
+            yield return Press(Labelled("home.cam"), "CAM MODE");
+            yield return Taken();
+            yield return InPlay();
+            yield return Until(() => { Turn(); return scan.HasFloor && scan.Walls.Count >= RoomScan.WallsWanted; }, 30f, "the own room is not found");
+            Assert.IsNull(rig.Look, "the fingers turn a player whose phone does");
+            Assert.IsFalse(_root.Hud.Walks, "the fingers walk a player who does that on foot");
+            yield return LeaveByMenu();
+            yield return At(RfMenu.Home);
+
+            yield return Choose(1, "VIRTUAL ROOM");
+            yield return Press(Labelled("home.pve"), "DEFEND THE ROOM, in the virtual room");
+            yield return Until(() => _root.Pve.IsPlaying, 10f, "the run does not start");
+            yield return InPlay();
+            yield return Until(() => !_root.Rehearsal.Running, 30f, "the rehearsal does not end");
+            Assert.IsFalse(rig.SessionStarted, "the camera is still on");
+            Assert.IsNotNull(rig.Look, "nobody can turn");
+            Assert.AreEqual(PhotoRoom.LensHeight, Eye.position.y - scan.FloorY, 0.01f, "the player does not stand on the floor");
+            foreach (var found in rig.Origin.TrackablesParent.GetComponentsInChildren<ARPlane>(true))
+                Assert.IsFalse(found.gameObject.activeInHierarchy, "a wall of the real room is still there");
+            var glass = Touched();
+
+            // The left thumb walks, the right one turns.
+            Rect all = Named("hud").worldBound;
+            Vector2 left = new Vector2(all.width * 0.22f, all.height * 0.6f), right = new Vector2(all.width * 0.55f, all.height * 0.4f);
+            Vector3 from = Eye.position;
+            Finger(0, TouchPhase.Began, left);
+            Finger(0, TouchPhase.Moved, left + new Vector2(0f, -100f));
+            yield return Until(() => Flat(Eye.position - from).magnitude > 0.4f, 20f, "the left thumb does not walk");
+            Assert.Less(Vector3.Angle(Flat(Eye.position - from), Flat(Eye.forward)), 2f, "the player does not go the way they look");
+            float yaw = Eye.eulerAngles.y;
+            Finger(1, TouchPhase.Began, right);
+            Finger(1, TouchPhase.Moved, right + new Vector2(-120f, 0f));
+            yield return Wait(0.3f);
+            Assert.Less(Mathf.DeltaAngle(yaw, Eye.eulerAngles.y), -10f, "the right finger does not turn the player");
+            Assert.IsTrue(Shown(Named("stick")), "there is no move stick");
+            Picture("room_virtual.png");
+            Finger(1, TouchPhase.Ended, right + new Vector2(-120f, 0f));
+            Finger(0, TouchPhase.Ended, left + new Vector2(0f, -100f));
+            InputSystem.RemoveDevice(glass);
+
+            // The drones come out of this room's walls, and fall.
+            var ways = new HashSet<Vector3>();
+            foreach (var wall in scan.Walls) ways.Add(wall.Normal);
+            Enemy target = null;
+            WallBreach hole = null;
+            Hold(true);
+            for (double end = Time.realtimeSinceStartupAsDouble + 90.0; target == null || target.IsAlive; )
+            {
+                if (Time.realtimeSinceStartupAsDouble > end) Fail("no drone falls");
+                foreach (var h in _root.Pve.GetComponentsInChildren<WallBreach>()) if (hole == null && !h.IsIdle && h.Size != BreachSize.Floor) hole = h;
+                if (target == null) target = Nearest();
+                if (target != null) Face(rig.Look, target.transform.position);
+                yield return null;
+            }
+            Hold(false);
+            if (hole != null) Assert.IsTrue(ways.Any(n => Vector3.Angle(n, hole.transform.forward) < 1f), "the hole is in no wall of this room");
+            Debug.Log("[room] a drone fell in the virtual room" + (hole == null ? ", it came through the floor" : ""));
+            yield return LeaveByMenu();
+            yield return At(RfMenu.Home);
+
+            // Back in the own room, which the phone looks for from the beginning.
+            yield return Choose(0, "YOUR ROOM");
+            yield return Press(Labelled("home.pve"), "DEFEND THE ROOM, in the own room");
+            yield return Until(() => ARSession.state == ARSessionState.SessionTracking, 20f, "the camera does not come back");
+            Assert.IsTrue(scan.IsScanning, "the room is not looked for");
+            Assert.IsNull(rig.Look, "the fingers still turn the player");
+            yield return Until(() => { Turn(); return _root.Pve.IsPlaying; }, 40f, "the run in the own room does not start");
+            yield return InPlay();
+            Assert.IsFalse(_root.Hud.Walks || Shown(Named("stick")), "the move stick is still there");
+            Assert.Less(Vector3.Distance(InRoom(Eye.position), _phone.position), 0.1f, "the game's camera is not where the phone is" + Findings());
+            Assert.AreEqual(0f, InRoom(new Vector3(0f, scan.FloorY, 0f)).y, 0.03f, "the floor is not where it is");
+            Assert.GreaterOrEqual(scan.Walls.Count, RoomScan.WallsWanted, "the walls are not found again");
+            foreach (var wall in scan.Walls)
+                OnWall(Told(wall), wall.Center, wall.Normal, new Rect(-wall.HalfWidth, -wall.HalfHeight, wall.HalfWidth * 2f, wall.HalfHeight * 2f), 0.15f);
+            Picture("room_again.png");
+            yield return LeaveByMenu();
+            yield return At(RfMenu.Home);
+
+            // With the virtual room chosen, friends still meet in the real one.
+            yield return Choose(1, "VIRTUAL ROOM");
+            yield return Press(Labelled("home.friends"), "PLAY WITH FRIENDS");
+            yield return At(RfMenu.Friends);
+            Assert.IsTrue(rig.SessionStarted && !rig.InVirtualRoom, "friends would meet in the virtual room");
+            NoFaults();
+        }
+
+        /// <summary>Whose room the solo modes are played in: the two halves of the switch on the home screen.</summary>
+        private IEnumerator Choose(int room, string what)
+        {
+            yield return Press(Menu.Shell.Current.Q<RfSegmented>().Query(className: "rf-seg__item").AtIndex(room), what);
+            Assert.AreEqual(room == 1, Menu.State.VirtualRoom, what + " is not taken");
+            Assert.AreEqual(room, PlayerPrefs.GetInt("rf.solo.virtualroom", -1), what + " is not kept");
+        }
+
+        /// <summary>A touchscreen somebody has a finger on, which is what brings the move stick anywhere but on a phone.</summary>
+        private Touchscreen Touched()
+        {
+            var settings = InputSystem.settings;
+            var behind = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            _back.Add(() => { settings.backgroundBehavior = behind; settings.editorInputBehaviorInPlayMode = editor; });
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var glass = InputSystem.AddDevice<Touchscreen>();
+            InputSystem.QueueStateEvent(glass, new TouchState { touchId = 1, phase = UnityEngine.InputSystem.TouchPhase.Began, position = Vector2.one, pressure = 1f });
+            return glass;
+        }
+
+        /// <summary>A finger on the play screen, handed to it directly (FingerTests has it come the whole way).</summary>
+        private void Finger(int number, TouchPhase phase, Vector2 at)
+        {
+            var hud = Named("hud");
+            var touch = new Touch { fingerId = number, phase = phase, position = at, pressure = 1f, maximumPossiblePressure = 1f, tapCount = 1 };
+            if (phase == TouchPhase.Began) using (var e = PointerDownEvent.GetPooled(touch)) { e.target = hud; hud.SendEvent(e); }
+            else if (phase == TouchPhase.Moved) using (var e = PointerMoveEvent.GetPooled(touch)) { e.target = hud; hud.SendEvent(e); }
+            else using (var e = PointerUpEvent.GetPooled(touch)) { e.target = hud; hud.SendEvent(e); }
+        }
+
+        private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        /// <summary>Turns the player with a finger's own measure until they look at it.</summary>
+        private void Face(EditorLookCamera look, Vector3 world)
+        {
+            const float degrees = 0.11f; // for a unit of the screen
+            Vector3 to = Quaternion.LookRotation(world - Eye.position).eulerAngles, now = Eye.eulerAngles;
+            look.Turn(new Vector2(Mathf.DeltaAngle(now.y, to.y), Mathf.DeltaAngle(now.x, to.x)) / degrees);
         }
 
         /// <summary>

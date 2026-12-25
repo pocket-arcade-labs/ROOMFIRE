@@ -7,7 +7,7 @@ read its motion. Defend the room and Cam mode can be played; friends and clips n
 
 | File | What it is |
 |---|---|
-| `room.jpg` | The room: "Lebombo" by Greg Zaal, Poly Haven, CC0 (`polyhaven.com/a/lebombo`, the 8K tone-mapped JPG). How it was measured: `PhotoRoom.cs`. Only this build carries it. |
+| `room.jpg` | The room: "Lebombo" by Greg Zaal, Poly Haven, CC0 (`polyhaven.com/a/lebombo`, the 8K tone-mapped JPG). How it was measured: `PhotoRoom.cs`. The app carries it too, for its virtual room (DECISIONS 206). |
 | `index.html` | The page: fetches the game with its progress shown, starts it, turns it on an upright phone. |
 | `pack.py` | Makes the page's folder out of a build. |
 

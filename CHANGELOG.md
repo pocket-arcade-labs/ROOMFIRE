@@ -6,6 +6,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Play alone without the camera: under SOLO IN on the home screen, VIRTUAL ROOM opens Defend the Room and Cam Mode in a
+  photographed room. The left thumb walks and another finger turns, so it can be played sitting down, in the dark, and
+  on a phone without AR.
 - In the browser version you walk through the room: a stick under the left thumb, WASD or the arrow keys on a
   computer. RELOAD is on the right there.
 - In a match with friends you hear what happens to the flags, zones, tags and the bomb without reading it: one sound when

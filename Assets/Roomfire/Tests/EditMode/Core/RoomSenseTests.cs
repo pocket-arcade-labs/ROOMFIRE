@@ -21,6 +21,21 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void ASecondLookForTheRoomBeginsLikeTheFirst()
+        {
+            var s = new RoomSense();
+            s.Tick(true, false, 10.0);
+            s.Tick(false, true, 20.0);
+            Assert.IsTrue(s.Lost);
+            s.Forget();
+            Assert.IsFalse(s.Found || s.Lost || s.ForLong);
+            s.Tick(false, false, 100.0);
+            Assert.IsFalse(s.Lost, "the time of the first look still counts");
+            s.Tick(true, false, 101.0);
+            Assert.IsTrue(s.Found);
+        }
+
+        [Test]
         public void AfterACallNothingIsKnownUntilTheRoomIs()
         {
             var s = new RoomSense();

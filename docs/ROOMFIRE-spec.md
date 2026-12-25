@@ -216,7 +216,8 @@ contact shadows on detected planes.
 - One type family (Inter, SIL OFL), weights 500/600/700 only.
 - 8 pt grid, safe-area aware, thumb zones for the controls. Landscape layout:
   FIRE in the bottom-right corner with AIM above-left of it, RELOAD bottom-left,
-  no move stick (you walk the real room). Menus use two columns.
+  no move stick (you walk the real room; the virtual room of DECISIONS 206 has
+  one). Menus use two columns.
 - Line icons on a 24 px grid, 2 px stroke, square caps.
 - No glow, no gradients, no emoji. Flat fills, 1 px hairlines, high contrast
   over a live camera feed (dark translucent plates at 60% opacity).
