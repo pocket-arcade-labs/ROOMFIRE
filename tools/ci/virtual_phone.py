@@ -270,7 +270,7 @@ FULL = [
     ("RESUME", 0.870, 0.868, "scan_full_again"),
     ("START NOW", 0.757, 0.849, "defend_full"),
 ]
-RESUME = ("RESUME", 0.870, 0.868, "defend_full_on")
+RESUME = ("RESUME", 0.870, 0.868, None)
 LEFT = [
     ("BACK", None, None, "defend_full_menu"),
     ("LEAVE", 0.230, 0.382, "defend_full_leave"),
@@ -490,8 +490,10 @@ class Walk:
         self.show("defend_full_back")
         alive(self.pid, "after a call")
 
-    def whole_match(self, full=FULL, left=LEFT, shoot=15, then=5):
-        """With KEEP THE FULL MATCH a run is one video, also one that a call cuts in two and that the player leaves."""
+    def whole_match(self, full=FULL, left=LEFT, shoot=8, then=3):
+        """With KEEP THE FULL MATCH a run is one video, also one that a call cuts in two and that the player leaves. The
+        drones do not wait while this looks at pictures: two minutes in play, and the run is over."""
+        root()
         self.down()
         for step in full:
             self.go(*step)
@@ -501,6 +503,7 @@ class Walk:
         self.go(*RESUME)
         press(*FIRE, self.sides, held=then * 1000)
         time.sleep(then)
+        self.show("defend_full_on")
         self.last = look()
         for step in left:
             self.go(*step)
