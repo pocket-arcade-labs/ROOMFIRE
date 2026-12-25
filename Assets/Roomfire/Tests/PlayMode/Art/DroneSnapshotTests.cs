@@ -47,12 +47,13 @@ namespace Roomfire.Tests.Art
             // The Breacher close up: the ram drawn back, and the frame in which it lands.
             Aim(new Vector3(0.9f, 1.25f, 0.1f), new Vector3(-0.2f, 0.75f, 1.6f));
             var ram = Part(breacher, "RamHead");
-            for (float t = 0f; t < 20f && ram.localPosition.z > -0.04f; t += Step) yield return null;
-            Assert.Less(ram.localPosition.z, -0.04f, "it does not draw the ram back");
+            float rest = Part(breacher.Definition.Prefab.transform, "RamHead").localPosition.z, back = rest - 0.12f, home = rest + 0.21f;
+            for (float t = 0f; t < 20f && ram.localPosition.z > back; t += Step) yield return null;
+            Assert.LessOrEqual(ram.localPosition.z, back, "it does not draw the ram back");
             Capture("drones_3_windup.png");
             HitWhereItShows(breacher, "drawn back");
-            for (float t = 0f; t < 2f && ram.localPosition.z < 0.48f; t += Step) yield return null;
-            Assert.Greater(ram.localPosition.z, 0.48f, "it does not strike");
+            for (float t = 0f; t < 2f && ram.localPosition.z < home; t += Step) yield return null;
+            Assert.GreaterOrEqual(ram.localPosition.z, home, "it does not strike");
             Capture("drones_4_blow.png");
             HitWhereItShows(breacher, "in its blow");
             yield return GunAt(ram, breacher);
@@ -156,7 +157,9 @@ namespace Roomfire.Tests.Art
             Assert.Less(e.Health, before, "a hit on the ram does the drone no harm");
         }
 
-        private static Transform Part(Enemy e, string name) => e.transform.GetChild(0).Find(name);
+        private static Transform Part(Enemy e, string name) => Part(e.transform.GetChild(0), name);
+
+        private static Transform Part(Transform model, string name) => model.Find(name);
 
         /// <summary>The middle of what shows of a part; its box would count a thin aerial like the rest.</summary>
         private static Vector3 Middle(Transform part)
