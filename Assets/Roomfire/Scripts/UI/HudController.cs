@@ -151,7 +151,7 @@ namespace Roomfire.UI
             });
             _btnFire.RegisterCallback<PointerUpEvent>(e => ReleaseFire(e.pointerId));
             _btnFire.RegisterCallback<PointerCancelEvent>(e => ReleaseFire(e.pointerId));
-            _btnFire.RegisterCallback<PointerCaptureOutEvent>(_ => ReleaseFire(_firePointer));
+            _btnFire.RegisterCallback<PointerCaptureOutEvent>(e => ReleaseFire(e.pointerId));
 
             Tap(_btnAim, () => _input.ToggleAim());
             // RELOAD with a full magazine (when a reload would do nothing) inspects the weapon instead,

@@ -261,7 +261,7 @@ namespace Roomfire.UI
             });
             _interact.RegisterCallback<PointerUpEvent>(e => ReleaseInteract(e.pointerId));
             _interact.RegisterCallback<PointerCancelEvent>(e => ReleaseInteract(e.pointerId));
-            _interact.RegisterCallback<PointerCaptureOutEvent>(_ => ReleaseInteract(_interactPointer));
+            _interact.RegisterCallback<PointerCaptureOutEvent>(e => ReleaseInteract(e.pointerId));
 
             root.Q<Button>("mp-host").clicked += () => HostRequested?.Invoke();
             root.Q<Button>("mp-join").clicked += () => JoinRequested?.Invoke();

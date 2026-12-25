@@ -206,5 +206,48 @@ namespace Roomfire.Tests.Art
             yield return At(RfMenu.Pause);
             NoFaults();
         }
+
+        /// <summary>One thumb holds FIRE, and rolls on it, while the other one aims, stops aiming and reloads.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TwoFingersPlayTogether()
+        {
+            yield return Accept(false);
+            yield return Press(Labelled("home.cam"), "CAM MODE");
+            yield return InPlay();
+            yield return Until(() => !_root.Rehearsal.Running, 30f, "the rehearsal does not end");
+            yield return Wait(0.7f);
+            var fire = Named("btn-fire");
+            var at = fire.worldBound.center;
+            int full = Gun.AmmoInMag, thumb = ++_fingers;
+            Say(thumb, TouchPhase.Began, at, fire.panel);
+            yield return Frame();
+            foreach (string button in new[] { "btn-aim", "btn-aim", "btn-reload", "btn-fire" })
+            {
+                var other = Named(button);
+                var there = other.worldBound.center - (other == fire ? 20f * ALittle : Vector2.zero);
+                bool aimed = _root.Input.Aiming;
+                int finger = ++_fingers;
+                Say(finger, TouchPhase.Began, there, fire.panel);
+                for (int i = 1; i <= 6; i++)
+                {
+                    if (i < 6) Say(finger, TouchPhase.Moved, there + i * ALittle, fire.panel);
+                    else Say(finger, TouchPhase.Ended, there + 5 * ALittle, fire.panel);
+                    Say(thumb, TouchPhase.Moved, at + i % 3 * ALittle, fire.panel);
+                    yield return Frame();
+                    // Whose finger holds it when two are on FIRE is not told; the last one to come is taken.
+                    if (other != fire) Assert.IsTrue(_root.Input.FireHeld, "FIRE lets go of its finger when another one touches " + button);
+                }
+                for (int i = 0; i < 3; i++) yield return Frame();
+                if (button == "btn-aim") Assert.AreNotEqual(aimed, _root.Input.Aiming, "AIM does not turn once while FIRE is held");
+                if (button == "btn-reload") Assert.IsTrue(Gun.IsReloading, "RELOAD does nothing while FIRE is held");
+                if (other != fire) Assert.IsFalse(other.ClassListContains("rf-button--pressed"), button + " stays down after its finger is gone");
+                Debug.Log($"[finger] {button} with FIRE held: aiming {_root.Input.Aiming}, reloading {Gun.IsReloading}, {Gun.AmmoInMag} of {full} rounds");
+            }
+            Say(thumb, TouchPhase.Ended, at, fire.panel);
+            for (int i = 0; i < 5; i++) yield return Frame();
+            Assert.IsFalse(_root.Input.FireHeld, "the weapon goes on firing after both fingers are gone");
+            Assert.IsFalse(fire.ClassListContains("rf-button--pressed"), "FIRE stays down after both fingers are gone");
+            NoFaults();
+        }
     }
 }
