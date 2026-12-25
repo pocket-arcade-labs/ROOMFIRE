@@ -42,6 +42,9 @@ each line (pass / fail + note). Attach clips to the milestone PR.
       disappear after 2.5 s; no hitch after 200 shots (pool reuse).
 - [ ] Each shot has a distinct sound with slight pitch variation; dry-fire
       clicks when empty; reload has mag-out / mag-in sounds.
+- [ ] A shot is heard with the press, not after it, and nothing crackles, also at the
+      end of ten minutes on a warm phone that films. Crackling: note the "Sound:" line of
+      the start-up report (DECISIONS 199).
 - [ ] Haptics: a sharp tick per shot, a softer one on reload; none when the
       system haptics setting is off (iOS).
 - [ ] AIM zooms to 1.5× in about 0.18 s and tightens the crosshair.

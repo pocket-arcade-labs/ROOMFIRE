@@ -20,7 +20,10 @@ in a normally lit room. Record device, OS version and build number.
 - [ ] Full match with the voice: clap your hands in the picture at the start and at the end.
       Sound and picture fall together both times.
 - [ ] The same on an iPhone: the match is as loud as without the voice, also after earbuds were in, and hits are felt.
-- [ ] A phone with under 200 MB free: the match ends with its results and a way out.
+- [ ] A phone with under 500 MB free: no REC in a match, and a line says why; under 300 MB no clip in Cam Mode either.
+- [ ] A phone that falls below 300 MB in the middle of a match (keep the full match, fill the rest of the phone with
+      videos first): REC goes off, a line says why, the match goes on to its results, and the recap holds what was filmed
+      until then.
 - [ ] Highlights mode: 10-min match holds ≥ 30 fps (frame-time overlay) and the
       device does not throttle; storage used by the match folder stays small.
 - [ ] Creator mode, HUD Full: full match file plays end to end and shows the whole screen,

@@ -19,8 +19,9 @@ lighting.
 - [ ] A QR code that is not a ROOMFIRE room says so and keeps scanning.
 - [ ] With a build from before 2026-12-23 on one of the phones, it says that the versions differ.
 - [ ] A phone on another network times out after 10 s with the Wi-Fi message.
-- [ ] YOUR NAME opens the phone's keyboard. A name typed and closed with the keyboard's own key, and on Android with
-      Back, stays in its field, and the friend sees it in the lobby.
+- [ ] YOUR NAME opens the phone's keyboard. The keyboard's own key closes it, and on Android Back does, which leaves the
+      screen only when pressed once more. The name stays in its field, also after a look at the home screen, and the
+      friend sees it in the lobby.
 - [ ] Names show in the host's roster and on every client; leaving removes them everywhere.
 - [ ] A ninth phone is refused with ROOM IS FULL.
 - [ ] A friend comes in during a match (not Search and Destroy): the host taps MENU, SHOW JOIN
