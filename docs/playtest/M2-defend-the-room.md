@@ -28,6 +28,7 @@ two clear walls. Note device, OS, build, room size and lighting.
 - [ ] Warden shots can be sidestepped at 3 m. Stand with a scanned wall at your shoulder: it
       turns round before it comes nearer than about a metre.
 - [ ] Breacher takes visibly less damage from the front, more from the back.
+- [ ] Shots at whatever you see of a Breacher count: also at its ram, shield and feet, and also while it strikes.
 - [ ] No drone flickers, sinks into the floor or stacks on another.
 
 ## Waves
