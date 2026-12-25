@@ -73,6 +73,9 @@ namespace Roomfire.UI
             return _stick.Walk;
         }
 
+        /// <summary>A finger (or the mouse) is on the screen that turns the player when it is drawn over it, FIRE's included.</summary>
+        public bool Aims => _walks && (_turnPointer >= 0 || _firePointer >= 0);
+
         /// <summary>The play screen is there.</summary>
         public bool Playing => _hud != null && !_hud.ClassListContains("rf-hidden");
 

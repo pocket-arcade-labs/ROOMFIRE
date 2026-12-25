@@ -177,7 +177,8 @@ namespace Roomfire.Weapons
             _lastCamPos = camPos;
             v.y = 0f;
             _speedSmoothed = Mathf.Lerp(_speedSmoothed, Mathf.Min(v.magnitude, 2f), Smooth.Factor(6f, dt));
-            _bobPhase += dt * Mathf.Lerp(1.2f, 11f, Mathf.Clamp01(_speedSmoothed / 1.4f));
+            // Down with each foot, whose sound goes with it where the game walks the player (EditorLookCamera).
+            _bobPhase = _speedSmoothed < 0.05f ? 0f : _bobPhase + v.magnitude * dt * Mathf.PI / Roomfire.CameraRig.EditorLookCamera.Stride;
             float walk = Mathf.Clamp01(_speedSmoothed / 1.2f) * Mathf.Lerp(1f, 0.2f, _aimBlend);
             Vector3 bob = new Vector3(Mathf.Sin(_bobPhase) * BobAmplitude * walk,
                                       -Mathf.Abs(Mathf.Cos(_bobPhase)) * BobAmplitude * 1.2f * walk, 0f);

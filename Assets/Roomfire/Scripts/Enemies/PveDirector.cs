@@ -227,6 +227,24 @@ namespace Roomfire.Enemies
             ways.End(Time.deltaTime);
         }
 
+        /// <summary>The drone the crosshair is on, or beside by less than <see cref="AimHelp.Rim"/>. Null if there is none, or a wall is before it.</summary>
+        public Enemy AimedAt()
+        {
+            Transform eye = _rig.WorldCamera.transform;
+            Enemy found = null;
+            float least = AimHelp.Rim;
+            foreach (var e in _ctx.Active)
+            {
+                if (!e.IsAlive) continue;
+                Vector3 way = e.transform.position - eye.position;
+                float beside = Vector3.Angle(eye.forward, way) - AimHelp.Half(e.Radius, way.magnitude);
+                if (beside >= least) continue;
+                least = beside;
+                found = e;
+            }
+            return found != null && !Hidden(eye.position, found.transform.position) ? found : null;
+        }
+
         private void PointAt(WayMarks ways, int key, Vector3 at) => ways.Point(key, at, WayMark.Nearness(Flat(at - _ctx.PlayerFeet).magnitude));
 
         /// <summary>

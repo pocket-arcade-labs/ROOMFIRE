@@ -570,6 +570,8 @@ namespace Roomfire.Tests.Art
             var glass = Touched();
 
             // The left thumb walks, the right one turns.
+            int steps = 0;
+            rig.Stepped += _ => steps++;
             Rect all = Named("hud").worldBound;
             Vector2 left = new Vector2(all.width * 0.22f, all.height * 0.6f), right = new Vector2(all.width * 0.55f, all.height * 0.4f);
             Vector3 from = Eye.position;
@@ -585,7 +587,9 @@ namespace Roomfire.Tests.Art
             Assert.IsTrue(Shown(Named("stick")), "there is no move stick");
             Picture("room_virtual.png");
             Finger(1, TouchPhase.Ended, right + new Vector2(-120f, 0f));
+            yield return Until(() => steps > 0, 20f, "the player walks without a sound");
             Finger(0, TouchPhase.Ended, left + new Vector2(0f, -100f));
+            yield return HelpsTheThumb(right);
             InputSystem.RemoveDevice(glass);
 
             // The drones come out of this room's walls, and fall.
@@ -634,6 +638,97 @@ namespace Roomfire.Tests.Art
             yield return At(RfMenu.Friends);
             Assert.IsTrue(rig.SessionStarted && !rig.InVirtualRoom, "friends would meet in the virtual room");
             NoFaults();
+        }
+
+        /// <summary>
+        /// What a thumb that aims gets (DECISIONS 209): on a drone the view turns slower and goes along, but only with a
+        /// finger on the glass; over the sights it is closer. All with a drone that stays where the test puts it.
+        /// </summary>
+        private IEnumerator HelpsTheThumb(Vector2 right)
+        {
+            var look = _root.Rig.Look;
+            var lens = _root.Rig.WorldCamera;
+            const float drawn = 5f, plain = drawn * 0.11f; // so little that it is a finger that aims, however fast the frames come
+            float yaw = 0f, turned = 0f;
+            IEnumerator Turned()
+            {
+                yaw = Eye.eulerAngles.y;
+                look.Turn(new Vector2(drawn, 0f));
+                yield return null;
+                yield return null;
+                turned = Mathf.DeltaAngle(yaw, Eye.eulerAngles.y);
+            }
+            Enemy target = null;
+            yield return Until(() => (target = Nearest()) != null, 60f, "no drone comes");
+            var still = new List<Enemy>();
+            try
+            {
+                foreach (var e in _root.Pve.GetComponentsInChildren<Enemy>())
+                {
+                    if (!e.enabled) continue;
+                    e.enabled = false;
+                    still.Add(e);
+                    if (e != target) e.transform.position = Eye.position - Eye.forward * 1.5f;
+                }
+                look.Home();
+                for (int i = 0; i < 3; i++) yield return null;
+                yield return Turned();
+                Assert.AreEqual(plain, turned, 0.01f, "with no drone near, a finger turns the player as ever");
+                target.transform.position = Eye.position + Eye.forward * 1.8f;
+                Physics.SyncTransforms();
+                for (int i = 0; i < 3; i++) yield return null;
+                Assert.AreSame(target.name, _root.Pve.AimedAt() != null ? _root.Pve.AimedAt().name : null, "the drone in the crosshair is not found");
+                yield return Turned();
+                Assert.AreEqual(plain * AimHelp.Slow, turned, 0.01f, "the view does not turn slower on a drone");
+
+                // It goes by: with no finger on the glass the view stands, with one it goes along.
+                foreach (bool finger in new[] { false, true })
+                {
+                    target.transform.position = Eye.position + Eye.forward * 1.8f;
+                    if (finger) Finger(1, TouchPhase.Began, right);
+                    for (int i = 0; i < 3; i++) yield return null;
+                    yaw = Eye.eulerAngles.y;
+                    for (int i = 0; i < 16; i++)
+                    {
+                        target.transform.RotateAround(Eye.position, Vector3.up, 0.25f);
+                        yield return null;
+                    }
+                    yield return null;
+                    Assert.AreEqual(finger ? 4f * AimHelp.Along : 0f, Mathf.DeltaAngle(yaw, Eye.eulerAngles.y), 0.1f, finger ? "the view does not go along with the drone" : "the view goes after the drone by itself");
+                }
+                Finger(1, TouchPhase.Ended, right);
+
+                // Switched off in the settings; and the turning speed that is chosen there.
+                Menu.State.AimHelp = false;
+                target.transform.position = Eye.position + Eye.forward * 1.8f;
+                for (int i = 0; i < 3; i++) yield return null;
+                yield return Turned();
+                Assert.AreEqual(plain, turned, 0.01f, "the help goes on after it was switched off");
+                Menu.State.TurnSpeed = 2;
+                yield return null;
+                yield return Turned();
+                Assert.AreEqual(plain * AimHelp.Speed(2), turned, 0.01f, "the turning speed is not the chosen one");
+                Menu.State.TurnSpeed = 1;
+
+                // Over the sights the view is closer, and a finger turns it as much slower.
+                float open = lens.fieldOfView, closer = 1f + (_root.Weapon.Controller.Definition.AimZoom - 1f) * 0.5f;
+                float near = 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(open * 0.5f * Mathf.Deg2Rad) / closer);
+                Assert.AreEqual(45f, open, 0.01f, "the photographed room is not seen as it was taken");
+                _root.Input.Aiming = true;
+                yield return Until(() => Mathf.Abs(lens.fieldOfView - near) < 0.01f, 5f, "the view does not come closer over the sights");
+                yield return Wait(0.5f);
+                Picture("room_virtual_aimed.png");
+                yield return Turned();
+                Assert.AreEqual(plain / closer, turned, 0.01f, "the closer view turns as fast as the open one");
+                _root.Input.Aiming = false;
+                yield return Until(() => lens.fieldOfView == open || Mathf.Abs(lens.fieldOfView - open) < 0.01f, 5f, "the view stays closer");
+            }
+            finally
+            {
+                Menu.State.AimHelp = true;
+                Menu.State.TurnSpeed = 1;
+                foreach (var e in still) e.enabled = true;
+            }
         }
 
         /// <summary>Whose room the solo modes are played in: the two halves of the switch on the home screen.</summary>

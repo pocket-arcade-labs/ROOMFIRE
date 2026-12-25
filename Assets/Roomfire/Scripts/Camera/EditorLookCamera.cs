@@ -1,3 +1,4 @@
+using System;
 using Roomfire.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -8,7 +9,8 @@ namespace Roomfire.CameraRig
     /// Stands in for AR tracking on a desktop, in the browser version and in the app's virtual room (DECISIONS 168, 204,
     /// 206): hold right mouse to look, WASD or the arrows to walk, Q/E to crouch/stand. On a phone a finger turns the view
     /// (<see cref="Turn"/>) and a thumb on the move stick walks (<see cref="Walk"/>); in a browser the phone itself turns it
-    /// as well, where the page may read its motion (<see cref="Hold"/>).
+    /// as well, where the page may read its motion (<see cref="Hold"/>). What a thumb needs beyond that, next to a phone that
+    /// is itself the sight: <see cref="Help"/>, <see cref="Aim"/> and <see cref="TurnSpeed"/> (DECISIONS 209).
     /// </summary>
     public sealed class EditorLookCamera : MonoBehaviour
     {
@@ -22,12 +24,31 @@ namespace Roomfire.CameraRig
         private const float HeldTilt = 15f;
         /// <summary>Degrees for a panel unit under the finger: half the screen turns the player by about 110.</summary>
         private const float FingerDegrees = 0.11f;
+        /// <summary>From one footfall to the next at an easy walk (m).</summary>
+        public const float Stride = 0.75f;
+        /// <summary>The view comes closer, and goes back, in about this time (s): the weapon's own way to the eye.</summary>
+        private const float AimSeconds = 0.18f;
+
+        /// <summary>A foot comes down: how firmly, up to 1 at full steps.</summary>
+        public event Action<float> Stepped;
+        /// <summary>How far a finger turns the player, against what it did before there was a choice (Settings).</summary>
+        public float TurnSpeed { get; set; } = 1f;
+        /// <summary>The view's own angle in this room, top to bottom (degrees), which aiming narrows.</summary>
+        public float Lens { get; set; } = 60f;
+
+        private Camera _camera;
+        private Vector2 _drawn;
+        private float _zoom = 1f, _aims, _shownAims, _walked;
+        private Transform _drone;
+        private float _on, _droneYaw, _dronePitch;
         private float _yaw;
         private float _pitch;
         private Quaternion? _held;
         private Vector2 _stick;
         private bool _free = true;
         private Vector3 _pace; // m/s
+
+        private void Awake() => _camera = GetComponent<Camera>();
 
         private void Start() => Home();
 
@@ -39,13 +60,54 @@ namespace Roomfire.CameraRig
             _yaw = 0f;
             _pitch = photographed ? HeldTilt : 0f;
             _pace = Vector3.zero;
+            _drawn = Vector2.zero;
+            _drone = null;
+            _on = _walked = _aims = 0f;
         }
 
         /// <summary>A finger or the mouse was drawn over the screen so far, in panel units: the view goes the same way.</summary>
-        public void Turn(Vector2 drawn)
+        public void Turn(Vector2 drawn) => _drawn += drawn;
+
+        /// <summary>
+        /// Once a frame: the player looks over the sights, or not. The view comes closer by half of what the weapon's sights
+        /// would do for an eye (<paramref name="zoom"/>): the photograph has no more to show. A finger turns it as much slower.
+        /// </summary>
+        public void Aim(bool on, float zoom)
         {
-            _yaw += drawn.x * FingerDegrees;
-            _pitch = Mathf.Clamp(_pitch + drawn.y * FingerDegrees, -85f, 85f);
+            _aims = Mathf.MoveTowards(_aims, on ? 1f : 0f, Time.deltaTime / AimSeconds);
+            if (on) _zoom = 1f + (zoom - 1f) * 0.5f;
+            if (_aims == _shownAims) return; // the view angle is left alone where nobody aims
+            _shownAims = _aims;
+            _camera.fieldOfView = 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(Lens * 0.5f * Mathf.Deg2Rad) / Closer);
+        }
+
+        private float Closer => Mathf.Lerp(1f, _zoom, _aims * _aims * (3f - 2f * _aims));
+
+        /// <summary>
+        /// Once a frame: the drone the crosshair is on or beside, its radius (m), and whether a finger aims now. No drone, no
+        /// help (<see cref="AimHelp"/>).
+        /// </summary>
+        public void Help(Transform drone, float radius, bool finger)
+        {
+            Vector3 way = drone != null ? drone.position - transform.position : Vector3.zero;
+            float far = way.magnitude;
+            if (far < 0.01f)
+            {
+                _drone = null;
+                _on = 0f;
+                return;
+            }
+            _on = AimHelp.On(Vector3.Angle(transform.forward, way), AimHelp.Half(radius, far));
+            way = transform.parent.InverseTransformDirection(way);
+            float yaw = Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, pitch = -Mathf.Asin(Mathf.Clamp(way.y / far, -1f, 1f)) * Mathf.Rad2Deg;
+            if (drone == _drone && finger)
+            {
+                _yaw += AimHelp.Follow(_on, Mathf.DeltaAngle(_droneYaw, yaw), Time.deltaTime);
+                _pitch = Mathf.Clamp(_pitch + AimHelp.Follow(_on, pitch - _dronePitch, Time.deltaTime), -85f, 85f);
+            }
+            _drone = drone;
+            _droneYaw = yaw;
+            _dronePitch = pitch;
         }
 
         /// <summary>How the phone is held; a finger then only turns the player on the spot. Null: the finger alone again.</summary>
@@ -65,6 +127,14 @@ namespace Roomfire.CameraRig
         {
             var mouse = Mouse.current;
             var kb = Keyboard.current;
+            if (_drawn != Vector2.zero)
+            {
+                Vector2 turn = _drawn * (FingerDegrees * TurnSpeed / Closer);
+                turn *= AimHelp.Turn(_on, turn.magnitude / Mathf.Max(Time.unscaledDeltaTime, 1e-3f));
+                _yaw += turn.x;
+                _pitch = Mathf.Clamp(_pitch + turn.y, -85f, 85f);
+                _drawn = Vector2.zero;
+            }
             if (mouse != null && mouse.rightButton.isPressed)
             {
                 Vector2 d = mouse.delta.ReadValue();
@@ -92,10 +162,15 @@ namespace Roomfire.CameraRig
             if (want == Vector3.zero && _pace.sqrMagnitude < 1e-4f)
             {
                 _pace = Vector3.zero;
+                _walked = 0f;
                 return;
             }
-            Vector3 to = transform.localPosition + _pace * Time.deltaTime;
-            transform.localPosition = PhotoRoom.Picture != null ? PhotoRoom.Within(to) : to;
+            Vector3 from = transform.localPosition, to = from + _pace * Time.deltaTime;
+            transform.localPosition = to = PhotoRoom.Picture != null ? PhotoRoom.Within(to) : to;
+            _walked += new Vector2(to.x - from.x, to.z - from.z).magnitude;
+            if (_walked < Stride) return;
+            _walked %= Stride;
+            Stepped?.Invoke(Mathf.Clamp01(_pace.magnitude / WalkSpeed));
         }
 
         /// <summary>

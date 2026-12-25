@@ -33,6 +33,8 @@ namespace Roomfire.CameraRig
         /// browser always. With AR this does not ask for the picture, which would load it into memory for nothing.
         /// </summary>
         public bool InVirtualRoom => IsAr ? _virtual : PhotoRoom.Picture != null;
+        /// <summary>A foot of the player comes down where the look control walks them (<see cref="EditorLookCamera.Stepped"/>).</summary>
+        public event System.Action<float> Stepped;
         /// <summary>The device telemetry log and overlay (DECISIONS 99); also on a desktop.</summary>
         public ArTelemetry Telemetry { get; private set; }
         /// <summary>A smaller picture on a slow or hot phone (DECISIONS 164).</summary>
@@ -190,7 +192,7 @@ namespace Roomfire.CameraRig
             _pose.enabled = !on;
             _look.enabled = on;
             Origin.TrackablesParent.gameObject.SetActive(!on); // the found planes stop shots
-            WorldCamera.fieldOfView = on ? PhotoFov : 60f; // the camera has its lens's own from the first picture on
+            WorldCamera.fieldOfView = on ? _look.Lens = PhotoFov : 60f; // the camera has its lens's own from the first picture on
             if (on)
             {
                 _look.Home(); // now: its Start comes a frame later, and the scanner measures the room from here
@@ -308,7 +310,8 @@ namespace Roomfire.CameraRig
             }
             _look = camGo.AddComponent<EditorLookCamera>();
             _look.enabled = !IsAr;
-            if (InVirtualRoom) WorldCamera.fieldOfView = PhotoFov;
+            _look.Stepped += firm => Stepped?.Invoke(firm);
+            if (InVirtualRoom) WorldCamera.fieldOfView = _look.Lens = PhotoFov;
 
             Origin = originGo.AddComponent<XROrigin>();
             Origin.Camera = WorldCamera;

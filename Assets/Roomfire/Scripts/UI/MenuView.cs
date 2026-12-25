@@ -15,7 +15,7 @@ namespace Roomfire.UI
     public sealed class MenuView : MonoBehaviour
     {
         private const string TextPref = "rf.a11y.textsize", MotionPref = "rf.a11y.reducemotion", VolumePref = "rf.audio.volume", HapticsPref = "rf.haptics",
-            RoomPref = "rf.solo.virtualroom";
+            RoomPref = "rf.solo.virtualroom", TurnPref = "rf.solo.turnspeed", AimHelpPref = "rf.solo.aimhelp";
         private const float LogoWidth = 430f;
 
         public RfMenu Menu { get; private set; }
@@ -39,6 +39,8 @@ namespace Roomfire.UI
             s.Palette = (int)ColorScheme.Preset;
             s.RecordMatches = !RecordingSettings.RecordMatchesAnswered ? -1 : RecordingSettings.RecordMatches ? 1 : 0;
             s.VirtualRoom = PlayerPrefs.GetInt(RoomPref, 0) == 1;
+            s.TurnSpeed = Mathf.Clamp(PlayerPrefs.GetInt(TurnPref, 1), 0, 2);
+            s.AimHelp = PlayerPrefs.GetInt(AimHelpPref, 1) == 1;
             s.NoVideo = BrowserPage.Is;
             if (s.NoVideo) s.RecordMatches = 0;
             s.FullMatch = RecordingSettings.CreatorMode;
@@ -66,6 +68,8 @@ namespace Roomfire.UI
             PlayerPrefs.SetFloat(VolumePref, s.Volume);
             PlayerPrefs.SetInt(HapticsPref, s.Haptics ? 1 : 0);
             PlayerPrefs.SetInt(RoomPref, s.VirtualRoom ? 1 : 0);
+            PlayerPrefs.SetInt(TurnPref, s.TurnSpeed);
+            PlayerPrefs.SetInt(AimHelpPref, s.AimHelp ? 1 : 0);
             if (s.RecordMatches >= 0) RecordingSettings.RecordMatches = s.RecordMatches == 1;
             RecordingSettings.CreatorMode = s.FullMatch;
             RecordingSettings.Hud = (HudCapture)s.FullMatchScreen;

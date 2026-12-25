@@ -155,8 +155,11 @@ namespace Roomfire.Tests.UiV2
                         Look(id + at, size, draws, defects);
                         if (id == RfMenu.Settings)
                         {
-                            // With matches recorded and the full match kept, the longest it gets; its lower end.
+                            // With matches recorded and the full match kept, the longest it gets: its middle and its lower end.
                             var list = _menu.Shell.Current.Q<ScrollView>();
+                            list.ScrollTo(SettingsRow("settings.record"));
+                            yield return Settle();
+                            Look("settings_middle" + at, size, draws, defects);
                             list.scrollOffset = new Vector2(0f, 100000f);
                             yield return Settle();
                             Look("settings_end" + at, size, draws, defects);
@@ -429,10 +432,8 @@ namespace Roomfire.Tests.UiV2
             yield return Settle();
             _menu.Shell.Push(RfMenu.Settings);
             yield return Settle();
-            var screen = _menu.Shell.Current;
-            RfListRow Row(string key) => screen.Query<RfListRow>().Where(r => r.RowName == UiText.Caps(RfStrings.Get(key))).First();
-            bool Shown(string key) => Row(key).resolvedStyle.display == DisplayStyle.Flex;
-            RfToggle record = Row("settings.record").Q<RfToggle>(), full = Row("settings.full").Q<RfToggle>();
+            bool Shown(string key) => SettingsRow(key).resolvedStyle.display == DisplayStyle.Flex;
+            RfToggle record = SettingsRow("settings.record").Q<RfToggle>(), full = SettingsRow("settings.full").Q<RfToggle>();
             Assert.IsTrue(full.Disabled, "no full match while none is recorded");
             Assert.IsFalse(Shown("settings.sound"));
             record.Flip();
@@ -443,13 +444,37 @@ namespace Roomfire.Tests.UiV2
             yield return null;
             Assert.IsTrue(_menu.State.FullMatch);
             Assert.IsTrue(Shown("settings.screen") && Shown("settings.sound"));
-            Row("settings.sound").Q<RfSegmented>().Select(2, true);
+            SettingsRow("settings.sound").Q<RfSegmented>().Select(2, true);
             Assert.AreEqual(2, _menu.State.FullMatchSound);
             record.Flip();
             yield return null;
             yield return null;
             Assert.IsTrue(full.Disabled);
             Assert.IsFalse(Shown("settings.screen"));
+        }
+
+        private RfListRow SettingsRow(string key) =>
+            _menu.Shell.Current.Query<RfListRow>().Where(r => r.RowName == UiText.Caps(RfStrings.Get(key))).First();
+
+        [UnityTest]
+        public IEnumerator TheThumbThatTurnsThePlayerHasItsSettings()
+        {
+            yield return Open(UiV2SnapshotTests.Sizes[0]);
+            int kept = 0;
+            _menu.SettingsChanged += () => kept++;
+            _menu.Show(RfMenu.Home);
+            yield return Settle();
+            _menu.Shell.Push(RfMenu.Settings);
+            yield return Settle();
+            var speed = SettingsRow("settings.turn").Q<RfSegmented>();
+            var help = SettingsRow("settings.help").Q<RfToggle>();
+            Assert.AreEqual(1, speed.Selected, "nobody chose a speed, and it is not the normal one");
+            Assert.IsTrue(help.On, "the help is off until somebody finds it");
+            speed.Select(2, true);
+            Assert.AreEqual(2, _menu.State.TurnSpeed);
+            help.Flip();
+            Assert.IsFalse(_menu.State.AimHelp);
+            Assert.AreEqual(2, kept, "the choices are not kept");
         }
 
         [UnityTest]

@@ -506,8 +506,8 @@ namespace Roomfire.UI.V2
     public sealed class RfSettingsScreen : RfMenuScreen
     {
         private readonly RfSlider _volume;
-        private readonly RfSegmented _text, _palette, _screen, _sound;
-        private readonly RfToggle _flash, _motion, _haptics, _record, _full;
+        private readonly RfSegmented _text, _palette, _turn, _screen, _sound;
+        private readonly RfToggle _flash, _motion, _haptics, _help, _record, _full;
         private readonly RfListRow _recordRow, _fullRow, _screenRow, _soundRow;
 
         public override string Id => RfMenu.Settings;
@@ -535,6 +535,12 @@ namespace Roomfire.UI.V2
             _motion = new RfToggle();
             _motion.changed += on => { State.ReduceMotion = on; Menu.ChangeSettings(); };
             Row(list, "settings.motion", RfStrings.Get("settings.motion_text"), _motion, false);
+            _turn = new RfSegmented { Options = RfStrings.Get("settings.turn_options") };
+            _turn.changed += i => { State.TurnSpeed = i; Menu.ChangeSettings(); };
+            Row(list, "settings.turn", RfStrings.Get("settings.turn_text"), _turn, true);
+            _help = new RfToggle();
+            _help.changed += on => { State.AimHelp = on; Menu.ChangeSettings(); };
+            Row(list, "settings.help", RfStrings.Get("settings.help_text"), _help, false);
             _record = new RfToggle();
             _record.changed += on => { State.RecordMatches = on ? 1 : 0; Menu.ChangeSettings(); Draw(); };
             _recordRow = Row(list, "settings.record", RfStrings.Get("settings.record_text"), _record, false);
@@ -570,6 +576,8 @@ namespace Roomfire.UI.V2
             _flash.On = State.ReduceFlashing;
             _haptics.On = State.Haptics;
             _motion.On = State.ReduceMotion;
+            _turn.Selected = State.TurnSpeed;
+            _help.On = State.AimHelp;
             _record.On = State.RecordMatches == 1;
             _full.On = State.FullMatch;
             _full.Disabled = !_record.On;

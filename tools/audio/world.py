@@ -174,6 +174,15 @@ def step(kind, take):
     return placed(dsp.saturate(x, 2.0), 0.35)
 
 
+def tread(take):
+    """The player's own foot, where the game walks them: a soft sole on boards, the heel and then the ball of the foot."""
+    r = dsp.rng("tread", take)
+    late = r.uniform(0.048, 0.062)
+    x = at(0.3, [(0, sweep(170, 92, 0.12, 0.010, 0.022), 0.55), (0, unit(jet(r, 0.1, 0.0010, 0.011, 220, 1500)), 0.75), (0.0004, part(r, 0.2, 240, 1900, 0.030, 14, 0.66, 0.0016, 0.35), 0.40),
+                 (late, unit(jet(r, 0.12, 0.0035, 0.018, 420, 3400)), 0.30), (late, part(r, 0.12, 310, 1500, 0.018, 10, 0.6, 0.0020, 0.3), 0.16)])
+    return placed(dsp.saturate(x, 1.4), 0.28, 0.3)
+
+
 def warden_shot(take):
     """Its launcher: gas, a hot bolt that sizzles off."""
     r = dsp.rng("wardenshot", take)

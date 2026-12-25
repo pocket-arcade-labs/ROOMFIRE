@@ -65,6 +65,9 @@ namespace Roomfire.UI.V2
         public int FullMatchScreen, FullMatchSound;
         /// <summary>The solo modes are played in the photographed room, without the camera (DECISIONS 206). Chosen on the home screen.</summary>
         public bool VirtualRoom;
+        /// <summary>For the thumb that turns the player there: how far (slow, normal, fast), and whether the view helps it on a drone (DECISIONS 209).</summary>
+        public int TurnSpeed = 1;
+        public bool AimHelp = true;
         /// <summary>There is no camera to choose instead (a browser), so nothing is asked.</summary>
         public bool NoRoomChoice;
 

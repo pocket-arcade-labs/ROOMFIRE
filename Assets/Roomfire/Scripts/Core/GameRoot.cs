@@ -75,6 +75,7 @@ namespace Roomfire
             {
                 Rig = ArRig.Create(transform);
                 Rig.NoSession += NoRoom;
+                Rig.Stepped += firm => { if (Effects != null) Effects.Sounds.Here("tread", 0.5f + 0.5f * firm); };
                 // Availability only (no camera, no prompt), for the start-up report and for what NoRoom says.
                 if (Rig.IsAr) StartCoroutine(ARSession.CheckAvailability());
             });
@@ -630,7 +631,12 @@ namespace Roomfire
             if (Hud == null) return;
             bool covered = (Pause != null && Pause.IsOpen) || (Mp != null && Mp.CoversMatch);
             Input.Poll(Hud.TakeFire(), covered || (Pve != null && Pve.IsActive && !Pve.IsPlaying) || (Share != null && Share.IsOpen));
-            if (Rig != null && Rig.Look != null) Rig.Look.Walk(Hud.TakeWalk(), Hud.Playing && !covered && !(Share != null && Share.IsOpen));
+            if (Rig != null && Rig.Look != null)
+            {
+                bool free = Hud.Playing && !covered && !(Share != null && Share.IsOpen);
+                Rig.Look.Walk(Hud.TakeWalk(), free);
+                if (Rig.Look.enabled) HelpTheThumb(Rig.Look, free);
+            }
             var recorder = PostMatch != null ? PostMatch.Recorder : null;
             Hud.SetMatchRecording(recorder != null && recorder.IsRecording);
             if (recorder != null) recorder.Covered(covered);
@@ -647,6 +653,17 @@ namespace Roomfire
         }
 
         private float _nextLost;
+
+        /// <summary>A thumb turns the view here, and gets what a phone that is itself the sight does not need (DECISIONS 209).</summary>
+        private void HelpTheThumb(EditorLookCamera look, bool free)
+        {
+            var chosen = Hud.MenuView != null && Hud.MenuView.Ready ? Hud.MenuView.Menu.State : null;
+            look.TurnSpeed = chosen != null ? Core.AimHelp.Speed(chosen.TurnSpeed) : 1f;
+            bool aims = free && Weapon != null && Weapon.isActiveAndEnabled && Weapon.Controller.IsAiming;
+            look.Aim(aims, aims ? Weapon.Controller.Definition.AimZoom : 1f);
+            var drone = free && (chosen == null || chosen.AimHelp) && Pve != null && Pve.IsPlaying ? Pve.AimedAt() : null;
+            look.Help(drone != null ? drone.transform : null, drone != null ? drone.Radius : 0f, Hud.Aims);
+        }
 
         private void OnDestroy()
         {

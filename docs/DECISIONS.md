@@ -5166,3 +5166,21 @@ Format: date — decision — why.
      - Screens that a press opened are as quick as before.
      - An engine test holds a finger on FIRE while the results come, moves it and lifts it. The match of the two virtual
        iPhones, played again on a computer just as busy, kept its results on both.
+
+209. **2026-12-25 — In the virtual room a thumb that aims is helped.** With AR the phone itself is the sight, and nobody needs
+     help with it. In the virtual room (DECISIONS 204, 206) a finger on the glass turns the view, which is blunt next to
+     that, and the drones there were as quick as in a real room. Shooters for phones all do something about it; this game did
+     nothing, had no setting for how fast a finger turns, showed no closer view over the sights, and walked without a sound.
+     - With the crosshair on a drone (and fading out over 3 degrees beside it) the view turns at 55 % of the finger's speed
+       and goes along with half of the drone's own way. The two fit each other: a finger that keeps up with a drone moves
+       about as fast as without help, but its slips count half. A quick swipe is not held up, and at most 60 degrees a second
+       are followed, so that a drone at the player's feet does not drag the view round. A wall between the two ends it.
+     - The view never turns to a drone by itself, goes along only while a finger is on the glass, and never fires. Whoever
+       wants none of it switches AIM HELP off in Settings.
+     - Over the sights the view comes closer by half of what the weapon's own sights would do for an eye (1.25 times, 1.6
+       for the marksman's rifle), and a finger turns it as much slower. More would show how coarse the photograph is.
+     - TURNING SPEED in Settings: slow (0.65), normal (as before) and fast (1.5).
+     - A step sounds every 0.75 m the stick walks, quieter than anything the drones do. The weapon now goes down with each
+       step, in both kinds of room: it bobbed to a beat of its own before, three and a half times a second at a walk.
+     - Matches with friends are played with the phone as the sight, so none of this is in them.
+     - The numbers are worked out, not tried by a thumb: whether they feel right is for the first people who play.

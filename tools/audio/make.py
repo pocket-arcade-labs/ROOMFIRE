@@ -69,6 +69,7 @@ def sounds():
         out["loop_" + kind] = ((lambda kind=kind: world.loop(kind)), -16)
     takes("step_Skitter", lambda i: world.step("Skitter", i), 4, -20)
     takes("step_Breacher", lambda i: world.step("Breacher", i), 4, -7)
+    takes("tread", world.tread, 5, -25)
     takes("wardenshot", world.warden_shot, 2, -5)
     out["bite"] = (world.bite, -6)
     out["windup"] = (world.windup, -8)
