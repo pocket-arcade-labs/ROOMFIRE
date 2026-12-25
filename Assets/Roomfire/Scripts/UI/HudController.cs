@@ -45,8 +45,20 @@ namespace Roomfire.UI
         private AmmoPrompt _shownPrompt;
         private float _toastUntil;
         private int _firePointer = -1;
+        private bool _fireTapped;
 
-        public bool FireHeld => _firePointer >= 0;
+        /// <summary>
+        /// Once a frame: FIRE is held, or was pressed since the last time. On a slow phone a quick tap comes and goes
+        /// within one frame.
+        /// </summary>
+        public bool TakeFire()
+        {
+            if (_firePointer >= 0 && RfFinger.IsGone(_firePointer)) ReleaseFire(_firePointer);
+            bool fire = _firePointer >= 0 || _fireTapped;
+            _fireTapped = false;
+            return fire;
+        }
+
         /// <summary>Root of the HUD document (the boot overlay watches it lay out), or null before Init.</summary>
         public VisualElement Root => _doc != null ? _doc.rootVisualElement : null;
         public event Action<UiScreen> ScreenShown;
@@ -132,6 +144,7 @@ namespace Roomfire.UI
             // FIRE is a hold button with multi-touch: track the pointer that pressed it.
             _btnFire.RegisterCallback<PointerDownEvent>(e =>
             {
+                if (_firePointer != e.pointerId) _fireTapped = true;
                 _firePointer = e.pointerId;
                 _btnFire.CapturePointer(e.pointerId);
                 _btnFire.AddToClassList("rf-button--pressed");
@@ -209,7 +222,11 @@ namespace Roomfire.UI
         }
 
         /// <summary>Lets go of FIRE (a sheet opened over the HUD while it was held).</summary>
-        public void CancelFire() => ReleaseFire(_firePointer);
+        public void CancelFire()
+        {
+            ReleaseFire(_firePointer);
+            _fireTapped = false;
+        }
 
         private void ReleaseFire(int pointerId)
         {
@@ -219,10 +236,13 @@ namespace Roomfire.UI
             _btnFire.RemoveFromClassList("rf-button--pressed");
         }
 
+        /// <summary>A button of the play screen: it acts as the finger comes down, once for each finger.</summary>
         private static void Tap(VisualElement el, Action onTap)
         {
+            var finger = new RfFinger();
             el.RegisterCallback<PointerDownEvent>(e =>
             {
+                if (finger.IsSame(e.pointerId)) return;
                 el.AddToClassList("rf-button--pressed");
                 onTap();
             });
@@ -245,7 +265,7 @@ namespace Roomfire.UI
             _safe.SetBackdrop(!v2 && (s == UiScreen.Safety || s == UiScreen.Menu) ? SafeArea.Backdrop : null);
             // In play a toast is one line (Hud.uss); menu notes may wrap.
             _toast.EnableInClassList("rf-toast--line", s == UiScreen.Hud);
-            if (s != UiScreen.Hud) ReleaseFire(_firePointer);
+            if (s != UiScreen.Hud) CancelFire();
             ScreenShown?.Invoke(s);
         }
 

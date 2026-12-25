@@ -164,7 +164,7 @@ class IPhone:
             time.sleep(2)
         return True
 
-    def typed(self, text):
+    def typed(self, text, _):
         return self.finger.do("type", text)
 
     def alive(self, _, when):
@@ -197,6 +197,8 @@ class IPhone:
 
 
 class Walk(phone.Walk):
+    CLOSES = ("done",)
+
     def __init__(self, iphone):
         self.iphone = iphone
         iphone.mine()

@@ -538,6 +538,30 @@ namespace Roomfire.Tests.UiV2
             Assert.AreEqual(RfMenu.Home, _menu.Current);
         }
 
+        /// <summary>
+        /// A finger on the name opens its field, for the phone's keyboard. The game takes the name as the field shows it: without
+        /// what the letters of the game can not draw.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ANameIsTakenAsItsFieldShowsIt()
+        {
+            yield return Open(UiV2SnapshotTests.Sizes[0]);
+            _menu.Show(RfMenu.Friends);
+            yield return Settle();
+            var field = _menu.Shell.Screens.Q<RfField>();
+            UiV2ShellTests.Tap(field.panel.Pick(field.Input.worldBound.center));
+            yield return null;
+            Assert.IsTrue(field.focusController.focusedElement is VisualElement on && field.Contains(on), "a finger on the name does not open its field");
+            foreach (var (typed, taken, told) in new[] { ("Dana\uD83D\uDE00", "Dana", true), ("Dana B", "Dana B", false), ("Konstantinoss", "Konstantinos", true) })
+            {
+                field.Input.value = typed;
+                yield return null;
+                Assert.AreEqual(taken, field.Value);
+                Assert.AreEqual(taken, _menu.State.PlayerName);
+                Assert.AreEqual(told, field.Error.Length > 0, $"the reason under {typed}: {field.Error}");
+            }
+        }
+
         [UnityTest]
         public IEnumerator BackAsksTheGame()
         {

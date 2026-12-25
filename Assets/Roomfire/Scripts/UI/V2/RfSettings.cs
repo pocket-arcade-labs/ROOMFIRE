@@ -434,6 +434,7 @@ namespace Roomfire.UI.V2
         private readonly TextField _input;
         private readonly Label _hint, _error, _count;
         private readonly RfIcon _errorIcon;
+        private TouchScreenKeyboard _keys; // the phone's keyboard, from when it comes until the next one
         private bool _showCount;
 
         [UxmlAttribute("value")] public string Value { get => _input.value; set { _input.SetValueWithoutNotify(value ?? ""); Refresh(); } }
@@ -465,22 +466,32 @@ namespace Roomfire.UI.V2
             // icon, never a fill or a frame); the reason is one body line under it.
             _errorIcon = RfDom.Icon(_box, "warn", 0, "rf-field__erricon rf-ic-32");
             var hit = RfDom.HitBand(_box, "rf-field__hit");
-            hit.RegisterCallback<PointerDownEvent>(_ => _input.Focus());
+            hit.RegisterCallback<PointerDownEvent>(e =>
+            {
+                _input.Focus();
+                _input.focusController.IgnoreEvent(e); // or the engine gives the focus to what the finger is on: this band, which takes none
+            });
             _hit = hit;
             _msg = RfDom.El(this, "rf-field__msg");
             _error = RfDom.Text(_msg, "", "rf-field__error rf-t-body");
             _count = RfDom.Text(_msg, "", "rf-field__count rf-t-data");
             _input.RegisterValueChangedCallback(e =>
             {
+                // Android's Back closes the keyboard, and the engine puts the old text back then. What was typed stays.
+                string kept = _keys?.status == TouchScreenKeyboard.Status.Canceled ? e.previousValue : e.newValue;
                 if (NameField)
                 {
-                    string kept = UiText.FilterName(e.newValue, out string problem);
-                    if (kept != e.newValue) _input.SetValueWithoutNotify(kept);
+                    kept = UiText.FilterName(kept, out string problem);
                     _error.text = problem == null ? "" : RfStrings.Get(UiText.NameProblemKey(problem));
+                }
+                if (kept != e.newValue)
+                {
+                    _input.SetValueWithoutNotify(kept);
+                    if (_input.touchScreenKeyboard != null) _input.touchScreenKeyboard.text = kept; // it has a text of its own
                 }
                 Refresh();
             });
-            _input.RegisterCallback<FocusInEvent>(_ => { _box.AddToClassList("rf-field--focus"); RfDom.Show(_hit, false); });
+            _input.RegisterCallback<FocusInEvent>(_ => { _keys = _input.touchScreenKeyboard; _box.AddToClassList("rf-field--focus"); RfDom.Show(_hit, false); });
             _input.RegisterCallback<FocusOutEvent>(_ => { _box.RemoveFromClassList("rf-field--focus"); RfDom.Show(_hit, true); });
             Refresh();
         }

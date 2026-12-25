@@ -310,11 +310,10 @@ namespace Roomfire.Multiplayer
 
         private string TakeName()
         {
-            var raw = (_hud.PlayerName ?? "").Trim().ToUpperInvariant();
-            if (raw.Length > 16) raw = raw.Substring(0, 16);
-            if (raw.Length == 0) raw = NetSession.NoName;
-            PlayerPrefs.SetString(NamePref, raw);
-            return raw;
+            string name = UiText.CleanName(_hud.PlayerName ?? "").ToUpperInvariant();
+            if (name.Length == 0) name = NetSession.NoName;
+            PlayerPrefs.SetString(NamePref, name);
+            return name;
         }
 
         private PlayerFlags LocalFlags()

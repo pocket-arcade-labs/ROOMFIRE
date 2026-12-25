@@ -823,6 +823,7 @@ namespace Roomfire.UI
         private void UpdateFrame()
         {
             float now = Time.unscaledTime;
+            if (_interactPointer >= 0 && RfFinger.IsGone(_interactPointer)) ReleaseInteract(_interactPointer);
             _hitmarker.Tick(now);
             for (int i = 0; i < FeedLines; i++)
             {

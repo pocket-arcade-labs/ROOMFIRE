@@ -93,8 +93,9 @@ def keyboard(wanted, most=60):
     return True
 
 
-def typed(text):
-    """Types on the keys the keyboard shows, as a finger does, in place of what stands in the field. Says how it went."""
+def typed(text, close):
+    """Types on the keys the keyboard shows, as a finger does, in place of what stands in the field, and closes it with its
+    own key or with the phone's Back. Says how it went."""
     shell("uiautomator", "dump", "--windows", "/data/local/tmp/keys.xml")
     keys = {}
     for node in re.findall(r"<node [^>]*>", read("/data/local/tmp/keys.xml").decode("utf-8", "replace")):
@@ -116,7 +117,10 @@ def typed(text):
         way = "as from keys plugged into the phone"
     time.sleep(8)  # until the game has drawn it
     picture("phone_name_typed")
-    shell(*(("input", "tap", *done) if done else ("input", "keyevent", "KEYCODE_ENTER")))
+    if close == "back":
+        shell("input", "keyevent", "KEYCODE_BACK")
+    else:
+        shell(*(("input", "tap", *done) if done else ("input", "keyevent", "KEYCODE_ENTER")))
     return way
 
 
@@ -182,11 +186,13 @@ def beside(x, sides):
 
 
 def press(x, y, sides=(0.0, 0.0), held=500):
-    """A finger on a place of the menu pictures, in parts of their width and height. Held like a real press: "input
-    tap" goes down and up within one frame of this slow GPU."""
+    """A finger on a place of the menu pictures, in parts of their width and height. It moves a little before it goes up,
+    as every finger does on glass (DECISIONS 197): "input tap" does not, and "input swipe" moves a hundred times within
+    one frame of this slow GPU."""
     w, h = size()
-    at = [str(int(beside(x, sides) * w)), str(int(y * h))]
-    shell("input", "swipe", *at, *at, str(held))
+    x, y = int(beside(x, sides) * w), int(y * h)
+    shell(f"input motionevent DOWN {x} {y}; sleep 0.1; input motionevent MOVE {x + 4} {y + 3}; "
+          f"sleep {held / 1000 - 0.1:.1f}; input motionevent UP {x + 4} {y + 3}")
 
 
 def front():
@@ -337,27 +343,30 @@ class Walk:
         picture(f"phone_{self.n:02d}_{name}")
         self.n += 1
 
+    CLOSES = ("back", "done")  # what closes the keyboard; the name stays in both cases
+
     def named(self):
         """Whoever plays with friends types a name first, on the phone's own keyboard."""
-        before = look()
-        press(*NAME, self.sides)
-        if not keyboard(True):
-            self.wrong.append("the phone's keyboard does not come")
-        time.sleep(5)
-        self.show("friends_keyboard")
-        print("typed:", typed("DANA"), flush=True)
-        if not keyboard(False):
-            self.wrong.append("the phone's keyboard does not go")
-        self.last = settled(look(), 20)
-        self.show("friends_named")
-        field = (0.67, 0.19, 0.97, 0.28)
-        share = changed(part(before, *field), part(self.last, *field))
-        print(f"the name: {share:.1%} of its field changed", flush=True)
-        if share < 0.005:
-            self.wrong.append("a name can not be typed")
-        if changed(before, self.last) > LEADS:
-            self.wrong.append("the screen is not where it was before the keyboard came")
-        alive(self.pid, "after typing a name")
+        for name, close in zip(("NOA", "DANA"), self.CLOSES):
+            before = look()
+            press(*NAME, self.sides)
+            if not keyboard(True):
+                self.wrong.append("the phone's keyboard does not come")
+            time.sleep(5)
+            self.show("friends_keyboard")
+            print(f"{name} is typed", typed(name, close), flush=True)
+            if not keyboard(False):
+                self.wrong.append(f"the phone's keyboard does not go with {close}")
+            self.last = settled(look(), 20)
+            self.show("friends_named")
+            field = (0.67, 0.19, 0.97, 0.28)
+            share = changed(part(before, *field), part(self.last, *field))
+            print(f"{name}: {share:.1%} of the field changed", flush=True)
+            if share < 0.005:
+                self.wrong.append(f"the name {name} does not stay when {close} closes the keyboard")
+            if changed(before, self.last) > LEADS:
+                self.wrong.append("the screen is not where it was before the keyboard came")
+            alive(self.pid, "after typing a name")
 
     def go(self, what, x, y, to):
         # A second time if need be, and said so: at a frame a second a touch can get lost.

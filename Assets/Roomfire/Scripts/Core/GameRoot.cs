@@ -588,7 +588,7 @@ namespace Roomfire
             if (_filming) BodyCheckSetup.Tick(); // a match does its own
             if (Hud == null) return;
             bool covered = (Pause != null && Pause.IsOpen) || (Mp != null && Mp.CoversMatch);
-            Input.Poll(Hud.FireHeld, covered || (Pve != null && Pve.IsActive && !Pve.IsPlaying) || (Share != null && Share.IsOpen));
+            Input.Poll(Hud.TakeFire(), covered || (Pve != null && Pve.IsActive && !Pve.IsPlaying) || (Share != null && Share.IsOpen));
             var recorder = PostMatch != null ? PostMatch.Recorder : null;
             Hud.SetMatchRecording(recorder != null && recorder.IsRecording);
             if (recorder != null) recorder.Covered(covered);

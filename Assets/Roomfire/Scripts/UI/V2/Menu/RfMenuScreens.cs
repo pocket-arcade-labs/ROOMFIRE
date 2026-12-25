@@ -148,7 +148,7 @@ namespace Roomfire.UI.V2
             var plate = RfDom.El(Body, "rf-plate rf-menu-friends__name");
             var row = new RfListRow { RowName = RfStrings.Get("friends.name"), Description = RfStrings.Get("friends.name_text"), Wide = true };
             _name = new RfField { NameField = true, MaxLength = 12 };
-            _name.Input.RegisterValueChangedCallback(e => State.PlayerName = e.newValue);
+            _name.Input.RegisterValueChangedCallback(_ => State.PlayerName = _name.Value); // not the event's: the field drops what can not be drawn
             row.Add(_name);
             plate.Add(row);
             var ways = RfDom.El(Body, "rf-menu-friends__ways");

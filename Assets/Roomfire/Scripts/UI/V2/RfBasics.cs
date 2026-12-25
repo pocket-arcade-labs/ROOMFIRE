@@ -36,6 +36,7 @@ namespace Roomfire.UI.V2
         private readonly Func<string> _downCue;
         private bool _down, _shown, _blockedAtDown, _repeated, _cancelled, _clickedThisPress, _releasing, _sawDown;
         private string _identityAtDown;
+        private RfFinger _finger;
         private IVisualElementScheduledItem _delayed, _flash;
 
         /// <summary>Called when a blocked control is tapped (a disabled button's reason; see RfButton.Rejected).</summary>
@@ -105,6 +106,7 @@ namespace Roomfire.UI.V2
         private void OnDown(PointerDownEvent evt)
         {
             if (evt.button != 0) return;
+            if (_finger.IsSame(evt.pointerId)) { evt.StopImmediatePropagation(); return; }
             if (RfMotion.IsInertWithin(_e) || (Inert != null && Inert())) { evt.StopImmediatePropagation(); _sawDown = false; return; }
             _flash?.Pause();
             _flash = null;
@@ -119,6 +121,7 @@ namespace Roomfire.UI.V2
             _blockedAtDown = _blocked != null && _blocked();
             if (_blockedAtDown) return;
             bool inScroll = _e.GetFirstAncestorOfType<ScrollView>() != null;
+            _delayed?.Pause();
             if (inScroll && _e.panel != null)
                 _delayed = _e.schedule.Execute(() => ShowPressed(true)).StartingIn(UiMotionSpec.ScrollPressDelay);
             else ShowPressed(true);
