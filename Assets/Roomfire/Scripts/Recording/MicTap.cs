@@ -12,7 +12,8 @@ namespace Roomfire.Recording
     /// Microphone input for creator-mode commentary. Reads Unity's looping microphone clip into a
     /// preallocated buffer and up-mixes it to the encoder's channel count. Asked for only when the
     /// player turns on mic audio. While the microphone gives nothing (it takes a moment to begin, another app holds it,
-    /// earbuds take its place) this gives silence: the voice stays with the picture, and a file waits for no track.
+    /// earbuds take its place) this gives silence and asks for it again: the voice stays with the picture, and a file waits
+    /// for no track.
     /// None in a browser: Unity 6000.3 has no microphone there.
     /// </summary>
     public sealed class MicTap : IDisposable
@@ -53,33 +54,38 @@ namespace Roomfire.Recording
         public void Dispose() { }
 #else
         private const int ClipSeconds = 2;
-        private const float AskAgain = 3f; // seconds of nothing, after which the microphone is started anew
 
         private readonly float[] _piece = new float[4096];
+        private readonly Patience _patience = new Patience();
         private AudioClip _clip;
         private int _readPos;
         private SoundClock _clock;
-        private double _since, _lastHeard;
+        private double _since;
         private bool _heard;
 
+        /// <summary>
+        /// False on a phone without a microphone. One that does not begin yet, as when the player comes back from a call and
+        /// the phone still holds it, is asked for again (DECISIONS 205).
+        /// </summary>
         public bool Start(int sampleRate, int channels)
         {
             if (Microphone.devices.Length == 0) return false;
             SampleRate = sampleRate;
             Channels = channels;
             _clock = new SoundClock(sampleRate, channels);
+            _patience.From(Time.realtimeSinceStartupAsDouble);
             Listen();
-            return _clip != null;
+            return true;
         }
 
         private void Listen()
         {
             Dispose();
-            _clip = Microphone.Start(null, true, ClipSeconds, SampleRate); // the phone's own choice of microphone
-            StayLoud();
             _readPos = 0;
             _heard = false;
-            _lastHeard = Time.realtimeSinceStartupAsDouble;
+            if (Microphone.devices.Length == 0) return;
+            _clip = Microphone.Start(null, true, ClipSeconds, SampleRate); // the phone's own choice of microphone; none if it does not begin
+            StayLoud();
         }
 
         /// <summary>
@@ -119,10 +125,11 @@ namespace Roomfire.Recording
             if (waiting > 0)
             {
                 if (!_heard) StayLoud();
+                if (_patience.Tries > 0) Debug.Log("[ROOMFIRE] The microphone is heard, tries: " + (_patience.Tries + 1));
                 _heard = true;
-                _lastHeard = now;
+                _patience.From(now);
             }
-            else if (now - _lastHeard > AskAgain) Listen();
+            else if (_patience.IsOver(now)) Listen();
             return due;
         }
 

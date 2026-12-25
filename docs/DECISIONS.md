@@ -5113,3 +5113,13 @@ Format: date — decision — why.
        Its far side runs along the lens's line of sight, so the stairs go on there and no gap shows.
      - The phone app is as it was: no stick, RELOAD under the left thumb. `FingerTests` plays this with two fingers in the
        photographed room.
+
+205. **2026-12-25 — A microphone that is still busy after a call.** On one of three walks with the voice the virtual Android
+     phone's microphone did not begin when the game started it anew after a call. Three seconds later it did not fail again,
+     so nothing was lost there. Reading on showed what a real phone can meet: when the very first start after the return
+     failed, the film went on without a track for the voice, up to the end of the match. Unity's list of faults has that
+     case, for iOS: the first start fails while another app has the microphone.
+     - A phone that has a microphone always gets the track. It holds silence until the microphone is heard.
+     - It is asked for again after 3 seconds, then 6, 12, 24 and every 30 (`Patience`), as every start can hold the game up
+       for a moment. It was every 3 seconds before, for as long as nothing came.
+     - The walk no longer counts the engine's line about it as a fault of the game, and prints it with the game's own.

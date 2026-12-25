@@ -301,6 +301,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- A match filmed with your voice: after a call your voice is back in the film also when the phone still holds the microphone
+  as you return. It was missing from there to the end of the match.
 - On a phone that is nearly full the film of a match ends in time, is kept and becomes the recap, and a line says so. All of
   it was lost before when the storage ran out.
 - The screens fit tablets, unfolded phones and the longest phones. In the room's lobby two texts stood under buttons there.

@@ -29,15 +29,18 @@ SHEET = "com.android.intentresolver"
 STARTED = "Boot report after start-up"
 READY = "[ROOMFIRE] Rehearsed"  # everything that may appear in play was drawn once (DECISIONS 165)
 FATAL = re.compile(r"FATAL EXCEPTION|Fatal signal|CHECK failed|Force finishing activity|ANR in ")
-# The one error a build that is right logs here: the AR package's own, when its session finds no AR service.
+# The errors a build that is right may log here: the AR package's own, when its session finds no AR service, and the
+# engine's, when the microphone of this slow machine does not begin. The game films silence then and asks for it again.
 NO_AR = re.compile(r"SessionSubsystem failed to start\. Disabling")
+NO_MICROPHONE = re.compile(r"Starting microphone failed")
 # A line of a stack trace; the log cuts a long one off anywhere.
 FRAME = re.compile(r"^\s*(at )?[\w.<>`/+|]+[:.][\w.<>`|]+\s*\(|^\s*(at )?[\w.<>`/+|:]+$|^\[ line|^\(Filename")
 CHUNK = 8000
 LEADS = 0.02  # a press that changes less of the screen leads nowhere
 START = 420  # seconds: it needs about 260 here, most of them for the shaders
 MOVING = 20  # seconds for the answer to a press in play, where nothing ever stands still
-TOLD = re.compile(r"\[ROOMFIRE\] (Rehearsed|Picture at|Video|Recap)")  # what the game says about its own work
+# What the game says about its own work, and the engine about the microphone.
+TOLD = re.compile(r"\[ROOMFIRE\] (Rehearsed|Picture at|Video|Recap|The microphone)|Starting microphone failed")
 
 
 class Failed(Exception):
@@ -724,7 +727,7 @@ def errors():
     lines = [line.split("): ", 1)[-1] for line in log("Unity:E", "*:S").splitlines() if "): " in line]
     kinds = {}
     for line in lines:
-        if line.strip() and not FRAME.search(line) and not NO_AR.search(line):
+        if line.strip() and not any(known.search(line) for known in (FRAME, NO_AR, NO_MICROPHONE)):
             kinds[line] = kinds.get(line, 0) + 1
     for line, n in list(kinds.items())[:20]:
         print(f"error, {n} times: {line[:240]}")
