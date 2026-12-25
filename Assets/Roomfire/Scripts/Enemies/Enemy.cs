@@ -426,6 +426,7 @@ namespace Roomfire.Enemies
                 _motor.volume = 0f; // paused
                 return;
             }
+            if (!_motor.isPlaying) _motor.Play(); // earbuds were connected, and the engine stopped all sound for it
             Vector3 at = transform.position;
             float go = Mathf.Clamp01((at - _soundAt).magnitude / dt / Mathf.Max(0.1f, _stats.MoveSpeed));
             _soundAt = at;

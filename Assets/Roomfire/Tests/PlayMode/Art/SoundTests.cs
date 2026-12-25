@@ -5,6 +5,7 @@ using NUnit.Framework;
 using Roomfire.Audio;
 using Roomfire.Core;
 using Roomfire.Recording;
+using Roomfire.Weapons;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -66,6 +67,43 @@ namespace Roomfire.Tests.Art
             yield return Loaded(track.Clip);
             Assert.Greater(Peak(track.Clip), 0.3f);
             track.Clip.UnloadAudioData();
+        }
+
+        /// <summary>
+        /// Earbuds are connected in the middle of a match: the engine may start its whole sound anew, as it does here. The hits
+        /// have to be heard after that as well, by the player and in the video.
+        /// </summary>
+        [UnityTest, Timeout(60000)]
+        public IEnumerator HitsAreHeardAfterTheOutputChanged()
+        {
+            var ear = new GameObject("Ear", typeof(AudioListener));
+            var tap = ear.AddComponent<AudioTap>();
+            var hits = HitConfirmAudio.Create(ear.transform);
+            yield return Heard(hits, tap, "at first");
+            Debug.Log("[sound] started anew: " + AudioSettings.Reset(AudioSettings.GetConfiguration()));
+            yield return null;
+            yield return Heard(hits, tap, "after the output changed");
+            UnityEngine.Object.Destroy(ear);
+        }
+
+        private static IEnumerator Heard(HitConfirmAudio hits, AudioTap tap, string when)
+        {
+            var some = new float[4096];
+            foreach (HitConfirmKind kind in Enum.GetValues(typeof(HitConfirmKind)))
+            {
+                float peak = 0f;
+                tap.Arm();
+                hits.Play(kind);
+                for (float until = Time.realtimeSinceStartup + 0.6f; Time.realtimeSinceStartup < until;)
+                {
+                    yield return null;
+                    for (int due = tap.Due(), n; due > 0 && (n = tap.Drain(some, due)) > 0; due -= n)
+                        for (int i = 0; i < n; i++) peak = Mathf.Max(peak, Mathf.Abs(some[i]));
+                }
+                tap.Disarm();
+                Debug.Log($"[sound] {kind} {when}: peak {peak:0.000}");
+                Assert.Greater(peak, 0.05f, $"{kind} is not heard {when}");
+            }
         }
 
         private static IEnumerator Loaded(AudioClip clip)

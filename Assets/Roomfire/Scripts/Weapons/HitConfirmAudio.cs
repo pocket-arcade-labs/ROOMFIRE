@@ -30,14 +30,25 @@ namespace Roomfire.Weapons
             a._voice.playOnAwake = false;
             a._voice.spatialBlend = 0f;
             a._voice.priority = 0;
-            if (_hit == null)
-            {
-                _hit = Make("rf_confirm_hit", HitTick());
-                _elimination = Make("rf_confirm_elimination", EliminationCue());
-                _blocked = Make("rf_confirm_blocked", BlockedKnock());
-            }
+            if (_hit == null) MakeAll();
             return a;
         }
+
+        private static void MakeAll()
+        {
+            _hit = Make(_hit, "rf_confirm_hit", HitTick());
+            _elimination = Make(_elimination, "rf_confirm_elimination", EliminationCue());
+            _blocked = Make(_blocked, "rf_confirm_blocked", BlockedKnock());
+        }
+
+        private void OnEnable() => AudioSettings.OnAudioConfigurationChanged += OutputChanged;
+        private void OnDisable() => AudioSettings.OnAudioConfigurationChanged -= OutputChanged;
+
+        /// <summary>
+        /// Earbuds were connected or put away. The engine may start its whole sound anew for that; it loads its files
+        /// again by itself, but not what was made in code.
+        /// </summary>
+        private static void OutputChanged(bool deviceWasChanged) => MakeAll();
 
         /// <summary>Sets this phone's cue pitch (<see cref="HitConfirm.CuePitch"/>).</summary>
         public void SetPitch(float pitch) => _voice.pitch = pitch;
@@ -127,8 +138,9 @@ namespace Roomfire.Weapons
             return d;
         }
 
-        private static AudioClip Make(string name, float[] data)
+        private static AudioClip Make(AudioClip old, string name, float[] data)
         {
+            if (old != null) Destroy(old);
             var clip = AudioClip.Create(name, data.Length, 1, Rate, false);
             clip.SetData(data, 0);
             return clip;
