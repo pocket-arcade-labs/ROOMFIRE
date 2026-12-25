@@ -40,6 +40,8 @@ namespace Roomfire.Tests.Art
             Capture("drones_1_out_of_the_wall.png");
             yield return Run(0.7f);
             Capture("drones_2_walking.png");
+            // Out of the picture, and out of the Breacher's way: drones keep apart from all that are in play.
+            _ctx.Active.Remove(skitter);
             skitter.gameObject.SetActive(false);
 
             // The Breacher close up: the ram drawn back, and the frame in which it lands.
