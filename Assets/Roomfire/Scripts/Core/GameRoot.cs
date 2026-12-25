@@ -406,6 +406,17 @@ namespace Roomfire
             Hud.SetModeLabel("CAM MODE");
             Hud.SetRecordButtonVisible(!BrowserPage.Is); // no video encoder there
             Hud.Show(UiScreen.Hud);
+            SayHowToMove();
+        }
+
+        private bool _saidHowToMove;
+
+        /// <summary>The first time in the app's virtual room. A browser's page has said it before the game starts.</summary>
+        private void SayHowToMove()
+        {
+            if (_saidHowToMove || !Rig.IsAr || !Rig.InVirtualRoom) return;
+            _saidHowToMove = true;
+            Hud.ShowToast("Left thumb walks, right thumb turns", 5f);
         }
 
         /// <summary>
@@ -474,6 +485,7 @@ namespace Roomfire
             Hud.SetRecordButtonVisible(false);
             Hud.Show(UiScreen.Hud);
             Pve.Enter();
+            SayHowToMove();
         }
 
         private void EnterMp()

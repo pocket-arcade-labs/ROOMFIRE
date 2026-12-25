@@ -5130,7 +5130,9 @@ Format: date — decision — why.
        the player's own room until somebody chooses. Friends always meet in a real room. A browser is not asked.
      - In the virtual room the camera is off and is not asked for: the AR session stops, what was found in the real room is
        put away, the light is the neutral one, and `EditorLookCamera` moves the view (`ArRig.UseVirtualRoom`). Coming back,
-       the session starts afresh, as the phone may be somewhere else by then, and the room is scanned anew.
+       the session starts afresh, as the phone may be somewhere else by then, and the room is scanned anew: what was found
+       before no longer counts (`RoomScanner._past`), as the phone takes it away only some frames into the new session.
+     - The first time it says "Left thumb walks, right thumb turns", for five seconds.
      - The finger turns the player, not the motion of the phone: it is for playing in a chair.
      - Clips and recaps work there as elsewhere. People are not looked for in the picture: there are none.
      - All builds carry the room's picture, 8 MB (`CiBuild.Room`). The engine tests load it themselves.

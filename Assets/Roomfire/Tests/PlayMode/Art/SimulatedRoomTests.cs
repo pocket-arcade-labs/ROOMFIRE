@@ -558,6 +558,8 @@ namespace Roomfire.Tests.Art
             yield return Press(Labelled("home.pve"), "DEFEND THE ROOM, in the virtual room");
             yield return Until(() => _root.Pve.IsPlaying, 10f, "the run does not start");
             yield return InPlay();
+            Assert.AreEqual("Left thumb walks, right thumb turns", Text("toast-text"), "nobody says how to move");
+            Picture("room_virtual_first.png");
             yield return Until(() => !_root.Rehearsal.Running, 30f, "the rehearsal does not end");
             Assert.IsFalse(rig.SessionStarted, "the camera is still on");
             Assert.IsNotNull(rig.Look, "nobody can turn");
