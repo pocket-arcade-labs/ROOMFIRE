@@ -17,6 +17,7 @@ namespace Roomfire.Tests.UiV2
     /// at the two reference phones: no plate, button or label runs over another or off the panel, and each
     /// prints its picture to the log (hud_match_2340x1080.png, read with tools/ui/fetch_snapshots.py).
     /// </summary>
+    [PrebuildSetup(typeof(UiV2SnapshotTests))] // the game's letters, also when this runs by itself
     public sealed class HudSnapshotTests
     {
         private static readonly string[] Sheets = { "UI/Tokens", "UI/Hud", "UI/MpHud", "UI/PveHud", "UI/ShareScreen", "UI/v2/Generated/HudFonts" };

@@ -17,6 +17,7 @@ namespace Roomfire.Tests.UiV2
     /// (menu_home_2340x1080.png, read with tools/ui/fetch_snapshots.py). Back on the screens the game's
     /// flow owns asks the game and moves nothing by itself.
     /// </summary>
+    [PrebuildSetup(typeof(UiV2SnapshotTests))] // the game's letters, also when this runs by itself
     public sealed class UiV2MenuTests
     {
         private RenderTexture _rt;
