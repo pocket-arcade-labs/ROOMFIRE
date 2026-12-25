@@ -100,6 +100,8 @@ namespace Roomfire.Recording
         private const double Gap = 1.0;
         /// <summary>Seconds beside what the menu or a code covered that are left out with it: a picture may be a frame off.</summary>
         private const double CoverMargin = 0.1;
+        /// <summary>Seconds from one look at the phone's free storage to the next.</summary>
+        private const float StorageEvery = 5f;
 
         private ArRig _rig;
         private HudController _hud;
@@ -124,7 +126,11 @@ namespace Roomfire.Recording
         private string _prefix;
         private int _micTrack = -1;
         private bool _gameToTrack0 = true;
+        private long _bitrate;
+        private float _nextStorageLook;
 
+        /// <summary>Nothing more of this match is filmed: the phone is too full for it, or its encoder gave up.</summary>
+        public bool Stopped { get; private set; }
         public bool IsRecording { get; private set; }
         public bool IsFinishing { get; private set; }
         public double Now => IsRecording ? _base + Time.realtimeSinceStartupAsDouble - _startTime : 0;
@@ -140,6 +146,7 @@ namespace Roomfire.Recording
             _audio = go.GetComponent<AudioTap>();
             if (_audio == null) _audio = go.AddComponent<AudioTap>();
             PruneOldMatches(0);
+            _ = PhoneStorage.Free; // an iPhone has counted by the time the first match begins
         }
 
         /// <summary>
@@ -168,7 +175,30 @@ namespace Roomfire.Recording
         public void Begin(MatchRecorderOptions options, MatchRecording cut = null)
         {
             if (IsRecording || IsFinishing) return;
+            if (cut == null) Stopped = false;
+            if (!RecordingRoom.CanBegin(PhoneStorage.Free, Whole(options, cut)))
+            {
+                Stop("Storage is low: not filming");
+                return;
+            }
             _starting = StartCoroutine(BeginRoutine(options, cut));
+        }
+
+        /// <summary>What the one video of the whole match has taken up to the end of <paramref name="rec"/>; 0 when there is none.</summary>
+        private long Whole(MatchRecorderOptions options, MatchRecording rec)
+        {
+            double seconds = 0;
+            if (options.CreatorMode && rec != null)
+                foreach (var seg in rec.Segments) seconds = Math.Max(seconds, seg.End);
+            return RecordingRoom.Bytes(seconds, _bitrate);
+        }
+
+        private void Stop(string why)
+        {
+            Stopped = true;
+            Debug.LogWarning("[ROOMFIRE] " + why + ", with " + PhoneStorage.Free / 1_000_000 + " MB free.");
+            _hud.ShowToast(why, 4f);
+            if (IsRecording) End();
         }
 
         /// <summary>The recording's folder and its sound file, up to where this session starts. False when there is no room for them.</summary>
@@ -269,6 +299,7 @@ namespace Roomfire.Recording
                 SegmentSeconds = options.CreatorMode ? WholeMatch : SegmentSeconds,
                 Realtime = true,
             };
+            _bitrate = config.VideoBitrate + (long)config.AudioBitrate * tracks;
             if (!ClipEncoder.Begin(_prefix, config))
             {
                 Debug.LogWarning("[ROOMFIRE] Match recording unavailable on this device.");
@@ -341,6 +372,10 @@ namespace Roomfire.Recording
             if (!IsRecording) return;
             DrainAudio();
             TrackSegments(false);
+            if (ClipEncoder.State == EncoderState.Failed) { Stop("Filming stopped"); return; } // or REC would stay on for nothing
+            if (Time.unscaledTime < _nextStorageLook) return;
+            _nextStorageLook = Time.unscaledTime + StorageEvery;
+            if (RecordingRoom.IsShort(PhoneStorage.Free, _options.CreatorMode ? RecordingRoom.Bytes(Now, _bitrate) : 0)) Stop("Storage is low: filming stopped");
         }
 
         private void DrainAudio()

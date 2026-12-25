@@ -131,6 +131,8 @@ namespace Roomfire.Core
         public string Graphics { get; private set; }
         /// <summary>The sound's rate and how long a shot waits behind what is already mixed, or null before the first frame.</summary>
         public string Sound { get; private set; }
+        /// <summary>How much of the phone's storage is free, or null before the host looked.</summary>
+        public string Storage { get; private set; }
         /// <summary>Errors whose message was new after <see cref="MaxDistinctErrors"/> distinct ones were counted.</summary>
         public int OtherErrors { get; private set; }
         /// <summary>Per-frame updates stopped after they threw (see <see cref="RecordFrameFault"/>).</summary>
@@ -173,6 +175,13 @@ namespace Roomfire.Core
         public void SetSound(int rate, int blocks, int length)
         {
             Sound = rate + " Hz, " + blocks + " blocks of " + length + " (" + (rate > 0 ? 1000L * blocks * length / rate : 0) + " ms)";
+            Version++;
+        }
+
+        /// <param name="free">In bytes; negative when the phone does not say.</param>
+        public void SetStorage(long free)
+        {
+            Storage = free < 0 ? "not known" : free / 1_000_000 + " MB free";
             Version++;
         }
 
@@ -435,6 +444,7 @@ namespace Roomfire.Core
                 if (Xr != null) _sb.Append("XR: ").Append(Xr).Append('\n');
                 if (Graphics != null) _sb.Append("Graphics: ").Append(Graphics).Append('\n');
                 if (Sound != null) _sb.Append("Sound: ").Append(Sound).Append('\n');
+                if (Storage != null) _sb.Append("Storage: ").Append(Storage).Append('\n');
                 if (Verbose) _sb.Append("Build: development or playtest (all errors shown)\n");
                 if (FailedStages > 0) AppendFailedStages();
                 if (_frameFaultCount > 0)

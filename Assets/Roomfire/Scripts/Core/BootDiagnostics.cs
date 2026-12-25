@@ -205,6 +205,7 @@ namespace Roomfire
             if (Pending.Settled)
             {
                 StopCountingFrames();
+                Pending.SetStorage(Recording.PhoneStorage.Free);
                 // Once, at the end of the settle window: the whole report in the device log (Xcode
                 // console, adb logcat) for anyone reading logs instead of the screen.
                 Debug.Log("[ROOMFIRE] Boot report after start-up:\n" + Pending.Text);

@@ -1,9 +1,10 @@
 // ROOMFIRE device status: heat for the telemetry log (ArTelemetry, DeviceThermal), the player's own settings the menu
-// starts from (RfTheme.FromOs), and where the sound goes while the microphone is on (MicTap). Called on the main thread.
-// At the end: what an iPhone does when it comes back to the room after a call.
+// starts from (RfTheme.FromOs), where the sound goes while the microphone is on (MicTap), and how much storage is free
+// (PhoneStorage). Called on the main thread. At the end: what an iPhone does when it comes back to the room after a call.
 #import <AVFoundation/AVFoundation.h>
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
+#include <atomic>
 
 extern "C" {
 
@@ -38,6 +39,27 @@ void RoomfireDevice_LoudWhileListening(void) {
         NSLog(@"[ROOMFIRE] The sound stays at the ear: %@", error);
     }
     [session setAllowHapticsAndSystemSoundsDuringRecording:YES error:nil];
+}
+
+// Free storage in bytes, with what the phone clears by itself for a video somebody asked for; -1 before it is known. The
+// phone takes its time to count that, so it is done beside the game: this says what the last count found and starts another.
+long long RoomfireDevice_FreeBytes(void) {
+    static std::atomic<long long> found(-1);
+    static std::atomic<bool> counting(false);
+    if (!counting.exchange(true)) {
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            @autoreleasepool {
+                NSURL *folder = [NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES];
+                NSDictionary<NSURLResourceKey, id> *space = [folder resourceValuesForKeys:
+                    @[NSURLVolumeAvailableCapacityForImportantUsageKey, NSURLVolumeAvailableCapacityKey] error:nil];
+                long long cleared = [space[NSURLVolumeAvailableCapacityForImportantUsageKey] longLongValue];
+                long long now = [space[NSURLVolumeAvailableCapacityKey] longLongValue];
+                found = space ? (cleared > now ? cleared : now) : -1;
+                counting = false;
+            }
+        });
+    }
+    return found;
 }
 
 }

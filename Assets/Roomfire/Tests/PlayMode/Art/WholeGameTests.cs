@@ -8,6 +8,7 @@ using Roomfire.CameraRig;
 using Roomfire.Core;
 using Roomfire.Enemies;
 using Roomfire.Multiplayer;
+using Roomfire.Recording;
 using Roomfire.Tests.UiV2;
 using Roomfire.UI;
 using Roomfire.UI.V2;
@@ -212,6 +213,57 @@ namespace Roomfire.Tests.Art
             Assert.AreEqual(1f, Time.timeScale, "the game stands still after a run");
             Assert.AreEqual(best, Menu.State.BestWave);
             NoFaults();
+        }
+
+        /// <summary>The phone gets full while a run is filmed: the film ends and is said, the run goes on, and no clip begins either.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator APhoneThatGetsFull()
+        {
+            long free = 3_000_000_000;
+            PhoneStorage.Stand = () => free;
+            try
+            {
+                yield return Accept(true);
+                yield return Press(Labelled("home.pve"), "DEFEND THE ROOM");
+                yield return InPlay();
+                var film = _root.PostMatch.Recorder;
+                yield return Until(() => _root.Pve.IsPlaying && film.IsRecording, 30f, "the run is not filmed");
+                yield return Wait(1f);
+                Assert.IsTrue(Shown(Named("match-rec")), "nothing says that it is filmed");
+                free = 200_000_000;
+                yield return Until(() => !film.IsRecording, 10f, "it films until the phone is full");
+                Assert.AreEqual("Storage is low: filming stopped", Text("toast-text"));
+                Picture("game_full.png");
+                free = 3_000_000_000;
+                yield return Wait(2f);
+                Assert.IsFalse(film.IsRecording || film.IsFinishing, "it films again, which would be over again soon");
+                Assert.IsFalse(Shown(Named("match-rec")), "REC stays on");
+                Assert.IsTrue(_root.Pve.IsPlaying, "the run ends with its film");
+                yield return LeaveByMenu();
+                yield return At(RfMenu.Home);
+
+                free = 200_000_000;
+                yield return Press(Labelled("home.cam"), "CAM MODE");
+                yield return InPlay();
+                yield return Press(Named("record"), "REC");
+                yield return Until(() => Text("toast-text") == "Storage is low: no room for a clip", 5f, "nothing says why there is no clip");
+                Assert.IsFalse(_root.Recorder.IsRecording);
+                yield return LeaveByMenu();
+                yield return At(RfMenu.Home);
+
+                // With room again, the next run is filmed.
+                free = 3_000_000_000;
+                yield return Press(Labelled("home.pve"), "DEFEND THE ROOM");
+                yield return Until(() => film.IsRecording, 30f, "the next run is not filmed");
+                yield return InPlay();
+                yield return LeaveByMenu();
+                yield return At(RfMenu.Home);
+                NoFaults();
+            }
+            finally
+            {
+                PhoneStorage.Stand = null;
+            }
         }
 
         [UnityTest, Timeout(600000)]

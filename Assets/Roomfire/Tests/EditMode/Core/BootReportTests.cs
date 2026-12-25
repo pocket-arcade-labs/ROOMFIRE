@@ -396,6 +396,10 @@ namespace Roomfire.Tests
             StringAssert.Contains("Graphics: Vulkan, Mali-G78", r.Text);
             r.SetSound(48000, 4, 512);
             StringAssert.Contains("Sound: 48000 Hz, 4 blocks of 512 (42 ms)", r.Text);
+            r.SetStorage(3_214_999_999);
+            StringAssert.Contains("Storage: 3214 MB free", r.Text);
+            r.SetStorage(-1);
+            StringAssert.Contains("Storage: not known", r.Text);
         }
 
         [Test]

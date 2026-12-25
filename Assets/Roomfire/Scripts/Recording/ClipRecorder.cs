@@ -110,6 +110,11 @@ namespace Roomfire.Recording
                 _hud.ShowToast("Still making the recap");
                 return;
             }
+            if (RecordingRoom.IsShort(PhoneStorage.Free))
+            {
+                _hud.ShowToast("Storage is low: no room for a clip", 4f);
+                return;
+            }
             OutputSize(out int w, out int h);
             if (_compositor == null || _compositor.Width != w)
             {

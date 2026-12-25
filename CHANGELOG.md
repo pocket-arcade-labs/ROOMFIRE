@@ -299,6 +299,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- On a phone that is nearly full the film of a match ends in time, is kept and becomes the recap, and a line says so. All of
+  it was lost before when the storage ran out.
+- The screens fit tablets, unfolded phones and the longest phones. In the room's lobby two texts stood under buttons there.
 - A shot is heard sooner after you press FIRE: the sound no longer waits 85 thousandths of a second in the engine, but 43.
 - The phone asks for its microphone when you choose your voice for the full match. The question came over the first seconds
   of the next match, and stopped that phone's game until it was answered.

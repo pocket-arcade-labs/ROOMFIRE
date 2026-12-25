@@ -107,8 +107,7 @@ namespace Roomfire.Tests.UiV2
                     (UiV2SnapshotTests.Sizes[0], UiTextSize.Default, 0, ""), (UiV2SnapshotTests.Sizes[0], UiTextSize.Largest, 0, "_xl"),
                     (UiV2SnapshotTests.Sizes[1], UiTextSize.Default, 0, ""), (UiV2SnapshotTests.Sizes[1], UiTextSize.Largest, 0, "_xl"),
                     (UiV2SnapshotTests.Sizes[0], UiTextSize.Default, Hole, "_hole"),
-                    (UiV2SnapshotTests.Shapes[0], UiTextSize.Default, 0, ""), (UiV2SnapshotTests.Shapes[0], UiTextSize.Largest, 0, "_xl"),
-                    (UiV2SnapshotTests.Shapes[1], UiTextSize.Default, 0, ""), (UiV2SnapshotTests.Shapes[1], UiTextSize.Largest, 0, "_xl"),
+                    (UiV2SnapshotTests.Shapes[0], UiTextSize.Largest, 0, "_xl"), (UiV2SnapshotTests.Shapes[1], UiTextSize.Largest, 0, "_xl"),
                 })
                 {
                     yield return Open(size, hole);

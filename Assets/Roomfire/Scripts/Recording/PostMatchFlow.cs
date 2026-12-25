@@ -146,8 +146,8 @@ namespace Roomfire.Recording
             _data = null;
             if (data == null)
             {
-                // The match is not over, so an interruption ended it.
-                if (_live.HasValue) _beginning = StartCoroutine(BeginWhenFree(_live.Value, rec));
+                // The match is not over, so an interruption ended it, or a phone that is full.
+                if (_live.HasValue && !_recorder.Stopped) _beginning = StartCoroutine(BeginWhenFree(_live.Value, rec));
                 return;
             }
             if (rec == null)

@@ -5057,3 +5057,29 @@ Format: date — decision — why.
      its loudspeaker comes on top. `ProjectSetup` asks for 512 ("Good latency"), 43 ms. 256 would halve that again, but
      leaves a warm phone that also tracks the room and films only 21 ms before the sound breaks up; to be tried by ear on
      real phones. The start-up report says what the phone really took ("Sound: 48000 Hz, 4 blocks of 512").
+
+200. **2026-12-25 — Tablets, unfolded phones and the longest phones.** The screens are designed 1920 units wide and 1080 high, and
+     a phone's longer screen is measured half by its width and half by its height. That is right for the phones they were drawn
+     on, 16:9 to 19.5:9, and wrong at both ends (`UiScale`):
+     - Squarer than 16:9 (a tablet, a phone that is unfolded) the screens lost width. They go by the width alone now: all 1920
+       units of it, and the height that is left over stays free. A phone can be unfolded at any time, so this is asked every
+       frame.
+     - Longer than 19.5:9 they lost height. On 22:9, a phone that folds in two, SCAN TO JOIN stood under the button below it,
+       and with the largest text so did the mode's and the weapon's names. A longer phone has the height of a 19.5:9 one now,
+       and is only wider.
+     - Every menu with the largest text and every match screen is drawn at 1088 x 906 and at 1320 x 540 in each run of the
+       engine tests, and nothing may stand on anything else. Not seen on a real tablet or folding phone yet.
+
+201. **2026-12-25 — A phone that is nearly full.** A whole match comes close to a gigabyte, and nothing looked at how much the
+     phone had left. On a full one the match's file cannot be closed any more, so all of it was lost, and with it the player's
+     progress, which needs a few bytes too.
+     - Below 300 MB free nothing is filmed. That much stays for the recap, its other versions and the copy in the gallery. A
+       match filmed as one video needs its own size once more, for the joining after a call and for the copy, so its film ends
+       earlier. To begin takes 500 MB (`RecordingRoom`).
+     - The match itself goes on. The film up to there is whole and becomes the recap; REC goes off and a line says why. It
+       does not begin again in the same match. The same happens when the phone's encoder gives up on the way: before, REC
+       stayed on and nothing was filmed.
+     - Android says what is free at once (`StatFs`). An iPhone is asked for the room it makes by itself for a video somebody
+       wants (`NSURLVolumeAvailableCapacityForImportantUsageKey`), which takes it a moment, so it counts beside the game.
+       Apple wants a reason for that question; Unity's own list for the App Store names the same one (E174.1).
+     - The start-up report says how much is free ("Storage: 3214 MB free").
