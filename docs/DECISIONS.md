@@ -5164,4 +5164,5 @@ Format: date — decision — why.
        a finger is on the glass, for three seconds at most. The results of a run in Defend the Room do the same
        (`RfMotion.OnceTheGlassIsClear`). The phone's back button waits with them.
      - Screens that a press opened are as quick as before.
-     - An engine test holds a finger on FIRE while the results come, moves it and lifts it.
+     - An engine test holds a finger on FIRE while the results come, moves it and lifts it. The match of the two virtual
+       iPhones, played again on a computer just as busy, kept its results on both.

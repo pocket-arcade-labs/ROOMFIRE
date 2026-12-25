@@ -289,7 +289,7 @@ namespace Roomfire.Tests.Art
             var panel = fire.panel;
             int finger = ++_fingers;
             Say(finger, TouchPhase.Began, at, panel);
-            yield return Frame();
+            for (int i = 0; i < 2; i++) yield return Frame(); // the weapon asks for it in the next one
             Assert.IsTrue(_root.Input.FireHeld, "a finger on FIRE does not fire");
             _root.Hud.Show(UiScreen.None); // as a match does when it is over
             Menu.Show(RfMenu.Results);
