@@ -35,7 +35,7 @@ phone.MOVING = 3
 LOWER = {"START NOW": 0.796}
 # It has no back button; where the walk uses it, one of the game's own leads on. The arrow, if none is named here.
 ARROW, PAUSE, DONE = (0.042, 0.090), (0.954, 0.099), (0.940, 0.287)
-BACK = {"cam_after_clip": DONE, "run_over_again": DONE, "defend_menu": PAUSE, "defend_full_menu": PAUSE}
+BACK = {"cam_after_clip": DONE, "run_over_again": DONE, "defend_menu": PAUSE}
 # Lines that tell of a fault: on an iPhone the engine's log does not say which ones are errors.
 BAD = re.compile(r"\w*Exception\b|\[ROOMFIRE\].*\b(failed|threw|could not|cannot)\b|\berror\b|render ?pass:", re.I)
 # Not faults: no room to scan here, the apps to share with are not installed, and a recap that could read every file.
@@ -88,7 +88,7 @@ class IPhone:
 
     def mine(self):
         """From here on virtual_phone.py means this phone."""
-        for name in ("look", "picture", "press", "hole", "alive", "log", "root", "read", "videos", "leave", "back"):
+        for name in ("look", "picture", "press", "hole", "alive", "log", "root", "read", "videos", "leave", "back", "keyboard", "typed"):
             setattr(phone, name, getattr(self, name))
 
     def start(self, **given):
@@ -156,6 +156,17 @@ class IPhone:
     def back(self):
         print("the game's icon:", self.finger.do("back"), flush=True)
 
+    def keyboard(self, wanted, most=60):
+        t0 = time.time()
+        while (self.finger.do("keyboard") == "up") != wanted:
+            if time.time() - t0 > most:
+                return False
+            time.sleep(2)
+        return True
+
+    def typed(self, text):
+        return self.finger.do("type", text)
+
     def alive(self, _, when):
         if self.game.poll() is not None:
             raise Failed(f"the game closed by itself {when}")
@@ -202,7 +213,7 @@ class Walk(phone.Walk):
         super().go(what, x, y, to)
 
     def made(self, what, path, most, name):
-        super().made(what, path, most, name.replace("phone", self.iphone.name, 1))
+        super().made(what, path, most, name and name.replace("phone", self.iphone.name, 1))
 
     def answer(self, what, seconds=150):
         """The phone asks before the game may have something: at once, unless a second phone keeps the Mac busy."""
@@ -274,19 +285,19 @@ def walk(iphone):
     print("== the game's own start-up report")
     print("\n".join(line[:200] for line in report.splitlines()[:24]), flush=True)
     w = Walk(iphone)
-    # Leaving a run early is the Android phone's part: here the drones are done with the player before a finger is there.
-    over = [("MENU", 0.724, 0.686, "home_last")]
     if phone.ONLY == "away":
         for step in phone.MENUS[:2]:
             w.go(*step)
         w.camera()
+        w.named()
         for step in steps([phone.FRIENDS[-1], phone.END[-1]]):
             w.go(*step)
-        w.whole_match(steps(phone.FULL), over, shoot=2, then=30)
+        w.whole_match(steps(phone.FULL), steps(phone.LEFT))
         return w.wrong + errors(iphone)
     for step in phone.MENUS:
         w.go(*step)
     w.camera()
+    w.named()
     for step in steps(phone.FRIENDS)[2:] + phone.CAM:  # the first two are Android's, whose game says that it has no AR
         w.go(*step)
     w.clip()
@@ -297,7 +308,7 @@ def walk(iphone):
     w.recap()
     for step in steps(phone.END):
         w.go(*step)
-    w.whole_match(steps(phone.FULL), over, shoot=2, then=30)
+    w.whole_match(steps(phone.FULL), steps(phone.LEFT))
     return w.wrong + errors(iphone)
 
 

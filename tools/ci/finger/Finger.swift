@@ -61,6 +61,13 @@ final class Finger: XCTestCase {
             return "none of them"
         case "parts": // what the phone knows of what is on the screen
             return game.debugDescription
+        case "keyboard":
+            return game.keyboards.firstMatch.exists ? "up" : "none"
+        case "type": // in place of what stands in the field
+            game.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + words[1])
+            Finger.wait(2)
+            game.typeText("\n")
+            return "on its keys"
         case "home":
             XCUIDevice.shared.press(.home)
             for _ in 0..<200 where game.state == .runningForeground { Finger.wait(0.1) }

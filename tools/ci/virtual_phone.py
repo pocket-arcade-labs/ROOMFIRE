@@ -83,6 +83,50 @@ def picture(name):
     give(name + ".png", adb("exec-out", "screencap", "-p"))
 
 
+def keyboard(wanted, most=60):
+    """Whether the phone's own keyboard comes, or goes, within so many seconds."""
+    t0 = time.time()
+    while ("mInputShown=true" in shell("dumpsys", "input_method")) != wanted:
+        if time.time() - t0 > most:
+            return False
+        time.sleep(2)
+    return True
+
+
+def typed(text):
+    """Types on the keys the keyboard shows, as a finger does, in place of what stands in the field. Says how it went."""
+    shell("uiautomator", "dump", "--windows", "/data/local/tmp/keys.xml")
+    keys = {}
+    for node in re.findall(r"<node [^>]*>", read("/data/local/tmp/keys.xml").decode("utf-8", "replace")):
+        name = re.search(r'content-desc="([^"]+)"', node) or re.search(r' text="([^"]+)"', node)
+        at = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+        if name and at:
+            x0, y0, x1, y1 = map(int, at.groups())
+            keys[name.group(1).lower()] = str((x0 + x1) // 2), str((y0 + y1) // 2)
+    print("the keyboard's keys:", ", ".join(keys)[:600] or "not told", flush=True)
+    delete, done = (next((keys[k] for k in names if k in keys), None) for names in (("delete", "backspace"), ("done", "enter", "return")))
+    if delete and all(c in keys for c in text.lower()):
+        for at in [delete] * 12 + [keys[c] for c in text.lower()]:
+            shell("input", "tap", *at)
+        way = "on its keys"
+    else:
+        for _ in range(12):
+            shell("input", "keyevent", "KEYCODE_DEL")
+        shell("input", "text", text)
+        way = "as from keys plugged into the phone"
+    time.sleep(8)  # until the game has drawn it
+    picture("phone_name_typed")
+    shell(*(("input", "tap", *done) if done else ("input", "keyevent", "KEYCODE_ENTER")))
+    return way
+
+
+def part(seen, x0, y0, x1, y1):
+    """A part of what look() saw, in shares of the screen."""
+    w, h, px = seen
+    across, down = w // 4, len(px) // (w // 4)
+    return w, h, [v for y in range(int(y0 * down), int(y1 * down)) for v in px[y * across + int(x0 * across):y * across + int(x1 * across)]]
+
+
 def changed(before, after):
     """How much of the screen is not what it was; all of it when it was turned."""
     if before[:2] != after[:2]:
@@ -271,8 +315,8 @@ FULL = [
     ("START NOW", 0.757, 0.849, "defend_full"),
 ]
 RESUME = ("RESUME", 0.870, 0.868, None)
+NAME = (0.807, 0.233)
 LEFT = [
-    ("BACK", None, None, "defend_full_menu"),
     ("LEAVE", 0.230, 0.382, "defend_full_leave"),
     ("LEAVE", 0.600, 0.590, "home_last"),
 ]
@@ -292,6 +336,28 @@ class Walk:
     def show(self, name):
         picture(f"phone_{self.n:02d}_{name}")
         self.n += 1
+
+    def named(self):
+        """Whoever plays with friends types a name first, on the phone's own keyboard."""
+        before = look()
+        press(*NAME, self.sides)
+        if not keyboard(True):
+            self.wrong.append("the phone's keyboard does not come")
+        time.sleep(5)
+        self.show("friends_keyboard")
+        print("typed:", typed("DANA"), flush=True)
+        if not keyboard(False):
+            self.wrong.append("the phone's keyboard does not go")
+        self.last = settled(look(), 20)
+        self.show("friends_named")
+        field = (0.67, 0.19, 0.97, 0.28)
+        share = changed(part(before, *field), part(self.last, *field))
+        print(f"the name: {share:.1%} of its field changed", flush=True)
+        if share < 0.005:
+            self.wrong.append("a name can not be typed")
+        if changed(before, self.last) > LEADS:
+            self.wrong.append("the screen is not where it was before the keyboard came")
+        alive(self.pid, "after typing a name")
 
     def go(self, what, x, y, to):
         # A second time if need be, and said so: at a frame a second a touch can get lost.
@@ -425,7 +491,7 @@ class Walk:
             data = read(path)
         done = b"moov" in data
         print(f"the {what}: {'made' if done else 'not made'} after {time.time() - t0:.0f} s, {len(data)} bytes", flush=True)
-        if done and len(data) < 16e6:
+        if done and name and len(data) < 16e6:
             give(name, data)
         if not done:
             self.wrong.append(f"no {what} was made")
@@ -474,46 +540,46 @@ class Walk:
             self.wrong.append("the list does not move")
         self.last = now
 
-    def away(self):
+    def away(self, part, shown, name=None):
         """A call comes in the middle of a run, or the player looks at another app. What was filmed until then is a whole
         file already, and the run waits for the player on the pause sheet."""
         leave()
-        files = videos("ROOMFIRE_match*.mp4")
+        files = videos(f"ROOMFIRE_match{part or ''}_00000.mp4")
         print("filmed before the call:", files, flush=True)
         if files:
-            self.made("part before the call", files[0], 60, "phone_match_cut.mp4")
+            self.made("part before the call", files[0], 60, name)
         else:
             self.wrong.append("nothing is filmed of the match before the call")
         time.sleep(20)  # an app out of sight is put to sleep after ten seconds
         back()
         self.last = settled(look())
-        self.show("defend_full_back")
+        self.show(shown)
         alive(self.pid, "after a call")
 
-    def whole_match(self, full=FULL, left=LEFT, shoot=8, then=3):
-        """With KEEP THE FULL MATCH a run is one video, also one that a call cuts in two and that the player leaves. The
-        drones do not wait while this looks at pictures: two minutes in play, and the run is over."""
+    def whole_match(self, full=FULL, left=LEFT):
+        """With KEEP THE FULL MATCH a run is one video, also one that two calls cut in three and that the player leaves. The
+        drones do not wait while this looks at pictures: a minute and a half in play, and the run is over."""
         root()
         self.down()
         for step in full:
             self.go(*step)
-        press(*FIRE, self.sides, held=shoot * 1000)
-        time.sleep(shoot)
-        self.away()
+        press(*FIRE, self.sides, held=3000)
+        time.sleep(3)
+        self.away(0, "defend_full_back", "phone_match_cut.mp4")
         self.go(*RESUME)
-        press(*FIRE, self.sides, held=then * 1000)
-        time.sleep(then)
+        press(*FIRE, self.sides, held=3000)
+        time.sleep(3)
         self.show("defend_full_on")
-        self.last = look()
+        self.away(1, "defend_full_menu")
         for step in left:
             self.go(*step)
         whole = "/ROOMFIRE_match.mp4"
         parts = [f for f in videos("ROOMFIRE_match*.mp4") if not f.endswith(whole)]
         print("the match was filmed in", parts, flush=True)
-        if len(parts) == 2:
+        if len(parts) == 3:
             self.made("whole match", os.path.dirname(parts[0]) + whole, 120, "phone_match.mp4")
         else:
-            self.wrong.append(f"the match was filmed in {len(parts)} parts, not before and after the call")
+            self.wrong.append(f"the match was filmed in {len(parts)} parts, not before, between and after two calls")
 
 
 def root():
@@ -537,7 +603,10 @@ def walk(pid, report):
         for step in MENUS[:2]:
             w.go(*step)
         w.offer(*OFFERS[0])
-        w.go(*FRIENDS[0])
+        for step in FRIENDS[:2]:
+            w.go(*step)
+        w.named()
+        w.go(*FRIENDS[-1])
         w.go(*END[-1])
         w.whole_match()
         return w.wrong + errors()
@@ -553,6 +622,8 @@ def walk(pid, report):
         return w.wrong + errors()
     for step in FRIENDS + CAM:
         w.go(*step)
+        if step[-1] == "friends":
+            w.named()
         if step[-1] in ("lobby", "home_after"):
             w.wifi(step[-1] == "lobby")
     w.clip()
@@ -591,6 +662,7 @@ def main():
         if "Success" not in done:
             raise Failed("the APK does not install")
         shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
+        shell("settings", "put", "secure", "show_ime_with_hard_keyboard", "1")  # the emulator is a phone with keys plugged in
         shell("settings", "put", "global", "hide_error_dialogs", "1")  # of the phone's own apps, on a slow machine
         # The share sheet is one of them. Too slow to answer, it is closed by the phone, and the app under it with it: the
         # game was gone. The phone does not hurry an app that is set to be debugged.

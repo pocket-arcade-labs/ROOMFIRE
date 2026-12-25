@@ -92,8 +92,12 @@ namespace Roomfire.Tests.Art
             {
                 ear.Peak = 0f;
                 ear.Buffers = 0;
-                hits.Play(kind);
-                for (float until = Time.realtimeSinceStartup + 1f; Time.realtimeSinceStartup < until && ear.Peak < 0.05f;) yield return null;
+                // Again and again: with seconds of sound mixed in one frame, a tick can be over before the engine lets it be heard.
+                for (float until = Time.realtimeSinceStartup + 2f; Time.realtimeSinceStartup < until && ear.Peak < 0.05f;)
+                {
+                    hits.Play(kind);
+                    yield return null;
+                }
                 Debug.Log($"[sound] {kind} {when}: peak {ear.Peak:0.000} in {ear.Buffers} buffers");
                 Assert.Greater(ear.Peak, 0.05f, $"{kind} is not heard {when}");
                 yield return new WaitForSecondsRealtime(0.4f); // until it is over
