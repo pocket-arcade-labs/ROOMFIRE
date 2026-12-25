@@ -110,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(contains(github.event.head_commit.message, '[iphone-test match]') && '["match"]' || '["walk", "match"]') }}
+        part: ${{ fromJSON(contains(github.event.head_commit.message, '[iphone-test match]') && '["match"]' || contains(github.event.head_commit.message, '[iphone-test away]') && '["walk"]' || '["walk", "match"]') }}
     runs-on: ${{ contains(github.event.head_commit.message, '[mac15]') && 'macos-15' || 'macos-26' }}
     timeout-minutes: 90
     steps:
@@ -144,6 +144,8 @@ jobs:
           xcrun simctl list runtimes
       - name: The game
         if: matrix.part == 'walk'
+        env:
+          ONLY: ${{ contains(github.event.head_commit.message, '[iphone-test away]') && 'away' || '' }}
         run: |
           phone=$(xcrun simctl create phone "iPhone 12")
           xcrun simctl boot "$phone"

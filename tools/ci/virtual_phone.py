@@ -24,6 +24,7 @@ PACKAGE = "com.pocketarcade.roomfire"
 ACTIVITY = PACKAGE + "/com.unity3d.player.UnityPlayerGameActivity"
 WITHOUT_AR = ("--ez", "roomfire.without_ar", "true")  # StartedWith.WithoutAr
 STORE = os.environ.get("STORE") == "true"
+ONLY = os.environ.get("ONLY", "")  # a part of the walk: "clips" or "away"
 SHEET = "com.android.intentresolver"
 STARTED = "Boot report after start-up"
 READY = "[ROOMFIRE] Rehearsed"  # everything that may appear in play was drawn once (DECISIONS 165)
@@ -168,6 +169,23 @@ def alive(pid, when):
         raise Failed(f"{first} is in front of the game {when}")
 
 
+def leave():
+    """The phone's home screen comes up: Android takes the game's window away and has the game sleep."""
+    shell("input", "keyevent", "KEYCODE_HOME")
+    t0 = time.time()
+    while app(front()) in (PACKAGE, "nothing") and time.time() - t0 < 60:
+        time.sleep(2)
+    print(f"HOME: {front()} is in front after {time.time() - t0:.0f} s", flush=True)
+    if app(front()) == PACKAGE:
+        raise Failed("the game can not be left")
+
+
+def back():
+    """A tap on the game's icon. The icon does not know the switch for tests, and the game asks for that anew."""
+    print(shell("am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
+                "-f", "0x10200000", "-n", ACTIVITY, *WITHOUT_AR), flush=True)
+
+
 def start():
     """Starts the game and waits for its own start-up report; returns the process and the report."""
     adb("logcat", "-G", "8M")
@@ -252,6 +270,7 @@ FULL = [
     ("RESUME", 0.870, 0.868, "scan_full_again"),
     ("START NOW", 0.757, 0.849, "defend_full"),
 ]
+RESUME = ("RESUME", 0.870, 0.868, "defend_full_on")
 LEFT = [
     ("BACK", None, None, "defend_full_menu"),
     ("LEAVE", 0.230, 0.382, "defend_full_leave"),
@@ -455,22 +474,43 @@ class Walk:
             self.wrong.append("the list does not move")
         self.last = now
 
-    def whole_match(self, full=FULL, left=LEFT, shoot=15):
-        """With KEEP THE FULL MATCH a run is one video, also one that the player leaves."""
+    def away(self):
+        """A call comes in the middle of a run, or the player looks at another app. What was filmed until then is a whole
+        file already, and the run waits for the player on the pause sheet."""
+        leave()
+        files = videos("ROOMFIRE_match*.mp4")
+        print("filmed before the call:", files, flush=True)
+        if files:
+            self.made("part before the call", files[0], 60, "phone_match_cut.mp4")
+        else:
+            self.wrong.append("nothing is filmed of the match before the call")
+        time.sleep(20)  # an app out of sight is put to sleep after ten seconds
+        back()
+        self.last = settled(look())
+        self.show("defend_full_back")
+        alive(self.pid, "after a call")
+
+    def whole_match(self, full=FULL, left=LEFT, shoot=15, then=5):
+        """With KEEP THE FULL MATCH a run is one video, also one that a call cuts in two and that the player leaves."""
         self.down()
         for step in full:
             self.go(*step)
         press(*FIRE, self.sides, held=shoot * 1000)
         time.sleep(shoot)
+        self.away()
+        self.go(*RESUME)
+        press(*FIRE, self.sides, held=then * 1000)
+        time.sleep(then)
         self.last = look()
         for step in left:
             self.go(*step)
-        files = videos("ROOMFIRE_match*.mp4")
-        print("the whole match:", files, flush=True)
-        if len(files) == 1:
-            self.made("whole match", files[0], 120, "phone_match.mp4")
+        whole = "/ROOMFIRE_match.mp4"
+        parts = [f for f in videos("ROOMFIRE_match*.mp4") if not f.endswith(whole)]
+        print("the match was filmed in", parts, flush=True)
+        if len(parts) == 2:
+            self.made("whole match", os.path.dirname(parts[0]) + whole, 120, "phone_match.mp4")
         else:
-            self.wrong.append("the whole match is not one video")
+            self.wrong.append(f"the match was filmed in {len(parts)} parts, not before and after the call")
 
 
 def root():
@@ -490,6 +530,14 @@ def walk(pid, report):
     print("== the game's own start-up report")
     print("\n".join(line.split("): ", 1)[-1][:200] for line in report.splitlines()[:24]), flush=True)
     w = Walk(pid)
+    if ONLY == "away":
+        for step in MENUS[:2]:
+            w.go(*step)
+        w.offer(*OFFERS[0])
+        w.go(*FRIENDS[0])
+        w.go(*END[-1])
+        w.whole_match()
+        return w.wrong + errors()
     for step in MENUS:
         w.go(*step)
     for step in OFFERS:
@@ -505,7 +553,7 @@ def walk(pid, report):
         if step[-1] in ("lobby", "home_after"):
             w.wifi(step[-1] == "lobby")
     w.clip()
-    if os.environ.get("ONLY_CLIPS") == "true":
+    if ONLY == "clips":
         w.new_colours()
         return w.wrong + errors()
     for step in AFTER:

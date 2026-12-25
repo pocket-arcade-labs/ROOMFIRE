@@ -88,7 +88,7 @@ class IPhone:
 
     def mine(self):
         """From here on virtual_phone.py means this phone."""
-        for name in ("look", "picture", "press", "hole", "alive", "log", "root", "read", "videos"):
+        for name in ("look", "picture", "press", "hole", "alive", "log", "root", "read", "videos", "leave", "back"):
             setattr(phone, name, getattr(self, name))
 
     def start(self, **given):
@@ -145,6 +145,15 @@ class IPhone:
 
     def hole(self):
         return SIDES
+
+    def leave(self):
+        print("the home button:", self.finger.do("home"), flush=True)
+        time.sleep(3)
+        if self.finger.do("state") == "4":
+            raise Failed("the game can not be left")
+
+    def back(self):
+        print("the game's icon:", self.finger.do("back"), flush=True)
 
     def alive(self, _, when):
         if self.game.poll() is not None:
@@ -264,6 +273,16 @@ def walk(iphone):
     print("== the game's own start-up report")
     print("\n".join(line[:200] for line in report.splitlines()[:24]), flush=True)
     w = Walk(iphone)
+    # Leaving a run early is the Android phone's part: here the drones are done with the player before a finger is there.
+    over = [("MENU", 0.724, 0.686, "home_last")]
+    if phone.ONLY == "away":
+        for step in phone.MENUS[:2]:
+            w.go(*step)
+        w.camera()
+        for step in steps([phone.FRIENDS[-1], phone.END[-1]]):
+            w.go(*step)
+        w.whole_match(steps(phone.FULL), over, shoot=2, then=30)
+        return w.wrong + errors(iphone)
     for step in phone.MENUS:
         w.go(*step)
     w.camera()
@@ -277,8 +296,7 @@ def walk(iphone):
     w.recap()
     for step in steps(phone.END):
         w.go(*step)
-    # Leaving it early is the Android phone's part: here the drones are done with the player before a finger is there.
-    w.whole_match(steps(phone.FULL), [("MENU", 0.724, 0.686, "home_last")])
+    w.whole_match(steps(phone.FULL), over, shoot=2, then=30)
     return w.wrong + errors(iphone)
 
 

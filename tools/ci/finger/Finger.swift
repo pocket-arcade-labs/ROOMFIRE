@@ -61,6 +61,12 @@ final class Finger: XCTestCase {
             return "none of them"
         case "parts": // what the phone knows of what is on the screen
             return game.debugDescription
+        case "home":
+            XCUIDevice.shared.press(.home)
+            return "pressed"
+        case "back": // to the game, which runs on: as a tap on its icon
+            game.activate()
+            return "in front"
         case "state":
             return String(game.state.rawValue)
         default:
