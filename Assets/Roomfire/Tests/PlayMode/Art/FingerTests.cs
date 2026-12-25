@@ -23,6 +23,7 @@ namespace Roomfire.Tests.Art
         private const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
         private Touchscreen _glass;
+        private Keyboard _keys;
         private Type _source;
         private bool _lent;
         private object _screens, _always;
@@ -47,6 +48,7 @@ namespace Roomfire.Tests.Art
             settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
 #endif
             _glass = InputSystem.AddDevice<Touchscreen>();
+            _keys = InputSystem.AddDevice<Keyboard>();
             _source = Type.GetType("UnityEngine.InputForUI.EventProvider, UnityEngine.InputForUIModule", true);
             var package = Type.GetType("UnityEngine.InputSystem.Plugins.InputForUI.InputSystemProvider, Unity.InputSystem.ForUI", true);
             object now = _source.GetProperty("provider", Any).GetValue(null);
@@ -66,6 +68,8 @@ namespace Roomfire.Tests.Art
             _lent = false;
             if (_glass != null) InputSystem.RemoveDevice(_glass);
             _glass = null;
+            if (_keys != null) InputSystem.RemoveDevice(_keys);
+            _keys = null;
             InputSystem.settings.backgroundBehavior = _behind;
 #if UNITY_EDITOR
             InputSystem.settings.editorInputBehaviorInPlayMode = _editor;
@@ -117,6 +121,15 @@ namespace Roomfire.Tests.Art
 
         private static readonly Vector2 ALittle = new Vector2(1.5f, 1f);
 
+        /// <summary>The phone's back button: the engine passes it on as Escape.</summary>
+        private IEnumerator BackButton()
+        {
+            InputSystem.QueueStateEvent(_keys, new KeyboardState(Key.Escape));
+            for (int i = 0; i < 3; i++) yield return null;
+            InputSystem.QueueStateEvent(_keys, new KeyboardState());
+            for (int i = 0; i < 3; i++) yield return null;
+        }
+
         // ------------------------------------------------------------------ the tests
 
         [UnityTest, Timeout(600000)]
@@ -159,6 +172,41 @@ namespace Roomfire.Tests.Art
             Assert.Greater(list.scrollOffset.y, 20f, "the list does not follow the finger");
             Assert.AreNotEqual(on, row.Q<RfToggle>().On, "moving the list turns a switch");
             Assert.IsFalse(row.ClassListContains("rf-is-pressed"), "the row under the finger that moved the list stays lit");
+            NoFaults();
+        }
+
+        /// <summary>The back button closes the phone's keyboard and nothing else, and a name stays however its screen is left.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator BackWhileANameIsTypedStaysOnItsScreen()
+        {
+            yield return Accept(false);
+            yield return Press(Labelled("home.friends"), "PLAY WITH FRIENDS");
+            yield return At(RfMenu.Friends);
+            var field = Menu.Shell.Current.Q<RfField>();
+            bool Typing() => field.focusController.focusedElement is VisualElement on && field.Contains(on);
+            yield return Touch(field, "the name", ALittle);
+            Assert.IsTrue(Typing(), "a finger on the name does not open its field");
+            yield return BackButton();
+            Assert.IsFalse(Typing(), "the back button does not end the typing");
+            Assert.AreEqual(RfMenu.Friends, Menu.Current, "the back button that closes the keyboard leaves the screen as well");
+
+            // Heard a moment after the keyboard has gone.
+            field.Input.Focus();
+            for (int i = 0; i < 3; i++) yield return null;
+            Assert.IsTrue(Typing(), "the field does not open again");
+            field.Input.Blur();
+            yield return BackButton();
+            Assert.IsFalse(Typing());
+            Assert.AreEqual(RfMenu.Friends, Menu.Current, "the back button is heard once more after the keyboard has gone");
+
+            field.Input.value = "noa";
+            yield return Wait(0.7f);
+            yield return BackButton();
+            yield return At(RfMenu.Home);
+            Assert.AreEqual("NOA", Menu.State.PlayerName, "a name that was typed is gone when its screen is left");
+            yield return Press(Labelled("home.friends"), "PLAY WITH FRIENDS");
+            yield return At(RfMenu.Friends);
+            Assert.AreEqual("NOA", Menu.Shell.Current.Q<RfField>().Value, "the field does not show the name that was typed before");
             NoFaults();
         }
 

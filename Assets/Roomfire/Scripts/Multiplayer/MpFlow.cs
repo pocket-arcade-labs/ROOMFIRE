@@ -264,6 +264,7 @@ namespace Roomfire.Multiplayer
         public void Exit(bool notify = true)
         {
             if (_state == State.Off) return;
+            if (_state == State.Home) TakeName(); // typed, and then neither hosted nor joined
             Teardown();
             _hud.Show(MpHud.Screen.None);
             _state = State.Off;

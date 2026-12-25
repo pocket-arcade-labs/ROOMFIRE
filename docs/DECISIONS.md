@@ -5089,3 +5089,10 @@ Format: date — decision — why.
      second and again after the third would add up until a phone closes the game. Of about 2,500 things two did: the two
      pictures a film is put together in were emptied after every film but never thrown away. They took next to nothing, and
      are gone now. The engine's own memory stood still from the second evening on (527 MB in the editor).
+
+203. **2026-12-25 — Back while a name is typed.** The virtual Android phone now types on the keys its keyboard shows, as a
+     finger does; keys sent from outside count as a keyboard that is plugged in, and close the one on the screen. That showed
+     what those had hidden: the Back that closes the keyboard is told to the game too, and the game left the screen with it.
+     The name that had just been typed was gone, because only HOST and JOIN took it.
+     - While a field has the keyboard, and for half a second after, Back ends the typing and does nothing else.
+     - Leaving the screen takes the name as well.

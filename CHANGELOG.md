@@ -307,8 +307,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   of the next match, and stopped that phone's game until it was answered.
 - One press counts once. On a phone a finger that moved the least bit was taken for two presses: AIM went on and off again,
   the red button of Cam Mode started a clip and stopped it, a number in the menus went up by two.
-- Your name can be typed on a phone: the keyboard closed as soon as it opened. The name also stays when Android's Back
-  closes the keyboard, and your friends see it just as its field shows it.
+- Your name can be typed on a phone: the keyboard closed as soon as it opened. Android's Back closes the keyboard and
+  nothing else, the name stays also when you leave its screen without a match, and your friends see it just as its field
+  shows it.
 - FIRE: a quick tap is a shot also while the phone is slow, and the weapon never goes on firing after the finger is gone.
 - iPhone: a match filmed with your voice stays as loud as any other. The phone played it through the small speaker at the
   ear, as in a call, and without its buzzer.

@@ -142,6 +142,9 @@ namespace Roomfire.UI.V2
         private Vector2 _lastPanel, _lastScreen;
         private float _veilAlpha = -1f;
         private float _lift;
+        private const float AfterTyping = 0.5f;
+        private float _typedAt = float.NegativeInfinity;
+        private int _typedIn = -3;
         private bool _rtl;
         private bool _bandOn, _primaryOn;
         private VisualElement _bandContent;
@@ -654,10 +657,19 @@ namespace Roomfire.UI.V2
             Veil.style.backgroundColor = new Color(14f / 255f, 15f / 255f, 16f / 255f, a);
         }
 
+        /// <summary>The text field that has the phone's keyboard; null when nobody types.</summary>
+        private TextField Typing => (Root.panel?.focusController?.focusedElement as VisualElement)?.GetFirstOfType<TextField>();
+
+        // The back button that closes the phone's keyboard is told to the game as well, at once or a moment later. It
+        // does nothing else then.
         private void PollBack()
         {
+            bool typing = Typing != null;
+            if (typing) (_typedAt, _typedIn) = (Time.unscaledTime, Time.frameCount);
             var kb = UnityEngine.InputSystem.Keyboard.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame) Back();
+            if (kb == null || !kb.escapeKey.wasPressedThisFrame) return;
+            if (typing) Root.panel.focusController.focusedElement.Blur();
+            else if (Time.unscaledTime - _typedAt > AfterTyping && Time.frameCount - _typedIn > 2) Back();
         }
 
         /// <summary>The phone's back button or gesture, or Escape.</summary>
@@ -689,8 +701,7 @@ namespace Roomfire.UI.V2
         {
             float lift = 0f;
             VisualElement layer = null;
-            var focused = Root.panel?.focusController?.focusedElement as VisualElement;
-            var field = focused?.GetFirstOfType<TextField>();
+            var field = Typing;
             if (field != null && TouchScreenKeyboard.isSupported && TouchScreenKeyboard.visible && Screen.height > 0)
             {
                 layer = Overlays.Contains(field) ? Overlays : Screens.Contains(field) ? Screens : null;
