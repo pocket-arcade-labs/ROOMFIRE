@@ -225,9 +225,10 @@ class Walk(phone.Walk):
             return
         super().go(what, x, y, to)
 
-    def show(self, name):
-        if name != "defend_full_on":  # between the calls: the drones win in less than a minute
-            super().show(name)
+    def goes_on(self):
+        """Unlike the virtual Android phone this one plays at full speed. Whoever only stands there falls twenty seconds
+        into the first wave, and half of them went by before the first call."""
+        time.sleep(2)
 
     def made(self, what, path, most, name):
         return super().made(what, path, most, name and name.replace("phone", self.iphone.name, 1))

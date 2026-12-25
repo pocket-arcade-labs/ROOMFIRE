@@ -624,6 +624,12 @@ class Walk:
         self.show(shown)
         alive(self.pid, "after a call")
 
+    def goes_on(self):
+        """The run after the first call."""
+        press(*FIRE, self.sides, held=3000)
+        time.sleep(3)
+        self.show("defend_full_on")
+
     def whole_match(self, full=FULL, left=LEFT):
         """With KEEP THE FULL MATCH a run is one video, with the player's voice beside the game's sound, also one that two
         calls cut in three and that the player leaves. The drones do not wait while this looks at pictures: a minute and a
@@ -638,9 +644,7 @@ class Walk:
         time.sleep(3)
         self.away(0, "defend_full_back", "phone_match_cut.mp4")
         self.go(*RESUME)
-        press(*FIRE, self.sides, held=3000)
-        time.sleep(3)
-        self.show("defend_full_on")
+        self.goes_on()
         self.away(1, "defend_full_menu")
         for step in left:
             self.go(*step)
