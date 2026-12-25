@@ -75,14 +75,24 @@ namespace Roomfire.Core
     /// <summary>
     /// How large the screens are drawn. They are designed 1920 wide and 1080 high; a phone's longer screen is measured half by
     /// its width and half by its height. One that is squarer than 16:9, of a tablet or an unfolded phone, goes by its width
-    /// alone: the screens keep all the width they were designed for, and the height that is left over stays free.
+    /// alone: the screens keep all the width they were designed for, and the height that is left over stays free. One that is
+    /// longer than <see cref="Longest"/>, of a phone that folds in two, keeps that one's height and is only wider: measured
+    /// like the others its screens would be lower, and the texts of the lobby would stand on its buttons.
     /// </summary>
     public static class UiScale
     {
         public const float Width = 1920f, Height = 1080f;
+        /// <summary>The longest screen the design was drawn for, that of an iPhone: 973.5 high in its units.</summary>
+        public const float Longest = 19.5f / 9f;
 
         /// <summary>How much the height counts beside the width (PanelSettings.match).</summary>
-        public static float Match(float width, float height) => width * Height < height * Width ? 0f : 0.5f;
+        public static float Match(float width, float height)
+        {
+            const float longest = Longest * Height / Width;
+            float longer = Math.Max(1f, width) * Height / (Math.Max(1f, height) * Width); // than 16:9, which is 1
+            if (longer < 1f) return 0f;
+            return longer <= longest ? 0.5f : (longer - (longest + 1f) / 2f) / (longer - 1f);
+        }
 
         /// <summary>Pixels to a unit of the design.</summary>
         public static float Of(float width, float height)

@@ -19,7 +19,7 @@ namespace Roomfire.Tests
         }
 
         [Test]
-        public void ASquareScreenKeepsTheDesignsWidth()
+        public void ASquareScreenKeepsTheDesignsWidthAndALongOneItsHeight()
         {
             // A phone, as before: 2109 x 973.5 units.
             Assert.That(UiScale.Match(2340, 1080), Is.EqualTo(0.5f));
@@ -30,9 +30,16 @@ namespace Roomfire.Tests
                 Assert.That(w / UiScale.Of(w, h), Is.EqualTo(1920f).Within(0.01f));
                 Assert.That(h / UiScale.Of(w, h), Is.GreaterThan(1080f));
             }
-            // Where the two rules meet they say the same, so nothing jumps.
+            // Longer phones, 20:9 to 22:9: as high as the one they were designed on, and wider.
+            foreach (var (w, h) in new[] { (2400, 1080), (2520, 1080), (2640, 1080) })
+            {
+                Assert.That(h / UiScale.Of(w, h), Is.EqualTo(973.5f).Within(0.1f));
+                Assert.That(w / UiScale.Of(w, h), Is.GreaterThan(2109f));
+            }
+            // Where two rules meet they say the same, so nothing jumps.
             Assert.That(UiScale.Of(1920, 1080), Is.EqualTo(1f).Within(1e-4));
             Assert.That(UiScale.Of(1919, 1080), Is.EqualTo(UiScale.Of(1921, 1080)).Within(2e-3));
+            Assert.That(UiScale.Of(2339, 1080), Is.EqualTo(UiScale.Of(2341, 1080)).Within(2e-3));
         }
 
         [Test]
