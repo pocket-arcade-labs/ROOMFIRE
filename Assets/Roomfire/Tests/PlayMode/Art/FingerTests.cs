@@ -419,7 +419,7 @@ namespace Roomfire.Tests.Art
             Assert.AreEqual(0f, (Eye.position - from).magnitude, 1e-4f, "the player walks behind the pause sheet");
             InputSystem.QueueStateEvent(_keys, new KeyboardState());
             yield return Wait(0.2f);
-            yield return Press(Labelled("pause.resume"), "RESUME");
+            yield return Press(Menu.Shell.PrimaryButton, "RESUME");
             yield return InPlay();
             yield return Wait(0.7f);
             Assert.AreEqual(0f, (Eye.position - from).magnitude, 1e-4f, "the player walks on after the pause by itself");

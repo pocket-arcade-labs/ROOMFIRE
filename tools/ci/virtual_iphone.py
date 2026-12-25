@@ -273,7 +273,8 @@ class Walk(phone.Walk):
             print("closed by:", self.iphone.finger.do("tap", "header.closeButton", "Close", "PopoverDismissRegion"), flush=True)
             time.sleep(5)
             self.show("share_again")
-            if phone.changed(before, phone.look()) >= phone.LEADS:
+            # Against the sheet and not against the screen before it: its line "Saved to Photos" goes meanwhile.
+            if phone.changed(now, phone.look()) < phone.LEADS:
                 self.wrong.append("the share sheet does not close")
         phone.alive(self.pid, "after the share sheet")
 
