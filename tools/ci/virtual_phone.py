@@ -141,19 +141,38 @@ def asked():
     return max([0] + [int(n) for n in re.findall(r"#(\d+) TYPE_SHOW - \w+ - " + re.escape(PACKAGE), shell("dumpsys", "input_method"))])
 
 
-def allowed(most=60):
-    """The phone asks whether the game may use something, and a finger says: while it is open. False when nothing is asked."""
+def tapped(button, most):
+    """A finger on a button of the phone's own, by what Android writes of it. False when it does not come."""
     t0 = time.time()
     while time.time() - t0 < most:
         shell("uiautomator", "dump", "--windows", "/data/local/tmp/asks.xml")
         for node in re.findall(r"<node [^>]*>", read("/data/local/tmp/asks.xml").decode("utf-8", "replace")):
             at = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-            if "permission_allow_foreground_only_button" in node and at:
+            if re.search(button, node) and at:
                 x0, y0, x1, y1 = map(int, at.groups())
                 shell("input", "tap", str((x0 + x1) // 2), str((y0 + y1) // 2))
                 return True
         time.sleep(3)
     return False
+
+
+def allowed(most=60):
+    """The phone asks whether the game may use something, and a finger says: while it is open. False when nothing is asked."""
+    return tapped("permission_allow_foreground_only_button", most)
+
+
+def answered():
+    """One of the phone's own apps was slow while the phone came up, and Android asks what to do about it: its home screen
+    "isn't responding" in build #214. The game gets no focus under that question, and the engine waits for it. The finger
+    says: wait."""
+    for _ in range(4):
+        if front() != "Application":  # "Application Not Responding: ...", as that window is called
+            return
+        found = tapped(r':id/aerr_wait"|text="Wait"', 30)
+        print("Android asks about a slow app of its own:", "wait, says the finger" if found else "no button to press", flush=True)
+        if not found:
+            return
+        time.sleep(3)
 
 
 def sounds(video):
@@ -322,6 +341,7 @@ def start():
     """Starts the game and waits for its own start-up report; returns the process and the report."""
     adb("logcat", "-G", "8M")
     adb("logcat", "-c")
+    answered()
     print(shell("am", "start", "-W", "-n", ACTIVITY, *WITHOUT_AR), flush=True)
     t0, pid, asked = time.time(), "", 0
     while time.time() - t0 < START:
@@ -342,6 +362,7 @@ def start():
             print(f"after {time.time() - t0:.0f} s {front()} has the focus, not the game", flush=True)
             if asked == 1:
                 picture("phone_00_in_front")
+            answered()
             shell("cmd", "statusbar", "collapse")
             shell("am", "start", "-n", ACTIVITY, *WITHOUT_AR)
     raise Failed(f"no start-up report in {START} seconds")
@@ -858,6 +879,7 @@ def errors():
 
 
 def main():
+    shell("settings", "put", "global", "hide_error_dialogs", "1")  # no question about its own slow apps, from the start on
     print("phone:", shell("getprop", "ro.build.fingerprint"), "abis:", shell("getprop", "ro.product.cpu.abilist"), "size:", size(), flush=True)
     done = adb("install", "-r", "-g", sys.argv[1], timeout=600).decode("utf-8", "replace").strip()
     shell("pm", "revoke", PACKAGE, "android.permission.RECORD_AUDIO")  # all else is allowed; this the phone shall ask
@@ -867,7 +889,6 @@ def main():
             raise Failed("the APK does not install")
         shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
         shell("settings", "put", "secure", "show_ime_with_hard_keyboard", "1")  # whatever Android takes for keys here
-        shell("settings", "put", "global", "hide_error_dialogs", "1")  # of the phone's own apps, on a slow machine
         unhurried(TYPES)
         gpu()
         pid, report = start()
