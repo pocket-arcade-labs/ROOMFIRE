@@ -20,8 +20,7 @@ namespace Roomfire.Recording
         private int _capacity;
         private long _written; // samples (interleaved) written by the audio thread
         private long _read;    // samples consumed by the main thread
-        private long _given;   // samples given since it was armed, silence too
-        private long _silence; // of which so many are still to be given, before those in the ring
+        private SoundClock _clock;
         private double _since;
         private volatile bool _armed;
 
@@ -34,12 +33,13 @@ namespace Roomfire.Recording
             Channels = AudioSettings.speakerMode == AudioSpeakerMode.Mono ? 1 : 2;
             _capacity = SampleRate * Channels * RingSeconds;
             _ring = new float[_capacity];
+            _clock = new SoundClock(SampleRate, Channels);
         }
 
         public void Arm()
         {
             Interlocked.Exchange(ref _read, Interlocked.Read(ref _written));
-            _given = _silence = 0;
+            _clock.Begin();
             _since = Time.realtimeSinceStartupAsDouble;
             _armed = true;
         }
@@ -77,23 +77,16 @@ namespace Roomfire.Recording
         /// no more: where sound is mixed faster than it is played (a machine without a sound card), it is never empty.
         /// Sound that never came, or that nobody took in time, is among them as silence.
         /// </summary>
-        public int Due()
-        {
-            long waiting = Math.Min(Interlocked.Read(ref _written) - _read, _capacity);
-            _silence += RecordingFormat.MissingSound(Time.realtimeSinceStartupAsDouble - _since, SampleRate, Channels, _given + _silence + waiting);
-            return (int)Math.Min(_silence + waiting, int.MaxValue);
-        }
+        public int Due() =>
+            _clock.Due(Time.realtimeSinceStartupAsDouble - _since, Math.Min(Interlocked.Read(ref _written) - _read, _capacity));
 
         /// <summary>Copies up to dst.Length available samples (whole frames), and at most <paramref name="most"/>, into dst. Returns the count copied.</summary>
         public int Drain(float[] dst, int most)
         {
-            if (_silence > 0)
+            int still = _clock.Silence(Math.Min(dst.Length, most));
+            if (still > 0)
             {
-                int still = (int)Math.Min(_silence, Math.Min(dst.Length, most));
-                still -= still % Channels;
                 Array.Clear(dst, 0, still);
-                _silence -= still;
-                _given += still;
                 return still;
             }
             long w = Interlocked.Read(ref _written);
@@ -108,7 +101,7 @@ namespace Roomfire.Recording
             count -= count % Channels;
             for (int i = 0; i < count; i++) dst[i] = _ring[(int)((r + i) % _capacity)];
             _read = r + count;
-            _given += count;
+            _clock.Gave(count);
             return count;
         }
     }

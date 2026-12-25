@@ -299,6 +299,11 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- Earbuds connected or taken off in the middle of a match: your hits and the drones' motors are heard again at once.
+- The full match with your voice: the voice stays with the picture when the microphone begins late or drops out, and a
+  microphone that hears nothing no longer costs you the video.
+- iPhone: a call in the middle of a filmed match no longer puts what was filmed until then at risk. The phone waits until
+  the file is closed.
 - Shots no longer pass through a Breacher's ram, shield, feet or head. They leaned out of the shape that takes the hits,
   most of all while it strikes.
 - Room Scan no longer shows a player whose phone has lost the room at a place where they are not any more.

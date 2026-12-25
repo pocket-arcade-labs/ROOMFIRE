@@ -15,6 +15,10 @@ in a normally lit room. Record device, OS version and build number.
 - [ ] After three matches and a restart of the app its storage is back to where it was.
 - [ ] Take a call, or lock the phone for 5 s, in the middle of a match: REC is back within
       a second or two, and the recap and the full match hold what was before and after.
+- [ ] Connect earbuds in the middle of a filmed match, and put them away again: shots, hits and
+      drones are heard in them, then from the phone, and the recap has its sound to the end.
+- [ ] Full match with the voice: clap your hands in the picture at the start and at the end.
+      Sound and picture fall together both times.
 - [ ] A phone with under 200 MB free: the match ends with its results and a way out.
 - [ ] Highlights mode: 10-min match holds ≥ 30 fps (frame-time overlay) and the
       device does not throttle; storage used by the match folder stays small.

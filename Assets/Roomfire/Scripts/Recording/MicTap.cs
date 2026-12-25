@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using Roomfire.Core;
 using UnityEngine;
 #if UNITY_ANDROID && !UNITY_EDITOR
 using UnityEngine.Android;
@@ -10,18 +11,14 @@ namespace Roomfire.Recording
     /// <summary>
     /// Microphone input for creator-mode commentary. Reads Unity's looping microphone clip into a
     /// preallocated buffer and up-mixes it to the encoder's channel count. Asked for only when the
-    /// player turns on mic audio. None in a browser: Unity 6000.3 has no microphone there.
+    /// player turns on mic audio. While the microphone gives nothing (it takes a moment to begin, another app holds it,
+    /// earbuds take its place) this gives silence: the voice stays with the picture, and a file waits for no track.
+    /// None in a browser: Unity 6000.3 has no microphone there.
     /// </summary>
     public sealed class MicTap : IDisposable
     {
-        private const int ClipSeconds = 2;
-        private AudioClip _clip;
-        private string _device;
-        private int _readPos;
-
         public int SampleRate { get; private set; }
         public int Channels { get; private set; }
-        public bool Running => _clip != null;
 
         public static IEnumerator RequestPermission(Action<bool> done)
         {
@@ -50,47 +47,94 @@ namespace Roomfire.Recording
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         public bool Start(int sampleRate, int channels) => false;
-        public int Drain(float[] dst) => 0;
+        public void Arm() { }
+        public int Due() => 0;
+        public int Drain(float[] dst, int most) => 0;
         public void Dispose() { }
 #else
+        private const int ClipSeconds = 2;
+        private const float AskAgain = 3f; // seconds of nothing, after which the microphone is started anew
+
+        private readonly float[] _piece = new float[4096];
+        private AudioClip _clip;
+        private int _readPos;
+        private SoundClock _clock;
+        private double _since, _lastHeard;
+        private bool _heard;
+
         public bool Start(int sampleRate, int channels)
         {
             if (Microphone.devices.Length == 0) return false;
-            _device = null; // default device
             SampleRate = sampleRate;
             Channels = channels;
-            _clip = Microphone.Start(_device, true, ClipSeconds, sampleRate);
-            _readPos = 0;
+            _clock = new SoundClock(sampleRate, channels);
+            Listen();
             return _clip != null;
         }
 
-        /// <summary>Copies new mic samples into dst (interleaved, encoder layout). Returns samples written.</summary>
-        public int Drain(float[] dst)
+        private void Listen()
         {
-            if (_clip == null) return 0;
-            int pos = Microphone.GetPosition(_device);
-            if (pos < 0) return 0;
-            int total = _clip.samples;
-            int available = (pos - _readPos + total) % total;
-            int maxFrames = dst.Length / Channels;
-            int frames = Mathf.Min(available, maxFrames);
+            Dispose();
+            _clip = Microphone.Start(null, true, ClipSeconds, SampleRate); // the phone's own choice of microphone
+            _readPos = 0;
+            _heard = false;
+            _lastHeard = Time.realtimeSinceStartupAsDouble;
+        }
+
+        /// <summary>The recording begins now.</summary>
+        public void Arm()
+        {
+            _readPos = (_readPos + Waiting()) % ClipFrames;
+            _clock.Begin();
+            _since = Time.realtimeSinceStartupAsDouble;
+        }
+
+        private int ClipFrames => _clip != null ? Mathf.Max(1, _clip.samples) : 1;
+
+        private int Waiting() => _clip == null || !Microphone.IsRecording(null) ? 0
+            : (Mathf.Max(0, Microphone.GetPosition(null)) - _readPos + ClipFrames) % ClipFrames;
+
+        /// <summary>Samples to drain now, silence among them (see <see cref="SoundClock.Due"/>).</summary>
+        public int Due()
+        {
+            double now = Time.realtimeSinceStartupAsDouble;
+            int waiting = Waiting();
+            int due = _clock.Due(now - _since, (long)waiting * Channels, _heard ? RecordingFormat.SoundSlack : 0);
+            if (waiting > 0)
+            {
+                _heard = true;
+                _lastHeard = now;
+            }
+            else if (now - _lastHeard > AskAgain) Listen();
+            return due;
+        }
+
+        /// <summary>Copies up to dst.Length samples (interleaved, encoder layout), and at most <paramref name="most"/>, into dst. Returns the count copied.</summary>
+        public int Drain(float[] dst, int most)
+        {
+            int n = _clock.Silence(Math.Min(dst.Length, most));
+            if (n > 0)
+            {
+                Array.Clear(dst, 0, n);
+                return n;
+            }
+            int frames = Mathf.Min(Waiting(), Mathf.Min(Math.Min(dst.Length, most) / Channels, _piece.Length));
             if (frames <= 0) return 0;
 
             // GetData wraps around the looping clip, so one fixed-size read covers the wrap.
-            frames = Mathf.Min(frames, _piece.Length);
             _clip.GetData(_piece, _readPos);
-            _readPos = (_readPos + frames) % total;
-
+            _readPos = (_readPos + frames) % ClipFrames;
             for (int f = 0; f < frames; f++)
                 for (int c = 0; c < Channels; c++) dst[f * Channels + c] = _piece[f];
+            _clock.Gave(frames * Channels);
             return frames * Channels;
         }
 
-        private readonly float[] _piece = new float[4096];
-
         public void Dispose()
         {
-            if (_clip != null) Microphone.End(_device);
+            if (_clip == null) return;
+            Microphone.End(null);
+            UnityEngine.Object.Destroy(_clip);
             _clip = null;
         }
 #endif

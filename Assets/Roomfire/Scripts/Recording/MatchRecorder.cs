@@ -276,6 +276,7 @@ namespace Roomfire.Recording
                 yield break;
             }
             _audio.Arm();
+            _mic?.Arm();
             _startTime = _nextFrameTime = Time.realtimeSinceStartupAsDouble;
             IsRecording = true;
             ScreenOrientationPolicy.Hold(); // the match is one file: the screen keeps its side until it ends
@@ -351,7 +352,7 @@ namespace Roomfire.Recording
                 WritePcm(_chunk, n);
             }
             if (_mic != null)
-                while ((n = _mic.Drain(_chunk)) > 0) ClipEncoder.PushAudio(_micTrack, _chunk, n);
+                for (int left = _mic.Due(); (n = _mic.Drain(_chunk, left)) > 0; left -= n) ClipEncoder.PushAudio(_micTrack, _chunk, n);
         }
 
         private void WritePcm(float[] samples, int n)

@@ -67,10 +67,10 @@ namespace Roomfire.Core
         /// <paramref name="have"/> of them. Its place in the video is told by counting samples, so where some never came
         /// (a hold-up, sound that was off for a moment) all that follows would be too early.
         /// </summary>
-        public static long MissingSound(double seconds, int rate, int channels, long have)
+        public static long MissingSound(double seconds, int rate, int channels, long have, double slack = SoundSlack)
         {
             long missing = (long)(seconds * rate) * channels - have;
-            return missing > SoundSlack * rate * channels ? missing - missing % channels : 0;
+            return missing > slack * rate * channels ? missing - missing % channels : 0;
         }
 
         /// <summary>
