@@ -64,7 +64,7 @@ namespace Roomfire.Tests.Art
                 Eye.SetPositionAndRotation(new Vector3(0f, Eyes, 0f), Quaternion.identity);
                 yield return ARun();
                 yield return OpenARoom();
-                yield return FromTheLobby(GameModeKind.Domination, AShortMatch, "VICTORY");
+                yield return FromTheLobby(GameModeKind.TeamDeathmatch, AShortMatch, "VICTORY");
                 yield return EverybodyGoes();
                 yield return Wait(1f);
                 after[i] = Things();
@@ -115,7 +115,7 @@ namespace Roomfire.Tests.Art
             yield return At(RfMenu.Home);
         }
 
-        /// <summary>Both go down once, and a zone of ours ends it.</summary>
+        /// <summary>Both go down once, and then the friend again.</summary>
         private IEnumerator AShortMatch()
         {
             Meet(0.3f, 1.1f);
@@ -124,8 +124,8 @@ namespace Roomfire.Tests.Art
             yield return GoDown();
             Stand(Along(0.05f));
             yield return Until(() => _match.Local.Life == LifeState.Alive, 10f, "in their own ring and not back in");
-            Rules.ScoreLimit = 1;
-            Stand(World(_match.Layout.Zones[0]));
+            Rules.ScoreLimit = 2;
+            yield return TakeOut();
         }
 
         private IEnumerator EverybodyGoes()
