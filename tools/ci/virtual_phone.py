@@ -26,7 +26,9 @@ ACTIVITY = PACKAGE + "/com.unity3d.player.UnityPlayerGameActivity"
 WITHOUT_AR = ("--ez", "roomfire.without_ar", "true")  # StartedWith.WithoutAr
 STORE = os.environ.get("STORE") == "true"
 ONLY = os.environ.get("ONLY", "")  # a part of the walk: "clips", "away" or "name"
-SHEET, TYPES = "com.android.intentresolver", "com.google.android.inputmethod.latin"  # the phone's share sheet and its keyboard
+# The phone's own apps that come over the game: its share sheet, its keyboard, and the one that asks for the microphone.
+SHEET, TYPES = "com.android.intentresolver", "com.google.android.inputmethod.latin"
+ASKS = "com.google.android.permissioncontroller"
 STARTED = "Boot report after start-up"
 READY = "[ROOMFIRE] Rehearsed"  # everything that may appear in play was drawn once (DECISIONS 165)
 FATAL = re.compile(r"FATAL EXCEPTION|Fatal signal|CHECK failed|Force finishing activity|ANR in ")
@@ -115,7 +117,8 @@ def keyboard(wanted, most=90):
 def unhurried(which):
     """One of the phone's own apps gets all the time it needs, until the next one does. On this slow machine the phone closes
     them for being slow: the share sheet, and the game under it with it; in build #206 the keyboard, twice, before it was
-    drawn. It does not hurry an app that is set to be debugged."""
+    drawn; in build #210 the question for the microphone, and the game with it. It does not hurry an app that is set to be
+    debugged."""
     print("not hurried:", shell("am", "set-debug-app", "--persistent", which), shell("settings", "get", "global", "debug_app"), flush=True)
 
 
@@ -683,8 +686,9 @@ class Walk:
     def voice(self):
         """The full match is filmed with the player's voice as well. The phone asks for that as soon as it is chosen."""
         self.down(3)
+        unhurried(ASKS)
         press(*BOTH, self.sides)
-        asked = allowed()
+        asked = allowed(180)
         print("the phone asks for its microphone:", "yes, and it is allowed" if asked else "no", flush=True)
         if not asked:
             self.wrong.append("the voice is chosen, and the phone does not ask for its microphone")

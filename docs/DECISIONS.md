@@ -5138,7 +5138,8 @@ Format: date — decision — why.
      - All builds carry the room's picture, 8 MB (`CiBuild.Room`). The engine tests load it themselves.
      - In the first whole walk with it on the virtual Android phone, the keyboard was gone twice before it was drawn. The
        room is not why (`[phone-test name]` types a name before and after it): Android closed the keyboard's own app for
-       being slow with a job in the background. The walk gives that app the time it needs now, as it does the share sheet's,
+       being slow with a job in the background. The walk gives that app the time it needs now, as it does the share sheet's
+       and the one's that asks for the microphone (closed the same way in build #210, and the game under it with it),
        presses a second time, and prints what the phone's log says of its keyboard.
      - Phones without AR, and people who refuse the camera, can play now, and are told so. Google Play still lists the app
        for phones with AR only; whether to open it to the others can wait until the game is in the store.
