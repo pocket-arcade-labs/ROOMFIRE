@@ -5136,5 +5136,8 @@ Format: date — decision — why.
      - The finger turns the player, not the motion of the phone: it is for playing in a chair.
      - Clips and recaps work there as elsewhere. People are not looked for in the picture: there are none.
      - All builds carry the room's picture, 8 MB (`CiBuild.Room`). The engine tests load it themselves.
+     - In the first whole walk with it on the virtual Android phone, that phone twice put its keyboard away before it had
+       drawn it. `[phone-test name]` types a name before and after the virtual room: it came all four times, so the room is
+       not why. The walk presses a second time now, and prints what the phone's log says of its keyboard.
      - Phones without AR, and people who refuse the camera, can play now, and are told so. Google Play still lists the app
        for phones with AR only; whether to open it to the others can wait until the game is in the store.
