@@ -5004,3 +5004,15 @@ Format: date — decision — why.
      - A tag of one's own side brings no point; whoever picks it up hears it.
      - Between two rounds the line says ROUND 1 WON or LOST instead of IS OVER.
      - `EveryModeTests` listens on the host's phone.
+
+196. **2026-12-25 — A Breacher is hit where it is seen.** One of the 98 engine tests failed for the first time: sixteen pellets
+     did not take a Breacher's head off. Two causes.
+     - The test aimed at the middle of the head's box, which counts a thin aerial: a third of the pellets went over the head.
+       It aims at the middle of what shows now.
+     - Measured along the way, by calculation from the model: shots are tested against one capsule from the days of the
+       placeholder. Standing, 7% of what shows of a Breacher lay outside it; in its blow, when it is a metre from the
+       player, 20%, and 70% of the ram. Those shots did nothing.
+     - The head, the front armour, both arms, the ram and the feet have boxes of their own, on the parts that move, so they
+       lean and strike with them, and go when the part is shot off. The capsule stays: a near miss counts, as before (2% more
+       air in the whole shape). The Skitter's box and the Warden's sphere miss 2% and nothing.
+     - `DroneSnapshotTests` shoots at all that shows of it, drawn back and in its blow, and fires the game's own gun at the ram.

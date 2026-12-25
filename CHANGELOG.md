@@ -299,6 +299,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- Shots no longer pass through a Breacher's ram, shield, feet or head. They leaned out of the shape that takes the hits,
+  most of all while it strikes.
 - Room Scan no longer shows a player whose phone has lost the room at a place where they are not any more.
 - Room Scan also points at the enemies who are not in the picture: an arrow for each on the side to turn to.
 - Search and Destroy: A and B are near whoever defends the round, also when the sides have changed.

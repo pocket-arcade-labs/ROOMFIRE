@@ -66,6 +66,8 @@ namespace Roomfire.Enemies
             public float Holds;
             public float Taken;
             public bool Off;
+            /// <summary>A collider of its own, for a part that moves out of the drone's: shots would pass through what the player sees.</summary>
+            public BoxCollider Box;
         }
 
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor"), BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -169,6 +171,7 @@ namespace Roomfire.Enemies
                     _armL = Named("ArmL");
                     _headPart.Holds = 130f;
                     _armL.Holds = 170f;
+                    foreach (var p in new[] { _headPart, _armour, _armL, _armR, _ram, _foot[0], _foot[1] }) p.Box = Solid(p);
                     _gait = new Gait(soles, new[] { 0f, 0.5f }, 0.62f, 0.40f, 0.085f, 0.17f, 0.75f);
                     break;
                 }
@@ -179,6 +182,14 @@ namespace Roomfire.Enemies
         {
             foreach (var p in _parts) if (p.Name == name) return p;
             return null;
+        }
+
+        private static BoxCollider Solid(Part p)
+        {
+            var box = p.T.gameObject.AddComponent<BoxCollider>();
+            box.center = p.Bounds.center;
+            box.size = p.Bounds.size;
+            return box;
         }
 
         /// <summary>The gun's mouth in the world; the drone fires from what the player sees.</summary>
@@ -207,6 +218,7 @@ namespace Roomfire.Enemies
                 p.Off = false;
                 p.Taken = 0f;
                 p.Renderer.enabled = true;
+                if (p.Box != null) p.Box.enabled = true;
                 p.T.localPosition = p.Rest;
                 p.T.localRotation = Quaternion.identity;
             }
@@ -534,6 +546,7 @@ namespace Roomfire.Enemies
         {
             p.Off = true;
             p.Renderer.enabled = false;
+            if (p.Box != null) p.Box.enabled = false;
             var marks = Roomfire.Weapons.ImpactDecals.Instance;
             if (marks != null) marks.Move(p.T, piece);
         }

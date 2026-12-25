@@ -205,10 +205,11 @@ namespace Roomfire.Weapons
             Fired?.Invoke(ev);
         }
 
+        /// <summary>A drone's arm or head has a collider of its own; the drone stands above it.</summary>
         private static bool TryParentHittable(Collider c, out IHittable target)
         {
-            var rb = c.attachedRigidbody;
-            if (rb != null && rb.TryGetComponent(out target)) return true;
+            for (Transform t = c.transform.parent; t != null; t = t.parent)
+                if (t.TryGetComponent(out target)) return true;
             target = null;
             return false;
         }

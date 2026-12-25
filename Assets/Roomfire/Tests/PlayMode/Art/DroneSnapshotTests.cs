@@ -12,7 +12,8 @@ namespace Roomfire.Tests.Art
     /// <summary>
     /// The drones as the game draws them: walking in, a Breacher's wind-up and blow, a shotgun tearing its
     /// head off, and the wreckage on the floor. Checked: the materials come from the project setup, the
-    /// pictures are not blank, a destroyed drone is in pieces and the pieces rest on the floor.
+    /// pictures are not blank, a shot hits what shows of a Breacher also while it strikes, a destroyed drone
+    /// is in pieces and the pieces rest on the floor.
     /// </summary>
     public sealed class DroneSnapshotTests : ArtScene
     {
@@ -46,14 +47,17 @@ namespace Roomfire.Tests.Art
             for (float t = 0f; t < 12f && Flat(breacher.transform.position - Eye.transform.position) > 1.05f; t += Step) yield return null;
             yield return Run(0.6f);
             Capture("drones_3_windup.png");
+            HitWhereItShows(breacher, "drawing back");
             yield return Run(0.3f);
             Capture("drones_4_blow.png");
+            HitWhereItShows(breacher, "in its blow");
+            yield return GunAtTheRam(breacher);
 
             // Two close shotgun blasts at the head, then the rest of its health.
             var head = Part(breacher, "Head");
             for (int shot = 0; shot < 2; shot++)
             {
-                for (int p = 0; p < 8; p++) Shoot(breacher, head.GetComponent<MeshRenderer>().bounds.center + Random.insideUnitSphere * 0.03f, 13f);
+                for (int p = 0; p < 8; p++) Shoot(breacher, Middle(head) + Random.insideUnitSphere * 0.03f, 13f);
                 yield return Run(0.1f);
             }
             Assert.IsFalse(head.GetComponent<MeshRenderer>().enabled, "sixteen pellets from a metre did not take the head off");
@@ -94,11 +98,72 @@ namespace Roomfire.Tests.Art
         private void Shoot(Enemy e, Vector3 at, float damage)
         {
             Vector3 from = Eye.transform.position, dir = (at - from).normalized;
-            if (!e.GetComponent<Collider>().Raycast(new Ray(from, dir), out RaycastHit hit, 10f)) return;
+            Physics.SyncTransforms();
+            if (!Meets(e, new Ray(from, dir), out RaycastHit hit)) return;
             e.OnHit(new HitInfo { WeaponId = WeaponCatalog.BastionShotgun, Point = hit.point, Normal = hit.normal, Direction = dir, Distance = hit.distance, Damage = damage, Pellets = 1 });
         }
 
+        private static bool Meets(Enemy e, Ray ray, out RaycastHit hit) =>
+            Physics.Raycast(ray, out hit, 10f, 1 << Layers.Enemy, QueryTriggerInteraction.Ignore) && hit.collider.transform.IsChildOf(e.transform);
+
+        /// <summary>Shots from the eye all over the drone: every one that would strike what is drawn of it must count.</summary>
+        private void HitWhereItShows(Enemy e, string when)
+        {
+            Physics.SyncTransforms();
+            var parts = e.transform.GetChild(0).GetComponentsInChildren<MeshFilter>();
+            Vector3 from = Eye.transform.position, middle = e.transform.position;
+            Vector3 right = Vector3.Cross(Vector3.up, middle - from).normalized;
+            int shown = 0, hit = 0;
+            for (float up = -0.9f; up < 1.2f; up += 0.04f)
+                for (float side = -1.2f; side < 1.2f; side += 0.04f)
+                {
+                    var ray = new Ray(from, middle + right * side + Vector3.up * up - from);
+                    bool shows = false;
+                    foreach (var p in parts)
+                    {
+                        Vector3 o = p.transform.InverseTransformPoint(ray.origin), d = p.transform.InverseTransformDirection(ray.direction);
+                        if (MeshTrace.For(p.sharedMesh).Raycast(o, d, 10f, out _, out _)) { shows = true; break; }
+                    }
+                    if (!shows) continue;
+                    shown++;
+                    if (Meets(e, ray, out _)) hit++;
+                }
+            Debug.Log($"[drones] {e.Definition.DisplayName} {when}: {hit} of {shown} shots at what shows of it hit");
+            Assert.Greater(shown, 300, "the drone is not in view");
+            Assert.GreaterOrEqual(hit, shown * 0.98f, when + ", shots pass through what the player sees");
+        }
+
+        /// <summary>One round of the game's own gun at the ram, which reaches out of the drone's body.</summary>
+        private IEnumerator GunAtTheRam(Enemy e)
+        {
+            Quaternion look = Eye.transform.rotation;
+            var ram = Part(e, "RamHead");
+            Eye.transform.LookAt(ram.GetComponent<MeshRenderer>().bounds.center);
+            var gun = Eye.gameObject.AddComponent<WeaponController>();
+            var input = new PlayerInputState { FireHeld = true };
+            Collider struck = null;
+            gun.Fired += shot => struck = shot.HitCollider;
+            gun.Init(Eye, input, Keep(WeaponDefinition.CreateRuntimeDefault(WeaponCatalog.CorvinRifle)));
+            float before = e.Health;
+            for (int i = 0; i < 5 && struck == null; i++) yield return null;
+            Object.Destroy(gun);
+            Eye.transform.rotation = look;
+            Assert.IsNotNull(struck, "the gun did not fire or hit nothing");
+            Assert.AreSame(ram, struck.transform, "the ram did not take the shot");
+            Assert.Less(e.Health, before, "a hit on the ram does the drone no harm");
+        }
+
         private static Transform Part(Enemy e, string name) => e.transform.GetChild(0).Find(name);
+
+        /// <summary>The middle of what shows of a part; its box would count a thin aerial like the rest.</summary>
+        private static Vector3 Middle(Transform part)
+        {
+            var points = part.GetComponent<MeshFilter>().sharedMesh.vertices;
+            var sum = Vector3.zero;
+            foreach (var p in points) sum += p;
+            return part.TransformPoint(sum / points.Length);
+        }
+
         private static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
     }
 }
