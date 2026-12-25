@@ -41,6 +41,7 @@ LEADS = 0.02  # a press that changes less of the screen leads nowhere
 START = 420  # seconds: it needs about 260 here, most of them for the shaders
 MOVING = 20  # seconds for the answer to a press in play, where nothing ever stands still
 WALKS = 6  # seconds of a thumb on the move stick: a few steps, at a frame in one or two seconds
+WALKED = 0.15  # some steps change more than half of the screen, the weapon of somebody who stands there a few hundredths
 # What the game says about its own work, and the engine about the microphone.
 TOLD = re.compile(r"\[ROOMFIRE\] (Rehearsed|Picture at|Video|Recap|The microphone)|Starting microphone failed")
 
@@ -471,7 +472,7 @@ class Walk:
         share = changed(before, self.last)
         print(f"a thumb on the move stick: {share:.1%} of the screen changed", flush=True)
         self.show("virtual_walked")
-        if share < LEADS:
+        if share < WALKED:
             self.wrong.append("a thumb on the move stick does not walk")
         for step in REAL:
             self.go(*step)

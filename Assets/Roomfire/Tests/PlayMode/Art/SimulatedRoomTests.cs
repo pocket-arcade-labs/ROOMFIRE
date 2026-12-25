@@ -60,6 +60,8 @@ namespace Roomfire.Tests.Art
 
         // ------------------------------------------------------------------ the simulated phone and room
 
+        private const int RoomLayer = 24;
+
         protected override IEnumerator Before()
         {
             _model = Room();
@@ -75,7 +77,7 @@ namespace Roomfire.Tests.Art
             Set(rules, "m_EnvironmentScanParams", look);
             // The layer it takes for the room by itself is that of the weapon in the hands: the room would be drawn once more
             // over everything that stands in it, and its lamp would shine on the weapon.
-            Set(rules, "m_EnvironmentLayer", 24);
+            Set(rules, "m_EnvironmentLayer", RoomLayer);
 
             // The package does this itself only in a project that has its loader switched on for the editor.
             InputSystem.RegisterLayout<HandheldARInputDevice>(matches: new InputDeviceMatcher()
@@ -559,6 +561,7 @@ namespace Roomfire.Tests.Art
             yield return Until(() => !_root.Rehearsal.Running, 30f, "the rehearsal does not end");
             Assert.IsFalse(rig.SessionStarted, "the camera is still on");
             Assert.IsNotNull(rig.Look, "nobody can turn");
+            rig.WorldCamera.cullingMask &= ~(1 << RoomLayer); // the simulation shows its room to the game's own camera when it stops
             Assert.AreEqual(PhotoRoom.LensHeight, Eye.position.y - scan.FloorY, 0.01f, "the player does not stand on the floor");
             foreach (var found in rig.Origin.TrackablesParent.GetComponentsInChildren<ARPlane>(true))
                 Assert.IsFalse(found.gameObject.activeInHierarchy, "a wall of the real room is still there");
