@@ -5106,7 +5106,8 @@ Format: date — decision — why.
        mouse only turns; a computer walks with WASD or the arrows, and shows the stick once a finger touches it.
      - 1.9 m/s, against a Skitter's 1.6, the way the player looks. That used to be the way the finger had turned them,
        which was wrong on a phone whose own motion turns the view.
-     - Nobody walks while something lies over the play screen, or nearer than 0.7 m to a wall.
+     - Nobody walks while something lies over the play screen, or nearer than 0.7 m to a wall. Every run begins in the
+       middle of the room, not where the last one ended.
      - So far everybody saw the photographed room from its middle. From the edges of the floor it holds, but for the end of
        the kitchen's wall beside the stairs, whose foot lay flat on the floor. It has a body of its own now (`PhotoRoom`).
        Its far side runs along the lens's line of sight, so the stairs go on there and no gap shows.

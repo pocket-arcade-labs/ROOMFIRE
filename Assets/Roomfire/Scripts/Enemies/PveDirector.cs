@@ -144,6 +144,7 @@ namespace Roomfire.Enemies
             ClearField();
             _ctx.Fx.Clear();
             _over = false;
+            _scanner.StandInTheMiddle();
             _hud.ShowPlaying();
             BeginRun();
         }

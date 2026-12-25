@@ -246,11 +246,18 @@ namespace Roomfire.CameraRig
             if (plane.TryGetComponent(out MeshRenderer r)) r.forceRenderingOff = !visible;
         }
 
+        /// <summary>Where there is no camera, a run does not begin where the last one ended, which may be with the nose at a wall.</summary>
+        public void StandInTheMiddle()
+        {
+            if (PhotoRoom.Picture != null && _rig.Look != null) _rig.Look.Home();
+        }
+
         private void BuildVirtualRoom()
         {
             var cam = _rig.WorldCamera.transform;
             if (PhotoRoom.Picture != null)
             {
+                StandInTheMiddle();
                 FloorY = cam.parent.position.y; // the look control counts its height from there
                 HasFloor = true;
                 if (_virtualRoom == null) _virtualRoom = PhotoRoom.Build(transform, FloorY);

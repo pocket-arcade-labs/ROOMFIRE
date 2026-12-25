@@ -29,11 +29,16 @@ namespace Roomfire.CameraRig
         private bool _free = true;
         private Vector3 _pace; // m/s
 
-        private void Start()
+        private void Start() => Home();
+
+        /// <summary>Back to where everybody starts, in the middle of the room.</summary>
+        public void Home()
         {
             bool photographed = PhotoRoom.Picture != null;
             transform.localPosition = new Vector3(0f, photographed ? PhotoRoom.LensHeight : StandingEyes, 0f);
-            if (photographed) _pitch = HeldTilt;
+            _yaw = 0f;
+            _pitch = photographed ? HeldTilt : 0f;
+            _pace = Vector3.zero;
         }
 
         /// <summary>A finger or the mouse was drawn over the screen so far, in panel units: the view goes the same way.</summary>

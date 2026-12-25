@@ -447,6 +447,13 @@ namespace Roomfire.Tests.Art
                 yield return OffTheWalls(0.5f);
                 Picture(i == 0 ? "browser_3_wall_end_right.png" : "browser_3_wall_end_left.png");
             }
+
+            // The next time everybody starts in the middle again.
+            yield return LeaveByMenu();
+            yield return At(RfMenu.Home);
+            yield return Press(Labelled("home.cam"), "CAM MODE");
+            yield return InPlay();
+            Assert.Less(Vector3.Distance(Eye.localPosition, new Vector3(0f, PhotoRoom.LensHeight, 0f)), 0.001f, "it begins where the last one ended");
             NoFaults();
         }
     }

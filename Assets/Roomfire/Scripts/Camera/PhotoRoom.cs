@@ -35,7 +35,7 @@ namespace Roomfire.CameraRig
         /// </summary>
         private static readonly Vector2[] WallEnd =
         {
-            new Vector2(-1.106f, -Kitchen), new Vector2(-1.106f, EndsAt), new Vector2(-1.385f, EndsAt), new Vector2(-1.385f * Kitchen / -EndsAt, -Kitchen),
+            new Vector2(-1.106f, -Kitchen), new Vector2(-1.106f, EndsAt), new Vector2(-1.355f, EndsAt), new Vector2(-1.355f * Kitchen / -EndsAt, -Kitchen),
         };
         private const float EndsAt = -1.935f, ClearOfEnd = 0.5f;
 

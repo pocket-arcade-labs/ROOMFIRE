@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>ROOMFIRE בדפדפן</title>
-<meta name="claude:search" content="The ROOMFIRE mobile shooter running in the browser, in Hebrew. A photographed living room stands in for the phone camera's picture; look around with a finger, the mouse or the phone itself, fire six weapons, and hold off drones that break through the walls in Defend the room, or film freely in Cam mode. A first-person arcade shooter, nothing to install.">
+<meta name="claude:search" content="The ROOMFIRE mobile shooter running in the browser, in Hebrew. A photographed living room stands in for the phone camera's picture; walk and look around with two thumbs, with keys and mouse or with the phone itself, fire six weapons, and hold off drones that break through the walls in Defend the room, or film freely in Cam mode. A first-person arcade shooter, nothing to install.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700&display=swap">
 <style>
@@ -49,7 +49,7 @@ const megabytes = n => Math.round(n / 1e6);
 let turned = false, got = 0, failed = false, game = null;
 
 $('how').textContent = (touch
-  ? (innerHeight > innerWidth ? 'המשחק נפתח לרוחב, אז מסובבים את הטלפון. ' : '') + 'אצבע בצד שמאל הולכת בחדר, אצבע בצד ימין מסתכלת, ולוחצים FIRE כדי לירות. '
+  ? (innerHeight > innerWidth ? 'המשחק נפתח לרוחב, אז מסובבים את הטלפון. ' : '') + 'אגודל שמאל הולך בחדר, אגודל ימין מסתכל סביב, וכפתור FIRE יורה. '
   : 'גוררים עם העכבר כדי להסתכל. הולכים בחדר עם WASD או עם החיצים. רווח יורה, F מכוון, R טוען. ')
   + `ההורדה היא ${megabytes(total)} מגה-בייט, עדיף ברשת אלחוטית.`;
 
