@@ -8,8 +8,8 @@ in a normally lit room. Record device, OS version and build number.
       app's storage does not grow. "Record": REC stands beside the mode's name from GO
       to the results.
 - [ ] Settings > Keep the full match turns creator mode on; screen and sound for it
-      appear under it. With the voice, the phone asks for the microphone at the next
-      match, and a refusal still records the game's sound.
+      appear under it. The phone asks for the microphone as soon as the voice is chosen;
+      after a refusal the choice is back at GAME, and a line says what to allow.
 - [ ] iPhone, with the voice: the game still plays through the loudspeaker, as loud as
       without it, not through the speaker at the ear.
 - [ ] After three matches and a restart of the app its storage is back to where it was.

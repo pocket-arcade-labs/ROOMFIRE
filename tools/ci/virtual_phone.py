@@ -93,6 +93,26 @@ def keyboard(wanted, most=60):
     return True
 
 
+def allowed(most=60):
+    """The phone asks whether the game may use something, and a finger says: while it is open. False when nothing is asked."""
+    t0 = time.time()
+    while time.time() - t0 < most:
+        shell("uiautomator", "dump", "--windows", "/data/local/tmp/asks.xml")
+        for node in re.findall(r"<node [^>]*>", read("/data/local/tmp/asks.xml").decode("utf-8", "replace")):
+            at = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+            if "permission_allow_foreground_only_button" in node and at:
+                x0, y0, x1, y1 = map(int, at.groups())
+                shell("input", "tap", str((x0 + x1) // 2), str((y0 + y1) // 2))
+                return True
+        time.sleep(3)
+    return False
+
+
+def sounds(video):
+    """How many sounds a video has beside its picture: the game's, and the player's voice."""
+    return len(re.findall(rb"hdlr.{8}soun", video, re.S))
+
+
 def typed(text, close):
     """Types on the keys the keyboard shows, as a finger does, in place of what stands in the field, and closes it with its
     own key or with the phone's Back. Says how it went."""
@@ -321,7 +341,7 @@ FULL = [
     ("START NOW", 0.757, 0.849, "defend_full"),
 ]
 RESUME = ("RESUME", 0.870, 0.868, None)
-NAME = (0.807, 0.233)
+NAME, BOTH = (0.807, 0.233), (0.930, 0.688)
 LEFT = [
     ("LEAVE", 0.230, 0.382, "defend_full_leave"),
     ("LEAVE", 0.600, 0.590, "home_last"),
@@ -331,6 +351,7 @@ SAVE, MORE, VERTICAL, FACES = (0.742, 0.637), (0.907, 0.637), (0.742, 0.473), (0
 
 
 class Walk:
+    SOUNDS = 2
     """Goes from screen to screen; what is wrong is kept, so that every picture is taken all the same."""
 
     def __init__(self, pid):
@@ -499,11 +520,13 @@ class Walk:
             time.sleep(5)
             data = read(path)
         done = b"moov" in data
-        print(f"the {what}: {'made' if done else 'not made'} after {time.time() - t0:.0f} s, {len(data)} bytes", flush=True)
+        print(f"the {what}: {'made' if done else 'not made'} after {time.time() - t0:.0f} s, {len(data)} bytes, "
+              f"sounds: {sounds(data)}", flush=True)
         if done and name and len(data) < 16e6:
             give(name, data)
         if not done:
             self.wrong.append(f"no {what} was made")
+        return sounds(data)
 
     def new_colours(self):
         """The phone takes other colours, as it does with a new wallpaper. Android closes the screen of every app that
@@ -535,11 +558,11 @@ class Walk:
         self.made("recap", files[0], 2400, "phone_recap.mp4")
         self.go("WATCH RECAP", *RECAP, "recap")
 
-    def down(self):
+    def down(self, times=6):
         """To the end of the list on the screen. A quick swipe is one touch to a phone that draws a picture a second, so
         these are slow ones; and there are more than it takes, as a touch can get lost."""
         w, h = size()
-        for _ in range(6):
+        for _ in range(times):
             shell("input", "swipe", str(w // 2), str(int(h * 0.8)), str(w // 2), str(int(h * 0.25)), "4000")
             time.sleep(3)
         time.sleep(5)
@@ -548,6 +571,19 @@ class Walk:
         if changed(self.last, now) < LEADS:
             self.wrong.append("the list does not move")
         self.last = now
+
+    def voice(self):
+        """The full match is filmed with the player's voice as well. The phone asks for that as soon as it is chosen."""
+        self.down(3)
+        press(*BOTH, self.sides)
+        asked = allowed()
+        print("the phone asks for its microphone:", "yes, and it is allowed" if asked else "no", flush=True)
+        if not asked:
+            self.wrong.append("the voice is chosen, and the phone does not ask for its microphone")
+        time.sleep(8)
+        self.last = look()
+        self.show("settings_voice")
+        alive(self.pid, "after the question for the microphone")
 
     def away(self, part, shown, name=None):
         """A call comes in the middle of a run, or the player looks at another app. What was filmed until then is a whole
@@ -566,12 +602,15 @@ class Walk:
         alive(self.pid, "after a call")
 
     def whole_match(self, full=FULL, left=LEFT):
-        """With KEEP THE FULL MATCH a run is one video, also one that two calls cut in three and that the player leaves. The
-        drones do not wait while this looks at pictures: a minute and a half in play, and the run is over."""
+        """With KEEP THE FULL MATCH a run is one video, with the player's voice beside the game's sound, also one that two
+        calls cut in three and that the player leaves. The drones do not wait while this looks at pictures: a minute and a
+        half in play, and the run is over."""
         root()
         self.down()
         for step in full:
             self.go(*step)
+            if step[-1] == "settings_full":
+                self.voice()
         press(*FIRE, self.sides, held=3000)
         time.sleep(3)
         self.away(0, "defend_full_back", "phone_match_cut.mp4")
@@ -586,7 +625,9 @@ class Walk:
         parts = [f for f in videos("ROOMFIRE_match*.mp4") if not f.endswith(whole)]
         print("the match was filmed in", parts, flush=True)
         if len(parts) == 3:
-            self.made("whole match", os.path.dirname(parts[0]) + whole, 120, "phone_match.mp4")
+            heard = self.made("whole match", os.path.dirname(parts[0]) + whole, 120, "phone_match.mp4")
+            if heard < self.SOUNDS:
+                self.wrong.append("the player's voice is not in the video of the whole match")
         else:
             self.wrong.append(f"the match was filmed in {len(parts)} parts, not before, between and after two calls")
 

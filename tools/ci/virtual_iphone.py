@@ -88,7 +88,8 @@ class IPhone:
 
     def mine(self):
         """From here on virtual_phone.py means this phone."""
-        for name in ("look", "picture", "press", "hole", "alive", "log", "root", "read", "videos", "leave", "back", "keyboard", "typed"):
+        for name in ("look", "picture", "press", "hole", "alive", "log", "root", "read", "videos", "leave", "back", "keyboard",
+                     "typed", "allowed"):
             setattr(phone, name, getattr(self, name))
 
     def start(self, **given):
@@ -186,6 +187,11 @@ class IPhone:
         with open(path, "rb") as f:
             return f.read()
 
+    def allowed(self):
+        said = self.finger.do("answer", 60, "Allow", "OK", most=180)
+        print(said, flush=True)
+        return said.startswith(("Allow", "OK"))
+
     def videos(self, name="ROOMFIRE_*.mp4"):
         """The game's own videos on the phone."""
         return sorted(glob.glob(os.path.join(simctl("get_app_container", self.udid, phone.PACKAGE, "data"), "**", name), recursive=True))
@@ -198,6 +204,7 @@ class IPhone:
 
 class Walk(phone.Walk):
     CLOSES = ("done",)
+    SOUNDS = 1  # it listens with the Mac's microphone, and a Mac in the cloud may have none
 
     def __init__(self, iphone):
         self.iphone = iphone
@@ -215,7 +222,7 @@ class Walk(phone.Walk):
         super().go(what, x, y, to)
 
     def made(self, what, path, most, name):
-        super().made(what, path, most, name and name.replace("phone", self.iphone.name, 1))
+        return super().made(what, path, most, name and name.replace("phone", self.iphone.name, 1))
 
     def answer(self, what, seconds=150):
         """The phone asks before the game may have something: at once, unless a second phone keeps the Mac busy."""
@@ -261,9 +268,9 @@ class Walk(phone.Walk):
                 self.wrong.append("the share sheet does not close")
         phone.alive(self.pid, "after the share sheet")
 
-    def down(self):
+    def down(self, times=3):
         """To the end of the list on the screen."""
-        for _ in range(3):
+        for _ in range(times):
             self.iphone.finger.do("drag", 0.5, 0.75, 0.5, 0.25)
         time.sleep(5)
         now = phone.look()

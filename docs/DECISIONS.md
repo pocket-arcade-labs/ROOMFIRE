@@ -5043,3 +5043,11 @@ Format: date — decision — why.
        charges let go when no finger is on the glass, and a tap within one frame is a shot.
      - The walks' finger moves a little before it goes up. `[phone-test away]` and `[iphone-test away]` walk only through the
        name and a run with the calls (20 minutes).
+
+198. **2026-12-25 — The phone asks for its microphone in the settings, and the walks film with the voice.** With SOUND IN THE
+     FULL MATCH on VOICE or BOTH the phone asked when the next match was filmed, that is in its first seconds. On Android
+     that question stops the game, and with it everybody's match when the phone is the host. It comes now when the voice is
+     chosen. After a refusal the choice goes back to GAME, and a line says where to allow it.
+     - Both walks choose BOTH before the run with two calls and answer the phone. The Android one wants two sounds beside
+       the picture in the joined video: no phone's own encoder had made such a file before. The iPhone one says how many
+       there are, since a Mac in the cloud may have no microphone to listen with.

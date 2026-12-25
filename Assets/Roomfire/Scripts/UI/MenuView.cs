@@ -67,11 +67,24 @@ namespace Roomfire.UI
             if (s.RecordMatches >= 0) RecordingSettings.RecordMatches = s.RecordMatches == 1;
             RecordingSettings.CreatorMode = s.FullMatch;
             RecordingSettings.Hud = (HudCapture)s.FullMatchScreen;
-            RecordingSettings.Audio = (CreatorAudio)s.FullMatchSound;
+            var sound = (CreatorAudio)s.FullMatchSound;
+            if (sound != CreatorAudio.Game && RecordingSettings.Audio == CreatorAudio.Game)
+                StartCoroutine(MicTap.RequestPermission(TakeMicrophone));
+            RecordingSettings.Audio = sound;
             AudioListener.volume = s.Volume;
             Haptics.Enabled = s.Haptics;
             if (AccessibilitySettings.ReduceFlashing != s.ReduceFlashing) AccessibilitySettings.ReduceFlashing = s.ReduceFlashing;
             if ((int)ColorScheme.Preset != s.Palette) ColorScheme.SetPreset((ColorPreset)s.Palette);
+        }
+
+        // The phone asks for its microphone when the voice is chosen, and not over the first seconds of a match.
+        private void TakeMicrophone(bool allowed)
+        {
+            if (allowed) return;
+            Menu.State.FullMatchSound = (int)CreatorAudio.Game;
+            RecordingSettings.Audio = CreatorAudio.Game;
+            Menu.Refresh();
+            Menu.Toast(RfStrings.Get("settings.sound_no"));
         }
 
         /// <summary>Shows a menu screen; false when the menus are not available and the caller's own screen should show.</summary>

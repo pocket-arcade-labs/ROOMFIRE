@@ -184,6 +184,7 @@ settings.screen_options = Everything|Clean
 settings.sound = Sound in the full match
 settings.sound_text = Your voice needs the microphone, which also hears others near you.
 settings.sound_options = Game|Voice|Both
+settings.sound_no = Allow the microphone in the phone's settings first
 settings.licences = Privacy and licences
 settings.version = Version {0}. The privacy policy, fonts and libraries.
 

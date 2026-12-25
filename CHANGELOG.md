@@ -299,6 +299,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- The phone asks for its microphone when you choose your voice for the full match. The question came over the first seconds
+  of the next match, and stopped that phone's game until it was answered.
 - One press counts once. On a phone a finger that moved the least bit was taken for two presses: AIM went on and off again,
   the red button of Cam Mode started a clip and stopped it, a number in the menus went up by two.
 - Your name can be typed on a phone: the keyboard closed as soon as it opened. The name also stays when Android's Back
