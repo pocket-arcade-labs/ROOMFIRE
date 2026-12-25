@@ -5143,3 +5143,13 @@ Format: date — decision — why.
        presses a second time, and prints what the phone's log says of its keyboard.
      - Phones without AR, and people who refuse the camera, can play now, and are told so. Google Play still lists the app
        for phones with AR only; whether to open it to the others can wait until the game is in the store.
+
+207. **2026-12-25 — A press on a marked field asks for the phone's keyboard again.** On a slower machine the virtual Android
+     phone cancelled the game's one request for its keyboard and put it away. The name's field stayed marked, with no keys to
+     type on, and three more presses on it did nothing: the engine asks for the keyboard when a field gets the focus, and
+     never again while it has it. A player with a slow or busy phone would have had to press beside the field first.
+     - Every press on a field that has the focus asks Android for its keyboard once more, as each press on Android's own text
+       fields does (`RoomfireKeyboard`, `RfField.AskAgain`). While the keyboard is there, that changes nothing.
+     - Nothing of the kind was seen on the virtual iPhone, and nothing is changed there.
+     - An engine test counts the presses that ask. The walk on the virtual Android phone presses the field once more while the
+       keyboard is there, and reads in the phone's own list that it was asked for and that the keyboard stayed.

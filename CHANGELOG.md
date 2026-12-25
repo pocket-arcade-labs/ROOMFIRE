@@ -304,6 +304,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- On an Android phone that was slow with its keyboard, the field of your name stayed marked and could not be typed in. A
+  second press brings the keyboard now.
 - A match filmed with your voice: after a call your voice is back in the film also when the phone still holds the microphone
   as you return. It was missing from there to the end of the match.
 - On a phone that is nearly full the film of a match ends in time, is kept and becomes the recap, and a line says so. All of

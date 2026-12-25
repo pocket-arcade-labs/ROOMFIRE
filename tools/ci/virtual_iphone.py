@@ -90,7 +90,7 @@ class IPhone:
     def mine(self):
         """From here on virtual_phone.py means this phone."""
         for name in ("look", "picture", "press", "thumb", "hole", "alive", "log", "root", "read", "videos", "leave", "back", "clock",
-                     "keyboard", "why_no_keys", "typed", "allowed"):
+                     "keyboard", "why_no_keys", "asked", "typed", "allowed", "unhurried"):
             setattr(phone, name, getattr(self, name))
 
     def start(self, **given):
@@ -172,6 +172,12 @@ class IPhone:
     def why_no_keys(self, _):
         print("what is on the screen:\n" + self.finger.do("parts")[:3000], flush=True)
 
+    def asked(self):
+        return time.time()  # an iPhone keeps no list of that; the press must leave the keyboard where it is
+
+    def unhurried(self, _):
+        """This phone was never seen to close one of its own apps for being slow."""
+
     def keyboard(self, wanted, most=60):
         t0 = time.time()
         while (self.finger.do("keyboard") == "up") != wanted:
@@ -202,8 +208,8 @@ class IPhone:
         with open(path, "rb") as f:
             return f.read()
 
-    def allowed(self):
-        said = self.finger.do("answer", 60, "Allow", "OK", most=180)
+    def allowed(self, most=180):
+        said = self.finger.do("answer", 60, "Allow", "OK", most=most)
         print(said, flush=True)
         return said.startswith(("Allow", "OK"))
 

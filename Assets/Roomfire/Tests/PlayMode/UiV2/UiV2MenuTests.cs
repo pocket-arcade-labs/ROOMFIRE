@@ -562,8 +562,8 @@ namespace Roomfire.Tests.UiV2
         }
 
         /// <summary>
-        /// A finger on the name opens its field, for the phone's keyboard. The game takes the name as the field shows it: without
-        /// what the letters of the game can not draw.
+        /// A finger on the name opens its field, for the phone's keyboard, and the next finger asks for that keyboard again. The
+        /// game takes the name as the field shows it: without what the letters of the game can not draw.
         /// </summary>
         [UnityTest]
         public IEnumerator ANameIsTakenAsItsFieldShowsIt()
@@ -572,9 +572,17 @@ namespace Roomfire.Tests.UiV2
             _menu.Show(RfMenu.Friends);
             yield return Settle();
             var field = _menu.Shell.Screens.Q<RfField>();
-            UiV2ShellTests.Tap(field.panel.Pick(field.Input.worldBound.center));
-            yield return null;
-            Assert.IsTrue(field.focusController.focusedElement is VisualElement on && field.Contains(on), "a finger on the name does not open its field");
+            var ask = RfField.AskAgain;
+            int asked = 0;
+            RfField.AskAgain = () => asked++;
+            for (int fingers = 0; fingers < 3; fingers++)
+            {
+                UiV2ShellTests.Tap(field.panel.Pick(field.Input.worldBound.center));
+                yield return null;
+                Assert.IsTrue(field.focusController.focusedElement is VisualElement on && field.Contains(on), "a finger on the name does not open its field");
+                Assert.AreEqual(fingers, asked, "the phone's keyboard is not asked for again by a finger on the open field");
+            }
+            RfField.AskAgain = ask;
             foreach (var (typed, taken, told) in new[] { ("Dana\uD83D\uDE00", "Dana", true), ("Dana B", "Dana B", false), ("Konstantinoss", "Konstantinos", true) })
             {
                 field.Input.value = typed;

@@ -129,10 +129,16 @@ def clock():
 
 def why_no_keys(since):
     lines = adb("logcat", "-d", "-v", "time", "-b", "events,main,system", "-T", since).decode("utf-8", "replace").splitlines()
-    print(f"== what the phone's log has of its keyboard since {since}\n" + "\n".join(line[:230] for line in lines if KEYS.search(line))[-24000:])
+    lines = [line[:230] for line in lines if KEYS.search(line) and "/MDD " not in line]  # not what the keyboard's app downloads
+    print(f"== what the phone's log has of its keyboard since {since}\n" + "\n".join(lines)[-24000:])
     told = [line.rstrip()[:230] for line in shell("dumpsys", "input_method").splitlines()]
     print("== who asked for it, and who put it away\n" + "\n".join(
         [line for line in told if re.search(r"reason=|PHASE_|WindowName=|startTime=|mInputShown=|#\d+.*(SHOW|HIDE)", line)][-100:]), flush=True)
+
+
+def asked():
+    """How often the game has asked the phone for its keyboard: the number of the last time in the phone's own list."""
+    return max([0] + [int(n) for n in re.findall(r"#(\d+) TYPE_SHOW - \w+ - " + re.escape(PACKAGE), shell("dumpsys", "input_method"))])
 
 
 def allowed(most=60):
@@ -450,12 +456,30 @@ class Walk:
             why_no_keys(since)
         return False
 
+    def asks_again(self):
+        """A press on the field that has the focus asks the phone for its keyboard once more: a phone that was slow with it, or
+        has put it away, left a marked field that nobody could type in (DECISIONS 207). A keyboard that is there stays."""
+        last, t0 = asked(), time.time()
+        press(*NAME, self.sides)
+        while asked() <= last and time.time() - t0 < 30:
+            time.sleep(2)
+        time.sleep(3)
+        again, there = asked() > last, keyboard(True, 0)
+        print(f"the name's field once more: its keyboard is {'asked for again' if again else 'not asked for'}, and "
+              f"{'stays' if there else 'goes'}", flush=True)
+        if not again:
+            self.wrong.append("a press on the marked field does not ask for the phone's keyboard")
+        if not there:
+            self.wrong.append("a press on the marked field sends the phone's keyboard away")
+
     def named(self):
         """Whoever plays with friends types a name first, on the phone's own keyboard."""
         for name, close in zip(("NOA", "DANA"), self.CLOSES):
             before = look()
             if not self.keys_come(before):
                 self.wrong.append("the phone's keyboard does not come")
+            elif name == "NOA":
+                self.asks_again()
             time.sleep(3)
             self.show("friends_keyboard")
             said = typed(name, close)

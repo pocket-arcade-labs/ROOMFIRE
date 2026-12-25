@@ -492,11 +492,27 @@ namespace Roomfire.UI.V2
                 Refresh();
             });
             _input.RegisterCallback<FocusInEvent>(_ => { _keys = _input.touchScreenKeyboard; _box.AddToClassList("rf-field--focus"); RfDom.Show(_hit, false); });
+            // The engine asks for the keyboard when the field gets the focus, and never again while it has it. A phone that was
+            // too slow with its keyboard, or has put it away, left a marked field that no press could be typed in.
+            _input.RegisterCallback<PointerDownEvent>(_ => AskAgain(), TrickleDown.TrickleDown);
             _input.RegisterCallback<FocusOutEvent>(_ => { _box.RemoveFromClassList("rf-field--focus"); RfDom.Show(_hit, true); });
             Refresh();
         }
 
         private readonly VisualElement _hit;
+
+        /// <summary>A press on the field that has the focus already asks the phone for its keyboard once more (a test listens here).</summary>
+        public static Action AskAgain { get; set; } = AskThePhone;
+
+        private static void AskThePhone()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+            using var keyboard = new AndroidJavaClass("com.pocketarcade.roomfire.RoomfireKeyboard");
+            keyboard.CallStatic("ask", activity);
+#endif
+        }
 
         private void Refresh()
         {
