@@ -133,12 +133,12 @@ namespace Roomfire.Tests.Art
             // A long press beside a sheet closes it, and does nothing more when the finger moves at last.
             var sheet = new VisualElement();
             Menu.Shell.ShowSheet("beside", sheet);
-            yield return Wait(0.7f);
+            yield return Wait(0.3f);
+            yield return Until(() => !RfMotion.IsInert(sheet), 10f, "a sheet does not come");
             var beside = plus.worldBound.center;
             Say(++_fingers, TouchPhase.Began, beside, plus.panel);
             yield return Frame();
-            yield return Wait(0.7f);
-            Assert.IsNull(sheet.panel, "a touch beside a sheet does not close it");
+            yield return Until(() => sheet.panel == null, 10f, "a touch beside a sheet does not close it");
             Say(_fingers, TouchPhase.Moved, beside + ALittle, plus.panel);
             yield return Frame();
             Say(_fingers, TouchPhase.Ended, beside + ALittle, plus.panel);
