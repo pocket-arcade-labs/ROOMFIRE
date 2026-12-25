@@ -32,6 +32,7 @@ SIDES = (47 / 844, 47 / 844)
 phone.FIRE = (0.944, 0.818)
 # It draws nearly thirty frames a second. The answer to a press is there at once, and drones make short work of a player who waits.
 phone.MOVING = 3
+phone.WALKS = 1
 LOWER = {"START NOW": 0.796}
 # It has no back button; where the walk uses it, one of the game's own leads on. The arrow, if none is named here.
 ARROW, PAUSE, DONE = (0.042, 0.090), (0.954, 0.099), (0.940, 0.287)
@@ -88,7 +89,7 @@ class IPhone:
 
     def mine(self):
         """From here on virtual_phone.py means this phone."""
-        for name in ("look", "picture", "press", "hole", "alive", "log", "root", "read", "videos", "leave", "back", "keyboard",
+        for name in ("look", "picture", "press", "thumb", "hole", "alive", "log", "root", "read", "videos", "leave", "back", "keyboard",
                      "typed", "allowed"):
             setattr(phone, name, getattr(self, name))
 
@@ -147,6 +148,10 @@ class IPhone:
 
     def press(self, x, y, sides=(0.0, 0.0), held=500):
         self.finger.do("press", round(phone.beside(x, sides), 4), y, held / 1000)
+
+    def thumb(self, x, y, to, sides=(0.0, 0.0)):
+        x = round(phone.beside(x, sides), 4)
+        self.finger.do("drag", x, y, x, to, phone.WALKS)
 
     def hole(self):
         return SIDES
@@ -240,8 +245,14 @@ class Walk(phone.Walk):
         if not said.startswith(("Allow", "OK")):
             self.wrong.append(f"{what}: the phone does not ask")
 
+    def unasked(self):
+        said = self.iphone.finger.do("answer", 2, "Allow", "OK")
+        print("the virtual room:", said, flush=True)
+        if said != "no question":
+            self.wrong.append("the virtual room asks for something: " + said)
+
     def camera(self):
-        """The first mode asks for the camera, and opens."""
+        """The first mode in the player's own room asks for the camera, and opens."""
         phone.press(0.755, 0.290, self.sides)
         time.sleep(5)
         phone.picture("phone_question")
@@ -315,6 +326,7 @@ def walk(iphone):
         return w.wrong + errors(iphone)
     for step in phone.MENUS:
         w.go(*step)
+    w.virtual_room()
     w.camera()
     w.named()
     for step in steps(phone.FRIENDS)[2:] + phone.CAM:  # the first two are Android's, whose game says that it has no AR

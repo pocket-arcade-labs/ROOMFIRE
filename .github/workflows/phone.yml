@@ -28,7 +28,7 @@ jobs:
     name: Starts on a virtual phone
     if: inputs.run_id != '' || contains(github.event.head_commit.message, '[phone-test')
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     env:
       IMAGE: system-images;android-36;google_apis;x86_64
     steps:

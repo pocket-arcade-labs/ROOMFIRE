@@ -40,6 +40,8 @@ namespace Roomfire.CameraRig
         private ARPlaneManager _planes;
         private Material _scanMaterial;
         private GameObject _virtualRoom;
+        // Found before the player went into the virtual room. After it the phone begins anew, and takes these away only some frames later.
+        private readonly HashSet<TrackableId> _past = new HashSet<TrackableId>();
         private readonly RoomScan _scan = new RoomScan();
         private float _nextPoll;
         private bool _scanning;
@@ -173,7 +175,7 @@ namespace Roomfire.CameraRig
             foreach (var plane in _planes.trackables)
             {
                 Show(plane, _scanning); // one found since the last look is drawn: a copy does not take that over from its template
-                if (plane.subsumedBy != null) continue;
+                if (plane.subsumedBy != null || _past.Contains(plane.trackableId)) continue;
                 var size = plane.size;
                 if (plane.alignment == PlaneAlignment.HorizontalUp)
                 {
@@ -255,7 +257,12 @@ namespace Roomfire.CameraRig
 
         private void BuildVirtualRoom()
         {
-            if (_planes != null) _planes.enabled = false;
+            if (_planes != null)
+            {
+                _planes.enabled = false;
+                _past.Clear();
+                foreach (var plane in _planes.trackables) _past.Add(plane.trackableId);
+            }
             var cam = _rig.WorldCamera.transform;
             if (PhotoRoom.Picture != null)
             {

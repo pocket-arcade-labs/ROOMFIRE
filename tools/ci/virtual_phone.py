@@ -4,10 +4,11 @@
 The Unity tests play the game inside the editor. This starts the very APK a player installs: the built code,
 the packed files, the Android side, a GPU that offers no more than it must, a screen with a camera hole, the phone's
 own video encoder. There is no AR service, so the room itself can not be tested here; what the game says then, can.
-After that the modes open without a room, which only a test build started with WITHOUT_AR does.
+The virtual room (DECISIONS 206) needs none: it opens first, and a thumb walks through it. After that the modes open
+without a room, which only a test build started with WITHOUT_AR does.
 It fails when the app does not install or start, closes by itself, logs an error, leaves for another app, writes no
 clip or no recap, or when a press leads nowhere.
-With STORE=true in the environment the APK is what players get, and no mode may open without Google's AR service.
+With STORE=true in the environment the APK is what players get, and without Google's AR service only the virtual room may open.
 
 Every picture goes to the job's log, as the test pictures do; tools/ui/fetch_snapshots.py --job <id> gets them out.
 Usage: virtual_phone.py <apk>, with adb on the path and one phone attached. No packages needed.
@@ -39,6 +40,7 @@ CHUNK = 8000
 LEADS = 0.02  # a press that changes less of the screen leads nowhere
 START = 420  # seconds: it needs about 260 here, most of them for the shaders
 MOVING = 20  # seconds for the answer to a press in play, where nothing ever stands still
+WALKS = 6  # seconds of a thumb on the move stick: a few steps, at a frame in one or two seconds
 # What the game says about its own work, and the engine about the microphone.
 TOLD = re.compile(r"\[ROOMFIRE\] (Rehearsed|Picture at|Video|Recap|The microphone)|Starting microphone failed")
 
@@ -235,6 +237,13 @@ def press(x, y, sides=(0.0, 0.0), held=500):
           f"sleep {held / 1000 - 0.1:.1f}; input motionevent UP {x + 4} {y + 3}")
 
 
+def thumb(x, y, to, sides=(0.0, 0.0)):
+    """A thumb that comes down on a place, goes to another height and stays there for a while: the move stick."""
+    w, h = size()
+    x, y, to = int(beside(x, sides) * w), int(y * h), int(to * h)
+    shell(f"input motionevent DOWN {x} {y}; sleep 0.5; input motionevent MOVE {x} {to}; sleep {WALKS}; input motionevent UP {x} {to}")
+
+
 def front():
     """Whose window takes the presses now: the app, and which of its screens."""
     found = re.findall(r"mCurrentFocus=Window\{\S+ \S+ ([^\s}]+)", shell("dumpsys", "window"))
@@ -316,6 +325,18 @@ MENUS = [
     ("TALLOW DMR", 0.085, 0.700, "armoury_other"),
     ("EQUIP", 0.867, 0.868, "home_other"),
 ]
+# Alone, without AR and without the camera (DECISIONS 206), and then the other half of the switch again.
+VIRTUAL = [
+    ("VIRTUAL ROOM", 0.872, 0.446, None),
+    ("CAM MODE", 0.755, 0.843, "virtual"),
+]
+STICK = (0.200, 0.700, 0.450)
+REAL = [
+    ("the pause button", 0.954, 0.099, "virtual_menu"),
+    ("LEAVE", 0.230, 0.382, "virtual_leave"),
+    ("LEAVE", 0.600, 0.590, "home_after_virtual"),
+    ("YOUR ROOM", 0.705, 0.446, None),
+]
 # There is no AR service: the first mode has Google's own window offer it. Turned down, the game is on its home
 # screen again, says so, and offers it once more.
 OFFERS = [
@@ -333,13 +354,13 @@ FRIENDS = [
     ("LEAVE", 0.600, 0.590, None),
     ("BACK", None, None, "home_after"),
 ]
-CAM = [("CAM MODE", 0.755, 0.823, "cam")]
+CAM = [("CAM MODE", 0.755, 0.843, "cam")]
 AFTER = [
     ("BACK", None, None, "cam_after_clip"),
     ("the pause button", 0.954, 0.099, "cam_menu"),
     ("LEAVE", 0.230, 0.382, "cam_leave"),
     ("LEAVE", 0.600, 0.590, "home_after_cam"),
-    ("DEFEND THE ROOM", 0.755, 0.557, "scan"),
+    ("DEFEND THE ROOM", 0.755, 0.620, "scan"),
     ("START NOW", 0.757, 0.849, "defend"),
     # Back opens the menu in play, too, and nothing happens to the player meanwhile.
     ("BACK", None, None, "defend_menu"),
@@ -354,7 +375,7 @@ END = [
 FULL = [
     ("KEEP THE FULL MATCH", 0.962, 0.689, "settings_full"),
     ("the way back", 0.042, 0.090, "home_full"),
-    ("DEFEND THE ROOM", 0.755, 0.557, "scan_full"),
+    ("DEFEND THE ROOM", 0.755, 0.620, "scan_full"),
     # The scan can be left as well: an iPhone has no other way back than this button.
     ("the pause button", 0.954, 0.099, "scan_full_menu"),
     ("RESUME", 0.870, 0.868, "scan_full_again"),
@@ -438,6 +459,33 @@ class Walk:
                 self.wrong.append(f"{what} leads nowhere")
         alive(self.pid, "after " + what)
 
+    def virtual_room(self):
+        """The photographed room opens at once, the phone is asked for nothing, and a thumb on the left walks through it."""
+        for step in VIRTUAL:
+            self.go(*step)
+        self.unasked()
+        self.rehearsed()
+        before = look()
+        thumb(*STICK, self.sides)
+        self.last = look()
+        share = changed(before, self.last)
+        print(f"a thumb on the move stick: {share:.1%} of the screen changed", flush=True)
+        self.show("virtual_walked")
+        if share < LEADS:
+            self.wrong.append("a thumb on the move stick does not walk")
+        for step in REAL:
+            self.go(*step)
+
+    def unasked(self):
+        if googles(front()):
+            self.wrong.append("Google offers its AR service for the virtual room")
+
+    def rehearsed(self):
+        t0 = time.time()
+        while READY not in log("-s", "Unity") and time.time() - t0 < 90:
+            time.sleep(3)
+        print(f"waited {time.time() - t0:.0f} s for the effects to be ready", flush=True)
+
     def wifi(self, awake):
         """The game asks Android to keep the Wi-Fi awake while a room is open, and no longer (RoomNetwork.java)."""
         held = [line.strip() for line in shell("dumpsys", "wifi").splitlines() if "WifiLock{ROOMFIRE" in line]
@@ -474,10 +522,7 @@ class Walk:
     def clip(self):
         """Films a few seconds and a shot, with the phone's own video encoder. The file goes into the log too: its
         colours, its shape and its sound are to be looked at."""
-        t0 = time.time()
-        while READY not in log("-s", "Unity") and time.time() - t0 < 90:
-            time.sleep(3)
-        print(f"waited {time.time() - t0:.0f} s for the effects to be ready", flush=True)
+        self.rehearsed()
         press(*REC, self.sides)
         time.sleep(8)
         press(*FIRE, self.sides, held=1500)
@@ -692,6 +737,7 @@ def walk(pid, report):
         return w.wrong + errors()
     for step in MENUS:
         w.go(*step)
+    w.virtual_room()
     for step in OFFERS:
         w.offer(*step)
     if STORE:
@@ -757,7 +803,7 @@ def main():
         print("\n".join(line[:240] for line in log("-s", "ROOMFIRE").splitlines()[-60:]), flush=True)  # its Java classes
         if wrong:
             raise Failed("; ".join(wrong))
-        print("OK: what players get starts, its menus work, and no mode opens without the AR service" if STORE else
+        print("OK: what players get starts, its menus work, and without the AR service only the virtual room opens" if STORE else
               "OK: the game starts, its menus work, and it can be played")
     except Failed as e:
         print("in front at the end:", front(), flush=True)

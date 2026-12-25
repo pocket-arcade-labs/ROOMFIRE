@@ -36,8 +36,8 @@ final class Finger: XCTestCase {
         case "press": // x, y, seconds. It moves a little before it goes up, as every finger does on glass (DECISIONS 197)
             place(1).press(forDuration: number(3), thenDragTo: place(1).withOffset(CGVector(dx: 2, dy: 1)))
             return "pressed"
-        case "drag": // from x, y to x, y
-            place(1).press(forDuration: 0.1, thenDragTo: place(3), withVelocity: .slow, thenHoldForDuration: 0.1)
+        case "drag": // from x, y to x, y, and seconds to stay there
+            place(1).press(forDuration: 0.1, thenDragTo: place(3), withVelocity: .slow, thenHoldForDuration: max(number(5), 0.1))
             return "dragged"
         case "answer": // the phone's own question: seconds to wait for it, and what may be answered, best first
             let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
