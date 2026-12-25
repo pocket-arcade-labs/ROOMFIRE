@@ -5017,3 +5017,29 @@ Format: date — decision — why.
        lean and strike with them, and go when the part is shot off. The capsule stays: a near miss counts, as before (2% more
        air in the whole shape). Standing, the Skitter's box misses 2% of it and the Warden's sphere nothing.
      - `DroneSnapshotTests` shoots at all that shows of it, drawn back and in its blow, and fires the game's own gun at the ram.
+
+197. **2026-12-25 — What a real phone does and no test did: calls, earbuds, a name, a finger that moves.** The game had been
+     walked through on virtual phones and played in the engine, always by presses on the spot and without a break.
+     - A call or another app in the middle of a filmed match. Both virtual phones leave a filmed run for the home screen and
+       come back, the Android one twice: what was filmed is a whole file within seconds, the run waits on the pause sheet,
+       and the parts are one video. An iPhone is asked for the time to close the file before it stops the app
+       (`beginBackgroundTask`).
+     - Earbuds. The engine starts its sound anew when the phone's output changes. Sounds that are made in code and loops
+       that play are set up again (`SoundTests` starts the output anew in the middle of a shot).
+     - The player's voice has its place in the film by the clock (`SoundClock`): a microphone that begins late, drops out or
+       hears nothing neither shifts it nor costs the video. While its microphone is on, an iPhone plays as in a call,
+       through the speaker at the ear and without the buzzer; the game asks for the loudspeaker, and for earbuds in full
+       quality with the phone's own microphone. Not heard yet: a virtual iPhone has neither.
+     - The name. Nobody could type one on a phone: the band around the field took the touch, and the engine then took the
+       focus away from the field, which closes the keyboard. It is also saved and sent as the field shows it, and Android's
+       Back, which closes the keyboard, no longer brings the old one back. Both walks type a name now.
+     - One finger is one press. The Input System tells the screens that a finger came down a second time when it first
+       moves: its `UI/Click` listens to the phase of a touch, and each change of it counts as a press. On glass every finger
+       moves. AIM went on and off again, REC started and stopped, a stepper took two steps, a row stayed lit after a scroll.
+       `FingerTests` plays with a touchscreen through that package and counts two for one finger. Whatever acts as a finger
+       comes down now asks `RfFinger` whether it is still the same one, and the menus let such a finger press nothing else.
+     - More than 16 touches in one slow frame can reach the screens in another order (the package sorts them, and the sort
+       does not keep the order of equal ones), so a finger can go up before it comes down. FIRE and the button for flags and
+       charges let go when no finger is on the glass, and a tap within one frame is a shot.
+     - The walks' finger moves a little before it goes up. `[phone-test away]` and `[iphone-test away]` walk only through the
+       name and a run with the calls (20 minutes).

@@ -129,6 +129,21 @@ namespace Roomfire.Tests.Art
             Menu.Shell.Current.Add(plus);
             yield return Touch(plus, "a stepper", ALittle);
             Assert.AreEqual(1, steps, "one press on a stepper is not one step");
+
+            // A long press beside a sheet closes it, and does nothing more when the finger moves at last.
+            var sheet = new VisualElement();
+            Menu.Shell.ShowSheet("beside", sheet);
+            yield return Wait(0.7f);
+            var beside = plus.worldBound.center;
+            Say(++_fingers, TouchPhase.Began, beside, plus.panel);
+            yield return Frame();
+            yield return Wait(0.7f);
+            Assert.IsNull(sheet.panel, "a touch beside a sheet does not close it");
+            Say(_fingers, TouchPhase.Moved, beside + ALittle, plus.panel);
+            yield return Frame();
+            Say(_fingers, TouchPhase.Ended, beside + ALittle, plus.panel);
+            for (int i = 0; i < 4; i++) yield return Frame();
+            Assert.AreEqual(1, steps, "the finger that closed a sheet also presses what lay under it");
             plus.RemoveFromHierarchy();
 
             yield return Press(Menu.Shell.Current.Q<RfIconButton>(), "the settings button");

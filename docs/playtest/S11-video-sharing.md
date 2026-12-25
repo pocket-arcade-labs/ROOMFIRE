@@ -19,6 +19,7 @@ in a normally lit room. Record device, OS version and build number.
       drones are heard in them, then from the phone, and the recap has its sound to the end.
 - [ ] Full match with the voice: clap your hands in the picture at the start and at the end.
       Sound and picture fall together both times.
+- [ ] The same on an iPhone: the match is as loud as without the voice, also after earbuds were in, and hits are felt.
 - [ ] A phone with under 200 MB free: the match ends with its results and a way out.
 - [ ] Highlights mode: 10-min match holds ≥ 30 fps (frame-time overlay) and the
       device does not throttle; storage used by the match folder stays small.

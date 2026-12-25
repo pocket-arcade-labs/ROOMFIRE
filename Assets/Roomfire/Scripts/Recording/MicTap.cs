@@ -76,10 +76,26 @@ namespace Roomfire.Recording
         {
             Dispose();
             _clip = Microphone.Start(null, true, ClipSeconds, SampleRate); // the phone's own choice of microphone
+            StayLoud();
             _readPos = 0;
             _heard = false;
             _lastHeard = Time.realtimeSinceStartupAsDouble;
         }
+
+        /// <summary>
+        /// While its microphone is on, an iPhone plays through the small speaker at the ear, as in a call, and its buzzer is
+        /// off (DECISIONS 197).
+        /// </summary>
+        private static void StayLoud()
+        {
+#if UNITY_IOS && !UNITY_EDITOR
+            RoomfireDevice_LoudWhileListening();
+#endif
+        }
+
+#if UNITY_IOS && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] private static extern void RoomfireDevice_LoudWhileListening();
+#endif
 
         /// <summary>The recording begins now.</summary>
         public void Arm()
@@ -102,6 +118,7 @@ namespace Roomfire.Recording
             int due = _clock.Due(now - _since, (long)waiting * Channels, _heard ? RecordingFormat.SoundSlack : 0);
             if (waiting > 0)
             {
+                if (!_heard) StayLoud();
                 _heard = true;
                 _lastHeard = now;
             }

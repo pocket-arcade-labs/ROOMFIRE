@@ -148,6 +148,7 @@ namespace Roomfire.UI.V2
         private readonly UiNavQueue _queue = new UiNavQueue();
         private int _changing;
         private bool _draining;
+        private readonly RfFinger[] _fingers = new RfFinger[PointerId.touchPointerCount];
         private static readonly ConditionalWeakTable<VisualElement, RfShell> Shells = new ConditionalWeakTable<VisualElement, RfShell>();
 
         private sealed class OverlayView
@@ -222,6 +223,15 @@ namespace Roomfire.UI.V2
             Stack.Changed += OnChanged;
             Stack.OverlaysChanged += SyncOverlays;
             Overlays.pickingMode = PickingMode.Ignore;
+            // A finger that has been answered presses nothing else when it moves (RfFinger): what it touched may be gone,
+            // like a sheet it closed, and something else lies there.
+            root.RegisterCallback<PointerDownEvent>(e =>
+            {
+                int finger = e.pointerId - PointerId.touchPointerIdBase;
+                if (finger < 0 || finger >= _fingers.Length || !_fingers[finger].IsSame(e.pointerId)) return;
+                e.StopImmediatePropagation();
+                root.focusController?.IgnoreEvent(e);
+            }, TrickleDown.TrickleDown);
             root.RegisterCallback<GeometryChangedEvent>(_ => LayoutChrome(false));
             TopBand.RegisterCallback<GeometryChangedEvent>(_ => UpdateInsets());
             // The primary's real top: it grows up when its label wraps at LARGEST text.

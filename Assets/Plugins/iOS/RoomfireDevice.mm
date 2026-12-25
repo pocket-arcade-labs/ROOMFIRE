@@ -1,6 +1,7 @@
-// ROOMFIRE device status: heat for the telemetry log (ArTelemetry, DeviceThermal), and the player's own
-// settings the menu starts from (RfTheme.FromOs). Called on the main thread. At the end: what an iPhone does when it
-// comes back to the room after a call.
+// ROOMFIRE device status: heat for the telemetry log (ArTelemetry, DeviceThermal), the player's own settings the menu
+// starts from (RfTheme.FromOs), and where the sound goes while the microphone is on (MicTap). Called on the main thread.
+// At the end: what an iPhone does when it comes back to the room after a call.
+#import <AVFoundation/AVFoundation.h>
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 
@@ -22,6 +23,21 @@ int RoomfireDevice_ReduceMotion(void) {
 // The text size chosen in the phone's settings, by its UIContentSizeCategory name; the caller frees it.
 char *RoomfireDevice_TextSize(void) {
     return strdup([[UIApplication sharedApplication].preferredContentSizeCategory UTF8String]);
+}
+
+// With its microphone on an iPhone plays as in a call: through the small speaker at the ear, and without the buzzer. The
+// match goes on through the loudspeaker, or through earbuds in full quality with the phone's own microphone.
+void RoomfireDevice_LoudWhileListening(void) {
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    if (![session.category isEqualToString:AVAudioSessionCategoryPlayAndRecord]) return;
+    AVAudioSessionCategoryOptions loud = (session.categoryOptions & AVAudioSessionCategoryOptionMixWithOthers)
+        | AVAudioSessionCategoryOptionDefaultToSpeaker | AVAudioSessionCategoryOptionAllowBluetoothA2DP;
+    NSError *error = nil;
+    if (session.categoryOptions != loud
+        && ![session setCategory:AVAudioSessionCategoryPlayAndRecord mode:session.mode options:loud error:&error]) {
+        NSLog(@"[ROOMFIRE] The sound stays at the ear: %@", error);
+    }
+    [session setAllowHapticsAndSystemSoundsDuringRecording:YES error:nil];
 }
 
 }

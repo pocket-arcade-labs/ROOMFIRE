@@ -299,6 +299,13 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- One press counts once. On a phone a finger that moved the least bit was taken for two presses: AIM went on and off again,
+  the red button of Cam Mode started a clip and stopped it, a number in the menus went up by two.
+- Your name can be typed on a phone: the keyboard closed as soon as it opened. The name also stays when Android's Back
+  closes the keyboard, and your friends see it just as its field shows it.
+- FIRE: a quick tap is a shot also while the phone is slow, and the weapon never goes on firing after the finger is gone.
+- iPhone: a match filmed with your voice stays as loud as any other. The phone played it through the small speaker at the
+  ear, as in a call, and without its buzzer.
 - Earbuds connected or taken off in the middle of a match: your hits and the drones' motors are heard again at once.
 - The full match with your voice: the voice stays with the picture when the microphone begins late or drops out, and a
   microphone that hears nothing no longer costs you the video.
