@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using Roomfire.Core;
 using Roomfire.UI;
@@ -255,7 +256,7 @@ namespace Roomfire.Tests.UiV2
             Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
             try
             {
-                foreach (var size in UiV2SnapshotTests.Sizes)
+                foreach (var size in UiV2SnapshotTests.Sizes.Concat(UiV2SnapshotTests.Shapes))
                 {
                     yield return Open(size);
                     foreach (var id in new[] { "match", "count", "objective", "dead", "out", "marker", "code", "cam", "pve", "pvescan", "pvescandark", "pveover", "share", "sharefive" })

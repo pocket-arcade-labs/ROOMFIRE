@@ -113,11 +113,9 @@ namespace Roomfire.UI
             // and the HUD carries on without them.
             try
             {
-                // Menu brand: the logo resampled to the device's real pixel size. The panel scale
-                // (ScaleWithScreenSize, match 0.5) is sqrt(width / 1920 * height / 1080) in landscape.
+                // Menu brand: the logo resampled to the device's real pixel size.
                 var brand = root.Q("brand");
-                float panelScale = Mathf.Sqrt(Mathf.Max(1, UnityEngine.Screen.width) / 1920f * Mathf.Max(1, UnityEngine.Screen.height) / 1080f);
-                var logo = Roomfire.Recording.LogoRasterizer.Render(Mathf.RoundToInt(BrandWidth * panelScale));
+                var logo = Roomfire.Recording.LogoRasterizer.Render(Mathf.RoundToInt(BrandWidth * UiScale.Of(UnityEngine.Screen.width, UnityEngine.Screen.height)));
                 brand.style.backgroundImage = new StyleBackground(logo);
                 brand.style.height = BrandWidth * logo.height / logo.width;
             }
@@ -366,6 +364,7 @@ namespace Roomfire.UI
 
         private void UpdateFrame()
         {
+            if (_doc != null) UiDocuments.Fit(_doc.panelSettings);
             if (_toast != null && _toastUntil > 0f && Time.unscaledTime > _toastUntil)
             {
                 _toastUntil = 0f;

@@ -1,4 +1,5 @@
 using System;
+using Roomfire.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -39,10 +40,19 @@ namespace Roomfire.UI
             var doc = go.AddComponent<UIDocument>();
             if (doc == null)
                 throw new InvalidOperationException(owner.GetType().Name + ": Unity refused a UIDocument on '" + go.name + "'.");
+            Fit(panel);
             doc.panelSettings = panel;
             doc.sortingOrder = sortingOrder;
             if (tree != null) doc.visualTreeAsset = tree;
             return doc;
+        }
+
+        /// <summary>Draws the screens as large as fits this one (<see cref="UiScale"/>). Once a frame: a phone can be unfolded at any time.</summary>
+        public static void Fit(PanelSettings panel)
+        {
+            var target = panel.targetTexture;
+            float match = target != null ? UiScale.Match(target.width, target.height) : UiScale.Match(Screen.width, Screen.height);
+            if (panel.match != match) panel.match = match;
         }
     }
 }

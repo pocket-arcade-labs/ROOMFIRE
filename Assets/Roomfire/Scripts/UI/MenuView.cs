@@ -47,8 +47,7 @@ namespace Roomfire.UI
             Menu.SettingsChanged += Save;
             try
             {
-                float scale = Mathf.Sqrt(Mathf.Max(1, Screen.width) / 1920f * Mathf.Max(1, Screen.height) / 1080f);
-                s.Logo = Roomfire.Recording.LogoRasterizer.Render(Mathf.RoundToInt(LogoWidth * scale));
+                s.Logo = Roomfire.Recording.LogoRasterizer.Render(Mathf.RoundToInt(LogoWidth * UiScale.Of(Screen.width, Screen.height)));
             }
             catch (Exception e)
             {

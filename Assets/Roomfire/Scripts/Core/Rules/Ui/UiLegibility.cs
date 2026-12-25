@@ -73,6 +73,26 @@ namespace Roomfire.Core
     }
 
     /// <summary>
+    /// How large the screens are drawn. They are designed 1920 wide and 1080 high; a phone's longer screen is measured half by
+    /// its width and half by its height. One that is squarer than 16:9, of a tablet or an unfolded phone, goes by its width
+    /// alone: the screens keep all the width they were designed for, and the height that is left over stays free.
+    /// </summary>
+    public static class UiScale
+    {
+        public const float Width = 1920f, Height = 1080f;
+
+        /// <summary>How much the height counts beside the width (PanelSettings.match).</summary>
+        public static float Match(float width, float height) => width * Height < height * Width ? 0f : 0.5f;
+
+        /// <summary>Pixels to a unit of the design.</summary>
+        public static float Of(float width, float height)
+        {
+            float match = Match(width, height);
+            return Math.Max(1f, width) / Width * (1f - match) + Math.Max(1f, height) / Height * match;
+        }
+    }
+
+    /// <summary>
     /// The fluid 12-column grid (UI v2 spec 2.3), in panel units. Side margin = safe inset on that side
     /// + 32; gutter 32; column = (W - 2M - 352) / 12 capped at 140 (108 is the design floor); content is centred when the
     /// clamp leaves room. Below the 108 floor (a split-screen or a 4:3 tablet window) the columns shrink

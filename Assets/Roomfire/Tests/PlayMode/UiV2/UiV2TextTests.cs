@@ -44,6 +44,7 @@ namespace Roomfire.Tests.UiV2
                 if (text != null) panel.textSettings = text;
             }
             panel.targetTexture = target;
+            panel.match = Roomfire.Core.UiScale.Match(target.width, target.height); // as UiDocuments.Fit
             return panel;
         }
 

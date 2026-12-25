@@ -44,6 +44,8 @@ namespace Roomfire.Tests.UiV2
         public const string Marker = "RFSNAP1";
         public const int ChunkChars = 8000;
         public static readonly Vector2Int[] Sizes = { new Vector2Int(2340, 1080), new Vector2Int(1334, 750) };
+        /// <summary>The two ends of what screens are shaped like, in half the pixels: an unfolded phone and the longest phones, 21:9.</summary>
+        public static readonly Vector2Int[] Shapes = { new Vector2Int(1088, 906), new Vector2Int(1260, 540) };
         private static readonly Color Room = new Color32(0x17, 0x17, 0x18, 0xFF);
         /// <summary>Most realtime one page may take before the test gives up on the renderer.</summary>
         public const float PageWatchdogSeconds = 20f;
