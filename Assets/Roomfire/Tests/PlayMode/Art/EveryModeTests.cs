@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using Roomfire.Core;
 using Roomfire.Multiplayer;
@@ -8,6 +9,7 @@ using Roomfire.Tests.UiV2;
 using Roomfire.UI;
 using Roomfire.UI.V2;
 using UnityEngine;
+using UnityEngine.Profiling;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 
@@ -44,6 +46,99 @@ namespace Roomfire.Tests.Art
             yield return Play(GameModeKind.SearchAndDestroy, SearchAndDestroy, "VICTORY");
             Assert.IsEmpty(_wrong, string.Join("\n", _wrong));
             NoFaults();
+        }
+
+        /// <summary>
+        /// The same evening three times over: a run, a room, a match in it, and home again. What there is one more of after
+        /// each of them adds up for as long as people play, until the phone closes the game for it.
+        /// </summary>
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator AnEveningLeavesNothingBehind()
+        {
+            if (NetSession.LocalLanAddress() == null) Assert.Ignore("this machine has no address in a local network to open a room on");
+            yield return Accept(true);
+            var after = new Dictionary<string, int>[3];
+            for (int i = 0; i < after.Length; i++)
+            {
+                double from = Time.realtimeSinceStartupAsDouble;
+                Eye.SetPositionAndRotation(new Vector3(0f, Eyes, 0f), Quaternion.identity);
+                yield return ARun();
+                yield return OpenARoom();
+                yield return FromTheLobby(GameModeKind.Domination, AShortMatch, "VICTORY");
+                yield return EverybodyGoes();
+                yield return Wait(1f);
+                after[i] = Things();
+                Debug.Log("[evening] " + (i + 1) + ": " + (Time.realtimeSinceStartupAsDouble - from).ToString("0") + " s, " + after[i].Values.Sum() + " things, "
+                    + GC.GetTotalMemory(true) / 1024 + " KB of scripts' memory, " + Profiler.GetTotalAllocatedMemoryLong() / 1048576 + " MB of the engine's");
+            }
+            var more = new List<string>();
+            foreach (var thing in after[2])
+            {
+                after[0].TryGetValue(thing.Key, out int first);
+                after[1].TryGetValue(thing.Key, out int second);
+                if (second > first && thing.Value > second) more.Add(thing.Key + ": " + first + ", " + second + ", " + thing.Value);
+            }
+            Assert.IsEmpty(more, "more after every evening:\n" + string.Join("\n", more));
+            NoFaults();
+        }
+
+        /// <summary>What the engine holds, counted by kind and name; numbers in a name are left out, as they differ from one to the next.</summary>
+        private static Dictionary<string, int> Things()
+        {
+            var there = new Dictionary<string, int>();
+            foreach (var kind in new[] { typeof(Texture), typeof(Mesh), typeof(Material), typeof(AudioClip), typeof(GameObject), typeof(ScriptableObject) })
+                foreach (var o in Resources.FindObjectsOfTypeAll(kind))
+                {
+                    string name = o.GetType().Name + " " + System.Text.RegularExpressions.Regex.Replace(o.name, "[0-9]+", "#");
+                    there.TryGetValue(name, out int n);
+                    there[name] = n + 1;
+                }
+            return there;
+        }
+
+        /// <summary>Defend the Room until the first drone falls.</summary>
+        private IEnumerator ARun()
+        {
+            yield return Press(Labelled("home.pve"), "DEFEND THE ROOM");
+            yield return InPlay();
+            yield return Until(() => Nearest() != null, 60f, "no drone comes");
+            var drone = Nearest();
+            Hold(true);
+            for (double end = Time.realtimeSinceStartupAsDouble + 40.0; drone != null && drone.IsAlive; )
+            {
+                if (Time.realtimeSinceStartupAsDouble > end) Fail("the drone does not fall");
+                Look(drone.transform.position);
+                yield return null;
+            }
+            Hold(false);
+            yield return LeaveByMenu();
+            yield return At(RfMenu.Home);
+        }
+
+        /// <summary>Both go down once, and a zone of ours ends it.</summary>
+        private IEnumerator AShortMatch()
+        {
+            Meet(0.3f, 1.1f);
+            yield return TakeOut();
+            yield return Until(FriendIsIn, 10f, "the friend stands in their ring and does not come back in");
+            yield return GoDown();
+            Stand(Along(0.05f));
+            yield return Until(() => _match.Local.Life == LifeState.Alive, 10f, "in their own ring and not back in");
+            Rules.ScoreLimit = 1;
+            Stand(World(_match.Layout.Zones[0]));
+        }
+
+        private IEnumerator EverybodyGoes()
+        {
+            _friend.Leave();
+            UnityEngine.Object.Destroy(_friend.Root);
+            _friend = null;
+            yield return Until(() => Menu.State.Players.Count == 1, 10f, "the friend is still in the lobby");
+            yield return Press(Menu.Shell.TopBand.Q<RfIconButton>(), "the way out of the lobby");
+            yield return Confirm();
+            yield return At(RfMenu.Friends);
+            yield return Press(Menu.Shell.TopBand.Q<RfIconButton>(), "the way back from PLAY WITH FRIENDS");
+            yield return At(RfMenu.Home);
         }
 
         // ------------------------------------------------------------------ the modes
