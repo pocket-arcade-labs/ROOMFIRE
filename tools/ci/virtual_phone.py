@@ -119,8 +119,17 @@ def allowed(most=60):
 
 
 def sounds(video):
-    """How many sounds a video has beside its picture: the game's, and the player's voice."""
-    return len(re.findall(rb"hdlr.{8}soun", video, re.S))
+    """How many sounds a video has beside its picture: the game's, and the player's voice. That stands in its index; an
+    earlier one, which Android may leave in the file, is marked as free."""
+    at = 0
+    while at + 16 <= len(video):
+        long, kind = struct.unpack_from(">I4s", video, at)
+        if long == 1:
+            long, = struct.unpack_from(">Q", video, at + 8)
+        if kind == b"moov":
+            return len(re.findall(rb"hdlr.{8}soun", video[at:at + long], re.S))
+        at += max(long, 8)
+    return 0
 
 
 def typed(text, close):
@@ -721,6 +730,7 @@ def errors():
 def main():
     print("phone:", shell("getprop", "ro.build.fingerprint"), "abis:", shell("getprop", "ro.product.cpu.abilist"), "size:", size(), flush=True)
     done = adb("install", "-r", "-g", sys.argv[1], timeout=600).decode("utf-8", "replace").strip()
+    shell("pm", "revoke", PACKAGE, "android.permission.RECORD_AUDIO")  # all else is allowed; this the phone shall ask
     print("install:", done[-300:], flush=True)
     try:
         if "Success" not in done:
