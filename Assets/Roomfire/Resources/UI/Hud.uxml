@@ -28,6 +28,16 @@
                 </ui:VisualElement>
 
                 <ui:VisualElement name="bottom">
+                    <!-- Only where there is no camera (HudController.MoveByFinger). -->
+                    <ui:VisualElement name="stick" picking-mode="Ignore">
+                        <v2:RfIcon name="stick-ahead" icon="up" size="32" />
+                        <v2:RfIcon name="stick-back" icon="down" size="32" />
+                        <v2:RfIcon name="stick-left" icon="back" size="32" />
+                        <v2:RfIcon name="stick-right" icon="next" size="32" />
+                        <ui:VisualElement name="stick-knob" picking-mode="Ignore">
+                            <ui:Label text="MOVE" class="rf-button-label" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
                     <ui:VisualElement name="left-cluster">
                         <ui:VisualElement name="btn-reload" class="rf-button">
                             <ui:VisualElement class="rf-button__ring" picking-mode="Ignore"><ui:VisualElement class="rf-button__ring-ink" picking-mode="Ignore" /></ui:VisualElement>

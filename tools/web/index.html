@@ -49,8 +49,8 @@ const megabytes = n => Math.round(n / 1e6);
 let turned = false, got = 0, failed = false, game = null;
 
 $('how').textContent = (touch
-  ? (innerHeight > innerWidth ? 'המשחק נפתח לרוחב, אז מסובבים את הטלפון. ' : '') + 'גוררים אצבע על המסך כדי להסתכל, ולוחצים FIRE כדי לירות. '
-  : 'גוררים עם העכבר כדי להסתכל. רווח יורה, F מכוון, R טוען, WASD הולכים בחדר. ')
+  ? (innerHeight > innerWidth ? 'המשחק נפתח לרוחב, אז מסובבים את הטלפון. ' : '') + 'אצבע בצד שמאל הולכת בחדר, אצבע בצד ימין מסתכלת, ולוחצים FIRE כדי לירות. '
+  : 'גוררים עם העכבר כדי להסתכל. הולכים בחדר עם WASD או עם החיצים. רווח יורה, F מכוון, R טוען. ')
   + `ההורדה היא ${megabytes(total)} מגה-בייט, עדיף ברשת אלחוטית.`;
 
 // ---- Fetch: the game's data and code, out of the parts that tools/web/pack.py made

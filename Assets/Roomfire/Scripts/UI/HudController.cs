@@ -46,6 +46,11 @@ namespace Roomfire.UI
         private float _toastUntil;
         private int _firePointer = -1;
         private bool _fireTapped;
+        // Only without AR (MoveByFinger).
+        private MoveStick _stick;
+        private bool _shownStick;
+        private int _turnPointer = -1;
+        private Vector2 _turnAt, _fireAt;
 
         /// <summary>
         /// Once a frame: FIRE is held, or was pressed since the last time. On a slow phone a quick tap comes and goes
@@ -58,6 +63,18 @@ namespace Roomfire.UI
             _fireTapped = false;
             return fire;
         }
+
+        /// <summary>Once a frame: how the move stick stands, right and ahead, at most 1 long. Nothing where there is none.</summary>
+        public Vector2 TakeWalk()
+        {
+            if (_stick == null) return Vector2.zero;
+            if (_stick.Thumb >= 0 && RfFinger.IsGone(_stick.Thumb)) Release(_stick.Thumb);
+            if (_turnPointer >= 0 && RfFinger.IsGone(_turnPointer)) Release(_turnPointer);
+            return _stick.Walk;
+        }
+
+        /// <summary>The play screen is there.</summary>
+        public bool Playing => _hud != null && !_hud.ClassListContains("rf-hidden");
 
         /// <summary>Root of the HUD document (the boot overlay watches it lay out), or null before Init.</summary>
         public VisualElement Root => _doc != null ? _doc.rootVisualElement : null;
@@ -172,44 +189,64 @@ namespace Roomfire.UI
         }
 
         /// <summary>
-        /// Without AR the player turns by drawing a finger over the screen: over any empty part of it, or with the one
-        /// that holds FIRE. <paramref name="turn"/> gets how far it went, in panel units.
+        /// Without AR the fingers do what the phone's own way through the room does elsewhere. One that comes down at the
+        /// left walks (<see cref="TakeWalk"/>). Any other one turns the player when it is drawn over the screen, over an
+        /// empty part of it or while it holds FIRE; <paramref name="turn"/> gets how far it went, in panel units. Both at
+        /// once is how it is played. A mouse only turns: there are keys to walk with.
         /// </summary>
-        public void TurnByFinger(Action<Vector2> turn)
+        public void MoveByFinger(Action<Vector2> turn)
         {
-            int finger = -1;
-            Vector2 at = default, fireAt = default;
+            _stick = new MoveStick(_hud.Q("stick"), _hud.Q("stick-knob"));
             _hud.RegisterCallback<PointerDownEvent>(e =>
             {
-                if (finger >= 0 || OnControl(e.target as VisualElement)) return;
-                finger = e.pointerId;
-                at = e.position;
-                _hud.CapturePointer(finger);
+                int id = e.pointerId;
+                if (id == _stick.Thumb || id == _turnPointer || OnControl(e.target as VisualElement)) return;
+                if (_stick.Thumb < 0 && id != PointerId.mousePointerId && ForTheLeftThumb(e.position)) _stick.Down(id, e.position);
+                else if (_turnPointer < 0)
+                {
+                    _turnPointer = id;
+                    _turnAt = e.position;
+                }
+                else return;
+                _hud.CapturePointer(id);
             });
             _hud.RegisterCallback<PointerMoveEvent>(e =>
             {
-                if (e.pointerId != finger) return;
-                turn((Vector2)e.position - at);
-                at = e.position;
+                if (e.pointerId == _stick.Thumb) _stick.Move(e.position);
+                if (e.pointerId != _turnPointer) return;
+                turn((Vector2)e.position - _turnAt);
+                _turnAt = e.position;
             });
-            void LetGo(int id)
-            {
-                if (id != finger) return;
-                finger = -1;
-                if (_hud.HasPointerCapture(id)) _hud.ReleasePointer(id);
-            }
-            _hud.RegisterCallback<PointerUpEvent>(e => LetGo(e.pointerId));
-            _hud.RegisterCallback<PointerCancelEvent>(e => LetGo(e.pointerId));
-            _hud.RegisterCallback<PointerCaptureOutEvent>(e => { if (e.target == _hud) finger = -1; });
+            _hud.RegisterCallback<PointerUpEvent>(e => Release(e.pointerId));
+            _hud.RegisterCallback<PointerCancelEvent>(e => Release(e.pointerId));
+            _hud.RegisterCallback<PointerCaptureOutEvent>(e => { if (e.target == _hud) Release(e.pointerId); });
 
-            _btnFire.RegisterCallback<PointerDownEvent>(e => fireAt = e.position);
+            var finger = new RfFinger();
+            _btnFire.RegisterCallback<PointerDownEvent>(e => { if (!finger.IsSame(e.pointerId)) _fireAt = e.position; });
             _btnFire.RegisterCallback<PointerMoveEvent>(e =>
             {
                 if (e.pointerId != _firePointer) return;
-                turn((Vector2)e.position - fireAt);
-                fireAt = e.position;
+                turn((Vector2)e.position - _fireAt);
+                _fireAt = e.position;
                 e.StopPropagation();
             });
+        }
+
+        /// <summary>As far over the screen as a left thumb goes, below the plates at the top.</summary>
+        private bool ForTheLeftThumb(Vector2 at)
+        {
+            Rect all = _hud.worldBound;
+            return at.x < all.x + all.width * 0.4f && at.y > all.y + all.height * 0.25f;
+        }
+
+        /// <summary>The finger neither walks nor turns the player any more.</summary>
+        private void Release(int finger)
+        {
+            if (_stick == null || finger < 0) return;
+            if (finger == _stick.Thumb) _stick.Up();
+            else if (finger == _turnPointer) _turnPointer = -1;
+            else return;
+            if (_hud.HasPointerCapture(finger)) _hud.ReleasePointer(finger);
         }
 
         private bool OnControl(VisualElement el)
@@ -219,8 +256,16 @@ namespace Roomfire.UI
             return false;
         }
 
-        /// <summary>Lets go of FIRE (a sheet opened over the HUD while it was held).</summary>
-        public void CancelFire()
+        /// <summary>Lets go of FIRE and of the player's steps and turns: a sheet opened over the HUD while fingers were on it.</summary>
+        public void LetGo()
+        {
+            CancelFire();
+            if (_stick == null) return;
+            Release(_stick.Thumb);
+            Release(_turnPointer);
+        }
+
+        private void CancelFire()
         {
             ReleaseFire(_firePointer);
             _fireTapped = false;
@@ -263,7 +308,7 @@ namespace Roomfire.UI
             _safe.SetBackdrop(!v2 && (s == UiScreen.Safety || s == UiScreen.Menu) ? SafeArea.Backdrop : null);
             // In play a toast is one line (Hud.uss); menu notes may wrap.
             _toast.EnableInClassList("rf-toast--line", s == UiScreen.Hud);
-            if (s != UiScreen.Hud) CancelFire();
+            if (s != UiScreen.Hud) LetGo();
             ScreenShown?.Invoke(s);
         }
 
@@ -370,7 +415,12 @@ namespace Roomfire.UI
                 _toastUntil = 0f;
                 Set(_toast, false);
             }
-            if (_weapon == null || _hud.ClassListContains("rf-hidden")) return;
+            if (_stick != null && !_shownStick && MoveStick.Wanted)
+            {
+                _shownStick = true;
+                _hud.AddToClassList("rf-walks");
+            }
+            if (_weapon == null || !Playing) return;
 
             // No crosshair while the weapon is locked: the countdown stands there, and a player who is down can't fire.
             if (_weapon.enabled != _shownCrosshair)

@@ -97,7 +97,7 @@ namespace Roomfire
                 Hud.MpRequested += EnterMp;
                 Hud.ScreenShown += s => BootDiagnostics.GameHudShowing(s == UiScreen.Hud);
                 Hud.Init(Config, Input, Rig != null ? Rig.WorldCamera : null);
-                if (BrowserPage.Is && Rig != null) Hud.TurnByFinger(Rig.Look.Turn);
+                if (BrowserPage.Is && Rig != null) Hud.MoveByFinger(Rig.Look.Turn);
             });
             // Before the notice, which shows on it; without it the HUD document's own notice and menu show.
             if (Hud != null)
@@ -497,7 +497,7 @@ namespace Roomfire
         private void OpenPause()
         {
             if (Pause == null || Pause.IsOpen) return;
-            Hud.CancelFire();
+            Hud.LetGo();
             var options = new PauseOptions();
             if (Mp != null && Mp.IsActive)
             {
@@ -589,6 +589,7 @@ namespace Roomfire
             if (Hud == null) return;
             bool covered = (Pause != null && Pause.IsOpen) || (Mp != null && Mp.CoversMatch);
             Input.Poll(Hud.TakeFire(), covered || (Pve != null && Pve.IsActive && !Pve.IsPlaying) || (Share != null && Share.IsOpen));
+            if (Rig != null && Rig.Look != null) Rig.Look.Walk(Hud.TakeWalk(), Hud.Playing && !covered && !(Share != null && Share.IsOpen));
             var recorder = PostMatch != null ? PostMatch.Recorder : null;
             Hud.SetMatchRecording(recorder != null && recorder.IsRecording);
             if (recorder != null) recorder.Covered(covered);

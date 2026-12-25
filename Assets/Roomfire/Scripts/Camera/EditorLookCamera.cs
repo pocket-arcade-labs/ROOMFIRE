@@ -1,17 +1,22 @@
+using Roomfire.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Roomfire.CameraRig
 {
     /// <summary>
-    /// Stands in for AR tracking on a desktop and in the browser version (DECISIONS 168): hold right mouse to look,
-    /// WASD to walk at 1.4 m/s (room walking pace), Q/E to crouch/stand. In the browser a finger turns the view
-    /// (<see cref="Turn"/>), and so does the phone itself where the page may read its motion (<see cref="Hold"/>).
+    /// Stands in for AR tracking on a desktop and in the browser version (DECISIONS 168, 204): hold right mouse to look,
+    /// WASD or the arrows to walk, Q/E to crouch/stand. In the browser a finger turns the view (<see cref="Turn"/>), and
+    /// so does the phone itself where the page may read its motion (<see cref="Hold"/>); a thumb on the move stick walks
+    /// (<see cref="Walk"/>).
     /// </summary>
     public sealed class EditorLookCamera : MonoBehaviour
     {
         private const float Sensitivity = 0.12f;
-        private const float WalkSpeed = 1.4f;
+        /// <summary>Quick steps (m/s), a little faster than a Skitter runs: one can get away from it for a moment.</summary>
+        private const float WalkSpeed = 1.9f;
+        /// <summary>A step is taken up and ended within about a tenth of a second.</summary>
+        private const float Nimble = 14f;
         private const float StandingEyes = 1.6f;
         /// <summary>In the browser the view starts tilted down as people hold a phone: most drones come over the floor (degrees).</summary>
         private const float HeldTilt = 15f;
@@ -20,6 +25,9 @@ namespace Roomfire.CameraRig
         private float _yaw;
         private float _pitch;
         private Quaternion? _held;
+        private Vector2 _stick;
+        private bool _free = true;
+        private Vector3 _pace; // m/s
 
         private void Start()
         {
@@ -38,6 +46,16 @@ namespace Roomfire.CameraRig
         /// <summary>How the phone is held; a finger then only turns the player on the spot. Null: the finger alone again.</summary>
         public void Hold(Quaternion? phone) => _held = phone;
 
+        /// <summary>
+        /// Once a frame: where the move stick stands, right and ahead, at most 1 long, and whether anybody can walk now,
+        /// by stick or by keys: not while something lies over the play screen.
+        /// </summary>
+        public void Walk(Vector2 stick, bool free)
+        {
+            _stick = stick;
+            _free = free;
+        }
+
         private void Update()
         {
             var mouse = Mouse.current;
@@ -52,17 +70,39 @@ namespace Roomfire.CameraRig
                 ? Quaternion.Euler(0f, _yaw, 0f) * _held.Value
                 : Quaternion.Euler(_pitch, _yaw, 0f);
 
-            if (kb == null) return;
-            Vector3 move = Vector3.zero;
-            if (kb.wKey.isPressed) move += Vector3.forward;
-            if (kb.sKey.isPressed) move += Vector3.back;
-            if (kb.aKey.isPressed) move += Vector3.left;
-            if (kb.dKey.isPressed) move += Vector3.right;
-            move = Quaternion.Euler(0f, _yaw, 0f) * move;
-            if (kb.qKey.isPressed) move += Vector3.down;
-            if (kb.eKey.isPressed) move += Vector3.up;
-            Vector3 to = transform.localPosition + move * (WalkSpeed * Time.deltaTime);
+            Vector2 step = _free ? _stick : Vector2.zero;
+            float rise = 0f;
+            if (_free && kb != null)
+            {
+                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) step.y += 1f;
+                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) step.y -= 1f;
+                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) step.x += 1f;
+                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) step.x -= 1f;
+                if (kb.eKey.isPressed) rise += 1f;
+                if (kb.qKey.isPressed) rise -= 1f;
+            }
+            step = Vector2.ClampMagnitude(step, 1f);
+            Vector3 want = Quaternion.LookRotation(Ahead()) * new Vector3(step.x, 0f, step.y) + Vector3.up * rise;
+            _pace = Vector3.Lerp(_pace, want * WalkSpeed, Smooth.Factor(Nimble, Time.deltaTime));
+            if (want == Vector3.zero && _pace.sqrMagnitude < 1e-4f)
+            {
+                _pace = Vector3.zero;
+                return;
+            }
+            Vector3 to = transform.localPosition + _pace * Time.deltaTime;
             transform.localPosition = PhotoRoom.Picture != null ? PhotoRoom.Within(to) : to;
+        }
+
+        /// <summary>
+        /// The way the player looks, laid on the floor, however the phone is held. For one who looks straight down (or up)
+        /// it is where the top of the view points (or its foot).
+        /// </summary>
+        private Vector3 Ahead()
+        {
+            Vector3 way = transform.localRotation * Vector3.forward;
+            if (Mathf.Abs(way.y) > 0.95f) way = transform.localRotation * (way.y < 0f ? Vector3.up : Vector3.down);
+            way.y = 0f;
+            return way.normalized;
         }
     }
 }

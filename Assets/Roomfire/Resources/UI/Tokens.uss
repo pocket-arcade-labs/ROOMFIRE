@@ -34,6 +34,7 @@
     /* FIRE and AIM, which sit over the dark receiver at hip: denser than a plate, still see-through. */
     --rf-plate-control: rgba(14, 15, 16, 0.92); /* [.74] */
     --rf-rim-control: rgba(242, 241, 236, 0.5);
+    --rf-plate-faint: rgba(14, 15, 16, 0.5); /* [.28] under the move stick: the room shows through */
     /* Veil that dims the live view behind a sheet; the scene stays readable through it. */
     --rf-scrim: rgba(14, 15, 16, 0.8); /* [.55] */
     /* Plain white behind the origin marker, so the camera scanning it sees high contrast. */

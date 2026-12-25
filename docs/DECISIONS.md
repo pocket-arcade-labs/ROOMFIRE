@@ -5096,3 +5096,19 @@ Format: date — decision — why.
      The name that had just been typed was gone, because only HOST and JOIN took it.
      - While a field has the keyboard, and for half a second after, Back ends the typing and does nothing else.
      - Leaving the screen takes the name as well.
+
+204. **2026-12-25 — Walking where there is no camera (owner).** In the app the player walks through the real room and the
+     camera follows, so there is no move stick (spec §9). The browser version has a made-up room and no camera: a phone could
+     only turn the view there, and one stood where the lens of the panorama had stood. It has a stick now.
+     - A finger that comes down in the left 40% of the screen walks, any other one turns the player, also the one on FIRE,
+       and both go together (`HudController.MoveByFinger`). The ring rests in the left corner, comes under the thumb
+       wherever it lands and is drawn along beyond its reach (`MoveStick`). RELOAD stands above the weapon's name there. A
+       mouse only turns; a computer walks with WASD or the arrows, and shows the stick once a finger touches it.
+     - 1.9 m/s, against a Skitter's 1.6, the way the player looks. That used to be the way the finger had turned them,
+       which was wrong on a phone whose own motion turns the view.
+     - Nobody walks while something lies over the play screen, or nearer than 0.7 m to a wall.
+     - So far everybody saw the photographed room from its middle. From the edges of the floor it holds, but for the end of
+       the kitchen's wall beside the stairs, whose foot lay flat on the floor. It has a body of its own now (`PhotoRoom`).
+       Its far side runs along the lens's line of sight, so the stairs go on there and no gap shows.
+     - The phone app is as it was: no stick, RELOAD under the left thumb. `FingerTests` plays this with two fingers in the
+       photographed room.

@@ -6,6 +6,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- In the browser version you walk through the room: a stick under the left thumb, WASD or the arrow keys on a
+  computer. RELOAD is on the right there.
 - In a match with friends you hear what happens to the flags, zones, tags and the bomb without reading it: one sound when
   it goes your way, a lower one when it goes theirs. The end of a round in Search and Destroy says who won it.
 - Search and Destroy: every round starts with 3, 2, 1. After a round everybody walks back to their own ring, and the

@@ -1,8 +1,9 @@
 # The browser version
 
 The game on a page, for looking at it without installing anything (DECISIONS 168). A browser has no AR, so a
-photographed room stands in for the camera's picture, and the player turns with a finger, the mouse, or the phone
-itself where the page may read its motion. Defend the room and Cam mode can be played; friends and clips need the app.
+photographed room stands in for the camera's picture. The player walks through it with a stick under the left thumb
+(WASD or the arrows on a computer) and turns with another finger, the mouse, or the phone itself where the page may
+read its motion. Defend the room and Cam mode can be played; friends and clips need the app.
 
 | File | What it is |
 |---|---|

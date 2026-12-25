@@ -80,7 +80,8 @@
 /* Landscape thumb zones (spec §9): RELOAD in the bottom-left corner under the left thumb; FIRE in
    the bottom-right corner, AIM up and to its left on the right thumb's arc, and the ammo readout
    above FIRE at the right edge, where the eye already is when the thumb is on FIRE. Nothing has to
-   be reached in the middle of the screen: the player walks the room, there is no move stick. */
+   be reached in the middle of the screen: the player walks the room, there is no move stick, but where
+   there is no camera (below). */
 #bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 416px; }
 #left-cluster { position: absolute; left: 0; bottom: 0; align-items: flex-start; }
 #right-cluster { position: absolute; right: 0; bottom: 0; width: 640px; height: 416px; }
@@ -98,6 +99,27 @@
 #weapon-name { right: -14px; bottom: 332px; padding: 4px 14px 4px 14px; }
 #ammo { right: -14px; bottom: 224px; padding: 4px 14px 8px 14px; }
 #left-cluster > .rf-button { margin-top: 0; }
+
+/* The move stick of the browser version, where there is no room to walk through (HudController.MoveByFinger). The left
+   thumb's corner is its own there, and RELOAD stands above the weapon's name, in line with FIRE. The ring lies over much
+   of the room, so it is a faint plate; the knob is a button like the others. */
+#stick {
+    position: absolute; left: 20px; bottom: 20px; width: 280px; height: 280px; border-radius: 140px;
+    background-color: var(--rf-plate-faint); border-width: 2px; border-color: var(--rf-rim-control);
+    align-items: center; justify-content: center; display: none;
+}
+#stick > .rf-icon { position: absolute; color: var(--rf-ink); }
+#stick-ahead { top: 16px; }
+#stick-back { bottom: 16px; }
+#stick-left { left: 16px; }
+#stick-right { right: 16px; }
+#stick-knob {
+    width: 124px; height: 124px; border-radius: 62px; background-color: var(--rf-plate-control);
+    border-width: 2px; border-color: var(--rf-ink); align-items: center; justify-content: center;
+}
+#stick.rf-stick--held > #stick-knob { background-color: var(--rf-plate-strong); border-color: var(--rf-accent); }
+.rf-walks #stick { display: flex; }
+.rf-walks #left-cluster { left: auto; right: 20px; bottom: 418px; }
 
 .rf-button {
     width: var(--rf-touch-min);
