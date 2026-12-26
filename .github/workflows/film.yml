@@ -1,0 +1,92 @@
+name: Film
+
+# The game plays for the camera (DECISIONS 221): the engine draws it picture by picture, however long each takes, and mixes
+# the sound that belongs to it. Runs by hand and on a push whose head commit message contains [film]. What comes out is a
+# video of each scene, as an artifact and as a draft release for people of this repository; the film for the store is cut
+# from them (docs/store/README.md).
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main", "claude/**"]
+
+concurrency:
+  group: film-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  film:
+    name: Scenes
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[film]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-tests-${{ hashFiles('Packages/packages-lock.json', 'Packages/manifest.json') }}
+          restore-keys: Library-tests-
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: 6000.3.30f1
+          testMode: playmode
+          customParameters: -testFilter LongRunTests.AFilm -repeat 0
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: Film
+      - name: A video of each scene
+        if: always()
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+          read -r RATE CHANNELS < film/sound.txt
+          mkdir scenes
+          for d in film/*/; do
+            s=$(basename "$d")
+            echo "$s: $(ls "$d" | wc -l) pictures, $(stat -c %s "film/$s.f32") bytes of sound at $RATE Hz, $CHANNELS channels"
+            ffmpeg -v error -framerate 30 -i "$d%05d.jpg" -f f32le -ar "$RATE" -ac "$CHANNELS" -i "film/$s.f32" \
+              -vf "scale=in_range=full:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709,format=yuv420p" \
+              -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
+              -c:v libx264 -preset slow -crf 15 -c:a pcm_s16le -movflags +faststart "scenes/$s.mov"
+          done
+          ls -l scenes
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ROOMFIRE-film-${{ github.run_number }}
+          path: scenes
+          retention-days: 7
+
+  # The same files where a session behind a strict proxy can fetch them; the ones before are taken away.
+  draft:
+    name: Draft release
+    needs: film
+    if: ${{ !cancelled() && needs.film.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ROOMFIRE-film-${{ github.run_number }}
+          path: scenes
+      - run: |
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft and (.tag_name | startswith("film-"))) | .id' \
+            | xargs -r -I{} gh api -X DELETE "repos/$GH_REPO/releases/{}"
+          gh release create "film-${{ github.run_number }}" scenes/* --draft --target "$GITHUB_SHA" \
+            --title "Film ${{ github.run_number }}" --notes "Scenes of the game, to be cut (docs/store/README.md). Not a release."

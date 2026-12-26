@@ -31,11 +31,11 @@ namespace Roomfire.Tests.Art
         protected const float Eyes = RoomScanner.AssumedEyeHeight;
 
         protected GameRoot _root;
-        protected RenderTexture _large, _small;
+        protected RenderTexture _large, _small, _ui;
         protected readonly List<string> _wasteful = new List<string>(); // told at the end, so the rest is still played
         protected Friend _friend;
         private PanelSettings _panel;
-        private RenderTexture _ui, _panelTarget;
+        private RenderTexture _panelTarget;
         private bool _panelClears;
         private Color _panelColour;
         private float[] _hips;

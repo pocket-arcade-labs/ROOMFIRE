@@ -24,7 +24,7 @@ namespace Roomfire.Tests.Art
     /// The normal test runs play waves 1, 4 and 8; the rest is asked for by name ("[tests LongRunTests]" in a push).
     /// </summary>
     [PrebuildSetup(typeof(WeaponSnapshotTests))]
-    public sealed class LongRunTests : PlayedGame
+    public sealed partial class LongRunTests : PlayedGame
     {
         /// <summary>With nobody hit for this long in a wave, something keeps its last drones from being shot (s).</summary>
         private const float Stuck = 90f;
@@ -40,6 +40,8 @@ namespace Roomfire.Tests.Art
             public float Notice;
             /// <summary>How much they step aside: 0 stands still, 1 keeps moving.</summary>
             public float Moves;
+            /// <summary>So long until the thumb is as fast as it wants to be (s).</summary>
+            public float Eases;
         }
 
         private static readonly Player
@@ -62,7 +64,8 @@ namespace Roomfire.Tests.Art
         private readonly HashSet<string> _taken = new HashSet<string>();
         private readonly List<string> _missing = new List<string>(), _dear = new List<string>();
         private Enemy _target;
-        private Vector2 _slip, _way, _goes;
+        private Component _at;
+        private Vector2 _slip, _way, _goes, _swing;
         private Vector3 _pace;
         private float _side = 1f, _flip, _fireUntil, _emptySince, _tapped, _from;
         private bool _fires;
@@ -105,14 +108,7 @@ namespace Roomfire.Tests.Art
             Random.InitState(7);
             Photographed();
             yield return Accept(false);
-            // What a phone has and the engine's own window has not: the move stick, the choice of the room, a logo of its size.
-            _root.Hud.MoveByFinger(_root.Rig.Look.Turn);
-            typeof(HudController).GetField("_shownStick", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(_root.Hud, true);
-            Named("hud").AddToClassList("rf-walks");
-            Menu.State.NoRoomChoice = false;
-            Menu.State.VirtualRoom = true;
-            Menu.State.Logo = Recording.LogoRasterizer.Render(Mathf.RoundToInt(430f * UiScale.Of(Phones[0].x, Phones[0].y)));
-            Menu.Refresh();
+            AsOnAPhone();
             yield return Keep("home");
             Menu.State.Mode = GameModeKind.CaptureTheFlag; // two teams and a flag on its way: the most to see
             Menu.Show(RfMenu.Modes);
@@ -168,6 +164,18 @@ namespace Roomfire.Tests.Art
             Press(false);
             yield return LeaveByMenu();
             NoFaults();
+        }
+
+        /// <summary>What a phone has and the engine's own window has not: the move stick, the choice of the room, a logo of its size.</summary>
+        private void AsOnAPhone()
+        {
+            _root.Hud.MoveByFinger(_root.Rig.Look.Turn);
+            typeof(HudController).GetField("_shownStick", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(_root.Hud, true);
+            Named("hud").AddToClassList("rf-walks");
+            Menu.State.NoRoomChoice = false;
+            Menu.State.VirtualRoom = true;
+            Menu.State.Logo = Recording.LogoRasterizer.Render(Mathf.RoundToInt(430f * UiScale.Of(Phones[0].x, Phones[0].y)));
+            Menu.Refresh();
         }
 
         /// <summary>
@@ -392,8 +400,9 @@ namespace Roomfire.Tests.Art
             _missing.Clear();
             _dear.Clear();
             _target = null;
+            _at = null;
             _pace = Vector3.zero;
-            _slip = _goes = Vector2.zero;
+            _slip = _goes = _swing = Vector2.zero;
             _fires = false;
             Time.captureDeltaTime = Step;
         }
@@ -437,8 +446,9 @@ namespace Roomfire.Tests.Art
                 on |= _run.Phase == PvePhase.Wave;
                 yield return null;
                 float dt = Time.deltaTime;
-                float hurt = PveHealth.Max - _run.Health.Current;
-                _run.Health = PveHealth.Full;
+                bool theirs = _directs != null && _run.Health.Current > 30f; // on film the health is the player's own, as long as it lasts
+                float hurt = theirs ? 0f : PveHealth.Max - _run.Health.Current;
+                if (!theirs) _run.Health = PveHealth.Full;
                 if (hurt > 0f)
                 {
                     lost += hurt;
@@ -474,6 +484,7 @@ namespace Roomfire.Tests.Art
                 Aim(who, dt);
                 Look(wave, alive);
                 if (_forTheStores) yield return Moment();
+                _directs?.Invoke();
             }
             Gun.Fired -= Shot;
             Debug.Log("[waves] " + who.Name + (with == "" ? "" : " with " + with) + ", wave " + wave + ": " + took.ToString("0") + " s, " + (_run.Kills - kills) + " of " +
@@ -580,15 +591,18 @@ namespace Roomfire.Tests.Art
                 soonest = due;
                 best = e;
             }
-            bool other = _target != best;
+            Component at = best != null ? best : (Component)Breaking();
+            bool other = _at != at;
+            _at = at;
             _target = best;
 
             // The thumb goes to where the drone is and along with it, as far as the eye has got its way, and wanders beside it.
             float keeps = Mathf.Exp(-dt / 0.35f);
             _slip = _slip * keeps + new Vector2(Normal(), Normal()) * Mathf.Sqrt(1f - keeps * keeps);
-            if (_target != null)
+            Vector2 swing = Vector2.zero;
+            if (at != null)
             {
-                Vector3 to = _target.transform.position - Eye.position, now = Eye.eulerAngles;
+                Vector3 to = at.transform.position - Eye.position, now = Eye.eulerAngles;
                 Vector3 angles = Quaternion.LookRotation(to).eulerAngles;
                 if (other)
                 {
@@ -600,11 +614,14 @@ namespace Roomfire.Tests.Art
                 _way = angles;
                 _goes = Vector2.Lerp(_goes, Vector2.ClampMagnitude(went, who.Swipe), 1f - Mathf.Exp(-dt / who.Late));
                 var off = new Vector2(Mathf.DeltaAngle(now.y, angles.y), Mathf.DeltaAngle(now.x, angles.x));
-                if (Time.time >= _from) _root.Rig.Look.Turn(Vector2.ClampMagnitude((off + _slip * who.Slips) * who.Firm + _goes, who.Swipe) * dt / 0.11f);
+                if (Time.time >= _from) swing = Vector2.ClampMagnitude((off + _slip * who.Slips) * who.Firm + _goes, who.Swipe);
 
                 // FIRE while the crosshair seems to be on it, and a little longer.
-                if (Vector3.Angle(Eye.forward, to) < AimHelp.Half(_target.Radius, to.magnitude) + 2f) _fireUntil = Time.time + 0.2f;
+                if (_target != null && Vector3.Angle(Eye.forward, to) < AimHelp.Half(_target.Radius, to.magnitude) + 2f) _fireUntil = Time.time + 0.2f;
             }
+            _swing = who.Eases > 0f ? Vector2.Lerp(_swing, swing, 1f - Mathf.Exp(-dt / who.Eases)) : swing;
+            _root.Rig.Look.Turn(_swing * dt / 0.11f);
+            Sight();
             bool fire = Time.time < _fireUntil && !Gun.IsReloading && Gun.AmmoInMag > 0;
             if (Gun.Stats.FireMode != FireMode.Auto) // a finger that taps
             {
