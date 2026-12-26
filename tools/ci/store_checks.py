@@ -125,6 +125,10 @@ def check(path):
                 bad.append("the app is debuggable")
             if a.get("appCategory") not in (0, "game"):
                 bad.append(f"appCategory is {a.get('appCategory')}, not game: Android 16 would turn it to portrait on large screens")
+        elif tag == "activity" and "resizeableActivity" in a:
+            print(f"  {a.get('name')}: resizeableActivity {a['resizeableActivity']}")
+            if a["resizeableActivity"] is False:
+                bad.append("the window has one size: unfolded phones and tablets would show the game in a phone's frame")
         elif tag == "uses-feature" and a.get("name"):
             needed = a.get("required", True) is True
             print(f"  feature {a['name']}: {'required' if needed else 'optional'}")

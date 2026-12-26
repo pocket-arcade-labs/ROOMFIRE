@@ -180,6 +180,8 @@ namespace Roomfire.EditorTools
             PlayerSettings.Android.predictiveBackSupport = true;
             // Only a game keeps its landscape lock on tablets and foldables under that target.
             PlayerSettings.Android.appCategory = "game";
+            // An unfolded phone or a tablet shows it as large as its screen, not in a phone's frame (DECISIONS 219).
+            PlayerSettings.Android.resizeableActivity = true;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             // Draw under a side camera cutout too; SafeArea.cs keeps every control out of it.
             PlayerSettings.Android.renderOutsideSafeArea = true;
