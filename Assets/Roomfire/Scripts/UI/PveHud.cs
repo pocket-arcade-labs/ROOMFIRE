@@ -34,11 +34,11 @@ namespace Roomfire.UI
         private UIDocument _doc;
         private SafeArea _safe;
         private Button _recap, _scanStart;
-        private VisualElement _root, _scan, _over, _healthFill, _scanFill, _record;
+        private VisualElement _root, _scan, _over, _healthFill, _scanFill, _record, _overXpFill;
         private DamageArcs _damage;
         private WayMarks _ways;
         private Transform _view;
-        private Label _health, _wave, _left, _score, _banner, _scanText, _scanFloor, _scanWalls, _overWave, _overBest, _overKills, _overScore;
+        private Label _health, _wave, _left, _score, _banner, _scanText, _scanFloor, _scanWalls, _overWave, _overBest, _overKills, _overScore, _overXp;
         private float _bannerUntil;
         private int _shownHealth = -1, _shownWave = -1, _shownLeft = -1, _shownScore = -1, _shownBreak = -1, _shownWalls = -1;
         private bool _shownFloor, _shownBreakMode;
@@ -86,6 +86,8 @@ namespace Roomfire.UI
             _overBest = root.Q<Label>("pve-over-best");
             _overKills = root.Q<Label>("pve-over-kills");
             _overScore = root.Q<Label>("pve-over-score");
+            _overXp = root.Q<Label>("pve-over-xp");
+            _overXpFill = root.Q("pve-over-xp-fill");
 
             _scanStart = root.Q<Button>("pve-scan-start");
             _scanStart.clicked += () => StartNowRequested?.Invoke();
@@ -220,8 +222,11 @@ namespace Roomfire.UI
             _damage.Show(DamageArcs.AnySource, source, amount, Time.unscaledTime);
         }
 
-        /// <summary>Run-over results. <paramref name="recap"/> shows WATCH RECAP (a recap is being built).</summary>
-        public void ShowOver(int wave, int best, int kills, int score, bool newBest, bool recap)
+        /// <summary>
+        /// Run-over results. <paramref name="recap"/> shows WATCH RECAP (a recap is being built);
+        /// <paramref name="earned"/>, <paramref name="level"/> and <paramref name="levelUp"/> are PlayerLevel's.
+        /// </summary>
+        public void ShowOver(int wave, int best, int kills, int score, bool newBest, bool recap, string earned, float level, bool levelUp)
         {
             _root.RemoveFromClassList("rf-hidden");
             _scan.AddToClassList("rf-hidden");
@@ -235,9 +240,15 @@ namespace Roomfire.UI
             _overKills.text = NumberText.Get(kills);
             _overScore.text = NumberText.Get(score);
             _record.EnableInClassList("rf-hidden", !newBest);
+            _overXp.text = earned;
+            _overXpFill.style.width = Length.Percent(Mathf.Clamp01(level) * 100f);
             // The finger that turned the player, or fired, as the run ended does not mean PLAY AGAIN or MENU.
             Roomfire.UI.V2.RfMotion.SetInert(_over, true);
-            Roomfire.UI.V2.RfMotion.OnceTheGlassIsClear(_over, () => Roomfire.UI.V2.RfMotion.SetInert(_over, false));
+            Roomfire.UI.V2.RfMotion.OnceTheGlassIsClear(_over, () =>
+            {
+                Roomfire.UI.V2.RfMotion.SetInert(_over, false);
+                if (levelUp) Roomfire.UI.V2.UiFeedback.Play(UiCues.LevelUp); // by then the player's own fall has been heard
+            });
         }
 
         // An exception here would repeat every frame: it switches this off once and is listed on the boot overlay.

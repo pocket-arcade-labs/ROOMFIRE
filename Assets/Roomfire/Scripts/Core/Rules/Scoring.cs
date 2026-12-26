@@ -68,6 +68,12 @@ namespace Roomfire.Core
             return xp;
         }
 
+        /// <summary>
+        /// A run of Defend the Room by the rule of a match: its score and the bonus for playing it out. It can't be
+        /// won, and whoever falls without having shot a drone has not played.
+        /// </summary>
+        public static int RunXp(int score, int kills) => kills > 0 ? MatchXp(score, false, true) : 0;
+
         /// <summary>XP needed to go from <paramref name="level"/> to level + 1.</summary>
         public static int XpToAdvance(int level)
         {

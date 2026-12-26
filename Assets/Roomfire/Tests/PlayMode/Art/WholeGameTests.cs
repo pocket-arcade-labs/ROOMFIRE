@@ -39,6 +39,8 @@ namespace Roomfire.Tests.Art
         /// <summary>What a script may take on average, in bytes a frame: the network package makes a 48 byte array for each message sent.</summary>
         private const float Crumbs = 64f;
         private static readonly Vector3 There = new Vector3(0f, Eyes, 2f);
+        /// <summary>The XP of a player whose next run brings the second level.</summary>
+        private const int AlmostUp = 950;
 
         // ------------------------------------------------------------------ the game
 
@@ -143,6 +145,7 @@ namespace Roomfire.Tests.Art
         [UnityTest, Timeout(600000)]
         public IEnumerator DefendTheRoom()
         {
+            PlayerPrefs.SetString("rf.xp", AlmostUp.ToString());
             yield return Accept(false);
             yield return Press(Labelled("home.change_weapon"), "CHANGE WEAPON");
             yield return At(RfMenu.Armoury);
@@ -205,7 +208,8 @@ namespace Roomfire.Tests.Art
             yield return null;
             Assert.IsTrue(Shown(Named("pve-over")) && !_root.Pve.IsPlaying, "a press in the first moment begins the next run");
             Assert.IsFalse(Shown(Named("pve-recap")), "a recap of a run that was not recorded");
-            int best = int.Parse(Text("pve-over-best"));
+            int best = int.Parse(Text("pve-over-best")), earned = int.Parse(Text("pve-over-score")) + 100;
+            Assert.AreEqual("+" + earned + " XP   LEVEL 2   LEVEL UP", Text("pve-over-xp"));
             yield return Wait(0.5f);
             Picture("game_over.png");
             yield return Until(() => !RfMotion.IsInert(Named("pve-over")), 10f, "the results of a run take no press");
@@ -216,6 +220,8 @@ namespace Roomfire.Tests.Art
             yield return At(RfMenu.Home);
             Assert.AreEqual(1f, Time.timeScale, "the game stands still after a run");
             Assert.AreEqual(best, Menu.State.BestWave);
+            Assert.AreEqual(2, Menu.State.Level, "the run does not count for the level");
+            Assert.AreEqual((AlmostUp + earned - 1000) / 1250f, Menu.State.LevelProgress, 0.001f);
             NoFaults();
         }
 

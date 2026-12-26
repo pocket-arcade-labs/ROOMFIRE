@@ -217,6 +217,8 @@ namespace Roomfire.Tests.UiV2
                     Set("pve-over");
                     Set("pve-over-record");
                     Text("pve-over-score", "2340");
+                    Text("pve-over-xp", "+2440 XP   LEVEL 3   LEVEL UP");
+                    Find("pve-over-xp-fill").style.width = Length.Percent(30f);
                     break;
                 case "share":
                     Layer("UI/ShareScreen", veil);

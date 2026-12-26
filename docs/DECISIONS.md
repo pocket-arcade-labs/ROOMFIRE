@@ -5216,3 +5216,23 @@ Format: date — decision — why.
      - Matches with friends keep their numbers: the weight is in the drones, not in the weapons.
      - These are models of players. How hard the waves feel is for the first people who play them on a phone.
      - Normal test runs play waves 1, 4 and 8; `[tests LongRunTests]` in a push plays everything.
+
+212. **2026-12-26 — What a later wave costs a phone to draw: little, and a test holds it there.** The first count said 350 to
+     490 draws for a crowd in Defend the Room, many more than the drones, holes and pieces in it. The extra ones are the
+     windows of the engine's own editor, which draw into about every second picture. Counted in the browser version, which
+     is a built game, and in the engine without its windows, it is this:
+     - Half of the pictures take up to 71 draws, the dearest of wave 8 131, with 80,000 triangles and no shadow map.
+     - Dust and smoke are the other thing a graphics chip pays for, since every cloud is drawn over what is behind it: at
+       worst they fill the glass 3.3 times over, for a moment, as a Breacher comes through.
+     - So nothing was made cheaper. `LaterWaves` fails above 160 draws or 8 layers of dust; `WhatAPictureIsMadeOf` (by name)
+       takes a picture apart when one gets dear.
+     - How long a phone needs for such a picture only a phone can say; the game still eases off by itself on a slow one.
+
+213. **2026-12-26 — A run of Defend the Room counts for the level.** The home screen shows a level and a bar, and only
+     matches with friends moved them: for whoever plays alone they stood still for ever. A run gives its score and the 100
+     points for playing it out, by the same rule as a match that was not won (spec §6). A run left through the menu gives
+     nothing, as a match does, nor one without a drone shot down.
+     - RUN OVER shows the points, the level and the bar, and the numbers stand flush with the title.
+     - Going up a level had a sound that nothing ever played. It is heard now, on both kinds of results, once the sound of
+       the result itself has died away.
+     - The level opens nothing: all six weapons are there from the start.

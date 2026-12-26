@@ -57,6 +57,8 @@
                     <ui:VisualElement class="rf-pve__stat"><ui:Label name="pve-over-score" text="0" class="rf-pve__stat-value" /><ui:Label text="SCORE" class="rf-caption" /></ui:VisualElement>
                 </ui:VisualElement>
                 <ui:Label name="pve-over-record" text="NEW BEST" class="rf-pve__record rf-hidden" />
+                <ui:Label name="pve-over-xp" text="" class="rf-label" />
+                <ui:VisualElement class="rf-pve__level"><ui:VisualElement name="pve-over-xp-fill" class="rf-pve__progress-fill" /></ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement class="rf-col">
                 <ui:Button name="pve-again" text="PLAY AGAIN" class="rf-cta" />

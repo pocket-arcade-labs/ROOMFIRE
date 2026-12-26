@@ -27,7 +27,6 @@ namespace Roomfire.Multiplayer
         /// <summary>The name the player gave last, for the videos of Defend the Room, too.</summary>
         internal const string NamePref = "rf.mp.name";
         private const string WeaponPref = "rf.mp.weapon";
-        private const string XpPref = "rf.xp";
         private const int MaxSentries = 4;
         private const float ConnectTimeout = 10f;
         private const int RingPoints = 48;
@@ -39,6 +38,7 @@ namespace Roomfire.Multiplayer
             GameModeKind.KillConfirmed, GameModeKind.SearchAndDestroy, GameModeKind.GunGame,
         };
         private const float ObjectiveTextInterval = 0.25f;
+        private const double LevelUpAfter = 1.7; // seconds behind the result's own sound, which dies away by then
 
         public bool IsActive => _state != State.Off;
         /// <summary>A match is on screen (not lobby, results or a mid-match re-anchor).</summary>
@@ -217,7 +217,7 @@ namespace Roomfire.Multiplayer
             enabled = true; // back on after a fault switched it off; a repeat fault exits again
             BodyCheckSetup.SetActive(true);
             _state = State.Home;
-            _hud.SetLevel("LEVEL " + Progression.LevelForXp(LoadXp()));
+            _hud.SetLevel("LEVEL " + PlayerLevel.Now(out _));
             _hud.SetWeapon(WeaponName(_weaponId), ClassName(_weaponId));
             _hud.ShowHome(PlayerPrefs.GetString(NamePref, NetSession.NoName));
             // the loadout the next match equips: its art loads now, in the background (DECISIONS 119)
@@ -258,7 +258,6 @@ namespace Roomfire.Multiplayer
             }
         }
 
-        private static long LoadXp() => long.TryParse(PlayerPrefs.GetString(XpPref, "0"), out var v) ? v : 0L;
 
         /// <summary>Leaves the room and hides the overlay. <paramref name="notify"/> raises <see cref="ExitRequested"/>.</summary>
         public void Exit(bool notify = true)
@@ -802,8 +801,7 @@ namespace Roomfire.Multiplayer
         {
             s.PlayerName = PlayerPrefs.GetString(NamePref, NetSession.NoName);
             s.WeaponId = SavedWeapon(defaultWeapon);
-            s.Level = Progression.LevelForXp(LoadXp(), out long into);
-            s.LevelProgress = s.Level >= Progression.MaxLevel ? 1f : (float)into / Progression.XpToAdvance(s.Level);
+            s.Level = PlayerLevel.Now(out s.LevelProgress);
         }
 
         private void BuildRoster(bool sortByScore)
@@ -1043,16 +1041,7 @@ namespace Roomfire.Multiplayer
             else if (rules.Teams) title = me.Team == res.WinningTeam ? "VICTORY" : "DEFEAT";
             else title = res.WinningPlayerId == _session.LocalPlayerId ? "VICTORY" : _session.NameOf(res.WinningPlayerId) + " WINS";
             string mvp = res.MvpId < NetSession.MaxPlayers ? "MVP   " + _session.NameOf(res.MvpId) : "";
-            // XP and level (kept on this phone).
-            int xp = Progression.MatchXp(me.Score, title == "VICTORY", true);
-            long total = LoadXp();
-            int before = Progression.LevelForXp(total);
-            total += xp;
-            PlayerPrefs.SetString(XpPref, total.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            PlayerPrefs.Save();
-            int after = Progression.LevelForXp(total, out long into);
-            float levelProgress = after >= Progression.MaxLevel ? 1f : (float)into / Progression.XpToAdvance(after);
-            string xpLine = "+" + xp + " XP   LEVEL " + after + (after > before ? "   LEVEL UP" : "");
+            bool levelUp = PlayerLevel.Earn(Progression.MatchXp(me.Score, title == "VICTORY", true), out string xpLine, out float levelProgress);
 
             bool recapComing = false;
             if (_recording)
@@ -1072,7 +1061,9 @@ namespace Roomfire.Multiplayer
                 recapComing = _postMatch.Finish(() => recap, false);
             }
 
-            UiFeedback.PlayAt(UiCues.ResultBanner, _match.StartsAt + _match.Elapsed + MatchCountdown.CueLead, res.Draw ? UiSounds.Drawn : title == "VICTORY" ? UiSounds.Won : UiSounds.Lost);
+            double bannerAt = _match.StartsAt + _match.Elapsed + MatchCountdown.CueLead;
+            UiFeedback.PlayAt(UiCues.ResultBanner, bannerAt, res.Draw ? UiSounds.Drawn : title == "VICTORY" ? UiSounds.Won : UiSounds.Lost);
+            if (levelUp) UiFeedback.PlayAt(UiCues.LevelUp, bannerAt + LevelUpAfter);
             BuildRoster(true);
             _hud.ShowOver(title, mvp, xpLine, levelProgress, _roster, recapComing);
             _state = State.Over;

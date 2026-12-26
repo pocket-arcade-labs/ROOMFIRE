@@ -435,7 +435,8 @@ namespace Roomfire.Enemies
                     Score = score,
                 }, true);
             }
-            _hud.ShowOver(_run.Wave, best, _run.Kills, _run.Score, newBest, recap);
+            bool levelUp = PlayerLevel.Earn(Progression.RunXp(_run.Score, _run.Kills), out string earned, out float level);
+            _hud.ShowOver(_run.Wave, best, _run.Kills, _run.Score, newBest, recap, earned, level, levelUp);
         }
 
         private static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }

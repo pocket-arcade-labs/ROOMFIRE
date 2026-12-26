@@ -47,7 +47,9 @@
 .rf-pve__progress { height: 6px; background-color: var(--rf-track); margin-top: var(--rf-space-2); }
 .rf-pve__progress-fill { height: 6px; width: 0; background-color: var(--rf-ink); }
 
-.rf-pve__stats { flex-direction: row; justify-content: flex-start; margin-bottom: var(--rf-space-3); }
+/* All of it begins where the title does. */
+.rf-pve__stats { align-self: stretch; flex-direction: row; justify-content: flex-start; margin-bottom: var(--rf-space-3); }
+.rf-pve__level { align-self: stretch; height: 6px; background-color: var(--rf-track); }
 .rf-pve__stat { align-items: flex-start; min-width: 200px; }
 .rf-pve__stat-value { font-size: 72px; -unity-font: var(--rf-font-display); color: var(--rf-ink); }
-.rf-pve__record { font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-accent); letter-spacing: 2px; margin-bottom: var(--rf-space-3); -unity-text-align: middle-left; }
+.rf-pve__record { align-self: stretch; font-size: var(--rf-type-body); -unity-font: var(--rf-font-bold); color: var(--rf-accent); letter-spacing: 2px; margin-bottom: var(--rf-space-3); -unity-text-align: middle-left; }

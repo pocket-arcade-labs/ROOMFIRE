@@ -107,6 +107,8 @@ namespace Roomfire.Tests
             Assert.AreEqual(1200 + 100 + 500, Progression.MatchXp(1200, true, true));
             Assert.AreEqual(1200 + 100, Progression.MatchXp(1200, false, true));
             Assert.AreEqual(300, Progression.MatchXp(300, true, false), "no win bonus for leaving");
+            Assert.AreEqual(850 + 100, Progression.RunXp(850, 14), "a solo run counts as a match that nobody won");
+            Assert.AreEqual(0, Progression.RunXp(0, 0), "standing there until it is over earns nothing");
             Assert.AreEqual(1000, Progression.XpToAdvance(1));
             Assert.AreEqual(1250, Progression.XpToAdvance(2));
             Assert.AreEqual(1, Progression.LevelForXp(999));
