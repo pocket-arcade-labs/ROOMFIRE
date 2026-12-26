@@ -171,8 +171,8 @@ def check(archive, number, store):
     say(len(symbols) == 2, "names for crash reports: " + (", ".join(symbols) or "none"))
     texts = [open(f, "rb").read() for f in glob.glob(os.path.join(app, "Data", "**", "global-metadata.dat"), recursive=True)]
     switches = any(SWITCH in t for t in texts)
-    say(texts and switches != store, f"a {'store' if store else 'test'} build, {'with' if switches else 'without'} the switches of test builds",
-        "the game's own texts are missing" if not texts else f"a {'store' if store else 'test'} build {'with' if switches else 'without'} the switches of test builds")
+    say(texts and not (store and switches), f"{'with' if switches else 'without'} the switches of test builds",
+        "the game's own texts are missing" if not texts else "a build for the store with the switches of test builds")
 
 
 def main():

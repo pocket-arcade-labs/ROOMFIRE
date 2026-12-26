@@ -5301,4 +5301,6 @@ Format: date — decision — why.
        not after an hour. It prints nothing of them.
      - A bundle for Google Play that is signed with the trial's key has `trial` in its name now: sent by hand as the first
        one, it would tie the game to a key that is gone.
+     - The first run that made both stores' files is Device builds 245: 274 MB for the iPhone, 155 MB for Google Play, every
+       check passed, and Google's file played on the virtual phone.
      - What only the account can show: Apple's signature, and Apple's own look at the build.
