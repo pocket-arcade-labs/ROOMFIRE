@@ -200,6 +200,63 @@ namespace Roomfire.Tests.UiV2
             Object.Destroy(tex);
         }
 
+        /// <summary>
+        /// A tap on a mode shows how it is played under its words: the room from above, or Gun Game's six weapons. The
+        /// picture stays inside the panel and where it was, from one mode to the next, in every shape of screen.
+        /// </summary>
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator EveryModeShowsHowItIsPlayed()
+        {
+            var defects = new List<string>();
+            bool draws = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+            var stack = Application.GetStackTraceLogType(LogType.Log);
+            Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
+            try
+            {
+                foreach (var size in new[] { UiV2SnapshotTests.Sizes[0], UiV2SnapshotTests.Sizes[1], UiV2SnapshotTests.Shapes[0], UiV2SnapshotTests.Shapes[1] })
+                {
+                    yield return Open(size);
+                    _menu.State.Mode = GameModeKind.TeamDeathmatch;
+                    _menu.Show(RfMenu.Modes);
+                    yield return Settle();
+                    var screen = _menu.Shell.Current;
+                    var plan = screen.Q<RfModePlan>();
+                    var ladder = screen.Q(className: "rf-menu-ladder");
+                    var cards = screen.Query<RfModeCard>().ToList();
+                    Assert.AreEqual(RfMenuModes.All.Length, cards.Count);
+                    for (int i = 0; i < cards.Count; i++)
+                    {
+                        var mode = RfMenuModes.All[i];
+                        UiV2ShellTests.Tap(cards[i]);
+                        for (int f = 0; f < 5; f++) yield return null;
+                        string at = mode + " at " + size.x + "x" + size.y;
+                        Assert.IsTrue(cards[i].Picked, at);
+                        var picture = mode == GameModeKind.GunGame ? ladder : plan;
+                        Assert.AreEqual(mode == GameModeKind.GunGame, plan.resolvedStyle.display == DisplayStyle.None, at);
+                        Assert.AreEqual(mode != GameModeKind.GunGame, ladder.resolvedStyle.display == DisplayStyle.None, at);
+                        Rect box = picture.worldBound, panel = picture.parent.worldBound;
+                        Debug.Log($"how it is played: {at}: {picture.contentRect.width:0} x {picture.contentRect.height:0} units");
+                        if (picture == plan && !plan.Shows) defects.Add(at + ": no space for the picture");
+                        if (box.xMin < panel.xMin || box.yMin < panel.yMin || box.xMax > panel.xMax || box.yMax > panel.yMax) defects.Add(at + ": the picture leaves its panel");
+                        plan.Query<Label>().ForEach(l =>
+                        {
+                            if (picture == plan && l.resolvedStyle.display != DisplayStyle.None && !plan.worldBound.Contains(l.worldBound.center)) defects.Add(at + ": \"" + l.text + "\" is outside of the picture");
+                        });
+                        // Pictures: every mode on the long phone, the two that place most of their marks in the other shapes.
+                        bool look = draws && (size == UiV2SnapshotTests.Sizes[0] || mode == GameModeKind.Domination || mode == GameModeKind.GunGame);
+                        Look("mode_" + RfMenuModes.Icon(mode), size, look, defects);
+                    }
+                    Close();
+                    yield return null;
+                }
+            }
+            finally
+            {
+                Application.SetStackTraceLogType(LogType.Log, stack);
+            }
+            Assert.IsEmpty(defects, "modes without a good picture:\n" + string.Join("\n", defects));
+        }
+
         [UnityTest]
         public IEnumerator ATitleFadesOnlyWhenItsWordsChangeAndWhereItStands()
         {

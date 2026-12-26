@@ -153,7 +153,7 @@ namespace Roomfire.UI.V2
             }
         }
 
-        private static void StrokePath(Painter2D p, SvgPath path, float s, Vector2 o, float width, Color c)
+        internal static void StrokePath(Painter2D p, SvgPath path, float s, Vector2 o, float width, Color c)
         {
             p.strokeColor = c;
             p.lineWidth = width;

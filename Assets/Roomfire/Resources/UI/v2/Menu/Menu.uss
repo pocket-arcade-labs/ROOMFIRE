@@ -92,6 +92,21 @@
    MORE cue, and the small one all seven modes */
 .rf-text--xl .rf-menu-modes__grid .rf-mode { min-height: 0; }
 .rf-text--xl .rf-menu-modes__grid .rf-mode__foot { display: none; }
+/* two lines at every text size, so the picture under it stays where it is from one mode to the next */
+.rf-menu-modes__about { min-height: 84px; }
+.rf-text--l .rf-menu-modes__about { min-height: 100px; }
+.rf-text--xl .rf-menu-modes__about { min-height: 118px; }
+/* how the mode is played (RfModePlan), or Gun Game's six weapons in their order; what is left under the text is theirs */
+.rf-plan {
+    flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; margin-top: 24px;
+    --rf-plan-ally: var(--rf-ally); --rf-plan-enemy: var(--rf-enemy); --rf-plan-ink: var(--rf-ink);
+    --rf-plan-wall: var(--rf-ink-4); --rf-plan-thing: var(--rf-line-2); --rf-plan-floor: var(--rf-wash);
+}
+.rf-plan .rf-plan__word { position: absolute; translate: -50% -50%; font-size: 32px; }
+.rf-menu-ladder { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; max-height: 320px; margin-top: 24px; flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-content: space-between; overflow: hidden; }
+.rf-menu-ladder__rung { width: 32.5%; height: 48.5%; border-radius: var(--rf-r-s); background-color: var(--rf-wash); align-items: center; justify-content: center; }
+.rf-menu-ladder__gun { width: 88%; height: 72%; -unity-background-scale-mode: scale-to-fit; }
+.rf-menu-ladder__n { position: absolute; left: 12px; top: 4px; color: var(--rf-ink-2); }
 
 /* armoury */
 /* three rows of two fit the shortest phone (596 units), so all six weapons show at once */

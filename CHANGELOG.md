@@ -6,6 +6,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- The mode screen shows how each mode is played: a room seen from above with both teams, the zones, flags, tags or bomb
+  sites, and for Gun Game the six weapons in their order.
 - The browser version can be played in your own room: the phone's camera is behind the weapon, turning the phone turns the
   view, and the weapon takes the light and colour of the room. The picture never leaves the phone. The photographed room
   is still there to walk in.

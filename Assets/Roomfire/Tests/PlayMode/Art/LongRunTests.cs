@@ -114,6 +114,7 @@ namespace Roomfire.Tests.Art
             Menu.State.Logo = Recording.LogoRasterizer.Render(Mathf.RoundToInt(430f * UiScale.Of(Phones[0].x, Phones[0].y)));
             Menu.Refresh();
             yield return Keep("home");
+            Menu.State.Mode = GameModeKind.CaptureTheFlag; // two teams and a flag on its way: the most to see
             Menu.Show(RfMenu.Modes);
             yield return At(RfMenu.Modes);
             yield return Wait(1f);

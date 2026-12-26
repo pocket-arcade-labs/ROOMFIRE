@@ -351,11 +351,13 @@ namespace Roomfire.UI.V2
         protected internal override void OnAskBack() => Menu.AskLeaveRoom();
     }
 
-    /// <summary>The seven modes: a tap reads one, the primary takes it.</summary>
+    /// <summary>The seven modes: a tap reads one and shows how it is played, the primary takes it.</summary>
     public sealed class RfModesScreen : RfMenuScreen
     {
         private readonly List<RfModeCard> _cards = new List<RfModeCard>();
         private readonly Label _name, _goal, _about;
+        private readonly RfModePlan _plan;
+        private readonly VisualElement _ladder;
         private GameModeKind _picked;
 
         public override string Id => RfMenu.Modes;
@@ -378,11 +380,27 @@ namespace Roomfire.UI.V2
             var d = RfDom.El(cols, "rf-plate rf-menu-detail rf-menu-grow");
             _name = RfDom.Text(d, "", "rf-t-title");
             _goal = RfDom.Text(d, "", "rf-t-label rf-menu-gap24");
-            _about = RfDom.Text(d, "", "rf-t-body rf-menu-gap24");
+            _about = RfDom.Text(d, "", "rf-t-body rf-menu-gap24 rf-menu-modes__about");
+            d.Add(_plan = new RfModePlan());
+            // Gun Game is its weapons, one after the other.
+            _ladder = RfDom.El(d, "rf-menu-ladder");
+            for (int i = 0; i < WeaponCatalog.GunGameLadder.Length; i++)
+            {
+                int id = WeaponCatalog.GunGameLadder[i];
+                var rung = RfDom.El(_ladder, "rf-menu-ladder__rung");
+                var gun = RfDom.El(rung, "rf-menu-ladder__gun");
+                gun.style.backgroundImage = WeaponImage(id);
+                if (id == WeaponCatalog.WaspSidearm) gun.style.width = Length.Percent(50f); // beside the long guns, as in the armoury
+                RfDom.Text(rung, (i + 1).ToString(), "rf-t-label rf-menu-ladder__n");
+            }
         }
 
         protected override void Draw()
         {
+            bool guns = _picked == GameModeKind.GunGame;
+            _plan.Mode = _picked;
+            RfDom.Show(_plan, !guns);
+            RfDom.Show(_ladder, guns);
             for (int i = 0; i < _cards.Count; i++)
             {
                 _cards[i].Picked = RfMenuModes.All[i] == _picked;

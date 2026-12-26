@@ -5343,3 +5343,14 @@ Format: date — decision — why.
        screen. The first is there. The manifest now says outright that the window can be resized, and `store_checks.py` fails
        if it ever does not. The rest is listed in `docs/store/README.md` and waits: it is no condition for a first release
        before that.
+
+220. **2026-12-26 — The mode screen shows how each mode is played.** The panel beside the seven cards held three lines of
+     text and was empty under them, most of all on square and 4:3 screens. It now has a picture (`RfModePlan`): a room
+     seen from above with its furniture in thin lines, and in it what the mode is about.
+     - Both teams have the marks of a match, ally a solid chevron, enemy a hollow diamond, in the player's team colours.
+       The three zones, the flags and the two bomb sites stand where `ObjectiveLayout` puts them between the bases.
+     - Drawn by the game and not a picture file: sharp on every screen, nothing more to load, and the room grows as wide as
+       the panel lets it instead of leaving bars.
+     - Gun Game is about its weapons: it shows the six of them in the order of `WeaponCatalog.GunGameLadder`.
+     - The words come first. Where less than 190 units are left under them (the largest text size on a phone) there is no
+       picture, and the text keeps two lines' room so that the picture does not jump from one mode to the next.
