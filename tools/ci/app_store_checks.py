@@ -63,7 +63,7 @@ bad = []
 
 
 def tool(*words):
-    return subprocess.run(words, capture_output=True, text=True, check=True).stdout
+    return subprocess.run(words, capture_output=True, text=True, check=True, timeout=120).stdout
 
 
 def say(ok, what, wrong=None):
@@ -156,6 +156,7 @@ def check(archive, store):
 def main():
     if len(sys.argv) not in (2, 3) or sys.argv[2:] not in ([], ["store"]):
         sys.exit(__doc__)
+    sys.stdout.reconfigure(line_buffering=True)
     check(sys.argv[1].rstrip("/"), store=len(sys.argv) == 3)
     for b in bad:
         print(f"::error::{b}")

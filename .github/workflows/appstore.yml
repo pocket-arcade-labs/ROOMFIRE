@@ -62,11 +62,9 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" -archivePath "$RUNNER_TEMP/ROOMFIRE.xcarchive" \
             CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM="${TEAM:-ZZZZZZZZZZ}" \
             COMPILER_INDEX_STORE_ENABLE=NO archive 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | xcbeautify
-      - name: What the App Store checks
-        run: python3 tools/ci/app_store_checks.py "$RUNNER_TEMP/ROOMFIRE.xcarchive" ${{ inputs.store && 'store' || '' }}
       # For now: how far Xcode goes without an account.
       - name: Without an account
-        if: always()
+        timeout-minutes: 8
         shell: bash
         run: |
           set +e
@@ -88,9 +86,15 @@ jobs:
           plutil -p "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app/Frameworks/UnityFramework.framework/Info.plist"
           otool -L "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app/Frameworks/UnityFramework.framework/UnityFramework"
           nm -u "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app/Frameworks/UnityFramework.framework/UnityFramework" | grep 'OBJC_CLASS' | tr '\n' ' '
+          date; lipo -archs "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app/ROOMFIRE"; date
+          (xcrun assetutil --info "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app/Assets.car" > "$RUNNER_TEMP/car.json" & P=$!; sleep 45; kill $P 2>/dev/null && echo "assetutil was still running"); head -c 3000 "$RUNNER_TEMP/car.json"; date
+          sips -g hasAlpha -g pixelWidth "$(find xcode -name "*1024*.png" | head -1)"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/ROOMFIRE.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
             -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates
           true
+      - name: What the App Store checks
+        timeout-minutes: 10
+        run: python3 tools/ci/app_store_checks.py "$RUNNER_TEMP/ROOMFIRE.xcarchive" ${{ inputs.store && 'store' || '' }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
