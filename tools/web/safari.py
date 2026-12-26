@@ -49,7 +49,10 @@ class Page(http.server.SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except OSError:  # a page that is gone
+            pass
 
     def do_GET(self):
         path = self.path.partition("?")[0]
@@ -163,9 +166,42 @@ def memory(when):
     print(f"memory {when}: " + ", ".join(f"{name} {mb} MB" for mb, name in sorted(big, reverse=True)[:3]), flush=True)
 
 
+def plays(iphone, when):
+    """Fails when the page says that the browser stopped the game, with what the phone says of it."""
+    if ask("document.getElementById('front').hidden"):
+        return
+    memory(when)
+    since = "xcrun simctl spawn %s log show --style compact --last 4m --predicate '%s'" % (
+        iphone.udid, '(process CONTAINS "WebKit" OR process == "MobileSafari" OR process == "ReportCrash")')
+    said = subprocess.run(since, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300).stdout.decode("utf-8", "replace")
+    telling = re.compile(r"webgl|GraphicsContextGL|GPU ?Process|GPUProcess|Metal|MTL|IOGPU|ANGLE|context.?lost|crash|terminat|exceeded|memory", re.I)
+    lines = [line[:330] for line in said.splitlines() if telling.search(line)]
+    print(f"== the phone's log of the last minutes, {len(lines)} telling lines of {len(said.splitlines())}", flush=True)
+    for line in lines[-140:]:
+        print(line, flush=True)
+    logs = pathlib.Path.home() / "Library/Logs"
+    for report in sorted([*logs.glob("DiagnosticReports/*WebKit*.ips"), *logs.glob("CoreSimulator/**/*.ips")], key=lambda p: p.stat().st_mtime)[-2:]:
+        print(f"== {report}", flush=True)
+        crashed(report)
+    raise Failed(f"the browser stopped the game {when}")
+
+
+def crashed(report):
+    """Where a program of the phone's ended, from Apple's report of it."""
+    try:
+        about = json.loads(report.read_text(encoding="utf-8").partition("\n")[2])
+        print(about.get("procName"), about.get("captureTime"), about.get("exception"), about.get("termination"), str(about.get("asi"))[:900], flush=True)
+        images = about["usedImages"]
+        for frame in about["threads"][about.get("faultingThread", 0)]["frames"][:28]:
+            print("   ", images[frame["imageIndex"]].get("name"), frame.get("symbol") or frame.get("imageOffset"), flush=True)
+    except Exception as e:
+        print("not to be read:", e, report.read_text(encoding="utf-8", errors="replace")[:1500], flush=True)
+
+
 def thumbs(iphone, glass, name):
     """In Cam mode: the left one walks, the right one turns, both at once, and FIRE is held."""
     iphone.picture(f"phone_{name}_cam")
+    plays(iphone, f"in Cam mode, {name}")
     print(f"{pace():.0f} pictures a second", flush=True)
     glass.drag((350, -340, "left"), (350, -560, "left"))
     iphone.picture(f"phone_{name}_walked")
@@ -227,6 +263,9 @@ def walk(iphone):
     print(f"the game is there after {until('''document.getElementById('front').hidden''', 600):.0f} s", flush=True)
     time.sleep(10)
     memory("in the menu")
+    print("the chip:", ask('''(gl => [gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
+        gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getSupportedExtensions().filter(e => /compressed|color_buffer/.test(e)).join(' ')])(document.getElementById('game').getContext('webgl2'))'''), flush=True)
+    print("the game's picture:", ask("seen.picture()"), flush=True)
     iphone.picture("phone_3_upright")
     glass = Glass(iphone, True)
     glass.press(*UNDERSTAND)
@@ -247,6 +286,7 @@ def walk(iphone):
     iphone.picture("phone_7_home")
     glass.press(*DEFEND)
     time.sleep(8)
+    plays(iphone, "in Defend the room")
     glass.press(*FIRE, held=5)
     iphone.picture("phone_8_defend")
     print("Safari is left:", iphone.finger.do("home"), flush=True)
@@ -267,6 +307,7 @@ def walk(iphone):
     time.sleep(5)
     iphone.picture("phone_10_home")
     memory("after a run")
+    print("the game's picture:", ask("seen.picture()"), flush=True)
     zoom = ask("[visualViewport.scale, scrollX, scrollY, String(getSelection()).length]")
     if zoom != [1, 0, 0, 0]:
         wrong.append(f"the fingers zoomed, moved or marked the page: {zoom}")

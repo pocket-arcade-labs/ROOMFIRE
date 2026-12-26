@@ -239,6 +239,8 @@ canvas.addEventListener('webglcontextlost', stopped);
 // ---- Start
 $('play').addEventListener('click', async () => {
   if (over) return location.reload();
+  // Without the browser's bars, where the browser lets it be. An iPhone leaves a full screen at every swipe down.
+  if (/Android/.test(navigator.userAgent)) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
   const may = motion && DeviceOrientationEvent.requestPermission // an iPhone asks, and only on a tap
     ? DeviceOrientationEvent.requestPermission().then(said => said === 'granted', () => false) : Promise.resolve(motion);
   $('go').hidden = true;
