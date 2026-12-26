@@ -62,28 +62,31 @@ namespace Roomfire.Tests.Art
         }
 
         /// <summary>
-        /// CI #132's editor closed while a weapon was copied into the hands: parts of it were missing. Its art had been asked
-        /// for in the background and, at once, directly. 400 such loads in a row closed it again, 3256 direct ones did not
-        /// (DECISIONS 186). Here weapons change as in the game: not loaded ahead, loaded ahead by up to three pictures, or
-        /// loaded at once while another one is on its way.
+        /// The engine's loader goes wrong now and then: CI #132's editor closed over an art that was loaded twice at once
+        /// (DECISIONS 186), build #253 failed over one that was loaded anew while its old copy was cleaned up (222). Here weapons
+        /// change as in the game and faster. Nothing is loaded ahead; or something else is, and the weapon that was just let go is
+        /// wanted again at once; or the weapon itself is, by up to three pictures. Every other round goes to and fro between two.
         /// </summary>
         [UnityTest, Timeout(1200000)]
         public IEnumerator WeaponsChangeWhileTheirArtIsOnItsWay()
         {
-            const int Changes = 180; // 3000 went well twice
+            const int Changes = 180;
             int[] ids = { WeaponCatalog.WaspSidearm, WeaponCatalog.HaldenSmg, WeaponCatalog.BastionShotgun, WeaponCatalog.TallowMarksman, WeaponCatalog.MorrowLmg };
             var whole = new int[ids.Length]; // how many parts each has, from the first round
-            int waited = 0;
+            int waited = 0, before = 0;
             for (int n = 0; n < Changes; n++)
             {
-                var def = GameConfig.Instance.GetWeapon(ids[n % ids.Length]);
-                int ahead = n / ids.Length % 6 - 2;
-                bool beside = ahead == -2 && n % ids.Length == 0;
-                if (beside) _rig.Preload(GameConfig.Instance.GetWeapon(ids[ids.Length - 2]));
+                int round = n / ids.Length, turn = n % ids.Length;
+                int which = round % 2 == 0 ? turn : turn % 2;
+                int ahead = round / 2 % 6 - 2;
+                var def = GameConfig.Instance.GetWeapon(ids[which]);
+                if (ahead == -2) yield return Rested();
+                if (ahead == -1) _rig.Preload(GameConfig.Instance.GetWeapon(ids[(which + 3) % ids.Length]));
                 if (ahead >= 0) _rig.Preload(def);
                 for (int i = 0; i < ahead; i++) yield return null;
                 _rig.Equip(def);
-                if (ahead == -1 || beside) Assert.IsTrue(_rig.Drawn, def.name + ", which nothing loaded ahead, is not there at once");
+                if (ahead == -1) _rig.Preload(GameConfig.Instance.GetWeapon(ids[before]));
+                if (ahead == -2) Assert.IsTrue(_rig.Drawn, def.name + ", which nothing loaded ahead, is not there at once");
                 if (!_rig.Drawn) waited++;
                 for (int i = 0; !_rig.Drawn; i++)
                 {
@@ -94,12 +97,26 @@ namespace Roomfire.Tests.Art
                 Assert.IsNotNull(model, def.name + " is drawn as a placeholder");
                 int parts = model.GetComponentsInChildren<Transform>(true).Length;
                 if (n < ids.Length) whole[n] = parts;
-                Assert.AreEqual(whole[n % ids.Length], parts, "parts of " + def.name);
+                Assert.AreEqual(whole[which], parts, "parts of " + def.name);
+                before = which;
                 yield return null;
                 Assert.LessOrEqual(ViewModelArt.ResidentCount, ViewArtResidency.MaxResident, ViewModelArt.ResidentIds());
             }
-            Debug.Log($"[weapon changes] {Changes}, {waited} of them while the art was on its way");
-            Assert.Greater(waited, 0, "no change came while the art was on its way");
+            yield return Rested();
+            int kept = Resources.FindObjectsOfTypeAll<WeaponViewArt>().Length;
+            Debug.Log($"[weapon changes] {Changes}, {waited} of them before the art was there; {kept} weapons' art is in the memory at the end");
+            Assert.Greater(waited, 0, "no change came before the art was there");
+            Assert.LessOrEqual(kept, ViewArtResidency.MaxResident, "what is let go stays in the memory");
+        }
+
+        /// <summary>Until the loader has nothing left to do.</summary>
+        private static IEnumerator Rested()
+        {
+            for (int i = 0; !ViewModelArt.Idle; i++)
+            {
+                Assert.Less(i, 2000, "the loader does not come to rest: " + ViewModelArt.ResidentIds());
+                yield return null;
+            }
         }
 
         /// <summary>The definition with its hip pose where a phone's wide screen puts it, whatever shape the test's window has.</summary>

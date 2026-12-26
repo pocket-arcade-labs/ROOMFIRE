@@ -659,6 +659,7 @@ namespace Roomfire
 
         private void Update()
         {
+            ViewModelArt.Tick(); // the weapon does it too, but it sleeps in the menus and in the lobby, where the next one is picked
             if (_filming) BodyCheckSetup.Tick(); // a match does its own
             if (Hud == null) return;
             bool covered = (Pause != null && Pause.IsOpen) || (Mp != null && Mp.CoversMatch);

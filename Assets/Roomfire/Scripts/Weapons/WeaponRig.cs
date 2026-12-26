@@ -17,7 +17,7 @@ namespace Roomfire.Weapons
 
         private Transform _modelRoot;
         private GameObject _model;
-        private WeaponDefinition _awaited; // equipped, but its art is still on its way
+        private WeaponDefinition _awaited; // equipped, but its art is still to come
         private PlayerInputState _input;
 
         /// <summary>The model is in the hands.</summary>
@@ -69,8 +69,8 @@ namespace Roomfire.Weapons
 
         /// <summary>
         /// Swaps to <paramref name="def"/>: its art is loaded now unless <see cref="Preload"/> already did
-        /// (DECISIONS 119), and the art no longer kept is let go a frame later. While a preload is still
-        /// running nothing is in the hands, for a few pictures at most.
+        /// (DECISIONS 119), and the art no longer kept is let go afterwards. If its art is still to come,
+        /// nothing is in the hands for some pictures.
         /// </summary>
         public void Equip(WeaponDefinition def)
         {

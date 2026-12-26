@@ -277,6 +277,34 @@ namespace Roomfire.Tests.Art
             }
         }
 
+        /// <summary>
+        /// Weapon after weapon is picked in the lobby, where the weapon's own object sleeps. What was let go leaves the memory
+        /// there and then, not only when the match begins: each of the large ones is some 50 MB.
+        /// </summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator WeaponsChangeInTheLobby()
+        {
+            if (NetSession.LocalLanAddress() == null) Assert.Ignore("this machine has no address in a local network to open a room on");
+            yield return Accept(false);
+            yield return Press(Labelled("home.friends"), "PLAY WITH FRIENDS");
+            yield return At(RfMenu.Friends);
+            yield return Press(Labelled("friends.host"), "HOST");
+            yield return At(RfMenu.Lobby);
+            Assert.IsFalse(_root.Weapon.gameObject.activeInHierarchy, "the weapon is there in the lobby");
+            foreach (int id in new[] { WeaponCatalog.BastionShotgun, WeaponCatalog.TallowMarksman, WeaponCatalog.MorrowLmg, WeaponCatalog.CorvinRifle })
+            {
+                yield return Press(Labelled("lobby.change_weapon"), "CHANGE WEAPON");
+                yield return At(RfMenu.Armoury);
+                yield return Press(Menu.Shell.Current.Query<RfWeaponCard>().AtIndex(id - 1), WeaponCatalog.DisplayNames[id]);
+                yield return Press(Menu.Shell.PrimaryButton, "EQUIP");
+                yield return At(RfMenu.Lobby);
+                yield return Until(() => ViewModelArt.Idle, 20f, "the loader does not come to rest: " + ViewModelArt.ResidentIds());
+                int kept = Resources.FindObjectsOfTypeAll<WeaponViewArt>().Length;
+                Assert.LessOrEqual(kept, 2, "more than the first weapon and the picked one, " + WeaponCatalog.DisplayNames[id] + ", stay in the memory");
+            }
+            NoFaults();
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator AMatchWithAFriend()
         {

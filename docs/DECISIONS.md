@@ -4872,6 +4872,7 @@ Format: date — decision — why.
      - Every start of the game did the same with its first weapon, so it may have closed the game on a phone now and then.
      - Art that nothing asked for is now loaded directly. Art on its way is waited for: the weapon comes into the hands some
        pictures later (`ViewModelArt.TryAcquire`, `WeaponRig`). A test changes weapons 180 times.
+     - That was not the whole of it: 222.
      - `[tests <name>]` in a commit message runs that one engine test alone (`ci.yml`); `[tests <name> x8]` eight times in a row;
        with ` vulkan` at the end it draws with Vulkan (192).
 
@@ -5371,3 +5372,21 @@ Format: date — decision — why.
      - 1920 x 1080 for Google Play. None for Apple yet: its previews have another shape, and no gun may point at a character
        in them (2.3.8), while this film is mostly shots at drones.
      - Friends in one room are missing here as in the pictures (219), and for the same reason.
+
+222. **2026-12-26 — A weapon's art is loaded and cleaned away one thing at a time.** App build #253 stopped in the engine's
+     test of 186: "Assertion failed on expression: 'awake.loadStarted'", out of the engine's own loader, in one of the 180
+     weapon changes. The push had touched no game code. The fault had been there since 24 December and showed for the first
+     time.
+     - It came a thousandth of a second after a clean-up (`Resources.UnloadUnusedAssets`) had thrown away the old copy of a
+       weapon. That same weapon was on its way again in the background, asked for in the picture in which the clean-up was.
+       That the two got in each other's way is inferred from this; the engine does not say it.
+     - In the game it takes someone who goes from one weapon to another and back within the time of a clean-up. Rare, but it
+       could have left a weapon broken or closed the game, as in 186.
+     - `ViewModelArt` now does one thing at a time: a load never runs beside another load or a clean-up. What is asked for
+       meanwhile waits its turn, the equipped weapon first, the clean-up last, and the weapon comes into the hands some
+       pictures later. Three million random steps against a stand-in for the engine that forbids two things at once passed.
+     - Found on the way: in the lobby nothing was cleaned away. The weapon's object sleeps there, and with it the step that
+       does it, so whoever tried all six weapons kept the art of all six in the memory, up to 252 MiB of maps, until the match
+       began; 119 allows three. The game itself takes that step now (`GameRoot.Update`).
+     - The test goes to and fro between two weapons in every other round, asks for the one that was just let go, and counts at
+       the end whose art is still in the memory. A second one picks weapons in the lobby and counts there.

@@ -318,6 +318,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- Changing to and fro between two weapons quickly no longer upsets how they are loaded. Once in a great while it could have
+  left a weapon broken or closed the game.
+- Trying one weapon after the other in the lobby no longer fills the phone's memory with all of them until the match begins.
 - Cam Mode starts with a full magazine, not with what the run before it has left.
 - The first page of the browser version shows its whole logo on an iPhone that lies on its side.
 - The browser version waits while you look at something else, and is silent. When the browser stops it for want of memory
