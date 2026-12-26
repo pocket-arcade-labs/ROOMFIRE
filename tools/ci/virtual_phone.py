@@ -70,17 +70,17 @@ def log(*filters):
 def look(most=60):
     """The screen now: its size, and its brightness, one pixel in 16. All black is no picture of the game's: in build #217
     this slow phone took the game off its screen between two names and gave it back; that is waited for, and said."""
-    t0 = time.time()
+    t0, dark = time.time(), 0
     while True:
         raw = adb("exec-out", "screencap")
         w, h = struct.unpack_from("<II", raw)
         px = raw[len(raw) - w * h * 4:]
         seen = [(px[i] * 2 + px[i + 1] * 5 + px[i + 2]) >> 3 for y in range(0, h, 4) for i in range(y * w * 4, (y + 1) * w * 4, 16)]
-        dark = time.time() - t0
-        if any(seen) or dark > most:
-            if dark > 2.5 or not any(seen):
-                print(f"the phone's screen was black, for {dark:.0f} s and more", flush=True)
+        if any(seen) or time.time() - t0 > most:
+            if dark:
+                print(f"the phone's screen was black for {time.time() - t0:.0f} s", flush=True)
             return w, h, seen
+        dark += 1
         time.sleep(2)
 
 

@@ -80,14 +80,25 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -noaudio -no-boot-anim -no-snapshot \
             -gpu swangle -camera-back emulated -qemu -cpu host > emulator.log 2>&1 &
+      # Android closes an app that does not answer within five seconds, its own ones too, and on this slow machine that hit
+      # its keyboard, its share sheet and, with the game's screen, the bars around it. It has a factor for emulators that
+      # are slower than a phone (ro.hw_timeout_multiplier), and reads it when it starts: so it is started once more.
       - name: Wait for it
         run: |
-          for _ in $(seq 100); do
-            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
-            pgrep -f qemu-system > /dev/null || { echo "::error::the emulator closed"; exit 1; }
-            sleep 3
-          done
-          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo "::error::the emulator did not come up in 5 minutes"; exit 1; }
+          up() {
+            for _ in $(seq 100); do
+              [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && return
+              pgrep -f qemu-system > /dev/null || { echo "::error::the emulator closed"; exit 1; }
+              sleep 3
+            done
+            echo "::error::the emulator did not come up in 5 minutes"; exit 1
+          }
+          up
+          adb root || true; adb wait-for-device
+          adb shell "setprop ro.hw_timeout_multiplier 5; stop; setprop sys.boot_completed 0; start"
+          up
+          echo "Android waits longer, by: $(adb shell getprop ro.hw_timeout_multiplier)"
+          adb unroot || true; adb wait-for-device
           adb shell wm size 1080x2340
           adb shell svc power stayon true
       - name: The game
