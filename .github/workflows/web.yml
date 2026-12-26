@@ -101,8 +101,8 @@ jobs:
     needs: web
     if: >-
       !cancelled() && (needs.web.result == 'success' || contains(github.event.head_commit.message, '[web-test]'))
-    runs-on: ${{ contains(github.event.head_commit.message, '[mac15]') && 'macos-15' || 'macos-26' }}
-    timeout-minutes: 75
+    runs-on: macos-15 # its simulator is a good deal faster than macos-26's
+    timeout-minutes: 45
     permissions:
       contents: read
       actions: read

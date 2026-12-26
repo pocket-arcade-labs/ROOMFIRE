@@ -2,7 +2,7 @@
 // heard, and answers questions. It is no part of the page.
 {
 const tell = (what, said) => fetch(`told?${what}`, { method: 'POST', body: String(said).slice(0, 3000) }).catch(() => {});
-const seen = self.seen = { at: [], most: 0, sounds: 0, frames: 0, sound: null };
+const seen = self.seen = { at: [], most: 0, taken: 0, sounds: 0, frames: 0, sound: null };
 for (const kind of ['error', 'warn']) {
   const own = console[kind];
   console[kind] = (...all) => { own.apply(console, all); tell(kind, all.map(a => a?.stack ? `${a}\n${a.stack}` : a).join(' ')); };
@@ -13,6 +13,7 @@ addEventListener('touchstart', e => {
   seen.most = Math.max(seen.most, e.touches.length);
   seen.at = Array.from({ length: e.touches.length }, (_, i) => [e.touches[i].clientX, e.touches[i].clientY]);
 }, { capture: true, passive: true });
+addEventListener('touchcancel', e => { seen.taken += e.changedTouches.length; }, { capture: true, passive: true });
 for (const name of ['AudioContext', 'webkitAudioContext']) {
   const Own = self[name];
   if (Own) self[name] = class extends Own { constructor(...how) { super(...how); seen.sound = this; } };

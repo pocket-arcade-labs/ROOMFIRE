@@ -37,14 +37,9 @@ from virtual_phone import Failed  # noqa: E402
 PORT = 8947
 # What the engine says in every browser: shaders of the render pipeline that WebGL has no use for, and drones that are out.
 FINE = re.compile(r"\bShader\b|not supported|disabled audio source|Tracked Pose Driver")
-STAND_IN = "SimMetalHost"  # draws on the Mac for every program of the simulated phone; when it ends, all of their pictures are gone
-FOLDER, asks, answers, told, numbers, known = None, queue.Queue(), queue.Queue(), [], itertools.count(1), set()
+FOLDER, asks, answers, told, numbers = None, queue.Queue(), queue.Queue(), [], itertools.count(1)
 VIRTUAL = os.environ.get("BLOCKLESS") or shutil.which("sysctl") and subprocess.run(
     ["sysctl", "-n", "kern.hv_vmm_present"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.strip() == b"1"
-
-
-class Unfinished(Exception):
-    """The Mac kept the trial from its end, not the page."""
 
 
 class Page(http.server.SimpleHTTPRequestHandler):
@@ -200,51 +195,18 @@ def goes_on():
         raise Failed("the browser stopped the game")
 
 
-def stopped(iphone):
-    """Nothing while the game goes on. When the page says that the browser stopped it: what the phone and the Mac say of it."""
-    if ask("document.getElementById('front').hidden"):
-        return ""
-    memory("when it was stopped")
-    since = "xcrun simctl spawn %s log show --style compact --last 4m --predicate '%s'" % (
-        iphone.udid, 'process CONTAINS "WebKit" OR process == "MobileSafari"')
-    said = subprocess.run(since, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300).stdout.decode("utf-8", "replace")
-    telling = re.compile(r"GPU ?Process.*(exit|crash|close)|MTLSimDriver|Compiler Warning|context.?lost|exceeded|\bjetsam", re.I)
-    lines = said.splitlines()
-    print(f"== the phone's log of the last minutes: {len(lines)} lines, of these", flush=True)
-    for i, line in enumerate(lines):
-        if telling.search(line):
-            print("\n".join(one[:330] for one in lines[i:i + (6 if "Compiler" in line else 1)]), flush=True)
-    lost = next((line for line in lines if "was lost" in line), "")
-    if lost:
-        note(lost)
-    t0 = time.time()
-    while lost and not any(STAND_IN in name for name in new_reports()) and time.time() - t0 < 300:
-        time.sleep(10)  # a busy Mac takes minutes to write one
-    time.sleep(10)
-    for name, report in new_reports().items():
-        known.add(name)
-        crashed(report)
-    return lost or "no word of why"
-
-
-def new_reports():
-    """What the Mac wrote about programs that broke down, less what was there before."""
-    return {r.name: r for folder in (pathlib.Path.home(), pathlib.Path("/")) for r in folder.glob("Library/Logs/DiagnosticReports/*.ips") if r.name not in known}
-
-
-def crashed(report):
-    """Where a program ended, from Apple's report of it, and whether it was asking for a command queue: at such a question the stand-in was seen to end."""
-    try:
-        about = json.loads(report.read_text(encoding="utf-8").partition("\n")[2])
-        images = about["usedImages"]
-        threads = [[f"{images[f['imageIndex']].get('name')} {f.get('symbol') or f.get('imageOffset')}" for f in t["frames"]] for t in about["threads"]]
-        ended = threads[about.get("faultingThread", 0)]
-        note(f"{about.get('procName')} ended, {about.get('exception')}, in " + " < ".join(ended[:12]))
-        for thread in threads:
-            if thread is not ended and any("CommandQueue" in frame for frame in thread):
-                note(f"{about.get('procName')} was asking for a queue: " + " < ".join(thread[:12]))
-    except Exception as e:
-        print("not to be read:", report, e, flush=True)
+def broke_down():
+    """The programs of this Mac that ended by themselves, and where: one of them draws for every program of the simulated phone,
+    and when it ends, all of their pictures are gone."""
+    time.sleep(90)  # a busy Mac takes a while to write about one
+    for report in [r for folder in (pathlib.Path.home(), pathlib.Path("/")) for r in folder.glob("Library/Logs/DiagnosticReports/*.ips")]:
+        try:
+            about = json.loads(report.read_text(encoding="utf-8").partition("\n")[2])
+            images, thread = about["usedImages"], about["threads"][about.get("faultingThread", 0)]
+            where = [f"{images[f['imageIndex']].get('name')} {f.get('symbol') or f.get('imageOffset')}" for f in thread["frames"][:12]]
+            note(f"{about.get('procName')} ended, {about.get('exception')}, in " + " < ".join(where))
+        except Exception as e:  # not all of them are of that kind
+            print("not to be read:", report, e, flush=True)
 
 
 def thumbs(iphone, glass, name):
@@ -252,13 +214,14 @@ def thumbs(iphone, glass, name):
     goes_on()
     iphone.picture(f"phone_{name}_cam")
     fast = pace()
+    ask("seen.most = seen.taken = 0")
     glass.drag((350, -340, "left"), (350, -560, "left"))
     iphone.picture(f"phone_{name}_walked")
     glass.drag((200, 330), (520, 330), 0.1)
     iphone.picture(f"phone_{name}_turned")
-    ask("seen.most = 0")
-    print("two fingers:", iphone.finger.do("pinch"), flush=True)
-    most = ask("seen.most")
+    # Towards each other from the game's corners: Safari shows all of its pages for that, unless the game keeps the fingers.
+    print("two fingers:", iphone.finger.do("pinch", "המשחק"), "at", ask("seen.at"), flush=True)
+    most, taken = ask("[seen.most, seen.taken]")
     iphone.picture(f"phone_{name}_both")
     before = ask("seen.sounds")
     hold = threading.Thread(target=glass.press, args=FIRE, kwargs={"held": 6})
@@ -269,9 +232,10 @@ def thumbs(iphone, glass, name):
     iphone.picture(f"phone_{name}_fires")
     hold.join()
     shots, sound = ask("seen.sounds") - before, ask("seen.sound?.state ?? 'none'")
-    note(f"{name}: {fast:.0f} pictures a second; at most {most} fingers at once; {shots} sounds while FIRE was held; the sound is {sound}")
+    note(f"{name}: {fast:.0f} pictures a second; at most {most} fingers at once, {taken} taken off the game; {shots} sounds while FIRE was held; the sound is {sound}")
     goes_on()
     return [text for text, bad in ((f"{name}: only {most} finger at once", most < 2), (f"{name}: FIRE is not heard", shots < 10),
+                                   (f"{name}: Safari took {taken} fingers off the game", taken > 0),
                                    (f"{name}: the sound is {sound}", sound != "running")) if bad]
 
 
@@ -290,18 +254,14 @@ def loads():
 def opens_again(iphone):
     """Whether the page's button opens the page anew after the browser stopped the game."""
     before, t0 = loads(), time.time()
-    if ask("document.getElementById('front').className") != "over":
-        return True  # a finger that was meant for the game has done it
     print("the page's button:", iphone.finger.do("tap", "לפתוח שוב"), flush=True)
-    while loads() == before:
-        if time.time() - t0 > 60:
-            return False
+    while loads() == before and time.time() - t0 < 60:
         time.sleep(1)
     time.sleep(5)
-    return True
+    return loads() > before
 
 
-def in_cam_mode(iphone, again):
+def in_cam_mode(iphone):
     """Starts the game with the page's button and goes to Cam mode."""
     for i in range(4):
         time.sleep(2)
@@ -314,48 +274,48 @@ def in_cam_mode(iphone, again):
         iphone.finger.do("press", 0.9, 0.7, 0.1)  # where that tip has its cross
     else:
         raise Failed("the page's button feels no finger")
-    iphone.picture(f"phone_2_loads{again}")
+    iphone.picture("phone_2_loads")
     # An iPhone asks whether a page may know how it is held.
     print("its question about the phone's motion:", iphone.finger.do("tap", "Allow"), flush=True)
     print(f"the game is there after {until('''document.getElementById('front').hidden''', 600):.0f} s", flush=True)
     time.sleep(10)
     memory("in the menu")
     print("the game's picture:", ask("seen.picture()"), flush=True)
-    iphone.picture(f"phone_3_upright{again}")
+    iphone.picture("phone_3_upright")
     glass = Glass(iphone, True)
     glass.press(*UNDERSTAND)
     time.sleep(5)
-    iphone.picture(f"phone_4_upright_home{again}")
+    iphone.picture("phone_4_upright_home")
     glass.press(*CAM)
     time.sleep(10)
     return glass
 
 
-def play(iphone, again):
+def play(iphone):
     """Cam mode with each thumb and with both, upright and on the phone's side; then a run of Defend the room, to its results and home."""
-    glass = in_cam_mode(iphone, again)
-    wrong = thumbs(iphone, glass, "5_upright" + again)
+    glass = in_cam_mode(iphone)
+    wrong = thumbs(iphone, glass, "5_upright")
     print("turned on its side:", iphone.finger.do("turn", "side"), flush=True)
     time.sleep(5)
     glass = Glass(iphone, False)
-    wrong += thumbs(iphone, glass, "6_side" + again)
+    wrong += thumbs(iphone, glass, "6_side")
     glass.press(*PAUSE)
     time.sleep(5)
     for place in (LEAVE, SURE):
         glass.press(*place)
         time.sleep(5)
-    iphone.picture("phone_7_home" + again)
+    iphone.picture("phone_7_home")
     goes_on()
     glass.press(*DEFEND)
     time.sleep(8)
     glass.press(*FIRE, held=5)
-    iphone.picture("phone_8_defend" + again)
+    iphone.picture("phone_8_defend")
     goes_on()
     print("Safari is left:", iphone.finger.do("home"), flush=True)
     time.sleep(5)
     print("and opened again:", iphone.finger.do("back"), flush=True)
     time.sleep(5)
-    iphone.picture("phone_8_waits" + again)
+    iphone.picture("phone_8_waits")
     goes_on()
     glass.press(*RESUME)
     time.sleep(3)
@@ -363,13 +323,13 @@ def play(iphone, again):
     print(f"the run goes on, and the sound is {sound}", flush=True)
     if sound != "running":
         wrong.append(f"after another app the sound is {sound}")
-    iphone.picture("phone_8_goes_on" + again)
+    iphone.picture("phone_8_goes_on")
     time.sleep(60)  # whoever only stands there falls in the first wave
-    iphone.picture("phone_9_over" + again)
+    iphone.picture("phone_9_over")
     goes_on()
     glass.press(*MENU)
     time.sleep(5)
-    iphone.picture("phone_10_home" + again)
+    iphone.picture("phone_10_home")
     goes_on()
     memory("after a run")
     print("the game's picture:", ask("seen.picture()"), flush=True)
@@ -377,7 +337,6 @@ def play(iphone, again):
 
 
 def walk(iphone):
-    known.update(new_reports())
     print("a virtual Mac:", bool(VIRTUAL), flush=True)
     print("turned upright:", iphone.finger.do("turn", "upright", most=1500), flush=True)  # it takes minutes to wake
     print("open:", virtual_iphone.simctl("openurl", iphone.udid, f"http://127.0.0.1:{PORT}/index.html") or "done", flush=True)
@@ -391,25 +350,8 @@ def walk(iphone):
     iphone.picture("phone_1_page")
     # The first time, Safari explains its own bar, on top of the page: until that is closed the page feels no finger.
     print("Safari's own tip:", iphone.finger.do("tap", "Close", "close", "Dismiss"), flush=True)
-    for again in ("", "_again", "_and_again"):
-        opened, end = loads(), None
-        try:
-            wrong = play(iphone, again)
-        except Failed as e:
-            end = e
-        why = stopped(iphone)
-        if STAND_IN not in why:
-            break
-        iphone.picture("phone_stopped" + again)
-        if not opens_again(iphone):
-            raise Failed("a page whose picture was taken away does not open again")
-        note("it was the Mac's stand-in for a phone's graphics chip, not Safari and not the game")
-        print("turned upright:", iphone.finger.do("turn", "upright"), flush=True)
-    else:
-        raise Unfinished("Safari was not tried to the end: the Mac's stand-in for a phone's graphics chip broke down each time. The page said so, "
-                         "and opened again at a press; the log and its pictures show how far the game came.")
-    if end or why:
-        raise end or Failed(f"the browser stopped the game: {why}")
+    opened = loads()
+    wrong = play(iphone)
     zoom = ask("[visualViewport.scale, scrollX, scrollY, String(getSelection()).length]")
     if zoom != [1, 0, 0, 0]:
         wrong.append(f"the fingers zoomed, moved or marked the page: {zoom}")
@@ -431,11 +373,9 @@ def main():
     FOLDER = pathlib.Path(sys.argv[1]).resolve()
     threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Page).serve_forever, daemon=True).start()
     phone.PACKAGE = "com.apple.mobilesafari"
-    iphone, unfinished = virtual_iphone.IPhone(None, sys.argv[3], sys.argv[2], "safari"), ""
+    iphone = virtual_iphone.IPhone(None, sys.argv[3], sys.argv[2], "safari")
     try:
         wrong = walk(iphone)
-    except Unfinished as e:
-        wrong, unfinished = [], str(e)
     except Exception as e:  # also a fault of this script: the log is what a run is for
         if not isinstance(e, Failed):
             traceback.print_exc(file=sys.stdout)
@@ -445,15 +385,14 @@ def main():
             what_is_there(iphone)
         except Exception as none:
             print("no last picture:", none)
+        broke_down()
         virtual_iphone.show_log(iphone)
     finally:
         iphone.finger.test.terminate()
     wrong += [f"on the page: {said[:300]}" for what, said in told if what == "error" and not FINE.search(said)]
     for line in wrong:
         print(f"::error::{line}", flush=True)
-    if unfinished:
-        print(f"::warning::{unfinished}", flush=True)
-    elif not wrong:
+    if not wrong:
         print("OK: the browser version opens in Safari on an iPhone, and two thumbs play it")
     sys.exit(1 if wrong else 0)
 

@@ -39,9 +39,11 @@ final class Finger: XCTestCase {
         case "drag": // from x, y to x, y, and seconds to stay there
             place(1).press(forDuration: 0.1, thenDragTo: place(3), withVelocity: .slow, thenHoldForDuration: max(number(5), 0.1))
             return "dragged"
-        case "pinch": // two fingers at once, from far apart to each other, in the middle
-            game.pinch(withScale: 0.4, velocity: -0.6)
-            return "pinched"
+        case "pinch": // two fingers at once towards each other, from the corners of the part of this name
+            let part = game.descendants(matching: .any)[words[1]].firstMatch
+            guard part.exists else { return "no \(words[1])" }
+            part.pinch(withScale: 0.4, velocity: -0.6)
+            return "pinched in \(part.frame)"
         case "turn": // the phone: "upright", or on its side
             XCUIDevice.shared.orientation = words[1] == "upright" ? .portrait : .landscapeLeft
             return "turned"

@@ -9,10 +9,10 @@
 <style>
 :root{color-scheme:dark;--bg:#141517;--panel:#212327;--ink:#f3f2ee;--dim:#c6c7ca;--hot:#f15a29;--shade:linear-gradient(#14151700 20%,#141517d9 72%)}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:17px/1.5 Rubik,system-ui,sans-serif;overscroll-behavior:none}
+html,body{height:100%;margin:0;overflow:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg);color:var(--ink);font:17px/1.5 Rubik,system-ui,sans-serif;overscroll-behavior:none}
 #stage{position:absolute;left:0;top:0;transform-origin:0 0}
 canvas{display:block;width:100%;height:100%;outline:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:var(--bg)}
-#front{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:max(20px,5vh) max(20px,5vw);background:var(--shade),url(page-poster.jpg) 50% 40%/cover,var(--bg)}
+#front{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:max(20px,5vh) max(20px,5vw);background:var(--shade),url(page-poster.jpg) 50% 40%/cover,var(--bg)}
 h1{margin:auto 0 4px}h1 img{display:block;width:clamp(200px,52vw,330px);height:auto}
 p{margin:0;max-width:56ch}p,small{text-wrap:balance}
 small{font-size:15px;color:var(--dim);display:block;max-width:62ch}
@@ -24,11 +24,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #wait i{display:block;height:8px;background:#0009}#wait b{display:block;height:100%;width:0;background:var(--hot)}
 [hidden]{display:none!important}
 .over p,.over small,.over i{display:none!important}.over #go{order:1}
-@media(max-height:460px){:root{--shade:linear-gradient(#14151733,#141517d9 54%)}#front{gap:8px;padding-block:14px}h1 img{width:150px}button{min-height:52px}}
+@media(max-height:460px){:root{--shade:linear-gradient(#14151733,#141517d9 54%)}#front{gap:8px;padding-block:14px}h1 img{width:min(150px,36vh)}button{min-height:52px}}
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="game" tabindex="-1"></canvas></div>
+<div id="stage"><canvas id="game" tabindex="-1" role="img" aria-label="המשחק"></canvas></div>
 <main id="front">
   <h1><img src="page-logo.png" alt="ROOMFIRE" width="720" height="511"></h1>
   <p>המשחק עצמו, בלי להתקין. במקום המצלמה יש חדר מצולם, והרחפנים פורצים דרך הקירות שלו.</p>
