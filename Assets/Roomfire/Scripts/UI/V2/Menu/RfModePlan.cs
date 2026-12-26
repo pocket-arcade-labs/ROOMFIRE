@@ -303,14 +303,16 @@ namespace Roomfire.UI.V2
             {
                 float t = i / (float)steps, u = 1f - t;
                 Vector2 next = a * (u * u * u) + b * (3f * u * u * t) + c * (3f * u * t * t) + d * (t * t * t);
-                float length = (next - last).magnitude;
-                for (float from = gone; from < gone + length;)
+                float length = (next - last).magnitude, end = gone + length;
+                // The dashes are counted. A walk from one to the next can stand still just before the end, for ever: the
+                // engine's editor works sums out more exactly than a float can hold them.
+                int until = Mathf.FloorToInt(end / period);
+                for (int k = Mathf.FloorToInt(gone / period); k <= until; k++)
                 {
-                    float into = from % period, until = Mathf.Min(from + (into < dash ? dash - into : period - into) + 1e-4f, gone + length);
-                    if (into < dash) Stroke(colour, Thin, false, Vector2.Lerp(last, next, (from - gone) / length), Vector2.Lerp(last, next, (until - gone) / length));
-                    from = until;
+                    float from = Mathf.Max(gone, k * period), to = Mathf.Min(end, k * period + dash);
+                    if (to > from) Stroke(colour, Thin, false, Vector2.Lerp(last, next, (from - gone) / length), Vector2.Lerp(last, next, (to - gone) / length));
                 }
-                gone += length;
+                gone = end;
                 last = next;
             }
             if (!arrives) return;

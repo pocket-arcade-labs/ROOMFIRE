@@ -69,6 +69,7 @@ jobs:
       && !contains(github.event.head_commit.message, '[web-test]')
       && !contains(github.event.head_commit.message, '[archive-test]')
     runs-on: ubuntu-latest
+    timeout-minutes: 90 # they take half an hour; an engine that stands still would go on for six
     permissions:
       contents: read
       checks: write

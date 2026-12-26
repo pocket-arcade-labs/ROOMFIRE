@@ -81,6 +81,7 @@ jobs:
     needs: secrets-check
     if: needs.secrets-check.outputs.unity == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       contents: read
       checks: write
