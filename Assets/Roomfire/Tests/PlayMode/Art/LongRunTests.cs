@@ -73,8 +73,13 @@ namespace Roomfire.Tests.Art
         {
             yield return Enter();
             yield return Wave(Good, "");
+            var news = Named("pve-news");
+            yield return Until(() => news.resolvedStyle.opacity > 0.99f, 20f, "nobody says what a Warden is, before the first one comes");
+            Assert.AreEqual("WARDEN", Text("pve-news-name"));
+            Picture("waves_news.png");
             Next(4);
             yield return Wave(Good, "");
+            Assert.Less(news.resolvedStyle.opacity, 0.01f, "the Warden's introduction stays through a wave");
             Next(8);
             yield return Wave(Good, "");
             yield return Away();

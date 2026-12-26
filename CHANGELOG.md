@@ -6,6 +6,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Defend the Room tells you about a new kind of drone before it comes: its name, and how to beat it.
 - Defend the Room counts for your level: its results show the points you earned and how far the next level is. Going up a
   level has a sound now, after a match too.
 - In the virtual room your thumb gets help with aiming: the view slows down on a drone and goes along with it a little.

@@ -209,6 +209,20 @@ namespace Roomfire.Tests.UiV2
                     // Four drones: behind on the right, at the left, at the feet, and one in the picture that has no mark.
                     Ways("pve-ways", null, new Vector3(1.2f, 0.1f, -1.8f), new Vector3(-1.5f, 0.1f, 0.4f), new Vector3(0.1f, 0.1f, 0.7f), new Vector3(0f, 1.2f, 3f));
                     break;
+                case "pvenews":
+                    Layer("UI/Hud");
+                    Layer("UI/PveHud");
+                    Set("hud");
+                    Set("record", false);
+                    Set("match-rec");
+                    Text("mode-label", "DEFEND THE ROOM");
+                    Text("pve-wave", "NEXT WAVE");
+                    Text("pve-left", "5");
+                    Text("pve-score", "1450");
+                    Text("pve-news-name", "BREACHER");
+                    Text("pve-news-text", "Its front is armoured. Get behind it.");
+                    Find("pve-news").RemoveFromClassList("rf-pve__news--out");
+                    break;
                 case "pvescan": Scan(ScanStep.Walls); break;
                 case "pvescandark": Scan(ScanStep.Dark); break;
                 case "pveover":
@@ -264,7 +278,7 @@ namespace Roomfire.Tests.UiV2
                 foreach (var size in UiV2SnapshotTests.Sizes.Concat(UiV2SnapshotTests.Shapes))
                 {
                     yield return Open(size);
-                    foreach (var id in new[] { "match", "count", "objective", "dead", "out", "marker", "code", "cam", "pve", "pvescan", "pvescandark", "pveover", "share", "sharefive" })
+                    foreach (var id in new[] { "match", "count", "objective", "dead", "out", "marker", "code", "cam", "pve", "pvenews", "pvescan", "pvescandark", "pveover", "share", "sharefive" })
                     {
                         _root.Clear();
                         Build(id);
@@ -288,7 +302,7 @@ namespace Roomfire.Tests.UiV2
         private static readonly string[] Parts =
         {
             "status", "record", "btn-menu", "btn-reload", "weapon-name", "ammo", "btn-aim", "btn-fire", "mp-score-own", "mp-score-other", "mp-feed",
-            "mp-count", "mp-objective", "mp-interact", "share-close", "share-options", "share-targets", "share-raw", "share-note", "mp-marker-image", "mp-marker-done", "pve-top", "pve-scan-words", "pve-scan-start", "pve-again", "pve-recap", "pve-menu",
+            "mp-count", "mp-objective", "mp-interact", "share-close", "share-options", "share-targets", "share-raw", "share-note", "mp-marker-image", "mp-marker-done", "pve-top", "pve-news-plate", "pve-scan-words", "pve-scan-start", "pve-again", "pve-recap", "pve-menu",
         };
 
         private void Audit(string file, List<string> defects)
@@ -330,7 +344,7 @@ namespace Roomfire.Tests.UiV2
         {
             if (e == null || e.worldBound.width < 1f || e.worldBound.height < 1f) return;
             for (var p = e; p != null; p = p.parent)
-                if (p.resolvedStyle.display == DisplayStyle.None) return;
+                if (p.resolvedStyle.display == DisplayStyle.None || p.resolvedStyle.opacity < 0.01f) return;
             boxes.Add((name, e.worldBound));
         }
 

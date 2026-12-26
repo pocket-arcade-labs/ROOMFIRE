@@ -56,6 +56,17 @@ namespace Roomfire.Core
         }
 
         /// <summary>
+        /// The drone to tell the player about in the break before <paramref name="wave"/>: one that comes for the first
+        /// time and has to be fought in its own way. Whoever got past that wave before knows it; <paramref name="best"/>
+        /// is the best wave they reached.
+        /// </summary>
+        public static bool Introduces(int wave, int best, out EnemyKind kind)
+        {
+            kind = wave == BreacherFromWave ? EnemyKind.Breacher : EnemyKind.Warden;
+            return (wave == WardenFromWave || wave == BreacherFromWave) && best <= wave;
+        }
+
+        /// <summary>
         /// Seconds between portal spawns in a wave; tighter as waves go up, floor 0.6 s. The first two leave time to
         /// find a drone, aim and shoot before the next one comes, and no wave comes more than a quarter faster than the last.
         /// </summary>

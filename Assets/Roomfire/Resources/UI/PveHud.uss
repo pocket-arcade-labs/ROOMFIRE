@@ -25,6 +25,11 @@
     transition-property: opacity, translate; transition-duration: 0.25s;
 }
 .rf-pve__banner--out { opacity: 0; translate: 0 -24px; }
+/* Where the banner stands, clear of the toast above it and of the crosshair. */
+.rf-pve__news { position: absolute; left: 0; right: 0; top: 34%; align-items: center; transition-property: opacity; transition-duration: 0.25s; }
+.rf-pve__news--out { opacity: 0; }
+.rf-pve__news-plate { flex-direction: row; align-items: center; }
+.rf-pve__news-name { font-size: var(--rf-type-prompt); -unity-font: var(--rf-font-bold); color: var(--rf-accent); letter-spacing: 2px; margin-right: var(--rf-space-3); }
 
 /* While the room is scanned nothing counts yet. */
 .rf-pve--scan .rf-pve__top { display: none; }

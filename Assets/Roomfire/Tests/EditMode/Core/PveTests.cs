@@ -66,6 +66,19 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void ANewDrone_IsIntroduced_UntilThePlayerGotPastItsWave()
+        {
+            Assert.That(WaveRules.Introduces(2, 0, out EnemyKind kind), Is.True);
+            Assert.That(kind, Is.EqualTo(EnemyKind.Warden));
+            Assert.That(WaveRules.Introduces(2, 2, out _), Is.True, "who fell in its wave hears it again");
+            Assert.That(WaveRules.Introduces(2, 3, out _), Is.False);
+            Assert.That(WaveRules.Introduces(4, 3, out kind), Is.True);
+            Assert.That(kind, Is.EqualTo(EnemyKind.Breacher));
+            Assert.That(WaveRules.Introduces(4, 5, out _), Is.False);
+            foreach (int wave in new[] { 1, 3, 5, 8 }) Assert.That(WaveRules.Introduces(wave, 0, out _), Is.False, "wave " + wave);
+        }
+
+        [Test]
         public void FirstWaves_LeaveTimeForEachDrone_AndThenItGetsTighter()
         {
             Assert.That(WaveRules.SpawnInterval(1), Is.EqualTo(4f));

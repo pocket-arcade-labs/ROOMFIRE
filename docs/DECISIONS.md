@@ -5223,7 +5223,7 @@ Format: date — decision — why.
      is a built game, and in the engine without its windows, it is this:
      - Half of the pictures take up to 71 draws, the dearest of wave 8 131, with 80,000 triangles and no shadow map.
      - Dust and smoke are the other thing a graphics chip pays for, since every cloud is drawn over what is behind it: at
-       worst they fill the glass 3.3 times over, for a moment, as a Breacher comes through.
+       worst they fill the glass 3.3 times over, for a moment, in wave 4, the first with a Breacher.
      - So nothing was made cheaper. `LaterWaves` fails above 160 draws or 8 layers of dust; `WhatAPictureIsMadeOf` (by name)
        takes a picture apart when one gets dear.
      - How long a phone needs for such a picture only a phone can say; the game still eases off by itself on a slow one.
@@ -5236,3 +5236,10 @@ Format: date — decision — why.
      - Going up a level had a sound that nothing ever played. It is heard now, on both kinds of results, once the sound of
        the result itself has died away.
      - The level opens nothing: all six weapons are there from the start.
+
+214. **2026-12-26 — A new drone is introduced in the break before its wave.** A shot from behind does three times as much to
+     a Breacher as one from the front, and a Warden's shots are slow enough to step out of their way. Nothing in the game said
+     so: a player emptied a magazine into the front plates and stood still under fire. In the break before wave 2 and wave 4
+     one line gives the drone's name and what to do. It comes once CLEAR is gone and leaves before the next wave is called.
+     - It comes again in every run until the player has got past that wave (`WaveRules.Introduces`, by the best wave on this
+       phone). The Skitter needs no words: it runs in, and the first wave has nothing else.

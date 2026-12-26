@@ -79,7 +79,7 @@ namespace Roomfire.Enemies
 
             _run = new PveRun(System.Environment.TickCount);
             _run.WaveStarted += w => _hud.ShowBanner(w < 100 ? "WAVE " + w : "WAVE");
-            _run.WaveCleared += _ => { _hud.ShowBanner("CLEAR"); Haptics.Pulse(0.5f, 0.3f); };
+            _run.WaveCleared += OnWaveCleared;
             _run.GameOver += OnGameOver;
 
             _hud.StartNowRequested += () => { if (_scanner.IsScanning) _scanner.EndScan(); };
@@ -377,6 +377,14 @@ namespace Roomfire.Enemies
         {
             foreach (var b in _breaches) if (b.Touches(centre, frame)) return true;
             return false;
+        }
+
+        private void OnWaveCleared(int wave)
+        {
+            _hud.ShowBanner("CLEAR");
+            Haptics.Pulse(0.5f, 0.3f);
+            if (!WaveRules.Introduces(wave + 1, PlayerPrefs.GetInt(BestWaveKey, 0), out EnemyKind kind)) return;
+            _hud.Introduce(DefinitionFor(kind).DisplayName, kind == EnemyKind.Breacher ? "Its front is armoured. Get behind it." : "Its shots are slow. Step aside.");
         }
 
         private void OnEnemyHit(Enemy e, float damage, bool lethal) { }

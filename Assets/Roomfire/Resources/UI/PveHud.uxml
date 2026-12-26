@@ -27,6 +27,13 @@
         </ui:VisualElement>
 
         <ui:Label name="pve-banner" text="" class="rf-pve__banner rf-glyph rf-hidden" picking-mode="Ignore" />
+        <!-- In the break before its first wave: a new drone, and how to beat it. -->
+        <ui:VisualElement name="pve-news" class="rf-pve__news rf-pve__news--out" picking-mode="Ignore">
+            <ui:VisualElement name="pve-news-plate" class="rf-plate rf-pve__news-plate" picking-mode="Ignore">
+                <ui:Label name="pve-news-name" text="" class="rf-pve__news-name" picking-mode="Ignore" />
+                <ui:Label name="pve-news-text" text="" class="rf-label" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
 
         <!-- One low bar: the rest of the picture is the room that the player points the phone at. -->
         <ui:VisualElement name="pve-scan" class="rf-overlay rf-pve__scan rf-hidden" picking-mode="Ignore">

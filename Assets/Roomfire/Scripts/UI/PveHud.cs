@@ -30,18 +30,20 @@ namespace Roomfire.UI
     public sealed class PveHud : MonoBehaviour
     {
         private const float BannerSeconds = 1.6f;
+        /// <summary>A new drone is introduced in a break from here to there, by what is left of it (s): between CLEAR and the next WAVE.</summary>
+        private const float NewsFrom = WaveRules.BreakSeconds - 2f, NewsTo = 0.3f;
 
         private UIDocument _doc;
         private SafeArea _safe;
         private Button _recap, _scanStart;
-        private VisualElement _root, _scan, _over, _healthFill, _scanFill, _record, _overXpFill;
+        private VisualElement _root, _scan, _over, _healthFill, _scanFill, _record, _overXpFill, _news;
         private DamageArcs _damage;
         private WayMarks _ways;
         private Transform _view;
-        private Label _health, _wave, _left, _score, _banner, _scanText, _scanFloor, _scanWalls, _overWave, _overBest, _overKills, _overScore, _overXp;
+        private Label _health, _wave, _left, _score, _banner, _scanText, _scanFloor, _scanWalls, _overWave, _overBest, _overKills, _overScore, _overXp, _newsName, _newsText;
         private float _bannerUntil;
         private int _shownHealth = -1, _shownWave = -1, _shownLeft = -1, _shownScore = -1, _shownBreak = -1, _shownWalls = -1;
-        private bool _shownFloor, _shownBreakMode;
+        private bool _shownFloor, _shownBreakMode, _hasNews, _shownNews;
         private ScanStep _shownStep;
         private string[] _waveText = new string[0];
 
@@ -79,6 +81,9 @@ namespace Roomfire.UI
             _left = root.Q<Label>("pve-left");
             _score = root.Q<Label>("pve-score");
             _banner = root.Q<Label>("pve-banner");
+            _news = root.Q("pve-news");
+            _newsName = root.Q<Label>("pve-news-name");
+            _newsText = root.Q<Label>("pve-news-text");
             _scanText = root.Q<Label>("pve-scan-text");
             _scanFloor = root.Q<Label>("pve-scan-floor");
             _scanWalls = root.Q<Label>("pve-scan-walls");
@@ -201,6 +206,21 @@ namespace Roomfire.UI
                 _left.text = remaining == 1 ? "1 LEFT" : NumberText.Get(remaining) + " LEFT";
             }
             if (score != _shownScore) { _shownScore = score; _score.text = NumberText.Get(score); }
+            _hasNews &= breakMode;
+            bool news = _hasNews && breakRemaining < NewsFrom && breakRemaining > NewsTo;
+            if (news != _shownNews)
+            {
+                _shownNews = news;
+                _news.EnableInClassList("rf-pve__news--out", !news);
+            }
+        }
+
+        /// <summary>The next wave brings a drone that the player does not know: the break that begins now says how to beat it.</summary>
+        public void Introduce(string drone, string advice)
+        {
+            _newsName.text = drone;
+            _newsText.text = advice;
+            _hasNews = true;
         }
 
         public void ShowBanner(string text)
