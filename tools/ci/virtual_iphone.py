@@ -242,10 +242,10 @@ class Walk(phone.Walk):
             return
         super().go(what, x, y, to)
 
-    def goes_on(self):
+    def plays(self, shown=None):
         """Unlike the virtual Android phone this one plays at full speed. Whoever only stands there falls twenty seconds
-        into the first wave, and half of them went by before the first call."""
-        time.sleep(2)
+        into the first wave, and a busy Mac needs up to seven of them for a single press: no other one is given in play."""
+        time.sleep(1)
 
     def made(self, what, path, most, name):
         return super().made(what, path, most, name and name.replace("phone", self.iphone.name, 1))

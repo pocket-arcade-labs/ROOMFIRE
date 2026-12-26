@@ -758,11 +758,12 @@ class Walk:
         self.show(shown)
         alive(self.pid, "after a call")
 
-    def goes_on(self):
-        """The run after the first call."""
+    def plays(self, shown=None):
+        """A while of the run, before and after the first call."""
         press(*FIRE, self.sides, held=3000)
         time.sleep(3)
-        self.show("defend_full_on")
+        if shown:
+            self.show(shown)
 
     def whole_match(self, full=FULL, left=LEFT):
         """With KEEP THE FULL MATCH a run is one video, with the player's voice beside the game's sound, also one that two
@@ -774,11 +775,10 @@ class Walk:
             self.go(*step)
             if step[-1] == "settings_full":
                 self.voice()
-        press(*FIRE, self.sides, held=3000)
-        time.sleep(3)
+        self.plays()
         self.away(0, "defend_full_back", "phone_match_cut.mp4")
         self.go(*RESUME)
-        self.goes_on()
+        self.plays("defend_full_on")
         self.away(1, "defend_full_menu")
         for step in left:
             self.go(*step)
