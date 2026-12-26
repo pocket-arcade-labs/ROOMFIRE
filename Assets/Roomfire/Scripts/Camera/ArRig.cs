@@ -15,7 +15,8 @@ namespace Roomfire.CameraRig
     /// Builds the AR session, XR Origin and back-camera rig in code (no prefab needed), plus the
     /// overlay camera that draws the first-person view model. In the editor without an XR loader, in the
     /// browser version, and in the app's virtual room (<see cref="UseVirtualRoom"/>) a look camera for
-    /// mouse, keyboard and finger moves the view instead.
+    /// mouse, keyboard and finger moves the view instead; the page round the browser version can hand over the
+    /// phone's camera for it (<see cref="UsePageCamera"/>).
     /// </summary>
     public sealed class ArRig : MonoBehaviour
     {
@@ -29,10 +30,17 @@ namespace Roomfire.CameraRig
         /// <summary>Turns and walks the view where no camera does: without AR, and in the virtual room. Null while the phone's camera has it.</summary>
         public EditorLookCamera Look => !IsAr || _virtual ? _look : null;
         /// <summary>
-        /// The player is in the photographed room (<see cref="PhotoRoom"/>) and not in their own: in the app by choice, in a
-        /// browser always. With AR this does not ask for the picture, which would load it into memory for nothing.
+        /// The player is in the photographed room (<see cref="PhotoRoom"/>) and not in their own: where both can be had by
+        /// choice, in a browser without a camera always. With AR this does not ask for the picture, which would load it into
+        /// memory for nothing.
         /// </summary>
-        public bool InVirtualRoom => IsAr ? _virtual : PhotoRoom.Picture != null;
+        public bool InVirtualRoom => HasOwnRoom ? _virtual : PhotoRoom.Picture != null;
+        /// <summary>The player's own room can be shown: with AR, or by the camera of the page round the game.</summary>
+        public bool HasOwnRoom => IsAr || Page != null;
+        /// <summary>The phone's camera as the page round the browser version hands it over; null without one.</summary>
+        public PageCamera Page { get; private set; }
+        /// <summary>The page's camera shows the player's own room now. The phone turns the view there, and nobody can walk.</summary>
+        public bool OnPage => Page != null && !_virtual;
         /// <summary>A foot of the player comes down where the look control walks them (<see cref="EditorLookCamera.Stepped"/>).</summary>
         public event System.Action<float> Stepped;
         /// <summary>The device telemetry log and overlay (DECISIONS 99); also on a desktop.</summary>
@@ -177,12 +185,23 @@ namespace Roomfire.CameraRig
         /// <summary>
         /// The app's virtual room (DECISIONS 206): the photographed one, for playing alone where there is no space, no light
         /// or no AR. The camera stops, the view is the look control's, and what stood in the real room is put away. Off:
-        /// everything is the camera's again, which <see cref="StartSession"/> starts.
+        /// everything is the camera's again, which <see cref="StartSession"/> starts. In a browser the same choice is between
+        /// that room and the picture of the page's camera.
         /// </summary>
         public void UseVirtualRoom(bool on)
         {
-            if (!IsAr || on == _virtual) return;
+            if (!HasOwnRoom || on == _virtual) return;
             _virtual = on;
+            if (!IsAr)
+            {
+                Page.enabled = !on;
+                _look.OnTheSpot = !on;
+                _look.Home();
+                WorldCamera.fieldOfView = _look.Lens = on && PhotoRoom.Picture != null ? PhotoFov : 60f; // the page tells its lens's own
+                if (on) _estimator.Rest();
+                else _estimator.enabled = true;
+                return;
+            }
             if (on && SessionStarted)
             {
                 StopSession();
@@ -204,6 +223,32 @@ namespace Roomfire.CameraRig
             WorldCamera.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             _estimator.enabled = true;
             if (!GoesWithout) Sense.Forget();
+        }
+
+        /// <summary>
+        /// The page round the browser version has the phone's camera, or has it no longer (DECISIONS 218). Whoever is in the
+        /// photographed room stays there until <see cref="UseVirtualRoom"/> takes them to their own.
+        /// </summary>
+        public void UsePageCamera(bool there)
+        {
+            if (IsAr || there == (Page != null)) return;
+            if (!there)
+            {
+                UseVirtualRoom(true);
+                Destroy(Page.gameObject);
+                Page = null;
+                _virtual = false;
+                return;
+            }
+            if (_estimator == null)
+            {
+                _estimator = WorldCamera.gameObject.AddComponent<ArLightEstimator>();
+                _estimator.Init(null, MainLight);
+                _estimator.enabled = false;
+            }
+            Page = PageCamera.Create(this, _estimator);
+            Page.enabled = false;
+            _virtual = true;
         }
 
         /// <summary>

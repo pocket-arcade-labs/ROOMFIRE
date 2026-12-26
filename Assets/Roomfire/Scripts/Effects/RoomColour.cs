@@ -1,4 +1,5 @@
 using Roomfire.CameraRig;
+using Roomfire.Core;
 using Unity.Collections;
 using UnityEngine;
 using UnityEngine.XR.ARSubsystems;
@@ -9,7 +10,8 @@ namespace Roomfire.Effects
     /// What the camera sees, small: the colour at the middle of the picture (the wall about to be hit) and
     /// how bright something white is in this light. Bullet marks, dust and chips take their colours from it,
     /// so they belong to the wall they come off. Read at most <see cref="Every"/> while shots land, from a
-    /// 64 x 48 conversion of the camera image; all values are linear light, as the frame buffer holds them.
+    /// 64 x 48 conversion of the camera image (<see cref="SeenLight"/>), or what the browser version's page has seen
+    /// last; all values are linear light, as the frame buffer holds them.
     /// </summary>
     public sealed class RoomColour
     {
@@ -17,7 +19,8 @@ namespace Roomfire.Effects
         private const int Width = 64, Height = 48;
 
         private readonly ArRig _rig;
-        private readonly float[] _grey = new float[Width * Height];
+        private readonly SeenLight _seen = new SeenLight();
+        private readonly byte[] _px = new byte[Width * Height * 4];
         private float _next;
 
         /// <summary>The surface at the middle of the picture.</summary>
@@ -36,6 +39,7 @@ namespace Roomfire.Effects
 
         public void Refresh()
         {
+            if (_rig != null && _rig.OnPage) Take(_rig.Page.Seen);
             if (_rig == null || !_rig.IsAr || !_rig.SessionStarted || Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + Every;
             var camera = _rig.CameraManager;
@@ -47,37 +51,15 @@ namespace Roomfire.Effects
                 using (var px = new NativeArray<byte>(image.GetConvertedDataSize(size), Allocator.Temp, NativeArrayOptions.UninitializedMemory))
                 {
                     image.Convert(size, px);
-                    Read(px);
+                    NativeArray<byte>.Copy(px, _px, _px.Length);
+                    _seen.Read(_px, Width, Height);
+                    Take(_seen);
                 }
             }
         }
 
-        private void Read(NativeArray<byte> px)
-        {
-            Vector3 middle = Vector3.zero;
-            int n = 0;
-            for (int y = 0; y < Height; y++)
-            for (int x = 0; x < Width; x++)
-            {
-                int i = (y * Width + x) * 4;
-                var c = new Vector3(Linear(px[i]), Linear(px[i + 1]), Linear(px[i + 2]));
-                _grey[y * Width + x] = Luminance(c);
-                if (Mathf.Abs(x - Width / 2) > 2 || Mathf.Abs(y - Height / 2) > 2) continue;
-                middle += c;
-                n++;
-            }
-            Centre = middle / n;
-            // The brightest things that are not lamps or windows.
-            System.Array.Sort(_grey);
-            White = Mathf.Clamp(_grey[(int)(_grey.Length * 0.93f)] * 1.05f, 0.06f, 0.85f);
-        }
+        private void Take(SeenLight seen) => Set(new Color(seen.CentreR, seen.CentreG, seen.CentreB), seen.White);
 
         public static float Luminance(Vector3 c) => c.x * 0.2126f + c.y * 0.7152f + c.z * 0.0722f;
-
-        private static float Linear(byte b)
-        {
-            float c = b / 255f;
-            return c <= 0.04045f ? c / 12.92f : Mathf.Pow((c + 0.055f) / 1.055f, 2.4f);
-        }
     }
 }

@@ -10,7 +10,8 @@ namespace Roomfire.CameraRig
     /// 206): hold right mouse to look, WASD or the arrows to walk, Q/E to crouch/stand. On a phone a finger turns the view
     /// (<see cref="Turn"/>) and a thumb on the move stick walks (<see cref="Walk"/>); in a browser the phone itself turns it
     /// as well, where the page may read its motion (<see cref="Hold"/>). What a thumb needs beyond that, next to a phone that
-    /// is itself the sight: <see cref="Help"/>, <see cref="Aim"/> and <see cref="TurnSpeed"/> (DECISIONS 209).
+    /// is itself the sight: <see cref="Help"/>, <see cref="Aim"/> and <see cref="TurnSpeed"/> (DECISIONS 209). In the player's own
+    /// room, which such a page can show, the phone alone moves the view (<see cref="OnTheSpot"/>).
     /// </summary>
     public sealed class EditorLookCamera : MonoBehaviour
     {
@@ -28,6 +29,8 @@ namespace Roomfire.CameraRig
         public const float Stride = 0.75f;
         /// <summary>The view comes closer, and goes back, in about this time (s): the weapon's own way to the eye.</summary>
         private const float AimSeconds = 0.18f;
+        /// <summary>A phone in both hands, from the middle of the body that turns with it (m).</summary>
+        private const float Arm = 0.35f;
 
         /// <summary>A foot comes down: how firmly, up to 1 at full steps.</summary>
         public event Action<float> Stepped;
@@ -35,6 +38,11 @@ namespace Roomfire.CameraRig
         public float TurnSpeed { get; set; } = 1f;
         /// <summary>The view's own angle in this room, top to bottom (degrees), which aiming narrows.</summary>
         public float Lens { get; set; } = 60f;
+        /// <summary>
+        /// The player stands in their own room, seen through the page's camera (PageCamera, DECISIONS 218). How the phone turns is
+        /// known there and how it moves is not: it goes round the player at the length of their arms, and nothing else walks.
+        /// </summary>
+        public bool OnTheSpot { get; set; }
 
         private Camera _camera;
         private Vector2 _drawn;
@@ -52,12 +60,17 @@ namespace Roomfire.CameraRig
 
         private void Start() => Home();
 
-        /// <summary>Back to where everybody starts, in the middle of the room.</summary>
+        /// <summary>Back to where everybody starts, in the middle of the room. In their own, straight ahead is what they face now.</summary>
         public void Home()
         {
-            bool photographed = PhotoRoom.Picture != null;
-            transform.localPosition = new Vector3(0f, photographed ? PhotoRoom.LensHeight : StandingEyes, 0f);
+            bool photographed = PhotoRoom.Picture != null && !OnTheSpot;
+            transform.localPosition = new Vector3(0f, photographed ? PhotoRoom.LensHeight : OnTheSpot ? RoomScanner.AssumedEyeHeight : StandingEyes, 0f);
             _yaw = 0f;
+            if (OnTheSpot && _held.HasValue)
+            {
+                Vector3 facing = Ahead(_held.Value);
+                _yaw = -Mathf.Atan2(facing.x, facing.z) * Mathf.Rad2Deg;
+            }
             _pitch = photographed ? HeldTilt : 0f;
             _pace = Vector3.zero;
             _drawn = Vector2.zero;
@@ -144,6 +157,11 @@ namespace Roomfire.CameraRig
             transform.localRotation = _held.HasValue
                 ? Quaternion.Euler(0f, _yaw, 0f) * _held.Value
                 : Quaternion.Euler(_pitch, _yaw, 0f);
+            if (OnTheSpot)
+            {
+                transform.localPosition = new Vector3(0f, RoomScanner.AssumedEyeHeight, 0f) + Ahead(transform.localRotation) * Arm;
+                return;
+            }
 
             Vector2 step = _free ? _stick : Vector2.zero;
             float rise = 0f;
@@ -157,7 +175,7 @@ namespace Roomfire.CameraRig
                 if (kb.qKey.isPressed) rise -= 1f;
             }
             step = Vector2.ClampMagnitude(step, 1f);
-            Vector3 want = Quaternion.LookRotation(Ahead()) * new Vector3(step.x, 0f, step.y) + Vector3.up * rise;
+            Vector3 want = Quaternion.LookRotation(Ahead(transform.localRotation)) * new Vector3(step.x, 0f, step.y) + Vector3.up * rise;
             _pace = Vector3.Lerp(_pace, want * WalkSpeed, Smooth.Factor(Nimble, Time.deltaTime));
             if (want == Vector3.zero && _pace.sqrMagnitude < 1e-4f)
             {
@@ -177,10 +195,10 @@ namespace Roomfire.CameraRig
         /// The way the player looks, laid on the floor, however the phone is held. For one who looks straight down (or up)
         /// it is where the top of the view points (or its foot).
         /// </summary>
-        private Vector3 Ahead()
+        private static Vector3 Ahead(Quaternion turn)
         {
-            Vector3 way = transform.localRotation * Vector3.forward;
-            if (Mathf.Abs(way.y) > 0.95f) way = transform.localRotation * (way.y < 0f ? Vector3.up : Vector3.down);
+            Vector3 way = turn * Vector3.forward;
+            if (Mathf.Abs(way.y) > 0.95f) way = turn * (way.y < 0f ? Vector3.up : Vector3.down);
             way.y = 0f;
             return way.normalized;
         }

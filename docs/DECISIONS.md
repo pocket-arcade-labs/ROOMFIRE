@@ -5304,3 +5304,23 @@ Format: date — decision — why.
      - The first run that made both stores' files is Device builds 245: 274 MB for the iPhone, 155 MB for Google Play, every
        check passed, and Google's file played on the virtual phone.
      - What only the account can show: Apple's signature, and Apple's own look at the build.
+
+218. **2026-12-26 — The browser version shows the player's own room.** The weapons are done only when they have been seen in
+     a real room's light on a real phone, and the app can not be installed there for now. A browser has no AR, but it has
+     the phone's back camera and how the phone is turned, and that is enough to look at a weapon at home and to stand
+     among the drones. The page asks for both, puts the camera's picture into a texture of the game and tells how the phone
+     was held when it was taken (`tools/web/index.html`, `RoomfirePage.jslib`, `PageCamera`).
+     - The picture and the turn go together, frame by frame: the game turns with the picture and not ahead of it, or holes in
+       the wall would swim. Where the browser tells when a picture was taken that is used, elsewhere 80 ms are taken off.
+     - The angle of the lens is not known to a page. 66 degrees along the long side is what a phone's main camera has when
+       it films; a phone that differs by 3 lets a hole drift by a few centimetres in a turn, no more.
+     - How the phone moves is not known either. Nobody walks there: the phone goes round the player at an arm's length, the
+       room is four unseen walls 2.5 m from the middle, the first one straight ahead, and the game says to face a wall.
+       Estimating the way out of the picture was not tried: it would be a second ARKit in a page, and the app has the real one.
+     - The light: 32 x 24 points of the picture, three times a second. How bright they are on the whole and what colour the
+       bright ones have stand in for AR's estimate (`SeenLight`, `ArLightEstimator.Measured`). Dust and chips take their
+       colour from the same points; the app reads its own picture by the same rule now.
+     - The photographed room stays, for walking with the stick and for whoever refuses the camera: on the page before the game
+       starts, and on the home screen (206). The camera goes off three seconds after the game has stopped asking for it.
+     - The picture stays on the phone: it goes from the camera into the graphics memory, and nothing is stored or sent.
+     - In the Claude app a page gets no camera, so the page says there to open it in Safari or Chrome.

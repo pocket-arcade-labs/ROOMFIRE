@@ -120,7 +120,7 @@ namespace Roomfire.CameraRig
             _targetIntensity = _intensity = mainLight.intensity;
             _targetColor = _colorLinear = mainLight.color.linear;
             _sh = RenderSettings.ambientProbe;
-            if (isActiveAndEnabled) _cameraManager.frameReceived += OnFrame;
+            if (isActiveAndEnabled && _cameraManager != null) _cameraManager.frameReceived += OnFrame;
         }
 
         /// <summary>
@@ -166,6 +166,24 @@ namespace Roomfire.CameraRig
         private void OnDisable()
         {
             if (_cameraManager != null) _cameraManager.frameReceived -= OnFrame;
+        }
+
+        /// <summary>
+        /// A camera without AR's estimate (PageCamera): how bright its picture is on the whole, and the linear colour of what is
+        /// bright in it (SeenLight). The rest is guessed as where AR reports no more than that.
+        /// </summary>
+        public void Measured(float brightness, Color seen)
+        {
+            _reading = LightReading.None;
+            _reading.Brightness = brightness;
+            Source = LightMath.PickLevel(_reading, out _targetLevel, out _targetLevelRaw);
+            LastEstimate = EstimateKind.Level;
+            _targetColor = RoomTint(seen);
+            _targetRotation = RoomLightRotation;
+            _targetIntensity = LightMath.RoomLightPerLevel * _targetLevel;
+            _targetSh = InteriorAmbient(_targetColor, _targetLevel);
+            _hasSh = true;
+            _targetDarkness = LightMath.DarknessFromLevel(_targetLevelRaw);
         }
 
         /// <summary>The camera has stopped, and its light with it: back to the neutral room that stands before the first estimate.</summary>

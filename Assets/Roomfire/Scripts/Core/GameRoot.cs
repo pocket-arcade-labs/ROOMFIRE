@@ -101,7 +101,7 @@ namespace Roomfire
                 if (Rig != null && (Rig.IsAr || BrowserPage.Is))
                 {
                     Hud.MoveByFinger(by => { if (Rig.Look != null) Rig.Look.Turn(by); });
-                    Hud.Walks = BrowserPage.Is; // in the app once the virtual room is chosen (ReadyMadeRoom)
+                    Hud.Walks = BrowserPage.Is; // where the player's own room can be had, only in the virtual one (ReadyMadeRoom)
                 }
             });
             // Before the notice, which shows on it; without it the HUD document's own notice and menu show.
@@ -110,7 +110,7 @@ namespace Roomfire
                 {
                     var menu = View<MenuView>("Menus");
                     menu.Init(Config);
-                    menu.Menu.State.NoRoomChoice = Rig == null || !Rig.IsAr; // without a camera there is only the virtual one
+                    menu.Menu.State.NoRoomChoice = Rig == null || !Rig.HasOwnRoom; // without a camera there is only the virtual one
                     menu.Profile = s =>
                     {
                         MpFlow.FillProfile(s, Config.DefaultWeaponId);
@@ -132,7 +132,7 @@ namespace Roomfire
                     WatchUiLayout();
                 });
             if (Rig == null) return;
-            if (BrowserPage.Is) BrowserPage.Create(Rig);
+            if (BrowserPage.Is) BrowserPage.Create(Rig, OnPageCamera);
 
             Stage("body check", () => BodyCheckSetup.Install(Rig));
             Stage("weapon", () =>
@@ -348,11 +348,33 @@ namespace Roomfire
         /// </summary>
         private bool ReadyMadeRoom(bool alone = true)
         {
-            if (Rig == null || !Rig.IsAr) return false;
+            if (Rig == null || !Rig.HasOwnRoom) return false;
             bool made = alone && Hud.MenuView != null && Hud.MenuView.Ready && Hud.MenuView.Menu.State.VirtualRoom;
             Rig.UseVirtualRoom(made);
             Hud.Walks = made;
             return made;
+        }
+
+        /// <summary>
+        /// Browser version: the page has the phone's camera (DECISIONS 218), so the player's own room can be chosen on the home
+        /// screen, and is. Or the page has lost it again: whoever plays there is taken back to the menu.
+        /// </summary>
+        internal void OnPageCamera(bool there)
+        {
+            if (Rig == null || Rig.IsAr || Hud == null) return;
+            bool playing = _filming || (Pve != null && Pve.IsActive);
+            if (!there && Rig.OnPage && playing)
+            {
+                ShowMenu();
+                Hud.ShowToast("The camera is off. Play in the virtual room, or open the page again.", 6f);
+            }
+            Rig.UsePageCamera(there);
+            if (!there) Hud.Walks = true;
+            else if (!playing) Rig.UseVirtualRoom(false); // from now on the page is asked for pictures, so its camera stays on
+            if (Hud.MenuView == null || !Hud.MenuView.Ready) return;
+            Hud.MenuView.Menu.State.NoRoomChoice = !there;
+            Hud.MenuView.Menu.State.VirtualRoom = false;
+            Hud.MenuView.Menu.Refresh();
         }
 
         private void EnterCamMode()
@@ -410,12 +432,21 @@ namespace Roomfire
             SayHowToMove();
         }
 
-        private bool _saidHowToMove;
+        private bool _saidHowToMove, _saidHowToStand;
 
-        /// <summary>The first time in the app's virtual room. A browser's page has said it before the game starts.</summary>
+        /// <summary>
+        /// The first time in the virtual room of a phone that has another, and in the player's own as a page's camera shows it.
+        /// Where there is only the photographed one, the page has said it before the game starts.
+        /// </summary>
         private void SayHowToMove()
         {
-            if (_saidHowToMove || !Rig.IsAr || !Rig.InVirtualRoom) return;
+            if (Rig.OnPage)
+            {
+                if (!_saidHowToStand) Hud.ShowToast("Face a wall, then turn with the phone", 5f);
+                _saidHowToStand = true;
+                return;
+            }
+            if (_saidHowToMove || !Rig.HasOwnRoom || !Rig.InVirtualRoom) return;
             _saidHowToMove = true;
             Hud.ShowToast("Left thumb walks, right thumb turns", 5f);
         }
@@ -635,7 +666,7 @@ namespace Roomfire
             {
                 bool free = Hud.Playing && !covered && !(Share != null && Share.IsOpen);
                 Rig.Look.Walk(Hud.TakeWalk(), free);
-                if (Rig.Look.enabled) HelpTheThumb(Rig.Look, free);
+                if (Rig.Look.enabled && !Rig.OnPage) HelpTheThumb(Rig.Look, free); // in the player's own room the phone is the sight
             }
             var recorder = PostMatch != null ? PostMatch.Recorder : null;
             Hud.SetMatchRecording(recorder != null && recorder.IsRecording);

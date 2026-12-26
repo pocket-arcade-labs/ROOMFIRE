@@ -26,7 +26,8 @@ namespace Roomfire.CameraRig
     /// with forceRenderingOff, which ARPlaneMeshVisualizer leaves alone (it sets Renderer.enabled every
     /// frame). In the virtual room (<see cref="ArRig.UseVirtualRoom"/>, and always in a browser) nothing is
     /// looked for: the photographed room (<see cref="PhotoRoom"/>) is measured already. In the editor,
-    /// without AR, a plain one of 5 x 5 m stands in for it.
+    /// without AR, a plain one of 5 x 5 m stands in for it. The player's own room as a page's camera shows it
+    /// (<see cref="PageCamera"/>) cannot be measured: four walls of that size stand unseen round the player.
     /// </summary>
     public sealed class RoomScanner : MonoBehaviour
     {
@@ -39,7 +40,7 @@ namespace Roomfire.CameraRig
         private ArRig _rig;
         private ARPlaneManager _planes;
         private Material _scanMaterial;
-        private GameObject _virtualRoom;
+        private GameObject _virtualRoom, _unseenRoom;
         // Found before the player went into the virtual room. After it the phone begins anew, and takes these away only some frames later.
         private readonly HashSet<TrackableId> _past = new HashSet<TrackableId>();
         private readonly RoomScan _scan = new RoomScan();
@@ -147,6 +148,8 @@ namespace Roomfire.CameraRig
                 _planes.enabled = false;
             }
             if (_virtualRoom != null) _virtualRoom.SetActive(false);
+            if (_unseenRoom != null) _unseenRoom.SetActive(false);
+            if (_rig.Page != null) _rig.Page.Show(false);
         }
 
         // An exception here would repeat every frame: it switches this off once and is listed on the boot overlay.
@@ -249,10 +252,13 @@ namespace Roomfire.CameraRig
             if (plane.TryGetComponent(out MeshRenderer r)) r.forceRenderingOff = !visible;
         }
 
-        /// <summary>Where there is no camera, a run does not begin where the last one ended, which may be with the nose at a wall.</summary>
+        /// <summary>
+        /// Where there is no camera, a run does not begin where the last one ended, which may be with the nose at a wall. Before
+        /// a page's camera the walls stand anew, one straight ahead.
+        /// </summary>
         public void StandInTheMiddle()
         {
-            if (_rig.Look != null && PhotoRoom.Picture != null) _rig.Look.Home();
+            if (_rig.Look != null && (_rig.OnPage || PhotoRoom.Picture != null)) _rig.Look.Home();
         }
 
         private void BuildVirtualRoom()
@@ -264,7 +270,8 @@ namespace Roomfire.CameraRig
                 foreach (var plane in _planes.trackables) _past.Add(plane.trackableId);
             }
             var cam = _rig.WorldCamera.transform;
-            if (PhotoRoom.Picture != null)
+            bool own = _rig.OnPage;
+            if (!own && PhotoRoom.Picture != null)
             {
                 StandInTheMiddle();
                 FloorY = cam.parent.position.y; // the look control counts its height from there
@@ -278,24 +285,30 @@ namespace Roomfire.CameraRig
                 EndScan();
                 return;
             }
+            if (own) StandInTheMiddle();
             FloorY = cam.position.y - AssumedEyeHeight;
             HasFloor = true;
-            if (_virtualRoom == null)
+            GameObject room;
+            if (own)
             {
-                _virtualRoom = new GameObject("VirtualRoom (editor)");
-                _virtualRoom.transform.SetParent(transform, false);
-                var mat = RuntimeMaterials.Lit("VirtualRoom", new Color(0.32f, 0.31f, 0.29f), 0f, 0.15f);
-                // Like the camera's picture: under everything, without depth, so a drone can break a hole in it.
-                mat.SetFloat("_ZWrite", 0f);
-                mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Background;
-                MakeBox(_virtualRoom.transform, mat, new Vector3(0f, -0.05f, 0f), new Vector3(5f, 0.1f, 5f));
-                MakeBox(_virtualRoom.transform, mat, new Vector3(0f, 1.3f, 2.5f), new Vector3(5f, 2.6f, 0.1f));
-                MakeBox(_virtualRoom.transform, mat, new Vector3(0f, 1.3f, -2.5f), new Vector3(5f, 2.6f, 0.1f));
-                MakeBox(_virtualRoom.transform, mat, new Vector3(2.5f, 1.3f, 0f), new Vector3(0.1f, 2.6f, 5f));
-                MakeBox(_virtualRoom.transform, mat, new Vector3(-2.5f, 1.3f, 0f), new Vector3(0.1f, 2.6f, 5f));
+                if (_unseenRoom == null) _unseenRoom = PlainRoom("UnseenRoom", null);
+                room = _unseenRoom;
+                _rig.Page.Show(true);
             }
-            _virtualRoom.transform.position = new Vector3(0f, FloorY, 0f);
-            _virtualRoom.SetActive(true);
+            else
+            {
+                if (_virtualRoom == null)
+                {
+                    var mat = RuntimeMaterials.Lit("VirtualRoom", new Color(0.32f, 0.31f, 0.29f), 0f, 0.15f);
+                    // Like the camera's picture: under everything, without depth, so a drone can break a hole in it.
+                    mat.SetFloat("_ZWrite", 0f);
+                    mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Background;
+                    _virtualRoom = PlainRoom("VirtualRoom (editor)", mat);
+                }
+                room = _virtualRoom;
+            }
+            room.transform.position = new Vector3(0f, FloorY, 0f);
+            room.SetActive(true);
             Walls.Clear();
             AddVirtualWall(new Vector3(0f, FloorY + 1.3f, 2.45f), Vector3.back);
             AddVirtualWall(new Vector3(0f, FloorY + 1.3f, -2.45f), Vector3.forward);
@@ -309,6 +322,19 @@ namespace Roomfire.CameraRig
             Walls.Add(new RoomWall { Center = c, Normal = n, Right = Vector3.Cross(Vector3.up, n), HalfWidth = 2.4f, HalfHeight = 1.3f });
         }
 
+        /// <summary>A floor and four walls that stop shots, in this material or unseen.</summary>
+        private GameObject PlainRoom(string name, Material mat)
+        {
+            var room = new GameObject(name);
+            room.transform.SetParent(transform, false);
+            MakeBox(room.transform, mat, new Vector3(0f, -0.05f, 0f), new Vector3(5f, 0.1f, 5f));
+            MakeBox(room.transform, mat, new Vector3(0f, 1.3f, 2.5f), new Vector3(5f, 2.6f, 0.1f));
+            MakeBox(room.transform, mat, new Vector3(0f, 1.3f, -2.5f), new Vector3(5f, 2.6f, 0.1f));
+            MakeBox(room.transform, mat, new Vector3(2.5f, 1.3f, 0f), new Vector3(0.1f, 2.6f, 5f));
+            MakeBox(room.transform, mat, new Vector3(-2.5f, 1.3f, 0f), new Vector3(0.1f, 2.6f, 5f));
+            return room;
+        }
+
         private static void MakeBox(Transform parent, Material mat, Vector3 pos, Vector3 size)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -317,7 +343,9 @@ namespace Roomfire.CameraRig
             go.transform.SetParent(parent, false);
             go.transform.localPosition = pos;
             go.transform.localScale = size;
-            go.GetComponent<Renderer>().sharedMaterial = mat;
+            var drawn = go.GetComponent<Renderer>();
+            if (mat != null) drawn.sharedMaterial = mat;
+            else drawn.enabled = false;
         }
     }
 

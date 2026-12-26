@@ -384,7 +384,10 @@ namespace Roomfire.Enemies
             _hud.ShowBanner("CLEAR");
             Haptics.Pulse(0.5f, 0.3f);
             if (!WaveRules.Introduces(wave + 1, PlayerPrefs.GetInt(BestWaveKey, 0), out EnemyKind kind)) return;
-            _hud.Introduce(DefinitionFor(kind).DisplayName, kind == EnemyKind.Breacher ? "Its front is armoured. Get behind it." : "Its shots are slow. Step aside.");
+            // Before a page's camera the phone only turns: nobody gets behind a drone there, and a turn takes the phone aside.
+            _hud.Introduce(DefinitionFor(kind).DisplayName,
+                kind == EnemyKind.Breacher ? _rig.OnPage ? "Its front is armoured. Keep firing." : "Its front is armoured. Get behind it."
+                : _rig.OnPage ? "Its shots are slow. Turn out of the way." : "Its shots are slow. Step aside.");
         }
 
         private void OnEnemyKilled(Enemy e)

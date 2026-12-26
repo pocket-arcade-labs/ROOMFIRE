@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>ROOMFIRE בדפדפן</title>
-<meta name="claude:search" content="The ROOMFIRE mobile shooter running in the browser, in Hebrew. A photographed living room stands in for the phone camera's picture; walk and look around with two thumbs, with keys and mouse or with the phone itself, fire six weapons, and hold off drones that break through the walls in Defend the room, or try the weapons at leisure in Cam mode. A first-person arcade shooter, nothing to install.">
+<meta name="claude:search" content="The ROOMFIRE mobile shooter running in the browser, in Hebrew. The phone's own camera shows the player's room behind the weapon, or a photographed living room stands in for it; look around with the phone itself, or walk and turn with two thumbs or with keys and mouse, fire six weapons, and hold off drones that break through the walls in Defend the room, or try the weapons at leisure in Cam mode. A first-person arcade shooter, nothing to install.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700&display=swap">
 <style>
@@ -11,14 +11,17 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg);color:var(--ink);font:17px/1.5 Rubik,system-ui,sans-serif;overscroll-behavior:none}
 #stage{position:absolute;left:0;top:0;transform-origin:0 0}
+#stage.on{z-index:1}
+#eye{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 canvas{display:block;width:100%;height:100%;outline:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:var(--bg)}
-#front{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:max(20px,5vh) max(20px,5vw);background:var(--shade),url(page-poster.jpg) 50% 40%/cover,var(--bg)}
+#front{position:absolute;inset:0;z-index:2;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:max(20px,5vh) max(20px,5vw);background:var(--shade),url(page-poster.jpg) 50% 40%/cover,var(--bg)}
+#front.live{background:var(--shade)}
 h1{margin:auto 0 4px}h1 img{display:block;width:clamp(200px,52vw,330px);height:auto}
 p{margin:0;max-width:56ch}p,small{text-wrap:balance}
 small{font-size:15px;color:var(--dim);display:block;max-width:62ch}
 button{align-self:flex-start;min-height:60px;min-width:180px;padding:0 34px;border:0;border-radius:3px;background:var(--hot);color:#141517;font:700 24px/1 Rubik,sans-serif;cursor:pointer;touch-action:manipulation}
 #go{display:flex;flex-wrap:wrap;gap:12px}
-#move{background:var(--panel);color:var(--ink);font-size:18px;font-weight:400;padding:0 22px}
+.second{background:var(--panel);color:var(--ink);font-size:18px;font-weight:400;padding:0 22px}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #wait{align-self:stretch;max-width:520px;min-height:60px;display:grid;align-content:center;gap:10px}
 #wait i{display:block;height:8px;background:#0009}#wait b{display:block;height:100%;width:0;background:var(--hot)}
@@ -29,11 +32,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 </head>
 <body>
 <div id="stage"><canvas id="game" tabindex="-1" role="img" aria-label="המשחק"></canvas></div>
+<video id="eye" playsinline muted autoplay hidden aria-hidden="true"></video>
 <main id="front">
   <h1><img src="page-logo.png" alt="ROOMFIRE" width="720" height="511"></h1>
-  <p>המשחק עצמו, בלי להתקין. במקום המצלמה יש חדר מצולם, והרחפנים פורצים דרך הקירות שלו.</p>
-  <div id="go"><button id="play">לשחק</button><button id="move" hidden>להסתכל בהזזת הטלפון</button></div>
+  <p id="what">המשחק עצמו, בלי להתקין. במקום המצלמה יש חדר מצולם, והרחפנים פורצים דרך הקירות שלו.</p>
+  <div id="go"><button id="own" hidden>לשחק בחדר שלך</button><button id="play">לשחק</button><button id="move" class="second" hidden>להסתכל בהזזת הטלפון</button></div>
   <div id="wait" hidden><span id="said" role="status"></span><i><b id="bar"></b></i></div>
+  <small id="mine" hidden></small>
   <small id="how"></small>
   <small>משחק עם חברים והקלטת סרטונים עובדים רק באפליקציה.</small>
 </main>
@@ -49,10 +54,20 @@ const touch = matchMedia('(pointer: coarse)').matches;
 const megabytes = n => Math.round(n / 1e6);
 let turned = false, got = 0, failed = false, game = null, sound = null, over = false;
 
-$('how').textContent = (touch
-  ? (innerHeight > innerWidth ? 'המשחק נפתח לרוחב, אז מסובבים את הטלפון. ' : '') + 'אגודל שמאל הולך בחדר, אגודל ימין מסתכל סביב, וכפתור FIRE יורה. '
-  : 'גוררים עם העכבר כדי להסתכל. הולכים בחדר עם WASD או עם החיצים. רווח יורה, F מכוון, R טוען. ')
-  + `ההורדה היא ${megabytes(total)} מגה-בייט, עדיף ברשת אלחוטית.`;
+/** The words before the game, with or without the player's own room to choose. */
+function explain(own) {
+  $('own').hidden = !own;
+  $('play').textContent = own ? 'בחדר מצולם' : 'לשחק';
+  $('play').className = own ? 'second' : '';
+  $('what').textContent = 'המשחק עצמו, בלי להתקין. ' + (own ? 'המצלמה מראה את החדר שלך מאחורי הנשק, והרחפנים פורצים דרך הקירות.'
+    : 'במקום המצלמה יש חדר מצולם, והרחפנים פורצים דרך הקירות שלו.');
+  $('how').textContent = (touch
+    ? (innerHeight > innerWidth ? 'המשחק נפתח לרוחב, אז מסובבים את הטלפון. ' : '') + (own ? 'בחדר שלך הטלפון עצמו מסובב את המבט. בחדר המצולם ' : '')
+      + 'אגודל שמאל הולך, אגודל ימין מסתכל סביב, וכפתור FIRE יורה. '
+    : 'גוררים עם העכבר כדי להסתכל. הולכים בחדר עם WASD או עם החיצים. רווח יורה, F מכוון, R טוען. ')
+    + `ההורדה היא ${megabytes(total)} מגה-בייט, עדיף ברשת אלחוטית.`;
+}
+explain(false);
 
 // ---- Fetch: the game's data and code, out of the parts that tools/web/pack.py made
 // A part is a WebAssembly file with one custom section: 8 bytes, a zero, the size, the name, and then what we want.
@@ -151,19 +166,32 @@ for (const target of [canvas, document, window]) {
 }
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-// ---- The phone itself turns the view, where a page may read its motion: in a phone's browser, not inside an app
-let motion = false, away = null, held = '';
-if (touch && self.DeviceOrientationEvent) (async () => {
-  const asks = await self.claude?.use?.('permissions');
-  if (!asks) { motion = !self.claude; return; }
-  const state = await asks.state('motion').catch(() => 'unavailable');
-  motion = state === 'granted';
-  $('move').hidden = motion || state === 'unavailable' || state === 'denied' || !$('front').contains($('move'));
-  // Allowed, the page loads anew and the phone's motion is there from the start.
-  $('move').onclick = () => { $('move').hidden = true; asks.request(['motion']).catch(() => {}); };
-})().catch(console.warn);
+// ---- What a phone's browser lets a page have, and an app that shows pages may not: the phone's motion turns the view, and
+// its back camera shows the player's own room behind the weapon
+let asks = null, motion = false, camera = false;
+async function offer() {
+  asks ??= await self.claude?.use?.('permissions') ?? null;
+  const state = async what => asks ? asks.state(what).catch(() => 'unavailable') : self.claude ? 'unavailable' : 'granted';
+  const moves = await state('motion'), sees = navigator.mediaDevices?.getUserMedia ? await state('camera') : 'unavailable';
+  const open = said => said !== 'unavailable' && said !== 'denied', both = open(moves) && open(sees);
+  motion = moves === 'granted';
+  camera = sees === 'granted';
+  if (game || $('go').hidden) return; // it starts already
+  explain(both);
+  $('move').hidden = both || motion || !open(moves);
+  $('mine').textContent = both ? (motion && camera ? '' : 'בלחיצה הראשונה מאשרים מצלמה ותנועה והדף נטען מחדש, ואז לוחצים שוב. ')
+      + 'תמונת המצלמה נשארת בטלפון: היא לא נשמרת ולא נשלחת.'
+    : sees === 'denied' ? 'המצלמה לא אושרה לדף הזה, ולכן משחקים בחדר המצולם.'
+    : sees === 'unavailable' ? 'כדי לשחק בחדר שלך, עם המצלמה, פותחים את הדף הזה בספארי או בכרום. כאן אין אליה גישה.' : '';
+  $('mine').hidden = !$('mine').textContent;
+}
+// claude.ai asks the player itself, once. Allowed, the page loads anew and has it from the start.
+const request = what => asks.request(what).catch(() => {}).then(offer).catch(console.warn);
+$('move').onclick = () => { $('move').hidden = true; request(['motion']); };
+if (touch && self.DeviceOrientationEvent) offer().catch(console.warn);
 
 // The browser's angles (earth: x east, y north, z up) to a turn in the game's axes (x right, y up, z ahead).
+let away = null;
 function turnOf({ alpha, beta, gamma }) {
   const r = Math.PI / 180, [ca, sa, cb, sb, cg, sg] = [alpha, beta, gamma].flatMap(a => [Math.cos(a * r), Math.sin(a * r)]);
   const x = [ca * cg - sa * sb * sg, sa * cg + ca * sb * sg, -cb * sg]; // the phone's own right, top and face, on the earth
@@ -185,21 +213,146 @@ function turnOf({ alpha, beta, gamma }) {
     const k = 2 * Math.sqrt(1 + m[i][i] - m[j][j] - m[l][l]);
     q = []; q[i] = k / 4; q[j] = (m[j][i] + m[i][j]) / k; q[l] = (m[l][i] + m[i][l]) / k; q[3] = (m[l][j] - m[j][l]) / k;
   }
-  return q.map(n => n.toFixed(5)).join(' ');
+  return q;
+}
+const turns = []; // the last moments: [time, x, y, z, w]
+let handed = 0; // when the game last got a turn together with a picture
+function follow(e) {
+  if (e.beta === null || e.gamma === null) return;
+  const now = performance.now();
+  turns.push([e.timeStamp <= now && e.timeStamp > now - 100 ? e.timeStamp : now, ...turnOf(e)]);
+  if (turns.length > 40) turns.shift();
 }
 function followPhone() {
-  let latest = null;
-  addEventListener('deviceorientation', e => { if (e.beta !== null && e.gamma !== null) latest = e; });
+  away = null; // straight ahead is where the player looks when the game opens
+  turns.length = 0;
+  let said = null, held = '';
+  addEventListener('deviceorientation', follow);
   const tell = () => {
-    if (latest) {
-      const now = turnOf(latest);
-      latest = null;
+    const last = turns.at(-1);
+    if (last && last !== said && performance.now() - handed > 200) {
+      const now = last.slice(1).map(n => n.toFixed(5)).join(' ');
       if (now !== held) game.SendMessage('BrowserPage', 'Hold', held = now);
+      said = last;
     }
     requestAnimationFrame(tell);
   };
   tell();
 }
+/** How the phone was held at that moment. */
+function heldAt(time) {
+  let i = turns.length - 1;
+  while (i > 0 && turns[i][0] > time) i--;
+  const a = turns[i], b = turns[i + 1] ?? a;
+  if (!a) return null;
+  const share = b[0] > a[0] ? Math.min(1, Math.max(0, (time - a[0]) / (b[0] - a[0]))) : 0;
+  const sign = a[1] * b[1] + a[2] * b[2] + a[3] * b[3] + a[4] * b[4] < 0 ? -1 : 1;
+  return [1, 2, 3, 4].map(k => a[k] + (sign * b[k] - a[k]) * share);
+}
+
+// ---- The player's own room. Once a frame the game asks for the camera's newest picture (RoomfirePage.jslib, PageCamera.cs
+// has what is answered). It goes from the camera into the game's own graphics memory, and nowhere else.
+const LENS = 66; // degrees along a picture's long side: a phone's main camera has 63 to 70 when it films
+const LATE = 80; // ms from the light in the lens to the picture on the page, where the browser does not tell
+const eye = $('eye'), small = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+let own = false, opening = null, asked = 0, taken = null, measured = 0, texture = null;
+small.canvas.width = 32;
+small.canvas.height = 24;
+
+const films = () => !!eye.srcObject?.getVideoTracks().some(track => track.readyState === 'live');
+function openEye() {
+  return opening ??= (async () => {
+    if (!films()) {
+      eye.hidden = false;
+      eye.srcObject = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
+        facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+      await eye.play();
+    }
+    own = true;
+  })().catch(e => { own = false; shutEye(); throw e; }).finally(() => { opening = null; });
+}
+function shutEye() {
+  eye.srcObject?.getTracks().forEach(track => track.stop());
+  eye.srcObject = taken = null;
+  eye.hidden = true;
+}
+// The game asks no more: it is in the photographed room. As soon as it asks again, the camera is back.
+let idle = 0, heard = 0;
+setInterval(() => {
+  idle = document.hidden || asked !== heard ? 0 : idle + 1;
+  heard = asked;
+  if (asked && idle > 2 && films()) shutEye();
+}, 1000);
+
+if (eye.requestVideoFrameCallback) eye.requestVideoFrameCallback(function next(now, about) {
+  const late = now - about.captureTime;
+  taken = now - (late >= 0 && late < 250 ? late : LATE);
+  eye.requestVideoFrameCallback(next);
+});
+else setInterval(() => { if (films()) taken = performance.now() - LATE; }, 33);
+
+function copy(textures, id) {
+  const gl = canvas.getContext('webgl2'), buffer = gl.getParameter(gl.PIXEL_UNPACK_BUFFER_BINDING);
+  let bound = gl.getParameter(gl.TEXTURE_BINDING_2D);
+  const old = textures[id], first = old !== texture;
+  if (first) {
+    const unit = gl.getParameter(gl.ACTIVE_TEXTURE);
+    // The engine gave its texture a size for good. One without takes its place, also where the engine has it in use.
+    texture = textures[id] = gl.createTexture();
+    texture.name = id;
+    for (let i = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS); i--;) {
+      gl.activeTexture(gl.TEXTURE0 + i);
+      if (gl.getParameter(gl.TEXTURE_BINDING_2D) === old) gl.bindTexture(gl.TEXTURE_2D, texture);
+    }
+    gl.activeTexture(unit);
+    if (bound === old) bound = texture;
+    gl.deleteTexture(old);
+  }
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  if (first) {
+    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+    for (const size of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, size, gl.LINEAR);
+  }
+  if (buffer) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, eye);
+  if (buffer) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, buffer);
+  gl.bindTexture(gl.TEXTURE_2D, bound);
+}
+
+self.roomfire = {
+  own: () => own,
+  picture(textures, id, told, points) {
+    asked = performance.now();
+    if (!films()) {
+      if (own && !document.hidden) openEye().catch(console.warn);
+      return 0;
+    }
+    const vw = eye.videoWidth, vh = eye.videoHeight;
+    if (!id || !vw || taken === null) return 0;
+    copy(textures, id);
+    let says = 1;
+    // The picture covers the screen, and what is over is cut off. A browser keeps it upright on the page, so where the game
+    // lies on its side the picture does not. (One that is wide on an upright page follows the phone instead, as the game does.)
+    const w = canvas.clientWidth, h = canvas.clientHeight, side = turned && vh > vw;
+    const size = side ? Math.max(h / vw, w / vh) : Math.max(w / vw, h / vh);
+    told.set((side ? [0, h / vw, w / vh, 0] : [w / vw, 0, 0, -h / vh]).map(n => n / 2 / size));
+    told[4] = Math.atan(h / size * Math.tan(LENS * Math.PI / 360) / Math.max(vw, vh)) * 360 / Math.PI;
+    const held = heldAt(taken);
+    taken = null;
+    if (held) {
+      told.set(held, 5);
+      handed = asked;
+      says |= 4;
+    }
+    if (asked - measured > 300) { // the light in the room, and the colour of the wall ahead
+      measured = asked;
+      small.drawImage(eye, 0, 0, 32, 24);
+      points.set(small.getImageData(0, 0, 32, 24).data);
+      says |= 2;
+    }
+    return says;
+  }
+};
 
 // ---- Sound: several shots at once are louder than full. On a phone the game holds them itself, in a browser it can not.
 const into = AudioNode.prototype.connect, limits = new WeakMap();
@@ -220,6 +373,7 @@ document.addEventListener('visibilitychange', () => {
   if (over) return;
   dispatchEvent(new Event(document.hidden ? 'blur' : 'focus'));
   if (sound) (document.hidden ? sound.suspend() : sound.resume()).catch(() => {}); // where that needs a tap, the engine waits for one
+  if (!document.hidden && films()) eye.play().catch(() => {});
 });
 
 // ---- The game stops by itself: a phone that runs short takes the picture's memory from a page, or refuses it more, and the
@@ -229,6 +383,9 @@ function stopped() {
   over = true;
   dispatchEvent(new Event('blur'));
   sound?.suspend().catch(() => {});
+  shutEye();
+  $('own').hidden = true;
+  $('play').className = '';
   $('play').textContent = 'לפתוח שוב';
   say('הדפדפן עצר את המשחק, כנראה כי חסר לו זיכרון. השיא והרמה נשמרו.', 0);
   $('front').className = 'over';
@@ -237,12 +394,36 @@ function stopped() {
 canvas.addEventListener('webglcontextlost', stopped);
 
 // ---- Start
-$('play').addEventListener('click', async () => {
+/** The first turn of the phone: a page can be allowed to read it and still hear nothing. */
+const firstTurn = () => new Promise((yes, no) => {
+  const end = setTimeout(() => no(new Error('no motion')), 2000);
+  addEventListener('deviceorientation', function heard(e) {
+    if (e.beta === null) return;
+    clearTimeout(end);
+    removeEventListener('deviceorientation', heard);
+    yes();
+  });
+});
+async function start(mine) {
   if (over) return location.reload();
+  if (mine && asks && !(motion && camera)) return request(['camera', 'motion']);
   // Without the browser's bars, where the browser lets it be. An iPhone leaves a full screen at every swipe down.
   if (/Android/.test(navigator.userAgent)) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
   const may = motion && DeviceOrientationEvent.requestPermission // an iPhone asks, and only on a tap
     ? DeviceOrientationEvent.requestPermission().then(said => said === 'granted', () => false) : Promise.resolve(motion);
+  const room = !mine ? Promise.resolve() : may.then(yes => {
+    if (!yes) throw new Error('motion refused');
+    return openEye();
+  }).then(firstTurn).then(() => { $('front').classList.add('live'); }, e => {
+    console.warn(e);
+    own = false;
+    shutEye();
+    $('mine').textContent = 'אין גישה למצלמה או לתנועת הטלפון, אז המשחק נפתח בחדר המצולם.';
+  });
+  if (!mine) {
+    own = false;
+    shutEye();
+  }
   $('go').hidden = true;
   $('wait').hidden = false;
   got = 0;
@@ -265,6 +446,9 @@ $('play').addEventListener('click', async () => {
     }, share => say('המשחק נפתח', 0.8 + share * 0.2));
     URL.revokeObjectURL(dataUrl);
     URL.revokeObjectURL(codeUrl);
+    if (mine) say('המשחק מוכן. מחכים לאישור המצלמה.', 1);
+    await room;
+    stage.className = 'on';
     $('front').hidden = true;
     canvas.focus();
     if (await may) followPhone();
@@ -275,7 +459,9 @@ $('play').addEventListener('click', async () => {
     $('play').textContent = 'לנסות שוב';
     $('go').hidden = e.message === 'old';
   }
-});
+}
+$('play').addEventListener('click', () => start(false));
+$('own').addEventListener('click', () => start(true));
 }
 </script>
 </body>
