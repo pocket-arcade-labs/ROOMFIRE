@@ -8,6 +8,9 @@ using NUnit.Framework.Internal;
 using Roomfire.CameraRig;
 using Roomfire.Core;
 using Roomfire.Enemies;
+using Roomfire.Tests.UiV2;
+using Roomfire.UI;
+using Roomfire.UI.V2;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
@@ -91,6 +94,137 @@ namespace Roomfire.Tests.Art
         [UnityTest, Timeout(900000), ByName] public IEnumerator ABeginner() { yield return Run(Beginner, 4); }
         [UnityTest, Timeout(900000), ByName] public IEnumerator AnOrdinaryPlayer() { yield return Run(Ordinary, 7); }
         [UnityTest, Timeout(900000), ByName] public IEnumerator AGoodPlayer() { yield return Run(Good, 8); }
+
+        /// <summary>
+        /// The game's pictures for both stores (docs/store/README.md): the menus, Cam Mode and the waves in the virtual room,
+        /// as a phone shows them, each moment in both shapes. Somebody picks the best of them.
+        /// </summary>
+        [UnityTest, Timeout(1800000), ByName]
+        public IEnumerator ForTheStores()
+        {
+            Random.InitState(7);
+            Photographed();
+            yield return Accept(false);
+            // What a phone has and the engine's own window has not: the move stick, the choice of the room, a logo of its size.
+            _root.Hud.MoveByFinger(_root.Rig.Look.Turn);
+            typeof(HudController).GetField("_shownStick", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(_root.Hud, true);
+            Named("hud").AddToClassList("rf-walks");
+            Menu.State.NoRoomChoice = false;
+            Menu.State.VirtualRoom = true;
+            Menu.State.Logo = Recording.LogoRasterizer.Render(Mathf.RoundToInt(430f * UiScale.Of(Asked[0].x, Asked[0].y)));
+            Menu.Refresh();
+            yield return Keep("home");
+            Menu.Show(RfMenu.Modes);
+            yield return At(RfMenu.Modes);
+            yield return Wait(1f);
+            yield return Keep("modes");
+            Menu.Show(RfMenu.Home);
+            yield return At(RfMenu.Home);
+            yield return Press(Labelled("home.change_weapon"), "CHANGE WEAPON");
+            yield return At(RfMenu.Armoury);
+            yield return Wait(1f);
+            yield return Keep("armoury");
+            yield return Back();
+            yield return At(RfMenu.Home);
+
+            yield return Press(Labelled("home.cam"), "CAM MODE");
+            yield return InPlay();
+            yield return Until(() => !_root.Rehearsal.Running, 30f, "the rehearsal does not end");
+            yield return Until(() => !Shown(Named("toast")), 20f, "the first line stays");
+            yield return Keep("cam_1");
+            Gun.Fired += _ => _shotIn = Time.frameCount;
+            var ways = new[] { 14f, 52f, -100f }; // the wall in the sun, the lamp, the front door
+            for (int i = 2; i < 5; i++)
+            {
+                Eye.rotation = Quaternion.Euler(4f, ways[i - 2], 0f);
+                yield return Wait(0.5f);
+                Hold(true);
+                int left = Gun.AmmoInMag - 3 * i;
+                yield return Until(() => Gun.AmmoInMag <= left && _shotIn == Time.frameCount, 10f, "nothing is fired");
+                yield return Keep("cam_" + i);
+                Hold(false);
+                yield return Wait(0.5f);
+            }
+            yield return LeaveByMenu();
+            yield return At(RfMenu.Home);
+
+            yield return Begin();
+            _forTheStores = true;
+            var weapons = GameConfig.Instance.Weapons;
+            _root.Weapon.Equip(weapons[WeaponCatalog.HaldenSmg - 1]);
+            yield return Wave(Good, "");
+            foreach (int weapon in new[] { WeaponCatalog.CorvinRifle, WeaponCatalog.BastionShotgun })
+            {
+                _root.Weapon.Equip(weapons[weapon - 1]);
+                Next(4);
+                yield return Wave(Good, "");
+            }
+            _root.Weapon.Equip(weapons[WeaponCatalog.MorrowLmg - 1]);
+            Next(8);
+            yield return Wave(Good, "");
+            _forTheStores = false;
+            Time.captureDeltaTime = 0f;
+            Press(false);
+            yield return LeaveByMenu();
+            NoFaults();
+        }
+
+        /// <summary>What the stores ask for: Apple the widest iPhone's screen, Google 16:9.</summary>
+        private static readonly Vector2Int[] Asked = { new Vector2Int(2868, 1320), new Vector2Int(1920, 1080) };
+        private readonly Dictionary<string, int> _keeps = new Dictionary<string, int>();
+        private bool _forTheStores;
+        private int _shotIn;
+        private float _kept;
+
+        /// <summary>A moment that shows what the game is: a shot has just been fired at what is in the middle, or a drone comes through the wall there.</summary>
+        private IEnumerator Moment()
+        {
+            if (Time.time < _kept + 1.5f) yield break;
+            bool shot = _shotIn == Time.frameCount;
+            int seen = 0;
+            string what = null;
+            foreach (var e in _drones)
+            {
+                if (!e.IsAlive) continue;
+                Vector3 at = _root.Rig.WorldCamera.WorldToViewportPoint(e.transform.position);
+                if (at.z < 0.8f || at.z > 4.5f || at.x < 0.12f || at.x > 0.88f || at.y < 0.15f || at.y > 0.85f) continue;
+                seen++;
+                if (at.x < 0.3f || at.x > 0.6f || at.y < 0.3f || at.y > 0.75f) continue;
+                float since = Time.time - _since[e];
+                if (shot && e.Kind == EnemyKind.Breacher && at.z > 1.5f && at.z < 2.6f) what = "breacher";
+                else if (what == null && since > 0.7f && since < 2.2f && at.z < 3.2f) what = "wall";
+                else if (what == null && shot && e.Kind == EnemyKind.Warden && at.z < 2.6f) what = "warden";
+            }
+            if (shot && seen >= 3) what = "crowd";
+            if (what == null) yield break;
+            _keeps.TryGetValue(what, out int n);
+            if (n >= 4) yield break;
+            _keeps[what] = ++n;
+            _kept = Time.time;
+            yield return Keep(what + "_" + n);
+        }
+
+        /// <summary>The game stands still, and its screen gets the one shape after the other.</summary>
+        private IEnumerator Keep(string name)
+        {
+            float pace = Time.timeScale;
+            Time.timeScale = 0f;
+            yield return null; // the flash of a shot just fired is there now, for one picture (Weapons.WeaponEffects): it is held
+            var effects = _root.Weapon.Effects;
+            effects.enabled = false;
+            int wide = Width, high = Height;
+            foreach (var shape in Asked)
+            {
+                Shape(shape.x, shape.y);
+                for (int i = 0; i < 5; i++) yield return null; // the menus' places, and the weapon's
+                var seen = See();
+                UiV2SnapshotTests.Print("store_" + name + "_" + shape.x + ".jpg", seen.EncodeToJPG(93));
+                Object.Destroy(seen);
+            }
+            Shape(wide, high);
+            effects.enabled = true;
+            Time.timeScale = pace;
+        }
 
         [UnityTest, Timeout(900000), ByName]
         public IEnumerator EveryWeapon()
@@ -234,6 +368,11 @@ namespace Roomfire.Tests.Art
             Random.InitState(7);
             Photographed();
             yield return Accept(false);
+            yield return Begin();
+        }
+
+        private IEnumerator Begin()
+        {
             Menu.State.AimHelp = false; // how well they aim is said by the player, as with a phone that is itself the sight
             Eye.GetComponent<EditorLookCamera>().enabled = true;
             yield return Press(Labelled("home.pve"), "DEFEND THE ROOM");
@@ -274,6 +413,7 @@ namespace Roomfire.Tests.Art
             void Shot(Weapons.ShotEvent e)
             {
                 shots++;
+                _shotIn = Time.frameCount;
                 if (e.Hit && e.HitCollider != null && e.HitCollider.gameObject.layer == Layers.Enemy) hits++;
             }
             Gun.Fired += Shot;
@@ -326,6 +466,7 @@ namespace Roomfire.Tests.Art
                 Weigh();
                 Aim(who, dt);
                 Look(wave, alive);
+                if (_forTheStores) yield return Moment();
             }
             Gun.Fired -= Shot;
             Debug.Log("[waves] " + who.Name + (with == "" ? "" : " with " + with) + ", wave " + wave + ": " + took.ToString("0") + " s, " + (_run.Kills - kills) + " of " +

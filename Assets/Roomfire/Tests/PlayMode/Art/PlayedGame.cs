@@ -27,7 +27,7 @@ namespace Roomfire.Tests.Art
     /// </summary>
     public abstract class PlayedGame
     {
-        protected const int Width = 1560, Height = 720; // the shape of a 2340 x 1080 phone
+        private const int PhoneWidth = 1560, PhoneHeight = 720; // the shape of a 2340 x 1080 phone
         protected const float Eyes = RoomScanner.AssumedEyeHeight;
 
         protected GameRoot _root;
@@ -49,6 +49,10 @@ namespace Roomfire.Tests.Art
         protected RfMenu Menu => _root.Hud.MenuView.Menu;
         protected WeaponController Gun => _root.Weapon.Controller;
         protected Transform Eye => _root.Rig.WorldCamera.transform;
+
+        /// <summary>The screen: a phone's, until <see cref="Shape"/> changes it.</summary>
+        protected int Width { get; private set; }
+        protected int Height { get; private set; }
 
         /// <summary>Between the pictures that are looked at, the room is drawn this many times smaller.</summary>
         protected virtual int Coarse => 20;
@@ -147,21 +151,15 @@ namespace Roomfire.Tests.Art
             _hostNow = UiFeedback.HostNow;
             yield return null;
 
-            _large = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear) { antiAliasing = 4 };
-            _small = new RenderTexture(Width / Coarse, Height / Coarse, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
-            _ui = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             var config = GameConfig.Instance;
             _panel = config.PanelSettings;
             _panelTarget = _panel.targetTexture;
             _panelClears = _panel.clearColor;
             _panelColour = _panel.colorClearValue;
-            _panel.targetTexture = _ui;
             _panel.clearColor = true;
             _panel.colorClearValue = Color.clear;
-            // The hip pose follows the window's shape, and only a phone's window has the shape of its screen.
-            float share = ViewModelMotion.HipForAspect(Vector3.one, (float)Screen.width / Screen.height).x;
             _hips = Array.ConvertAll(config.Weapons, w => w.HipPosition.x);
-            foreach (var w in config.Weapons) w.HipPosition.x /= share;
+            Shape(PhoneWidth, PhoneHeight);
 
             int failed = BootDiagnostics.Report.FailedStages;
             _faults = BootDiagnostics.Report.FrameFaults;
@@ -174,9 +172,33 @@ namespace Roomfire.Tests.Art
             foreach (var look in Eye.GetComponents<EditorLookCamera>()) look.enabled = false;
             Eye.SetPositionAndRotation(new Vector3(0f, Eyes, 0f), Quaternion.identity);
             _root.Rig.WorldCamera.fieldOfView = 46f;
+            LookThrough();
+            yield return At(RfMenu.Safety);
+        }
+
+        /// <summary>From here on the screen has this size: the room's picture, the menus, and where the weapon is held in it.</summary>
+        protected void Shape(int wide, int high)
+        {
+            var old = new[] { _large, _small, _ui };
+            Width = wide;
+            Height = high;
+            _large = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear) { antiAliasing = 4 };
+            _small = new RenderTexture(Width / Coarse, Height / Coarse, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+            _ui = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            _panel.targetTexture = _ui;
+            // The hip pose follows the window's shape, and only a phone's window has the shape of its screen.
+            float share = ViewModelMotion.HipForAspect(Vector3.one, (float)Width / Height).x / ViewModelMotion.HipForAspect(Vector3.one, (float)Screen.width / Screen.height).x;
+            var weapons = GameConfig.Instance.Weapons;
+            for (int i = 0; i < weapons.Length; i++) weapons[i].HipPosition.x = _hips[i] * share;
+            if (_root != null) LookThrough();
+            foreach (var rt in old) if (rt != null) Object.Destroy(rt);
+        }
+
+        /// <summary>The two cameras look through that screen.</summary>
+        private void LookThrough()
+        {
             _root.Rig.WorldCamera.targetTexture = _small;
             _root.Rig.ViewModelCamera.aspect = (float)Width / Height;
-            yield return At(RfMenu.Safety);
         }
 
         [UnityTearDown]
