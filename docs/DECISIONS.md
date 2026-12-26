@@ -5354,3 +5354,6 @@ Format: date — decision — why.
      - Gun Game is about its weapons: it shows the six of them in the order of `WeaponCatalog.GunGameLadder`.
      - The words come first. Where less than 190 units are left under them (the largest text size on a phone) there is no
        picture, and the text keeps two lines' room so that the picture does not jump from one mode to the next.
+     - The dashes of its lines are counted. The first version walked from one dash to the next and stood still for ever just
+       before the end of a line in the engine's editor, which works sums out more exactly than a float holds them. The tests
+       found it before any build had it; their job now ends after 90 minutes instead of GitHub's six hours.
