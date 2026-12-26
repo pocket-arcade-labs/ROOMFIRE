@@ -99,12 +99,6 @@
     -unity-text-outline-width: 2px;
 }
 
-/* Hit marker: drawn by HitMarker (hit, blocked, elimination), centred on the crosshair; room for the 1.5x elimination. */
-.rf-mp__hitmarker {
-    position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin-left: -60px; margin-top: -60px;
-    --rf-hitmarker-ink: var(--rf-ink); --rf-hitmarker-kill: var(--rf-accent);
-}
-
 /* Between the health plate and AIM on a 16:9 phone, on the grid's bottom line. */
 .rf-mp__dead { position: absolute; left: 0; right: 0; bottom: 0; top: 0; align-items: center; justify-content: flex-end; padding-bottom: var(--rf-space-4); }
 .rf-mp__dead-card { width: 1000px; padding: var(--rf-space-3) var(--rf-space-4) var(--rf-space-4); }

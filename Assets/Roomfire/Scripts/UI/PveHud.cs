@@ -23,9 +23,9 @@ namespace Roomfire.UI
 
     /// <summary>
     /// Defend the Room overlay: scan guide, health, wave and score, wave banner, damage arcs toward
-    /// the enemy that hit (the same element as multiplayer), marks for the drones that are out of the
-    /// picture and the run-over panel. Text is
-    /// rewritten only when a value changes.
+    /// the enemy that hit and the mark for a shot that met a drone (the same elements as multiplayer),
+    /// marks for the drones that are out of the picture and the run-over panel. Text is rewritten only
+    /// when a value changes.
     /// </summary>
     public sealed class PveHud : MonoBehaviour
     {
@@ -39,6 +39,8 @@ namespace Roomfire.UI
         private VisualElement _root, _scan, _over, _healthFill, _scanFill, _record, _overXpFill, _news;
         private DamageArcs _damage;
         private WayMarks _ways;
+        private HitMarker _hitmarker;
+        private float _hitAt = float.NegativeInfinity;
         private Transform _view;
         private Label _health, _wave, _left, _score, _banner, _scanText, _scanFloor, _scanWalls, _overWave, _overBest, _overKills, _overScore, _overXp, _newsName, _newsText;
         private float _bannerUntil;
@@ -73,6 +75,7 @@ namespace Roomfire.UI
             _scanFill = root.Q("pve-scan-fill");
             _damage = root.Q<DamageArcs>("pve-damage");
             _ways = root.Q<WayMarks>("pve-ways");
+            _hitmarker = root.Q<HitMarker>("pve-hitmarker");
             _safe.Changed += SetInsets;
             SetInsets();
             _record = root.Q("pve-over-record");
@@ -111,6 +114,7 @@ namespace Roomfire.UI
         {
             _damage.SetInsets(_safe.Left, _safe.Top, _safe.Right, _safe.Bottom);
             _ways.SetInsets(_safe.Left, _safe.Top, _safe.Right, _safe.Bottom);
+            _hitmarker.style.translate = new Translate(_safe.CentreOffset.x, _safe.CentreOffset.y);
         }
 
         public void Hide()
@@ -119,8 +123,14 @@ namespace Roomfire.UI
             _scan.AddToClassList("rf-hidden");
             _over.AddToClassList("rf-hidden");
             _safe.SetBackdrop(null);
+            Clear();
+        }
+
+        private void Clear()
+        {
             _damage.Clear();
             _ways.Clear();
+            _hitmarker.Clear();
         }
 
         public void ShowScan()
@@ -244,6 +254,15 @@ namespace Roomfire.UI
             _damage.Show(DamageArcs.AnySource, source, amount, Time.unscaledTime);
         }
 
+        /// <summary>A shot met a drone. With reduce flashing at most three marks a second, as the crosshair's own flash; the one that destroys it always shows.</summary>
+        public void ShowHit(HitConfirmKind kind)
+        {
+            float now = Time.unscaledTime;
+            if (kind != HitConfirmKind.Elimination && !DamageFeedback.CanRestartFlash(now - _hitAt, AccessibilitySettings.ReduceFlashing)) return;
+            _hitAt = now;
+            _hitmarker.Show(kind, now);
+        }
+
         /// <summary>
         /// Run-over results. <paramref name="recap"/> shows WATCH RECAP (a recap is being built);
         /// <paramref name="earned"/>, <paramref name="level"/> and <paramref name="levelUp"/> are PlayerLevel's.
@@ -255,8 +274,7 @@ namespace Roomfire.UI
             _over.RemoveFromClassList("rf-hidden");
             _root.AddToClassList("rf-pve--over");
             _safe.SetBackdrop(SafeArea.Backdrop);
-            _damage.Clear();
-            _ways.Clear();
+            Clear();
             _recap.EnableInClassList("rf-hidden", !recap);
             _overWave.text = NumberText.Get(wave);
             _overBest.text = NumberText.Get(best);
@@ -284,6 +302,7 @@ namespace Roomfire.UI
         private void UpdateFrame()
         {
             _damage.Tick(_view, Time.unscaledTime);
+            _hitmarker.Tick(Time.unscaledTime);
             if (_bannerUntil > 0f && Time.time >= _bannerUntil)
             {
                 _bannerUntil = 0f;

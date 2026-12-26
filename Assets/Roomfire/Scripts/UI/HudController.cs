@@ -425,7 +425,9 @@ namespace Roomfire.UI
 
         private void OnFired(ShotEvent e)
         {
-            if (!e.Hit || e.HitCollider == null || e.HitCollider.gameObject.layer == Layers.Room) return;
+            if (!e.Hit || e.HitCollider == null) return;
+            int layer = e.HitCollider.gameObject.layer;
+            if (layer == Layers.Room || layer == Layers.Enemy) return; // a drone's is PveHud's, which hears what the armour did
             // With reduce flashing the white hit cross starts at most three times a second, as the muzzle
             // flash and the damage edge do: a stream of hits keeps one cross fading.
             float now = Time.unscaledTime;

@@ -15,6 +15,20 @@ namespace Roomfire.Tests
         }
 
         [Test]
+        public void TheMark_IsHollowOnFrontArmour_AndSaysWhenADroneIsDestroyed()
+        {
+            var b = EnemyStats.For(EnemyKind.Breacher);
+            Assert.That(EnemyDamage.Mark(b, 1f, false), Is.EqualTo(HitConfirmKind.Blocked));
+            Assert.That(EnemyDamage.Mark(b, 0f, false), Is.EqualTo(HitConfirmKind.Hit));
+            Assert.That(EnemyDamage.Mark(b, -1f, false), Is.EqualTo(HitConfirmKind.Hit));
+            Assert.That(EnemyDamage.Mark(b, 1f, true), Is.EqualTo(HitConfirmKind.Elimination));
+            Assert.That(EnemyDamage.Mark(EnemyStats.For(EnemyKind.Warden), 1f, false), Is.EqualTo(HitConfirmKind.Hit));
+            // Hollow means that less gets through, and only then.
+            for (float facing = -1f; facing <= 1f; facing += 0.05f)
+                Assert.That(EnemyDamage.Mark(b, facing, false) == HitConfirmKind.Blocked, Is.EqualTo(EnemyDamage.Apply(b, 40f, facing) < 40f), "facing " + facing);
+        }
+
+        [Test]
         public void UnarmoredEnemies_TakeFullDamageFromAnyAngle()
         {
             var s = EnemyStats.For(EnemyKind.Skitter);

@@ -208,6 +208,7 @@ namespace Roomfire.Tests.UiV2
                     Text("pve-score", "2340");
                     // Four drones: behind on the right, at the left, at the feet, and one in the picture that has no mark.
                     Ways("pve-ways", null, new Vector3(1.2f, 0.1f, -1.8f), new Vector3(-1.5f, 0.1f, 0.4f), new Vector3(0.1f, 0.1f, 0.7f), new Vector3(0f, 1.2f, 3f));
+                    ((HitMarker)Find("pve-hitmarker")).Show(HitConfirmKind.Blocked, 0f);
                     break;
                 case "pvenews":
                     Layer("UI/Hud");

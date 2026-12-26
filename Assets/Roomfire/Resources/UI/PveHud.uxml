@@ -5,6 +5,7 @@
         <rf:DamageArcs name="pve-damage" class="rf-fill rf-damage-arcs" picking-mode="Ignore" />
         <!-- Drones that the camera does not show: which way to turn for each. -->
         <rf:WayMarks name="pve-ways" class="rf-fill rf-way-marks" picking-mode="Ignore" />
+        <rf:HitMarker name="pve-hitmarker" class="rf-hitmarker" picking-mode="Ignore" />
 
         <ui:VisualElement name="pve-top" class="rf-plate rf-pve__top" picking-mode="Ignore">
             <ui:VisualElement class="rf-pve__health" picking-mode="Ignore">

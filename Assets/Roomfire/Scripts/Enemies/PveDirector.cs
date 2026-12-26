@@ -66,7 +66,7 @@ namespace Roomfire.Enemies
             _ctx.Projectiles = ProjectilePool.Create(_poolRoot, _ctx);
             _ctx.OnKilled = OnEnemyKilled;
             _ctx.OnPlayerDamaged = OnPlayerDamaged;
-            _ctx.OnHit = OnEnemyHit;
+            _ctx.OnHit = hud.ShowHit;
 
             for (int k = 0; k < 3; k++)
             {
@@ -386,8 +386,6 @@ namespace Roomfire.Enemies
             if (!WaveRules.Introduces(wave + 1, PlayerPrefs.GetInt(BestWaveKey, 0), out EnemyKind kind)) return;
             _hud.Introduce(DefinitionFor(kind).DisplayName, kind == EnemyKind.Breacher ? "Its front is armoured. Get behind it." : "Its shots are slow. Step aside.");
         }
-
-        private void OnEnemyHit(Enemy e, float damage, bool lethal) { }
 
         private void OnEnemyKilled(Enemy e)
         {

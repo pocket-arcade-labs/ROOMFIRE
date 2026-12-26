@@ -5260,3 +5260,13 @@ Format: date — decision — why.
        good. The page now says that the browser stopped the game and opens anew at a press; so it does when the engine itself
        fails for want of memory. The best wave and the level are stored by then, the run is lost.
      - What it cannot tell: a real iPhone's memory and speed.
+
+216. **2026-12-26 — A shot at a drone is marked as a shot at a friend is.** The break before wave 4 says that a Breacher's
+     front is armoured (214), but every shot that met it drew the same white cross as any other: nothing at the crosshair said
+     whether half of it got through or three times as much. Defend the Room now has the marker of the matches: a full cross
+     for a hit, a hollow one where the front armour takes half of it, and the orange one with its bar when the drone is
+     destroyed (`EnemyDamage.Mark`).
+     - No fourth mark for the weak back. Its sound and its sparks differ already, and three marks that mean the same with
+       friends and with drones are enough to learn.
+     - With Reduce flashing a mark starts at most three times a second, as before; the one for a destroyed drone always shows.
+     - `LaterWaves` counts them: hollow ones appear from wave 4 on and never earlier.

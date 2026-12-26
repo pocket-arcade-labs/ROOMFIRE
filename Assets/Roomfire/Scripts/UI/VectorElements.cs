@@ -193,8 +193,8 @@ namespace Roomfire.UI
     }
 
     /// <summary>
-    /// Multiplayer hit marker: an X around the crosshair in three states (<see cref="HitConfirmKind"/>).
-    /// A hit is a solid ink X, a shot blocked by spawn protection a hollow X, an elimination an accent X
+    /// Hit marker: an X around the crosshair in three states (<see cref="HitConfirmKind"/>), for friends and drones.
+    /// A hit is a solid ink X, a shot blocked by spawn protection or front armour a hollow X, an elimination an accent X
     /// that grows with a short bar under it; every state carries a dark under-stroke for live video.
     /// Each confirm restarts the pop; timing comes from <see cref="HitConfirm"/>. Repaints only while shown.
     /// Ink and elimination colours come from the USS custom properties <c>--rf-hitmarker-ink</c> and
@@ -213,6 +213,9 @@ namespace Roomfire.UI
         private HitConfirmKind _kind;
         private float _shownAt = float.NegativeInfinity;
         private float _elapsed = float.PositiveInfinity;
+
+        /// <summary>What it shows now, if anything.</summary>
+        public HitConfirmKind? Shown => float.IsPositiveInfinity(_elapsed) ? (HitConfirmKind?)null : _kind;
 
         public HitMarker()
         {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Roomfire.CameraRig;
+using Roomfire.Core;
 using Roomfire.Effects;
 using UnityEngine;
 
@@ -19,14 +20,14 @@ namespace Roomfire.Enemies
         /// <summary>The scanned walls; null when nothing scans.</summary>
         public List<RoomWall> Walls;
 
-        public Action<Enemy, float, bool> OnHit;
+        public Action<HitConfirmKind> OnHit;
         public Action<Enemy> OnKilled;
         public Action<float, Vector3> OnPlayerDamaged;
 
         public Vector3 PlayerHead => PlayerCamera.position;
         public Vector3 PlayerFeet { get { var p = PlayerCamera.position; p.y = FloorY; return p; } }
 
-        public void Hit(Enemy e, float damage, bool lethal) => OnHit?.Invoke(e, damage, lethal);
+        public void Hit(HitConfirmKind mark) => OnHit?.Invoke(mark);
         public void Killed(Enemy e) => OnKilled?.Invoke(e);
         public void DamagePlayer(float amount, Vector3 from) => OnPlayerDamaged?.Invoke(amount, from);
 

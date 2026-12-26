@@ -1,11 +1,11 @@
 namespace Roomfire.Core
 {
-    /// <summary>What the host told the shooter about a shot that reached another player.</summary>
+    /// <summary>What the host told the shooter about a shot that reached another player; for a drone, <see cref="EnemyDamage.Mark"/> says it.</summary>
     public enum HitConfirmKind : byte
     {
         /// <summary>Damage was applied and the target lives.</summary>
         Hit = 0,
-        /// <summary>The target was under spawn protection: no damage.</summary>
+        /// <summary>The target was under spawn protection: no damage. Or it was a Breacher's front armour: half of it.</summary>
         Blocked = 1,
         /// <summary>The shot (or the shooter's turret) eliminated the target.</summary>
         Elimination = 2,

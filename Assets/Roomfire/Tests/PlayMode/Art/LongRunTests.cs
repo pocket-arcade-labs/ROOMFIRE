@@ -266,6 +266,8 @@ namespace Roomfire.Tests.Art
             _run.Health = PveHealth.Full;
             int kills = _run.Kills, before = kills, most = 0, downs = 0, frames = 0, shots = 0, hits = 0, outside = 0;
             float lost = 0f, least = PveHealth.Max, quiet = 0f, took = 0f, farthest = 0f;
+            var mark = (UI.HitMarker)Named("pve-hitmarker");
+            var marks = new int[3];
             void Shot(Weapons.ShotEvent e)
             {
                 shots++;
@@ -301,6 +303,7 @@ namespace Roomfire.Tests.Art
                     frames++;
                     quiet += dt;
                 }
+                if (mark.Shown != null) marks[(int)mark.Shown]++;
                 if (_run.Kills > before) quiet = 0f;
                 before = _run.Kills;
                 int alive = 0;
@@ -324,7 +327,7 @@ namespace Roomfire.Tests.Art
             Gun.Fired -= Shot;
             Debug.Log("[waves] " + who.Name + (with == "" ? "" : " with " + with) + ", wave " + wave + ": " + took.ToString("0") + " s, " + (_run.Kills - kills) + " of " +
                       WaveRules.EnemyCount(wave) + " shot, " + most + " at once, lost " + lost.ToString("0") + " HP, least " + least.ToString("0") + ", down " + downs + " times, " +
-                      shots + " shots, " + (shots > 0 ? 100 * hits / shots : 0) + " % on a drone" +
+                      shots + " shots, " + (shots > 0 ? 100 * hits / shots : 0) + " % on a drone, marked solid in " + marks[0] + " pictures, hollow in " + marks[1] + ", as destroyed in " + marks[2] +
                       (outside > 0 ? ", BEHIND A WALL in " + outside + " pictures, up to " + farthest.ToString("0.00") + " m" : "") +
                       "; a picture took " + ((Time.realtimeSinceStartupAsDouble - began) * 1000.0 / Mathf.Max(1, frames)).ToString("0.0") + " ms");
             _each.Sort();
@@ -334,6 +337,9 @@ namespace Roomfire.Tests.Art
             if (_cost.x > MostDraws) _dear.Add(_cost.x + " draws in wave " + wave);
             if (_cover > MostCover) _dear.Add("clouds " + _cover.ToString("0.0") + " times over the glass in wave " + wave);
             if (_run.Kills - kills != WaveRules.EnemyCount(wave)) _missing.Add("wave " + wave);
+            Assert.Greater(marks[(int)HitConfirmKind.Hit], 0, "no hit on a drone is marked in wave " + wave);
+            Assert.Greater(marks[(int)HitConfirmKind.Elimination], 0, "no drone is marked as destroyed in wave " + wave);
+            Assert.AreEqual(wave >= WaveRules.BreacherFromWave, marks[(int)HitConfirmKind.Blocked] > 0, "the mark for a shot that armour takes, in wave " + wave);
         }
 
         /// <summary>

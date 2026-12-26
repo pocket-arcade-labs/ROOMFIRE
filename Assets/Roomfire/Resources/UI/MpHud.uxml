@@ -131,7 +131,7 @@
                     <ui:VisualElement name="mp-health-fill" class="rf-mp__health-fill" picking-mode="Ignore" />
                 </ui:VisualElement>
             </ui:VisualElement>
-            <rf:HitMarker name="mp-hitmarker" class="rf-mp__hitmarker" picking-mode="Ignore" />
+            <rf:HitMarker name="mp-hitmarker" class="rf-hitmarker" picking-mode="Ignore" />
             <ui:Label name="mp-objective" text="" class="rf-caption rf-plate rf-mp__objective rf-hidden" picking-mode="Ignore" />
             <ui:VisualElement name="mp-interact" class="rf-plate rf-mp__interact rf-hidden">
                 <ui:Label name="mp-interact-label" text="HOLD TO PLANT" class="rf-label rf-mp__interact-label" picking-mode="Ignore" />

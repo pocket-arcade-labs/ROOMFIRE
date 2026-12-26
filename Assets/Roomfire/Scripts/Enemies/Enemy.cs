@@ -176,7 +176,7 @@ namespace Roomfire.Enemies
             _punchAt = Time.time;
             float tear = hit.WeaponId == WeaponCatalog.BastionShotgun && hit.Distance < TearRange ? TearFactor : 1f;
             if (_rig.Hit(point, hit.Direction, hit.Damage * tear, part, _ctx.Debris, _ctx.FloorY, out Vector3 joint)) _ctx.Fx.Burst(joint, 0.35f);
-            _ctx.Hit(this, dmg, Health <= 0f);
+            _ctx.Hit(EnemyDamage.Mark(in _stats, facing, Health <= 0f));
             if (Health <= 0f) Die(point, hit.Direction);
         }
 

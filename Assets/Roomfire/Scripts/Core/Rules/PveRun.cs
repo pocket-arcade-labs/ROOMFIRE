@@ -39,6 +39,10 @@ namespace Roomfire.Core
             if (facing <= -ConeCos) return damage * WeakPointMultiplier;
             return damage;
         }
+
+        /// <summary>The mark at the crosshair for a shot that met a drone: hollow where the front armour took its share, as a match marks a shot that did nothing.</summary>
+        public static HitConfirmKind Mark(in EnemyStats s, float facing, bool destroyed) =>
+            destroyed ? HitConfirmKind.Elimination : s.FrontArmor > 0f && facing >= ConeCos ? HitConfirmKind.Blocked : HitConfirmKind.Hit;
     }
 
     public enum PvePhase : byte { Idle, Break, Wave, GameOver }

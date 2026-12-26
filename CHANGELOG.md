@@ -6,6 +6,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- In Defend the Room the crosshair says what your shot did: a full cross for a hit, a hollow one where a Breacher's front
+  armour takes half of it, an orange one when the drone is destroyed.
 - Defend the Room tells you about a new kind of drone before it comes: its name, and how to beat it.
 - Defend the Room counts for your level: its results show the points you earned and how far the next level is. Going up a
   level has a sound now, after a match too.
