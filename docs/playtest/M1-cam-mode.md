@@ -53,6 +53,8 @@ each line (pass / fail + note). Attach clips to the milestone PR.
 ## HUD
 - [ ] FIRE works while another finger holds AIM (multi-touch).
 - [ ] AIM and the red button answer each touch once, also when the thumb rolls or slides a little.
+- [ ] CAM MODE in the virtual room (SOLO IN on the home screen): it opens without the camera, and a clip of it is filmed,
+      kept and shared like one of your own room.
 - [ ] Ammo counter matches shots fired; low-ammo colour at ≤ 25%.
 - [ ] Reload progress bar matches the reload time.
 - [ ] Text is Saira only; icons are crisp line icons; no glow, gradients or emoji.

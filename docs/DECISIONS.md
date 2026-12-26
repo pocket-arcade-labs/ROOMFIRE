@@ -5180,6 +5180,7 @@ Format: date — decision — why.
      - Over the sights the view comes closer by half of what the weapon's own sights would do for an eye (1.25 times, 1.6
        for the marksman's rifle), and a finger turns it as much slower. More would show how coarse the photograph is.
      - TURNING SPEED in Settings: slow (0.65), normal (as before) and fast (1.5).
+     - The thumb that pressed AIM or RELOAD goes on turning without being lifted, as the one that holds FIRE did already.
      - A step sounds every 0.75 m the stick walks, quieter than anything the drones do. The weapon now goes down with each
        step, in both kinds of room: it bobbed to a beat of its own before, three and a half times a second at a walk.
      - Matches with friends are played with the phone as the sight, so none of this is in them.

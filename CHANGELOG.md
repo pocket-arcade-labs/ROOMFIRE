@@ -8,8 +8,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 ### Added
 - In the virtual room your thumb gets help with aiming: the view slows down on a drone and goes along with it a little.
   It never aims or fires by itself, and Settings switches it off.
-- In the virtual room AIM brings the view closer, TURNING SPEED in Settings says how far your thumb turns you, and you
-  hear your own steps.
+- In the virtual room AIM brings the view closer, and the thumb that pressed it goes on turning. TURNING SPEED in
+  Settings says how far your thumb turns you, and you hear your own steps.
 - Play alone without the camera: under SOLO IN on the home screen, VIRTUAL ROOM opens Defend the Room and Cam Mode in a
   photographed room. The left thumb walks and another finger turns, so it can be played sitting down, in the dark, and
   on a phone without AR.

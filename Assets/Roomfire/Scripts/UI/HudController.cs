@@ -193,9 +193,9 @@ namespace Roomfire.UI
 
         /// <summary>
         /// In a virtual room the fingers do what the phone's own way through the room does elsewhere. One that comes down at the
-        /// left walks (<see cref="TakeWalk"/>). Any other one turns the player when it is drawn over the screen, over an
-        /// empty part of it or while it holds FIRE; <paramref name="turn"/> gets how far it went, in panel units. Both at
-        /// once is how it is played. A mouse only turns: there are keys to walk with. <see cref="Walks"/> switches all of it.
+        /// left walks (<see cref="TakeWalk"/>). Any other one turns the player when it is drawn over the screen, whether it came
+        /// down on an empty part of it or on FIRE, AIM or RELOAD; <paramref name="turn"/> gets how far it went, in panel units.
+        /// Both at once is how it is played. A mouse only turns: there are keys to walk with. <see cref="Walks"/> switches all of it.
         /// </summary>
         public void MoveByFinger(Action<Vector2> turn)
         {
@@ -214,16 +214,36 @@ namespace Roomfire.UI
                 else return;
                 _hud.CapturePointer(id);
             });
+            void Drawn(int id, Vector2 at)
+            {
+                if (id != _turnPointer) return;
+                turn(at - _turnAt);
+                _turnAt = at;
+            }
             _hud.RegisterCallback<PointerMoveEvent>(e =>
             {
                 if (e.pointerId == _stick.Thumb) _stick.Move(e.position);
-                if (e.pointerId != _turnPointer) return;
-                turn((Vector2)e.position - _turnAt);
-                _turnAt = e.position;
+                Drawn(e.pointerId, e.position);
             });
             _hud.RegisterCallback<PointerUpEvent>(e => Release(e.pointerId));
             _hud.RegisterCallback<PointerCancelEvent>(e => Release(e.pointerId));
             _hud.RegisterCallback<PointerCaptureOutEvent>(e => { if (e.target == _hud) Release(e.pointerId); });
+
+            // The thumb that pressed one of these goes on turning without being lifted, as the one on FIRE does.
+            foreach (var button in new[] { _btnAim, _btnReload })
+            {
+                button.RegisterCallback<PointerDownEvent>(e =>
+                {
+                    if (!_walks || _turnPointer >= 0) return;
+                    _turnPointer = e.pointerId;
+                    _turnAt = e.position;
+                    button.CapturePointer(e.pointerId);
+                });
+                button.RegisterCallback<PointerMoveEvent>(e => Drawn(e.pointerId, e.position));
+                button.RegisterCallback<PointerUpEvent>(e => Release(e.pointerId));
+                button.RegisterCallback<PointerCancelEvent>(e => Release(e.pointerId));
+                button.RegisterCallback<PointerCaptureOutEvent>(e => Release(e.pointerId));
+            }
 
             var finger = new RfFinger();
             _btnFire.RegisterCallback<PointerDownEvent>(e => { if (!finger.IsSame(e.pointerId)) _fireAt = e.position; });
@@ -262,7 +282,7 @@ namespace Roomfire.UI
             if (finger == _stick.Thumb) _stick.Up();
             else if (finger == _turnPointer) _turnPointer = -1;
             else return;
-            if (_hud.HasPointerCapture(finger)) _hud.ReleasePointer(finger);
+            if (_hud.panel?.GetCapturingElement(finger) is VisualElement by && (by == _hud || by == _btnAim || by == _btnReload)) by.ReleasePointer(finger);
         }
 
         private bool OnControl(VisualElement el)

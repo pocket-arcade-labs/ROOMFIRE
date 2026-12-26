@@ -46,6 +46,17 @@ two clear walls. Note device, OS, build, room size and lighting.
 - [ ] Lock the phone in the middle of a wave and unlock it: the pause sheet is open and
       the drones stand still until RESUME.
 
+## In the virtual room
+- [ ] VIRTUAL ROOM under SOLO IN on the home screen: the run opens without the camera and without a scan. The first time
+      a note says how to walk and turn.
+- [ ] Both thumbs at once: the left one walks from wherever it comes down on the left side, the right one turns, also
+      while it holds FIRE and after it pressed AIM. The walls and the end of the wall beside the stairs stop you.
+- [ ] Can your thumb keep a Skitter that runs in, and a Warden that circles, in the crosshair? Play one run with AIM HELP
+      off in Settings too. Write down which is better, and whether the view ever feels held back or pulled along.
+- [ ] TURNING SPEED slow, normal, fast: write down which one you keep.
+- [ ] AIM brings the view closer and back without a jump. Your steps are heard, and are quieter than the drones.
+- [ ] YOUR ROOM again: the camera is back, and the room is scanned from the beginning.
+
 ## Performance
 - [ ] Wave 8+ with 10 drones holds ≥ 30 fps (target 60); 10-minute run without throttling.
 - [ ] 64 decals on screen: no frame drop; old marks fade after 8 s.

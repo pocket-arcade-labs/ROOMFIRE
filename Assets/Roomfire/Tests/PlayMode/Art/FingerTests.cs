@@ -429,6 +429,28 @@ namespace Roomfire.Tests.Art
             Assert.IsFalse(_root.Input.FireHeld, "FIRE stays down");
             Assert.Less(Vector2.Distance(under + new Vector2(0f, -28f), stick.worldBound.center), 3f, "the ring is not drawn along by the thumb");
 
+            // The thumb that pressed AIM goes on turning; a finger turns less over the sights, which come up meanwhile.
+            var aim = Named("btn-aim");
+            Vector2 on2 = aim.worldBound.center;
+            bool aimed = _root.Input.Aiming;
+            yaw = Eye.eulerAngles.y;
+            int thumb = ++_fingers;
+            Say(thumb, TouchPhase.Began, on2, glass);
+            yield return Frame();
+            for (int i = 1; i <= 8; i++)
+            {
+                Say(thumb, TouchPhase.Moved, on2 + new Vector2(-20f * i, 0f), glass);
+                yield return Frame();
+            }
+            Say(thumb, TouchPhase.Ended, on2 + new Vector2(-160f, 0f), glass);
+            for (int i = 0; i < 3; i++) yield return Frame();
+            Assert.AreNotEqual(aimed, _root.Input.Aiming, "AIM does not hear a thumb that goes on turning, or hears it twice");
+            Assert.That(Mathf.DeltaAngle(Eye.eulerAngles.y, yaw), Is.InRange(13.5f, 18f), "the thumb that pressed AIM does not turn the player");
+            Assert.IsFalse(aim.ClassListContains("rf-button--pressed"), "AIM stays down after its thumb is gone");
+            Assert.AreEqual(1f, _root.Hud.TakeWalk().y, 0.02f, "the left thumb does not walk any more after AIM");
+            yield return Touch(aim, "AIM", ALittle);
+            Assert.AreEqual(aimed, _root.Input.Aiming, "AIM does not answer the next touch");
+
             // Everywhere: ahead, to the right, back and to the left, longer than the room is wide.
             foreach (var way in new[] { Vector2.down, Vector2.right, Vector2.up, Vector2.left })
             {
