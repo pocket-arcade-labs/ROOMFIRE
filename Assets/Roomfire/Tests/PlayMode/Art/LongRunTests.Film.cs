@@ -4,6 +4,7 @@ using System.Reflection;
 using NUnit.Framework;
 using Roomfire.Core;
 using Roomfire.Enemies;
+using Roomfire.Recording;
 using Roomfire.UI;
 using Roomfire.UI.V2;
 using UnityEngine;
@@ -26,8 +27,9 @@ namespace Roomfire.Tests.Art
         private float _sighted, _clock;
 
         /// <summary>
-        /// Home, a weapon in the hands in Cam Mode, and four waves with a weapon each: about 50 seconds, played picture by
-        /// picture. Asked for with "[film]" in a push (.github/workflows/film.yml); an hour of drawing without a graphics card.
+        /// Home, the card with the logo that ends every recap, each weapon turned to be looked at, one of them fired and
+        /// reloaded in Cam Mode, and four waves with a weapon each: about a minute, played picture by picture. Asked for
+        /// with "[film]" in a push (.github/workflows/film.yml); an hour of drawing without a graphics card.
         /// </summary>
         [UnityTest, Timeout(10800000), ByName]
         public IEnumerator AFilm()
@@ -49,6 +51,20 @@ namespace Roomfire.Tests.Art
             yield return Frames(75);
             _reel.Close();
 
+            var card = RecapCards.Create(null, Width, Height);
+            card.SetTime(RecapCards.Card.Outro, 0f, 3f);
+            yield return Frames(15);
+            _reel.Draw = () => (_large, card.Target); // it covers whatever was drawn before
+            _reel.Open("card");
+            for (int i = 0; i < 90; i++)
+            {
+                card.SetTime(RecapCards.Card.Outro, i * FilmStep, 3f);
+                yield return null;
+            }
+            _reel.Close();
+            _reel.Draw = Large;
+            Object.Destroy(card.gameObject);
+
             var weapons = GameConfig.Instance.Weapons;
             var look = _root.Rig.Look;
             look.Lens = _root.Rig.WorldCamera.fieldOfView; // what aiming narrows
@@ -56,6 +72,19 @@ namespace Roomfire.Tests.Art
             yield return InPlay();
             yield return Until(() => !_root.Rehearsal.Running, 60f, "the rehearsal does not end");
             yield return Until(() => !Shown(Named("toast")), 30f, "the first line stays");
+            for (int w = 0; w < weapons.Length; w++) // in the same hands before the same wall: one follows the other on the beat
+            {
+                _root.Weapon.Equip(weapons[w]);
+                for (int i = -30; i < 48; i++)
+                {
+                    Eye.rotation = Quaternion.Euler(9f - 0.4f * w - 0.02f * i, 28f - 1.6f * w - 0.1f * i, 0f);
+                    if (i == 0) _root.Input.QueueInspect();
+                    if (i == 4) _reel.Open("weapon" + (w + 1));
+                    yield return null;
+                }
+                _reel.Close();
+                yield return Frames(30);
+            }
             _root.Weapon.Equip(weapons[WeaponCatalog.CorvinRifle - 1]);
             yield return Frames(45);
             _reel.Open("hands");
