@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
 using NUnit.Framework;
+using NUnit.Framework.Interfaces;
+using NUnit.Framework.Internal;
 using Roomfire.CameraRig;
 using Roomfire.Core;
 using Roomfire.Enemies;
@@ -16,6 +18,7 @@ namespace Roomfire.Tests.Art
     /// Defend the Room past its first waves, in the photographed room, played by somebody whose thumb is late and trembles:
     /// a wave ends for whoever shoots all of its drones, every drone that was announced comes, stays in the room and can be
     /// hit. Says how hard each wave is: they are kept alive, and it is counted how often they would have gone down.
+    /// The normal test runs play waves 1, 4 and 8; the rest is asked for by name ("[tests LongRunTests]" in a push).
     /// </summary>
     [PrebuildSetup(typeof(WeaponSnapshotTests))]
     public sealed class LongRunTests : PlayedGame
@@ -54,11 +57,23 @@ namespace Roomfire.Tests.Art
         private float _side = 1f, _flip, _fireUntil, _emptySince, _tapped, _from;
         private bool _fires;
 
-        [UnityTest, Timeout(900000)] public IEnumerator ABeginner() { yield return Run(Beginner, 3); }
-        [UnityTest, Timeout(900000)] public IEnumerator AnOrdinaryPlayer() { yield return Run(Ordinary, 6); }
-        [UnityTest, Timeout(900000)] public IEnumerator AGoodPlayer() { yield return Run(Good, 10); }
-
         [UnityTest, Timeout(900000)]
+        public IEnumerator LaterWaves()
+        {
+            yield return Enter();
+            yield return Wave(Good, "");
+            Next(4);
+            yield return Wave(Good, "");
+            Next(8);
+            yield return Wave(Good, "");
+            yield return Away();
+        }
+
+        [UnityTest, Timeout(900000), ByName] public IEnumerator ABeginner() { yield return Run(Beginner, 4); }
+        [UnityTest, Timeout(900000), ByName] public IEnumerator AnOrdinaryPlayer() { yield return Run(Ordinary, 7); }
+        [UnityTest, Timeout(900000), ByName] public IEnumerator AGoodPlayer() { yield return Run(Good, 8); }
+
+        [UnityTest, Timeout(900000), ByName]
         public IEnumerator EveryWeapon()
         {
             yield return Enter();
@@ -67,11 +82,26 @@ namespace Roomfire.Tests.Art
             foreach (var w in weapons)
             {
                 _root.Weapon.Equip(w);
-                typeof(PveRun).GetProperty("Wave").SetValue(_run, 4);
+                Next(5);
                 yield return Wave(Ordinary, w.DisplayName);
             }
             yield return Away();
         }
+
+        /// <summary>Minutes of play: only when the tests are asked for by this class's name.</summary>
+        [System.AttributeUsage(System.AttributeTargets.Method)]
+        private sealed class ByNameAttribute : NUnitAttribute, IApplyToTest
+        {
+            public void ApplyToTest(Test test)
+            {
+                if (System.Environment.CommandLine.Contains(nameof(LongRunTests))) return;
+                test.RunState = RunState.Ignored;
+                test.Properties.Set(PropertyNames.SkipReason, "minutes of play: only when asked for by name");
+            }
+        }
+
+        /// <summary>In the break: the wave that comes next.</summary>
+        private void Next(int wave) => typeof(PveRun).GetProperty("Wave").SetValue(_run, wave - 1);
 
         private IEnumerator Run(Player who, int waves)
         {

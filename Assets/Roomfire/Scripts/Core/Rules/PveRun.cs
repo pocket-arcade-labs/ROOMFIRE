@@ -11,6 +11,23 @@ namespace Roomfire.Core
         public const float ConeCos = 0.5f;
 
         /// <summary>
+        /// What a weapon's damage counts for on a drone. The weapons are made for players, who all have 100 HP. Drones have
+        /// 40, 120 and 400: few strong shots are wasted on the small ones and too few for the big one, so that only the rifle
+        /// and the machine gun lasted into the later waves.
+        /// </summary>
+        public static float Against(int weapon)
+        {
+            switch (weapon)
+            {
+                case WeaponCatalog.WaspSidearm: return 1.45f;
+                case WeaponCatalog.HaldenSmg: return 1.15f;
+                case WeaponCatalog.BastionShotgun: return 2f;
+                case WeaponCatalog.TallowMarksman: return 1.75f;
+                default: return 1f;
+            }
+        }
+
+        /// <summary>
         /// <paramref name="facing"/> is dot(enemy forward, -shot direction): 1 = shot straight into the
         /// face, -1 = straight into the back. Unarmoured enemies take damage unchanged.
         /// </summary>

@@ -57,9 +57,18 @@ namespace Roomfire.Core
 
         /// <summary>
         /// Seconds between portal spawns in a wave; tighter as waves go up, floor 0.6 s. The first two leave time to
-        /// find a drone, aim and shoot before the next one comes.
+        /// find a drone, aim and shoot before the next one comes, and no wave comes more than a quarter faster than the last.
         /// </summary>
-        public static float SpawnInterval(int wave) => wave <= 1 ? 4f : wave == 2 ? 3f : Math.Max(0.6f, 2.2f - 0.15f * wave);
+        public static float SpawnInterval(int wave)
+        {
+            switch (wave)
+            {
+                case 2: return 3f;
+                case 3: return 2.3f;
+                case 4: return 1.8f;
+                default: return wave <= 1 ? 4f : Math.Max(0.6f, 2.2f - 0.15f * wave);
+            }
+        }
 
         /// <summary>What a drone's hit costs, as part of its usual damage: less in the first two waves, which teach the game.</summary>
         public static float DamageScale(int wave) => wave <= 1 ? 0.5f : wave == 2 ? 0.75f : 1f;

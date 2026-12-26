@@ -22,6 +22,27 @@ namespace Roomfire.Tests
             Assert.That(EnemyDamage.Apply(s, 25f, -1f), Is.EqualTo(25f));
         }
 
+        /// <summary>Damage a second with every shot on a drone, reloads counted; nobody taps more than five times a second.</summary>
+        private static float Lasting(int weapon)
+        {
+            var w = WeaponCatalog.Get(weapon);
+            float shot = w.FireMode == FireMode.Semi ? System.Math.Max(0.2f, w.SecondsBetweenShots) : w.SecondsBetweenShots;
+            return w.MaxShotDamage * EnemyDamage.Against(weapon) * w.MagazineSize / (w.MagazineSize * shot + w.ReloadSeconds);
+        }
+
+        [Test]
+        public void AgainstDrones_EveryWeaponHoldsUpWithTheRifle()
+        {
+            var breacher = EnemyStats.For(EnemyKind.Breacher);
+            for (int weapon = WeaponCatalog.WaspSidearm; weapon <= WeaponCatalog.MorrowLmg; weapon++)
+            {
+                var w = WeaponCatalog.Get(weapon);
+                Assert.That(Lasting(weapon) / Lasting(WeaponCatalog.CorvinRifle), Is.InRange(0.7f, 1.25f), WeaponCatalog.DisplayNames[weapon]);
+                double shots = System.Math.Ceiling(breacher.MaxHealth / EnemyDamage.Apply(breacher, w.MaxShotDamage * EnemyDamage.Against(weapon), 1f));
+                Assert.That(shots, Is.LessThanOrEqualTo(1.5 * w.MagazineSize), WeaponCatalog.DisplayNames[weapon] + " on a Breacher's front");
+            }
+        }
+
         [Test]
         public void SpawnOrder_MatchesComposition_IsDeterministic_AndNeverOpensWithBreacher()
         {
@@ -53,6 +74,7 @@ namespace Roomfire.Tests
             for (int wave = 2; wave <= 20; wave++)
             {
                 Assert.That(WaveRules.SpawnInterval(wave), Is.LessThanOrEqualTo(WaveRules.SpawnInterval(wave - 1)));
+                Assert.That(WaveRules.SpawnInterval(wave), Is.GreaterThanOrEqualTo(0.75f * WaveRules.SpawnInterval(wave - 1)), "wave " + wave + " is a wall");
                 Assert.That(WaveRules.SpawnInterval(wave), Is.GreaterThanOrEqualTo(0.6f));
                 Assert.That(WaveRules.DamageScale(wave), Is.InRange(WaveRules.DamageScale(wave - 1), 1f));
             }

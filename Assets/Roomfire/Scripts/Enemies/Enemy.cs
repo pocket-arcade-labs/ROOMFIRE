@@ -157,7 +157,7 @@ namespace Roomfire.Enemies
         {
             if (!IsAlive) return;
             float facing = Vector3.Dot(transform.forward, -hit.Direction);
-            float dmg = EnemyDamage.Apply(in _stats, hit.Damage, facing);
+            float dmg = EnemyDamage.Apply(in _stats, hit.Damage * EnemyDamage.Against(hit.WeaponId), facing);
             Health -= dmg;
             bool weak = facing <= -EnemyDamage.ConeCos && _stats.FrontArmor > 0f;
 
