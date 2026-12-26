@@ -1,0 +1,99 @@
+name: App Store file
+
+# Makes of a device build's Xcode project the archive that goes to the App Store, and checks in it what Apple would
+# refuse (tools/ci/app_store_checks.py, DECISIONS 217). build.yml calls it for its own project, on every device build;
+# only a run that uploads then signs it with the owner's account and sends it to TestFlight. A push whose head commit
+# message has [archive-test] tries the newest project there is, without building one.
+on:
+  workflow_call:
+    inputs:
+      run_id:
+        description: The run whose Xcode project to take
+        type: string
+        required: true
+      store:
+        description: The project was built for the store, without the switches of test builds
+        type: boolean
+        default: false
+      upload:
+        description: Sign it and send it to TestFlight
+        type: boolean
+        default: false
+  push:
+    branches: ["claude/**"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  archive:
+    name: iOS archive
+    if: inputs.run_id != '' || contains(github.event.head_commit.message, '[archive-test]')
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      TEAM: ${{ secrets.IOS_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+      ASC_ISSUER: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The Xcode project
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          [ -n "$RUN" ] || RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '[.artifacts[] | select((.name | startswith("ROOMFIRE-ios-xcode-")) and (.expired | not))][0].workflow_run.id')
+          echo "The project of run $RUN"
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --pattern 'ROOMFIRE-ios-xcode-*' --dir xcode
+          # What is kept of a run is no longer allowed to start, and the project has tools of its own to start.
+          find xcode -type f \( -name "*.sh" -o -name "*.py" -o -name "*.pl" \) -exec chmod +x {} +
+          find xcode -type f ! -name "*.*" -print0 | xargs -0 file | grep -E "Mach-O|script text" | cut -d: -f1 | while IFS= read -r f; do chmod +x "$f"; done || true
+      # Without an account, and the way Apple's own Xcode Cloud does it: the signature that counts comes when it is sent.
+      # Signing the archive itself for a phone would need one that is registered with the account.
+      - name: Archive
+        shell: bash
+        run: |
+          xcodebuild -version
+          PROJ=$(find xcode -maxdepth 4 -name "Unity-iPhone.xcodeproj" | head -1)
+          [ -n "$PROJ" ] || { echo "::error::no Unity-iPhone.xcodeproj in what the build kept"; exit 1; }
+          xcodebuild -project "$PROJ" -scheme Unity-iPhone -configuration Release -destination "generic/platform=iOS" \
+            -derivedDataPath "$RUNNER_TEMP/dd" -archivePath "$RUNNER_TEMP/ROOMFIRE.xcarchive" \
+            CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM="${TEAM:-ZZZZZZZZZZ}" \
+            COMPILER_INDEX_STORE_ENABLE=NO archive 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | xcbeautify
+      - name: What the App Store checks
+        run: python3 tools/ci/app_store_checks.py "$RUNNER_TEMP/ROOMFIRE.xcarchive" ${{ inputs.store && 'store' || '' }}
+      # For now: how far Xcode goes without an account.
+      - name: Without an account
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>teamID</key><string>ZZZZZZZZZZ</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          cat "$RUNNER_TEMP/ROOMFIRE.xcarchive/Info.plist"
+          codesign -d -vv --entitlements - "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app" 2>&1
+          find "$RUNNER_TEMP/ROOMFIRE.xcarchive" -maxdepth 6 -not -path "*/Data/*" | sed "s#$RUNNER_TEMP/##" | head -80
+          plutil -p "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app/Info.plist"
+          plutil -p "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app/Frameworks/UnityFramework.framework/Info.plist"
+          otool -L "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app/Frameworks/UnityFramework.framework/UnityFramework"
+          nm -u "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app/Frameworks/UnityFramework.framework/UnityFramework" | grep 'OBJC_CLASS' | tr '\n' ' '
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/ROOMFIRE.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates
+          true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ROOMFIRE-ios-compile-log-${{ github.run_number }}
+          path: ${{ runner.temp }}/xcodebuild.log
+          retention-days: 7

@@ -67,6 +67,7 @@ jobs:
       needs.license-check.outputs.has_license == 'true' && !contains(github.event.head_commit.message, '[device-build]')
       && !contains(github.event.head_commit.message, '[store-build]')
       && !contains(github.event.head_commit.message, '[web-test]')
+      && !contains(github.event.head_commit.message, '[archive-test]')
     runs-on: ubuntu-latest
     permissions:
       contents: read
