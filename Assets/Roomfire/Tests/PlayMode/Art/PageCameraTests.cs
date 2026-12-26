@@ -157,6 +157,7 @@ namespace Roomfire.Tests.Art
             yield return Press(Labelled("home.cam"), "CAM MODE, in the virtual room");
             yield return InPlay();
             Assert.IsTrue(rig.InVirtualRoom && _root.Hud.Walks, "it is not the photographed room, or nobody can walk in it");
+            Assert.AreEqual(Gun.Stats.MagazineSize, Gun.AmmoInMag, "Cam Mode begins with what the run before it has left in the magazine");
             Assert.AreEqual(PhotoRoom.LensHeight, Eye.position.y - _root.Scanner.FloorY, 0.01f, "the player does not stand where the photographer stood");
             asked = _asked;
             yield return Wait(0.7f);

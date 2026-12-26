@@ -424,6 +424,7 @@ namespace Roomfire
         {
             if (Missing(Weapon, "The weapon")) return;
             EquipLoadout();
+            Weapon.Controller.Refill(); // it may be the one the last run was played with
             LookAtRoom(FxSetting.Filming);
             Weapon.gameObject.SetActive(true);
             Hud.SetModeLabel("CAM MODE");

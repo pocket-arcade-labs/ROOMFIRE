@@ -411,10 +411,8 @@ async function start(mine) {
   if (/Android/.test(navigator.userAgent)) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
   const may = motion && DeviceOrientationEvent.requestPermission // an iPhone asks, and only on a tap
     ? DeviceOrientationEvent.requestPermission().then(said => said === 'granted', () => false) : Promise.resolve(motion);
-  const room = !mine ? Promise.resolve() : may.then(yes => {
-    if (!yes) throw new Error('motion refused');
-    return openEye();
-  }).then(firstTurn).then(() => { $('front').classList.add('live'); }, e => {
+  // New Chromes have that question too and may answer it with neither yes nor no: what counts is that the phone is heard.
+  const room = !mine ? Promise.resolve() : may.then(yes => yes || firstTurn()).then(openEye).then(firstTurn).then(() => { $('front').classList.add('live'); }, e => {
     console.warn(e);
     own = false;
     shutEye();
@@ -451,7 +449,7 @@ async function start(mine) {
     stage.className = 'on';
     $('front').hidden = true;
     canvas.focus();
-    if (await may) followPhone();
+    if (motion) followPhone(); // refused, nothing is heard and nothing turns
   } catch (e) {
     console.error(e);
     failed = true;

@@ -276,11 +276,16 @@ def in_cam_mode(iphone):
     else:
         raise Failed("the page's button feels no finger")
     iphone.picture("phone_2_loads")
-    # An iPhone asks whether a page may know how it is held.
-    print("its question about the phone's motion:", iphone.finger.do("tap", "Allow"), flush=True)
-    time.sleep(3)
+    # An iPhone asks whether a page may know how it is held, and the page waits for the answer. On a busy Mac the question comes
+    # up slowly, and a press that is too early is lost.
+    t0 = time.time()
+    while not ask("document.getElementById('front').hidden"):
+        if time.time() - t0 > 600:
+            raise Failed("the game is not there after 600 s")
+        print("the phone's question:", iphone.finger.do("tap", "Allow"), flush=True)
+        time.sleep(8)
     print("what the page says of the camera:", ask("document.getElementById('mine').textContent"), flush=True)
-    print(f"the game is there after {until('''document.getElementById('front').hidden''', 600):.0f} s", flush=True)
+    print(f"the game is there after {time.time() - t0:.0f} s", flush=True)
     if ask("self.roomfire.own()"):
         raise Failed("the page says it has a camera, and there is none")
     time.sleep(10)

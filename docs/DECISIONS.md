@@ -5320,7 +5320,11 @@ Format: date — decision — why.
      - The light: 32 x 24 points of the picture, three times a second. How bright they are on the whole and what colour the
        bright ones have stand in for AR's estimate (`SeenLight`, `ArLightEstimator.Measured`). Dust and chips take their
        colour from the same points; the app reads its own picture by the same rule now.
-     - The photographed room stays, for walking with the stick and for whoever refuses the camera: on the page before the game
+     - In Cam Mode shots raise dust and chips there but leave no holes: a page has nothing that recognises people, and a
+      person in the picture never gets a mark (132). Defend the Room, where the player is alone, leaves them.
+    - An iPhone's page asks for the motion on a tap and says yes or no. New Chromes have that question too, and one tried
+      here answered with neither, so what counts is whether a turn of the phone is heard within two seconds.
+    - The photographed room stays, for walking with the stick and for whoever refuses the camera: on the page before the game
        starts, and on the home screen (206). The camera goes off three seconds after the game has stopped asking for it.
      - The picture stays on the phone: it goes from the camera into the graphics memory, and nothing is stored or sent.
      - In the Claude app a page gets no camera, so the page says there to open it in Safari or Chrome.
