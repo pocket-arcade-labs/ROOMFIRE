@@ -219,8 +219,8 @@ def thumbs(iphone, glass, name):
     iphone.picture(f"phone_{name}_walked")
     glass.drag((200, 330), (520, 330), 0.1)
     iphone.picture(f"phone_{name}_turned")
-    # Towards each other from the game's corners: Safari shows all of its pages for that, unless the game keeps the fingers.
-    print("two fingers:", iphone.finger.do("pinch", "המשחק"), "at", ask("seen.at"), flush=True)
+    # Towards each other: Safari shows all of its pages for that, unless the game keeps the fingers.
+    print("two fingers:", iphone.finger.do("pinch", "שתי אצבעות"), "at", ask("seen.at"), flush=True)
     most, taken = ask("[seen.most, seen.taken]")
     iphone.picture(f"phone_{name}_both")
     before = ask("seen.sounds")

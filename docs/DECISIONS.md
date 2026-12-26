@@ -5252,14 +5252,23 @@ Format: date — decision — why.
      `[web-test]` tries the newest build again).
      - The game does not tell the page what it shows, so its screens are for the eye, as pictures in the log. The job fails when
        the page does not open or is loaded anew, when something throws, when two fingers do not reach the game together, when
-       they zoom, move or mark the page, and when FIRE is not heard.
+       they zoom, move or mark the page, and when FIRE is not heard. Two fingers that move towards each other make Safari show
+       all of its pages when one of them is on its own bar; while both are on the game it leaves them alone.
+     - The Macs in the cloud are virtual, and their graphics driver ends at the first thing that Safari draws with a uniform
+       block: Safari hands those over in an argument buffer, and Apple's report of the breakdown names that call. A phone has
+       a driver of its own. All of the room, the weapon and the drones are drawn that way, and none of the screens. So on such
+       a Mac those draws are left out, and the pictures show the screens on black.
      - Safari is also left in the middle of a run and opened again. The engine only listens to the window's `blur` and `focus`,
        so the page says both when it goes out of sight and comes back, and lets the sound rest meanwhile: the run then waits
        behind its pause sheet, as in the app.
      - A phone that runs short takes the graphics away from a page, and the engine does not notice: the screen stayed empty for
        good. The page now says that the browser stopped the game and opens anew at a press; so it does when the engine itself
        fails for want of memory. The best wave and the level are stored by then, the run is lost.
-     - What it cannot tell: a real iPhone's memory and speed.
+     - Safari makes the letters of a page larger on a phone that lies on its side, which pushed the logo off the page's front.
+       They keep their size now.
+     - On an Android phone the page takes the whole screen at the first press. An iPhone leaves a full screen at every swipe
+       down, and that is how a thumb looks down in the game, so there the browser keeps its bars.
+     - What it cannot tell: how the room looks in Safari, and a real iPhone's memory and speed.
 
 216. **2026-12-26 — A shot at a drone is marked as a shot at a friend is.** The break before wave 4 says that a Breacher's
      front is armoured (214), but every shot that met it drew the same white cross as any other: nothing at the crosshair said

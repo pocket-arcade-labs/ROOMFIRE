@@ -18,6 +18,13 @@ for (const name of ['AudioContext', 'webkitAudioContext']) {
   const Own = self[name];
   if (Own) self[name] = class extends Own { constructor(...how) { super(...how); seen.sound = this; } };
 }
+// Where safari.py puts two fingers at once: a part of the page with a name, clear of the game's buttons, and deaf itself.
+addEventListener('DOMContentLoaded', () => {
+  const part = document.body.appendChild(document.createElement('div'));
+  part.setAttribute('role', 'img');
+  part.setAttribute('aria-label', 'שתי אצבעות');
+  part.style.cssText = 'position:fixed;inset:14% 15%;pointer-events:none';
+});
 const start = AudioBufferSourceNode.prototype.start;
 AudioBufferSourceNode.prototype.start = function (...when) { seen.sounds++; return start.apply(this, when); };
 const count = () => { seen.frames++; requestAnimationFrame(count); };

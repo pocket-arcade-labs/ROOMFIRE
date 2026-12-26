@@ -313,6 +313,7 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- The first page of the browser version shows its whole logo on an iPhone that lies on its side.
 - The browser version waits while you look at something else, and is silent. When the browser stops it for want of memory
   it says so and opens again at a press; the screen stayed empty before.
 - The results of a run no longer show its numbers a second time at the top, nor the red mark of the last hit.
