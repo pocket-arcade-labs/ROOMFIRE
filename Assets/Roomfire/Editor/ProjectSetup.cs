@@ -159,7 +159,7 @@ namespace Roomfire.EditorTools
             PlayerSettings.iOS.microphoneUsageDescription = MicrophoneUsage;
             PlayerSettings.iOS.targetOSVersionString = "15.0";
             PlayerSettings.iOS.requiresPersistentWiFi = true;
-            PlayerSettings.iOS.appleEnableAutomaticSigning = true; // matches IosPostBuild and the TestFlight job (DECISIONS 81)
+            PlayerSettings.iOS.appleEnableAutomaticSigning = true; // matches IosPostBuild (DECISIONS 81)
             // ARKit's build processor (live once its loader define is set, DECISIONS 82) refuses any
             // iOS architecture but ARM64 (1) while ARKit is Required.
             PlayerSettings.SetArchitecture(NamedBuildTarget.iOS, IosArm64);

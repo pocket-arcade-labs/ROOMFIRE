@@ -3,8 +3,8 @@ name: Device builds
 # Builds signed device binaries and ships them to Play Internal Testing and TestFlight.
 # Runs on demand, on milestone tags (m1, m2, ...), and on a branch push whose head commit message
 # contains [device-build] (build only, no store upload; DECISIONS 73). With [store-build] it makes the very
-# file that goes to Google Play, and uploads nothing (DECISIONS 182). Every credential comes from
-# GitHub Secrets; jobs skip with a notice when a secret is missing instead of failing.
+# files that go to Google Play and the App Store, and uploads nothing (DECISIONS 182 and 217). Every credential
+# comes from GitHub Secrets; what needs one that is missing is left out with a notice instead of failing.
 on:
   workflow_dispatch:
     inputs:
@@ -45,22 +45,32 @@ jobs:
       unity: ${{ steps.s.outputs.unity }}
       android_sign: ${{ steps.s.outputs.android_sign }}
       play: ${{ steps.s.outputs.play }}
-      apple: ${{ steps.s.outputs.apple }}
     steps:
       - id: s
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          ASC_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_P8 }}
-          TEAM: ${{ secrets.IOS_TEAM_ID }}
         run: |
           has() { if [ -n "$1" ]; then echo true; else echo false; fi; }
           echo "unity=$(has "$UNITY_LICENSE")" >> "$GITHUB_OUTPUT"
           echo "android_sign=$(has "$KEYSTORE")" >> "$GITHUB_OUTPUT"
           echo "play=$(has "$PLAY")" >> "$GITHUB_OUTPUT"
-          if [ -n "$ASC_KEY" ] && [ -n "$TEAM" ]; then echo "apple=true" >> "$GITHUB_OUTPUT"; else echo "apple=false" >> "$GITHUB_OUTPUT"; fi
           [ -n "$UNITY_LICENSE" ] || echo "::notice::UNITY_LICENSE not set: device builds skipped."
+      - uses: actions/checkout@v4
+      - name: Are the stores' keys what they should be
+        env:
+          STORE: ${{ startsWith(github.ref, 'refs/tags/') || inputs.upload || contains(github.event.head_commit.message, '[store-build]') }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEYALIAS_NAME: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          ANDROID_KEYALIAS_PASS: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          APPSTORE_CONNECT_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          APPSTORE_CONNECT_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          APPSTORE_CONNECT_KEY_P8: ${{ secrets.APPSTORE_CONNECT_KEY_P8 }}
+        run: bash tools/ci/check_keys.sh $([ "$STORE" = true ] && echo strict)
 
   # Device builds wait for Unity's own EditMode and PlayMode tests on the same tree (DECISIONS 115).
   # Build #11 shipped with the weapon import tests already red in CI because nothing made the
@@ -175,8 +185,9 @@ jobs:
         run: rm -f upload.keystore
       - uses: actions/upload-artifact@v4
         with:
-          # Two names: the first is a file for a phone, the second one for Google Play, which no phone opens.
-          name: ${{ needs.secrets-check.outputs.store == 'true' && 'ROOMFIRE-google-play' || 'ROOMFIRE-android' }}-${{ github.run_number }}
+          # Its name says what it is: a file for a phone, one for Google Play, which no phone opens, or a trial of that
+          # one, which must never be sent: Google would tie the game to the trial's key, and that is gone.
+          name: ROOMFIRE-${{ needs.secrets-check.outputs.store != 'true' && 'android' || steps.trial.outputs.key && 'google-play-trial' || 'google-play' }}-${{ github.run_number }}
           path: build/Android
           retention-days: 14
       # After the upload above, so a build the store would refuse can still be tried on a phone.
@@ -216,7 +227,7 @@ jobs:
   ios-xcode:
     name: iOS (Xcode project)
     needs: [secrets-check, unity-tests]
-    if: needs.secrets-check.outputs.unity == 'true' && !contains(github.event.head_commit.message, '[store-build]')
+    if: needs.secrets-check.outputs.unity == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -256,7 +267,7 @@ jobs:
           versioning: Custom
           version: ${{ env.APP_VERSION }}
           # Test runs (not store runs) get the full boot diagnostics panel (DECISIONS 81).
-          customParameters: ${{ !(startsWith(github.ref, 'refs/tags/') || inputs.upload) && '-bootDiagnostics on' || '' }} -buildNumber ${{ github.run_number }} -iosTeamId ${{ secrets.IOS_TEAM_ID }} -metaAppId ${{ secrets.META_APP_ID }} -tiktokClientKey ${{ secrets.TIKTOK_CLIENT_KEY }}
+          customParameters: ${{ needs.secrets-check.outputs.store != 'true' && '-bootDiagnostics on' || '' }} -buildNumber ${{ github.run_number }} -iosTeamId ${{ secrets.IOS_TEAM_ID }} -metaAppId ${{ secrets.META_APP_ID }} -tiktokClientKey ${{ secrets.TIKTOK_CLIENT_KEY }}
       # Prints the facts that decide whether ARKit can start on the phone (DECISIONS 82): the
       # ARKit loader define the player compiled with, the ARKit runtime plug-in in the exported
       # project and its link into UnityFramework, the frameworks and the Info.plist keys.
@@ -292,114 +303,17 @@ jobs:
           path: build/iOS
           retention-days: 3
 
-  # Compiles and links the exported Xcode project on every device build, unsigned, so native
-  # Objective-C / C++ errors fail CI instead of surfacing on the owner's Mac (DECISIONS 79).
-  ios-compile:
-    name: iOS compile check (Xcode, unsigned)
-    needs: ios-xcode
-    runs-on: macos-26
-    timeout-minutes: 90
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: ROOMFIRE-ios-xcode-${{ github.run_number }}
-          path: xcode
-      - name: Restore executable bits (artifacts do not keep them)
-        shell: bash
-        run: |
-          set -euo pipefail
-          find xcode -type f \( -name "*.sh" -o -name "*.py" -o -name "*.pl" \) -exec chmod +x {} +
-          find xcode -type f ! -name "*.*" -print0 | xargs -0 file | grep -E "Mach-O|script text" | cut -d: -f1 | while IFS= read -r f; do chmod +x "$f"; done || true
-      - name: xcodebuild (generic iOS device, signing off)
-        shell: bash
-        run: |
-          set -euo pipefail
-          PROJ=$(find xcode -name "Unity-iPhone.xcodeproj" -maxdepth 3 | head -1)
-          [ -n "$PROJ" ] || { echo "::error::Unity-iPhone.xcodeproj not found in the ios-xcode artifact"; exit 1; }
-          xcodebuild -version
-          xcodebuild -project "$PROJ" -scheme Unity-iPhone -configuration Release \
-            -destination "generic/platform=iOS" -derivedDataPath "$RUNNER_TEMP/dd" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | xcbeautify
-      # Proves the ARKit runtime is linked into the built UnityFramework (DECISIONS 82): without
-      # these symbols ARKit-Session is never registered and the camera never starts.
-      - name: ARKit symbols in the linked UnityFramework
-        shell: bash
-        run: |
-          set +e
-          FW=$(find "$RUNNER_TEMP/dd/Build/Products" -path "*UnityFramework.framework/UnityFramework" -type f | head -1)
-          echo "UnityFramework: $FW"
-          [ -n "$FW" ] || { echo "::error::UnityFramework binary not found"; exit 1; }
-          echo "== linked frameworks (ARKit)"
-          otool -L "$FW" | grep -E "ARKit|Metal\b" 
-          echo "== UnityARKit symbols"
-          COUNT=$(nm -U "$FW" | grep -c "UnityARKit_")
-          nm -U "$FW" | grep -E "UnityARKit_Version_AtLeast11_0|UnityARKit_Session_IsSupported|UnityARKit_EnsureRootViewIsSetup"
-          echo "UnityARKit_ symbols defined: $COUNT"
-          [ "$COUNT" -gt 0 ] || { echo "::error::UnityFramework has no UnityARKit_ symbols: libUnityARKit.a was not linked, ARKit-Session cannot register"; exit 1; }
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: ROOMFIRE-ios-compile-log-${{ github.run_number }}
-          path: ${{ runner.temp }}/xcodebuild.log
-          retention-days: 7
-
-  testflight:
-    name: iOS archive + TestFlight
+  # The iPhone's file for the App Store, made and checked on every device build, so that errors of the native code show
+  # here and not on the owner's Mac (DECISIONS 79 and 217). A run that uploads signs it and sends it to TestFlight.
+  ios-archive:
+    name: iPhone
     needs: [secrets-check, ios-xcode]
-    if: needs.secrets-check.outputs.apple == 'true'
-    runs-on: macos-26
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: ROOMFIRE-ios-xcode-${{ github.run_number }}
-          path: xcode
-      - name: App Store Connect key
-        env:
-          ASC_KEY_P8: ${{ secrets.APPSTORE_CONNECT_KEY_P8 }}
-          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/asc"
-          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
-      - name: Archive (automatic signing via API key)
-        env:
-          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
-          ASC_ISSUER: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
-          TEAM: ${{ secrets.IOS_TEAM_ID }}
-        run: |
-          # App Store Connect has refused anything older since 28 April 2026 (DECISIONS 143).
-          XC=$(xcodebuild -version | awk 'NR==1 { split($2, v, "."); print v[1] }')
-          [ "$XC" -ge 26 ] || { echo "::error::This machine has Xcode $XC; the App Store takes builds from Xcode 26 or later"; exit 1; }
-          PROJ=$(find xcode -name "Unity-iPhone.xcodeproj" -maxdepth 3 | head -1)
-          xcodebuild -project "$PROJ" -scheme Unity-iPhone -configuration Release \
-            -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/ROOMFIRE.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER" \
-            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic archive | xcbeautify || exit 1
-      - name: Upload to TestFlight
-        if: startsWith(github.ref, 'refs/tags/') || inputs.upload
-        env:
-          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
-          ASC_ISSUER: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
-          TEAM: ${{ secrets.IOS_TEAM_ID }}
-        run: |
-          cat > "$RUNNER_TEMP/export.plist" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>teamID</key><string>${TEAM}</string>
-            <key>signingStyle</key><string>automatic</string>
-            <key>manageAppVersionAndBuildNumber</key><false/>
-          </dict></plist>
-          PLIST
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/ROOMFIRE.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER"
-      - name: Remove key
-        if: always()
-        run: rm -rf "$RUNNER_TEMP/asc"
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/appstore.yml
+    secrets: inherit
+    with:
+      run_id: ${{ github.run_id }}
+      store: ${{ needs.secrets-check.outputs.store == 'true' }}
+      upload: ${{ startsWith(github.ref, 'refs/tags/') || inputs.upload == true }}

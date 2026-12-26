@@ -49,7 +49,9 @@ namespace Roomfire.EditorTools
 
             output = Arg("customBuildPath", output);
             string version = Arg("buildVersion", "0.1.0");
-            int buildNumber = int.TryParse(Arg("androidVersionCode", Arg("buildNumber", "1")), out var n) ? n : 1;
+            // unity-builder makes an androidVersionCode of its own out of the version, and passes it to iPhone builds too:
+            // all of them were called build 1000, and TestFlight takes each number once (DECISIONS 217).
+            int buildNumber = int.TryParse(Arg(target == BuildTarget.Android ? "androidVersionCode" : "buildNumber", "1"), out var n) ? n : 1;
             PlayerSettings.bundleVersion = version;
 
             if (target == BuildTarget.Android)

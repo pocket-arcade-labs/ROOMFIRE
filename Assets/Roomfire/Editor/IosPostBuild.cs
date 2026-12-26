@@ -38,6 +38,7 @@ namespace Roomfire.EditorTools
             proj.WriteToFile(projPath);
             // PlayerSettings says iPhone only; one of the project's targets still lists the iPad.
             File.WriteAllText(projPath, File.ReadAllText(projPath).Replace("TARGETED_DEVICE_FAMILY = \"1,2\"", "TARGETED_DEVICE_FAMILY = 1"));
+            CountNoSteps(path);
 
             string plistPath = Path.Combine(path, "Info.plist");
             var plist = new PlistDocument();
@@ -59,8 +60,8 @@ namespace Roomfire.EditorTools
         /// Automatic signing on the app and framework targets, so the exported project opens in Xcode
         /// ready to sign with the owner's account (Unity leaves CODE_SIGN_STYLE unset with manual
         /// signing off). The team comes from PlayerSettings (CiBuild sets it from -iosTeamId, filled
-        /// from a GitHub Secret); without one Xcode asks for the team once. The CI compile check
-        /// passes CODE_SIGNING_ALLOWED=NO and the TestFlight job its own team on the command line.
+        /// from a GitHub Secret); without one Xcode asks for the team once. In the cloud appstore.yml says
+        /// on the command line how to sign.
         /// </summary>
         private static void Signing(PBXProject proj, string framework)
         {
@@ -70,6 +71,22 @@ namespace Roomfire.EditorTools
                 proj.SetBuildProperty(target, "CODE_SIGN_STYLE", "Automatic");
                 if (!string.IsNullOrEmpty(team)) proj.SetBuildProperty(target, "DEVELOPMENT_TEAM", team);
             }
+        }
+
+        /// <summary>
+        /// The input package brings code that asks an iPhone for the player's steps. The game never uses it, but the App
+        /// Store wants a text for the player wherever such code is, so it stays out (DECISIONS 217).
+        /// </summary>
+        private static void CountNoSteps(string path)
+        {
+            foreach (string file in Directory.GetFiles(Path.Combine(path, "Libraries"), "iOSStepCounter.mm", SearchOption.AllDirectories))
+                File.WriteAllText(file,
+                    "// The game counts no steps (IosPostBuild.cs).\n" +
+                    "extern \"C\" int _iOSStepCounterIsAvailable() { return 0; }\n" +
+                    "extern \"C\" int _iOSStepCounterGetAuthorizationStatus() { return 0; }\n" +
+                    "extern \"C\" int _iOSStepCounterEnable(int, void*, int) { return -1; }\n" +
+                    "extern \"C\" int _iOSStepCounterDisable(int) { return -1; }\n" +
+                    "extern \"C\" int _iOSStepCounterIsEnabled(int) { return 0; }\n");
         }
     }
 }

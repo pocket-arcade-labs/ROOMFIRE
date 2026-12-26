@@ -34,8 +34,6 @@ jobs:
     timeout-minutes: 90
     env:
       TEAM: ${{ secrets.IOS_TEAM_ID }}
-      ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
-      ASC_ISSUER: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
     steps:
       - uses: actions/checkout@v4
       - name: The Xcode project
@@ -62,39 +60,40 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" -archivePath "$RUNNER_TEMP/ROOMFIRE.xcarchive" \
             CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM="${TEAM:-ZZZZZZZZZZ}" \
             COMPILER_INDEX_STORE_ENABLE=NO archive 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | xcbeautify
-      # For now: how far Xcode goes without an account.
-      - name: Without an account
-        timeout-minutes: 8
+      # Its number has to be the run's own, which the name of what the build kept ends with.
+      - name: What the App Store checks
+        timeout-minutes: 10
+        run: python3 tools/ci/app_store_checks.py "$RUNNER_TEMP/ROOMFIRE.xcarchive" "$(ls xcode | sed 's/.*-//')" ${{ inputs.store && 'store' || '' }}
+      # Apple signs it here for the owner's account. The key is all that takes: no certificate, no profile, no phone.
+      - name: Upload to TestFlight
+        if: inputs.upload
         shell: bash
+        env:
+          KEY: ${{ secrets.APPSTORE_CONNECT_KEY_P8 }}
+          KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ISSUER: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
         run: |
-          set +e
+          if [ -z "$KEY" ] || [ -z "$TEAM" ]; then
+            echo "::notice::Nothing was sent to TestFlight: the keys of the Apple account are not there yet (docs/store/README.md, 3)"
+            exit 0
+          fi
+          mkdir "$RUNNER_TEMP/asc"
+          trap 'rm -rf "$RUNNER_TEMP/asc"' EXIT
+          printf '%s' "$KEY" > "$RUNNER_TEMP/asc/key.p8"
           cat > "$RUNNER_TEMP/export.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>export</string>
-            <key>teamID</key><string>ZZZZZZZZZZ</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${TEAM}</string>
             <key>signingStyle</key><string>automatic</string>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           PLIST
-          cat "$RUNNER_TEMP/ROOMFIRE.xcarchive/Info.plist"
-          codesign -d -vv --entitlements - "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app" 2>&1
-          find "$RUNNER_TEMP/ROOMFIRE.xcarchive" -maxdepth 6 -not -path "*/Data/*" | sed "s#$RUNNER_TEMP/##" | head -80
-          plutil -p "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app/Info.plist"
-          plutil -p "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app/Frameworks/UnityFramework.framework/Info.plist"
-          otool -L "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app/Frameworks/UnityFramework.framework/UnityFramework"
-          nm -u "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app/Frameworks/UnityFramework.framework/UnityFramework" | grep 'OBJC_CLASS' | tr '\n' ' '
-          date; lipo -archs "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app/ROOMFIRE"; date
-          (xcrun assetutil --info "$RUNNER_TEMP/ROOMFIRE.xcarchive/Products/Applications/ROOMFIRE.app/Assets.car" > "$RUNNER_TEMP/car.json" & P=$!; sleep 45; kill $P 2>/dev/null && echo "assetutil was still running"); head -c 3000 "$RUNNER_TEMP/car.json"; date
-          sips -g hasAlpha -g pixelWidth "$(find xcode -name "*1024*.png" | head -1)"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/ROOMFIRE.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
-            -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates
-          true
-      - name: What the App Store checks
-        timeout-minutes: 10
-        run: python3 tools/ci/app_store_checks.py "$RUNNER_TEMP/ROOMFIRE.xcarchive" ${{ inputs.store && 'store' || '' }}
+            -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc/key.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

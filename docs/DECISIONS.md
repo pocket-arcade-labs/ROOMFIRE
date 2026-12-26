@@ -5279,3 +5279,24 @@ Format: date — decision — why.
        friends and with drones are enough to learn.
      - With Reduce flashing a mark starts at most three times a second, as before; the one for a destroyed drone always shows.
      - `LaterWaves` counts them: hollow ones appear from wave 4 on and never earlier.
+
+217. **2026-12-26 — The iPhone's file for the App Store is made and checked with every device build.** The job that sends the
+     game to TestFlight had never run, for want of an account. Tried out now, as 182 did for Google Play, it would have
+     failed the first time, and the second build would have been refused:
+     - The Xcode project's own tools were not allowed to start there (what is kept of a run loses that), and an archive that
+       failed would have passed for a good one.
+     - The archive was signed for development, which takes a phone registered with the account. It is made without an account
+       now, as Apple's own Xcode Cloud does it (`CODE_SIGN_IDENTITY=-`, `AD_HOC_CODE_SIGNING_ALLOWED=YES`). Apple signs it
+       when it is sent, and an API key with the access Admin is all that takes (amends 17).
+     - Every iPhone build was called build 1000. GameCI makes a number out of the version and passes it to all platforms, and
+       `CiBuild` took it before the run's own. TestFlight takes each number once.
+     - The input package brings code that counts the player's steps. The game never uses it, but Apple wants a text for the
+       player wherever such code is. `IosPostBuild` puts functions that do nothing in its place.
+     - `appstore.yml` makes the archive where the compile check was (79), and `tools/ci/app_store_checks.py` looks in it for
+       what Apple is known to refuse. A run that uploads sends it after that. `[store-build]` makes the iPhone's file too
+       (amends 182), and `[archive-test]` in a commit message tries the newest project again without building one.
+     - `tools/ci/check_keys.sh` looks at the owner's keys at the start of every run: a slip in one shows within a minute and
+       not after an hour. It prints nothing of them.
+     - A bundle for Google Play that is signed with the trial's key has `trial` in its name now: sent by hand as the first
+       one, it would tie the game to a key that is gone.
+     - What only the account can show: Apple's signature, and Apple's own look at the build.

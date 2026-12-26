@@ -3,7 +3,8 @@
 The facts about the build first, then the answer each form gets from them. The forms change, so read every
 question on the live page. When a fact here changes, change this file, the
 [privacy policy](../../Assets/Roomfire/Resources/UI/v2/Legal/Privacy.txt) and the answer in the store together.
-The build fails (`tools/ci/store_checks.py`) when it asks for an Android permission this file does not explain.
+The build fails when it asks for an Android permission this file does not explain (`tools/ci/store_checks.py`), and
+when the iPhone app can ask for something without one of the texts below (`tools/ci/app_store_checks.py`).
 
 ## What leaves the phone
 
