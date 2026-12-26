@@ -29,6 +29,7 @@ jobs:
         with:
           name: rules-test-results
           path: TestResults
+          retention-days: 3
 
   repo-hygiene:
     name: Secrets and hygiene
@@ -75,8 +76,8 @@ jobs:
       checks: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: true
+      - name: The game's large files, not the art sources and the documents' pictures
+        run: git lfs pull --exclude "ArtSource/**,docs/**"
       - uses: actions/cache@v4
         with:
           path: Library
@@ -109,8 +110,12 @@ jobs:
           customImage: ${{ steps.only.outputs.vulkan && 'unity-vulkan' || '' }}
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: Unity test results
+      - name: The results without the pictures, which are in the log
+        if: always()
+        run: sudo find artifacts -type f -exec sed -i '/RFSNAP1 /d' {} + || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: unity-test-results
           path: artifacts
+          retention-days: 3

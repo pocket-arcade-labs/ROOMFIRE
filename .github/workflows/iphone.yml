@@ -23,8 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: true
+      - name: The game's large files, not the art sources and the documents' pictures
+        run: git lfs pull --exclude "ArtSource/**,docs/**"
       - uses: actions/cache@v4
         with:
           path: Library
@@ -63,7 +63,7 @@ jobs:
         with:
           name: ROOMFIRE-iphone-xcode-${{ github.run_number }}
           path: build/iOS
-          retention-days: 2
+          retention-days: ${{ github.event.repository.private && 1 || 2 }}
 
   app:
     name: App for it
@@ -99,7 +99,7 @@ jobs:
         with:
           name: ROOMFIRE-iphone-simulator-${{ github.run_number }}
           path: app
-          retention-days: 14
+          retention-days: ${{ github.event.repository.private && 1 || 14 }}
 
   # Each on a Mac of its own: two phones on one that has just been through the walk come to nothing (DECISIONS 185).
   phones:

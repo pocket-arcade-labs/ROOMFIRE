@@ -27,8 +27,8 @@ jobs:
       checks: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: true
+      - name: The game's large files, not the art sources and the documents' pictures
+        run: git lfs pull --exclude "ArtSource/**,docs/**"
       - uses: actions/cache@v4
         with:
           path: Library
@@ -67,7 +67,7 @@ jobs:
         with:
           name: ROOMFIRE-film-${{ github.run_number }}
           path: scenes
-          retention-days: 7
+          retention-days: 3
 
   # The same files where a session behind a strict proxy can fetch them; the ones before are taken away.
   draft:

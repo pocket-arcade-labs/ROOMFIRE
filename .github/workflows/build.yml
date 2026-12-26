@@ -87,8 +87,8 @@ jobs:
       checks: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: true
+      - name: The game's large files, not the art sources and the documents' pictures
+        run: git lfs pull --exclude "ArtSource/**,docs/**"
       - uses: actions/cache@v4
         with:
           path: Library
@@ -104,11 +104,15 @@ jobs:
           testMode: all
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: Unity test results
+      - name: The results without the pictures, which are in the log
+        if: always()
+        run: sudo find artifacts -type f -exec sed -i '/RFSNAP1 /d' {} + || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: unity-test-results-${{ github.run_number }}
           path: artifacts
+          retention-days: 3
 
   android:
     name: Android (APK or AAB)
@@ -117,8 +121,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: true
+      - name: The game's large files, not the art sources and the documents' pictures
+        run: git lfs pull --exclude "ArtSource/**,docs/**"
       - uses: actions/cache@v4
         with:
           path: Library
@@ -190,7 +194,7 @@ jobs:
           # one, which must never be sent: Google would tie the game to the trial's key, and that is gone.
           name: ROOMFIRE-${{ needs.secrets-check.outputs.store != 'true' && 'android' || steps.trial.outputs.key && 'google-play-trial' || 'google-play' }}-${{ github.run_number }}
           path: build/Android
-          retention-days: 14
+          retention-days: ${{ github.event.repository.private && 3 || 30 }}
       # After the upload above, so a build the store would refuse can still be tried on a phone.
       - name: What Google Play checks
         run: |
@@ -214,10 +218,12 @@ jobs:
           track: internal
           status: ${{ inputs.play_release || 'draft' }}
 
-  # What was built above, opened on a virtual phone (DECISIONS 161 and 182).
+  # What was built above, opened on a virtual phone (DECISIONS 161 and 182). A private repository pays for its machines, and
+  # this one runs for an hour and a half: there it waits for a push with [phone-test] (README, Going private).
   phone:
     name: Virtual phone
     needs: android
+    if: ${{ !github.event.repository.private }}
     permissions:
       contents: read
       actions: read
@@ -232,8 +238,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: true
+      - name: The game's large files, not the art sources and the documents' pictures
+        run: git lfs pull --exclude "ArtSource/**,docs/**"
       - uses: actions/cache@v4
         with:
           path: Library
@@ -302,13 +308,16 @@ jobs:
         with:
           name: ROOMFIRE-ios-xcode-${{ github.run_number }}
           path: build/iOS
-          retention-days: 3
+          retention-days: ${{ github.event.repository.private && 1 || 3 }}
 
   # The iPhone's file for the App Store, made and checked on every device build, so that errors of the native code show
   # here and not on the owner's Mac (DECISIONS 79 and 217). A run that uploads signs it and sends it to TestFlight.
+  # A Mac costs ten times what the other machines do: a private repository makes the file with store builds only, and for
+  # others on a push with [archive-test].
   ios-archive:
     name: iPhone
     needs: [secrets-check, ios-xcode]
+    if: ${{ !github.event.repository.private || needs.secrets-check.outputs.store == 'true' }}
     permissions:
       contents: read
       actions: read
