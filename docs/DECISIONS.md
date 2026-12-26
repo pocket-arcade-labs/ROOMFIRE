@@ -5357,3 +5357,17 @@ Format: date — decision — why.
      - The dashes of its lines are counted. The first version walked from one dash to the next and stood still for ever just
        before the end of a line in the engine's editor, which works sums out more exactly than a float holds them. The tests
        found it before any build had it; their job now ends after 90 minutes instead of GitHub's six hours.
+
+221. **2026-12-26 — A film of the game, played by the game.** Google Play shows a film before the pictures, and whoever can
+     not install the game yet can watch one. There is no phone here to film with, so the engine plays scenes for the camera
+     (`LongRunTests.AFilm`, only when asked for by name; `film.yml`, a push with `[film]`) and draws them picture by picture.
+     - The cloud's machine draws about two pictures a second. The game's clock goes on by a thirtieth of a second with each of
+       them (`Time.captureDeltaTime`), and the engine hands over exactly the sound of that time (`AudioRenderer`): a shot is
+       seen and heard as if it had been filmed on a fast phone.
+     - Everything in it is the game: its screens with their buttons, weapons, drones, the closing card of its recaps, its
+       music. Nothing is painted in, and nobody is in the picture.
+     - The cuts fall on the beat (`tools/film/cut.py`). The first wall breaks where the whole music comes in, the Breacher
+       steps out where it comes back after its break. -14 LUFS, no peak above -2 dB.
+     - 1920 x 1080 for Google Play. None for Apple yet: its previews have another shape, and no gun may point at a character
+       in them (2.3.8), while this film is mostly shots at drones.
+     - Friends in one room are missing here as in the pictures (219), and for the same reason.

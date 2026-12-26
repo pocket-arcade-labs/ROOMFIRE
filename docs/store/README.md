@@ -75,6 +75,7 @@ virtual room, which is one of the app's own ways to play, with its screens as a 
 | Google Play, phone | [play](screenshots/play), seven, 1920 x 1080 | two to eight; Google only recommends games with three or more at 16:9 and this size ([rule](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en)) |
 | Google Play, phones that fold | [play/folding](screenshots/play/folding), six: unfolded to a square 2106 x 2106 and to 4:3 2688 x 2016, and the outer screen 2016 x 1260 | asked for from April 2027, at least three ([games](https://developer.android.com/blog/posts/elevating-game-quality-foldables-large-screens-google-play)) |
 | Google Play, feature graphic | [feature-graphic.png](feature-graphic.png), 1024 x 500 | needed |
+| Google Play, film | [film.mp4](film.mp4), 29 seconds, 1920 x 1080 | not needed, see below |
 | Google Play, icon | [AppIcon_Android_Legacy.png](../../Assets/Roomfire/Art/AppIcon/AppIcon_Android_Legacy.png), 512 x 512 | needed |
 
 The numbers in the names are the order. Keep the two stores' sets apart: Google's has shots at drones, Apple's does not.
@@ -85,6 +86,21 @@ aims at them.
 
 A push with `[tests LongRunTests.ForTheStores]` in its message takes the whole set anew, for when the game looks
 different. The pictures are in that run's log: `python3 tools/ui/fetch_snapshots.py --log FILE --out FOLDER`.
+
+### The film
+[film.mp4](film.mp4) shows the six weapons, walls breaking open, three kinds of drones and the biggest one taken apart, in
+29 seconds with the game's own sound and music. The game played it itself, in its virtual room, like the pictures.
+
+- **Google Play** takes the address of one YouTube video, not of a channel or a list, and not a short link. The video is
+  the owner's own, other pages may show it, and it carries no ads
+  ([rule](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en)).
+- **App Store:** none yet. A preview there has another shape, 1920 x 886
+  ([sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/app-preview-specifications)), and
+  as in the pictures no gun is pointed at a character. This film is mostly shots at drones.
+- **To make it anew,** push with `[film]` in the message. The game plays thirteen scenes, which takes about an hour, and
+  they lie in a draft release `film-<number>`. `python3 tools/film/cut.py --scenes FOLDER --out docs/store/film.mp4` cuts
+  them on the beat of the music. Look at the scenes first and choose the first picture of each at the top of that script:
+  drones never come the same way twice.
 
 ## 7. Going public
 - [ ] Every line of the play-test lists has passed on real phones.
