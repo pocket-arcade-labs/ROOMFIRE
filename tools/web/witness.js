@@ -23,11 +23,6 @@ const count = () => { seen.frames++; requestAnimationFrame(count); };
 count();
 
 const P = WebGL2RenderingContext.prototype, held = new WeakMap(), bound = {};
-if (self.without) { // something that the browser can do and the game shall not find
-  const { getExtension, getSupportedExtensions } = P;
-  P.getExtension = function (name) { return name.includes(without) ? null : getExtension.call(this, name); };
-  P.getSupportedExtensions = function () { return getSupportedExtensions.call(this).filter(name => !name.includes(without)); };
-}
 // What the game keeps in the graphics chip's memory, and the last things it asked of it: for when the phone takes the picture away.
 const graphics = seen.graphics = { textures: 0, targets: 0, buffers: 0, programs: 0, large: [], last: [] };
 const MB = n => Math.round(n / 1e6);
