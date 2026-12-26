@@ -33,8 +33,13 @@ Settings > Secrets and variables > Actions, in this repository:
 | `IOS_TEAM_ID` | the ten characters under Membership |
 | `APPSTORE_CONNECT_KEY_ID`, `APPSTORE_CONNECT_ISSUER_ID`, `APPSTORE_CONNECT_KEY_P8` | an App Store Connect API key (Users and Access > Integrations > Team Keys) with the access *Admin*, and the whole text of its .p8 file. Apple lets it be downloaded once. The game is signed with it, and keys with less access were [refused](https://developer.apple.com/forums/thread/698117) that |
 
-The upload key is made on any computer with Java. It asks for one password, which goes into both `…_PASS` secrets;
-`ANDROID_KEYALIAS_NAME` is then `upload`, and the second line gives the text for `ANDROID_KEYSTORE_BASE64`:
+Apple shows no Team Keys the first time: the owner of the account presses *Request Access* there once
+([how](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api)).
+
+The upload key is made on any computer with Java, or without installing anything in Google's
+[Cloud Shell](https://shell.cloud.google.com/?show=terminal), which has Java and costs nothing. It asks for one password,
+which goes into both `…_PASS` secrets; `ANDROID_KEYALIAS_NAME` is then `upload`, and the second line gives the text for
+`ANDROID_KEYSTORE_BASE64`:
 
 ```
 keytool -genkeypair -keystore upload.keystore -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=ROOMFIRE"
