@@ -76,6 +76,8 @@ class Page(http.server.SimpleHTTPRequestHandler):
             answers.put((int(what), said))
         else:
             told.append((what, said))
+            if what == "lost":
+                note(f"the picture was taken away: {said}")
             print(f"  [{what}] {said[:600]}", flush=True)
         self.reply("")
 
@@ -94,6 +96,11 @@ def ask(js, most=60):
         if of == number:
             return json.loads(said)
     raise Failed(f"the page does not answer in {most} s: {js}")
+
+
+def note(text):
+    """A line of the log that is kept with the run as well: GitHub loses a log now and then."""
+    print(f"::notice::{text[:900]}", flush=True)
 
 
 def until(js, most):
@@ -115,10 +122,19 @@ class Glass:
         self.w, self.h = (short, long) if upright else (long, short)
         self.wide, self.high = ask("(c => [c.clientWidth, c.clientHeight])(document.getElementById('game'))")
         # Where the page begins under Safari's bars, only a finger tells. In the middle of the top it presses nothing.
-        ask("seen.at = [], 0")
-        self.finger.do("press", 0.5, 0.3, 0.1)
-        at = ask("seen.at")
-        if not at:
+        for again in range(3):
+            ask("seen.at = [], 0")
+            self.finger.do("press", 0.5, 0.3, 0.1)
+            t0 = time.time()
+            while not (at := ask("seen.at")) and time.time() - t0 < 10:  # a busy Mac brings it late
+                time.sleep(0.5)
+            if at:
+                break
+            print("no finger is felt; the page is", ask("[innerWidth, innerHeight, screen.orientation?.type, document.hidden, "
+                  "document.getElementById('front').hidden]"), flush=True)
+            iphone.picture(f"phone_no_finger_{again}")
+            what_is_there(iphone)
+        else:
             raise Failed("the page feels no finger")
         self.left, self.top = 0.5 * self.w - at[0][0], 0.3 * self.h - at[0][1]
         self.unit = scale(self.wide, self.high)
@@ -163,7 +179,7 @@ def memory(when):
     processes, one with the page and the game in it, one that draws for it."""
     said = subprocess.run(["ps", "-axo", "rss=,comm="], stdout=subprocess.PIPE).stdout.decode("utf-8", "replace")
     big = [(int(line.split()[0]) // 1024, line.split("/")[-1]) for line in said.splitlines() if "WebKit" in line]
-    print(f"memory {when}: " + ", ".join(f"{name} {mb} MB" for mb, name in sorted(big, reverse=True)[:3]), flush=True)
+    note(f"memory {when}: " + ", ".join(f"{name} {mb} MB" for mb, name in sorted(big, reverse=True)[:3]))
 
 
 def plays(iphone, when):
@@ -176,6 +192,8 @@ def plays(iphone, when):
     said = subprocess.run(since, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300).stdout.decode("utf-8", "replace")
     telling = re.compile(r"webgl|GraphicsContextGL|GPU ?Process|GPUProcess|Metal|MTL|IOGPU|ANGLE|context.?lost|crash|terminat|exceeded|memory", re.I)
     lines = [line[:330] for line in said.splitlines() if telling.search(line)]
+    for line in [line for line in lines if re.search(r"crash|terminat|lost|exceeded", line, re.I)][:3]:
+        note(line)
     print(f"== the phone's log of the last minutes, {len(lines)} telling lines of {len(said.splitlines())}", flush=True)
     for line in lines[-140:]:
         print(line, flush=True)
@@ -202,7 +220,7 @@ def thumbs(iphone, glass, name):
     """In Cam mode: the left one walks, the right one turns, both at once, and FIRE is held."""
     iphone.picture(f"phone_{name}_cam")
     plays(iphone, f"in Cam mode, {name}")
-    print(f"{pace():.0f} pictures a second", flush=True)
+    fast = pace()
     glass.drag((350, -340, "left"), (350, -560, "left"))
     iphone.picture(f"phone_{name}_walked")
     glass.drag((200, 330), (520, 330), 0.1)
@@ -220,7 +238,7 @@ def thumbs(iphone, glass, name):
     iphone.picture(f"phone_{name}_fires")
     hold.join()
     shots, sound = ask("seen.sounds") - before, ask("seen.sound?.state ?? 'none'")
-    print(f"{name}: at most {most} fingers at once; {shots} sounds while FIRE was held; the sound is {sound}", flush=True)
+    note(f"{name}: {fast:.0f} pictures a second; at most {most} fingers at once; {shots} sounds while FIRE was held; the sound is {sound}")
     return [text for text, bad in ((f"{name}: only {most} finger at once", most < 2), (f"{name}: FIRE is not heard", shots < 10),
                                    (f"{name}: the sound is {sound}", sound != "running")) if bad]
 
