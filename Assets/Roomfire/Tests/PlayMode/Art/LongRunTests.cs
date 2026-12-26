@@ -22,14 +22,14 @@ namespace Roomfire.Tests.Art
     {
         /// <summary>With nobody hit for this long in a wave, something keeps its last drones from being shot (s).</summary>
         private const float Stuck = 90f;
-        private const float Step = 1f / 30f;
+        private const float Step = 1f / 20f;
 
         /// <summary>Who plays.</summary>
         private sealed class Player
         {
             public string Name;
-            /// <summary>The thumb does what the eye saw this long ago (s), errs by so much, and swipes at most so fast (degrees a second).</summary>
-            public float Late, Tremble, Swipe;
+            /// <summary>So long until the thumb answers (s), how firmly it closes in (1/s), how far beside the drone it wanders (degrees), and its fastest swipe (degrees a second).</summary>
+            public float Late, Firm, Slips, Swipe;
             /// <summary>So long until a new drone is noticed (s).</summary>
             public float Notice;
             /// <summary>How much they step aside: 0 stands still, 1 keeps moving.</summary>
@@ -37,27 +37,26 @@ namespace Roomfire.Tests.Art
         }
 
         private static readonly Player
-            Beginner = new Player { Name = "beginner", Late = 0.32f, Tremble = 2.2f, Swipe = 150f, Notice = 0.9f, Moves = 0f },
-            Ordinary = new Player { Name = "ordinary", Late = 0.25f, Tremble = 1.4f, Swipe = 220f, Notice = 0.5f, Moves = 0.5f },
-            Good = new Player { Name = "good", Late = 0.2f, Tremble = 0.9f, Swipe = 320f, Notice = 0.3f, Moves = 1f };
+            Beginner = new Player { Name = "beginner", Late = 0.35f, Firm = 3.5f, Slips = 7f, Swipe = 150f, Notice = 0.9f, Moves = 0f },
+            Ordinary = new Player { Name = "ordinary", Late = 0.25f, Firm = 5f, Slips = 4.5f, Swipe = 220f, Notice = 0.5f, Moves = 0.5f },
+            Good = new Player { Name = "good", Late = 0.2f, Firm = 7f, Slips = 2.5f, Swipe = 320f, Notice = 0.3f, Moves = 1f };
 
         protected override int Coarse => 40;
 
         private PveRun _run;
         private Enemy[] _drones;
         private readonly Dictionary<Enemy, float> _since = new Dictionary<Enemy, float>();
-        private readonly Queue<Vector2> _saw = new Queue<Vector2>();
         private readonly HashSet<string> _taken = new HashSet<string>();
         private readonly List<string> _missing = new List<string>();
         private Enemy _target;
-        private Vector2 _slip;
+        private Vector2 _slip, _way, _goes;
         private Vector3 _pace;
-        private float _side = 1f, _flip, _fireUntil, _emptySince, _tapped;
+        private float _side = 1f, _flip, _fireUntil, _emptySince, _tapped, _from;
         private bool _fires;
 
-        [UnityTest, Timeout(900000)] public IEnumerator ABeginner() { yield return Run(Beginner, 6); }
-        [UnityTest, Timeout(900000)] public IEnumerator AnOrdinaryPlayer() { yield return Run(Ordinary, 8); }
-        [UnityTest, Timeout(900000)] public IEnumerator AGoodPlayer() { yield return Run(Good, 12); }
+        [UnityTest, Timeout(900000)] public IEnumerator ABeginner() { yield return Run(Beginner, 3); }
+        [UnityTest, Timeout(900000)] public IEnumerator AnOrdinaryPlayer() { yield return Run(Ordinary, 6); }
+        [UnityTest, Timeout(900000)] public IEnumerator AGoodPlayer() { yield return Run(Good, 10); }
 
         [UnityTest, Timeout(900000)]
         public IEnumerator EveryWeapon()
@@ -86,20 +85,19 @@ namespace Roomfire.Tests.Art
             Random.InitState(7);
             Photographed();
             yield return Accept(false);
-            var look = Eye.GetComponent<EditorLookCamera>();
-            look.enabled = true;
+            Menu.State.AimHelp = false; // how well they aim is said by the player, as with a phone that is itself the sight
+            Eye.GetComponent<EditorLookCamera>().enabled = true;
             yield return Press(Labelled("home.pve"), "DEFEND THE ROOM");
             yield return InPlay();
             yield return Until(() => _root.Pve.IsPlaying && !_root.Rehearsal.Running, 30f, "the run does not start");
             _run = (PveRun)typeof(PveDirector).GetField("_run", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_root.Pve);
             _drones = _root.Pve.GetComponentsInChildren<Enemy>(true);
             _since.Clear();
-            _saw.Clear();
             _taken.Clear();
             _missing.Clear();
             _target = null;
             _pace = Vector3.zero;
-            _slip = Vector2.zero;
+            _slip = _goes = Vector2.zero;
             _fires = false;
             Time.captureDeltaTime = Step;
         }
@@ -228,31 +226,31 @@ namespace Roomfire.Tests.Art
                 soonest = due;
                 best = e;
             }
+            bool other = _target != best;
             _target = best;
 
-            // The eye: how far the crosshair is from it. The thumb follows what was seen a moment ago, and slips.
-            Vector2 off = Vector2.zero;
-            float half = 0f, far = 0f;
+            // The thumb goes to where the drone is and along with it, as far as the eye has got its way, and wanders beside it.
+            float keeps = Mathf.Exp(-dt / 0.35f);
+            _slip = _slip * keeps + new Vector2(Normal(), Normal()) * Mathf.Sqrt(1f - keeps * keeps);
             if (_target != null)
             {
-                Vector3 way = _target.transform.position - Eye.position;
-                far = way.magnitude;
-                half = AimHelp.Half(_target.Radius, far);
-                Vector3 to = Quaternion.LookRotation(way).eulerAngles, now = Eye.eulerAngles;
-                off = new Vector2(Mathf.DeltaAngle(now.y, to.y), Mathf.DeltaAngle(now.x, to.x));
-            }
-            _saw.Enqueue(off);
-            Vector2 seen = _saw.Peek();
-            while (_saw.Count > Mathf.RoundToInt(who.Late / dt)) seen = _saw.Dequeue();
-            float keeps = Mathf.Exp(-dt / 0.23f);
-            _slip = _slip * keeps + new Vector2(Normal(), Normal()) * Mathf.Sqrt(1f - keeps * keeps);
-            Vector2 thumb = seen * 3.2f;
-            if (_target != null) thumb += _slip * (who.Tremble * 0.9f * (3f + 0.25f * thumb.magnitude));
-            thumb = Vector2.ClampMagnitude(thumb, who.Swipe);
-            _root.Rig.Look.Turn(thumb * dt / 0.11f);
+                Vector3 to = _target.transform.position - Eye.position, now = Eye.eulerAngles;
+                Vector3 angles = Quaternion.LookRotation(to).eulerAngles;
+                if (other)
+                {
+                    _way = angles;
+                    _goes = Vector2.zero;
+                    _from = Time.time + who.Late;
+                }
+                Vector2 went = new Vector2(Mathf.DeltaAngle(_way.y, angles.y), Mathf.DeltaAngle(_way.x, angles.x)) / dt;
+                _way = angles;
+                _goes = Vector2.Lerp(_goes, Vector2.ClampMagnitude(went, who.Swipe), 1f - Mathf.Exp(-dt / who.Late));
+                var off = new Vector2(Mathf.DeltaAngle(now.y, angles.y), Mathf.DeltaAngle(now.x, angles.x));
+                if (Time.time >= _from) _root.Rig.Look.Turn(Vector2.ClampMagnitude((off + _slip * who.Slips) * who.Firm + _goes, who.Swipe) * dt / 0.11f);
 
-            // FIRE while the crosshair seems to be on it, and a little longer.
-            if (_target != null && seen.magnitude < half + 1.5f) _fireUntil = Time.time + 0.15f;
+                // FIRE while the crosshair seems to be on it, and a little longer.
+                if (Vector3.Angle(Eye.forward, to) < AimHelp.Half(_target.Radius, to.magnitude) + 2f) _fireUntil = Time.time + 0.2f;
+            }
             bool fire = Time.time < _fireUntil && !Gun.IsReloading && Gun.AmmoInMag > 0;
             if (Gun.Stats.FireMode != FireMode.Auto) // a finger that taps
             {
@@ -275,7 +273,7 @@ namespace Roomfire.Tests.Art
                 if (!e.IsAlive) continue;
                 Vector3 from = Flat(Eye.position - e.transform.position);
                 if (e.Kind == EnemyKind.Warden) step += Flat(Eye.right).normalized * (_side * 0.5f);
-                else if (e.Kind == EnemyKind.Breacher && from.magnitude < 2f) step += from.normalized + Flat(Eye.right).normalized * _side;
+                else if (from.magnitude < (e.Kind == EnemyKind.Breacher ? 2f : 1.3f)) step += from.normalized + Flat(Eye.right).normalized * (_side * 0.5f);
             }
             step = Vector3.ClampMagnitude(step, 1f) * who.Moves - Flat(Eye.localPosition) * (0.25f * who.Moves);
             _pace = Vector3.Lerp(_pace, Vector3.ClampMagnitude(step, 1f) * 1.9f, 1f - Mathf.Exp(-14f * dt));
