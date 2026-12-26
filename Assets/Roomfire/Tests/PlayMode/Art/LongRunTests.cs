@@ -44,21 +44,29 @@ namespace Roomfire.Tests.Art
             Ordinary = new Player { Name = "ordinary", Late = 0.25f, Firm = 5f, Slips = 4.5f, Swipe = 220f, Notice = 0.5f, Moves = 0.5f },
             Good = new Player { Name = "good", Late = 0.2f, Firm = 7f, Slips = 2.5f, Swipe = 320f, Notice = 0.3f, Moves = 1f };
 
+        /// <summary>What a picture may cost a phone; measured in the built game: half of them 51 draws, the dearest about 90.</summary>
+        private const int MostDraws = 160;
+        private const float MostCover = 8f;
+
         protected override int Coarse => 40;
 
         private PveRun _run;
         private Enemy[] _drones;
         private readonly Dictionary<Enemy, float> _since = new Dictionary<Enemy, float>();
         private readonly HashSet<string> _taken = new HashSet<string>();
-        private readonly List<string> _missing = new List<string>();
+        private readonly List<string> _missing = new List<string>(), _dear = new List<string>();
         private Enemy _target;
         private Vector2 _slip, _way, _goes;
         private Vector3 _pace;
         private float _side = 1f, _flip, _fireUntil, _emptySince, _tapped, _from;
         private bool _fires;
-        private int _draws, _passes, _triangles, _shadows;
-        private string _dearest;
+        private Vector3Int _cost; // draws, triangles, shadow casters
+        private readonly Vector3Int[] _three = new Vector3Int[3];
         private readonly List<int> _each = new List<int>();
+        private int _turn;
+        private float _cover;
+        private ParticleSystem[] _clouds;
+        private readonly ParticleSystem.Particle[] _puffs = new ParticleSystem.Particle[256];
 
         [UnityTest, Timeout(900000)]
         public IEnumerator LaterWaves()
@@ -228,6 +236,7 @@ namespace Roomfire.Tests.Art
             _since.Clear();
             _taken.Clear();
             _missing.Clear();
+            _dear.Clear();
             _target = null;
             _pace = Vector3.zero;
             _slip = _goes = Vector2.zero;
@@ -242,6 +251,7 @@ namespace Roomfire.Tests.Art
             yield return LeaveByMenu();
             NoFaults();
             Assert.IsEmpty(_missing, "drones went without being shot");
+            Assert.IsEmpty(_dear, "too much for a phone to draw");
         }
 
         /// <summary>From the break before a wave to the end of the wave.</summary>
@@ -258,9 +268,11 @@ namespace Roomfire.Tests.Art
             }
             Gun.Fired += Shot;
             double began = Time.realtimeSinceStartupAsDouble;
-            _draws = _passes = _triangles = _shadows = 0;
-            _dearest = "";
+            _cost = Vector3Int.zero;
+            _cover = 0f;
             _each.Clear();
+            _clouds = System.Array.FindAll(Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None),
+                                           c => c.GetComponent<ParticleSystemRenderer>().renderMode != ParticleSystemRenderMode.Mesh);
             bool on = _run.Phase == PvePhase.Wave;
             int wave = on ? _run.Wave : _run.Wave + 1;
             while (!on || _run.Phase == PvePhase.Wave)
@@ -309,43 +321,50 @@ namespace Roomfire.Tests.Art
                       WaveRules.EnemyCount(wave) + " shot, " + most + " at once, lost " + lost.ToString("0") + " HP, least " + least.ToString("0") + ", down " + downs + " times, " +
                       shots + " shots, " + (shots > 0 ? 100 * hits / shots : 0) + " % on a drone" +
                       (outside > 0 ? ", BEHIND A WALL in " + outside + " pictures, up to " + farthest.ToString("0.00") + " m" : "") +
-                      "; a picture took " + ((Time.realtimeSinceStartupAsDouble - began) * 1000.0 / Mathf.Max(1, frames)).ToString("0.0") + " ms, at most " +
-                      _draws + " draws, " + _passes + " passes, " + _triangles / 1000 + "k triangles, " + _shadows + " cast a shadow; the dearest: " + _dearest);
+                      "; a picture took " + ((Time.realtimeSinceStartupAsDouble - began) * 1000.0 / Mathf.Max(1, frames)).ToString("0.0") + " ms");
             _each.Sort();
             if (_each.Count > 0)
-                Debug.Log("[draws] wave " + wave + ": half of the pictures up to " + _each[_each.Count / 2] + " draws, nine of ten up to " + _each[_each.Count * 9 / 10] + ", 99 of 100 up to " +
-                          _each[_each.Count * 99 / 100] + ", of " + _each.Count);
+                Debug.Log("[draws] wave " + wave + ": half of the pictures up to " + _each[_each.Count / 2] + " draws, nine of ten up to " + _each[_each.Count * 9 / 10] + ", the most " + _cost.x + "; up to " +
+                          _cost.y / 1000 + "k triangles, " + _cost.z + " cast a shadow; dust and smoke fill the glass up to " + _cover.ToString("0.0") + " times over");
+            if (_cost.x > MostDraws) _dear.Add(_cost.x + " draws in wave " + wave);
+            if (_cover > MostCover) _dear.Add("clouds " + _cover.ToString("0.0") + " times over the glass in wave " + wave);
             if (_run.Kills - kills != WaveRules.EnemyCount(wave)) _missing.Add("wave " + wave);
         }
 
-        /// <summary>What the picture just drawn cost, and for the dearest one of a wave, what it was made of.</summary>
+        /// <summary>
+        /// What the picture just drawn cost. The engine counts what its own editor's windows draw as well, in about every
+        /// second picture: the cheapest of three in a row is the game's own.
+        /// </summary>
         private void Weigh()
         {
 #if UNITY_EDITOR
-            _each.Add(UnityEditor.UnityStats.drawCalls);
-            _passes = Mathf.Max(_passes, UnityEditor.UnityStats.setPassCalls);
-            _triangles = Mathf.Max(_triangles, UnityEditor.UnityStats.triangles);
-            _shadows = Mathf.Max(_shadows, UnityEditor.UnityStats.shadowCasters);
-            int draws = UnityEditor.UnityStats.drawCalls;
-            if (draws <= _draws * 1.05f) return;
-            _draws = draws;
-            var parts = new SortedDictionary<string, Vector3Int>();
-            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
-            {
-                if (!r.enabled || !r.isVisible) continue;
-                string of = r.GetComponentInParent<Enemy>() != null ? "drones" : r.GetComponentInParent<WallBreach>() != null ? "holes" :
-                            r.GetComponentInParent<DebrisField>() != null ? "pieces" : r.gameObject.layer == Layers.ViewModel ? "weapon" :
-                            r.transform.parent != null ? r.transform.parent.name : r.name;
-                var mesh = r is SkinnedMeshRenderer skin ? skin.sharedMesh : r.TryGetComponent(out MeshFilter filter) ? filter.sharedMesh : null;
-                long corners = 0;
-                for (int i = 0; mesh != null && i < mesh.subMeshCount; i++) corners += mesh.GetIndexCount(i);
-                parts.TryGetValue(of, out Vector3Int sum);
-                parts[of] = sum + new Vector3Int(r.sharedMaterials.Length, (int)(corners / 3), r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off ? 0 : 1);
-            }
-            var say = new StringBuilder();
-            foreach (var part in parts) say.Append(part.Key).Append(' ').Append(part.Value.x).Append(" (").Append(part.Value.y).Append(" triangles, ").Append(part.Value.z).Append(" shadows), ");
-            _dearest = say.ToString();
+            _three[_turn++ % 3] = new Vector3Int(UnityEditor.UnityStats.drawCalls, UnityEditor.UnityStats.triangles, UnityEditor.UnityStats.shadowCasters);
+            Vector3Int own = Vector3Int.Min(_three[0], Vector3Int.Min(_three[1], _three[2]));
+            _cost = Vector3Int.Max(_cost, own);
+            _each.Add(own.x);
 #endif
+            _cover = Mathf.Max(_cover, Covered());
+        }
+
+        /// <summary>How many times over the see-through pictures (dust, smoke, sparks) fill the glass: a phone's graphics chip pays for each layer.</summary>
+        private float Covered()
+        {
+            var cam = _root.Rig.WorldCamera;
+            float high = 2f * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad), all = 0f;
+            foreach (var cloud in _clouds)
+            {
+                if (cloud == null || cloud.particleCount == 0) continue;
+                float most = cloud.GetComponent<ParticleSystemRenderer>().maxParticleSize;
+                int n = cloud.GetParticles(_puffs);
+                for (int i = 0; i < n; i++)
+                {
+                    Vector3 at = cam.WorldToViewportPoint(_puffs[i].position);
+                    if (at.z <= cam.nearClipPlane) continue;
+                    float tall = Mathf.Min(_puffs[i].GetCurrentSize(cloud) / (at.z * high), most) * 0.5f, wide = tall / cam.aspect;
+                    all += Mathf.Max(0f, Mathf.Min(1f, at.x + wide) - Mathf.Max(0f, at.x - wide)) * Mathf.Max(0f, Mathf.Min(1f, at.y + tall) - Mathf.Max(0f, at.y - tall));
+                }
+            }
+            return all;
         }
 
         /// <summary>How far behind the nearest wall a place is (m); less than nothing for one in the room.</summary>
