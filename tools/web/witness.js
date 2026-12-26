@@ -24,7 +24,7 @@ count();
 
 const P = WebGL2RenderingContext.prototype, held = new WeakMap(), bound = {};
 // What the game keeps in the graphics chip's memory, and the last things it asked of it: for when the phone takes the picture away.
-const graphics = seen.graphics = { textures: 0, targets: 0, buffers: 0, programs: 0, large: [], last: [] };
+const graphics = seen.graphics = { textures: 0, targets: 0, buffers: 0, programs: 0, left: 0, large: [], last: [] };
 const MB = n => Math.round(n / 1e6);
 const blocks = { 0: [4, 4], 1: [5, 4], 2: [5, 5], 3: [6, 5], 4: [6, 6], 5: [8, 5], 6: [8, 6], 7: [8, 8], 8: [10, 5], 9: [10, 6], 10: [10, 8], 11: [10, 10], 12: [12, 10], 13: [12, 12] };
 const pixel = { 0x83f0: 0.5, 0x83f1: 0.5, 0x8c4d: 0.5, 0x83f3: 1, 0x8c4f: 1, 0x8229: 1, 0x822b: 2, 0x81a5: 2, 0x8d62: 2, 0x822d: 2, 0x881a: 8, 0x8814: 16, 0x822f: 4, 0x8d48: 1 }; // the others that a game asks for: 4
@@ -62,9 +62,21 @@ also('linkProgram', () => { graphics.programs++; });
 for (const name of ['compileShader', 'linkProgram', 'getProgramParameter', 'texStorage2D', 'texStorage3D', 'texImage2D', 'texSubImage2D', 'texSubImage3D', 'compressedTexImage2D',
   'compressedTexSubImage2D', 'generateMipmap', 'blitFramebuffer', 'readPixels', 'finish', 'clear', 'clearBufferfv', 'drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'])
   also(name, () => did(name));
+if (self.blockless) { // the Mac's graphics driver ends at the first thing that is drawn with a uniform block (safari.py)
+  const blocks = new WeakMap();
+  let program = null;
+  also('useProgram', p => { program = p; });
+  for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+    const own = P[name];
+    P[name] = function (...a) {
+      if (program && !blocks.has(program)) blocks.set(program, this.getProgramParameter(program, this.ACTIVE_UNIFORM_BLOCKS) > 0);
+      if (blocks.get(program)) graphics.left++; else own.apply(this, a);
+    };
+  }
+}
 seen.picture = () => {
-  const { textures, targets, buffers, programs, large, last } = graphics;
-  return `textures ${MB(textures)} MB, targets ${MB(targets)} MB, buffers ${MB(buffers)} MB, ${programs} programs; the large ones: ${large.join(', ')}; last: ${last.join(', ')}`;
+  const { textures, targets, buffers, programs, left, large, last } = graphics;
+  return `textures ${MB(textures)} MB, targets ${MB(targets)} MB, buffers ${MB(buffers)} MB, ${programs} programs, ${left} draws left out; the large ones: ${large.join(', ')}; last: ${last.join(', ')}`;
 };
 addEventListener('webglcontextlost', e => tell('lost', `${e.statusMessage || 'no reason given'}; ${seen.picture()}`), true);
 

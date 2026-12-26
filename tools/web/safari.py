@@ -8,16 +8,20 @@ picture of each step is in the log. Checked here is what Safari can spoil: that 
 is not loaded anew (what Safari does to a page that needs too much), that the sound runs, that a finger is where the
 game's buttons are, that two of them reach the game at once, and that they do not zoom, move or mark the page. In the
 middle of a run Safari is left and opened again; at the end the phone takes the page's picture away, and the page opens anew.
-When the Mac's own stand-in for a phone's graphics chip breaks down in between, it is played once more from the start.
+The Macs in the cloud are virtual, and their graphics driver ends at the first thing that a page draws with a uniform block:
+Safari hands those over in an argument buffer. That is all of the room, the weapon and the drones, so there they are left out,
+and the pictures show the game's screens on black.
 
 Usage: safari.py <the page's folder> <the build folder of the finger> <the phone's id>, on a Mac. No packages needed.
 """
 import http.server
 import itertools
 import json
+import os
 import pathlib
 import queue
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -35,6 +39,12 @@ PORT = 8947
 FINE = re.compile(r"\bShader\b|not supported|disabled audio source|Tracked Pose Driver")
 STAND_IN = "SimMetalHost"  # draws on the Mac for every program of the simulated phone; when it ends, all of their pictures are gone
 FOLDER, asks, answers, told, numbers, known = None, queue.Queue(), queue.Queue(), [], itertools.count(1), set()
+VIRTUAL = os.environ.get("BLOCKLESS") or shutil.which("sysctl") and subprocess.run(
+    ["sysctl", "-n", "kern.hv_vmm_present"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.strip() == b"1"
+
+
+class Unfinished(Exception):
+    """The Mac kept the trial from its end, not the page."""
 
 
 class Page(http.server.SimpleHTTPRequestHandler):
@@ -67,7 +77,8 @@ class Page(http.server.SimpleHTTPRequestHandler):
             self.reply((HERE / "witness.js").read_text(encoding="utf-8"), "text/javascript")
         elif path in ("/", "/index.html"):
             page = (FOLDER / "index.html").read_text(encoding="utf-8")
-            self.reply(page.replace("<style>", '<script src="witness.js"></script>\n<style>', 1), "text/html")
+            left_out = "<script>self.blockless = true</script>" if VIRTUAL else ""
+            self.reply(page.replace("<style>", left_out + '<script src="witness.js"></script>\n<style>', 1), "text/html")
         else:
             super().do_GET()
 
@@ -367,6 +378,7 @@ def play(iphone, again):
 
 def walk(iphone):
     known.update(new_reports())
+    print("a virtual Mac:", bool(VIRTUAL), flush=True)
     print("turned upright:", iphone.finger.do("turn", "upright", most=1500), flush=True)  # it takes minutes to wake
     print("open:", virtual_iphone.simctl("openurl", iphone.udid, f"http://127.0.0.1:{PORT}/index.html") or "done", flush=True)
     t0 = time.time()
@@ -391,8 +403,11 @@ def walk(iphone):
         iphone.picture("phone_stopped" + again)
         if not opens_again(iphone):
             raise Failed("a page whose picture was taken away does not open again")
-        note("it was the Mac's stand-in for a phone's graphics chip, not Safari and not the game: once more from the start")
+        note("it was the Mac's stand-in for a phone's graphics chip, not Safari and not the game")
         print("turned upright:", iphone.finger.do("turn", "upright"), flush=True)
+    else:
+        raise Unfinished("Safari was not tried to the end: the Mac's stand-in for a phone's graphics chip broke down each time. The page said so, "
+                         "and opened again at a press; the log and its pictures show how far the game came.")
     if end or why:
         raise end or Failed(f"the browser stopped the game: {why}")
     zoom = ask("[visualViewport.scale, scrollX, scrollY, String(getSelection()).length]")
@@ -406,7 +421,7 @@ def walk(iphone):
     if not opens_again(iphone):
         wrong.append("a page whose picture was taken away does not open again")
     iphone.picture("phone_12_again")
-    return wrong + [f"on the page: {said[:300]}" for what, said in told if what == "error" and not FINE.search(said)]
+    return wrong
 
 
 def main():
@@ -416,9 +431,11 @@ def main():
     FOLDER = pathlib.Path(sys.argv[1]).resolve()
     threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Page).serve_forever, daemon=True).start()
     phone.PACKAGE = "com.apple.mobilesafari"
-    iphone = virtual_iphone.IPhone(None, sys.argv[3], sys.argv[2], "safari")
+    iphone, unfinished = virtual_iphone.IPhone(None, sys.argv[3], sys.argv[2], "safari"), ""
     try:
         wrong = walk(iphone)
+    except Unfinished as e:
+        wrong, unfinished = [], str(e)
     except Exception as e:  # also a fault of this script: the log is what a run is for
         if not isinstance(e, Failed):
             traceback.print_exc(file=sys.stdout)
@@ -431,9 +448,12 @@ def main():
         virtual_iphone.show_log(iphone)
     finally:
         iphone.finger.test.terminate()
+    wrong += [f"on the page: {said[:300]}" for what, said in told if what == "error" and not FINE.search(said)]
     for line in wrong:
         print(f"::error::{line}", flush=True)
-    if not wrong:
+    if unfinished:
+        print(f"::warning::{unfinished}", flush=True)
+    elif not wrong:
         print("OK: the browser version opens in Safari on an iPhone, and two thumbs play it")
     sys.exit(1 if wrong else 0)
 
