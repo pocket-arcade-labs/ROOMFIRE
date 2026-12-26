@@ -61,21 +61,37 @@ Every run looks at the keys first and says within a minute which of them is not 
 - [ ] Fill in the forms from [forms.md](forms.md).
 
 ## 6. Pictures for the store
-Taken on a phone, in the game, in a real room. Everyone in them has agreed; none are renders.
+A first set is here, so the store pages can be filled in on the first day. The game took these pictures itself, in its
+virtual room, which is one of the app's own ways to play, with its screens as a phone shows them. Nothing was painted in.
 
-| Store | Needed |
-|---|---|
-| App Store | iPhone 6.9": 2868 x 1320. None for iPad: the app is for iPhone only ([sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)) |
-| Google Play | at least two phone screenshots, 16:9, 1920 x 1080 or more; a feature graphic 1024 x 500; the icon 512 x 512 |
+| For | Here | The rule |
+|---|---|---|
+| App Store | [appstore](screenshots/appstore), five, 2868 x 1320 (iPhone 6.9"). None for iPad: the app is for iPhone only | one to ten ([sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)); they show the game being played, and fit ages 4 and up whatever the game's own rating is, so no gun is pointed at a character ([2.3.3 and 2.3.8](https://developer.apple.com/app-store/review/guidelines/)) |
+| Google Play, phone | [play](screenshots/play), seven, 1920 x 1080 | two to eight; Google only recommends games with three or more at 16:9 and this size ([rule](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en)) |
+| Google Play, phones that fold | [play/folding](screenshots/play/folding), six: unfolded to a square 2106 x 2106 and to 4:3 2688 x 2016, and the outer screen 2016 x 1260 | asked for from April 2027, at least three ([games](https://developer.android.com/blog/posts/elevating-game-quality-foldables-large-screens-google-play)) |
+| Google Play, feature graphic | [feature-graphic.png](feature-graphic.png), 1024 x 500 | needed |
+| Google Play, icon | [AppIcon_Android_Legacy.png](../../Assets/Roomfire/Art/AppIcon/AppIcon_Android_Legacy.png), 512 x 512 | needed |
 
-Two of these are here already. The feature graphic is [feature-graphic.png](feature-graphic.png): the logo beside a
-picture the engine drew of drones coming through a wall; one from a real room can take its place later. The icon is
-[AppIcon_Android_Legacy.png](../../Assets/Roomfire/Art/AppIcon/AppIcon_Android_Legacy.png).
+The numbers in the names are the order. Keep the two stores' sets apart: Google's has shots at drones, Apple's does not.
 
-A good set: a friend across the room with the arrow over their head; a drone climbing out of the wall; the
-rifle up close; the seven modes; the results with the recap.
+What they lack is the game's best side, friends in one real room. Those pictures come from phones, and everyone in them
+has agreed: a friend across the room with the arrow over their head, the results with the recap. In Apple's set nobody
+aims at them.
+
+A push with `[tests LongRunTests.ForTheStores]` in its message takes the whole set anew, for when the game looks
+different. The pictures are in that run's log: `python3 tools/ui/fetch_snapshots.py --log FILE --out FOLDER`.
 
 ## 7. Going public
 - [ ] Every line of the play-test lists has passed on real phones.
 - [ ] The music of the recap and all art have passed the owner's own look and ear.
 - [ ] This repository is private.
+
+## 8. Later: Google's rules for large screens
+From August 2027 Google takes new games and updates only if they come up to its lowest level for phones that fold and for
+tablets ([games](https://developer.android.com/blog/posts/elevating-game-quality-foldables-large-screens-google-play),
+[the tests](https://developer.android.com/games/large-screen/tier-3)).
+
+- There already: the game fills a square screen, 4:3 and 16:10, and no text or button stands on another.
+- [ ] On an unfolded phone it also turns upright. Today it is played on its side only.
+- [ ] It can be played in one half of a split screen, and gives up camera and sound while another app is in front.
+- [ ] It goes on when the phone is folded or unfolded in the middle of a match. Built for that, not tried on a real one.

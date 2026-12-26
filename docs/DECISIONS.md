@@ -5328,3 +5328,18 @@ Format: date — decision — why.
        starts, and on the home screen (206). The camera goes off three seconds after the game has stopped asking for it.
      - The picture stays on the phone: it goes from the camera into the graphics memory, and nothing is stored or sent.
      - In the Claude app a page gets no camera, so the page says there to open it in Safari or Chrome.
+
+219. **2026-12-26 — The stores' pictures are taken by the game, also for phones that fold.** Both stores want pictures before a
+     game can have its page, and there is no phone here to take them with. The virtual room is a way to play that the app really
+     has, so the engine plays it and takes them (`LongRunTests.ForTheStores`, only when asked for by name): the same screens,
+     the same light, each moment in every size.
+     - Two sets, because the rules differ. Apple wants pictures that fit ages 4 and up and no gun pointed at a character
+       (2.3.8), so its five show a hole breaking open, a shot at the bare wall, and three menus. Google's seven have the drones
+       under fire.
+     - Friends in one room are not in them. That needs real people, on real phones, who have agreed to it.
+     - From April 2027 Google asks games for three pictures from phones that fold: a square inner screen, a 4:3 one, and the
+       outer one. All three shapes are taken, and the match screen and the menus hold in them.
+     - From August 2027 it takes games only if they fill such screens, turn upright on them, and work in half of a split
+       screen. The first is there. The manifest now says outright that the window can be resized, and `store_checks.py` fails
+       if it ever does not. The rest is listed in `docs/store/README.md` and waits: it is no condition for a first release
+       before that.
