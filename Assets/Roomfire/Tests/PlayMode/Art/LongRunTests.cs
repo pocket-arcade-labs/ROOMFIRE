@@ -92,55 +92,58 @@ namespace Roomfire.Tests.Art
         }
 
 #if UNITY_EDITOR
-        /// <summary>Stops the game at a dear picture of the fourth wave and takes away one part of it after the other: what is left says what the part cost.</summary>
+        /// <summary>Stops the game in the crowd of the eighth wave and takes away one part of the picture after the other: what is left says what the part costs.</summary>
         [UnityTest, Timeout(900000), ByName]
         public IEnumerator WhatAPictureIsMadeOf()
         {
             yield return Enter();
             yield return Wave(Good, "");
-            Next(4);
-            int all = 0;
-            var lines = 0;
-            for (float left = 40f; left > 0f && all < 300; left -= Time.deltaTime)
+            Next(8);
+            int alive = 0;
+            for (float left = 40f; left > 0f && alive < 6; left -= Time.deltaTime)
             {
                 yield return null;
                 _run.Health = PveHealth.Full;
+                alive = 0;
                 foreach (var e in _drones)
                 {
-                    if (!e.IsAlive) _since.Remove(e);
-                    else if (!_since.ContainsKey(e)) _since[e] = Time.time;
+                    if (!e.IsAlive) { _since.Remove(e); continue; }
+                    if (!_since.ContainsKey(e)) _since[e] = Time.time;
+                    alive++;
                 }
-                all = UnityEditor.UnityStats.drawCalls;
-                if (all > 150 && lines++ < 40)
-                    Debug.Log("[draws] at " + _run.RunTime.ToString("0.00") + " s: " + all + " draws, batches " + UnityEditor.UnityStats.batches + ", passes " + UnityEditor.UnityStats.setPassCalls +
-                              ", triangles " + UnityEditor.UnityStats.triangles + ", fires " + _fires + ", " + Gun.AmmoInMag + " rounds; " + Clouds());
-                if (all < 300) Aim(Good, Time.deltaTime);
+                Aim(Beginner, Time.deltaTime);
             }
             Time.timeScale = 0f;
-            Debug.Log("[draws] stopped at " + all + "; " + Clouds());
-            yield return Count(n => all = n);
-            Debug.Log("[draws] all: " + all + ", batches " + UnityEditor.UnityStats.batches + ", passes " + UnityEditor.UnityStats.setPassCalls + ", triangles " + UnityEditor.UnityStats.triangles);
+            Debug.Log("[draws] stopped with " + alive + " drones; " + Clouds());
+            int all = 0;
+            yield return Count("everything", n => all = n);
+            var docs = new List<UIDocument>(Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None));
+            var cams = Camera.allCameras;
+            foreach (var d in docs) Hide(d, true);
+            yield return Count("no screens", _ => { });
+            foreach (var cam in cams) cam.enabled = false;
+            yield return Count("no screens, no cameras", _ => { });
+            foreach (var d in docs) Hide(d, false);
+            yield return Count("only screens", _ => { });
+            foreach (var cam in cams) cam.enabled = true;
+            yield return Count("everything again", n => all = n);
             foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
             {
                 if (!r.enabled || !r.isVisible) continue;
                 r.enabled = false;
                 int without = 0;
-                yield return Count(n => without = n);
+                yield return Count(null, n => without = n);
                 r.enabled = true;
                 if (all - without > 1) Debug.Log("[draws] " + r.GetType().Name + " " + r.name + " (" + r.sharedMaterial?.shader.name + "): " + (all - without));
             }
-            foreach (var cam in Camera.allCameras)
-            {
-                cam.enabled = false;
-                int without = 0;
-                yield return Count(n => without = n);
-                cam.enabled = true;
-                Debug.Log("[draws] camera " + cam.name + ": " + (all - without));
-            }
-            yield return Count(n => all = n);
-            foreach (var doc in Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None)) yield return Open(doc.rootVisualElement, all, doc.name, 0);
+            foreach (var d in docs) yield return Open(d.rootVisualElement, all, d.name, 0);
             Time.timeScale = 1f;
             yield return Away();
+        }
+
+        private static void Hide(UIDocument doc, bool hide)
+        {
+            if (doc.rootVisualElement != null) doc.rootVisualElement.style.visibility = hide ? Visibility.Hidden : StyleKeyword.Null;
         }
 
         private static string Clouds()
@@ -151,10 +154,24 @@ namespace Roomfire.Tests.Art
             return say.ToString();
         }
 
-        private static IEnumerator Count(System.Action<int> got)
+        /// <summary>The draws of the cheapest picture of some: now and then one costs more, whatever is in it.</summary>
+        private static IEnumerator Count(string what, System.Action<int> got)
         {
-            for (int i = 0; i < 5; i++) yield return null;
-            got(UnityEditor.UnityStats.drawCalls);
+            var each = new List<int>();
+            for (int i = 0; i < 3; i++) yield return null;
+            for (int i = 0; i < (what == null ? 6 : 60); i++)
+            {
+                yield return null;
+                each.Add(UnityEditor.UnityStats.drawCalls);
+            }
+            if (what != null)
+            {
+                var say = new StringBuilder();
+                foreach (int n in each) say.Append(n).Append(' ');
+                Debug.Log("[draws] " + what + ": " + say + "; batches " + UnityEditor.UnityStats.batches + ", passes " + UnityEditor.UnityStats.setPassCalls + ", triangles " + UnityEditor.UnityStats.triangles);
+            }
+            each.Sort();
+            got(each[0]);
         }
 
         private static IEnumerator Open(VisualElement e, int all, string name, int depth)
@@ -163,7 +180,7 @@ namespace Roomfire.Tests.Art
             var was = e.style.display;
             e.style.display = DisplayStyle.None;
             int without = 0;
-            yield return Count(n => without = n);
+            yield return Count(null, n => without = n);
             e.style.display = was;
             yield return null;
             if (all - without < 4) yield break;
