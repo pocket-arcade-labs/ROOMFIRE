@@ -5375,18 +5375,20 @@ Format: date — decision — why.
 
 222. **2026-12-26 — A weapon's art is loaded and cleaned away one thing at a time.** App build #253 stopped in the engine's
      test of 186: "Assertion failed on expression: 'awake.loadStarted'", out of the engine's own loader, in one of the 180
-     weapon changes. The push had touched no game code. The fault had been there since 24 December and showed for the first
-     time.
+     weapon changes. The push had touched no game code; the test was written on 24 December and had not failed before.
      - It came a thousandth of a second after a clean-up (`Resources.UnloadUnusedAssets`) had thrown away the old copy of a
-       weapon. That same weapon was on its way again in the background, asked for in the picture in which the clean-up was.
-       That the two got in each other's way is inferred from this; the engine does not say it.
-     - In the game it takes someone who goes from one weapon to another and back within the time of a clean-up. Rare, but it
-       could have left a weapon broken or closed the game, as in 186.
-     - `ViewModelArt` now does one thing at a time: a load never runs beside another load or a clean-up. What is asked for
-       meanwhile waits its turn, the equipped weapon first, the clean-up last, and the weapon comes into the hands some
-       pictures later. Three million random steps against a stand-in for the engine that forbids two things at once passed.
-     - Found on the way: in the lobby nothing was cleaned away. The weapon's object sleeps there, and with it the step that
-       does it, so whoever tried all six weapons kept the art of all six in the memory, up to 252 MiB of maps, until the match
-       began; 119 allows three. The game itself takes that step now (`GameRoot.Update`).
+       weapon, while that same weapon was on its way again in the background, asked for in the picture in which the clean-up
+       was.
+     - That the two got in each other's way is a guess, and a trial did not bear it out. 4,400 loads with the engine's own
+       calls and nothing of the game's, 3,000 of them of a weapon whose old copy was being cleaned away, drew no complaint. So
+       the fault is rarer than that, or it takes something more. What it would do on a phone is not known.
+     - `ViewModelArt` does one thing at a time from now on all the same: a load never runs beside another load or a clean-up.
+       That rules out everything that ran side by side when the fault came. What is asked for meanwhile waits its turn, the
+       equipped weapon first, the clean-up last, and the weapon comes into the hands some pictures later. 2,000 changes in the
+       engine went well with it, and three million random steps against a stand-in that forbids two things at once.
+     - Found on the way, and certain: in the menus and the lobby nothing was cleaned away. The weapon's object sleeps there,
+       and with it the step that does it, so whoever tried all six weapons kept the art of all six in the memory, up to 252 MiB
+       of maps, until a run or the match began; 119 allows three. The game itself takes that step now (`GameRoot.Update`).
+       The browser version was never in need of it: a weapon's maps take about 5 MB there.
      - The test goes to and fro between two weapons in every other round, asks for the one that was just let go, and counts at
        the end whose art is still in the memory. A second one picks weapons in the lobby and counts there.

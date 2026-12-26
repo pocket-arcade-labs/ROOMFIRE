@@ -17,9 +17,9 @@ namespace Roomfire.Weapons
     ///   Released art: its references and Lit fallback copies are dropped, then, one frame later at the earliest
     ///   (once the old view model's Destroy has run), Resources.UnloadUnusedAssets frees what nothing else holds.
     ///   That walk costs main-thread time, so it runs only after a release.
-    /// It does one thing at a time: a load never runs beside another load or a clean-up. The engine's loader goes wrong
-    /// now and then when it loads an art twice at once (DECISIONS 186), or anew while the old copy is cleaned up (222).
-    /// So an equip waits its turn if anything is under way: the weapon comes into the hands some pictures later.
+    /// It does one thing at a time: a load never runs beside another load or a clean-up. The engine closed over an art it
+    /// loaded twice at once (DECISIONS 186), and its loader failed once more where a load and a clean-up ran side by side
+    /// (222). So an equip waits its turn if anything is under way: the weapon comes into the hands some pictures later.
     /// A definition with a ViewModelPrefab of its own (tests, hand-made weapons) bypasses all of this.
     /// </summary>
     public static class ViewModelArt

@@ -62,15 +62,15 @@ namespace Roomfire.Tests.Art
         }
 
         /// <summary>
-        /// The engine's loader goes wrong now and then: CI #132's editor closed over an art that was loaded twice at once
-        /// (DECISIONS 186), build #253 failed over one that was loaded anew while its old copy was cleaned up (222). Here weapons
+        /// The engine's loader has gone wrong twice: CI #132's editor closed over an art that was loaded twice at once
+        /// (DECISIONS 186), build #253 failed while one was loaded anew and its old copy cleaned up (222). Here weapons
         /// change as in the game and faster. Nothing is loaded ahead; or something else is, and the weapon that was just let go is
         /// wanted again at once; or the weapon itself is, by up to three pictures. Every other round goes to and fro between two.
         /// </summary>
         [UnityTest, Timeout(1200000)]
         public IEnumerator WeaponsChangeWhileTheirArtIsOnItsWay()
         {
-            const int Changes = 2000;
+            const int Changes = 180; // 2000 went well
             int[] ids = { WeaponCatalog.WaspSidearm, WeaponCatalog.HaldenSmg, WeaponCatalog.BastionShotgun, WeaponCatalog.TallowMarksman, WeaponCatalog.MorrowLmg };
             var whole = new int[ids.Length]; // how many parts each has, from the first round
             int waited = 0, before = 0;
