@@ -29,7 +29,7 @@ Settings > Secrets and variables > Actions, in this repository:
 | Secret | What it is |
 |---|---|
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEYALIAS_NAME`, `ANDROID_KEYALIAS_PASS` | the upload key: a keystore file in base64, its password, the key's name and password (below). Keep a copy somewhere safe |
-| `PLAY_SERVICE_ACCOUNT_JSON` | a Google Cloud service account that may upload for this app (Play Console > Users and permissions) |
+| `PLAY_SERVICE_ACCOUNT_JSON` | the key, a JSON file, of a Google Cloud service account. The Google Play Developer API has to be enabled in its Cloud project, and its address invited under Play Console > Users and permissions, with the right to release this app to testing tracks ([how](https://developers.google.com/android-publisher/getting_started)) |
 | `IOS_TEAM_ID` | the ten characters under Membership |
 | `APPSTORE_CONNECT_KEY_ID`, `APPSTORE_CONNECT_ISSUER_ID`, `APPSTORE_CONNECT_KEY_P8` | an App Store Connect API key (Users and Access > Integrations > Team Keys) with the access *Admin*, and the whole text of its .p8 file. Apple lets it be downloaded once. The game is signed with it, and keys with less access were [refused](https://developer.apple.com/forums/thread/698117) that |
 
@@ -48,9 +48,11 @@ Every run looks at the keys first and says within a minute which of them is not 
 - [ ] iPhone: the build appears in TestFlight. Internal testers can install it once Apple has processed it.
 - [ ] Android: Google does not know the app before its first file. Download `ROOMFIRE-google-play-…` from this run,
       upload the `.aab` in it by hand under Testing > Internal testing, and start the release there. Never one with
-      `trial` in its name: it was made before the upload key was here, signed with one that is gone. Later runs upload
-      by themselves. While the app has never been published, Google takes them only as drafts, so *Play release*
-      stays on `draft` and the last press on *Start rollout* is yours. After that choose `completed`.
+      `trial` in its name: it was made before the upload key was here, signed with one that is gone.
+      `PLAY_SERVICE_ACCOUNT_JSON` is for the runs after this one, which upload by themselves; if it is there already,
+      the upload to Google fails in this run, and that does no harm. While the app has never been published, Google
+      takes them only as drafts, so *Play release* stays on `draft` and the last press on *Start rollout* is yours.
+      After that choose `completed`.
 
 ## 5. Before the forms are sent
 - [ ] Play a match on two phones per [M3-multiplayer.md](../playtest/M3-multiplayer.md).
