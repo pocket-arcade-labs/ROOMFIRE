@@ -485,6 +485,9 @@ All notable changes. Format based on Keep a Changelog. Versions follow
 - A Breacher standing still could lose a leg for a frame.
 
 ### Changed
+- Defend the Room gets harder step by step: the third wave is no longer a wall after the second.
+- Any weapon will defend the room: the pistol, the submachine gun, the shotgun and the marksman's rifle hit drones
+  harder. Matches with friends stay as they were.
 - While Defend the Room scans, you see your room clearly above one low bar. It asks for the floor first and then for
   walls, and no run starts on a phone that does not know yet where it is.
 - Weapons look like metal in the hand, no longer like black cut-outs: the game lights them

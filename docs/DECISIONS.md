@@ -5198,3 +5198,21 @@ Format: date — decision — why.
      - The walk waits while the screen is black, and its log says who put a keyboard away.
      - `[phone-test name]` also leaves the game for another app, comes back and types a name: the keyboard came, and the
        names stayed.
+
+211. **2026-12-26 — The later waves of Defend the Room, played for the first time: an even climb, and each weapon weighed
+     against drones.** No test had gone past the first wave. An engine test plays on now, with three players who aim as people
+     do: the thumb answers late, goes along with the drone and wanders beside it, a new drone is noticed after a while, and
+     only the better ones step aside. They are kept alive, and it is counted what they lose. Waves 1 to 10 all ended, every
+     drone came and was shot, and none went behind a wall.
+     - A beginner came through two waves nearly unhurt and went down five times in the third: its drones came every 1.75
+       seconds, after 3 in the second. Waves 3 and 4 take 2.3 and 1.8 seconds now, and no wave comes more than a quarter
+       faster than the one before. The same beginner goes down in wave 4, the first with a Breacher; an ordinary player in
+       wave 5 to 7, a good one in wave 8.
+     - The weapons are made for players, who all have 100 HP. Against drones of 40, 120 and 400 a few strong shots go to
+       waste on the small ones and are too few for the big one: in the fifth wave the ordinary player went down three times
+       with pistol, shotgun or marksman's rifle, and never with the rifle. On a drone their damage counts for 1.45, 2 and
+       1.75 times as much now, and the submachine gun's for 1.15 (`EnemyDamage.Against`). One shell stops a Warden, four a
+       Breacher from the front, instead of eight. In the same wave it is none to two times with every weapon.
+     - Matches with friends keep their numbers: the weight is in the drones, not in the weapons.
+     - These are models of players. How hard the waves feel is for the first people who play them on a phone.
+     - Normal test runs play waves 1, 4 and 8; `[tests LongRunTests]` in a push plays everything.

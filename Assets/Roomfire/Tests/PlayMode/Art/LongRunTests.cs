@@ -56,6 +56,8 @@ namespace Roomfire.Tests.Art
         private Vector3 _pace;
         private float _side = 1f, _flip, _fireUntil, _emptySince, _tapped, _from;
         private bool _fires;
+        private int _draws, _passes, _triangles, _shadows;
+        private string _dearest;
 
         [UnityTest, Timeout(900000)]
         public IEnumerator LaterWaves()
@@ -155,6 +157,8 @@ namespace Roomfire.Tests.Art
             }
             Gun.Fired += Shot;
             double began = Time.realtimeSinceStartupAsDouble;
+            _draws = _passes = _triangles = _shadows = 0;
+            _dearest = "";
             bool on = _run.Phase == PvePhase.Wave;
             int wave = on ? _run.Wave : _run.Wave + 1;
             while (!on || _run.Phase == PvePhase.Wave)
@@ -194,6 +198,7 @@ namespace Roomfire.Tests.Art
                 }
                 most = Mathf.Max(most, alive);
                 if (quiet > Stuck) Fail("wave " + wave + " does not end: " + Drones());
+                Weigh();
                 Play(who, dt);
                 Look(wave, alive);
             }
@@ -202,8 +207,38 @@ namespace Roomfire.Tests.Art
                       WaveRules.EnemyCount(wave) + " shot, " + most + " at once, lost " + lost.ToString("0") + " HP, least " + least.ToString("0") + ", down " + downs + " times, " +
                       shots + " shots, " + (shots > 0 ? 100 * hits / shots : 0) + " % on a drone" +
                       (outside > 0 ? ", BEHIND A WALL in " + outside + " pictures, up to " + farthest.ToString("0.00") + " m" : "") +
-                      "; a picture took " + ((Time.realtimeSinceStartupAsDouble - began) * 1000.0 / Mathf.Max(1, frames)).ToString("0.0") + " ms");
+                      "; a picture took " + ((Time.realtimeSinceStartupAsDouble - began) * 1000.0 / Mathf.Max(1, frames)).ToString("0.0") + " ms, at most " +
+                      _draws + " draws, " + _passes + " passes, " + _triangles / 1000 + "k triangles, " + _shadows + " cast a shadow; the dearest: " + _dearest);
             if (_run.Kills - kills != WaveRules.EnemyCount(wave)) _missing.Add("wave " + wave);
+        }
+
+        /// <summary>What the picture just drawn cost, and for the dearest one of a wave, what it was made of.</summary>
+        private void Weigh()
+        {
+#if UNITY_EDITOR
+            _passes = Mathf.Max(_passes, UnityEditor.UnityStats.setPassCalls);
+            _triangles = Mathf.Max(_triangles, UnityEditor.UnityStats.triangles);
+            _shadows = Mathf.Max(_shadows, UnityEditor.UnityStats.shadowCasters);
+            int draws = UnityEditor.UnityStats.drawCalls;
+            if (draws <= _draws * 1.05f) return;
+            _draws = draws;
+            var parts = new SortedDictionary<string, Vector3Int>();
+            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (!r.enabled || !r.isVisible) continue;
+                string of = r.GetComponentInParent<Enemy>() != null ? "drones" : r.GetComponentInParent<WallBreach>() != null ? "holes" :
+                            r.GetComponentInParent<DebrisField>() != null ? "pieces" : r.gameObject.layer == Layers.ViewModel ? "weapon" :
+                            r.transform.parent != null ? r.transform.parent.name : r.name;
+                var mesh = r is SkinnedMeshRenderer skin ? skin.sharedMesh : r.TryGetComponent(out MeshFilter filter) ? filter.sharedMesh : null;
+                long corners = 0;
+                for (int i = 0; mesh != null && i < mesh.subMeshCount; i++) corners += mesh.GetIndexCount(i);
+                parts.TryGetValue(of, out Vector3Int sum);
+                parts[of] = sum + new Vector3Int(r.sharedMaterials.Length, (int)(corners / 3), r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off ? 0 : 1);
+            }
+            var say = new StringBuilder();
+            foreach (var part in parts) say.Append(part.Key).Append(' ').Append(part.Value.x).Append(" (").Append(part.Value.y).Append(" triangles, ").Append(part.Value.z).Append(" shadows), ");
+            _dearest = say.ToString();
+#endif
         }
 
         /// <summary>How far behind the nearest wall a place is (m); less than nothing for one in the room.</summary>
