@@ -90,6 +90,70 @@ namespace Roomfire.Tests.Art
             yield return Away();
         }
 
+#if UNITY_EDITOR
+        /// <summary>Stops the game in the fourth wave and takes away one part of the picture after the other: what is left says what the part cost.</summary>
+        [UnityTest, Timeout(900000), ByName]
+        public IEnumerator WhatAPictureIsMadeOf()
+        {
+            yield return Enter();
+            yield return Wave(Good, "");
+            Next(4);
+            int alive = 0;
+            while (alive < 3)
+            {
+                yield return null;
+                _run.Health = PveHealth.Full;
+                alive = 0;
+                foreach (var e in _drones)
+                {
+                    if (!e.IsAlive) { _since.Remove(e); continue; }
+                    if (!_since.ContainsKey(e)) _since[e] = Time.time;
+                    alive++;
+                }
+                if (alive < 3) Aim(Good, Time.deltaTime);
+            }
+            Press(false);
+            Time.timeScale = 0f;
+            int all = 0;
+            yield return Count(n => all = n);
+            Debug.Log("[draws] all: " + all + ", batches " + UnityEditor.UnityStats.batches + ", passes " + UnityEditor.UnityStats.setPassCalls + ", triangles " + UnityEditor.UnityStats.triangles);
+            foreach (var cam in Camera.allCameras)
+            {
+                cam.enabled = false;
+                int without = 0;
+                yield return Count(n => without = n);
+                cam.enabled = true;
+                Debug.Log("[draws] camera " + cam.name + ": " + (all - without));
+            }
+            yield return Count(n => all = n);
+            foreach (var doc in Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None)) yield return Open(doc.rootVisualElement, all, doc.name, 0);
+            Time.timeScale = 1f;
+            yield return Away();
+        }
+
+        private static IEnumerator Count(System.Action<int> got)
+        {
+            for (int i = 0; i < 5; i++) yield return null;
+            got(UnityEditor.UnityStats.drawCalls);
+        }
+
+        private static IEnumerator Open(VisualElement e, int all, string name, int depth)
+        {
+            if (e == null || e.resolvedStyle.display == DisplayStyle.None) yield break;
+            var was = e.style.display;
+            e.style.display = DisplayStyle.None;
+            int without = 0;
+            yield return Count(n => without = n);
+            e.style.display = was;
+            yield return null;
+            if (all - without < 4) yield break;
+            Debug.Log("[draws] " + new string('.', depth * 2) + name + " " + string.Join(".", e.GetClasses()) + ": " + (all - without) + ", " + e.Query().ToList().Count + " elements, " +
+                      e.worldBound.width.ToString("0") + "x" + e.worldBound.height.ToString("0") + ", opacity " + e.resolvedStyle.opacity.ToString("0.00"));
+            if (depth >= 7) yield break;
+            foreach (var child in new List<VisualElement>(e.hierarchy.Children())) yield return Open(child, all, child.name + ":" + child.GetType().Name, depth + 1);
+        }
+#endif
+
         /// <summary>Minutes of play: only when the tests are asked for by this class's name.</summary>
         [System.AttributeUsage(System.AttributeTargets.Method)]
         private sealed class ByNameAttribute : NUnitAttribute, IApplyToTest
@@ -199,7 +263,7 @@ namespace Roomfire.Tests.Art
                 most = Mathf.Max(most, alive);
                 if (quiet > Stuck) Fail("wave " + wave + " does not end: " + Drones());
                 Weigh();
-                Play(who, dt);
+                Aim(who, dt);
                 Look(wave, alive);
             }
             Gun.Fired -= Shot;
@@ -279,7 +343,7 @@ namespace Roomfire.Tests.Art
 
         // ------------------------------------------------------------------ the thumbs
 
-        private void Play(Player who, float dt)
+        private void Aim(Player who, float dt)
         {
             Enemy best = null;
             float soonest = float.MaxValue;
