@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""Tries the browser version in Safari on a virtual iPhone (web.yml, DECISIONS 215).
+
+It serves the page's folder, with witness.js before the page's own scripts, opens it in Safari and goes through it with the
+finger that walks through the app (tools/ci/virtual_iphone.py): first on an upright phone, where the page lays the game
+on its side, then on one that lies on its side. The game does not tell a page what it shows, so that is for the eye: a
+picture of each step is in the log. Checked here is what Safari can spoil: that the page opens and nothing throws, that it
+is not loaded anew (what Safari does to a page that needs too much), that the sound runs, that a finger is where the
+game's buttons are, that two of them reach the game at once, and that they do not zoom, move or mark the page.
+
+Usage: safari.py <the page's folder> <the build folder of the finger> <the phone's id>, on a Mac. No packages needed.
+"""
+import http.server
+import json
+import pathlib
+import queue
+import re
+import sys
+import threading
+import time
+import traceback
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "ci"))
+import virtual_iphone  # noqa: E402
+import virtual_phone as phone  # noqa: E402
+from virtual_phone import Failed  # noqa: E402
+
+PORT = 8947
+# What the engine says in every browser: shaders of the render pipeline that WebGL has no use for, and drones that are out.
+FINE = re.compile(r"\bShader\b|not supported|disabled audio source|Tracked Pose Driver")
+FOLDER, asks, answers, told = None, queue.Queue(), queue.Queue(), []
+
+
+class Page(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args):
+        super().__init__(*args, directory=str(FOLDER))
+
+    def log_message(self, *_):
+        pass
+
+    def reply(self, text, kind="text/plain"):
+        data = text.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        path = self.path.partition("?")[0]
+        if path == "/ask":
+            try:
+                self.reply(asks.get(timeout=20))
+            except queue.Empty:
+                self.reply("")
+        elif path == "/witness.js":
+            self.reply((HERE / "witness.js").read_text(encoding="utf-8"), "text/javascript")
+        elif path in ("/", "/index.html"):
+            page = (FOLDER / "index.html").read_text(encoding="utf-8")
+            self.reply(page.replace("<style>", '<script src="witness.js"></script>\n<style>', 1), "text/html")
+        else:
+            super().do_GET()
+
+    def do_POST(self):
+        said = self.rfile.read(int(self.headers["Content-Length"])).decode("utf-8", "replace")
+        if self.path == "/answer":
+            answers.put(said)
+        else:
+            what = self.path.partition("?")[2]
+            told.append((what, said))
+            print(f"  [{what}] {said[:600]}", flush=True)
+        self.reply("")
+
+
+def ask(js, most=60):
+    """What the page says to a line of its own language."""
+    asks.put(js)
+    try:
+        return json.loads(answers.get(timeout=most))
+    except queue.Empty:
+        raise Failed(f"the page does not answer in {most} s: {js}") from None
+
+
+def until(js, most):
+    t0 = time.time()
+    while not ask(js, most):
+        if time.time() - t0 > most:
+            raise Failed(f"not in {most} s: {js}")
+        time.sleep(1)
+    return time.time() - t0
+
+
+class Glass:
+    """Where the game's screens lie on the phone's glass. Their places are given in their own units (UiScale.cs): across from
+    the middle, or from an edge where that is what they keep to; and down from the top, or up from the bottom if negative."""
+
+    def __init__(self, iphone, upright):
+        self.finger, self.upright = iphone.finger, upright
+        short, long = sorted(ask("[screen.width, screen.height]"))
+        self.w, self.h = (short, long) if upright else (long, short)
+        self.wide, self.high = ask("(c => [c.clientWidth, c.clientHeight])(document.getElementById('game'))")
+        # Where the page begins under Safari's bars, only a finger tells. In the middle of the top it presses nothing.
+        ask("seen.at = [], 0")
+        self.finger.do("press", 0.5, 0.3, 0.1)
+        at = ask("seen.at")
+        if not at:
+            raise Failed("the page feels no finger")
+        self.left, self.top = 0.5 * self.w - at[0][0], 0.3 * self.h - at[0][1]
+        self.unit = scale(self.wide, self.high)
+        print(f"the game is {self.wide:.0f}x{self.high:.0f} points large, on a glass of {self.w}x{self.h} from "
+              f"{self.left:.0f},{self.top:.0f} on: {self.wide / self.unit:.0f}x{self.high / self.unit:.0f} units", flush=True)
+
+    def place(self, x, y, edge="middle"):
+        x = {"left": 0, "middle": self.wide / 2, "right": self.wide}[edge] + x * self.unit
+        y = (self.high if y < 0 else 0) + y * self.unit
+        if self.upright:  # it lies on its side: its top is the phone's right edge
+            x, y = self.high - y, x
+        return round((x + self.left) / self.w, 4), round((y + self.top) / self.h, 4)
+
+    def press(self, *where, held=0.3):
+        self.finger.do("press", *self.place(*where), held)
+
+    def drag(self, start, end, stay=1):
+        self.finger.do("drag", *self.place(*start), *self.place(*end), stay)
+
+
+def scale(w, h):
+    """UiScale.Of: points to a unit."""
+    longest, longer = 19.5 / 9 * 1080 / 1920, w * 1080 / (h * 1920)
+    match = 0 if longer < 1 else 0.5 if longer <= longest else (longer - (longest + 1) / 2) / (longer - 1)
+    return w / 1920 * (1 - match) + h / 1080 * match
+
+
+UNDERSTAND, DEFEND, CAM = (-280, -127, "right"), (540, 542), (540, -174)
+FIRE, PAUSE, LEAVE, SURE, MENU = (-117, -127, "right"), (-97, 67, "right"), (-569, 369), (229, 533), (472, 620)
+
+
+def pace(seconds=5):
+    """Pictures a second."""
+    n = ask("seen.frames")
+    time.sleep(seconds)
+    return (ask("seen.frames") - n) / seconds
+
+
+def thumbs(iphone, glass, name):
+    """In Cam mode: the left one walks, the right one turns, both at once, and FIRE is held."""
+    iphone.picture(f"phone_{name}_cam")
+    print(f"{pace():.0f} pictures a second", flush=True)
+    glass.drag((350, -340, "left"), (350, -560, "left"))
+    iphone.picture(f"phone_{name}_walked")
+    glass.drag((200, 330), (520, 330), 0.1)
+    iphone.picture(f"phone_{name}_turned")
+    ask("seen.most = 0")
+    print("two fingers:", iphone.finger.do("pinch"), flush=True)
+    most = ask("seen.most")
+    iphone.picture(f"phone_{name}_both")
+    before = ask("seen.sounds")
+    hold = threading.Thread(target=glass.press, args=FIRE, kwargs={"held": 6})
+    hold.start()
+    t0 = time.time()
+    while ask("seen.sounds") < before + 10 and time.time() - t0 < 60:
+        time.sleep(0.5)
+    iphone.picture(f"phone_{name}_fires")
+    hold.join()
+    shots, sound = ask("seen.sounds") - before, ask("seen.sound?.state ?? 'none'")
+    print(f"{name}: at most {most} fingers at once; {shots} sounds while FIRE was held; the sound is {sound}", flush=True)
+    return [text for text, bad in ((f"{name}: only {most} finger at once", most < 2), (f"{name}: FIRE is not heard", shots < 10),
+                                   (f"{name}: the sound is {sound}", sound != "running")) if bad]
+
+
+def walk(iphone):
+    wrong = []
+    print("turned upright:", iphone.finger.do("turn", "upright", most=600), flush=True)
+    print("open:", virtual_iphone.simctl("openurl", iphone.udid, f"http://127.0.0.1:{PORT}/index.html") or "done", flush=True)
+    t0 = time.time()
+    while not told:
+        if time.time() - t0 > 300:
+            iphone.picture("phone_no_page")
+            raise Failed("the page does not open")
+        time.sleep(1)
+    time.sleep(5)
+    iphone.picture("phone_1_page")
+    print("the page's button:", iphone.finger.do("tap", "לשחק"), flush=True)
+    time.sleep(3)
+    iphone.picture("phone_2_loads")
+    # An iPhone asks whether a page may know how it is held.
+    print("its question about the phone's motion:", iphone.finger.do("tap", "Allow"), flush=True)
+    print(f"the game is there after {until('''document.getElementById('front').hidden''', 600):.0f} s", flush=True)
+    time.sleep(10)
+    iphone.picture("phone_3_upright")
+    glass = Glass(iphone, True)
+    glass.press(*UNDERSTAND)
+    time.sleep(5)
+    iphone.picture("phone_4_upright_home")
+    glass.press(*CAM)
+    time.sleep(10)
+    wrong += thumbs(iphone, glass, "5_upright")
+    print("turned on its side:", iphone.finger.do("turn", "side"), flush=True)
+    time.sleep(5)
+    glass = Glass(iphone, False)
+    wrong += thumbs(iphone, glass, "6_side")
+    glass.press(*PAUSE)
+    time.sleep(5)
+    for place in (LEAVE, SURE):
+        glass.press(*place)
+        time.sleep(5)
+    iphone.picture("phone_7_home")
+    glass.press(*DEFEND)
+    time.sleep(8)
+    glass.press(*FIRE, held=5)
+    iphone.picture("phone_8_defend")
+    time.sleep(60)  # whoever only stands there falls in the first wave
+    iphone.picture("phone_9_over")
+    glass.press(*MENU)
+    time.sleep(5)
+    iphone.picture("phone_10_home")
+    zoom = ask("[visualViewport.scale, scrollX, scrollY, String(getSelection()).length]")
+    if zoom != [1, 0, 0, 0]:
+        wrong.append(f"the fingers zoomed, moved or marked the page: {zoom}")
+    if (pages := sum(what == "page" for what, _ in told)) != 1:
+        wrong.append(f"the page was loaded {pages} times")
+    return wrong + [f"on the page: {said[:300]}" for what, said in told if what == "error" and not FINE.search(said)]
+
+
+def main():
+    global FOLDER
+    if len(sys.argv) != 4:
+        sys.exit(__doc__)
+    FOLDER = pathlib.Path(sys.argv[1]).resolve()
+    threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Page).serve_forever, daemon=True).start()
+    phone.PACKAGE = "com.apple.mobilesafari"
+    iphone = virtual_iphone.IPhone(None, sys.argv[3], sys.argv[2], "safari")
+    try:
+        wrong = walk(iphone)
+    except Exception as e:  # also a fault of this script: the log is what a run is for
+        if not isinstance(e, Failed):
+            traceback.print_exc(file=sys.stdout)
+        wrong = [str(e)]
+        try:
+            iphone.picture("phone_99_at_the_end")
+        except Exception as none:
+            print("no last picture:", none)
+        virtual_iphone.show_log(iphone)
+    finally:
+        iphone.finger.test.terminate()
+    for line in wrong:
+        print(f"::error::{line}", flush=True)
+    if not wrong:
+        print("OK: the browser version opens in Safari on an iPhone, and two thumbs play it")
+    sys.exit(1 if wrong else 0)
+
+
+if __name__ == "__main__":
+    main()

@@ -212,9 +212,10 @@ namespace Roomfire.Tests.Art
             Assert.AreEqual("+" + earned + " XP   LEVEL 2   LEVEL UP", Text("pve-over-xp"));
             yield return Wait(0.5f);
             Picture("game_over.png");
+            Assert.IsFalse(Shown(Named("pve-top")), "the results show the run's numbers twice");
             yield return Until(() => !RfMotion.IsInert(Named("pve-over")), 10f, "the results of a run take no press");
             yield return Press(Named("pve-again"), "PLAY AGAIN");
-            yield return Until(() => _root.Pve.IsPlaying && !Shown(Named("pve-over")), 10f, "there is no second run");
+            yield return Until(() => _root.Pve.IsPlaying && !Shown(Named("pve-over")) && Shown(Named("pve-top")), 10f, "there is no second run");
             yield return InPlay();
             yield return LeaveByMenu();
             yield return At(RfMenu.Home);

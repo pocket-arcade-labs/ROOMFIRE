@@ -128,6 +128,7 @@ namespace Roomfire.UI
             SetStatus(PveHealth.Max, 1, 0, 0, 0f); // the run's first picture has what it starts with, not what the last one left
             _left.text = "";
             _root.RemoveFromClassList("rf-hidden");
+            _root.RemoveFromClassList("rf-pve--over");
             _over.AddToClassList("rf-hidden");
             _scan.RemoveFromClassList("rf-hidden");
             _safe.SetBackdrop(null); // the player has to see the room they scan
@@ -170,6 +171,7 @@ namespace Roomfire.UI
         {
             _root.RemoveFromClassList("rf-hidden");
             _root.RemoveFromClassList("rf-pve--scan");
+            _root.RemoveFromClassList("rf-pve--over");
             _scan.AddToClassList("rf-hidden");
             _over.AddToClassList("rf-hidden");
             _safe.SetBackdrop(null);
@@ -228,7 +230,7 @@ namespace Roomfire.UI
             _banner.text = text;
             _banner.RemoveFromClassList("rf-hidden");
             _banner.RemoveFromClassList("rf-pve__banner--out");
-            _bannerUntil = Time.unscaledTime + BannerSeconds;
+            _bannerUntil = Time.time + BannerSeconds; // by the run's clock, as the break: what comes after it is not over it
         }
 
         /// <summary>
@@ -251,6 +253,7 @@ namespace Roomfire.UI
             _root.RemoveFromClassList("rf-hidden");
             _scan.AddToClassList("rf-hidden");
             _over.RemoveFromClassList("rf-hidden");
+            _root.AddToClassList("rf-pve--over");
             _safe.SetBackdrop(SafeArea.Backdrop);
             _damage.Clear();
             _ways.Clear();
@@ -281,7 +284,7 @@ namespace Roomfire.UI
         private void UpdateFrame()
         {
             _damage.Tick(_view, Time.unscaledTime);
-            if (_bannerUntil > 0f && Time.unscaledTime >= _bannerUntil)
+            if (_bannerUntil > 0f && Time.time >= _bannerUntil)
             {
                 _bannerUntil = 0f;
                 _banner.AddToClassList("rf-pve__banner--out");

@@ -31,8 +31,8 @@
 .rf-pve__news-plate { flex-direction: row; align-items: center; }
 .rf-pve__news-name { font-size: var(--rf-type-prompt); -unity-font: var(--rf-font-bold); color: var(--rf-accent); letter-spacing: 2px; margin-right: var(--rf-space-3); }
 
-/* While the room is scanned nothing counts yet. */
-.rf-pve--scan .rf-pve__top { display: none; }
+/* While the room is scanned nothing counts yet, and the results have the run's numbers themselves. */
+.rf-pve--scan .rf-pve__top, .rf-pve--over .rf-pve__top { display: none; }
 .rf-pve__scan { justify-content: flex-end; padding: var(--rf-space-3); }
 .rf-pve__scan-bar { width: 100%; max-width: 1480px; align-self: center; padding: var(--rf-space-3); }
 .rf-pve__scan-row { flex-direction: row; align-items: center; }

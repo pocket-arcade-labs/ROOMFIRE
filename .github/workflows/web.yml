@@ -3,6 +3,8 @@ name: Browser version
 # The game for a page, with a photographed room where a phone has its camera (DECISIONS 168). Runs by hand and on
 # a push whose head commit message contains [web-build]. Nothing is put on the web here: what comes out is an
 # artifact and a draft release, both for people of this repository; tools/web/README.md says how a page is made of it.
+# Then it is tried in Safari on a virtual iPhone (tools/web/safari.py, DECISIONS 215); with [web-test] the newest build is,
+# and none is made.
 on:
   workflow_dispatch:
   push:
@@ -93,3 +95,49 @@ jobs:
           gzip -9 web/*
           gh release create "browser-${{ github.run_number }}" web/* --draft --target "$GITHUB_SHA" \
             --title "Browser build ${{ github.run_number }}" --notes "Files for tools/web/pack.py. Not a release."
+
+  safari:
+    name: In Safari on a virtual iPhone
+    needs: web
+    if: >-
+      !cancelled() && (needs.web.result == 'success' || contains(github.event.head_commit.message, '[web-test]'))
+    runs-on: ${{ contains(github.event.head_commit.message, '[mac15]') && 'macos-15' || 'macos-26' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: The page's own pictures
+        run: git lfs pull --include "tools/web/page-*"
+      - name: A finger
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen generate --spec tools/ci/finger/project.yml
+          xcodebuild build-for-testing -project tools/ci/finger/Finger.xcodeproj -scheme Finger \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/finger" -quiet
+      - uses: actions/download-artifact@v4
+        if: needs.web.result == 'success'
+        with:
+          name: ROOMFIRE-browser-${{ github.run_number }}
+          path: web
+      - name: The newest build
+        if: needs.web.result != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r RUN NAME < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '[.artifacts[] | select((.name | startswith("ROOMFIRE-browser-")) and (.expired | not))][0] | "\(.workflow_run.id) \(.name)"')
+          echo "$NAME of run $RUN"
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name "$NAME" --dir web
+      - name: The page
+        env:
+          PYTHONUTF8: 1
+        run: |
+          python3 tools/web/pack.py --build web --out page
+          phone=$(xcrun simctl create phone "iPhone 12")
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b
+          python3 tools/web/safari.py page "$RUNNER_TEMP/finger" "$phone"

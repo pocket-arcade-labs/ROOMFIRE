@@ -399,8 +399,8 @@ namespace Roomfire.Enemies
         private void OnPlayerDamaged(float amount, Vector3 from)
         {
             if (_run.Phase == PvePhase.GameOver) return;
+            _hud.ShowDamage(from, amount, _rig.WorldCamera.transform); // first: the run may end with this hit, and its results clear the screen
             _run.DamagePlayer(amount);
-            _hud.ShowDamage(from, amount, _rig.WorldCamera.transform);
             _ctx.Fx.Sounds.Here(_run.Phase == PvePhase.GameOver ? "death" : "hurt");
             Haptics.Pulse(DamageFeedback.HapticIntensity(amount), DamageFeedback.HapticSharpness);
         }

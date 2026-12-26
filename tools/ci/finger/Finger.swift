@@ -28,7 +28,7 @@ final class Finger: XCTestCase {
     private func act(_ words: [String], _ game: XCUIApplication) -> String {
         func number(_ i: Int) -> Double { i < words.count ? Double(words[i]) ?? 0 : 0 }
         // Somebody else has started the game. A test touches only what it holds, and takes hold of it like this.
-        if ["press", "drag", "tap", "parts"].contains(words[0]), game.state != .runningForeground { game.activate() }
+        if ["press", "drag", "pinch", "tap", "parts"].contains(words[0]), game.state != .runningForeground { game.activate() }
         func place(_ i: Int) -> XCUICoordinate {
             game.coordinate(withNormalizedOffset: CGVector(dx: number(i), dy: number(i + 1)))
         }
@@ -39,6 +39,12 @@ final class Finger: XCTestCase {
         case "drag": // from x, y to x, y, and seconds to stay there
             place(1).press(forDuration: 0.1, thenDragTo: place(3), withVelocity: .slow, thenHoldForDuration: max(number(5), 0.1))
             return "dragged"
+        case "pinch": // two fingers at once, from far apart to each other, in the middle
+            game.pinch(withScale: 0.4, velocity: -0.6)
+            return "pinched"
+        case "turn": // the phone: "upright", or on its side
+            XCUIDevice.shared.orientation = words[1] == "upright" ? .portrait : .landscapeLeft
+            return "turned"
         case "answer": // the phone's own question: seconds to wait for it, and what may be answered, best first
             let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
             guard question.waitForExistence(timeout: number(1)) else { return "no question" }

@@ -5243,3 +5243,14 @@ Format: date — decision — why.
      one line gives the drone's name and what to do. It comes once CLEAR is gone and leaves before the next wave is called.
      - It comes again in every run until the player has got past that wave (`WaveRules.Introduces`, by the best wave on this
        phone). The Skitter needs no words: it runs in, and the first wave has nothing else.
+
+215. **2026-12-26 — The browser version is tried in Safari, on a virtual iPhone.** It had only been tried in Chromium, and it is
+     what somebody without the app plays on an iPhone, where every browser is Safari underneath. After each browser build a Mac
+     in the cloud opens the page there and plays it with the finger that walks through the app (184): on an upright phone, where
+     the page lays the game on its side, and on one that lies on its side; Cam mode with each thumb, both at once and FIRE held;
+     and a run of Defend the Room to its results (`tools/web/safari.py`, job "In Safari on a virtual iPhone" in web.yml;
+     `[web-test]` tries the newest build again).
+     - The game does not tell the page what it shows, so its screens are for the eye, as pictures in the log. The job fails when
+       the page does not open or is loaded anew, when something throws, when two fingers do not reach the game together, when
+       they zoom, move or mark the page, and when FIRE is not heard.
+     - What it cannot tell: a real iPhone's memory and speed.
