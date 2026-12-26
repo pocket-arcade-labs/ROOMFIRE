@@ -22,8 +22,13 @@ AudioBufferSourceNode.prototype.start = function (...when) { seen.sounds++; retu
 const count = () => { seen.frames++; requestAnimationFrame(count); };
 count();
 
-// What the game keeps in the graphics chip's memory, and the last things it asked of it: for when the phone takes the picture away.
 const P = WebGL2RenderingContext.prototype, held = new WeakMap(), bound = {};
+if (self.without) { // something that the browser can do and the game shall not find
+  const { getExtension, getSupportedExtensions } = P;
+  P.getExtension = function (name) { return name.includes(without) ? null : getExtension.call(this, name); };
+  P.getSupportedExtensions = function () { return getSupportedExtensions.call(this).filter(name => !name.includes(without)); };
+}
+// What the game keeps in the graphics chip's memory, and the last things it asked of it: for when the phone takes the picture away.
 const graphics = seen.graphics = { textures: 0, targets: 0, buffers: 0, programs: 0, large: [], last: [] };
 const MB = n => Math.round(n / 1e6);
 const blocks = { 0: [4, 4], 1: [5, 4], 2: [5, 5], 3: [6, 5], 4: [6, 6], 5: [8, 5], 6: [8, 6], 7: [8, 8], 8: [10, 5], 9: [10, 6], 10: [10, 8], 11: [10, 10], 12: [12, 10], 13: [12, 12] };

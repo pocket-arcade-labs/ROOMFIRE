@@ -32,7 +32,7 @@ from virtual_phone import Failed  # noqa: E402
 PORT = 8947
 # What the engine says in every browser: shaders of the render pipeline that WebGL has no use for, and drones that are out.
 FINE = re.compile(r"\bShader\b|not supported|disabled audio source|Tracked Pose Driver")
-FOLDER, asks, answers, told, numbers = None, queue.Queue(), queue.Queue(), [], itertools.count(1)
+FOLDER, WITHOUT, asks, answers, told, numbers = None, "", queue.Queue(), queue.Queue(), [], itertools.count(1)
 
 
 class Page(http.server.SimpleHTTPRequestHandler):
@@ -65,7 +65,7 @@ class Page(http.server.SimpleHTTPRequestHandler):
             self.reply((HERE / "witness.js").read_text(encoding="utf-8"), "text/javascript")
         elif path in ("/", "/index.html"):
             page = (FOLDER / "index.html").read_text(encoding="utf-8")
-            self.reply(page.replace("<style>", '<script src="witness.js"></script>\n<style>', 1), "text/html")
+            self.reply(page.replace("<style>", f'<script>self.without = "{WITHOUT}"</script><script src="witness.js"></script>\n<style>', 1), "text/html")
         else:
             super().do_GET()
 
@@ -182,44 +182,46 @@ def memory(when):
     note(f"memory {when}: " + ", ".join(f"{name} {mb} MB" for mb, name in sorted(big, reverse=True)[:3]))
 
 
-def plays(iphone, when):
-    """Fails when the page says that the browser stopped the game, with what the phone says of it."""
+def stopped(iphone, when):
+    """Nothing while the game goes on. When the page says that the browser stopped it: what the phone says of it."""
     if ask("document.getElementById('front').hidden"):
-        return
+        return ""
     memory(when)
     since = "xcrun simctl spawn %s log show --style compact --last 4m --predicate '%s'" % (
-        iphone.udid, '(process CONTAINS "WebKit" OR process == "MobileSafari" OR process == "ReportCrash")')
+        iphone.udid, 'process CONTAINS "WebKit" OR process == "MobileSafari"')
     said = subprocess.run(since, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300).stdout.decode("utf-8", "replace")
-    telling = re.compile(r"webgl|GraphicsContextGL|GPU ?Process|GPUProcess|Metal|MTL|IOGPU|ANGLE|context.?lost|crash|terminat|exceeded|memory", re.I)
-    lines = [line[:330] for line in said.splitlines() if telling.search(line)]
-    for line in [line for line in lines if re.search(r"crash|terminat|lost|exceeded", line, re.I)][:3]:
-        note(line)
-    print(f"== the phone's log of the last minutes, {len(lines)} telling lines of {len(said.splitlines())}", flush=True)
-    for line in lines[-140:]:
-        print(line, flush=True)
-    logs = pathlib.Path.home() / "Library/Logs"
-    for report in sorted([*logs.glob("DiagnosticReports/*WebKit*.ips"), *logs.glob("CoreSimulator/**/*.ips")], key=lambda p: p.stat().st_mtime)[-2:]:
-        print(f"== {report}", flush=True)
+    telling = re.compile(r"GPU ?Process.*(exit|crash|close)|MTLSimDriver|Compiler Warning|context.?lost|exceeded|\bjetsam", re.I)
+    lines = said.splitlines()
+    print(f"== the phone's log of the last minutes: {len(lines)} lines, of these", flush=True)
+    for i, line in enumerate(lines):
+        if telling.search(line):
+            print("\n".join(one[:330] for one in lines[i:i + (6 if "Compiler" in line else 1)]), flush=True)
+    lost = next((line for line in lines if "was lost" in line), "")
+    if lost:
+        note(lost)
+    time.sleep(20)  # the Mac writes its reports in its own time
+    reports = [r for folder in (pathlib.Path.home(), pathlib.Path("/")) for r in folder.glob("Library/Logs/DiagnosticReports/*.ips")]
+    print("== the Mac's reports:", [r.name for r in reports], flush=True)
+    for report in sorted(reports, key=lambda r: r.stat().st_mtime)[-2:]:
         crashed(report)
-    raise Failed(f"the browser stopped the game {when}")
+    return lost or "no word of why"
 
 
 def crashed(report):
-    """Where a program of the phone's ended, from Apple's report of it."""
+    """Where a program ended, from Apple's report of it."""
     try:
         about = json.loads(report.read_text(encoding="utf-8").partition("\n")[2])
-        print(about.get("procName"), about.get("captureTime"), about.get("exception"), about.get("termination"), str(about.get("asi"))[:900], flush=True)
+        note(f"{about.get('procName')} ended: {about.get('exception')} {about.get('termination')} {str(about.get('asi'))[:500]}")
         images = about["usedImages"]
         for frame in about["threads"][about.get("faultingThread", 0)]["frames"][:28]:
             print("   ", images[frame["imageIndex"]].get("name"), frame.get("symbol") or frame.get("imageOffset"), flush=True)
     except Exception as e:
-        print("not to be read:", e, report.read_text(encoding="utf-8", errors="replace")[:1500], flush=True)
+        print("not to be read:", report, e, flush=True)
 
 
 def thumbs(iphone, glass, name):
     """In Cam mode: the left one walks, the right one turns, both at once, and FIRE is held."""
     iphone.picture(f"phone_{name}_cam")
-    plays(iphone, f"in Cam mode, {name}")
     fast = pace()
     glass.drag((350, -340, "left"), (350, -560, "left"))
     iphone.picture(f"phone_{name}_walked")
@@ -250,7 +252,55 @@ def what_is_there(iphone):
             print("   ", re.sub(r"0x[0-9a-f]+, ", "", line.strip())[:160], flush=True)
 
 
+def loads():
+    """How often the page was opened."""
+    return sum(what == "page" for what, _ in told)
+
+
+def opens_again(iphone):
+    """Whether the page's button opens the page anew after the browser stopped the game."""
+    before, t0 = loads(), time.time()
+    print("the page's button:", iphone.finger.do("tap", "לפתוח שוב"), flush=True)
+    while loads() == before:
+        if time.time() - t0 > 60:
+            return False
+        time.sleep(1)
+    time.sleep(5)
+    return True
+
+
+def in_cam_mode(iphone, again=""):
+    """Starts the game with the page's button and goes to Cam mode."""
+    for i in range(4):
+        time.sleep(2)
+        print("the page's button:", iphone.finger.do("tap", "לשחק"), flush=True)
+        time.sleep(2)
+        if ask("document.getElementById('go').hidden"):
+            break
+        iphone.picture(f"phone_1_covered_{i}")
+        what_is_there(iphone)
+        iphone.finger.do("press", 0.9, 0.7, 0.1)  # where that tip has its cross
+    else:
+        raise Failed("the page's button feels no finger")
+    iphone.picture(f"phone_2_loads{again}")
+    # An iPhone asks whether a page may know how it is held.
+    print("its question about the phone's motion:", iphone.finger.do("tap", "Allow"), flush=True)
+    print(f"the game is there after {until('''document.getElementById('front').hidden''', 600):.0f} s", flush=True)
+    time.sleep(10)
+    memory("in the menu")
+    print("the game's picture:", ask("seen.picture()"), flush=True)
+    iphone.picture(f"phone_3_upright{again}")
+    glass = Glass(iphone, True)
+    glass.press(*UNDERSTAND)
+    time.sleep(5)
+    iphone.picture(f"phone_4_upright_home{again}")
+    glass.press(*CAM)
+    time.sleep(10)
+    return glass
+
+
 def walk(iphone):
+    global WITHOUT
     wrong = []
     print("turned upright:", iphone.finger.do("turn", "upright", most=1500), flush=True)  # it takes minutes to wake
     print("open:", virtual_iphone.simctl("openurl", iphone.udid, f"http://127.0.0.1:{PORT}/index.html") or "done", flush=True)
@@ -264,33 +314,19 @@ def walk(iphone):
     iphone.picture("phone_1_page")
     # The first time, Safari explains its own bar, on top of the page: until that is closed the page feels no finger.
     print("Safari's own tip:", iphone.finger.do("tap", "Close", "close", "Dismiss"), flush=True)
-    for i in range(4):
-        time.sleep(2)
-        print("the page's button:", iphone.finger.do("tap", "לשחק"), flush=True)
-        time.sleep(2)
-        if ask("document.getElementById('go').hidden"):
-            break
-        iphone.picture(f"phone_1_covered_{i}")
-        what_is_there(iphone)
-        iphone.finger.do("press", 0.9, 0.7, 0.1)  # where that tip has its cross
-    else:
-        raise Failed("the page's button feels no finger")
-    iphone.picture("phone_2_loads")
-    # An iPhone asks whether a page may know how it is held.
-    print("its question about the phone's motion:", iphone.finger.do("tap", "Allow"), flush=True)
-    print(f"the game is there after {until('''document.getElementById('front').hidden''', 600):.0f} s", flush=True)
-    time.sleep(10)
-    memory("in the menu")
-    print("the chip:", ask('''(gl => [gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
-        gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getSupportedExtensions().filter(e => /compressed|color_buffer/.test(e)).join(' ')])(document.getElementById('game').getContext('webgl2'))'''), flush=True)
-    print("the game's picture:", ask("seen.picture()"), flush=True)
-    iphone.picture("phone_3_upright")
-    glass = Glass(iphone, True)
-    glass.press(*UNDERSTAND)
-    time.sleep(5)
-    iphone.picture("phone_4_upright_home")
-    glass.press(*CAM)
-    time.sleep(10)
+    glass = in_cam_mode(iphone)
+    why = stopped(iphone, "in Cam mode")
+    if "SimMetalHost" in why:
+        # Not Safari but the program that stands in for a phone's graphics chip on this Mac broke down.
+        iphone.picture("phone_5_stopped")
+        WITHOUT = "astc"
+        if not opens_again(iphone):
+            raise Failed("a page whose picture was taken away does not open again")
+        glass = in_cam_mode(iphone, "_again")
+        why = stopped(iphone, "in Cam mode, without ASTC")
+        note("without ASTC " + ("it is the same" if why else "the game goes on"))
+    if why:
+        raise Failed("the browser stopped the game in Cam mode")
     wrong += thumbs(iphone, glass, "5_upright")
     print("turned on its side:", iphone.finger.do("turn", "side"), flush=True)
     time.sleep(5)
@@ -304,7 +340,8 @@ def walk(iphone):
     iphone.picture("phone_7_home")
     glass.press(*DEFEND)
     time.sleep(8)
-    plays(iphone, "in Defend the room")
+    if stopped(iphone, "in Defend the room"):
+        raise Failed("the browser stopped the game in Defend the room")
     glass.press(*FIRE, held=5)
     iphone.picture("phone_8_defend")
     print("Safari is left:", iphone.finger.do("home"), flush=True)
@@ -329,19 +366,13 @@ def walk(iphone):
     zoom = ask("[visualViewport.scale, scrollX, scrollY, String(getSelection()).length]")
     if zoom != [1, 0, 0, 0]:
         wrong.append(f"the fingers zoomed, moved or marked the page: {zoom}")
-    if (pages := sum(what == "page" for what, _ in told)) != 1:
-        wrong.append(f"the page was loaded {pages} times")
+    if loads() != (2 if WITHOUT else 1):
+        wrong.append(f"the page was loaded {loads()} times")
     ask("document.getElementById('game').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(), 0")
     until("!document.getElementById('front').hidden", 30)
     iphone.picture("phone_11_stopped")
-    print("the page's button:", iphone.finger.do("tap", "לפתוח שוב"), flush=True)
-    t0 = time.time()
-    while sum(what == "page" for what, _ in told) == pages:
-        if time.time() - t0 > 60:
-            wrong.append("a page whose picture was taken away does not open again")
-            break
-        time.sleep(1)
-    time.sleep(5)
+    if not opens_again(iphone):
+        wrong.append("a page whose picture was taken away does not open again")
     iphone.picture("phone_12_again")
     return wrong + [f"on the page: {said[:300]}" for what, said in told if what == "error" and not FINE.search(said)]
 
