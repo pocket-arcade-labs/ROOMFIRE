@@ -58,6 +58,7 @@ namespace Roomfire.Tests.Art
         private bool _fires;
         private int _draws, _passes, _triangles, _shadows;
         private string _dearest;
+        private readonly List<int> _each = new List<int>();
 
         [UnityTest, Timeout(900000)]
         public IEnumerator LaterWaves()
@@ -91,32 +92,43 @@ namespace Roomfire.Tests.Art
         }
 
 #if UNITY_EDITOR
-        /// <summary>Stops the game in the fourth wave and takes away one part of the picture after the other: what is left says what the part cost.</summary>
+        /// <summary>Stops the game at a dear picture of the fourth wave and takes away one part of it after the other: what is left says what the part cost.</summary>
         [UnityTest, Timeout(900000), ByName]
         public IEnumerator WhatAPictureIsMadeOf()
         {
             yield return Enter();
             yield return Wave(Good, "");
             Next(4);
-            int alive = 0;
-            while (alive < 3)
+            int all = 0;
+            var lines = 0;
+            for (float left = 40f; left > 0f && all < 300; left -= Time.deltaTime)
             {
                 yield return null;
                 _run.Health = PveHealth.Full;
-                alive = 0;
                 foreach (var e in _drones)
                 {
-                    if (!e.IsAlive) { _since.Remove(e); continue; }
-                    if (!_since.ContainsKey(e)) _since[e] = Time.time;
-                    alive++;
+                    if (!e.IsAlive) _since.Remove(e);
+                    else if (!_since.ContainsKey(e)) _since[e] = Time.time;
                 }
-                if (alive < 3) Aim(Good, Time.deltaTime);
+                all = UnityEditor.UnityStats.drawCalls;
+                if (all > 150 && lines++ < 40)
+                    Debug.Log("[draws] at " + _run.RunTime.ToString("0.00") + " s: " + all + " draws, batches " + UnityEditor.UnityStats.batches + ", passes " + UnityEditor.UnityStats.setPassCalls +
+                              ", triangles " + UnityEditor.UnityStats.triangles + ", fires " + _fires + ", " + Gun.AmmoInMag + " rounds; " + Clouds());
+                if (all < 300) Aim(Good, Time.deltaTime);
             }
-            Press(false);
             Time.timeScale = 0f;
-            int all = 0;
+            Debug.Log("[draws] stopped at " + all + "; " + Clouds());
             yield return Count(n => all = n);
             Debug.Log("[draws] all: " + all + ", batches " + UnityEditor.UnityStats.batches + ", passes " + UnityEditor.UnityStats.setPassCalls + ", triangles " + UnityEditor.UnityStats.triangles);
+            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (!r.enabled || !r.isVisible) continue;
+                r.enabled = false;
+                int without = 0;
+                yield return Count(n => without = n);
+                r.enabled = true;
+                if (all - without > 1) Debug.Log("[draws] " + r.GetType().Name + " " + r.name + " (" + r.sharedMaterial?.shader.name + "): " + (all - without));
+            }
             foreach (var cam in Camera.allCameras)
             {
                 cam.enabled = false;
@@ -129,6 +141,14 @@ namespace Roomfire.Tests.Art
             foreach (var doc in Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None)) yield return Open(doc.rootVisualElement, all, doc.name, 0);
             Time.timeScale = 1f;
             yield return Away();
+        }
+
+        private static string Clouds()
+        {
+            var say = new StringBuilder();
+            foreach (var p in Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None))
+                if (p.particleCount > 0) say.Append(p.name).Append(' ').Append(p.particleCount).Append(", ");
+            return say.ToString();
         }
 
         private static IEnumerator Count(System.Action<int> got)
@@ -223,6 +243,7 @@ namespace Roomfire.Tests.Art
             double began = Time.realtimeSinceStartupAsDouble;
             _draws = _passes = _triangles = _shadows = 0;
             _dearest = "";
+            _each.Clear();
             bool on = _run.Phase == PvePhase.Wave;
             int wave = on ? _run.Wave : _run.Wave + 1;
             while (!on || _run.Phase == PvePhase.Wave)
@@ -273,6 +294,10 @@ namespace Roomfire.Tests.Art
                       (outside > 0 ? ", BEHIND A WALL in " + outside + " pictures, up to " + farthest.ToString("0.00") + " m" : "") +
                       "; a picture took " + ((Time.realtimeSinceStartupAsDouble - began) * 1000.0 / Mathf.Max(1, frames)).ToString("0.0") + " ms, at most " +
                       _draws + " draws, " + _passes + " passes, " + _triangles / 1000 + "k triangles, " + _shadows + " cast a shadow; the dearest: " + _dearest);
+            _each.Sort();
+            if (_each.Count > 0)
+                Debug.Log("[draws] wave " + wave + ": half of the pictures up to " + _each[_each.Count / 2] + " draws, nine of ten up to " + _each[_each.Count * 9 / 10] + ", 99 of 100 up to " +
+                          _each[_each.Count * 99 / 100] + ", of " + _each.Count);
             if (_run.Kills - kills != WaveRules.EnemyCount(wave)) _missing.Add("wave " + wave);
         }
 
@@ -280,6 +305,7 @@ namespace Roomfire.Tests.Art
         private void Weigh()
         {
 #if UNITY_EDITOR
+            _each.Add(UnityEditor.UnityStats.drawCalls);
             _passes = Mathf.Max(_passes, UnityEditor.UnityStats.setPassCalls);
             _triangles = Mathf.Max(_triangles, UnityEditor.UnityStats.triangles);
             _shadows = Mathf.Max(_shadows, UnityEditor.UnityStats.shadowCasters);
