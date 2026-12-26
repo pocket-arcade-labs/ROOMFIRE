@@ -27,7 +27,8 @@ two clear walls. Note device, OS, build, room size and lighting.
 - [ ] Skitter reaches your feet and bumps; Warden orbits at head height, always in front of your walls and never out of reach behind one; Breacher turns slowly.
 - [ ] Warden shots can be sidestepped at 3 m. Stand with a scanned wall at your shoulder: it
       turns round before it comes nearer than about a metre.
-- [ ] Breacher takes visibly less damage from the front, more from the back.
+- [ ] Breacher takes visibly less damage from the front, more from the back. The crosshair says so: a hollow cross on its
+      front, a full one elsewhere, an orange one when a drone is destroyed; easy to tell apart in your room's light.
 - [ ] In the break before wave 2 (Warden) and wave 4 (Breacher) one line says how to beat it, in time to read it; no longer
       once you have got past that wave.
 - [ ] Shots at whatever you see of a Breacher count: also at its ram, shield and feet, and also while it strikes.
