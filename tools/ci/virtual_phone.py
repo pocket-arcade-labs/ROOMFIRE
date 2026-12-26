@@ -67,12 +67,21 @@ def log(*filters):
     return adb("logcat", "-d", "-v", "time", *filters).decode("utf-8", "replace")
 
 
-def look():
-    """The screen now: its size, and its brightness, one pixel in 16."""
-    raw = adb("exec-out", "screencap")
-    w, h = struct.unpack_from("<II", raw)
-    px = raw[len(raw) - w * h * 4:]
-    return w, h, [(px[i] * 2 + px[i + 1] * 5 + px[i + 2]) >> 3 for y in range(0, h, 4) for i in range(y * w * 4, (y + 1) * w * 4, 16)]
+def look(most=60):
+    """The screen now: its size, and its brightness, one pixel in 16. All black is no picture of the game's: in build #217
+    this slow phone took the game off its screen between two names and gave it back; that is waited for, and said."""
+    t0 = time.time()
+    while True:
+        raw = adb("exec-out", "screencap")
+        w, h = struct.unpack_from("<II", raw)
+        px = raw[len(raw) - w * h * 4:]
+        seen = [(px[i] * 2 + px[i + 1] * 5 + px[i + 2]) >> 3 for y in range(0, h, 4) for i in range(y * w * 4, (y + 1) * w * 4, 16)]
+        dark = time.time() - t0
+        if any(seen) or dark > most:
+            if dark > 2.5 or not any(seen):
+                print(f"the phone's screen was black, for {dark:.0f} s and more", flush=True)
+            return w, h, seen
+        time.sleep(2)
 
 
 def give(name, data):
@@ -496,7 +505,7 @@ class Walk:
     def named(self):
         """Whoever plays with friends types a name first, on the phone's own keyboard."""
         for name, close in zip(("NOA", "DANA"), self.CLOSES):
-            before = look()
+            since, before = clock(), look()
             if not self.keys_come(before):
                 self.wrong.append("the phone's keyboard does not come")
             elif name == "NOA":
@@ -507,6 +516,7 @@ class Walk:
             print(f"{name} is typed {said}", flush=True)
             if said != "on its keys":
                 self.wrong.append(f"{name} is typed {said}")
+                why_no_keys(since)
             if not keyboard(False):
                 self.wrong.append(f"the phone's keyboard does not go with {close}")
             self.last = settled(look(), 20)
@@ -821,12 +831,19 @@ def walk(pid, report):
         w.go(*END[-1])
         w.whole_match()
         return w.wrong + errors()
-    if ONLY == "name":  # typed before the virtual room was opened, and after it
+    if ONLY == "name":  # typed at first, after a look at another app, and after the virtual room
         for step in MENUS[:2]:
             w.go(*step)
         w.offer(*OFFERS[0])
         for step in FRIENDS[:2]:
             w.go(*step)
+        w.named()
+        leave()
+        time.sleep(20)  # an app out of sight is put to sleep after ten seconds
+        back()
+        w.last = settled(look())
+        w.show("friends_back")
+        alive(pid, "after a look at another app")
         w.named()
         w.go(*FRIENDS[-1])
         w.virtual_room()
