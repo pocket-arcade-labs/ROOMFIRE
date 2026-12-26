@@ -5187,3 +5187,14 @@ Format: date — decision — why.
      - The numbers are worked out, not tried by a thumb. In a simple model of one (0.22 s late, with a tremble) the crosshair
        is on a Warden for 45 % of the time instead of 27 %, and on a Skitter that runs in for 11 % instead of 5 %; more once
        the player makes use of it. Whether it feels right is for the first people who play.
+
+210. **2026-12-26 — The virtual Android phone waits longer for its own apps.** Its walks failed now and then, each time at
+     another place: the keyboard closed, the question for the microphone went, the game was off the screen for some seconds.
+     Each time Android had closed one of its own apps for not answering within five seconds: the keyboard's, the one that
+     asks, the home screen, and the bars around the game, four times in one short walk. The game's screen goes with those
+     bars and comes back without the keyboard. None of it was a fault of the game, and no phone in a hand is that slow.
+     - Android has a factor for emulators that are slower than a phone (`ro.hw_timeout_multiplier`). The virtual phone gets
+       5 and is started once more, because Android reads it when it starts.
+     - The walk waits while the screen is black, and its log says who put a keyboard away.
+     - `[phone-test name]` also leaves the game for another app, comes back and types a name: the keyboard came, and the
+       names stayed.
