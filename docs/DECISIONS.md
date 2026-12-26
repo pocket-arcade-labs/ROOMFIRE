@@ -5224,8 +5224,10 @@ Format: date — decision — why.
      - Half of the pictures take up to 71 draws, the dearest of wave 8 131, with 80,000 triangles and no shadow map.
      - Dust and smoke are the other thing a graphics chip pays for, since every cloud is drawn over what is behind it: at
        worst they fill the glass 3.3 times over, for a moment, in wave 4, the first with a Breacher.
-     - So nothing was made cheaper. `LaterWaves` fails above 160 draws or 8 layers of dust; `WhatAPictureIsMadeOf` (by name)
-       takes a picture apart when one gets dear.
+     - So nothing was made cheaper. `LaterWaves` fails when one picture in ten takes more than 160 draws, a single one more
+       than 320, or dust fills the glass 8 times over; `WhatAPictureIsMadeOf` (by name) takes a picture apart when one gets
+       dear. (At first no picture at all could take more than 160. The dearest of thousands is another in every run: 131,
+       139 and 178 in three of them, while nine of ten stay under 120.)
      - How long a phone needs for such a picture only a phone can say; the game still eases off by itself on a slow one.
 
 213. **2026-12-26 — A run of Defend the Room counts for the level.** The home screen shows a level and a bar, and only

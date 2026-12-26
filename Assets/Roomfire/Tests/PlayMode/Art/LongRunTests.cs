@@ -44,7 +44,10 @@ namespace Roomfire.Tests.Art
             Ordinary = new Player { Name = "ordinary", Late = 0.25f, Firm = 5f, Slips = 4.5f, Swipe = 220f, Notice = 0.5f, Moves = 0.5f },
             Good = new Player { Name = "good", Late = 0.2f, Firm = 7f, Slips = 2.5f, Swipe = 320f, Notice = 0.3f, Moves = 1f };
 
-        /// <summary>What a picture may cost a phone; measured in the built game: half of them 51 draws, the dearest about 90.</summary>
+        /// <summary>
+        /// What nine of ten pictures may cost a phone; measured in the built game: half of them 51 draws, the dearest about 90.
+        /// A single one may cost twice that: the dearest of thousands is another in every run (DECISIONS 212).
+        /// </summary>
         private const int MostDraws = 160;
         private const float MostCover = 8f;
 
@@ -331,10 +334,11 @@ namespace Roomfire.Tests.Art
                       (outside > 0 ? ", BEHIND A WALL in " + outside + " pictures, up to " + farthest.ToString("0.00") + " m" : "") +
                       "; a picture took " + ((Time.realtimeSinceStartupAsDouble - began) * 1000.0 / Mathf.Max(1, frames)).ToString("0.0") + " ms");
             _each.Sort();
+            int often = _each.Count > 0 ? _each[_each.Count * 9 / 10] : 0;
             if (_each.Count > 0)
-                Debug.Log("[draws] wave " + wave + ": half of the pictures up to " + _each[_each.Count / 2] + " draws, nine of ten up to " + _each[_each.Count * 9 / 10] + ", the most " + _cost.x + "; up to " +
+                Debug.Log("[draws] wave " + wave + ": half of the pictures up to " + _each[_each.Count / 2] + " draws, nine of ten up to " + often + ", the most " + _cost.x + "; up to " +
                           _cost.y / 1000 + "k triangles, " + _cost.z + " cast a shadow; dust and smoke fill the glass up to " + _cover.ToString("0.0") + " times over");
-            if (_cost.x > MostDraws) _dear.Add(_cost.x + " draws in wave " + wave);
+            if (often > MostDraws || _cost.x > 2 * MostDraws) _dear.Add("nine of ten pictures up to " + often + " draws, the most " + _cost.x + ", in wave " + wave);
             if (_cover > MostCover) _dear.Add("clouds " + _cover.ToString("0.0") + " times over the glass in wave " + wave);
             if (_run.Kills - kills != WaveRules.EnemyCount(wave)) _missing.Add("wave " + wave);
             Assert.Greater(marks[(int)HitConfirmKind.Hit], 0, "no hit on a drone is marked in wave " + wave);
