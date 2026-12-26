@@ -5253,4 +5253,10 @@ Format: date — decision — why.
      - The game does not tell the page what it shows, so its screens are for the eye, as pictures in the log. The job fails when
        the page does not open or is loaded anew, when something throws, when two fingers do not reach the game together, when
        they zoom, move or mark the page, and when FIRE is not heard.
+     - Safari is also left in the middle of a run and opened again. The engine only listens to the window's `blur` and `focus`,
+       so the page says both when it goes out of sight and comes back, and lets the sound rest meanwhile: the run then waits
+       behind its pause sheet, as in the app.
+     - A phone that runs short takes the graphics away from a page, and the engine does not notice: the screen stayed empty for
+       good. The page now says that the browser stopped the game and opens anew at a press; so it does when the engine itself
+       fails for want of memory. The best wave and the level are stored by then, the run is lost.
      - What it cannot tell: a real iPhone's memory and speed.

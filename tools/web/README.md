@@ -13,7 +13,7 @@ read its motion. Defend the room and Cam mode can be played; friends and clips n
 | `safari.py` | Tries that folder in Safari on a virtual iPhone (DECISIONS 215); `witness.js` tells it what happens on the page. |
 
 1. Push with `[web-build]` in the head commit message, or start "Browser version" by hand. It takes about 15 minutes,
-   and the trial in Safari after it as long again. `[web-test]` tries the newest build again.
+   and the trial in Safari after it as long again. `[web-test]` tries the newest build again, with today's page round it.
 2. Fetch the files: the artifact `ROOMFIRE-browser-<number>`, or the same ones from the draft release `browser-<number>`.
 3. `python3 tools/web/pack.py --build <those files> --out <new folder>`.
 4. Serve the folder from any web server to try it (`python3 -m http.server`), or put it on a page.

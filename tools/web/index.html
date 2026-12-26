@@ -23,6 +23,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #wait{align-self:stretch;max-width:520px;min-height:60px;display:grid;align-content:center;gap:10px}
 #wait i{display:block;height:8px;background:#0009}#wait b{display:block;height:100%;width:0;background:var(--hot)}
 [hidden]{display:none!important}
+.over p,.over small,.over i{display:none!important}.over #go{order:1}
 @media(max-height:460px){:root{--shade:linear-gradient(#14151733,#141517d9 54%)}#front{gap:8px;padding-block:14px}h1 img{width:150px}button{min-height:52px}}
 </style>
 </head>
@@ -46,7 +47,7 @@ const parts = JSON.parse($('parts').textContent);
 const total = parts.data.bytes + parts.code.bytes;
 const touch = matchMedia('(pointer: coarse)').matches;
 const megabytes = n => Math.round(n / 1e6);
-let turned = false, got = 0, failed = false, game = null;
+let turned = false, got = 0, failed = false, game = null, sound = null, over = false;
 
 $('how').textContent = (touch
   ? (innerHeight > innerWidth ? 'המשחק נפתח לרוחב, אז מסובבים את הטלפון. ' : '') + 'אגודל שמאל הולך בחדר, אגודל ימין מסתכל סביב, וכפתור FIRE יורה. '
@@ -205,6 +206,7 @@ const into = AudioNode.prototype.connect, limits = new WeakMap();
 AudioNode.prototype.connect = function (to, ...rest) {
   if (!(to instanceof AudioDestinationNode)) return into.call(this, to, ...rest);
   if (!limits.has(to)) {
+    sound = to.context;
     const limit = new DynamicsCompressorNode(to.context, { threshold: -6, knee: 0, ratio: 20, attack: 0.001, release: 0.12 });
     into.call(limit, to);
     limits.set(to, limit);
@@ -212,8 +214,31 @@ AudioNode.prototype.connect = function (to, ...rest) {
   return into.call(this, limits.get(to), ...rest);
 };
 
+// ---- The page is left (a call, another app) and opened again. The engine stands still from the window's "blur" to its
+// "focus", and a run then waits behind its pause sheet. Not every browser says both when a page goes out of sight.
+document.addEventListener('visibilitychange', () => {
+  if (over) return;
+  dispatchEvent(new Event(document.hidden ? 'blur' : 'focus'));
+  if (sound) (document.hidden ? sound.suspend() : sound.resume()).catch(() => {}); // where that needs a tap, the engine waits for one
+});
+
+// ---- The game stops by itself: a phone that runs short takes the picture's memory from a page, or refuses it more, and the
+// engine can not go on from there. What it has stored stays, so the page is opened anew.
+function stopped() {
+  if (over || !game) return;
+  over = true;
+  dispatchEvent(new Event('blur'));
+  sound?.suspend().catch(() => {});
+  $('play').textContent = 'לפתוח שוב';
+  say('הדפדפן עצר את המשחק, כנראה כי חסר לו זיכרון. השיא והרמה נשמרו.', 0);
+  $('front').className = 'over';
+  $('go').hidden = $('wait').hidden = $('front').hidden = false;
+}
+canvas.addEventListener('webglcontextlost', stopped);
+
 // ---- Start
 $('play').addEventListener('click', async () => {
+  if (over) return location.reload();
   const may = motion && DeviceOrientationEvent.requestPermission // an iPhone asks, and only on a tap
     ? DeviceOrientationEvent.requestPermission().then(said => said === 'granted', () => false) : Promise.resolve(motion);
   $('go').hidden = true;
@@ -234,6 +259,7 @@ $('play').addEventListener('click', async () => {
       autoSyncPersistentDataPath: true, // the settings and the best wave stay for the next visit
       devicePixelRatio: Math.min(devicePixelRatio || 1, 2),
       showBanner: (text, kind) => console[kind === 'error' ? 'error' : 'warn'](text),
+      errorHandler: text => { if (/RuntimeError|memory|array.* length/i.test(text)) stopped(); return true; }, // of all that throws on the page, what ends it
     }, share => say('המשחק נפתח', 0.8 + share * 0.2));
     URL.revokeObjectURL(dataUrl);
     URL.revokeObjectURL(codeUrl);

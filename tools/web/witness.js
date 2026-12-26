@@ -24,11 +24,11 @@ count();
 
 (async () => {
   for (;;) {
-    const asked = await fetch('ask').then(reply => reply.text(), () => '');
+    const [, number, asked] = (await fetch('ask').then(reply => reply.text(), () => '')).match(/^(\d+) ([^]*)$/) ?? [];
     if (!asked) { await new Promise(on => setTimeout(on, 200)); continue; }
     let said;
     try { said = JSON.stringify(await (0, eval)(asked)) ?? 'null'; } catch (e) { said = JSON.stringify(`threw ${e}`); }
-    await fetch('answer', { method: 'POST', body: said }).catch(() => {});
+    await fetch(`answer?${number}`, { method: 'POST', body: said }).catch(() => {});
   }
 })();
 tell('page', `${innerWidth}x${innerHeight} at ${devicePixelRatio}, ${navigator.userAgent}`);

@@ -311,6 +311,8 @@ All notable changes. Format based on Keep a Changelog. Versions follow
   license, README, spec (`docs/ROOMFIRE-spec.md`), decision log.
 
 ### Fixed
+- The browser version waits while you look at something else, and is silent. When the browser stops it for want of memory
+  it says so and opens again at a press; the screen stayed empty before.
 - The results of a run no longer show its numbers a second time at the top, nor the red mark of the last hit.
 - The results of a match or a run are not pressed away by the finger that still fires as it ends: their buttons wait a
   second, and until the finger is off the screen.

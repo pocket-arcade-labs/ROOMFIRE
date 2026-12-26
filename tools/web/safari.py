@@ -6,15 +6,18 @@ finger that walks through the app (tools/ci/virtual_iphone.py): first on an upri
 on its side, then on one that lies on its side. The game does not tell a page what it shows, so that is for the eye: a
 picture of each step is in the log. Checked here is what Safari can spoil: that the page opens and nothing throws, that it
 is not loaded anew (what Safari does to a page that needs too much), that the sound runs, that a finger is where the
-game's buttons are, that two of them reach the game at once, and that they do not zoom, move or mark the page.
+game's buttons are, that two of them reach the game at once, and that they do not zoom, move or mark the page. In the
+middle of a run Safari is left and opened again; at the end the phone takes the page's picture away, and the page opens anew.
 
 Usage: safari.py <the page's folder> <the build folder of the finger> <the phone's id>, on a Mac. No packages needed.
 """
 import http.server
+import itertools
 import json
 import pathlib
 import queue
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -29,7 +32,7 @@ from virtual_phone import Failed  # noqa: E402
 PORT = 8947
 # What the engine says in every browser: shaders of the render pipeline that WebGL has no use for, and drones that are out.
 FINE = re.compile(r"\bShader\b|not supported|disabled audio source|Tracked Pose Driver")
-FOLDER, asks, answers, told = None, queue.Queue(), queue.Queue(), []
+FOLDER, asks, answers, told, numbers = None, queue.Queue(), queue.Queue(), [], itertools.count(1)
 
 
 class Page(http.server.SimpleHTTPRequestHandler):
@@ -65,22 +68,29 @@ class Page(http.server.SimpleHTTPRequestHandler):
 
     def do_POST(self):
         said = self.rfile.read(int(self.headers["Content-Length"])).decode("utf-8", "replace")
-        if self.path == "/answer":
-            answers.put(said)
+        what = self.path.partition("?")[2]
+        if self.path.startswith("/answer"):
+            answers.put((int(what), said))
         else:
-            what = self.path.partition("?")[2]
             told.append((what, said))
             print(f"  [{what}] {said[:600]}", flush=True)
         self.reply("")
 
 
 def ask(js, most=60):
-    """What the page says to a line of its own language."""
-    asks.put(js)
-    try:
-        return json.loads(answers.get(timeout=most))
-    except queue.Empty:
-        raise Failed(f"the page does not answer in {most} s: {js}") from None
+    """What the page says to a line of its own language. A question can get lost while the page is out of sight: it is put again."""
+    number, t0, again = next(numbers), time.time(), 0
+    while time.time() - t0 < most:
+        if time.time() >= again:
+            asks.put(f"{number} {js}")
+            again = time.time() + 25
+        try:
+            of, said = answers.get(timeout=1)
+        except queue.Empty:
+            continue
+        if of == number:
+            return json.loads(said)
+    raise Failed(f"the page does not answer in {most} s: {js}")
 
 
 def until(js, most):
@@ -134,6 +144,7 @@ def scale(w, h):
 
 
 UNDERSTAND, DEFEND, CAM = (-280, -127, "right"), (540, 542), (540, -174)
+RESUME = UNDERSTAND
 FIRE, PAUSE, LEAVE, SURE, MENU = (-117, -127, "right"), (-97, 67, "right"), (-569, 369), (229, 533), (472, 620)
 
 
@@ -142,6 +153,14 @@ def pace(seconds=5):
     n = ask("seen.frames")
     time.sleep(seconds)
     return (ask("seen.frames") - n) / seconds
+
+
+def memory(when):
+    """What the page takes, which a real iPhone would end for taking too much: the simulator's Safari is made of the Mac's own
+    processes, one with the page and the game in it, one that draws for it."""
+    said = subprocess.run(["ps", "-axo", "rss=,comm="], stdout=subprocess.PIPE).stdout.decode("utf-8", "replace")
+    big = [(int(line.split()[0]) // 1024, line.split("/")[-1]) for line in said.splitlines() if "WebKit" in line]
+    print(f"memory {when}: " + ", ".join(f"{name} {mb} MB" for mb, name in sorted(big, reverse=True)[:3]), flush=True)
 
 
 def thumbs(iphone, glass, name):
@@ -170,9 +189,16 @@ def thumbs(iphone, glass, name):
                                    (f"{name}: the sound is {sound}", sound != "running")) if bad]
 
 
+def what_is_there(iphone):
+    """What can be pressed on the phone, by its names."""
+    for line in iphone.finger.do("parts").splitlines():
+        if re.search(r"\b(Button|Alert|Link|TextField|Switch)\b", line):
+            print("   ", re.sub(r"0x[0-9a-f]+, ", "", line.strip())[:160], flush=True)
+
+
 def walk(iphone):
     wrong = []
-    print("turned upright:", iphone.finger.do("turn", "upright", most=600), flush=True)
+    print("turned upright:", iphone.finger.do("turn", "upright", most=1500), flush=True)  # it takes minutes to wake
     print("open:", virtual_iphone.simctl("openurl", iphone.udid, f"http://127.0.0.1:{PORT}/index.html") or "done", flush=True)
     t0 = time.time()
     while not told:
@@ -182,13 +208,25 @@ def walk(iphone):
         time.sleep(1)
     time.sleep(5)
     iphone.picture("phone_1_page")
-    print("the page's button:", iphone.finger.do("tap", "לשחק"), flush=True)
-    time.sleep(3)
+    # The first time, Safari explains its own bar, on top of the page: until that is closed the page feels no finger.
+    print("Safari's own tip:", iphone.finger.do("tap", "Close", "close", "Dismiss"), flush=True)
+    for i in range(4):
+        time.sleep(2)
+        print("the page's button:", iphone.finger.do("tap", "לשחק"), flush=True)
+        time.sleep(2)
+        if ask("document.getElementById('go').hidden"):
+            break
+        iphone.picture(f"phone_1_covered_{i}")
+        what_is_there(iphone)
+        iphone.finger.do("press", 0.9, 0.7, 0.1)  # where that tip has its cross
+    else:
+        raise Failed("the page's button feels no finger")
     iphone.picture("phone_2_loads")
     # An iPhone asks whether a page may know how it is held.
     print("its question about the phone's motion:", iphone.finger.do("tap", "Allow"), flush=True)
     print(f"the game is there after {until('''document.getElementById('front').hidden''', 600):.0f} s", flush=True)
     time.sleep(10)
+    memory("in the menu")
     iphone.picture("phone_3_upright")
     glass = Glass(iphone, True)
     glass.press(*UNDERSTAND)
@@ -211,16 +249,41 @@ def walk(iphone):
     time.sleep(8)
     glass.press(*FIRE, held=5)
     iphone.picture("phone_8_defend")
+    print("Safari is left:", iphone.finger.do("home"), flush=True)
+    time.sleep(5)
+    print("and opened again:", iphone.finger.do("back"), flush=True)
+    time.sleep(5)
+    iphone.picture("phone_8_waits")
+    glass.press(*RESUME)
+    time.sleep(3)
+    sound = ask("seen.sound?.state ?? 'none'")
+    print(f"the run goes on, and the sound is {sound}", flush=True)
+    if sound != "running":
+        wrong.append(f"after another app the sound is {sound}")
+    iphone.picture("phone_8_goes_on")
     time.sleep(60)  # whoever only stands there falls in the first wave
     iphone.picture("phone_9_over")
     glass.press(*MENU)
     time.sleep(5)
     iphone.picture("phone_10_home")
+    memory("after a run")
     zoom = ask("[visualViewport.scale, scrollX, scrollY, String(getSelection()).length]")
     if zoom != [1, 0, 0, 0]:
         wrong.append(f"the fingers zoomed, moved or marked the page: {zoom}")
     if (pages := sum(what == "page" for what, _ in told)) != 1:
         wrong.append(f"the page was loaded {pages} times")
+    ask("document.getElementById('game').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(), 0")
+    until("!document.getElementById('front').hidden", 30)
+    iphone.picture("phone_11_stopped")
+    print("the page's button:", iphone.finger.do("tap", "לפתוח שוב"), flush=True)
+    t0 = time.time()
+    while sum(what == "page" for what, _ in told) == pages:
+        if time.time() - t0 > 60:
+            wrong.append("a page whose picture was taken away does not open again")
+            break
+        time.sleep(1)
+    time.sleep(5)
+    iphone.picture("phone_12_again")
     return wrong + [f"on the page: {said[:300]}" for what, said in told if what == "error" and not FINE.search(said)]
 
 
@@ -240,6 +303,7 @@ def main():
         wrong = [str(e)]
         try:
             iphone.picture("phone_99_at_the_end")
+            what_is_there(iphone)
         except Exception as none:
             print("no last picture:", none)
         virtual_iphone.show_log(iphone)

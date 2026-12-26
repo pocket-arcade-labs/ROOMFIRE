@@ -62,9 +62,11 @@ jobs:
     needs: [license-check, rules-tests]
     # A [device-build] or [store-build] head runs these tests in build.yml instead, where the device builds wait
     # for them and a later push cannot cancel them (DECISIONS 115). Keep the steps in step.
+    # A [web-test] head tries a build that is there already, with other tools or another page round it.
     if: >-
       needs.license-check.outputs.has_license == 'true' && !contains(github.event.head_commit.message, '[device-build]')
       && !contains(github.event.head_commit.message, '[store-build]')
+      && !contains(github.event.head_commit.message, '[web-test]')
     runs-on: ubuntu-latest
     permissions:
       contents: read
