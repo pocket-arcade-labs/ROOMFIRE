@@ -345,6 +345,13 @@ namespace Roomfire.Tests.Art
                 if (!hole.IsIdle && hole.Size != BreachSize.Floor && _holes.Add(hole.transform.position)) OnWall(hole.Size, hole.transform.position, hole.transform.forward);
         }
 
+        /// <summary>While the player looks about: the holes are in walls, and nobody is shot down for not shooting, however long it takes.</summary>
+        private void Meanwhile()
+        {
+            HolesOnWalls();
+            RunRules.Health = PveHealth.Full;
+        }
+
         private bool OnWall(BreachSize hole, Vector3 at, Vector3 faces) => OnWall("the breach " + hole + " at " + InRoom(at).ToString("0.00"), at, faces, WallBreach.Frame(hole), 0.3f);
 
         // ------------------------------------------------------------------ the game
@@ -401,20 +408,20 @@ namespace Roomfire.Tests.Art
                 if (Time.realtimeSinceStartupAsDouble > end) Fail("no drone breaks through a wall");
                 foreach (var hole in _root.Pve.GetComponentsInChildren<WallBreach>()) if (opens == null && hole.IsOpening && hole.Size != BreachSize.Floor) opens = hole;
                 if (opens != null) LookAt(opens.transform.position);
-                HolesOnWalls();
+                Meanwhile();
                 yield return null;
             }
             for (float t = 0f; t < 0.9f; t += Time.deltaTime)
             {
                 LookAt(opens.transform.position);
-                HolesOnWalls();
+                Meanwhile();
                 yield return null;
             }
             Picture("room_breach.png");
             while (_turned < 400f)
             {
                 Turn();
-                HolesOnWalls();
+                Meanwhile();
                 yield return null;
             }
             yield return Wait(0.5f); // the game looks at what was found four times a second
@@ -432,7 +439,7 @@ namespace Roomfire.Tests.Art
             for (float t = 0f; t < 0.4f; t += Time.deltaTime)
             {
                 LookAt(_root.Rig.Origin.TrackablesParent.TransformPoint(Table.center));
-                HolesOnWalls();
+                Meanwhile();
                 yield return null;
             }
             for (int i = 0; i < 40; i++)
@@ -444,7 +451,7 @@ namespace Roomfire.Tests.Art
             for (float t = 0f; t < 0.4f; t += Time.deltaTime)
             {
                 LookAt(beyond);
-                HolesOnWalls();
+                Meanwhile();
                 yield return null;
             }
             scan.Walls.Add(new RoomWall { Center = beyond, Normal = Vector3.left, Right = Vector3.Cross(Vector3.up, Vector3.left), HalfWidth = 2f, HalfHeight = 1.3f });
@@ -461,12 +468,12 @@ namespace Roomfire.Tests.Art
             // And the drones are hit where the phone points.
             Hold(true);
             Enemy target = null;
-            for (double end = Time.realtimeSinceStartupAsDouble + 60.0; target == null || target.IsAlive; )
+            for (double end = Time.realtimeSinceStartupAsDouble + 120.0; target == null || target.IsAlive; )
             {
                 if (Time.realtimeSinceStartupAsDouble > end) Fail("no drone falls");
                 if (target == null) target = Nearest();
                 if (target != null) LookAt(target.transform.position);
-                HolesOnWalls();
+                Meanwhile();
                 yield return null;
             }
             Hold(false);

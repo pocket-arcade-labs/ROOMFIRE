@@ -337,9 +337,11 @@ namespace Roomfire.Tests.Art
             yield return Until(() => ((WayMarks)Named("mp-ways")).Shows, 3f, "nothing shows the way to their ring");
             yield return Wait(0.3f);
             Picture("mode_snd_between.png");
+            yield return Wait(0.3f); // a picture can take seconds, and the friend sends nothing meanwhile: who is not heard holds nobody up
             Stand(Along(0.1f));
             yield return Until(() => Says("WAIT HERE FOR THE OTHERS"), 3f, "in their ring, and it still says to go there");
-            yield return Wait((float)Match.RoundIntermissionSeconds + 0.5f);
+            yield return Until(() => _match.Session.Now > _match.HostMatch.RoundEndTime + Match.RoundIntermissionSeconds + 0.5, 10f, "the break does not pass");
+            yield return Wait(0.3f);
             Assert.AreEqual(MatchPhase.RoundOver, _match.Phase, "the next round begins with the friend beside the bomb site");
             yield return NextRound("ROUND 2   DEFEND A AND B");
 

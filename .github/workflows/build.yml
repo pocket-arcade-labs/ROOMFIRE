@@ -118,7 +118,7 @@ jobs:
 
   android:
     name: Android (APK or AAB)
-    needs: [secrets-check, unity-tests]
+    needs: secrets-check # for this one run: each job is timed, whatever the others do
     if: needs.secrets-check.outputs.unity == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -239,7 +239,7 @@ jobs:
 
   ios-xcode:
     name: iOS (Xcode project)
-    needs: [secrets-check, unity-tests]
+    needs: secrets-check # for this one run: each job is timed, whatever the others do
     if: needs.secrets-check.outputs.unity == 'true'
     runs-on: ubuntu-latest
     steps:

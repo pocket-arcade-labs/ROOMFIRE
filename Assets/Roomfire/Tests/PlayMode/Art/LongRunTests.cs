@@ -393,7 +393,7 @@ namespace Roomfire.Tests.Art
             yield return Press(Labelled("home.pve"), "DEFEND THE ROOM");
             yield return InPlay();
             yield return Until(() => _root.Pve.IsPlaying && !_root.Rehearsal.Running, 30f, "the run does not start");
-            _run = (PveRun)typeof(PveDirector).GetField("_run", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_root.Pve);
+            _run = RunRules;
             _drones = _root.Pve.GetComponentsInChildren<Enemy>(true);
             _since.Clear();
             _taken.Clear();

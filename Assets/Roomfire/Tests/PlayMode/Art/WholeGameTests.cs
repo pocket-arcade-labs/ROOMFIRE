@@ -100,15 +100,16 @@ namespace Roomfire.Tests.Art
             yield return Until(() => _root.Recorder.IsRecording && Named("record").ClassListContains("rf-recording"), 5f, "REC does not start");
             for (int i = 0; i < 3; i++)
             {
-                yield return Wait(0.3f);
+                // Not Wait, which draws five pictures: this large each can take seconds, and a clip ends by itself after a minute.
+                for (double due = Time.realtimeSinceStartupAsDouble + 0.1; Time.realtimeSinceStartupAsDouble < due; ) yield return null;
                 // An editor without a window has no end of a frame, for which the recorder waits.
                 _root.Rig.WorldCamera.Render();
                 _root.Recorder.Capture();
             }
             Filmed("game_clip.png");
+            _root.Rig.WorldCamera.targetTexture = _small;
             yield return Press(Named("record"), "REC");
             yield return Until(() => !_root.Recorder.IsRecording && Text("toast-text").StartsWith("Clip"), 15f, "the clip does not end");
-            _root.Rig.WorldCamera.targetTexture = _small;
 
             yield return Press(Named("btn-menu"), "MENU");
             yield return At(RfMenu.Pause);

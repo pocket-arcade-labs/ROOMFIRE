@@ -306,6 +306,9 @@ namespace Roomfire.Tests.Art
 
         protected void Hold(bool fire) => UiV2ShellTests.Send(Named("btn-fire"), fire ? EventType.MouseDown : EventType.MouseUp);
 
+        /// <summary>The rules of the run that is played: a test that takes its time gives its player their health back.</summary>
+        protected PveRun RunRules => (PveRun)typeof(PveDirector).GetField("_run", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_root.Pve);
+
         protected Enemy Nearest()
         {
             Enemy best = null;
