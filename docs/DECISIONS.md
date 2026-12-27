@@ -5424,3 +5424,13 @@ Format: date — decision — why.
        in this repository cannot be seen from here, so it is one of the steps before the switch.
      - Prices and limits, with their sources: README, Going private. They come from search results of GitHub's own pages, which
        could not be opened from here. Which plan the organization has is not known here either.
+
+224. **2026-12-27 — The browser page writes down how it runs.** The browser version is the one version that is played on
+     somebody's own phone today, and nothing of that reaches us: whether the camera and the phone's turns were given, how
+     many pictures a second it draws, whether the phone throws it out of its memory. On claude.ai the page now keeps a note
+     of each time it is played, in the store that belongs to the page (`tools/web/README.md` says what is in it).
+     - It is the page that does it, not the game: no new build was needed for it, and the app has nothing of the kind. The
+       app's own log stays on the phone until the player sends it, as the privacy policy says.
+     - The page says so before the game starts. No picture, no sound and no name is in a note, and only who may write on the
+       page leaves one.
+     - What it can not see is the game's own state, menu or fight. The number of touches in those ten seconds hints at it.

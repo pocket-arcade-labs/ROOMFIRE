@@ -20,4 +20,10 @@ another finger, the mouse, or the phone itself. Defend the room and Cam mode can
 4. Serve the folder from any web server to try it (`python3 -m http.server`), or put it on a page. A browser gives the
    camera and the phone's motion only to an `https` address, or to `localhost`.
 
+On claude.ai the page keeps a note of each time it is played, in its own store, collection `runs` (the page has to declare
+`db`; without a store it keeps none, and the sentence about it is not shown). A note says which phone and browser it was,
+how long the download and the opening took, the size of the picture and of the camera's, every ten seconds how many
+pictures were drawn and how long the longest pause was, what went wrong in words, and how it ended: `left`, `stopped` (the
+browser took its memory), or nothing, when the page was thrown away without a word. No picture and no sound is in it.
+
 It needs a browser of 2023 or later (WebAssembly with SIMD, `DecompressionStream`).

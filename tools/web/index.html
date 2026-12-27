@@ -40,7 +40,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   <div id="wait" hidden><span id="said" role="status"></span><i><b id="bar"></b></i></div>
   <small id="mine" hidden></small>
   <small id="how"></small>
-  <small>משחק עם חברים והקלטת סרטונים עובדים רק באפליקציה.</small>
+  <small>משחק עם חברים והקלטת סרטונים עובדים רק באפליקציה. <span id="notes" hidden>הדף רושם לעצמו איך המשחק רץ כאן: סוג המכשיר, קצב התמונות ושגיאות. בלי תמונות ובלי קול.</span></small>
 </main>
 <script id="parts" type="application/json">{}</script>
 <script src="loader.js"></script>
@@ -68,6 +68,61 @@ function explain(own) {
     + `ההורדה היא ${megabytes(total)} מגה-בייט, עדיף ברשת אלחוטית.`;
 }
 explain(false);
+
+// ---- How it runs on this phone. That can not be seen from afar, so on claude.ai the page keeps a note of each time it is
+// played, in its own store: the kind of phone, how long the loading took, pictures a second, pauses, what went wrong. No
+// picture and no sound is in it.
+const note = {
+  at: new Date().toISOString(), phone: navigator.userAgent, screen: `${screen.width}x${screen.height} @${devicePixelRatio}`,
+  game: total, room: '', camera: '', chip: '', drawn: '', loaded: 0, opened: 0, end: '', said: [],
+  columns: 'second, pictures/s, longest pause ms, pauses over 50 ms, camera pictures/s, turns/s, touches, memory MB', every: []
+};
+const kept = self.claude?.use?.('db').then(db => db?.collection('runs').doc(note.at.replace(/\D/g, ''))).catch(() => null);
+$('notes').hidden = !kept;
+let pressed = 0, saving = false, more = false, since = 0, before = 0, beats = 0, longest = 0, late = 0, seen = 0, moves = 0, touches = 0;
+const passed = () => Math.round((performance.now() - pressed) / 100) / 10;
+async function keep() {
+  more = true;
+  if (saving || !pressed) return;
+  saving = true;
+  for (const doc = await kept; doc && more;) {
+    more = false;
+    await doc.set(note).catch(() => {});
+  }
+  saving = false;
+}
+function remember(text) {
+  text = text.trim().slice(0, 300);
+  if (pressed && note.said.length < 30 && !note.said.at(-1)?.endsWith(text)) note.said.push(`${passed()} ${text}`);
+}
+for (const kind of ['error', 'warn']) {
+  const print = console[kind].bind(console);
+  console[kind] = (...all) => { print(...all); remember(all.map(String).join(' ')); };
+}
+const afresh = () => { before = beats = longest = late = seen = moves = touches = 0; };
+function beat(now) {
+  requestAnimationFrame(beat);
+  if (before) {
+    beats++;
+    longest = Math.max(longest, now - before);
+    if (now - before > 50) late++;
+  } else since = now;
+  before = now;
+  const s = (now - since) / 1000;
+  if (s < 10 || note.every.length >= 90) return; // ten seconds in a line, a quarter of an hour in all
+  note.drawn = `${canvas.width}x${canvas.height}`;
+  note.every.push([Math.round(passed()), (beats / s).toFixed(1), Math.round(longest), late, (seen / s).toFixed(1), (moves / s).toFixed(1),
+    touches, Math.round((game.Module?.HEAPU8?.length ?? 0) / 1e6)].join(' '));
+  afresh();
+  keep();
+}
+function left(how) {
+  note.end = how;
+  afresh();
+  keep();
+}
+document.addEventListener('visibilitychange', () => left(over ? 'stopped' : document.hidden ? 'left' : ''));
+canvas.addEventListener('touchstart', () => { touches++; }, { passive: true });
 
 // ---- Fetch: the game's data and code, out of the parts that tools/web/pack.py made
 // A part is a WebAssembly file with one custom section: 8 bytes, a zero, the size, the name, and then what we want.
@@ -219,6 +274,7 @@ const turns = []; // the last moments: [time, x, y, z, w]
 let handed = 0; // when the game last got a turn together with a picture
 function follow(e) {
   if (e.beta === null || e.gamma === null) return;
+  moves++;
   const now = performance.now();
   turns.push([e.timeStamp <= now && e.timeStamp > now - 100 ? e.timeStamp : now, ...turnOf(e)]);
   if (turns.length > 40) turns.shift();
@@ -267,6 +323,8 @@ function openEye() {
       eye.srcObject = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
         facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
       await eye.play();
+      const { width, height, frameRate } = eye.srcObject.getVideoTracks()[0].getSettings();
+      note.camera = `${width}x${height} ${Math.round(frameRate)}`;
     }
     own = true;
   })().catch(e => { own = false; shutEye(); throw e; }).finally(() => { opening = null; });
@@ -330,6 +388,7 @@ self.roomfire = {
     const vw = eye.videoWidth, vh = eye.videoHeight;
     if (!id || !vw || taken === null) return 0;
     copy(textures, id);
+    seen++;
     let says = 1;
     // The picture covers the screen, and what is over is cut off. A browser keeps it upright on the page, so where the game
     // lies on its side the picture does not. (One that is wide on an upright page follows the phone instead, as the game does.)
@@ -390,6 +449,7 @@ function stopped() {
   say('הדפדפן עצר את המשחק, כנראה כי חסר לו זיכרון. השיא והרמה נשמרו.', 0);
   $('front').className = 'over';
   $('go').hidden = $('wait').hidden = $('front').hidden = false;
+  left('stopped');
 }
 canvas.addEventListener('webglcontextlost', stopped);
 
@@ -426,12 +486,15 @@ async function start(mine) {
   $('wait').hidden = false;
   got = 0;
   failed = false;
+  pressed = performance.now();
+  keep();
   try {
     if (!self.DecompressionStream || !document.createElement('canvas').getContext('webgl2')) throw new Error('old');
     const [dataUrl, codeUrl] = await Promise.all([
       unpacked(parts.data.files, 'application/octet-stream'),
       unpacked(parts.code.files, 'application/wasm'),
     ]);
+    note.loaded = passed();
     say('המשחק נפתח', 0.8);
     game = await createUnityInstance(canvas, {
       dataUrl, codeUrl, frameworkUrl: 'framework.js',
@@ -440,7 +503,7 @@ async function start(mine) {
       autoSyncPersistentDataPath: true, // the settings and the best wave stay for the next visit
       devicePixelRatio: Math.min(devicePixelRatio || 1, 2),
       showBanner: (text, kind) => console[kind === 'error' ? 'error' : 'warn'](text),
-      errorHandler: text => { if (/RuntimeError|memory|array.* length/i.test(text)) stopped(); return true; }, // of all that throws on the page, what ends it
+      errorHandler: text => { remember(text); if (/RuntimeError|memory|array.* length/i.test(text)) stopped(); return true; }, // of all that throws on the page, what ends it
     }, share => say('המשחק נפתח', 0.8 + share * 0.2));
     URL.revokeObjectURL(dataUrl);
     URL.revokeObjectURL(codeUrl);
@@ -450,6 +513,11 @@ async function start(mine) {
     $('front').hidden = true;
     canvas.focus();
     if (motion) followPhone(); // refused, nothing is heard and nothing turns
+    const gl = canvas.getContext('webgl2'), chip = gl.getExtension('WEBGL_debug_renderer_info');
+    Object.assign(note, { opened: passed(), room: own ? 'own' : 'photographed',
+      chip: gl.getParameter(chip ? chip.UNMASKED_RENDERER_WEBGL : gl.RENDERER) });
+    keep();
+    requestAnimationFrame(beat);
   } catch (e) {
     console.error(e);
     failed = true;
