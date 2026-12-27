@@ -45,6 +45,8 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
+          dockerCpuLimit: '2'
+          dockerMemoryLimit: 7600m
           targetPlatform: WebGL
           containerRegistryImageVersion: '4'
           buildMethod: Roomfire.EditorTools.CiBuild.Setup
@@ -56,6 +58,8 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
+          dockerCpuLimit: '2'
+          dockerMemoryLimit: 7600m
           targetPlatform: WebGL
           # unityci/editor publishes 6000.3 images only in generation 4 (the action defaults to 3).
           containerRegistryImageVersion: '4'
