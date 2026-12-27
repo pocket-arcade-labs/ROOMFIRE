@@ -101,8 +101,6 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
-          dockerCpuLimit: '2'
-          dockerMemoryLimit: 7600m
           testMode: all
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: Unity test results
@@ -118,7 +116,7 @@ jobs:
 
   android:
     name: Android (APK or AAB)
-    needs: secrets-check # for this one run: each job is timed, whatever the others do
+    needs: [secrets-check, unity-tests]
     if: needs.secrets-check.outputs.unity == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -140,8 +138,6 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
-          dockerCpuLimit: '2'
-          dockerMemoryLimit: 7600m
           targetPlatform: Android
           containerRegistryImageVersion: '4'
           buildMethod: Roomfire.EditorTools.CiBuild.Setup
@@ -167,8 +163,6 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
-          dockerCpuLimit: '2'
-          dockerMemoryLimit: 7600m
           targetPlatform: Android
           # unityci/editor publishes 6000.3 images only in generation 4 (the action defaults to 3).
           containerRegistryImageVersion: '4'
@@ -200,7 +194,7 @@ jobs:
           # one, which must never be sent: Google would tie the game to the trial's key, and that is gone.
           name: ROOMFIRE-${{ needs.secrets-check.outputs.store != 'true' && 'android' || steps.trial.outputs.key && 'google-play-trial' || 'google-play' }}-${{ github.run_number }}
           path: build/Android
-          retention-days: ${{ true && 3 || 30 }}
+          retention-days: ${{ github.event.repository.private && 3 || 30 }}
       # After the upload above, so a build the store would refuse can still be tried on a phone.
       - name: What Google Play checks
         run: |
@@ -229,7 +223,7 @@ jobs:
   phone:
     name: Virtual phone
     needs: android
-    if: ${{ !true }}
+    if: ${{ !github.event.repository.private }}
     permissions:
       contents: read
       actions: read
@@ -239,7 +233,7 @@ jobs:
 
   ios-xcode:
     name: iOS (Xcode project)
-    needs: secrets-check # for this one run: each job is timed, whatever the others do
+    needs: [secrets-check, unity-tests]
     if: needs.secrets-check.outputs.unity == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -261,8 +255,6 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
-          dockerCpuLimit: '2'
-          dockerMemoryLimit: 7600m
           targetPlatform: iOS
           containerRegistryImageVersion: '4'
           buildMethod: Roomfire.EditorTools.CiBuild.Setup
@@ -274,8 +266,6 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
-          dockerCpuLimit: '2'
-          dockerMemoryLimit: 7600m
           targetPlatform: iOS
           # unityci/editor publishes 6000.3 images only in generation 4 (the action defaults to 3).
           containerRegistryImageVersion: '4'
@@ -318,7 +308,7 @@ jobs:
         with:
           name: ROOMFIRE-ios-xcode-${{ github.run_number }}
           path: build/iOS
-          retention-days: ${{ true && 1 || 3 }}
+          retention-days: ${{ github.event.repository.private && 1 || 3 }}
 
   # The iPhone's file for the App Store, made and checked on every device build, so that errors of the native code show
   # here and not on the owner's Mac (DECISIONS 79 and 217). A run that uploads signs it and sends it to TestFlight.
@@ -327,7 +317,7 @@ jobs:
   ios-archive:
     name: iPhone
     needs: [secrets-check, ios-xcode]
-    if: ${{ !true || needs.secrets-check.outputs.store == 'true' }}
+    if: ${{ !github.event.repository.private || needs.secrets-check.outputs.store == 'true' }}
     permissions:
       contents: read
       actions: read

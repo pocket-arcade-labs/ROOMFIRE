@@ -92,6 +92,42 @@ The Play app must exist in Play Console with one manual upload before the API
 can publish to it, and the App Store Connect app record must exist with bundle
 id `com.pocketarcade.roomfire`.
 
+## Going private
+
+This repository becomes private before the launch. No workflow needs it public. What changes is what GitHub counts and
+gives. Read on 27 December 2026, for the Free plan:
+
+| | Public | Private |
+|---|---|---|
+| Machine time | free | 12 USD of it a month is [included](https://docs.github.com/en/billing/reference/product-usage-included); Linux costs 0.006 USD a minute, a Mac [0.062](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+| A Linux machine | 4 processors, 16 GB | [2 processors, 8 GB](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) |
+| Files that runs leave behind | free | 500 MB over a month included, counted by the hour |
+| Secrets | the organization's and this repository's | [only this repository's](https://docs.github.com/actions/security-guides/using-secrets-in-github-actions) |
+| Stars and watchers | | [lost for good](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility); there are none today |
+
+A device build was tried the way a private repository runs it: tests 42 minutes, Android 40, Xcode project 15, about
+0.60 USD in all. The included amounts, money and files, are enough for about 18 of them a month. A push without a marker
+runs the engine's tests (about 0.27 USD); `[skip ci]` in its message leaves them out. When the money is used up and no
+payment is set up, nothing runs until the next month.
+
+In a private repository the workflows leave out by themselves what costs most:
+
+- A device build does not walk through the app on the virtual phone, and makes the iPhone's file only when it is a store
+  build. A push with `[phone-test]` or `[archive-test]` in its message does either for the newest build.
+- The browser version is built, and tried in Safari only after a push with `[web-test]`.
+- Apps are kept for three days instead of thirty, Xcode projects for one.
+
+The switch, in this order:
+
+1. The first upload to both stores ([docs/store](docs/store/README.md)): as long as the repository is public, builds cost
+   nothing.
+2. Settings > Secrets and variables > Actions: every secret stands under *Repository secrets*. Without `UNITY_LICENSE`
+   there the builds are skipped with no more than a notice.
+3. Actions > **Old build files** > Run workflow. Tens of gigabytes lie there from the time when they cost nothing. In a
+   private repository they would use up the month's amount within half a day, deleting them then gives nothing back, and
+   runs that may not keep a file fail. The newest app for a phone stays.
+4. Settings > General > Danger Zone > Change visibility.
+
 ## Privacy and safety
 
 All camera processing happens on the device. No images are uploaded or sent to

@@ -5392,3 +5392,35 @@ Format: date — decision — why.
        The browser version was never in need of it: a weapon's maps take about 5 MB there.
      - The test goes to and fro between two weapons in every other round, asks for the one that was just let go, and counts at
        the end whose art is still in the memory. A second one picks weapons in the lobby and counts there.
+
+223. **2026-12-27 — The builds go on when this repository is private.** It is to be private before the launch. GitHub then
+     counts minutes and files, and gives half the machine. What that means was tried while the repository is still public:
+     the containers held to 2 processors and 7.6 GB, and every switch set as if it were private (device builds #256 and
+     #257, browser version #159).
+     - Tests 42 minutes instead of 30, Android 40 instead of 23, Xcode project 15 instead of 11, and the memory is enough.
+       The browser version takes 15, about as long as before. About 0.60 USD a device build: the 12 USD and the 500 MB
+       of the Free plan are enough for about 18 a month.
+     - Three engine tests failed there at first, none for a fault of the game. They had leaned on the machine's speed: a clip
+       ended by itself after its minute because three large pictures took longer than that; a player who only looked at the
+       walls was shot down before a drone fell; and a friend who could send nothing while a picture was drawn counted as gone
+       between two rounds, and so held nobody up. They wait for what happens now, not for a number of seconds.
+     - The engine closed by itself once there, while a test drew a screen of the match into a picture. It is the crash of
+       23 December (161), at the same place to the byte in the test machine's own drawing driver. A phone draws with another
+       one. Nothing in the game was changed for it; when it comes back, the job is started again.
+     - 650 files of earlier runs lay here, 38 GB, where a private repository may keep 500 MB. Most of it was test results
+       with their pictures, 190 MB a run, which the log holds as well: they are kept without the pictures (0.4 MB), for three
+       days. Apps stay thirty days here and three in a private repository, Xcode projects three and one.
+     - *Old build files* deletes what is left of the past. It is started by hand, by the owner. Its choice was looked at
+       against the real list; the deleting itself has not run yet.
+     - A job fetches the large files of the game only, 145 MB instead of 290: art sources and the pictures of the documents
+       are not needed for a build.
+     - The walk on the virtual phone takes an hour and a half, and a Mac costs ten times what Linux does: a private repository
+       waits with both until a push asks for them, or a store build needs the iPhone's file. The walk itself was not tried on
+       the small machine; it will take longer there.
+     - A draft release of the browser version or the film no longer names its commit as the target. GitHub refuses that to a
+       workflow's own token once a workflow file has changed on the branch in the meantime. The old draft goes when the new one
+       is there, not before.
+     - The organization's secrets do not reach a private repository on the Free plan. Whether the Unity licence stands there or
+       in this repository cannot be seen from here, so it is one of the steps before the switch.
+     - Prices and limits, with their sources: README, Going private. They come from search results of GitHub's own pages, which
+       could not be opened from here. Which plan the organization has is not known here either.

@@ -86,7 +86,9 @@ jobs:
           name: ROOMFIRE-film-${{ github.run_number }}
           path: scenes
       - run: |
-          gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft and (.tag_name | startswith("film-"))) | .id' \
+          # As in web.yml.
+          gh release create "film-${{ github.run_number }}" scenes/* --draft \
+            --title "Film ${{ github.run_number }}" --notes "Scenes of the game, to be cut (docs/store/README.md). Not a release. Made from $GITHUB_SHA."
+          gh api "repos/$GH_REPO/releases?per_page=100" \
+            --jq '.[] | select(.draft and (.tag_name | startswith("film-")) and .tag_name != "film-${{ github.run_number }}") | .id' \
             | xargs -r -I{} gh api -X DELETE "repos/$GH_REPO/releases/{}"
-          gh release create "film-${{ github.run_number }}" scenes/* --draft --target "$GITHUB_SHA" \
-            --title "Film ${{ github.run_number }}" --notes "Scenes of the game, to be cut (docs/store/README.md). Not a release."

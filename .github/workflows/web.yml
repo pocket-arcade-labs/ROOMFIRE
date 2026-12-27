@@ -4,7 +4,8 @@ name: Browser version
 # a push whose head commit message contains [web-build]. Nothing is put on the web here: what comes out is an
 # artifact and a draft release, both for people of this repository; tools/web/README.md says how a page is made of it.
 # Then it is tried in Safari on a virtual iPhone (tools/web/safari.py, DECISIONS 215); with [web-test] the newest build is,
-# and none is made.
+# and none is made. In a private repository, where a Mac costs ten times what the other machines do, only with [web-test]
+# (README, Going private).
 on:
   workflow_dispatch:
   push:
@@ -45,8 +46,6 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
-          dockerCpuLimit: '2'
-          dockerMemoryLimit: 7600m
           targetPlatform: WebGL
           containerRegistryImageVersion: '4'
           buildMethod: Roomfire.EditorTools.CiBuild.Setup
@@ -58,8 +57,6 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
-          dockerCpuLimit: '2'
-          dockerMemoryLimit: 7600m
           targetPlatform: WebGL
           # unityci/editor publishes 6000.3 images only in generation 4 (the action defaults to 3).
           containerRegistryImageVersion: '4'
@@ -94,17 +91,20 @@ jobs:
           name: ROOMFIRE-browser-${{ github.run_number }}
           path: web
       - run: |
-          gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft and (.tag_name | startswith("browser-"))) | .id' \
-            | xargs -r -I{} gh api -X DELETE "repos/$GH_REPO/releases/{}"
+          # No --target: GitHub refuses it for a commit that is no longer the branch's newest if a workflow has changed since.
           gzip -9 web/*
-          gh release create "browser-${{ github.run_number }}" web/* --draft --target "$GITHUB_SHA" \
-            --title "Browser build ${{ github.run_number }}" --notes "Files for tools/web/pack.py. Not a release."
+          gh release create "browser-${{ github.run_number }}" web/* --draft \
+            --title "Browser build ${{ github.run_number }}" --notes "Files for tools/web/pack.py. Not a release. Made from $GITHUB_SHA."
+          gh api "repos/$GH_REPO/releases?per_page=100" \
+            --jq '.[] | select(.draft and (.tag_name | startswith("browser-")) and .tag_name != "browser-${{ github.run_number }}") | .id' \
+            | xargs -r -I{} gh api -X DELETE "repos/$GH_REPO/releases/{}"
 
   safari:
     name: In Safari on a virtual iPhone
     needs: web
     if: >-
-      !cancelled() && (needs.web.result == 'success' || contains(github.event.head_commit.message, '[web-test]'))
+      !cancelled() && (needs.web.result == 'success' && !github.event.repository.private
+      || contains(github.event.head_commit.message, '[web-test]'))
     runs-on: macos-15 # its simulator is a good deal faster than macos-26's
     timeout-minutes: 45
     permissions:

@@ -105,7 +105,7 @@ different. The pictures are in that run's log: `python3 tools/ui/fetch_snapshots
 ## 7. Going public
 - [ ] Every line of the play-test lists has passed on real phones.
 - [ ] The music of the recap and all art have passed the owner's own look and ear.
-- [ ] This repository is private.
+- [ ] This repository is private. Not before the first uploads, and in the order of [Going private](../../README.md#going-private).
 
 ## 8. Later: Google's rules for large screens
 From August 2027 Google takes new games and updates only if they come up to its lowest level for phones that fold and for
