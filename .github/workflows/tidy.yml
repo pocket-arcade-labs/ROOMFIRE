@@ -2,8 +2,8 @@ name: Old build files
 
 # Deletes what earlier runs left behind: test results, project files, old apps. To be started by hand (Actions, Old build
 # files, Run workflow) before this repository is made private: a private one may keep only 500 MB, counted by the hour, and
-# a run that finds no room fails (README, Going private). What stays: everything of the last day, the newest app for a
-# phone, and the newest file for Google Play. Everything deleted here can be built again from its commit.
+# a run that finds no room fails (README, Going private). What stays: the newest app for a phone, the newest file for
+# Google Play, and what is younger than three hours, which a run may still need. All of it can be built again.
 on:
   workflow_dispatch:
 
@@ -21,7 +21,7 @@ jobs:
           # One line for each: number, bytes, day, name; the newest first.
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
             --jq '.artifacts[] | select(.expired | not) | "\(.id) \(.size_in_bytes) \(.created_at) \(.name)"' > all
-          awk -v since="$(date -u -d '1 day ago' +%FT%TZ)" '
+          awk -v since="$(date -u -d '3 hours ago' +%FT%TZ)" '
             { kind = $4; sub(/-?[0-9]+$/, "", kind); newest = kind ~ /^ROOMFIRE-(android|google-play)$/ && !seen[kind]++ }
             $3 >= since || newest { kept++; keptbytes += $2; next }
             { print $1; gone++; bytes += $2 }
