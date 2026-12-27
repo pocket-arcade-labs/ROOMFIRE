@@ -1,9 +1,11 @@
 name: Old build files
 
-# Deletes what earlier runs left behind: test results, project files, old apps. To be started by hand (Actions, Old build
-# files, Run workflow) before this repository is made private: a private one may keep only 500 MB, counted by the hour, and
-# a run that finds no room fails (README, Going private). What stays: the newest app for a phone, the newest file for
-# Google Play, and what is younger than three hours, which a run may still need. All of it can be built again.
+# Deletes what earlier runs left behind: test results, project files, old apps, files for Google Play. To be started by
+# hand (Actions, Old build files, Run workflow) after the first upload to the stores and before this repository is made
+# private. A private one may keep 500 MB over a month, counted by the hour. What lies here would use that up within half a
+# day, deleting it then gives nothing back, and runs that may not keep a file fail until the next month (README, Going
+# private). What stays: the newest app for a phone, and what is younger than three hours, which a run may still need. All
+# of it can be built again.
 on:
   workflow_dispatch:
 
@@ -22,7 +24,7 @@ jobs:
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
             --jq '.artifacts[] | select(.expired | not) | "\(.id) \(.size_in_bytes) \(.created_at) \(.name)"' > all
           awk -v since="$(date -u -d '3 hours ago' +%FT%TZ)" '
-            { kind = $4; sub(/-?[0-9]+$/, "", kind); newest = kind ~ /^ROOMFIRE-(android|google-play)$/ && !seen[kind]++ }
+            { kind = $4; sub(/-?[0-9]+$/, "", kind); newest = kind == "ROOMFIRE-android" && !seen++ }
             $3 >= since || newest { kept++; keptbytes += $2; next }
             { print $1; gone++; bytes += $2 }
             END { printf "%d files of %.1f GB go, %d of %.1f GB stay\n", gone, bytes / 1e9, kept, keptbytes / 1e9 > "/dev/stderr" }
