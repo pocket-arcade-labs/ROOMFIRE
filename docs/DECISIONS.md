@@ -5397,7 +5397,7 @@ Format: date — decision — why.
      counts minutes and files, and gives half the machine. What that means was tried while the repository is still public:
      the containers held to 2 processors and 7.6 GB, and every switch set as if it were private (device builds #256 and
      #257, browser version #159).
-     - Tests 42 minutes instead of 30, Android 40 instead of 23, Xcode project 15 instead of 11, and the memory is enough.
+     - Tests 37 to 42 minutes instead of 30, Android 40 instead of 23, Xcode project 15 instead of 11, and the memory is enough.
        The browser version takes 15, about as long as before. About 0.60 USD a device build: the 12 USD and the 500 MB
        of the Free plan are enough for about 18 a month.
      - Three engine tests failed there at first, none for a fault of the game. They had leaned on the machine's speed: a clip
@@ -5406,7 +5406,7 @@ Format: date — decision — why.
        between two rounds, and so held nobody up. They wait for what happens now, not for a number of seconds.
      - The engine closed by itself once there, while a test drew a screen of the match into a picture. It is the crash of
        23 December (161), at the same place to the byte in the test machine's own drawing driver. A phone draws with another
-       one. Nothing in the game was changed for it; when it comes back, the job is started again.
+       one. Nothing in the game was changed for it: the job was started again and passed.
      - 650 files of earlier runs lay here, 38 GB, where a private repository may keep 500 MB. Most of it was test results
        with their pictures, 190 MB a run, which the log holds as well: they are kept without the pictures (0.4 MB), for three
        days. Apps stay thirty days here and three in a private repository, Xcode projects three and one.
@@ -5434,3 +5434,5 @@ Format: date — decision — why.
      - The page says so before the game starts. No picture, no sound and no name is in a note, and only who may write on the
        page leaves one.
      - What it can not see is the game's own state, menu or fight. The number of touches in those ten seconds hints at it.
+     - Tried with a made-up phone and a made-up store here, and without a store in Safari on a virtual iPhone (browser
+       version #161). A real note comes with the next time somebody plays there.
